@@ -405,6 +405,33 @@ physical storage device honors them. With GNU grep, use
 overflush mutations and then verify that replacing SyncAll with Buffer is detected even
 when every byte reaches the OS.
 
+## Bounded runtime models
+
+Run the four baselines independently with
+`TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-runtime-models.sh`.
+Moon's `verify-dst-models` task and `cargo dst verify` also run them. The
+script checks the exact configuration, completion and state counts. TLC
+can explore a graph successfully even when a configuration selects no
+properties. Each configuration names the safety and progress checks it uses.
+
+| Model | Bounded scope | Distinct states |
+|---|---|---:|
+| AttemptTracking | Two runs, two steps, three attempts and six events. Check a completion against its own prefix, preserve pending tickets on stale deliveries and check monotonic retry counters. | 1,877 |
+| RecoveryReplay | One run, two keys, one attempt and up to four journal entries. Check replay order, duplicate suppression, rejection and progress across 4,680 nonempty histories. | 18,297 |
+| ShardOwnership | Two runs and three shards. Check routing custody of queued submissions, atomic transfer or successful rollback, and stable ownership after activation. | 127 |
+| ShardScheduler | Two shards with two queue slots each and five accepted commands. Check FIFO processing, ordered quiescence and custody of the pending tail behind a shutdown command. | 1,585 |
+
+These models check their own transitions. The Rust implementation has
+separate tests. The four models have no trace projector into Rust.
+Recovery checks the action replay tracker and makes no guarantee about
+external side effects. Its progress property assumes weak fairness of
+the next enabled step. Attempt tracking covers immediate retries without
+failure handlers. Ownership covers distinct pending submissions. It omits
+the refusal of migration when a queued command names a resident run.
+Scheduler progress assumes finite arrivals and weak fairness for
+ticks and draining. The model excludes dispatch failures and queue refills.
+A stopped shard may retain work behind an explicit shutdown command.
+
 ## Mutation and model checks
 
 ```sh

@@ -1,137 +1,123 @@
-
-
-
-
-
-
-
-
-
-
-
 ---- MODULE ShardScheduler ----
+EXTENDS Naturals, Sequences
 
-EXTENDS Integers, Sequences, TLC, FiniteSets
-
-CONSTANT ShardId, RunId, ActionId
-
+\* A projection of successful Shard::enqueue, tick_inner, dispatch_control
+\* and quiesce_for_shutdown. Inspect stands for an ordinary queued command
+\* without follow-up work. No timers, fences, dispatch failures or refills.
+\* A tick models one shard visit, not an entire Runtime::tick_all sweep.
+CONSTANTS ShardCount, RunId, Capacity, MaxAccepted
 MAX_COMMAND_QUEUE_CAPACITY == 65536
+ASSUME /\ ShardCount \in Nat \ {0}
+       /\ Capacity \in 1..MAX_COMMAND_QUEUE_CAPACITY
+       /\ MaxAccepted \in Nat
+       /\ RunId # {}
 
+ShardId == 1..ShardCount
+Command == [type : {"Inspect"}, run : RunId] \cup {[type |-> "Shutdown"]}
 
-Command == [type: {"Submit", "Resume", "ActionCompleted", "ActionFailed",
-                   "AskAnswered", "TimerFired", "Cancel", "Inspect", "Shutdown"},
-             run: RunId, action: ActionId]
-
-VARIABLES
-    queues,
-    shard_status,
-    total_processed
-
-
-ShardState == [queue: Seq(Command), shutting_down: BOOLEAN]
+VARIABLES queues, shard_status, accepted, total_processed, draining
+vars == <<queues, shard_status, accepted, total_processed, draining>>
 
 Init ==
-    /\ queues = [s \in ShardId |-> <<[type |-> "Submit", run |-> 1, action |-> 1]>>]
+    /\ queues = [s \in ShardId |-> <<>>]
     /\ shard_status = [s \in ShardId |-> FALSE]
+    /\ accepted = 0
     /\ total_processed = 0
-
-
-
-
-
-Tick(s) ==
-    /\ shard_status[s] = FALSE
-    /\ LET q == queues[s] IN
-            IF Len(q) = 0 THEN
-                
-                /\ queues' = queues
-                /\ UNCHANGED <<shard_status, total_processed>>
-        ELSE
-            
-            LET cmd == Head(q) IN
-            LET remaining == Tail(q) IN
-            IF cmd.type = "Shutdown" THEN
-                
-                /\ queues' = [queues EXCEPT ![s] = remaining]
-                /\ shard_status' = [shard_status EXCEPT ![s] = TRUE]
-            ELSE
-                /\ queues' = [queues EXCEPT ![s] = remaining]
-                /\ UNCHANGED shard_status
-    /\ total_processed' = total_processed + 1
-
-
-
-
-TickAll ==
-    \E s \in ShardId :
-        /\ Len(queues[s]) > 0
-        /\ Tick(s)
-
-TickAllProgress ==
-    
-    <>( \A s \in ShardId : Len(queues[s]) = 0 \/ shard_status[s] = TRUE )
-
-
-
-
-
-ShutdownGraceful ==
-    /\ \E s \in ShardId :
-        /\ shard_status[s] = FALSE
-        /\ LET q == queues[s] IN
-            IF Len(q) = 0 THEN
-                
-                /\ queues' = queues
-                /\ UNCHANGED <<shard_status, total_processed>>
-            ELSE
-                IF Head(q).type = "Shutdown" THEN
-                    /\ queues' = [queues EXCEPT ![s] = Tail(q)]
-                    /\ shard_status' = [shard_status EXCEPT ![s] = TRUE]
-                ELSE
-                    /\ queues' = [queues EXCEPT ![s] = Tail(q)]
-                    /\ UNCHANGED shard_status
-    /\ total_processed' = total_processed + 1
-
-
-AllDrained ==
-    \A s \in ShardId : Len(queues[s]) = 0 \/ shard_status[s] = TRUE
-
-
-ShutdownProgress ==
-    <>(AllDrained)
-
-
-QueueBounded ==
-    \A s \in ShardId : Len(queues[s]) <= MAX_COMMAND_QUEUE_CAPACITY
-
-
-TickOneCommand ==
-    \A s \in ShardId :
-        /\ shard_status[s] = FALSE
-        /\ Len(queues[s]) > 0
-        => Len(queues[s])' = Len(queues[s]) - 1
+    /\ draining = FALSE
 
 SubmitCommand(s) ==
-    /\ shard_status[s] = FALSE
-    /\ Len(queues[s]) < MAX_COMMAND_QUEUE_CAPACITY
-    /\ \E run \in RunId, action \in ActionId :
-        queues' = [queues EXCEPT ![s] = Append(queues[s], [type |-> "Submit", run |-> run, action |-> action])]
-    /\ UNCHANGED <<shard_status, total_processed>>
+    /\ ~draining /\ ~shard_status[s]
+    /\ Len(queues[s]) < Capacity
+    /\ accepted < MaxAccepted
+    /\ \E cmd \in Command : queues' = [queues EXCEPT ![s] = Append(@, cmd)]
+    /\ accepted' = accepted + 1
+    /\ UNCHANGED <<shard_status, total_processed, draining>>
+
+\* Dispatching Shutdown stops the shard immediately. The tail behind
+\* that command stays pending and must not be counted as processed.
+Tick(s) ==
+    /\ ~shard_status[s] /\ Len(queues[s]) > 0
+    /\ queues' = [queues EXCEPT ![s] = Tail(@)]
+    /\ shard_status' = [shard_status EXCEPT ![s] = (Head(queues[s]).type = "Shutdown")]
+    /\ total_processed' = total_processed + 1
+    /\ UNCHANGED <<accepted, draining>>
+
+NormalTick == /\ ~draining
+              /\ \E s \in ShardId : Tick(s)
+
+ShutdownGraceful ==
+    /\ ~draining
+    /\ draining' = TRUE
+    /\ UNCHANGED <<queues, shard_status, accepted, total_processed>>
+
+\* shutdown::quiesce visits shards in order, without concurrent enqueue.
+\* Each open queue drains to empty or the first explicit Shutdown.
+Quiesce ==
+    \E s \in ShardId :
+        /\ ~shard_status[s]
+        /\ \A previous \in 1..(s-1) : shard_status[previous]
+        /\ IF Len(queues[s]) > 0 THEN Tick(s)
+           ELSE /\ shard_status' = [shard_status EXCEPT ![s] = TRUE]
+                /\ UNCHANGED <<queues, accepted, total_processed, draining>>
+
+DrainStep == draining /\ Quiesce
+AllStopped == \A s \in ShardId : shard_status[s]
+AllDrained == \A s \in ShardId : Len(queues[s]) = 0 \/ shard_status[s]
 
 Next ==
-    \/ \E s \in ShardId : Tick(s)
     \/ \E s \in ShardId : SubmitCommand(s)
+    \/ NormalTick
     \/ ShutdownGraceful
+    \/ DrainStep
+    \/ /\ draining /\ AllStopped /\ UNCHANGED vars
 
-Spec == Init /\ [][Next]_<<queues, shard_status, total_processed>>
+Spec == Init /\ [][Next]_vars /\ WF_vars(NormalTick) /\ WF_vars(DrainStep)
 
-StateConstraint ==
-    /\ Len(queues[1]) <= 3
-    /\ total_processed <= 5
+QueueBounded ==
+    \A s \in ShardId :
+        /\ Len(queues[s]) <= Capacity
+        /\ \A i \in DOMAIN queues[s] : queues[s][i] \in Command
 
+RECURSIVE Pending(_)
+Pending(n) == IF n = 0 THEN 0 ELSE Len(queues[n]) + Pending(n - 1)
+Accounting ==
+    /\ accepted \in 0..MaxAccepted
+    /\ total_processed \in 0..accepted
+    /\ total_processed + Pending(ShardCount) = accepted
 
-THEOREM Spec => []QueueBounded
-THEOREM Spec => [][TickOneCommand]_<<queues, shard_status, total_processed>>
-THEOREM Spec => [][AllDrained]_<<queues, shard_status, total_processed>>
+\* An enqueue or a change of shutdown phase is not a dequeue. For a
+\* dequeue, independently check the removed head and every peer queue.
+TickOneCommand ==
+    total_processed' # total_processed =>
+        /\ total_processed' = total_processed + 1
+        /\ \E s \in ShardId :
+            /\ ~shard_status[s] /\ Len(queues[s]) > 0
+            /\ (draining => (\A previous \in 1..(s-1) : shard_status[previous]))
+            /\ queues[s] = <<Head(queues[s])>> \o queues'[s]
+            /\ shard_status'[s] = (Head(queues[s]).type = "Shutdown")
+            /\ \A other \in ShardId \ {s} :
+                /\ queues'[other] = queues[other]
+                /\ shard_status'[other] = shard_status[other]
 
+PreserveStopped ==
+    \A s \in ShardId :
+        shard_status[s] => (shard_status'[s] /\ queues'[s] = queues[s])
+
+\* Without a dequeue only an empty shard may stop. During quiescence
+\* both paths to stopping must respect the runtime's traversal order.
+StopAtBoundary ==
+    \A s \in ShardId :
+        (~shard_status[s] /\ shard_status'[s]) =>
+            /\ (total_processed' = total_processed =>
+                    (draining /\ Len(queues[s]) = 0 /\ UNCHANGED queues))
+            /\ (draining => (\A previous \in 1..(s-1) : shard_status[previous]))
+
+NoAdmissionDuringDrain ==
+    draining => (draining' /\ accepted' = accepted)
+
+TickSafety == [][TickOneCommand]_vars
+StopSafety == [][PreserveStopped /\ StopAtBoundary /\ NoAdmissionDuringDrain]_vars
+\* Finite arrivals and weak fairness of continuously enabled work.
+TickAllProgress == <>[]AllDrained
+ShutdownProgress == [](draining => <>AllStopped)
 ====

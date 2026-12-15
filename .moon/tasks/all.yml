@@ -442,7 +442,7 @@ tasks:
       fi
       mkdir -p target/moon-locks target/tlc-tmp
       export TMPDIR="$PWD/target/tlc-tmp"
-      for runner in check-crash-model check-retry-models check-reservation-model check-timer-model check-strict-timer-model; do
+      for runner in check-crash-model check-retry-models check-reservation-model check-timer-model check-strict-timer-model check-runtime-models; do
         echo "Running $runner"
         flock --exclusive target/moon-locks/tlc-runner.lock timeout 15m bash "scripts/$runner.sh"
       done
@@ -464,6 +464,9 @@ tasks:
       - 'scripts/timer-oracle.rs'
       - 'scripts/timer-graph.rs'
       - 'scripts/check-strict-timer-model.sh'
+      - 'scripts/check-runtime-models.sh'
+      - 'specs/tla/*.tla'
+      - 'specs/tla/*.cfg'
       - 'scripts/strict-timer-oracle.rs'
       - 'crates/vb_runtime/tests/fixtures/strict_timer_recovery.txt'
       - 'crates/vb_runtime/tests/fixtures/timer_authority.txt'

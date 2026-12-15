@@ -1,73 +1,116 @@
-
-
-
-
-
-
 ---- MODULE ShardOwnership ----
+EXTENDS Integers, FiniteSets
 
-EXTENDS Integers, Sequences, TLC, FiniteSets
+CONSTANTS RunId, ShardId
+ASSUME /\ IsFiniteSet(RunId) /\ RunId \subseteq Nat
+       /\ IsFiniteSet(ShardId) /\ ShardId # {}
+       /\ ShardId = 0..(Cardinality(ShardId) - 1)
 
-CONSTANT RunId, ShardId
-
-VARIABLES
-    run_owner,
-    shard_runs,
-    pending_transfers
+\* Ownership means routing custody, initially a pending queue and then a
+\* resident run. Only pending queues migrate. Shard zero is a real owner.
+Unassigned == -1
+VARIABLES run_owner, shard_runs, phase, pending_transfers
+vars == <<run_owner, shard_runs, phase, pending_transfers>>
 
 Init ==
-    /\ run_owner = [run \in RunId |-> 0]
+    /\ run_owner = [run \in RunId |-> Unassigned]
     /\ shard_runs = [shard \in ShardId |-> {}]
+    /\ phase = [run \in RunId |-> "Unassigned"]
     /\ pending_transfers = {}
 
 AssignShard(run, shard) ==
-    /\ run_owner[run] = 0
+    /\ pending_transfers = {}
+    /\ phase[run] = "Unassigned"
+    /\ shard = run % Cardinality(ShardId)
     /\ run_owner' = [run_owner EXCEPT ![run] = shard]
-    /\ shard_runs' = [shard_runs EXCEPT ![shard] = shard_runs[shard] \cup {run}]
+    /\ shard_runs' = [shard_runs EXCEPT ![shard] = @ \cup {run}]
+    /\ phase' = [phase EXCEPT ![run] = "Queued"]
     /\ UNCHANGED pending_transfers
 
+Activate(run) ==
+    /\ pending_transfers = {}
+    /\ phase[run] = "Queued"
+    /\ phase' = [phase EXCEPT ![run] = "Active"]
+    /\ UNCHANGED <<run_owner, shard_runs, pending_transfers>>
+
+\* A migration holds exclusive access to the runtime. The source retains
+\* custody of the whole staged queue until commit or successful rollback.
+QueuedAt(source) == {id \in shard_runs[source] : phase[id] = "Queued"}
+
 InitiateTransfer(run, new_shard) ==
-    /\ run_owner[run] /= 0
-    /\ run_owner[run] /= new_shard
-    /\ pending_transfers' = pending_transfers \cup {<<run, new_shard>>}
-    /\ UNCHANGED <<run_owner, shard_runs>>
+    /\ pending_transfers = {}
+    /\ phase[run] = "Queued"
+    /\ LET source == run_owner[run] IN
+       /\ source # new_shard
+       /\ run \in shard_runs[source]
+       /\ pending_transfers' = {<<id, source, new_shard>> : id \in QueuedAt(source)}
+    /\ UNCHANGED <<run_owner, shard_runs, phase>>
 
 CompleteTransfer(run, new_shard) ==
-    /\ <<run, new_shard>> \in pending_transfers
-    /\ LET old_shard == run_owner[run] IN
-        /\ run_owner' = [run_owner EXCEPT ![run] = new_shard]
-        /\ shard_runs' = [shard_runs EXCEPT ![old_shard] = shard_runs[old_shard] \ {run}, ![new_shard] = shard_runs[new_shard] \cup {run}]
-        /\ pending_transfers' = pending_transfers \ {<<run, new_shard>>}
+    /\ <<run, run_owner[run], new_shard>> \in pending_transfers
+    /\ LET source == run_owner[run]
+           moving == {id \in RunId : <<id, source, new_shard>> \in pending_transfers}
+       IN /\ run_owner' = [id \in RunId |-> IF id \in moving THEN new_shard ELSE run_owner[id]]
+          /\ shard_runs' = [shard_runs EXCEPT ![source] = @ \ moving, ![new_shard] = @ \cup moving]
+    /\ pending_transfers' = {}
+    /\ UNCHANGED phase
+
+AbortTransfer ==
+    /\ pending_transfers # {}
+    /\ pending_transfers' = {}
+    /\ UNCHANGED <<run_owner, shard_runs, phase>>
+
+Next ==
+    \/ \E run \in RunId, shard \in ShardId :
+          \/ AssignShard(run, shard)
+          \/ InitiateTransfer(run, shard)
+          \/ CompleteTransfer(run, shard)
+    \/ \E run \in RunId : Activate(run)
+    \/ AbortTransfer
+    \/ /\ \A run \in RunId : phase[run] = "Active"
+       /\ UNCHANGED vars
+
+Spec == Init /\ [][Next]_vars
+
+TypeOK ==
+    /\ run_owner \in [RunId -> ShardId \cup {Unassigned}]
+    /\ shard_runs \in [ShardId -> SUBSET RunId]
+    /\ phase \in [RunId -> {"Unassigned", "Queued", "Active"}]
+    /\ pending_transfers \subseteq RunId \X ShardId \X ShardId
 
 SingleOwner ==
     \A run \in RunId :
-        \E shard \in ShardId :
-            run_owner[run] = shard /\
-            \A other \in ShardId \ {shard} :
-                run \notin shard_runs[other]
-
-NoPendingTransferConflict ==
-    \A <<run, new_shard>> \in pending_transfers :
-        run_owner[run] /= new_shard /\
-        \A shard \in ShardId \ {new_shard} :
-            run \notin shard_runs[shard] \ {run}
+        /\ (phase[run] = "Unassigned") <=> (run_owner[run] = Unassigned)
+        /\ \A shard \in ShardId : (run \in shard_runs[shard]) <=> (run_owner[run] = shard)
 
 RunOnExactlyOneShard ==
     \A run \in RunId :
-        \A shard1, shard2 \in ShardId :
-            run \in shard_runs[shard1] /\ run \in shard_runs[shard2]
-            => shard1 = shard2
+        Cardinality({shard \in ShardId : run \in shard_runs[shard]})
+            = (IF phase[run] = "Unassigned" THEN 0 ELSE 1)
 
-Next ==
-    \E run \in RunId, shard \in ShardId :
-        \/ AssignShard(run, shard)
-        \/ InitiateTransfer(run, shard)
-        \/ CompleteTransfer(run, shard)
+\* Reconstruct the entire expected batch independently from the owner map.
+NoPendingTransferConflict ==
+    \/ pending_transfers = {}
+    \/ \E source, target \in ShardId :
+          /\ source # target
+          /\ pending_transfers =
+                {<<id, source, target>> : id \in {run \in RunId :
+                    phase[run] = "Queued" /\ run_owner[run] = source}}
 
-Spec == Init /\ [][Next]_<<run_owner, shard_runs, pending_transfers>>
-
-THEOREM Spec => []SingleOwner
-THEOREM Spec => []NoPendingTransferConflict
-THEOREM Spec => []RunOnExactlyOneShard
+\* A change of owner needs a matching prior intent. A staged batch commits
+\* in full or preserves the source. Activation permanently fixes ownership.
+TransferConsistency ==
+    [][/\ \A run \in RunId :
+              /\ (phase[run] = "Active" => phase'[run] = "Active")
+              /\ (run_owner'[run] # run_owner[run] =>
+                     IF phase[run] = "Unassigned"
+                     THEN phase'[run] = "Queued" /\ run_owner'[run] = run % Cardinality(ShardId)
+                     ELSE <<run, run_owner[run], run_owner'[run]>> \in pending_transfers)
+       /\ pending_transfers # {} =>
+              /\ pending_transfers' = {}
+              /\ UNCHANGED phase
+              /\ \/ UNCHANGED run_owner
+                 \/ \A <<run, source, target>> \in pending_transfers : run_owner'[run] = target
+      ]_vars
 
 ====
