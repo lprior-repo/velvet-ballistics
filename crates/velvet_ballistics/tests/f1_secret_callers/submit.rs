@@ -4,6 +4,7 @@ use vb_core::{SlotValue, Taint};
 #[test]
 fn cold_submit_publishes_canonical_secret_and_recursive_defaults_without_host_values() -> TestResult
 {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let source = format!(
         "version: velvet-ballistics/v1\nname: cold_secret\nwhen: {{manual: {{}}}}\nsecrets: {{token: {KEY_A}}}\ninputs:\n  config: {{is: object, default: {{}}, fields: {{label: {{is: text, default: guest}}, count: {{is: number, default: 3}}}}}}\nsteps:\n  - id: done\n    finish: {{result: '$secrets.token'}}\n"
@@ -128,6 +129,7 @@ fn cold_submit_publishes_canonical_secret_and_recursive_defaults_without_host_va
 #[test]
 fn cold_secret_submit_then_resume_uses_only_persisted_artifacts_and_rechecks_presence() -> TestResult
 {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let yaml = directory.path().join("source.yaml");
     let inputs = directory.path().join("empty.bin");
@@ -234,6 +236,7 @@ fn cold_secret_submit_then_resume_uses_only_persisted_artifacts_and_rechecks_pre
 
 #[test]
 fn cold_submit_does_not_invent_required_caller_input() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let source = directory.path().join("source.yaml");
     let inputs = directory.path().join("empty.bin");

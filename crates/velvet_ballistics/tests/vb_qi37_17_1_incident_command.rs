@@ -5,6 +5,9 @@
 #[path = "support/test_assertions.rs"]
 mod test_assertions;
 
+#[path = "support/journal_guard.rs"]
+mod journal_guard;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::Command;
@@ -29,6 +32,7 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 fn run_cli(args: Vec<OsString>) -> std::io::Result<std::process::Output> {
     let exe = env!("CARGO_BIN_EXE_velvet-ballistics");
+    let _guard = journal_guard::acquire()?;
     Command::new(exe).args(args).output()
 }
 

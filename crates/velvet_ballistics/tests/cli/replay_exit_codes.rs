@@ -3,6 +3,9 @@
 #[path = "../support/test_assertions.rs"]
 mod test_assertions;
 
+#[path = "../support/journal_guard.rs"]
+mod journal_guard;
+
 #[path = "replay_exit_codes/support.rs"]
 mod support;
 #[path = "replay_exit_codes/wire.rs"]
@@ -47,6 +50,7 @@ fn assert_failure(fixture: &Fixture, code: i32, message: &str) -> TestResult {
 
 #[test]
 fn current_issued_clean_replay_preserves_success_and_records() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let fixture = Fixture::new()?;
     let before = fixture.records()?;
     for emit in ["text", "yaml", "postcard"] {
@@ -66,6 +70,7 @@ fn current_issued_clean_replay_preserves_success_and_records() -> TestResult {
 
 #[test]
 fn current_issued_replay_returns_eight_for_exact_typed_divergence() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let fixture = Fixture::new()?;
     let journal = FjallJournal::open(&fixture.path, None)?;
     journal.append_strict(&fixture.started(4, 1))?;
@@ -84,6 +89,7 @@ fn current_issued_replay_returns_eight_for_exact_typed_divergence() -> TestResul
 
 #[test]
 fn current_issued_sequence_gap_keeps_storage_exit_five() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let fixture = Fixture::new()?;
     let journal = FjallJournal::open(&fixture.path, None)?;
     journal.append_strict(&fixture.started(5, 0))?;
@@ -107,6 +113,7 @@ fn current_issued_sequence_gap_keeps_storage_exit_five() -> TestResult {
 
 #[test]
 fn real_storage_open_failure_keeps_exit_five_and_file_bytes() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("not-a-directory");
     std::fs::write(&path, b"retained storage failure sentinel")?;

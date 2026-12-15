@@ -5,6 +5,9 @@
 #[path = "support/test_assertions.rs"]
 mod test_assertions;
 
+#[path = "support/journal_guard.rs"]
+mod journal_guard;
+
 use std::num::NonZeroUsize;
 use std::process::Output;
 use std::sync::Arc;
@@ -215,6 +218,7 @@ fn produce_completed_run(path: &std::path::Path, run: RunId) -> Result<usize, St
 }
 
 fn run_cli(args: &[&std::ffi::OsStr]) -> Result<Output, String> {
+    let _guard = journal_guard::acquire().map_err(|error| error.to_string())?;
     std::process::Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
         .args(args)
         .output()

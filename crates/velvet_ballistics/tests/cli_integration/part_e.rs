@@ -39,6 +39,7 @@ fn answer_process(
     value_file: &std::path::Path,
     format: Option<&str>,
 ) -> Result<std::process::Child, std::io::Error> {
+    let _guard = journal_guard::acquire()?;
     let mut command = ProcessCommand::new(env!("CARGO_BIN_EXE_velvet-ballistics"));
     command.args(["answer", &fixture.run.get().to_string(), selector_flag]);
     command

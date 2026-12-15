@@ -6,6 +6,9 @@
 #[path = "support/test_assertions.rs"]
 mod test_assertions;
 
+#[path = "support/journal_guard.rs"]
+mod journal_guard;
+
 use std::ffi::OsStr;
 use vb_core::ids::{ActionId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
@@ -15,6 +18,7 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 fn run_cli(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"));
     command.args(args);
+    let _guard = journal_guard::acquire()?;
     command.output()
 }
 

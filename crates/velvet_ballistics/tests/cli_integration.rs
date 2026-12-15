@@ -6,6 +6,9 @@
 #[path = "support/test_assertions.rs"]
 mod test_assertions;
 
+#[path = "support/journal_guard.rs"]
+mod journal_guard;
+
 use vb_core::ids::{SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::SlotValue;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowParts};
@@ -113,7 +116,7 @@ fn run_cli(args: &[&std::ffi::OsStr]) -> Option<std::process::Output> {
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"));
     command.args(args);
 
-    match command.output() {
+    match journal_guard::acquire().and_then(|_guard| command.output()) {
         Ok(output) => Some(output),
         Err(err) => {
             assert!(

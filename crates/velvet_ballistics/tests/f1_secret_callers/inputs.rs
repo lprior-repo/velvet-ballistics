@@ -9,11 +9,11 @@ fn source() -> String {
 
 #[test]
 fn socket_preserves_required_caller_input_beside_omitted_secret_root() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let workflow = vb_compile::compile_workflow(source().as_bytes())?;
     store(directory.path(), &[&workflow])?;
-    let server = Server::start(directory.path(), &[KEY_A])?;
-    let mut stream = server.connect()?;
+    let (server, mut stream) = Server::start(directory.path(), &[KEY_A])?;
     for inline in [false, true] {
         let run = RunId::new(if inline { 94 } else { 93 });
         let payload = vb_ipc::SubmitRunPayload {
@@ -46,6 +46,7 @@ fn socket_preserves_required_caller_input_beside_omitted_secret_root() -> TestRe
 
 #[test]
 fn cold_submit_keeps_caller_value_and_rejects_missing_host_before_publication() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let yaml = directory.path().join("source.yaml");
     let inputs = directory.path().join("inputs.bin");

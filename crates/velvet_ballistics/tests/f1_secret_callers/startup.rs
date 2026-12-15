@@ -59,6 +59,7 @@ fn pending(db: &Path, workflow: &CompiledWorkflow, run: RunId) -> TestResult {
 
 #[test]
 fn actual_startup_checks_present_names_and_retains_them_for_dynamic_workflow() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let first = workflow(KEY_A, true)?;
     let second = workflow(KEY_B, true)?;
@@ -68,8 +69,7 @@ fn actual_startup_checks_present_names_and_retains_them_for_dynamic_workflow() -
     pending(directory.path(), &second, RunId::new(86))?;
     let before = journal_events(directory.path(), run)?;
     let before_second = journal_events(directory.path(), RunId::new(86))?;
-    let server = Server::start(directory.path(), &[KEY_A, KEY_B])?;
-    let mut stream = server.connect()?;
+    let (server, mut stream) = Server::start(directory.path(), &[KEY_A, KEY_B])?;
     check_assert_eq!(
         submit(&mut stream, &first, RunId::new(95), true)?,
         vb_ipc::server::IpcResponse::AcceptedRun { run_id: 95 }
@@ -110,6 +110,7 @@ fn actual_startup_checks_present_names_and_retains_them_for_dynamic_workflow() -
 
 #[test]
 fn actual_startup_missing_name_rejects_without_new_journal_evidence() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let workflow = workflow(KEY_A, true)?;
     let run = RunId::new(87);

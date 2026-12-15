@@ -4,6 +4,9 @@
 #[path = "support/test_assertions.rs"]
 mod test_assertions;
 
+#[path = "support/journal_guard.rs"]
+mod journal_guard;
+
 use std::{
     num::NonZeroUsize, path::Path, process::Command, sync::Arc, time::SystemTime, time::UNIX_EPOCH,
 };
@@ -219,6 +222,7 @@ fn admitted_run(db: &Path) -> TestResult<vb_core::SlotIdx> {
 
 #[test]
 fn retry_uses_stored_declared_names_and_reexecutes_with_host_presence() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let step = failed_run(directory.path())?;
     let before = events(directory.path())?;
@@ -266,6 +270,7 @@ fn retry_uses_stored_declared_names_and_reexecutes_with_host_presence() -> TestR
 
 #[test]
 fn retry_without_host_presence_is_typed_and_does_not_append() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let step = failed_run(directory.path())?;
     let before = events(directory.path())?;
@@ -284,6 +289,7 @@ fn retry_without_host_presence_is_typed_and_does_not_append() -> TestResult {
 
 #[test]
 fn pristine_resume_uses_stored_declared_names_and_completes_with_host_presence() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let result = admitted_run(directory.path())?;
     let before = events(directory.path())?;
@@ -322,6 +328,7 @@ fn pristine_resume_uses_stored_declared_names_and_completes_with_host_presence()
 
 #[test]
 fn pristine_resume_without_host_presence_is_typed_and_does_not_append() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     admitted_run(directory.path())?;
     let before = events(directory.path())?;

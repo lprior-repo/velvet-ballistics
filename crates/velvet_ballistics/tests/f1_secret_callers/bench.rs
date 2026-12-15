@@ -2,6 +2,7 @@ use super::support::*;
 
 #[test]
 fn bench_run_uses_declared_host_presence_and_completes() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let yaml = directory.path().join("source.yaml");
     std::fs::write(
@@ -47,6 +48,7 @@ fn bench_run_uses_declared_host_presence_and_completes() -> TestResult {
 
 #[test]
 fn bench_run_rejects_missing_declared_host_presence() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let yaml = directory.path().join("source.yaml");
     std::fs::write(

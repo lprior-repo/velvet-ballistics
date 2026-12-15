@@ -3,6 +3,9 @@
 #[path = "support/test_assertions.rs"]
 mod test_assertions;
 
+#[path = "support/journal_guard.rs"]
+mod journal_guard;
+
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -43,6 +46,7 @@ fn write(dir: &Path, name: &str, text: &str) -> TestResult<PathBuf> {
 fn diff(args: &[&Path], extra: &[&str]) -> TestResult<Output> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"));
     command.arg("diff").args(args).args(extra);
+    let _guard = journal_guard::acquire()?;
     Ok(command.output()?)
 }
 
@@ -387,6 +391,7 @@ fn stdout_write_failure_exits_two_instead_of_pretending_success() -> TestResult 
     let new = write(dir.path(), "new.yaml", &grown(OLD))?;
     let full = std::fs::OpenOptions::new().write(true).open("/dev/full")?;
     for emit in ["text", "yaml"] {
+        let _guard = journal_guard::acquire()?;
         let output = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
             .arg("diff")
             .arg(&new)

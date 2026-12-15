@@ -4,14 +4,17 @@ use vb_ipc::server::IpcResponse;
 
 #[test]
 fn actual_socket_submit_and_inline_require_host_presence_before_admission() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     for inline in [false, true] {
         for present in [false, true] {
             let directory = tempfile::tempdir()?;
             let workflow = workflow(KEY_A, false)?;
             store(directory.path(), &[&workflow])?;
-            let server = Server::start(directory.path(), if present { &[KEY_A] } else { &[] })?;
+            let (server, mut stream) =
+                Server::start(directory.path(), if present { &[KEY_A] } else { &[] })?;
             let run = RunId::new(81);
-            let response = submit(&mut server.connect()?, &workflow, run, inline)?;
+            let response = submit(&mut stream, &workflow, run, inline)?;
+            drop(stream);
             check_assert_eq!(
                 response,
                 if present {
@@ -60,12 +63,12 @@ fn actual_socket_submit_and_inline_require_host_presence_before_admission() -> T
 
 #[test]
 fn socket_inputs_cannot_replace_secret_bindings_or_omit_ordinary_cold_defaults() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let secret = workflow(KEY_A, false)?;
     let cold = vb_compile::compile_workflow(b"version: velvet-ballistics/v1\nname: ordinary_cold\nwhen: {manual: {}}\ninputs: {label: {is: text, default: guest}}\nsteps:\n  - id: done\n    finish: {result: '$input.label'}\n")?;
     store(directory.path(), &[&secret, &cold])?;
-    let server = Server::start(directory.path(), &[KEY_A])?;
-    let mut stream = server.connect()?;
+    let (server, mut stream) = Server::start(directory.path(), &[KEY_A])?;
     for inline in [false, true] {
         let run = vb_core::RunId::new(if inline { 89 } else { 88 });
         let payload = vb_ipc::SubmitRunPayload {
@@ -119,13 +122,13 @@ fn socket_inputs_cannot_replace_secret_bindings_or_omit_ordinary_cold_defaults()
 
 #[test]
 fn two_available_workflows_retain_presence_while_both_are_pending() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let first = workflow(KEY_A, true)?;
     let second = workflow(KEY_B, true)?;
     check_assert_ne!(first.digest(), second.digest());
     store(directory.path(), &[&first, &second])?;
-    let server = Server::start(directory.path(), &[KEY_A, KEY_B])?;
-    let mut left = server.connect()?;
+    let (server, mut left) = Server::start(directory.path(), &[KEY_A, KEY_B])?;
     let mut right = server.connect()?;
     check_assert_eq!(
         submit(&mut left, &first, RunId::new(82), false)?,

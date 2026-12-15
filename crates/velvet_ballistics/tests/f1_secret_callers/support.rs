@@ -156,7 +156,7 @@ pub(super) struct Server {
     _socket_directory: tempfile::TempDir,
 }
 impl Server {
-    pub(super) fn start(db: &Path, keys: &[&str]) -> TestResult<Self> {
+    pub(super) fn start(db: &Path, keys: &[&str]) -> TestResult<(Self, UnixStream)> {
         let socket_directory = tempfile::tempdir()?;
         let socket = socket_directory.path().join("ipc.sock");
         let mut command = command();
@@ -184,16 +184,27 @@ impl Server {
                 }
                 return Err(format!("IPC exited {status}: {error}").into());
             }
-            if server.socket.exists() {
-                return Ok(server);
-            }
-            if start.elapsed() > Duration::from_secs(10) {
-                return Err("IPC readiness deadline".into());
+            // The pathname exists after bind, before listen. The first real client
+            // establishes readiness without consuming a separate connection.
+            let error = match server.connect() {
+                Ok(stream) => return Ok((server, stream)),
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+                    ) =>
+                {
+                    error
+                }
+                Err(error) => return Err(error.into()),
+            };
+            if start.elapsed() >= Duration::from_secs(10) {
+                return Err(format!("IPC readiness deadline: {error}").into());
             }
             std::thread::sleep(Duration::from_millis(5));
         }
     }
-    pub(super) fn connect(&self) -> TestResult<UnixStream> {
+    pub(super) fn connect(&self) -> std::io::Result<UnixStream> {
         let stream = UnixStream::connect(&self.socket)?;
         stream.set_read_timeout(Some(Duration::from_secs(5)))?;
         stream.set_write_timeout(Some(Duration::from_secs(5)))?;

@@ -3,6 +3,9 @@
 #[path = "../support/test_assertions.rs"]
 mod test_assertions;
 
+#[path = "../support/journal_guard.rs"]
+mod journal_guard;
+
 use std::{fs, path::Path, process::Command};
 use vb_core::{RunId, SlotValue, Taint};
 use vb_storage::{AcceptedArtifact, EventSeq, FjallJournal, JournalEvent};
@@ -73,6 +76,7 @@ fn execute_retained(
 
 #[test]
 fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     for mode in ["none", "journaled", "strict"] {
         for value in [i64::MIN, -7, 0, 41, i64::MAX] {
             let directory = tempfile::tempdir()?;
@@ -171,6 +175,7 @@ fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> Te
 
 #[test]
 fn dangling_arena_input_is_rejected_before_creating_database() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
     let yaml = INPUT_FINISH.replace("count: number", "count: list<number>");
     for mode in ["none", "journaled", "strict"] {
         let directory = tempfile::tempdir()?;
