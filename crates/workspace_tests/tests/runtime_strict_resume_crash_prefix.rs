@@ -189,32 +189,56 @@ fn crash_prefix(interrupted: bool) -> TestResult {
     Ok(())
 }
 
+fn assert_poisoned_tick(live: &mut Runtime) {
+    assert_eq!(live.tick_all(), Err(RuntimeError::JournalPoisoned));
+}
+
+fn assert_completed_output(
+    value: &SlotValue,
+    taint: Taint,
+    pending: Option<vb_core::ActionTicket>,
+    ready: &vb_core::ActionOutputReady,
+) {
+    assert_eq!(value, &ready.value);
+    assert_eq!(taint, ready.taint);
+    assert_eq!(pending, None);
+}
+
+fn assert_completion_prefix(
+    prefix: &[JournalEvent],
+    interrupted: bool,
+    ticket: vb_core::ActionTicket,
+) {
+    let resumes = prefix
+        .iter()
+        .filter(|event| matches!(event, JournalEvent::RunResumed { .. }));
+    assert_eq!(resumes.count(), usize::from(interrupted));
+    let completed = prefix.iter().filter(|event| {
+        matches!(event, JournalEvent::ActionCompletedEnvelope { ticket: actual, .. } if *actual == ticket)
+    });
+    assert_eq!(completed.count(), 1);
+}
+
 fn recover(case: Case, interrupted: bool) -> TestResult<Vec<JournalEvent>> {
     let directory = tempfile::tempdir()?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let port = Arc::new(cut::CutJournal::new(journal.clone()));
     let (mut live, ticket, ready) = dispatch(&journal, port, case)?;
     let output = ready.output_slot;
-    compare(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
+    assert_poisoned_tick(&mut live);
     let mut state = live.inspect_run_state(RUN)?.clone();
-    compare(state.frame.read_slot(output)?, &ready.value)?;
-    compare(state.frame.read_taint(output)?, ready.taint)?;
-    compare(
+    assert_completed_output(
+        state.frame.read_slot(output)?,
+        state.frame.read_taint(output)?,
         live.lookup_pending_action_ticket(RUN, u64::from(ticket.step.get())),
-        None,
-    )?;
+        &ready,
+    );
     if interrupted {
         live.resume_run(RUN)?;
-        compare(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
+        assert_poisoned_tick(&mut live);
     }
     let prefix = journal.events_for_run_full(RUN)?;
-    compare(
-        prefix
-            .iter()
-            .filter(|event| matches!(event, JournalEvent::RunResumed { .. }))
-            .count(),
-        usize::from(interrupted),
-    )?;
+    assert_completion_prefix(&prefix, interrupted, ticket);
     if interrupted {
         let resumed = prefix
             .iter()
@@ -226,10 +250,6 @@ fn recover(case: Case, interrupted: bool) -> TestResult<Vec<JournalEvent>> {
             .ok_or("journal accounting overflow")?;
     }
     compare(live.inspect_run_state(RUN)?, &state)?;
-    let completed = prefix.iter().filter(|event| {
-        matches!(event, JournalEvent::ActionCompletedEnvelope { ticket: actual, .. } if *actual == ticket)
-    });
-    compare(completed.count(), 1)?;
     let receipt = journal.run_inputs(RUN)?;
     drop(live);
     drop(journal);
@@ -287,29 +307,33 @@ fn finish(
         .into());
     }
     let events = journal.events_for_run_full(RUN)?;
-    compare(events.get(..prefix.len()), Some(prefix))?;
-    compare(
+    assert_finished_journal(&events, prefix);
+    Ok(events)
+}
+
+fn assert_finished_journal(events: &[JournalEvent], prefix: &[JournalEvent]) {
+    assert_eq!(events.get(..prefix.len()), Some(prefix));
+    assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         1,
-    )?;
-    compare(
+    );
+    assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { .. }))
             .count(),
         1,
-    )?;
-    compare(
+    );
+    assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
             .count(),
         1,
-    )?;
-    Ok(events)
+    );
 }
 
 fn verify_terminal(
@@ -323,18 +347,45 @@ fn verify_terminal(
     let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     let counters = recovered.counters_snapshot();
     let boundary = recovered.pending_boundary_snapshot(8);
-    compare(
+    assert_terminal_resume_refused(&recovered);
+    recovered.complete_action_with_output(ticket, ready)?;
+    assert_late_completion_ignored(&mut recovered, counters, boundary);
+    assert_terminal_records(
+        &journal.events_for_run_full(RUN)?,
+        events,
+        journal.run_inputs(RUN)?,
+        receipt,
+    );
+    Ok(())
+}
+
+fn assert_terminal_resume_refused(recovered: &Runtime) {
+    assert_eq!(
         recovered.recover_and_resume(RUN),
         Err(RuntimeError::RecoveryCannotResume {
             reason: String::from("terminal_state"),
         }),
-    )?;
-    recovered.complete_action_with_output(ticket, ready)?;
-    compare(recovered.tick_all(), Err(RuntimeError::RunNotFound))?;
-    compare(recovered.counters_snapshot(), counters)?;
-    compare(recovered.pending_boundary_snapshot(8), boundary)?;
-    compare(journal.events_for_run_full(RUN)?.as_slice(), events)?;
-    compare(journal.run_inputs(RUN)?, receipt)
+    );
+}
+
+fn assert_late_completion_ignored(
+    recovered: &mut Runtime,
+    counters: vb_runtime::counters::CounterSnapshot,
+    boundary: vb_runtime::runtime::RuntimePendingBoundarySnapshot,
+) {
+    assert_eq!(recovered.tick_all(), Err(RuntimeError::RunNotFound));
+    assert_eq!(recovered.counters_snapshot(), counters);
+    assert_eq!(recovered.pending_boundary_snapshot(8), boundary);
+}
+
+fn assert_terminal_records(
+    actual: &[JournalEvent],
+    expected: &[JournalEvent],
+    receipt: Option<vb_storage::RunInputsRecord>,
+    expected_receipt: Option<vb_storage::RunInputsRecord>,
+) {
+    assert_eq!(actual, expected);
+    assert_eq!(receipt, expected_receipt);
 }
 
 fn uninterrupted(case: Case) -> TestResult<Vec<JournalEvent>> {
@@ -358,6 +409,20 @@ struct Observation {
     slots: Vec<vb_storage::recovery::RecoveredSlotEntry>,
 }
 
+fn assert_terminal_result(
+    run: RunId,
+    attempt: u16,
+    extra: Option<(RunId, vb_core::SlotIdx, u16)>,
+    slot: &vb_storage::recovery::RecoveredSlotEntry,
+    case: Case,
+) {
+    assert_eq!(extra, None);
+    assert_eq!(run, RUN);
+    assert_eq!(attempt, 1);
+    assert_eq!(slot.value, SlotValue::I64(case.output));
+    assert_eq!(slot.taint, case.taint);
+}
+
 fn observe(events: Vec<JournalEvent>, case: Case) -> TestResult<Observation> {
     let frame = vb_storage::recovery::recover_raw_runtime_frame_seed_from_events(&events)?;
     if !frame.pending_actions.is_empty() {
@@ -373,16 +438,12 @@ fn observe(events: Vec<JournalEvent>, case: Case) -> TestResult<Observation> {
         _ => None,
     });
     let (run, result, attempt) = finished.next().ok_or("missing result")?;
-    compare(finished.next(), None)?;
-    compare(run, RUN)?;
-    compare(attempt, 1)?;
     let slot = frame
         .slots
         .iter()
         .find(|entry| entry.slot == result)
         .ok_or("result slot absent")?;
-    compare(slot.value, SlotValue::I64(case.output))?;
-    compare(slot.taint, case.taint)?;
+    assert_terminal_result(run, attempt, finished.next(), slot, case);
     // Resume records carry wall-clock timestamps and shift subsequent sequence numbers.
     // Both action records precede the cut, so compare their complete envelopes.
     let actions: Vec<_> = events
@@ -431,7 +492,7 @@ fn check_refusal(
     let receipt = journal.run_inputs(RUN)?;
     port.arm(refusal)?;
     live.resume_run(RUN)?;
-    compare(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
+    assert_poisoned_tick(live);
     compare(port.consumed()?, true)?;
     let after = journal.events_for_run_full(RUN)?;
     compare(after.get(..prefix.len()), Some(prefix.as_slice()))?;
@@ -467,7 +528,7 @@ fn scripted_retry(case: Case, faults: &[cut::Refusal], reopen: bool) -> TestResu
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let port = Arc::new(cut::CutJournal::new(journal.clone()));
     let (mut live, ticket, ready) = dispatch(&journal, port.clone(), case)?;
-    compare(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
+    assert_poisoned_tick(&mut live);
     let receipt = journal.run_inputs(RUN)?;
     for &fault in faults {
         check_refusal(&mut live, &journal, &port, fault, ticket)?;

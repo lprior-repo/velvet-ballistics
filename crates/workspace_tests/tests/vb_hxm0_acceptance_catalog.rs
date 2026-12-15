@@ -80,21 +80,23 @@ fn valid_bad_scenario(id: &'static str) -> Scenario {
 fn test_catalog_lists_every_master_doc_behavior_by_scenario_id() -> io::Result<()> {
     let scenarios = catalog();
 
-    let validation = validate_catalog(scenarios);
     write_vb_kyyf_traceability(scenarios)?;
+    let evidence = fs::metadata(workspace_root()?.join(VB_KYYF_TRACEABILITY_PATH))?;
+    assert_master_catalog(scenarios, evidence.len());
+    assert_bdd_kyyf_007_catalog_target_matches_planned_po_007(scenarios)?;
+    assert_vb_njju_catalog_rows_are_public_and_executable(scenarios);
+    Ok(())
+}
 
-    assert_eq!(validation, Ok(()));
+fn assert_master_catalog(scenarios: &[Scenario], evidence_bytes: u64) {
+    assert_eq!(validate_catalog(scenarios), Ok(()));
     let actual_behavior_rows: Vec<(&str, &str)> = scenarios
         .iter()
         .filter(|scenario| scenario.id.starts_with("VB-BDD-CATALOG-"))
         .map(|scenario| (scenario.master_behavior, scenario.id))
         .collect();
     assert_eq!(actual_behavior_rows, REQUIRED_BEHAVIOR_ROWS);
-    assert_bdd_kyyf_007_catalog_target_matches_planned_po_007(scenarios)?;
-    assert_vb_njju_catalog_rows_are_public_and_executable(scenarios);
-    assert!(fs::metadata(workspace_root()?.join(VB_KYYF_TRACEABILITY_PATH))?.len() > 0);
-
-    Ok(())
+    assert!(evidence_bytes > 0);
 }
 
 fn assert_vb_njju_catalog_rows_are_public_and_executable(scenarios: &[Scenario]) {
@@ -135,30 +137,46 @@ fn assert_bdd_kyyf_007_catalog_target_matches_planned_po_007(
     let path = workspace_root()?.join(VB_KYYF_PROOF_OBLIGATIONS_PATH);
     if path.try_exists()? {
         let planned = fs::read_to_string(path)?;
-        if !planned.lines().any(|line| line.trim() == fixture) {
+        let mut matching_line = None;
+        for line in planned.lines().filter(|line| !line.trim().is_empty()) {
+            let row: serde_json::Value = serde_json::from_str(line)?;
+            if row.get("id").and_then(serde_json::Value::as_str) != Some("PO-007") {
+                continue;
+            }
+            if matching_line.is_some() {
+                return Err(io::Error::other("duplicate PO-007 in the tracked plan"));
+            }
+            matching_line = Some(line.trim());
+        }
+        if matching_line != Some(fixture) {
             return Err(io::Error::other(
                 "PO-007 fixture differs from the tracked plan",
             ));
         }
     }
     let obligation: serde_json::Value = serde_json::from_str(fixture)?;
-    if actual_target != Some(VB_KYYF_TRACEABILITY_PATH)
-        || obligation.get("id").and_then(serde_json::Value::as_str) != Some("PO-007")
-        || obligation
+    assert_catalog_contract(actual_target, &obligation);
+    Ok(())
+}
+
+fn assert_catalog_contract(actual_target: Option<&str>, obligation: &serde_json::Value) {
+    assert_eq!(actual_target, Some(VB_KYYF_TRACEABILITY_PATH));
+    assert_eq!(
+        obligation.get("id").and_then(serde_json::Value::as_str),
+        Some("PO-007")
+    );
+    assert_eq!(
+        obligation
             .get("requirement_id")
-            .and_then(serde_json::Value::as_str)
-            != Some("BDD-KYYF-007")
-        || !obligation
+            .and_then(serde_json::Value::as_str),
+        Some("BDD-KYYF-007")
+    );
+    assert!(
+        obligation
             .get("expected_evidence")
             .and_then(serde_json::Value::as_str)
             .is_some_and(|text| text.contains(VB_KYYF_TRACEABILITY_PATH))
-    {
-        return Err(io::Error::other(
-            "acceptance catalog target differs from PO-007",
-        ));
-    }
-
-    Ok(())
+    );
 }
 
 fn write_vb_kyyf_traceability(scenarios: &[Scenario]) -> io::Result<()> {

@@ -17,23 +17,23 @@ fn shape_error() -> CompileError {
 }
 
 #[test]
-fn public_compile_rejects_default_matching_nonmapping_examples() -> TestResult {
+fn public_compile_rejects_default_matching_nonmapping_examples() {
     for input in ["3", "[3]", "null"] {
         let text = source(&format!("  - input: {input}\n    expected: {{value: 42}}"));
-        let parsed = vb_compile::parse_workflow_source(&text)?;
         let expected = Err(CompileErrors(vec![shape_error()]));
         assert_eq!(
             vb_compile::compile_workflow(text.as_bytes()).map(|_| ()),
             expected
         );
-        assert_eq!(vb_compile::compile_source(&parsed).map(|_| ()), expected);
+        let compiled = vb_compile::parse_workflow_source(&text)
+            .map(|parsed| vb_compile::compile_source(&parsed).map(|_| ()));
+        assert_eq!(compiled, Ok(expected));
     }
     let text = source("  - input: {}");
     assert_eq!(
         vb_compile::compile_workflow(text.as_bytes()).map(|_| ()),
         Err(CompileErrors(vec![shape_error()]))
     );
-    Ok(())
 }
 
 #[test]
@@ -100,18 +100,23 @@ fn shape_rejection_report() -> serde_json::Value {
     })
 }
 
-fn assert_compile_rejection(
+fn check_compile_rejection(
     output: std::process::Output,
     expected: &serde_json::Value,
 ) -> TestResult {
-    if output.status.code() != Some(2) || !output.stdout.is_empty() {
-        return Err(format!("expected validation exit 2 and empty stdout, got {output:?}").into());
-    }
     let report: serde_json::Value = serde_saphyr::from_str(std::str::from_utf8(&output.stderr)?)?;
-    if &report != expected {
-        return Err(format!("expected {expected}, got {report}").into());
-    }
+    assert_compile_rejection(&output, &report, expected);
     Ok(())
+}
+
+fn assert_compile_rejection(
+    output: &std::process::Output,
+    report: &serde_json::Value,
+    expected: &serde_json::Value,
+) {
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert_eq!(output.stdout.as_slice(), b"");
+    assert_eq!(report, expected);
 }
 
 #[test]
@@ -120,11 +125,41 @@ fn malformed_examples_preserve_compile_category_in_all_cli_profiles() -> TestRes
     for profile in ["quick", "standard", "full"] {
         for input in ["3", "[3]", "null"] {
             let text = source(&format!("  - input: {input}\n    expected: {{value: 42}}"));
-            assert_compile_rejection(verify(&text, profile)?, &expected)?;
+            check_compile_rejection(verify(&text, profile)?, &expected)?;
         }
-        assert_compile_rejection(verify(&source("  - input: {}"), profile)?, &expected)?;
+        check_compile_rejection(verify(&source("  - input: {}"), profile)?, &expected)?;
     }
     Ok(())
+}
+
+fn assert_successful_verification(
+    output: &std::process::Output,
+    report: &serde_json::Value,
+    profile: &str,
+) {
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stderr.as_slice(), b"");
+    assert_eq!(report.get("success"), Some(&serde_json::json!(true)));
+    assert_eq!(report.get("profile"), Some(&serde_json::json!(profile)));
+    assert_eq!(report.get("warnings"), Some(&serde_json::json!([])));
+    let expected = if profile == "quick" {
+        serde_json::json!(["yaml_parse", "compilation", "ir_validation", "examples"])
+    } else {
+        serde_json::json!([
+            "yaml_parse",
+            "compilation",
+            "ir_validation",
+            "budget_computation",
+            "boundedness_policy",
+            "examples"
+        ])
+    };
+    assert_eq!(report.get("checks"), Some(&expected));
 }
 
 #[test]
@@ -136,35 +171,12 @@ fn valid_defaults_inputs_and_expected_results_work_in_all_cli_profiles() -> Test
     for profile in ["quick", "standard", "full"] {
         for text in [text.as_str(), composite] {
             let output = verify(text, profile)?;
-            assert_eq!(
-                output.status.code(),
-                Some(0),
-                "{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            assert_eq!(output.stderr.as_slice(), b"");
             let report: serde_json::Value =
                 serde_saphyr::from_str(std::str::from_utf8(&output.stdout)?)?;
-            assert_eq!(report.get("success"), Some(&serde_json::json!(true)));
-            assert_eq!(report.get("profile"), Some(&serde_json::json!(profile)));
-            assert_eq!(report.get("warnings"), Some(&serde_json::json!([])));
-            let checks = report.get("checks").ok_or("missing checks")?;
-            let expected = if profile == "quick" {
-                serde_json::json!(["yaml_parse", "compilation", "ir_validation", "examples"])
-            } else {
-                serde_json::json!([
-                    "yaml_parse",
-                    "compilation",
-                    "ir_validation",
-                    "budget_computation",
-                    "boundedness_policy",
-                    "examples"
-                ])
-            };
-            assert_eq!(checks, &expected);
+            assert_successful_verification(&output, &report, profile);
         }
         let wrong = source("  - input: {}\n    expected: {value: 43}");
-        assert_compile_rejection(
+        check_compile_rejection(
             verify(&wrong, profile)?,
             &rejection_report("example 0: result differs from expected"),
         )?;

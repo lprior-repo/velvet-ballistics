@@ -1,4 +1,3 @@
-
 #[test]
 fn run_header_overwrite_replaces_existing_header() {
     let (_guard, journal) = open_journal();
@@ -410,6 +409,12 @@ fn encode_decode_roundtrip_for_ask_timed_out_record_uses_distinct_kind() -> Resu
 }
 
 #[test]
+fn ask_timed_out_wire_id_is_29_in_schema_1() {
+    assert_eq!(RecordKind::AskTimedOut.id(), 29);
+    assert_eq!(crate::constants::CURRENT_SCHEMA_VERSION, 1);
+}
+
+#[test]
 fn encode_decode_roundtrip_for_retry_scheduled_record() {
     let event = JournalEvent::RetryScheduledEvent {
         run: RunId::new(13),
@@ -450,7 +455,6 @@ fn encode_decode_roundtrip_for_run_cancelled_record() {
         .expect("decoding should succeed");
     assert_eq!(decoded, event);
 }
-
 
 fn encode_and_patch_field(
     event: &JournalEvent,
