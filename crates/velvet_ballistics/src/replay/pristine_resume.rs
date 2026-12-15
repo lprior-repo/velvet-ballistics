@@ -1,3 +1,5 @@
+mod tail;
+
 use crate::app_impl::prelude::*;
 use crate::run_compiled_runtime::completion_output::{
     completion_after_execution, completion_json, completion_text, matching_completion,
@@ -47,37 +49,11 @@ pub(super) fn select_pristine_resume(
         && *admitted == run
         && first.get() == 0
         && second.get() == 1
-        && pristine_tail(run, tail)
+        && tail::pristine_tail(run, tail)
     {
         return Ok(());
     }
     Err(original)
-}
-
-fn pristine_tail(run: vb_core::RunId, events: &[vb_storage::JournalEvent]) -> bool {
-    match events {
-        [
-            vb_storage::JournalEvent::CompatibilityDecisionEvent {
-                run: owner,
-                seq,
-                decision,
-            },
-            vb_storage::JournalEvent::RunBudgetOriginEvent {
-                run: origin_owner,
-                seq: origin_seq,
-                started_millis,
-            },
-        ] => {
-            *owner == run
-                && seq.get() == 2
-                && *origin_owner == run
-                && origin_seq.get() == 3
-                && *started_millis > 0
-                && decision.boundary == vb_storage::compat::CompatBoundary::IrVersion
-                && decision.authorize_live_effect().is_ok()
-        }
-        _ => false,
-    }
 }
 
 fn recover_pristine_once(
