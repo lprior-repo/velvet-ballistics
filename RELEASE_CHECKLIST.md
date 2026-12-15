@@ -36,9 +36,24 @@ Use this checklist before cutting any release of `velvet-ballistics`.
   ```bash
   cargo check --workspace --all-targets
   cargo test --workspace --all-features
-  cargo test --workspace --all-targets
+  mkdir -p target
+  rustc --edition=2024 -Dwarnings --test verification/all-targets.rs -o target/all-targets-tests
+  target/all-targets-tests
+  rustc --edition=2024 -Dwarnings verification/all-targets.rs -o target/all-targets
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$PWD/target/all-targets" \
+    timeout 60m cargo test --locked --workspace --all-targets
   cargo test --doc
   ```
+
+  On x86-64 Linux, Cargo's `--all-targets` includes fuzz binaries marked
+  `test = false`. Without a run limit, libFuzzer keeps generating inputs.
+  The Rust runner uses the crate root from rustc's dependency file to identify
+  native fuzz targets. It passes `-seed=1 -runs=1 -timeout=30` to those targets
+  and preserves the arguments and exit status of ordinary tests and benchmarks.
+  Compare the `[bounded libFuzzer]` entries with the declared native fuzz targets
+  (currently 71 of 97 binaries). Set `RUST_TEST_THREADS` through the environment
+  if needed. Run the dedicated fuzz campaign separately.
+
 - [ ] Confirm `release` and `hardened` profiles build cleanly:
   ```bash
   cargo build --workspace --release
