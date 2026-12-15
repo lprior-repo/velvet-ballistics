@@ -1,3 +1,4 @@
+use crate::UtcTimestamp;
 use crate::errors::{
     CollectExtraHydrationFailureKind, CollectPageOrderViolationKind, CoreError, DiagnosticCode,
     EngineError,
@@ -5,7 +6,6 @@ use crate::errors::{
 use crate::ids::{
     ActionId, BlobId, ConstIdx, ExprIdx, ListId, ObjectId, RunId, SlotIdx, StepIdx, SymbolId,
 };
-use chrono::Utc;
 
 #[test]
 fn core_error_diagnostic_code_invalid_program_counter() {
@@ -1046,7 +1046,7 @@ fn core_error_collect_evidence_capacity_exceeded_exact_variant() {
 
 #[test]
 fn core_error_lifecycle_storage_unavailable_exact_variant() {
-    let ts = Utc::now();
+    let ts = UtcTimestamp::now();
     let error = CoreError::LifecycleStorageUnavailable {
         code: DiagnosticCode::new(0x1501),
         context: String::from("disk full"),
@@ -1070,7 +1070,7 @@ fn core_error_lifecycle_storage_unavailable_exact_variant() {
 
 #[test]
 fn core_error_lifecycle_duplicate_request_exact_variant() {
-    let ts = Utc::now();
+    let ts = UtcTimestamp::now();
     let error = CoreError::LifecycleDuplicateRequest {
         code: DiagnosticCode::new(0x1502),
         context: String::from("dup"),
@@ -1097,7 +1097,7 @@ fn core_error_lifecycle_duplicate_request_exact_variant() {
 
 #[test]
 fn core_error_lifecycle_stale_request_exact_variant() {
-    let ts = Utc::now();
+    let ts = UtcTimestamp::now();
     let error = CoreError::LifecycleStaleRequest {
         code: DiagnosticCode::new(0x1503),
         context: String::from("stale"),
@@ -1124,7 +1124,7 @@ fn core_error_lifecycle_stale_request_exact_variant() {
 
 #[test]
 fn core_error_lifecycle_invalid_transition_exact_variant() {
-    let ts = Utc::now();
+    let ts = UtcTimestamp::now();
     let error = CoreError::LifecycleInvalidTransition {
         code: DiagnosticCode::new(0x1504),
         context: String::from("bad transition"),
@@ -1151,7 +1151,7 @@ fn core_error_lifecycle_invalid_transition_exact_variant() {
 
 #[test]
 fn core_error_journal_write_failure_exact_variant() {
-    let ts = Utc::now();
+    let ts = UtcTimestamp::now();
     let error = CoreError::JournalWriteFailure {
         code: DiagnosticCode::new(0x1505),
         context: String::from("io error"),
@@ -1175,7 +1175,7 @@ fn core_error_journal_write_failure_exact_variant() {
 
 #[test]
 fn core_error_replay_corruption_exact_variant() {
-    let ts = Utc::now();
+    let ts = UtcTimestamp::now();
     let error = CoreError::ReplayCorruption {
         code: DiagnosticCode::new(0x1506),
         context: String::from("checksum mismatch"),
@@ -1245,7 +1245,7 @@ fn core_error_diagnostic_code_lifecycle_storage_unavailable() {
     let error = CoreError::LifecycleStorageUnavailable {
         code: DiagnosticCode::new(0x1501),
         context: String::new(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
     };
     assert_eq!(error.diagnostic_code(), DiagnosticCode::new(0x1501));
@@ -1256,7 +1256,7 @@ fn core_error_diagnostic_code_lifecycle_duplicate_request() {
     let error = CoreError::LifecycleDuplicateRequest {
         code: DiagnosticCode::new(0x1502),
         context: String::new(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
         command: None,
     };
@@ -1268,7 +1268,7 @@ fn core_error_diagnostic_code_lifecycle_stale_request() {
     let error = CoreError::LifecycleStaleRequest {
         code: DiagnosticCode::new(0x1503),
         context: String::new(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
         command: None,
     };
@@ -1280,7 +1280,7 @@ fn core_error_diagnostic_code_lifecycle_invalid_transition() {
     let error = CoreError::LifecycleInvalidTransition {
         code: DiagnosticCode::new(0x1504),
         context: String::new(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
         command: None,
     };
@@ -1292,7 +1292,7 @@ fn core_error_diagnostic_code_journal_write_failure() {
     let error = CoreError::JournalWriteFailure {
         code: DiagnosticCode::new(0x1505),
         context: String::new(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
     };
     assert_eq!(error.diagnostic_code(), DiagnosticCode::new(0x1505));
@@ -1303,7 +1303,7 @@ fn core_error_diagnostic_code_replay_corruption() {
     let error = CoreError::ReplayCorruption {
         code: DiagnosticCode::new(0x1506),
         context: String::new(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
     };
     assert_eq!(error.diagnostic_code(), DiagnosticCode::new(0x1506));

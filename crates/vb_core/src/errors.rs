@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::UtcTimestamp;
 use crate::action::{ActionFailureReport, ActionResumeReport};
 use crate::capability::{Capability, CapabilitySet};
 use crate::diagnostic::{DiagnosticCode, HasSymbolicCode, SymbolicCode};
@@ -8,7 +9,6 @@ use crate::ids::{
     SymbolId,
 };
 use crate::span::SpanError;
-use chrono::{DateTime, Utc};
 use thiserror::Error;
 
 pub type CoreResult<T> = Result<T, CoreError>;
@@ -219,7 +219,7 @@ pub struct CollectEvidenceCapacityExceeded {
 pub struct LifecycleStorageUnavailable {
     pub code: DiagnosticCode,
     pub context: String,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: UtcTimestamp,
     pub bead_id: Option<RunId>,
 }
 
@@ -227,7 +227,7 @@ pub struct LifecycleStorageUnavailable {
 pub struct LifecycleDuplicateRequest {
     pub code: DiagnosticCode,
     pub context: String,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: UtcTimestamp,
     pub bead_id: Option<RunId>,
     pub command: Option<&'static str>,
 }
@@ -236,7 +236,7 @@ pub struct LifecycleDuplicateRequest {
 pub struct LifecycleStaleRequest {
     pub code: DiagnosticCode,
     pub context: String,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: UtcTimestamp,
     pub bead_id: Option<RunId>,
     pub command: Option<&'static str>,
 }
@@ -245,7 +245,7 @@ pub struct LifecycleStaleRequest {
 pub struct LifecycleInvalidTransition {
     pub code: DiagnosticCode,
     pub context: String,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: UtcTimestamp,
     pub bead_id: Option<RunId>,
     pub command: Option<&'static str>,
 }
@@ -254,7 +254,7 @@ pub struct LifecycleInvalidTransition {
 pub struct JournalWriteFailure {
     pub code: DiagnosticCode,
     pub context: String,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: UtcTimestamp,
     pub bead_id: Option<RunId>,
 }
 
@@ -262,7 +262,7 @@ pub struct JournalWriteFailure {
 pub struct ReplayCorruption {
     pub code: DiagnosticCode,
     pub context: String,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: UtcTimestamp,
     pub bead_id: Option<RunId>,
 }
 
@@ -398,14 +398,14 @@ pub enum CoreError {
     LifecycleStorageUnavailable {
         code: DiagnosticCode,
         context: String,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
         bead_id: Option<RunId>,
     },
     #[error("lifecycle duplicate request: {context}")]
     LifecycleDuplicateRequest {
         code: DiagnosticCode,
         context: String,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
         bead_id: Option<RunId>,
         command: Option<&'static str>,
     },
@@ -413,7 +413,7 @@ pub enum CoreError {
     LifecycleStaleRequest {
         code: DiagnosticCode,
         context: String,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
         bead_id: Option<RunId>,
         command: Option<&'static str>,
     },
@@ -421,7 +421,7 @@ pub enum CoreError {
     LifecycleInvalidTransition {
         code: DiagnosticCode,
         context: String,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
         bead_id: Option<RunId>,
         command: Option<&'static str>,
     },
@@ -429,14 +429,14 @@ pub enum CoreError {
     JournalWriteFailure {
         code: DiagnosticCode,
         context: String,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
         bead_id: Option<RunId>,
     },
     #[error("replay corruption: {context}")]
     ReplayCorruption {
         code: DiagnosticCode,
         context: String,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
         bead_id: Option<RunId>,
     },
     #[error("invalid span: start {start} is greater than end {end}")]

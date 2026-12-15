@@ -102,7 +102,7 @@ proptest! {
 
 #[test]
 fn core_error_all_variants_produce_registered_codes() {
-    use chrono::Utc;
+    use vb_core::UtcTimestamp;
     use vb_core::diagnostic::CODE_REGISTRY;
     use vb_core::ids::{ActionId, BlobId, ConstIdx, ExprIdx, ListId, ObjectId, SymbolId};
 
@@ -219,40 +219,40 @@ fn core_error_all_variants_produce_registered_codes() {
         CoreError::LifecycleStorageUnavailable {
             code: vb_core::diagnostic::DiagnosticCode::new(0x1501),
             context: "test".into(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::UNIX_EPOCH,
             bead_id: None,
         },
         CoreError::LifecycleDuplicateRequest {
             code: vb_core::diagnostic::DiagnosticCode::new(0x1502),
             context: "test".into(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::UNIX_EPOCH,
             bead_id: None,
             command: None,
         },
         CoreError::LifecycleStaleRequest {
             code: vb_core::diagnostic::DiagnosticCode::new(0x1503),
             context: "test".into(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::UNIX_EPOCH,
             bead_id: None,
             command: None,
         },
         CoreError::LifecycleInvalidTransition {
             code: vb_core::diagnostic::DiagnosticCode::new(0x1504),
             context: "test".into(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::UNIX_EPOCH,
             bead_id: None,
             command: None,
         },
         CoreError::JournalWriteFailure {
             code: vb_core::diagnostic::DiagnosticCode::new(0x1505),
             context: "test".into(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::UNIX_EPOCH,
             bead_id: None,
         },
         CoreError::ReplayCorruption {
             code: vb_core::diagnostic::DiagnosticCode::new(0x1506),
             context: "test".into(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::UNIX_EPOCH,
             bead_id: None,
         },
     ];

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use vb_core::UtcTimestamp;
 
 pub(crate) fn is_valid_sha(s: &str) -> bool {
     if s.len() < 7 || s.len() > 64 {
@@ -9,13 +9,7 @@ pub(crate) fn is_valid_sha(s: &str) -> bool {
 }
 
 pub(crate) fn is_valid_timestamp(s: &str) -> bool {
-    if !s.ends_with('Z') {
-        return false;
-    }
-    DateTime::parse_from_rfc3339(s)
-        .ok()
-        .map(|dt| dt.with_timezone(&Utc))
-        .is_some()
+    s.ends_with('Z') && UtcTimestamp::parse_from_rfc3339(s).is_ok()
 }
 
 pub(crate) fn is_integer_value(v: &serde_json::Value) -> bool {

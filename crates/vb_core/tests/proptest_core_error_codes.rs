@@ -495,7 +495,7 @@ fn lifecycle_storage_unavailable_returns_correct_code() {
     let err = CoreError::LifecycleStorageUnavailable {
         code: DiagnosticCode::new(0x1501),
         context: "test".into(),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         bead_id: Some(RunId::new(1)),
     };
     assert_eq!(
@@ -510,7 +510,7 @@ fn lifecycle_duplicate_request_returns_correct_code() {
     let err = CoreError::LifecycleDuplicateRequest {
         code: DiagnosticCode::new(0x1502),
         context: "test".into(),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         bead_id: Some(RunId::new(1)),
         command: Some("run"),
     };
@@ -526,7 +526,7 @@ fn lifecycle_stale_request_returns_correct_code() {
     let err = CoreError::LifecycleStaleRequest {
         code: DiagnosticCode::new(0x1503),
         context: "test".into(),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         bead_id: Some(RunId::new(1)),
         command: Some("cancel"),
     };
@@ -542,7 +542,7 @@ fn lifecycle_invalid_transition_returns_correct_code() {
     let err = CoreError::LifecycleInvalidTransition {
         code: DiagnosticCode::new(0x1504),
         context: "test".into(),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         bead_id: Some(RunId::new(1)),
         command: Some("run"),
     };
@@ -558,7 +558,7 @@ fn journal_write_failure_returns_correct_code() {
     let err = CoreError::JournalWriteFailure {
         code: DiagnosticCode::new(0x1505),
         context: "test".into(),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         bead_id: Some(RunId::new(1)),
     };
     assert_eq!(
@@ -573,7 +573,7 @@ fn replay_corruption_returns_correct_code() {
     let err = CoreError::ReplayCorruption {
         code: DiagnosticCode::new(0x1506),
         context: "test".into(),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         bead_id: Some(RunId::new(1)),
     };
     assert_eq!(

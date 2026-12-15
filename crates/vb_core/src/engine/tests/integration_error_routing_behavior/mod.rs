@@ -1050,7 +1050,7 @@ fn lifecycle_storage_unavailable_routing() -> Result<(), String> {
     let error = EngineError::LifecycleStorageUnavailable {
         code: crate::diagnostic::DiagnosticCode::new(0x1501),
         context: String::from("disk full"),
-        timestamp: chrono::Utc::now(),
+        timestamp: crate::UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
     };
 
@@ -1077,7 +1077,7 @@ fn lifecycle_duplicate_request_routing() -> Result<(), String> {
     let error = EngineError::LifecycleDuplicateRequest {
         code: crate::diagnostic::DiagnosticCode::new(0x1502),
         context: String::from("dup request"),
-        timestamp: chrono::Utc::now(),
+        timestamp: crate::UtcTimestamp::UNIX_EPOCH,
         bead_id: Some(RunId::new(5)),
         command: Some("run"),
     };
@@ -1098,7 +1098,7 @@ fn lifecycle_stale_request_routing() -> Result<(), String> {
     let error = EngineError::LifecycleStaleRequest {
         code: crate::diagnostic::DiagnosticCode::new(0x1503),
         context: String::from("stale"),
-        timestamp: chrono::Utc::now(),
+        timestamp: crate::UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
         command: None,
     };
@@ -1119,7 +1119,7 @@ fn lifecycle_invalid_transition_routing() -> Result<(), String> {
     let error = EngineError::LifecycleInvalidTransition {
         code: crate::diagnostic::DiagnosticCode::new(0x1504),
         context: String::from("bad state"),
-        timestamp: chrono::Utc::now(),
+        timestamp: crate::UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
         command: Some("step"),
     };
@@ -1140,7 +1140,7 @@ fn journal_write_failure_routing() -> Result<(), String> {
     let error = EngineError::JournalWriteFailure {
         code: crate::diagnostic::DiagnosticCode::new(0x1505),
         context: String::from("io fail"),
-        timestamp: chrono::Utc::now(),
+        timestamp: crate::UtcTimestamp::UNIX_EPOCH,
         bead_id: Some(RunId::new(3)),
     };
 
@@ -1160,7 +1160,7 @@ fn replay_corruption_routing() -> Result<(), String> {
     let error = EngineError::ReplayCorruption {
         code: crate::diagnostic::DiagnosticCode::new(0x1506),
         context: String::from("checksum fail"),
-        timestamp: chrono::Utc::now(),
+        timestamp: crate::UtcTimestamp::UNIX_EPOCH,
         bead_id: None,
     };
 
