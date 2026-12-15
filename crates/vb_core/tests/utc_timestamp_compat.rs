@@ -111,6 +111,33 @@ fn chrono_relaxed_input_acceptance_and_normalization() -> TestResult {
     Ok(())
 }
 
+fn assert_strict_rejection(raw: &str) {
+    assert_eq!(
+        UtcTimestamp::parse_from_rfc3339(raw),
+        Err(vb_core::ParseTimestampError),
+        "{raw:?}"
+    );
+}
+
+#[test]
+fn trailing_whitespace_is_accepted_only_by_relaxed_readers() -> TestResult {
+    for raw in [
+        "1970-01-01T00:00:00Z  ",
+        "1970-01-01T00:00:00z\n",
+        "1969-12-31T19:00:00-05:00\r\n",
+        "1970-01-01T00:00:00+00:00\u{2002}",
+    ] {
+        assert_parse(
+            raw,
+            "1970-01-01T00:00:00Z",
+            &serde_json::to_string(raw)?,
+            &postcard::to_allocvec(raw)?,
+        );
+        assert_strict_rejection(raw);
+    }
+    Ok(())
+}
+
 #[test]
 fn chrono_fixture_sizes() {
     assert_eq!(TIMESTAMPS.lines().count(), 25);
