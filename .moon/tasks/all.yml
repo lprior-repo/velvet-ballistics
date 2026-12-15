@@ -364,6 +364,110 @@ tasks:
     options:
       runInCI: true
 
+  verify-dst:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks target/tmp
+      flock --shared target/moon-locks/source-mutation.lock \
+        env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" \
+        timeout 30m rustup run nightly-2026-04-28 bash scripts/check-dst.sh
+    toolchains:
+      - rust
+    inputs:
+      - '@globs(sources)'
+      - '@globs(tests)'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'fuzz/Cargo.toml'
+      - 'rust-toolchain.toml'
+      - '.cargo/config.toml'
+      - '.moon/tasks/all.yml'
+      - 'scripts/check-dst.sh'
+      - 'velvet-ballistics-MASTER.md'
+    options:
+      runInCI: true
+      cache: false
+
+  verify-dst-mutants:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks target/tmp
+      for runner in check-queue-mutants check-crash-mutants; do
+        echo "Running $runner"
+        flock --shared target/moon-locks/source-mutation.lock \
+          env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" \
+          timeout 30m rustup run nightly-2026-04-28 bash "scripts/$runner.sh"
+      done
+    toolchains:
+      - rust
+    inputs:
+      - '@globs(sources)'
+      - '@globs(tests)'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'fuzz/Cargo.toml'
+      - 'rust-toolchain.toml'
+      - '.cargo/config.toml'
+      - '.moon/tasks/all.yml'
+      - 'scripts/check-queue-mutants.sh'
+      - 'scripts/check-crash-mutants.sh'
+      - 'scripts/check-wal-sync.sh'
+      - 'velvet-ballistics-MASTER.md'
+    options:
+      runInCI: true
+      cache: false
+
+  verify-dst-models:
+    script: |
+      set -euo pipefail
+      if [[ -z "${TLA2TOOLS_JAR:-}" || ! -r "$TLA2TOOLS_JAR" || ! -f "$TLA2TOOLS_JAR" ]]; then
+        echo 'Set TLA2TOOLS_JAR to the TLA+ tools 1.8.0 jar for the DST models.' >&2
+        exit 127
+      fi
+      mkdir -p target/moon-locks target/tlc-tmp
+      export TMPDIR="$PWD/target/tlc-tmp"
+      for runner in check-crash-model check-retry-models check-reservation-model; do
+        echo "Running $runner"
+        flock --exclusive target/moon-locks/tlc-runner.lock timeout 15m bash "scripts/$runner.sh"
+      done
+    toolchains:
+      - rust
+    inputs:
+      - '.moon/tasks/all.yml'
+      - 'specs/*.tla'
+      - 'specs/*.cfg'
+      - 'scripts/check-crash-model.sh'
+      - 'scripts/check-retry-models.sh'
+      - 'scripts/check-reservation-model.sh'
+      - 'scripts/queue-crash-oracle.py'
+      - 'crates/vb_storage/src/queue/writer/crash_prefixes.txt'
+    options:
+      runInCI: true
+      cache: false
+
+  verify-queue-verus-mutants:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks target/verus-tmp
+      flock --shared target/moon-locks/source-mutation.lock \
+        env TMPDIR="$PWD/target/verus-tmp" timeout 15m bash scripts/check-queue-verus-mutants.sh
+    toolchains:
+      - rust
+    inputs:
+      - '.moon/tasks/all.yml'
+      - 'scripts/check-queue-verus-mutants.sh'
+      - 'scripts/check-verus-production-binding.sh'
+      - 'verification/verus/queue_crash.rs'
+      - 'crates/vb_storage/src/queue/writer/group.rs'
+      - 'crates/vb_storage/src/queue/writer/group/selection.rs'
+      - 'crates/vb_core/src/budget.rs'
+      - 'crates/vb_core/src/budget/dimension.rs'
+      - 'verification/verus/shard_reservations.rs'
+      - 'rust-toolchain.toml'
+    options:
+      runInCI: true
+      cache: false
+
   doc-test:
     script: |
       set -euo pipefail
@@ -781,6 +885,9 @@ tasks:
       - 'scripts/check-verus-production-binding.sh'
       - 'crates/vb_storage/src/queue/writer/group.rs'
       - 'crates/vb_storage/src/queue/writer/group/selection.rs'
+      - 'crates/vb_core/src/budget.rs'
+      - 'crates/vb_core/src/budget/dimension.rs'
+      - 'verification/verus/shard_reservations.rs'
 
   sanitizer-address-check:
     script: 'RUSTFLAGS="-Zsanitizer=address" rustup run nightly-2026-04-28 cargo test -Zbuild-std --target x86_64-unknown-linux-gnu --workspace --all-features --no-run'
@@ -963,6 +1070,10 @@ tasks:
       - 'check'
       - 'lint-src'
       - 'test'
+      - 'verify-dst'
+      - 'verify-dst-mutants'
+      - 'verify-dst-models'
+      - 'verify-queue-verus-mutants'
       - 'doc-test'
       - 'doc'
       - 'feature-powerset'

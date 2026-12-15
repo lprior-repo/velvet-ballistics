@@ -34,9 +34,31 @@ VB_DST_SEED=73 VB_DST_WORKFLOW_CASES=1 cargo test --locked -p velvet-ballistics-
 | Strict workflow | Compile and admit a workflow, supply a seeded action result, then compare uninterrupted execution with recovery after durable completion or interrupted resume. Copy the recovered output to a distinct result slot and check ticket identity, value, taint and terminal replay. The interruption is an injected append error in the same process. |
 | VOPR | Run the existing runtime fencing, cancellation and taint simulations plus multi-run recovery, codec, corruption and fresh-database checks. |
 | Action queue | For each of ten capacities, force saturation and disconnection around 512 choices among submit, dequeue and receive. Compare ticket and warning order, remaining capacity and backpressure outcomes with two lists. |
+| Shard reservations | Admit two pending actions, refuse a tighter capacity and a third action, release one and retry. Generate 64 more changes to the step limit or the four run IDs. Compare all 24 usage counters to independent checked products of the fixture budget and live count after each command. Verify per-run ownership and drain. |
 | Timer wheel | Drive 256 operations on eight run IDs. Compare replacement, cancellation, generation and firing order with a stable insertion log, then drain. One Instant supplies the origin. All changes use virtual offsets. |
 | Retry authority | Enumerate 512 masks over nine schedule fields. Require rejection of modified requests, retention of authority, one valid retry with a fresh fence, rejection of stale completion and idempotent duplicates. |
 | Journal | Compare eight stored payloads against eight candidates at two sequence numbers through direct append and queued flush. Inject commit and persistence failures, check retained queue entries, then reopen Fjall and read both rows for each run. |
+
+## Shard capacity and recovery
+
+Use `ShardConfig::build_with_aggregate_capacity` for a new shard or
+`Shard::set_aggregate_capacity` for one with a custom journal. Set the
+capacity again before recovering into a fresh shard. New shards default to
+no additional aggregate ceiling. Once configured, the shard rejects
+admissions without budgets. Lowering capacity below usage leaves the
+existing limit in place.
+
+`ShardStatus::active_usage` tracks reserved budgets. A queued submission can
+already hold a scalar cost charge before it owns an aggregate reservation.
+Graceful shutdown can release budgets while run state is still available
+for inspection. Shared tenant and global cost limits remain a separate
+setting through `set_resource_quotas`.
+
+The seeded histories use identical budgets and vary the executable step
+ceiling. The bounded ShardReservations model varies costs and steps by run,
+with three run IDs and limits on count, cost and steps. The model assumes
+the same capacity is reinstalled after restart. Shared quotas and arithmetic
+overflow are outside its scope.
 
 ## Process crash recovery
 
@@ -102,7 +124,8 @@ VB_DST_CASES=4 cargo mutants --package vb_runtime \
     -f crates/vb_runtime/src/shard/timer_wheel.rs \
     --timeout 30 --cargo-arg=--test=timer_wheel_dst
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-retry-models.sh
-scripts/verify-verus.sh
+TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-reservation-model.sh
+bash scripts/verify-verus.sh
 bash scripts/check-verus-production-binding.sh
 scripts/check-queue-verus-mutants.sh
 ```
@@ -143,6 +166,12 @@ durable commits and persistence across restart. Its set model omits order,
 multiplicity and the sequencing of commit before retirement. The TLA+ model
 checks those separately. The source checks depend on Rust formatting and
 do not verify the entire writer loop.
+
+PO-VERUS-033 verifies the checked arithmetic and capacity comparison used in
+production for each budget dimension. For a single counter it proves that
+a refused reservation preserves usage and releasing an accepted reservation
+restores the initial value. It assumes that callers supply the right fields
+and publish only successful updates. The shard simulation checks that wiring.
 
 PO-VERUS-020 models the change to
 failed and pending sets when one retry is consumed. It assumes the ticket matching

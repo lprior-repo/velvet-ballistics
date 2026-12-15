@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname -- "$0")/.."
 log=$(mktemp)
 trap 'rm -f -- "$log"' EXIT
-cargo test --locked -p vb_runtime --test action_queue_dst --test timer_wheel_dst \
+cargo test --locked -p vb_runtime --test action_queue_dst --test timer_wheel_dst --test aggregate_admission_dst \
     -- --format pretty --color never --test-threads=2 | tee "$log"
 cargo test --locked -p vb_storage --lib _dst -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib queue::writer::crash_dst::replay_survives_second_crash \
@@ -33,6 +33,9 @@ for test_name in \
     durable_completion_before_continuation_recovers_without_reissuing_action \
     scripted_resume_refusals_preserve_retry_authority \
     seeded_strict_workflow_replay_matches_uninterrupted \
+    seeded_aggregate_admission_history \
+    refused_admission_header_never_publishes_submission \
+    rejected_submission_releases_only_its_own_charge \
     seeded_queue_and_warning_schedules \
     virtual_time_matches_insertion_order_log \
     recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule \

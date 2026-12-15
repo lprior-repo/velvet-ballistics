@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-reservation-model.sh
+set -euo pipefail
+
+: "${TLA2TOOLS_JAR:?Set TLA2TOOLS_JAR to a local tla2tools.jar}"
+jar=$(realpath "$TLA2TOOLS_JAR")
+[[ -f "$jar" && -r "$jar" ]] || { echo "Unreadable jar: $jar" >&2; exit 1; }
+specs=$(cd "$(dirname "$0")/../specs" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+
+# Graph size alone cannot detect dropping an invariant from the configuration.
+awk 'NF {$1=$1; print}' "$specs/ShardReservations.cfg" > "$work/normalized.cfg"
+diff -u - "$work/normalized.cfg" <<'CFG'
+SPECIFICATION Spec
+INVARIANT
+ExactOwnership
+DurableAdmissions
+ExactCount
+ExactUsage
+TypeOK
+WithinCapacity
+PROPERTY
+RefusalPreservesLedger
+CFG
+
+check_model() {
+    local name=$1 property=$2 status=0 expected=12 kind=Invariant
+    if [[ $property == RefusalPreservesLedger ]]; then
+        expected=13
+        kind='Action property'
+    fi
+    local dir="$work/$name"
+    cp "$specs/ShardReservations.cfg" "$dir/"
+    (
+        cd "$dir" || exit 1
+        java -XX:+UseParallelGC -Xmx512m -cp "$jar" tlc2.TLC \
+            -workers 1 -seed 0 -fp 0 -config ShardReservations.cfg ShardReservations
+    ) > "$dir/tlc.log" 2>&1 || status=$?
+    if [[ $name == baseline ]]; then
+        if [[ $status == 0 ]] &&
+            grep -Fxq 'Model checking completed. No error has been found.' "$dir/tlc.log" &&
+            grep -Fx '17843 states generated, 1717 distinct states found, 0 states left on queue.' "$dir/tlc.log"; then
+            return
+        fi
+    elif [[ $status == "$expected" ]] && grep -Fxq "Error: $kind $property is violated." "$dir/tlc.log"; then
+        printf '%s caught by %s\n' "$name" "$property"
+        return
+    fi
+    cat "$dir/tlc.log" >&2
+    echo "Unexpected TLC outcome for $name (exit $status)" >&2
+    exit 1
+}
+
+mkdir "$work/baseline"
+model="$work/baseline/ShardReservations.tla"
+cp "$specs/ShardReservations.tla" "$model"
+check_model baseline ''
+python3 - "$work" <<'PYTHON'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+model = (root / "baseline/ShardReservations.tla").read_text()
+for name, before, after in [
+    ("wrong-debit", "cost' = cost - Cost[r]", "cost' = cost - 1"),
+    ("missing-release", r"owners' = owners \ {r}",
+     r"""owners' = IF destination = "released" THEN owners ELSE owners \ {r}"""),
+    ("lost-admission", 'THEN "recoverable" ELSE', 'THEN "new" ELSE'),
+    ("missing-count", "count' = count + 1", "count' = count"),
+    ("overcommit", r"/\ FitsRun(r)", r"/\ TRUE"),
+    ("reset-on-refusal", r"/\ UNCHANGED ledger",
+     r"""/\ capacity' = Wide /\ UNCHANGED <<phase, owners, durable, count, cost, steps>>"""),
+]:
+    if model.count(before) != 1:
+        raise SystemExit(f"Expected exactly one mutation site for {name}")
+    (root / name).mkdir()
+    (root / name / "ShardReservations.tla").write_text(model.replace(before, after, 1))
+PYTHON
+check_model wrong-debit ExactUsage
+check_model missing-release ExactOwnership
+check_model lost-admission DurableAdmissions
+check_model missing-count ExactCount
+check_model overcommit WithinCapacity
+check_model reset-on-refusal RefusalPreservesLedger
