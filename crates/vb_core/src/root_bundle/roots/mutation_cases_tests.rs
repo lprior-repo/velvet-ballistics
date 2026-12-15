@@ -87,6 +87,7 @@ fn valid_scalar_root_binds_to_its_slot() -> Result<(), Box<dyn std::error::Error
         Some((SlotValue::I64(1), Taint::Clean))
     ));
     check_assert_eq!(bundle.input_slot_count(), 1);
+    check_assert_eq!(bundle.input_slots(), wf.input_slots());
     Ok(())
 }
 
@@ -101,7 +102,9 @@ fn missing_required_root_is_rejected() -> Result<(), Box<dyn std::error::Error>>
 #[test]
 fn optional_root_without_default_may_be_absent() -> Result<(), Box<dyn std::error::Error>> {
     let wf = workflow(1, vec![input(0, InputSlotKind::I64, optional())]);
-    check_condition!(build(&wf, Vec::new()).is_ok());
+    let bundle = build(&wf, Vec::new())?;
+    check_condition!(bundle.roots().is_empty());
+    check_assert_eq!(bundle.input_slots(), wf.input_slots());
     Ok(())
 }
 

@@ -1,5 +1,7 @@
+use crate::journal::StorageRuntimeJournal;
 use proptest::prop_assert_eq;
 use vb_core::workflow::{CompiledWorkflow, node};
+use vb_storage::{FjallJournal, JournalEvent};
 
 fn consecutive_waits() -> Result<CompiledWorkflow, TestCaseError> {
     let wait = |step, next| {
@@ -192,30 +194,136 @@ fn repeated_timer_dst_rejects_duplicate_fire() -> TestCaseResult {
     })
 }
 
+const TRACE_RUN: RunId = RunId::new(94);
+type TraceResult<T> = Result<T, TestCaseError>;
+
+// The model's ranks are stable capture identities. A volatile timer uses its
+// rank as generation, while a durable timer uses the sequence of its schedule.
+fn volatile_history(
+    journal: &VolatileRuntimeJournal,
+    rank: u8,
+) -> TraceResult<(Vec<RuntimeJournalEvent>, Option<u64>)> {
+    let events = journal.snapshot()?;
+    let first = (TRACE_RUN, StepIdx::new(1));
+    let second = (TRACE_RUN, StepIdx::new(2));
+    let (history, generation) = match rank {
+        b'1' => (vec![], Some(1)),
+        b'2' => (vec![first], Some(2)),
+        b'0' => (vec![first, second], None),
+        _ => return Err(TestCaseError::fail("unexpected TLC rank")),
+    };
+    prop_assert_eq!(resolutions(&events), history);
+    Ok((events, generation))
+}
+
+fn strict_history(db: &FjallJournal, rank: u8) -> TraceResult<(Vec<JournalEvent>, Option<u64>)> {
+    #[derive(Debug, PartialEq)]
+    enum Boundary {
+        Scheduled(u16),
+        Resolved(u16),
+        Finished,
+    }
+    use Boundary::{Finished, Resolved, Scheduled};
+
+    let events = db.events_for_run_full(TRACE_RUN)?;
+    let mut history = Vec::new();
+    for (index, row) in events.iter().enumerate() {
+        prop_assert_eq!(row.run_id(), TRACE_RUN);
+        prop_assert_eq!(row.seq().get(), u64::try_from(index)?);
+        match row {
+            JournalEvent::WaitScheduledEvent { step, attempt, .. } => {
+                prop_assert_eq!(*attempt, 1);
+                history.push(Scheduled(step.get()));
+            }
+            JournalEvent::WaitResolvedEvent { step, attempt, .. } => {
+                prop_assert_eq!(*attempt, 1);
+                history.push(Resolved(step.get()));
+            }
+            JournalEvent::RunFinished {
+                result, attempt, ..
+            } => {
+                prop_assert_eq!((*result, *attempt), (SlotIdx::ZERO, 1));
+                history.push(Finished);
+            }
+            _ => {}
+        }
+    }
+    let expected = match rank {
+        b'1' => vec![Scheduled(1)],
+        b'2' => vec![Scheduled(1), Resolved(1), Scheduled(2)],
+        b'0' => vec![
+            Scheduled(1),
+            Resolved(1),
+            Scheduled(2),
+            Resolved(2),
+            Finished,
+        ],
+        _ => return Err(TestCaseError::fail("unexpected TLC rank")),
+    };
+    prop_assert_eq!(history, expected);
+    let generation = match (rank, events.last()) {
+        (b'0', Some(JournalEvent::RunFinished { .. })) => None,
+        (_, Some(JournalEvent::WaitScheduledEvent { seq, .. })) => seq.get().checked_add(1),
+        _ => return Err(TestCaseError::fail("unexpected durable tail")),
+    };
+    Ok((events, generation))
+}
+
 // Each line is a shortest prefix followed by one edge of TimerAuthority.tla.
-// Keep a FIFO of the accepted requests and compare its depth with the real
-// command queue. Dispatch results and journal history expose out-of-order pops.
-fn follow_timer_trace(at: Instant, trace: &str) -> TestCaseResult {
-    let run = RunId::new(94);
-    let journal = Arc::new(VolatileRuntimeJournal::new());
-    let mut runtime = Runtime::new(NonZeroUsize::MIN, runtime_config(), journal.clone())?;
-    runtime.submit_compiled(run, consecutive_waits()?)?;
-    prop_assert_eq!(runtime.tick_all(), Ok(true));
+// Keep a FIFO of accepted requests and compare its depth with the real queue.
+// The same transitions and authority checks run against both journal types.
+fn follow_timer_trace<E: PartialEq + std::fmt::Debug>(
+    at: Instant,
+    trace: &str,
+    mut runtime: Runtime,
+    observe: impl Fn(u8) -> TraceResult<(Vec<E>, Option<u64>)>,
+) -> TraceResult<Vec<E>> {
+    let run = TRACE_RUN;
     let mut tokens = std::collections::BTreeMap::new();
+    let check = |runtime: &Runtime,
+                 rank: u8,
+                 captures: &mut std::collections::BTreeMap<u8, TimerEntry>|
+     -> TraceResult<Vec<E>> {
+        let (events, generation) = observe(rank)?;
+        prop_assert_eq!(
+            runtime.counters_snapshot().runs_completed,
+            u64::from(rank == b'0')
+        );
+        if rank == b'0' {
+            prop_assert_eq!(
+                runtime.capture_timer_entry(run),
+                Err(RuntimeError::InvalidTimerFire)
+            );
+        } else {
+            let token = runtime.capture_timer_entry(run)?;
+            prop_assert_eq!(
+                Some(token.generation),
+                generation,
+                "trace {}, rank {}",
+                trace,
+                rank
+            );
+            prop_assert_eq!(
+                (token.run, token.deadline, token.kind),
+                (run, at, PendingTimerKind::Wait)
+            );
+            if let Some(previous) = captures.insert(rank, token) {
+                prop_assert_eq!(previous, token);
+            }
+        }
+        Ok(events)
+    };
+    prop_assert_eq!(runtime.tick_all(), Ok(true));
     let mut inbox = std::collections::VecDeque::new();
-    let mut current = runtime.capture_timer_entry(run)?;
-    prop_assert_eq!(current.generation, 1);
-    prop_assert_eq!(current.deadline, at);
-    tokens.insert(1, current);
+    let mut current = b'1';
+    let mut before = check(&runtime, current, &mut tokens)?;
     for edge in trace.split_whitespace() {
-        let [op, rank @ b'1'..=b'2', sign, generation, b':', tail @ ..] = edge.as_bytes() else {
+        let [op, rank @ b'1'..=b'2', sign, next, b':', tail @ ..] = edge.as_bytes() else {
             return Err(TestCaseError::fail(format!("invalid TLC edge {edge}")));
         };
-        let id = u64::from(rank.abs_diff(b'0'));
         let token = *tokens
-            .get(&id)
+            .get(rank)
             .ok_or_else(|| TestCaseError::fail("missing capture"))?;
-        let before = journal.snapshot()?;
         let result = match op {
             b'E' => {
                 let result = runtime.timer_entry_fired(token);
@@ -230,7 +338,7 @@ fn follow_timer_trace(at: Instant, trace: &str) -> TestCaseResult {
             }
             b'A' => {
                 proptest::prop_assert!(inbox.is_empty());
-                prop_assert_eq!(current, token);
+                prop_assert_eq!(current, *rank);
                 runtime.tick_all()
             }
             _ => return Err(TestCaseError::fail("unknown TLC operation")),
@@ -246,67 +354,71 @@ fn follow_timer_trace(at: Instant, trace: &str) -> TestCaseResult {
             ),
             _ => return Err(TestCaseError::fail("invalid TLC result")),
         }
-        let after = journal.snapshot()?;
+        current = *next;
+        let after = check(&runtime, current, &mut tokens)?;
         if *op == b'E' || *sign == b'-' {
             prop_assert_eq!(&after, &before, "trace {}, edge {}", trace, edge);
+        } else {
+            proptest::prop_assert!(after.starts_with(&before), "trace {}, edge {}", trace, edge);
         }
+        before = after;
         let queued = if tail == b"-" { &[] } else { tail };
         prop_assert_eq!(inbox.make_contiguous(), queued);
         prop_assert_eq!(runtime.shard_status(0)?.command_queue_depth, queued.len());
-        let history = match generation {
-            b'1' => vec![],
-            b'2' => vec![(run, StepIdx::new(1))],
-            b'0' => vec![(run, StepIdx::new(1)), (run, StepIdx::new(2))],
-            _ => return Err(TestCaseError::fail("unexpected TLC generation")),
-        };
-        prop_assert_eq!(
-            resolutions(&after),
-            history,
-            "trace {}, edge {}",
-            trace,
-            edge
-        );
-        prop_assert_eq!(
-            runtime.counters_snapshot().runs_completed,
-            u64::from(*generation == b'0')
-        );
-        if *generation == b'0' {
-            prop_assert_eq!(
-                runtime.capture_timer_entry(run),
-                Err(RuntimeError::InvalidTimerFire)
-            );
-        } else {
-            current = runtime.capture_timer_entry(run)?;
-            prop_assert_eq!(current.generation, u64::from(generation.abs_diff(b'0')));
-            prop_assert_eq!(
-                (current.deadline, current.kind),
-                (at, PendingTimerKind::Wait)
-            );
-            if let Some(previous) = tokens.insert(current.generation, current) {
-                prop_assert_eq!(previous, current);
-            }
-        }
     }
     // Observe any queued suffix, including a stale head followed by a live
     // token. A queue-length comparison alone cannot detect reordered commands.
     for expected in inbox {
-        let before = journal.snapshot()?;
-        let next = match resolutions(&before).len() {
-            0 => Some(b'1'),
-            1 => Some(b'2'),
-            _ => None,
-        };
-        if Some(expected) == next {
+        if expected == current {
             prop_assert_eq!(runtime.tick_all(), Ok(true));
-            let mut resolved = resolutions(&before);
-            resolved.push((run, StepIdx::new(u16::from(expected.abs_diff(b'0')))));
-            prop_assert_eq!(resolutions(&journal.snapshot()?), resolved);
+            current = if current == b'1' { b'2' } else { b'0' };
+            let after = check(&runtime, current, &mut tokens)?;
+            proptest::prop_assert!(after.starts_with(&before));
+            before = after;
         } else {
             prop_assert_eq!(runtime.tick_all(), Err(RuntimeError::InvalidTimerFire));
-            prop_assert_eq!(journal.snapshot()?, before);
+            prop_assert_eq!(&check(&runtime, current, &mut tokens)?, &before);
         }
     }
     prop_assert_eq!(runtime.shard_status(0)?.command_queue_depth, 0);
+    Ok(before)
+}
+
+fn strict_workflow() -> TraceResult<CompiledWorkflow> {
+    let mut parts = consecutive_waits()?.to_parts();
+    parts.digest = WorkflowDigest::from_bytes([0; 32]);
+    parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
+    Ok(CompiledWorkflow::try_from_parts(parts)?)
+}
+
+fn strict_trace(at: Instant, trace: &str) -> TestCaseResult {
+    let dir = tempfile::tempdir()?;
+    let journal = Arc::new(FjallJournal::open(dir.path(), None)?);
+    let runtime = Runtime::new(
+        NonZeroUsize::MIN,
+        ShardConfig {
+            policy: RuntimePolicy::Strict,
+            ..runtime_config()
+        },
+        StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
+    )?;
+    let workflow = strict_workflow()?;
+    vb_storage::submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Strict, &[])?;
+    runtime.submit_direct_with_grants_and_contracts(
+        TRACE_RUN,
+        workflow,
+        CapabilitySet::empty(),
+        Box::default(),
+    )?;
+    let before = follow_timer_trace(at, trace, runtime, |rank| strict_history(&journal, rank))?;
+    drop(journal);
+    let reopened = FjallJournal::open(dir.path(), None)?;
+    prop_assert_eq!(
+        reopened.events_for_run_full(TRACE_RUN)?,
+        before,
+        "reopen trace {}",
+        trace
+    );
     Ok(())
 }
 
@@ -317,8 +429,18 @@ fn repeated_timer_dst_replays_every_tlc_edge() -> TestCaseResult {
     let mut seen = std::collections::BTreeSet::new();
     for trace in traces.lines() {
         proptest::prop_assert!(!trace.is_empty() && seen.insert(trace));
-        with_test_time(at, Some(1_000), || follow_timer_trace(at, trace))?;
+        with_test_time(at, Some(1_000), || -> TestCaseResult {
+            let journal = Arc::new(VolatileRuntimeJournal::new());
+            let runtime = Runtime::new(NonZeroUsize::MIN, runtime_config(), journal.clone())?;
+            runtime.submit_compiled(TRACE_RUN, consecutive_waits()?)?;
+            follow_timer_trace(at, trace, runtime, |rank| volatile_history(&journal, rank))?;
+            strict_trace(at, trace)
+        })?;
     }
     prop_assert_eq!(seen.len(), 53);
     Ok(())
+}
+
+mod strict_timer_dst {
+    include!("strict_timer_dst.rs");
 }

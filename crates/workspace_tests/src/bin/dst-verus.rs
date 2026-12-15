@@ -227,7 +227,7 @@ fn failure(body: &str) -> Check {
     let expected = if body.ends_with("/dimension.rs") {
         4
     } else if body.ends_with("/shard/timer_authority.rs") {
-        3
+        5
     } else {
         6
     };

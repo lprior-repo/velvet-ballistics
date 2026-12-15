@@ -502,6 +502,9 @@ tasks:
       - 'crates/vb_runtime/src/shard/timer_authority.rs'
       - 'crates/vb_runtime/src/shard/impl_parts/chunk_001/tick_drive.rs'
       - 'crates/vb_runtime/src/shard/types/pending_timer.rs'
+      - 'crates/vb_runtime/src/shard/lifecycle.rs'
+      - 'crates/vb_runtime/src/shard/lifecycle/timer_resolution.rs'
+      - 'crates/vb_runtime/src/shard/lifecycle/chunk_001/resume_helpers.rs'
       - 'rust-toolchain.toml'
     options:
       runInCI: true
@@ -940,6 +943,9 @@ tasks:
       - 'crates/vb_runtime/src/shard/timer_authority.rs'
       - 'crates/vb_runtime/src/shard/impl_parts/chunk_001/tick_drive.rs'
       - 'crates/vb_runtime/src/shard/types/pending_timer.rs'
+      - 'crates/vb_runtime/src/shard/lifecycle.rs'
+      - 'crates/vb_runtime/src/shard/lifecycle/timer_resolution.rs'
+      - 'crates/vb_runtime/src/shard/lifecycle/chunk_001/resume_helpers.rs'
 
   sanitizer-address-check:
     script: 'RUSTFLAGS="-Zsanitizer=address" rustup run nightly-2026-04-28 cargo test -Zbuild-std --target x86_64-unknown-linux-gnu --workspace --all-features --no-run'

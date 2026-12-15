@@ -154,15 +154,37 @@ run with a FIFO of up to two deliveries. The Rust exporter checks the graph
 and regenerates the shortest path to the source of each transition plus
 that transition. It compares all 53 traces from 22 states with
 `crates/vb_runtime/tests/fixtures/timer_authority.txt`. The runtime test
-replays the 216 operations with a volatile journal. It compares enqueue and
-dispatch outcomes, queue depth, resolution history, timer identity and
-completion. A separate FIFO predicts delivery order. The test drains each
-remaining suffix to observe its effects.
+replays the 216 operations once with a volatile journal and once with strict
+Fjall storage. It compares enqueue and dispatch outcomes, queue depth,
+resolution history, timer identity and completion. A separate FIFO predicts
+delivery order. The test drains each remaining suffix and compares the
+complete event history before and after reopening each strict journal.
+
+Separate Rust tests reopen a new runtime at three durable boundaries. The
+first and second schedules restore the original pending token. Refusing
+the second schedule leaves only the first resolution durable. Recovery
+must advance to the second wait and charge each executed step once. In
+each case a stale first token must leave the second wait intact. Removing
+scalar wait replay must reproduce the stale pending timer failure.
+
+The replay driver checks the matching schedule, run, step, attempt, event
+sequence and numeric deadline. These tests use a pinned, input-free scalar
+workflow with two consecutive `WaitUntil` steps. An active prefix must reject
+a missing schedule or malformed resolution. Cancelled, killed and failed
+runs retain the summary path, including its handling of unreadable slots.
+A separate `Ask` workflow checks a dynamic numeric deadline and rejects
+a boolean answer in the replayed history. These tests simulate loss of
+runtime state after committed writes and a refused batch. They do not
+model torn writes or power loss.
 
 PO-VERUS-034 checks the production generation arithmetic and comparison
 for all u64 inputs, including exhaustion. It proves stale rejection after
-rearming given the previous generation. The caller must retain that value.
-Shard ranges, storage, migration and the clock are outside this proof.
+a volatile rearm given the previous generation. For durable timers, the
+caller supplies the journal cursor and the number of events preceding the
+schedule in its batch. If their sum equals the persisted schedule sequence,
+live and recovered generations agree. A later sequence yields a newer
+generation or an overflow error. The proof assumes correct inputs. It does
+not cover shard ranges, storage, recovery control flow, migration or clocks.
 The TLC model assumes successful journal writes and makes no progress claim.
 The negative controls cover generation reuse, stale enqueue and dispatch,
 automatic expiry bypassing queued work, early retry and late idle eviction.

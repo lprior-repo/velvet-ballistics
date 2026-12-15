@@ -33,6 +33,22 @@ fn policy_digest_roundtrip() {
 }
 
 #[test]
+fn policy_digest_and_postcard_preserve_v1_taint_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    for (taint, byte) in [
+        (Taint::Clean, 0),
+        (Taint::DerivedFromSecret, 1),
+        (Taint::Secret, 2),
+        (Taint::Random, 3),
+        (Taint::TimeDependent, 4),
+    ] {
+        check_assert_eq!(encode_taint_canonical(taint), Some(byte), "{taint:?}");
+        check_assert_eq!(postcard::to_allocvec(&taint)?, [byte], "{taint:?}");
+        check_assert_eq!(postcard::from_bytes::<Taint>(&[byte])?, taint);
+    }
+    Ok(())
+}
+
+#[test]
 fn decision_code_variants_are_distinct() {
     assert_ne!(DecisionCode::Allowed, DecisionCode::Denied);
     assert_ne!(DecisionCode::Allowed, DecisionCode::Suspended);

@@ -41,4 +41,38 @@ exec fn exhausted(other: u64) -> (out: (Option<u64>, Option<u64>))
     (authority::next_generation(u64::MAX, other), authority::next_generation(other, u64::MAX))
 }
 
+// A non-wrapping append-only log supplies the real boundary and a strictly
+// later schedule. Recovery must reconstruct the same authority from that
+// boundary, even if other events were staged before the schedule.
+exec fn journal_rearm(cursor: u64, offset: u64, boundary: u64, later: u64) -> (out: Option<
+    (u64, u64),
+>)
+    requires
+        cursor + offset == boundary,
+        boundary < later,
+    ensures
+        out.is_some() <==> later < u64::MAX,
+        match out {
+            Some((first, second)) => {
+                &&& first == boundary + 1
+                &&& second == later + 1
+                &&& first < second
+            },
+            None => true,
+        },
+{
+    let live = authority::journal_generation(cursor, offset);
+    let restored = authority::journal_generation(boundary, 0);
+    assert(live == restored);
+    let Some(first) = live else {
+        return None;
+    };
+    let Some(second) = authority::journal_generation(later, 0) else {
+        return None;
+    };
+    let stale = authority::matches_generation(second, first);
+    assert(!stale);
+    Some((first, second))
+}
+
 } // verus!

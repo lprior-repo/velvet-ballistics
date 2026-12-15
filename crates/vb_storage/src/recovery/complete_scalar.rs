@@ -80,6 +80,7 @@ pub fn replay_complete_scalar(
             StepState::Succeeded => S::Succeeded,
             StepState::Failed => S::Failed,
             StepState::Asking => S::Asking,
+            StepState::Waiting => S::Waiting,
             _ => return Err(invalid(step, "unknown scalar replay state")),
         };
         steps.push(RecoveredStepEntry { step, state });
@@ -140,6 +141,7 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
     }
     let mut repeated = false;
     let mut actions = false;
+    let mut waits = false;
     for raw in 0..plan.node_count() {
         let node = plan
             .node(StepIdx::new(raw))
@@ -148,6 +150,9 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
             return Ok(false);
         }
         match node.kind {
+            // A resolved wait advances along routing.next without a StepSucceeded
+            // row. Replay the pair to recover the PC and charge the step once.
+            K::WaitUntil { .. } => waits = true,
             K::RepeatStart { .. }
             | K::RepeatAttempt { .. }
             | K::RepeatCheck { .. }
@@ -171,6 +176,12 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
             _ => return Ok(false),
         }
     }
+    // Plans with a wait used the summary path before scalar wait replay.
+    // Preserve that path for unrelated branches and terminal interruptions
+    // without a matching completion receipt.
+    if waits && !has_replayable_wait(events, plan) {
+        return Ok(false);
+    }
     for event in events {
         if let E::SlotWrittenEvent {
             value: Some(bytes), ..
@@ -189,12 +200,30 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
     if repeated && actions {
         return Ok(false);
     }
-    if (repeated || actions)
+    let needs_replay = repeated || actions || waits;
+    if needs_replay
         && events
             .iter()
             .any(|event| event.attempt().is_some_and(|attempt| attempt != 1))
     {
         return Err(invalid(plan.entry(), "unproven bound run attempt"));
     }
-    Ok(repeated || actions)
+    Ok(needs_replay)
+}
+
+fn has_replayable_wait(events: &[E], plan: &CompiledWorkflow) -> bool {
+    if matches!(
+        events.last(),
+        Some(E::RunCancelled { .. } | E::RunKilled { .. } | E::RunFailedEvent { .. })
+    ) {
+        return false;
+    }
+    events.iter().any(|event| match event {
+        E::WaitScheduledEvent { .. } | E::WaitResolvedEvent { .. } => true,
+        E::StepStarted { step, .. } => matches!(
+            plan.node(*step).map(|node| &node.kind),
+            Some(K::WaitUntil { .. })
+        ),
+        _ => false,
+    })
 }

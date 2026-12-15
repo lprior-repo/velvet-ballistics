@@ -19,9 +19,7 @@ impl Shard {
             Some(state) => awaiting_deadline(state, step),
             None => return Err(RuntimeError::RunNotFound),
         };
-        let generation = boundary_seq
-            .get()
-            .checked_add(1)
+        let generation = crate::shard::timer_authority::journal_generation(boundary_seq.get(), 0)
             .ok_or(RuntimeError::InvalidTimerFire)?;
         self.install_scheduled_timer(
             run,

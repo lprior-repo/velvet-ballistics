@@ -106,3 +106,12 @@ check_mutant stale_timer_dispatch \
 check_mutant reset_timer_generation \
     '    latest.checked_add(1)' '    latest.min(current).checked_add(1)' \
     'duplicate first fire must not resolve the second wait, queued=false'
+
+# Reproduce the original cold restart failure. A timer which has resolved
+# must not remain alongside the next scheduled wait in the recovered seed.
+baseline crates/vb_storage/src/recovery/complete_scalar.rs \
+    runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_reopen_after_second_schedule '' \
+    -p vb_runtime --lib
+check_mutant skip_scalar_wait \
+    'K::WaitUntil { .. } => waits = true,' 'K::WaitUntil { .. } => waits = false,' \
+    'cold recovery at Second returned CannotResume' 'pending_timers: true'

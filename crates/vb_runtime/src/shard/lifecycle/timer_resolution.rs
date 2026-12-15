@@ -81,10 +81,8 @@ impl Shard {
         }
         let offset = u64::try_from(preceding_events)
             .map_err(|_| RuntimeError::from(vb_storage::JournalError::SequenceOverflow))?;
-        self.journal_sequence_for(run)
-            .get()
-            .checked_add(offset)
-            .and_then(|sequence| sequence.checked_add(1))
+        let cursor = self.journal_sequence_for(run).get();
+        crate::shard::timer_authority::journal_generation(cursor, offset)
             .ok_or_else(|| RuntimeError::from(vb_storage::JournalError::SequenceOverflow))
     }
 }

@@ -156,7 +156,20 @@ impl Driver<'_> {
 
     fn apply_wait_event(&mut self, event: &E) -> RecoveryResult<()> {
         match event {
-            E::WaitScheduledEvent { step, attempt, .. } => self.wait_scheduled(*step, *attempt),
+            E::WaitScheduledEvent { step, attempt, .. } => {
+                if let Some(K::WaitUntil { deadline_slot }) =
+                    self.plan.node(*step).map(|node| &node.kind)
+                {
+                    // A dynamic answer or action result can supply the deadline.
+                    let deadline = self
+                        .frame
+                        .read_slot(*deadline_slot)
+                        .map_err(|e| invalid(*step, e.to_string()))?;
+                    vb_core::engine::suspension::validate_numeric(*deadline, "deadline")
+                        .map_err(|e| invalid(*step, e.to_string()))?;
+                }
+                self.wait_scheduled(*step, *attempt)
+            }
             E::WaitResolvedEvent { step, attempt, .. } => self.wait_resolved(*step, *attempt),
             _ => Err(self.unsupported_event(event)),
         }

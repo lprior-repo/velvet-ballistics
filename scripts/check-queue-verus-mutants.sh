@@ -18,9 +18,13 @@ shard=crates/vb_runtime/src/shard
 timer=verification/verus/timer_authority.rs
 generation="$shard/impl_parts/chunk_001/tick_drive.rs"
 pending="$shard/types/pending_timer.rs"
+lifecycle="$shard/lifecycle.rs"
+schedule="$shard/lifecycle/timer_resolution.rs"
+restore="$shard/lifecycle/chunk_001/resume_helpers.rs"
 mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
-mkdir -p "$work/$shard/impl_parts/chunk_001" "$work/$shard/types"
-for file in "$timer" "$shard/mod.rs" "$shard/timer_authority.rs" "$generation" "$pending"; do
+mkdir -p "$work/$shard/impl_parts/chunk_001" "$work/$shard/types" "$work/$shard/lifecycle/chunk_001"
+for file in "$timer" "$shard/mod.rs" "$shard/timer_authority.rs" "$generation" "$pending" \
+    "$lifecycle" "$schedule" "$restore"; do
     cp "$file" "$work/$file"
 done
 cp "$budget.rs" "$work/$budget.rs"
@@ -44,15 +48,16 @@ echo 'Baseline passed'
 # A parse error, tool failure or unrelated failing lemma cannot kill a mutant.
 postcondition_mutant() {
     local module=$1 body=$2 before=$3 after=$4 name=$5
+    local diagnostic=${6:-$after}
     cp "$body" original.rs
     replace_once "$body" "$before" "$after"
     if verus --no-cheating --crate-type=lib --output-json "$module" > report.json 2> failure.log; then
         echo "Survived: $name" >&2
         exit 1
     fi
-    if [[ "$module" == "$timer" ]] && ! grep -Fq -- "$after" failure.log; then
+    if [[ "$module" == "$timer" ]] && ! grep -Fq -- "$diagnostic" failure.log; then
         cat failure.log >&2
-        echo "Expected a postcondition failure at the mutated timer expression" >&2
+        echo "Expected a postcondition failure in the mutated timer function" >&2
         exit 1
     fi
     cargo run --quiet --locked --manifest-path "$manifest" \
@@ -76,6 +81,11 @@ postcondition_mutant "$timer" "$shard/timer_authority.rs" \
     '    latest.checked_add(1)' '    latest.min(current).checked_add(1)' 'timer ignores retired generation'
 postcondition_mutant "$timer" "$shard/timer_authority.rs" \
     '    current == captured' '    current >= captured' 'timer accepts older capture'
+# Verus highlights the failed postcondition and the final expression, not
+# necessarily the preceding checked addition that supplied its input.
+postcondition_mutant "$timer" "$shard/timer_authority.rs" \
+    'cursor.checked_add(offset)' 'cursor.checked_add(0)' 'timer ignores preceding events' \
+    'out == (if cursor + offset < u64::MAX'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" > audit.log 2>&1; then
@@ -151,6 +161,30 @@ cp "$pending" original.rs
 replace_once "$pending" 'matches_generation(self.generation, generation)' 'matches_generation(generation, generation)'
 expect_rejected_binding 'timer compares capture to itself' 'timer wiring mismatch in matches_authority'
 mv original.rs "$pending"
+
+# Leave the verified call in place but discard its result in each caller.
+cp "$schedule" original.rs
+replace_once "$schedule" 'crate::shard::timer_authority::journal_generation(cursor, offset)' \
+    'let _ = crate::shard::timer_authority::journal_generation(cursor, offset); cursor.checked_add(1)'
+expect_rejected_binding 'timer schedule ignores offset' 'timer wiring mismatch in scheduled_timer_generation'
+mv original.rs "$schedule"
+
+cp "$restore" original.rs
+replace_once "$restore" 'let generation = crate::shard::timer_authority::journal_generation(boundary_seq.get(), 0)' \
+    'let _ = crate::shard::timer_authority::journal_generation(boundary_seq.get(), 0); let generation = Some(boundary_seq.get())'
+expect_rejected_binding 'timer recovery uses raw sequence' 'timer wiring mismatch in restore_recovered_timer'
+mv original.rs "$restore"
+
+cp "$lifecycle" original.rs
+replace_once "$lifecycle" 'include!("lifecycle/timer_resolution.rs");' \
+    '#[cfg(test)] include!("lifecycle/timer_resolution.rs");'
+expect_rejected_binding 'timer schedule limited to tests' 'timer include mismatch in lifecycle/timer_resolution.rs'
+mv original.rs "$lifecycle"
+
+cp "$timer" original.rs
+replace_once "$timer" 'cursor + offset == boundary,' 'false, cursor + offset == boundary,'
+expect_rejected_binding 'vacuous journal timer proof' 'timer journal_rearm lemma mismatch'
+mv original.rs "$timer"
 
 cp "$timer" original.rs
 cp "$shard/timer_authority.rs" verification/verus/shadow.rs

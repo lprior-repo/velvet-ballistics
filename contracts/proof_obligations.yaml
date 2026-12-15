@@ -1060,7 +1060,7 @@ verus_registry:
     production: crates/vb_core/src/budget/dimension.rs
 
   - id: PO-VERUS-034
-    description: "Verify the production generation increment and equality check. For two registrations at the same deadline, passing the first generation back as retired makes the second strictly newer and rejects the first capture. Exhaustion of either input refuses allocation. Retention of retired generations, dispatch, clock behavior and journal recovery are outside this arithmetic proof."
+    description: "Verify production timer generation and equality for all u64 inputs. A volatile rearm that retains the retired generation rejects the first capture. Given the journal cursor plus batch offset equals the schedule sequence, live allocation and recovery agree. A later sequence yields a strictly newer generation or refuses overflow. The caller supplies the sequence, offset and retired value. Storage, replay, dispatch and clock behavior are outside this arithmetic proof."
     verus: verification/verus/timer_authority.rs
     production: crates/vb_runtime/src/shard/timer_authority.rs
 

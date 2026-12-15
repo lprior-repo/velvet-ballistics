@@ -59,7 +59,8 @@ verify_timer_authority() {
     local body="$shard/timer_authority.rs"
     check_binding source timer "$shard/mod.rs" "$proof" "$body" || return 1
     verify_production_body timer "$proof" "$body" \
-        authority::next_generation authority::matches_generation rearm exhausted
+        authority::next_generation authority::matches_generation authority::journal_generation \
+        rearm exhausted journal_rearm
 }
 
 verify_production_body() {
