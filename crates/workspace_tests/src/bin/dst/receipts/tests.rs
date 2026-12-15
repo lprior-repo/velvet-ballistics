@@ -139,3 +139,56 @@ fn files_cover_wrapped_and_sparse_streams() -> Result<(), Box<dyn std::error::Er
     reject(&plan, "repeated worker")?;
     Ok(())
 }
+
+/// Succeeds only when the verifier refused the input.
+fn refused(result: Check<()>, what: &str) -> Check<()> {
+    match result {
+        Ok(()) => Err(format!("accepted {what}")),
+        Err(_) => Ok(()),
+    }
+}
+
+#[test]
+fn rejects_unclean_mismatched_and_overlapping_campaign_files()
+-> Result<(), Box<dyn std::error::Error>> {
+    let folder = tempfile::tempdir()?;
+    let dir = folder.path();
+    let plan = seedplan::make_plan(2, 0, 2, 73, 1)?;
+    let manifest = format!("{}\n", plan.to_json()?);
+    fs::write(dir.join("revision"), format!("{REV}\n"))?;
+    fs::write(dir.join("plan.json"), &manifest)?;
+    fs::write(dir.join("0.stdout"), runtime_log(0, 0, 1) + &workflow_log())?;
+    fs::write(dir.join("0.status"), "0\n")?;
+    fs::write(dir.join("1.stdout"), runtime_log(1, 1, 1))?;
+    fs::write(dir.join("1.status"), "0\n")?;
+    verify(dir, REV, &plan)?;
+    let dirty = format!("{REV}-dirty");
+    let unknown = format!("{REV}-unknown");
+    for revision in ["unavailable", dirty.as_str(), unknown.as_str()] {
+        refused(verify(dir, revision, &plan), revision)?;
+    }
+    fs::write(
+        dir.join("revision"),
+        "fedcba9876543210fedcba9876543210fedcba98\n",
+    )?;
+    refused(
+        verify(dir, REV, &plan),
+        "a revision file for another commit",
+    )?;
+    fs::write(dir.join("revision"), format!("{REV}-dirty\n"))?;
+    refused(verify(dir, REV, &plan), "a dirty revision file")?;
+    fs::write(dir.join("revision"), format!("{REV}\n"))?;
+    let overlapping = manifest.replacen(
+        r#""worker":1,"offset":"1""#,
+        r#""worker":1,"offset":"0""#,
+        1,
+    );
+    if overlapping == manifest {
+        return Err("overlap mutation did not apply".into());
+    }
+    fs::write(dir.join("plan.json"), overlapping)?;
+    refused(verify(dir, REV, &plan), "overlapping seed ranges")?;
+    fs::write(dir.join("plan.json"), &manifest)?;
+    verify(dir, REV, &plan)?;
+    Ok(())
+}

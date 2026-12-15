@@ -1,6 +1,7 @@
 use super::Passed;
 use super::{Campaign, RUNTIME, RUNTIME_ARGS, WORKFLOW, WORKSPACE, revision, root};
 use crate::seedplan::{Plan, Shard};
+use crate::waitsim;
 use std::io::Write;
 use std::process::Command;
 pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
@@ -32,6 +33,12 @@ pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
             for name in RUNTIME {
                 run.passed.require(name)?;
             }
+            // Shard stdout is a strict transcript, so wait-sim diagnostics and coverage go to stderr.
+            let wait_sim = waitsim::step(seed, count, &revision())?;
+            let mut stderr = std::io::stderr().lock();
+            write!(stderr, "{}", wait_sim.log).map_err(|e| e.to_string())?;
+            writeln!(stderr, "wait-sim coverage {}", wait_sim.coverage)
+                .map_err(|e| e.to_string())?;
         } else {
             run.workflows = count;
             run.test(

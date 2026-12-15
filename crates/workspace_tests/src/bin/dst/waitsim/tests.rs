@@ -1,0 +1,235 @@
+use super::format::{Ratio, parse_coverage};
+use super::*;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+const GOOD: &str =
+    "wait-sim-v1 seeds=200 ops=3000 transitions=12/12 faults=5/5 digest=0123456789abcdef\n";
+const TRACE: &str = "wait-sim-v1\nrevision 0123456789abcdef0123456789abcdef01234567\nseed 73\nconfig max_ops=24 workflow=consecutive_waits policy=strict journal=fjall\nop 0 Submit\nop 1 Tick\nop 2 FireFirst\ndivergence 2 second wait resolved early\nexpected pending\nactual resolved\n";
+const REQUIRED: &str = include_str!("../required.txt");
+
+fn check(condition: bool, what: &str) -> Result<(), String> {
+    if condition {
+        Ok(())
+    } else {
+        Err(what.to_string())
+    }
+}
+
+fn artifacts(
+    coverage: Option<&str>,
+    trace: Option<&str>,
+) -> Result<tempfile::TempDir, std::io::Error> {
+    let dir = tempfile::tempdir()?;
+    if let Some(text) = coverage {
+        fs::write(dir.path().join(COVERAGE_FILE), text)?;
+    }
+    if let Some(text) = trace {
+        fs::write(dir.path().join("wait-sim-failure-73.trace"), text)?;
+    }
+    Ok(dir)
+}
+
+fn error_of(result: Result<String, String>) -> String {
+    result.err().unwrap_or_default()
+}
+
+fn with_ops(count: usize) -> String {
+    let mut text = String::from(
+        "wait-sim-v1\nrevision abc\nseed 1\nconfig max_ops=24 workflow=consecutive_waits policy=strict journal=fjall\n",
+    );
+    for index in 0..count {
+        text.push_str(&format!("op {index} Tick\n"));
+    }
+    text.push_str("divergence 0 early\nexpected a\nactual b\n");
+    text
+}
+
+#[test]
+fn accepts_canonical_coverage() -> Result<(), String> {
+    let coverage = parse_coverage(GOOD)?;
+    check(
+        (coverage.seeds, coverage.ops) == (200, 3000),
+        "seeds or ops",
+    )?;
+    check(
+        coverage.transitions == Ratio { hit: 12, total: 12 },
+        "transitions",
+    )?;
+    check(coverage.faults == Ratio { hit: 5, total: 5 }, "faults")
+}
+
+#[test]
+fn rejects_malformed_coverage() {
+    let bad = [
+        GOOD.replace("wait-sim-v1", "wait-sim-v2"),
+        GOOD.replace("seeds=200", "seeds=0200"),
+        GOOD.replace("seeds=200", "seeds=+200"),
+        GOOD.replace("seeds=200", "seeds=-1"),
+        GOOD.replace("transitions=12/12", "transitions=13/12"),
+        GOOD.replace("transitions=12/12", "transitions=0/0"),
+        GOOD.replace("faults=5/5", "faults=5/5/5"),
+        GOOD.replace("digest=0123456789abcdef", "digest=0123456789ABCDEF"),
+        GOOD.replace("digest=0123456789abcdef", "digest=0123456789abcde"),
+        GOOD.replace("digest=0123456789abcdef", "digest=0123456789abcdef extra"),
+        GOOD.replace(" faults=5/5", " faults=5/5 "),
+        GOOD.replace("ops=3000 ", "extra=1 ops=3000 "),
+        GOOD.replace("seeds=200 ", "seeds=200  "),
+        format!("{GOOD}{GOOD}"),
+        GOOD.trim_end().to_string(),
+        GOOD.replace('\n', "\r\n"),
+        String::new(),
+    ];
+    for text in bad {
+        assert!(parse_coverage(&text).is_err(), "{text:?}");
+    }
+}
+
+#[test]
+fn accepts_canonical_trace() -> Result<(), String> {
+    let trace = parse_trace(TRACE)?;
+    check(trace.seed == 73, "seed")?;
+    check(trace.ops.len() == 3, "ops")?;
+    check(trace.divergence.index == 2, "divergence index")?;
+    check(trace.expected == "pending", "expected")?;
+    check(trace.actual == "resolved", "actual")
+}
+
+#[test]
+fn rejects_malformed_traces() {
+    let config = "config max_ops=24 workflow=consecutive_waits policy=strict journal=fjall";
+    let bad = [
+        TRACE.replace("wait-sim-v1\n", "wait-sim-v2\n"),
+        TRACE.replace("seed 73", "seed 073"),
+        TRACE.replace("seed 73", "seed 73 "),
+        TRACE.replace("op 1 Tick", "op 2 Tick"),
+        TRACE.replace("op 1 Tick", "op 1 Pause"),
+        TRACE.replace("op 0 Submit", "op 0 Submit Extra"),
+        TRACE.replace(config, &format!("{config} extra=1")),
+        TRACE.replace(config, "config max_ops=24"),
+        TRACE.replace(
+            "revision 0123456789abcdef0123456789abcdef01234567",
+            "revision bad token",
+        ),
+        TRACE.replace(
+            "revision 0123456789abcdef0123456789abcdef01234567",
+            "revision ",
+        ),
+        TRACE.replace("divergence 2 second wait resolved early\n", ""),
+        TRACE.replace("divergence 2 second wait resolved early", "divergence 2"),
+        TRACE.replace("divergence 2", "divergence x"),
+        TRACE.replace("expected pending\n", ""),
+        TRACE.replace("expected pending", "expected "),
+        TRACE.replace("actual resolved\n", ""),
+        TRACE.replace("actual resolved", "actual resolved\r"),
+        format!("{TRACE}junk\n"),
+        format!("{TRACE}\n"),
+        TRACE.trim_end().to_string(),
+        with_ops(25),
+    ];
+    for text in bad {
+        assert!(parse_trace(&text).is_err(), "{text:?}");
+    }
+    assert!(parse_trace(&with_ops(24)).is_ok());
+}
+
+#[test]
+fn show_names_the_first_divergence_and_both_values() -> Result<(), String> {
+    let out = show(&parse_trace(TRACE)?);
+    for needle in [
+        "seed: 73",
+        "op 2 FireFirst",
+        "first divergence: index 2: second wait resolved early",
+        "expected: pending",
+        "actual: resolved",
+    ] {
+        check(out.contains(needle), needle)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn validate_dir_accepts_complete_deep_coverage() -> TestResult {
+    let dir = artifacts(Some(GOOD), None)?;
+    let line = validate_dir(dir.path(), 200)?;
+    check(line == GOOD.trim_end_matches('\n'), "coverage line")?;
+    Ok(())
+}
+
+#[test]
+fn validate_dir_rejects_missing_coverage() -> TestResult {
+    let dir = artifacts(None, None)?;
+    check(
+        error_of(validate_dir(dir.path(), 200)).contains("missing"),
+        "missing",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn validate_dir_rejects_short_coverage() -> TestResult {
+    let dir = artifacts(Some(&GOOD.replace("seeds=200", "seeds=128")), None)?;
+    let error = error_of(validate_dir(dir.path(), 200));
+    check(error.contains("covered 128 seeds, expected 200"), &error)?;
+    let dir = artifacts(Some(GOOD), None)?;
+    let error = error_of(validate_dir(dir.path(), 201));
+    check(error.contains("expected 201"), &error)?;
+    Ok(())
+}
+
+#[test]
+fn validate_dir_caps_expected_seeds_at_4096() -> TestResult {
+    let dir = artifacts(Some(&GOOD.replace("seeds=200", "seeds=4096")), None)?;
+    validate_dir(dir.path(), 5000)?;
+    let dir = artifacts(Some(&GOOD.replace("seeds=200", "seeds=5000")), None)?;
+    check(
+        validate_dir(dir.path(), 5000).is_err(),
+        "accepted 5000 seeds",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn validate_dir_requires_full_transitions_and_faults_at_128_seeds() -> TestResult {
+    let short_transitions = GOOD.replace("transitions=12/12", "transitions=11/12");
+    let dir = artifacts(Some(&short_transitions), None)?;
+    let error = error_of(validate_dir(dir.path(), 200));
+    check(error.contains("transitions coverage 11/12"), &error)?;
+    let short_faults = GOOD.replace("faults=5/5", "faults=4/5");
+    let dir = artifacts(Some(&short_faults), None)?;
+    let error = error_of(validate_dir(dir.path(), 200));
+    check(error.contains("faults coverage 4/5"), &error)?;
+    let shallow = short_transitions.replace("seeds=200", "seeds=127");
+    let dir = artifacts(Some(&shallow), None)?;
+    validate_dir(dir.path(), 127)?;
+    Ok(())
+}
+
+#[test]
+fn validate_dir_rejects_a_run_with_no_operations() -> TestResult {
+    let dir = artifacts(Some(&GOOD.replace("ops=3000", "ops=0")), None)?;
+    let error = error_of(validate_dir(dir.path(), 200));
+    check(error.contains("no operations"), &error)?;
+    Ok(())
+}
+
+#[test]
+fn validate_dir_reports_a_failure_trace_by_seed_and_divergence() -> TestResult {
+    let dir = artifacts(Some(GOOD), Some(TRACE))?;
+    let error = error_of(validate_dir(dir.path(), 200));
+    check(error.contains("seed 73"), &error)?;
+    check(error.contains("divergence index 2"), &error)?;
+    let dir = artifacts(Some(GOOD), Some("garbage\n"))?;
+    let error = error_of(validate_dir(dir.path(), 200));
+    check(error.contains("not a valid"), &error)?;
+    Ok(())
+}
+
+#[test]
+fn campaign_names_are_required_by_the_manifest() -> TestResult {
+    check(NAMES.len() == 6, "six wait-sim names")?;
+    for name in NAMES.iter().chain([&REPLAY_NAME]) {
+        check(REQUIRED.lines().any(|line| line == *name), name)?;
+    }
+    Ok(())
+}

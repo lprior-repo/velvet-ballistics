@@ -74,3 +74,9 @@ receipts::tests::files_cover_wrapped_and_sparse_streams
 retry_journal::tests::event_codes_distinguish_action_attempt_and_step
 retry_journal::tests::rejects_wrong_outcome_and_changed_neighbor
 retry_journal::tests::rejects_truncated_noncanonical_or_duplicate_input
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_seeded_histories_match_reference
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_identical_seeds_reproduce_history
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_exhaustive_short_schedules
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_replays_regression_traces
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_reducer_keeps_first_divergence
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_agrees_with_strict_timer_model

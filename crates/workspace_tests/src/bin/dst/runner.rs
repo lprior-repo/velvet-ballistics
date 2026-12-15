@@ -1,8 +1,11 @@
 //! Require exact passing test names. Cargo accepts a filter matching zero tests.
 use super::seedplan::Plan;
+use super::waitsim;
+use audit::{ALLOWED_IGNORED, REQUIRED};
 use std::io::Write;
 use std::{
     collections::BTreeSet,
+    env,
     path::Path,
     process::{Command, Stdio},
 };
@@ -62,9 +65,9 @@ fn revision() -> String {
 }
 
 #[derive(Default)]
-struct Passed(BTreeSet<String>);
+pub(crate) struct Passed(BTreeSet<String>);
 impl Passed {
-    fn record(&mut self, log: &str) {
+    pub(crate) fn record(&mut self, log: &str) {
         for line in log.lines() {
             if let Some(name) = line
                 .strip_prefix("test ")
@@ -75,13 +78,64 @@ impl Passed {
         }
     }
 
-    fn require(&self, name: &str) -> Result<(), String> {
-        if self.0.contains(name) {
+    /// Accepts a reported path equal to `name` or ending in `::name`, never a substring.
+    pub(crate) fn require(&self, name: &str) -> Result<(), String> {
+        if self
+            .0
+            .iter()
+            .any(|reported| audit::path_matches(reported, name))
+        {
             Ok(())
         } else {
             Err(format!("missing passing simulation {name}"))
         }
     }
+}
+
+/// Environment shared by every cargo test group in a campaign.
+pub(crate) fn base_env(seed: u64, cases: u64, workflows: u64) -> Vec<(&'static str, String)> {
+    vec![
+        ("VB_DST_SEED", seed.to_string()),
+        ("VB_DST_CASES", cases.to_string()),
+        ("VB_DST_WORKFLOW_CASES", workflows.to_string()),
+        ("PROPTEST_RNG_SEED", seed.to_string()),
+        ("PROPTEST_RNG_ALGORITHM", "cc".to_string()),
+        ("PROPTEST_CASES", "256".to_string()),
+    ]
+}
+
+/// Runs one cargo test group and returns its stdout. Failed groups echo the log to stderr.
+pub(crate) fn run_group(
+    package: &str,
+    targets: &[&str],
+    flags: &[&str],
+    env: &[(&str, String)],
+) -> Result<String, String> {
+    let mut cmd = Command::new("cargo");
+    cmd.current_dir(root())
+        .args(["test", "--locked", "-p", package])
+        .args(targets)
+        .arg("--")
+        .args(flags)
+        .args(["--format", "pretty", "--color", "never", "--test-threads=2"])
+        .stderr(Stdio::inherit());
+    for (key, value) in env {
+        cmd.env(key, value);
+    }
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    let log = String::from_utf8_lossy(&out.stdout).into_owned();
+    let problem = if out.status.success() {
+        audit::selection_problem(&log).or_else(|| audit::ignored_problem(&log, ALLOWED_IGNORED))
+    } else {
+        Some(format!("exited {}", out.status))
+    };
+    if let Some(problem) = problem {
+        write!(std::io::stderr().lock(), "{log}").map_err(|e| e.to_string())?;
+        return Err(format!(
+            "cargo test {package} {targets:?} {flags:?}: {problem}"
+        ));
+    }
+    Ok(log)
 }
 
 struct Campaign {
@@ -92,30 +146,9 @@ struct Campaign {
 }
 impl Campaign {
     fn test(&mut self, package: &str, targets: &[&str], flags: &[&str]) -> Result<(), String> {
-        let out = Command::new("cargo")
-            .current_dir(root())
-            .args(["test", "--locked", "-p", package])
-            .args(targets)
-            .arg("--")
-            .args(flags)
-            .args(["--format", "pretty", "--color", "never", "--test-threads=2"])
-            .env("VB_DST_SEED", self.seed.to_string())
-            .env("VB_DST_CASES", self.cases.to_string())
-            .env("VB_DST_WORKFLOW_CASES", self.workflows.to_string())
-            .env("PROPTEST_RNG_SEED", self.seed.to_string())
-            .env("PROPTEST_RNG_ALGORITHM", "cc")
-            .env("PROPTEST_CASES", "256")
-            .stderr(Stdio::inherit())
-            .output()
-            .map_err(|e| e.to_string())?;
-        let log = String::from_utf8_lossy(&out.stdout);
+        let env = base_env(self.seed, self.cases, self.workflows);
+        let log = run_group(package, targets, flags, &env)?;
         write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())?;
-        if !out.status.success() {
-            return Err(format!(
-                "cargo test {package} {targets:?} {flags:?} exited {}",
-                out.status
-            ));
-        }
         if package == "vb_core"
             && !log.contains(
                 "test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;",
@@ -128,9 +161,13 @@ impl Campaign {
     }
 }
 
+mod audit;
 mod boundaries;
 
-pub(super) fn campaign(plan: &Plan) -> Result<(), String> {
+pub(super) fn campaign(plan: &Plan, release: bool) -> Result<(), String> {
+    if let Some(problem) = audit::manifest_problem(REQUIRED) {
+        return Err(problem);
+    }
     let mut run = Campaign {
         seed: plan.runtime.base,
         cases: plan.runtime.count,
@@ -140,10 +177,12 @@ pub(super) fn campaign(plan: &Plan) -> Result<(), String> {
     if run.cases == 0 || run.workflows == 0 {
         return Err("both campaign streams require at least one case".into());
     }
+    let revision = revision();
+    let allow_dirty = env::var("VB_DST_ALLOW_DIRTY").as_deref() == Ok("1");
+    audit::release_gate(release, &revision, allow_dirty)?;
     writeln!(
         std::io::stdout().lock(),
-        "DST revision={} seed={} runtime_cases={} workflow_cases={}",
-        revision(),
+        "DST revision={revision} seed={} runtime_cases={} workflow_cases={}",
         run.seed,
         run.cases,
         run.workflows
@@ -176,6 +215,15 @@ pub(super) fn campaign(plan: &Plan) -> Result<(), String> {
             "private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once",
         ],
     )?;
+    let wait_sim = waitsim::step(run.seed, run.cases, &revision)?;
+    write!(std::io::stdout().lock(), "{}", wait_sim.log).map_err(|e| e.to_string())?;
+    writeln!(
+        std::io::stdout().lock(),
+        "wait-sim coverage {}",
+        wait_sim.coverage
+    )
+    .map_err(|e| e.to_string())?;
+    run.passed.record(&wait_sim.log);
     run.test("vb_storage", &["--test", "stale_batch"], &[])?;
     run.test(
         "vb_storage",
@@ -219,16 +267,12 @@ pub(super) fn campaign(plan: &Plan) -> Result<(), String> {
         ],
         &[],
     )?;
-    for name in include_str!("required.txt").lines() {
+    for name in REQUIRED.lines() {
         run.passed.require(name)?;
     }
     run.boundaries()?;
-    writeln!(
-        std::io::stdout().lock(),
-        "DST complete, {} distinct passing tests",
-        run.passed.0.len()
-    )
-    .map_err(|e| e.to_string())?;
+    let line = audit::completion_line(release, &revision, allow_dirty, run.passed.0.len())?;
+    writeln!(std::io::stdout().lock(), "{line}").map_err(|e| e.to_string())?;
     Ok(())
 }
 

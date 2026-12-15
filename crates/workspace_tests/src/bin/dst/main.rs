@@ -6,6 +6,7 @@ mod retry_journal;
 mod runner;
 pub mod seedplan;
 mod traces;
+mod waitsim;
 
 use std::io::Write;
 use std::{
@@ -26,6 +27,11 @@ const HELP: &str = "cargo dst [check|release|verify]
   example [storage]        emit a synthetic or two-run Fjall trace
   replay [WRITER]          replay a queue trace from stdin
   minimize WRITER          reduce a failing queue trace from stdin
+  wait-sim-replay FILE     validate a wait-sim trace, then replay it through vb_runtime
+  wait-sim-show FILE       validate and pretty-print a wait-sim failure trace
+
+release refuses a -dirty, -unknown or unavailable revision unless VB_DST_ALLOW_DIRTY=1.
+Unclean runs (including check) print an UNCLEAN TREE suffix on the final line.
 
 WRITER is correct (default), duplicate, competing or storage. Duplicate
 and competing inject synthetic faults. Storage runs a fresh temporary
@@ -114,9 +120,9 @@ fn trace_command(command: &str, fault: &str) -> Result<(), String> {
 
 fn run(args: &[&str]) -> Result<(), String> {
     match args {
-        [] | ["check"] => runner::campaign(&plan(1, false, false)?),
+        [] | ["check"] => runner::campaign(&plan(1, false, false)?, false),
         ["release"] | ["verify"] => {
-            runner::campaign(&plan(1, true, false)?)?;
+            runner::campaign(&plan(1, true, false)?, true)?;
             if args == ["verify"] {
                 runner::controls()?;
             }
@@ -133,6 +139,14 @@ fn run(args: &[&str]) -> Result<(), String> {
         }
         ["shard", workers, index] => {
             runner::worker(&plan(number(workers)?, false, true)?, number(index)?)
+        }
+        ["wait-sim-replay", path] => {
+            let log = waitsim::replay(std::path::Path::new(path))?;
+            write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())
+        }
+        ["wait-sim-show", path] => {
+            let text = waitsim::show_file(std::path::Path::new(path))?;
+            write!(std::io::stdout().lock(), "{text}").map_err(|e| e.to_string())
         }
         ["verify-shards", workers, revision, dir] => {
             let plan = plan(number(workers)?, false, true)?;
