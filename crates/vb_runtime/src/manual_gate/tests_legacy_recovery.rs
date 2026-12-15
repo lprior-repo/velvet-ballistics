@@ -14,17 +14,21 @@ fn reconstruct_open_gates_rejects_duplicate_open_and_invalid_gate()
         person("bob")?,
         vb_storage::EventSeq::new(2),
     );
-    let err = reconstruct_open_gates(&[opened, again])
-        .err()
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
+    let Err(err) = reconstruct_open_gates(&[opened, again]) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "invalid gate history was accepted",
+        ));
+    };
     proptest::prop_assert_eq!(err, GateError::ReplayDuplicateOpen { gate: 7 });
 
     let mut invalid = gate.clone();
     invalid.id = GateId::new(0);
     let bad = gate_opened_event(invalid, 0, person("bob")?, vb_storage::EventSeq::new(1));
-    let err = reconstruct_open_gates(std::slice::from_ref(&bad))
-        .err()
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
+    let Err(err) = reconstruct_open_gates(std::slice::from_ref(&bad)) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "invalid gate history was accepted",
+        ));
+    };
     proptest::prop_assert_eq!(err, GateError::ReplayInvalidGate);
 
     let bad_requester = gate_opened_event(
@@ -35,9 +39,11 @@ fn reconstruct_open_gates_rejects_duplicate_open_and_invalid_gate()
         },
         vb_storage::EventSeq::new(1),
     );
-    let err = reconstruct_open_gates(std::slice::from_ref(&bad_requester))
-        .err()
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
+    let Err(err) = reconstruct_open_gates(std::slice::from_ref(&bad_requester)) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "invalid gate history was accepted",
+        ));
+    };
     proptest::prop_assert_eq!(err, GateError::ReplayInvalidGate);
     Ok(())
 }
@@ -94,9 +100,11 @@ fn reconstruct_open_gates_rejects_invalid_decision_record() -> proptest::test_ru
         evaluate_decision(&gate, 0, &person("bob")?, &input(GateDecision::Approve)?)?.receipt;
     proptest::prop_assert!(!denied.is_structurally_valid());
     let bad = gate_decision_event(gate.run, vb_storage::EventSeq::new(2), denied);
-    let err = reconstruct_open_gates(&[opened, bad])
-        .err()
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
+    let Err(err) = reconstruct_open_gates(&[opened, bad]) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "invalid gate history was accepted",
+        ));
+    };
     proptest::prop_assert_eq!(err, GateError::InvalidRecord);
     Ok(())
 }

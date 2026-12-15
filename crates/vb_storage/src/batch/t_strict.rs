@@ -85,7 +85,11 @@ fn strict_batch_retry_after_commit_failure_is_idempotent() -> crate::test_assert
     let mut batch = batch.strict();
     batch.append_event(&make_event(run, 0))?;
     batch.append_event(&make_event(run, 1))?;
-    batch.commit().err().ok_or("first commit should fail")?;
+    let first = batch.commit();
+    check_condition!(
+        matches!(first,Err(crate::error::JournalError::Fjall(fjall::Error::Io(ref error))) if error.kind() == std::io::ErrorKind::Other),
+        "expected injected commit error, got {first:?}"
+    );
 
     let batch = JournalWriteBatch::new(&journal);
     let mut batch = batch.strict();
