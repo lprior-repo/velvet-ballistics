@@ -1,0 +1,44 @@
+{
+  "full_id": "runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p95-p99-by-criterion;measurement=criterion-timing;external-counters=separate-evidence;fixture=small_workflow;surface=engine_step;fixture_bytes=187;fixture_digest=fe397fe5493044211a952f53dbd940c9d9babd7fd4972db04726ed05d8c5cbe7",
+  "heap_bytes": 92570971,
+  "heap_calls": 6202303,
+  "mean_ps": {
+    "A": 116763,
+    "B": 84082
+  },
+  "means_ns": {
+    "A": [
+      130.62328043167844,
+      108.49345453112296,
+      107.2191552296964,
+      127.2206024913296,
+      106.07592095741028,
+      120.94755983080296
+    ],
+    "B": [
+      81.36055278917303,
+      81.15992668538591,
+      77.73861454531796,
+      92.23046700625537,
+      77.75493210899316,
+      94.24663347928234
+    ]
+  },
+  "percentiles_ps": {
+    "A": {
+      "50": 119974,
+      "95": 138884,
+      "99": 212179
+    },
+    "B": {
+      "50": 81015,
+      "95": 105427,
+      "99": 113595
+    }
+  },
+  "process_instructions": {
+    "A": 326408343,
+    "B": 432851660
+  },
+  "trace_sha256": "eac1720a7e8368e5290f4da135e37460bfae0060a11f8bd89e217b608b74efe2"
+}
