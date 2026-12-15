@@ -1,4 +1,7 @@
 use super::*;
+use proptest::prop_assert_eq;
+use proptest::prop_assert_ne;
+use proptest::test_runner::TestCaseError;
 use vb_core::{ConstIdx, ConstValue, value::join_taint};
 
 #[test]
@@ -58,13 +61,13 @@ fn vm_all_taints_preserve_append_items_and_conditional_result_provenance() -> Te
                     &mut store,
                 )?
                 else {
-                    return Err("outer list result".into());
+                    return Err(TestCaseError::fail("outer list result"));
                 };
                 let (SlotValue::List(inner), tag) = store.list_item_with_taint(result, 0)? else {
-                    return Err("inner list result".into());
+                    return Err(TestCaseError::fail("inner list result"));
                 };
-                assert_eq!(store.list(result)?.len(), 1);
-                assert_eq!(
+                prop_assert_eq!(store.list(result)?.len(), 1);
+                prop_assert_eq!(
                     tag,
                     if condition.is_some() {
                         join_taint(item_taint, condition_taint)
@@ -72,43 +75,43 @@ fn vm_all_taints_preserve_append_items_and_conditional_result_provenance() -> Te
                         item_taint
                     }
                 );
-                assert_ne!(inner, prefix);
-                assert_ne!(result, outer);
-                assert_eq!(store.list_count(), 6);
-                assert_eq!(
+                prop_assert_ne!(inner, prefix);
+                prop_assert_ne!(result, outer);
+                prop_assert_eq!(store.list_count(), 6);
+                prop_assert_eq!(
                     store.list_item_with_taint(inner, 0)?,
                     (SlotValue::Null, Taint::Secret)
                 );
-                assert_eq!(
+                prop_assert_eq!(
                     store.list_item_with_taint(inner, 1)?,
                     (SlotValue::I64(2), Taint::Random)
                 );
                 if condition == Some(false) {
-                    assert_eq!(store.list(inner)?.len(), 2);
+                    prop_assert_eq!(store.list(inner)?.len(), 2);
                 } else {
-                    assert_eq!(store.list(inner)?.len(), 3);
-                    assert_eq!(
+                    prop_assert_eq!(store.list(inner)?.len(), 3);
+                    prop_assert_eq!(
                         store.list_item_with_taint(inner, 2)?,
                         (SlotValue::I64(7), item_taint)
                     );
                 }
-                assert_eq!(
+                prop_assert_eq!(
                     store.list_item_with_taint(prefix, 0)?,
                     (SlotValue::Null, Taint::Secret)
                 );
-                assert_eq!(
+                prop_assert_eq!(
                     store.list_item_with_taint(prefix, 1)?,
                     (SlotValue::I64(2), Taint::Random)
                 );
-                assert_eq!(
+                prop_assert_eq!(
                     store.list_item_with_taint(item_source, 0)?,
                     (SlotValue::I64(7), item_taint)
                 );
-                assert_eq!(
+                prop_assert_eq!(
                     store.list_item_with_taint(condition_source, 0)?.1,
                     condition_taint
                 );
-                assert_eq!(store.list(outer)?, &[]);
+                prop_assert_eq!(store.list(outer)?, &[]);
             }
         }
     }

@@ -1,7 +1,11 @@
 use super::*;
+use proptest::prop_assert_eq;
+use proptest::prop_assert_ne;
+use proptest::test_runner::TestCaseError;
+use proptest::test_runner::TestCaseResult;
 use vb_core::value_store::ValueStore;
 use vb_core::{ExprOp, ExprProgram, SlotIdx, SlotValue, Taint};
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+type TestResult = TestCaseResult;
 fn preservation(vm: bool, condition: Option<bool>) -> TestResult {
     let mut store = ValueStore::new();
     let old = store.insert_list_with_taint(
@@ -48,27 +52,27 @@ fn preservation(vm: bool, condition: Option<bool>) -> TestResult {
         )?
     };
     let SlotValue::List(new) = result else {
-        return Err("list result".into());
+        return Err(TestCaseError::fail("list result"));
     };
-    assert_ne!(new, old);
-    assert_eq!(store.list_count(), 2);
-    assert_eq!(
+    prop_assert_ne!(new, old);
+    prop_assert_eq!(store.list_count(), 2);
+    prop_assert_eq!(
         store.list_item_with_taint(new, 0)?,
         (SlotValue::Null, Taint::Secret)
     );
-    assert_eq!(
+    prop_assert_eq!(
         store.list_item_with_taint(new, 1)?,
         (SlotValue::I64(2), Taint::Random)
     );
     if condition != Some(false) {
-        assert_eq!(
+        prop_assert_eq!(
             store.list_item_with_taint(new, 2)?,
             (SlotValue::I64(7), Taint::Clean)
         );
     } else {
-        assert_eq!(store.list(new)?.len(), 2);
+        prop_assert_eq!(store.list(new)?.len(), 2);
     }
-    assert_eq!(
+    prop_assert_eq!(
         store.list_item_with_taint(old, 0)?,
         (SlotValue::Null, Taint::Secret)
     );
@@ -134,12 +138,13 @@ fn vm_metadata_read_provenance_reaches_appended_scalar() -> TestResult {
                 &mut store,
             )?
             else {
-                return Err("list result".into());
+                return Err(TestCaseError::fail("list result"));
             };
-            assert_eq!(
+            prop_assert_eq!(
                 store.list_item_with_taint(result, 0)?,
                 (expected, tag),
-                "{op:?}"
+                "{:?}",
+                op
             );
         }
     }
@@ -175,19 +180,19 @@ fn vm_unique_preserves_duplicate_provenance_and_result_operand() -> TestResult {
                 &mut store,
             )?
             else {
-                return Err("list result".into());
+                return Err(TestCaseError::fail("list result"));
             };
             let (SlotValue::List(unique), taint) = store.list_item_with_taint(result, 0)? else {
-                return Err("nested list".into());
+                return Err(TestCaseError::fail("nested list"));
             };
-            assert_eq!(
+            prop_assert_eq!(
                 taint,
                 vb_core::value::join_taint(duplicate_taint, other_taint)
             );
-            assert_eq!(store.list(unique)?, &[SlotValue::I64(3), SlotValue::I64(7)]);
-            assert_eq!(store.list_item_with_taint(unique, 0)?.1, duplicate_taint);
-            assert_eq!(store.list_item_with_taint(unique, 1)?.1, other_taint);
-            assert_eq!(store.list_item_with_taint(source, 0)?.1, Taint::Clean);
+            prop_assert_eq!(store.list(unique)?, &[SlotValue::I64(3), SlotValue::I64(7)]);
+            prop_assert_eq!(store.list_item_with_taint(unique, 0)?.1, duplicate_taint);
+            prop_assert_eq!(store.list_item_with_taint(unique, 1)?.1, other_taint);
+            prop_assert_eq!(store.list_item_with_taint(source, 0)?.1, Taint::Clean);
         }
     }
     Ok(())

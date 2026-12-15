@@ -9,6 +9,8 @@ use crate::ExprError;
 use crate::lexer::lex_expr;
 use crate::parser::parse_expr;
 use crate::typecheck::{ExprType, TypeContext, typecheck_expr};
+use proptest::prop_assert_eq;
+use proptest::test_runner::TestCaseResult;
 
 #[allow(dead_code)]
 fn check(source: &str) -> crate::ExprResult<ExprType> {
@@ -18,117 +20,119 @@ fn check(source: &str) -> crate::ExprResult<ExprType> {
 }
 
 #[test]
-fn infers_literal_types() -> crate::ExprResult<()> {
-    assert_eq!(check("42")?, ExprType::I64);
-    assert_eq!(check("true")?, ExprType::Bool);
-    assert_eq!(check("null")?, ExprType::Null);
-    assert_eq!(check("\"hello\"")?, ExprType::Text);
-    assert_eq!(check("3.14")?, ExprType::F64);
+fn infers_literal_types() -> TestCaseResult {
+    prop_assert_eq!(check("42")?, ExprType::I64);
+    prop_assert_eq!(check("true")?, ExprType::Bool);
+    prop_assert_eq!(check("null")?, ExprType::Null);
+    prop_assert_eq!(check("\"hello\"")?, ExprType::Text);
+    prop_assert_eq!(check("3.14")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn infers_arithmetic_result() -> crate::ExprResult<()> {
-    assert_eq!(check("1 + 2")?, ExprType::I64);
+fn infers_arithmetic_result() -> TestCaseResult {
+    prop_assert_eq!(check("1 + 2")?, ExprType::I64);
     Ok(())
 }
 
 #[test]
-fn infers_comparison_result() -> crate::ExprResult<()> {
-    assert_eq!(check("1 < 2")?, ExprType::Bool);
-    assert_eq!(check("1 == 2")?, ExprType::Bool);
+fn infers_comparison_result() -> TestCaseResult {
+    prop_assert_eq!(check("1 < 2")?, ExprType::Bool);
+    prop_assert_eq!(check("1 == 2")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn infers_logical_result() -> crate::ExprResult<()> {
-    assert_eq!(check("true and false")?, ExprType::Bool);
-    assert_eq!(check("true or false")?, ExprType::Bool);
+fn infers_logical_result() -> TestCaseResult {
+    prop_assert_eq!(check("true and false")?, ExprType::Bool);
+    prop_assert_eq!(check("true or false")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn infers_helper_result() -> crate::ExprResult<()> {
-    assert_eq!(check("length($x)")?, ExprType::I64);
-    assert_eq!(check("empty($x)")?, ExprType::Bool);
-    assert_eq!(check("contains($x, $y)")?, ExprType::Bool);
+fn infers_helper_result() -> TestCaseResult {
+    prop_assert_eq!(check("length($x)")?, ExprType::I64);
+    prop_assert_eq!(check("empty($x)")?, ExprType::Bool);
+    prop_assert_eq!(check("contains($x, $y)")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn infers_unary_not() -> crate::ExprResult<()> {
-    assert_eq!(check("not true")?, ExprType::Bool);
+fn infers_unary_not() -> TestCaseResult {
+    prop_assert_eq!(check("not true")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn infers_negation_preserves_type() -> crate::ExprResult<()> {
-    assert_eq!(check("-42")?, ExprType::I64);
+fn infers_negation_preserves_type() -> TestCaseResult {
+    prop_assert_eq!(check("-42")?, ExprType::I64);
     Ok(())
 }
 
 #[test]
-fn unknown_type_for_unresolved_reference() -> crate::ExprResult<()> {
-    assert_eq!(check("$unknown")?, ExprType::Unknown);
+fn unknown_type_for_unresolved_reference() -> TestCaseResult {
+    prop_assert_eq!(check("$unknown")?, ExprType::Unknown);
     Ok(())
 }
 
 #[test]
-fn context_resolves_known_variables() -> crate::ExprResult<()> {
+fn context_resolves_known_variables() -> TestCaseResult {
     let mut ctx = TypeContext::new();
     ctx.add_variable(Box::from("$x"), ExprType::I64);
     let tokens = lex_expr("$x + 1")?;
     let ast = parse_expr(&tokens)?;
     let ty = typecheck_expr(&ast, &ctx)?;
-    assert_eq!(ty, ExprType::I64);
+    prop_assert_eq!(ty, ExprType::I64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_validates_numeric_operands() -> crate::ExprResult<()> {
+fn typecheck_expr_validates_numeric_operands() -> TestCaseResult {
     let tokens = lex_expr("1 + 2")?;
     let ast = parse_expr(&tokens)?;
     let ty = typecheck_expr(&ast, &TypeContext::new())?;
-    assert_eq!(ty, ExprType::I64);
+    prop_assert_eq!(ty, ExprType::I64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_string_in_arithmetic() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_string_in_arithmetic() -> TestCaseResult {
     let tokens = lex_expr("\"hello\" + 1")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "number");
-    assert_eq!(found, "text");
+    prop_assert_eq!(expected, "number");
+    prop_assert_eq!(found, "text");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_validates_boolean_operands_for_logical_ops() -> crate::ExprResult<()> {
+fn typecheck_expr_validates_boolean_operands_for_logical_ops() -> TestCaseResult {
     let tokens = lex_expr("true and false")?;
     let ast = parse_expr(&tokens)?;
     let ty = typecheck_expr(&ast, &TypeContext::new())?;
-    assert_eq!(ty, ExprType::Bool);
+    prop_assert_eq!(ty, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_number_in_logical_op() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_number_in_logical_op() -> TestCaseResult {
     let tokens = lex_expr("1 and 2")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "boolean");
-    assert_eq!(found, "i64");
+    prop_assert_eq!(expected, "boolean");
+    prop_assert_eq!(found, "i64");
     Ok(())
 }
 
@@ -153,147 +157,151 @@ fn infix_binding_power_returns_correct_precedence_for_operators() {
 }
 
 #[test]
-fn typecheck_expr_validates_negation_on_number() -> crate::ExprResult<()> {
+fn typecheck_expr_validates_negation_on_number() -> TestCaseResult {
     let tokens = lex_expr("-42")?;
     let ast = parse_expr(&tokens)?;
     let ty = typecheck_expr(&ast, &TypeContext::new())?;
-    assert_eq!(ty, ExprType::I64);
+    prop_assert_eq!(ty, ExprType::I64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_negation_on_boolean() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_negation_on_boolean() -> TestCaseResult {
     let tokens = lex_expr("-true")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "number");
-    assert_eq!(found, "boolean");
+    prop_assert_eq!(expected, "number");
+    prop_assert_eq!(found, "boolean");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_helper_return_types() -> crate::ExprResult<()> {
+fn typecheck_expr_infers_helper_return_types() -> TestCaseResult {
     let ty_len = check("length($x)")?;
-    assert_eq!(ty_len, ExprType::I64);
+    prop_assert_eq!(ty_len, ExprType::I64);
 
     let ty_empty = check("empty($x)")?;
-    assert_eq!(ty_empty, ExprType::Bool);
+    prop_assert_eq!(ty_empty, ExprType::Bool);
 
     let ty_contains = check("contains($x, $y)")?;
-    assert_eq!(ty_contains, ExprType::Bool);
+    prop_assert_eq!(ty_contains, ExprType::Bool);
 
     let ty_sum = check("sum($x)")?;
-    assert_eq!(ty_sum, ExprType::I64);
+    prop_assert_eq!(ty_sum, ExprType::I64);
 
     let ty_unique = check("unique($x)")?;
-    assert_eq!(ty_unique, ExprType::List);
+    prop_assert_eq!(ty_unique, ExprType::List);
 
     let ty_merge = check("merge($x, $y)")?;
-    assert_eq!(ty_merge, ExprType::Object);
+    prop_assert_eq!(ty_merge, ExprType::Object);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_unknown_in_arithmetic_left() -> crate::ExprResult<()> {
+fn typecheck_expr_allows_unknown_in_arithmetic_left() -> TestCaseResult {
     let ty = check("$x + 1")?;
-    assert_eq!(ty, ExprType::I64);
+    prop_assert_eq!(ty, ExprType::I64);
     Ok(())
 }
 
 #[test]
-fn coercion_i64_plus_f64_gives_f64() -> crate::ExprResult<()> {
-    assert_eq!(check("1 + 3.14")?, ExprType::F64);
+fn coercion_i64_plus_f64_gives_f64() -> TestCaseResult {
+    prop_assert_eq!(check("1 + 3.14")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn coercion_f64_plus_i64_gives_f64() -> crate::ExprResult<()> {
-    assert_eq!(check("3.14 + 1")?, ExprType::F64);
+fn coercion_f64_plus_i64_gives_f64() -> TestCaseResult {
+    prop_assert_eq!(check("3.14 + 1")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn coercion_i64_times_f64_gives_f64() -> crate::ExprResult<()> {
-    assert_eq!(check("2 * 3.14")?, ExprType::F64);
+fn coercion_i64_times_f64_gives_f64() -> TestCaseResult {
+    prop_assert_eq!(check("2 * 3.14")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn coercion_i64_minus_f64_gives_f64() -> crate::ExprResult<()> {
-    assert_eq!(check("10 - 2.5")?, ExprType::F64);
+fn coercion_i64_minus_f64_gives_f64() -> TestCaseResult {
+    prop_assert_eq!(check("10 - 2.5")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn coercion_i64_div_f64_gives_f64() -> crate::ExprResult<()> {
-    assert_eq!(check("10 / 3.0")?, ExprType::F64);
+fn coercion_i64_div_f64_gives_f64() -> TestCaseResult {
+    prop_assert_eq!(check("10 / 3.0")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn coercion_two_f64s_gives_f64_in_arithmetic() -> crate::ExprResult<()> {
-    assert_eq!(check("1.5 * 2.0")?, ExprType::F64);
+fn coercion_two_f64s_gives_f64_in_arithmetic() -> TestCaseResult {
+    prop_assert_eq!(check("1.5 * 2.0")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn coercion_unknown_left_with_f64_right_gives_f64() -> crate::ExprResult<()> {
-    assert_eq!(check("$x + 3.14")?, ExprType::F64);
+fn coercion_unknown_left_with_f64_right_gives_f64() -> TestCaseResult {
+    prop_assert_eq!(check("$x + 3.14")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn coercion_f64_left_with_unknown_right_gives_f64() -> crate::ExprResult<()> {
-    assert_eq!(check("3.14 + $x")?, ExprType::F64);
+fn coercion_f64_left_with_unknown_right_gives_f64() -> TestCaseResult {
+    prop_assert_eq!(check("3.14 + $x")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_not_on_f64() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_not_on_f64() -> TestCaseResult {
     let tokens = lex_expr("not 3.14")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch for not 3.14".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "boolean");
-    assert_eq!(found, "f64");
+    prop_assert_eq!(expected, "boolean");
+    prop_assert_eq!(found, "f64");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_negation_on_text() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_negation_on_text() -> TestCaseResult {
     let tokens = lex_expr("-\"hello\"")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch for -\"hello\"".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "number");
-    assert_eq!(found, "text");
+    prop_assert_eq!(expected, "number");
+    prop_assert_eq!(found, "text");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_negation_on_object_type() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_negation_on_object_type() -> TestCaseResult {
     let tokens = lex_expr("-merge($x, $y)")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, .. }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch for -merge(..)".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "number");
+    prop_assert_eq!(expected, "number");
     Ok(())
 }
 
@@ -337,209 +345,215 @@ fn typecontext_default_is_empty() {
 }
 
 #[test]
-fn typecheck_expr_allows_f64_in_comparison() -> crate::ExprResult<()> {
-    assert_eq!(check("3.14 < 2.71")?, ExprType::Bool);
+fn typecheck_expr_allows_f64_in_comparison() -> TestCaseResult {
+    prop_assert_eq!(check("3.14 < 2.71")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_mixed_i64_f64_in_comparison() -> crate::ExprResult<()> {
-    assert_eq!(check("1 < 3.14")?, ExprType::Bool);
-    assert_eq!(check("3.14 >= 1")?, ExprType::Bool);
+fn typecheck_expr_allows_mixed_i64_f64_in_comparison() -> TestCaseResult {
+    prop_assert_eq!(check("1 < 3.14")?, ExprType::Bool);
+    prop_assert_eq!(check("3.14 >= 1")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_text_in_comparison() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_text_in_comparison() -> TestCaseResult {
     let tokens = lex_expr("\"hello\" < 1")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch for \"hello\" < 1".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "number");
-    assert_eq!(found, "text");
+    prop_assert_eq!(expected, "number");
+    prop_assert_eq!(found, "text");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_text_in_greater_than_or_equal() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_text_in_greater_than_or_equal() -> TestCaseResult {
     let tokens = lex_expr("1 >= \"world\"")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch for 1 >= \"world\"".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "number");
-    assert_eq!(found, "text");
+    prop_assert_eq!(expected, "number");
+    prop_assert_eq!(found, "text");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_non_bool_right_in_or() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_non_bool_right_in_or() -> TestCaseResult {
     let tokens = lex_expr("true or 1")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch for true or 1".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "boolean");
-    assert_eq!(found, "i64");
+    prop_assert_eq!(expected, "boolean");
+    prop_assert_eq!(found, "i64");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_non_bool_left_in_and() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_non_bool_left_in_and() -> TestCaseResult {
     let tokens = lex_expr("1 and true")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch for 1 and true".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "boolean");
-    assert_eq!(found, "i64");
+    prop_assert_eq!(expected, "boolean");
+    prop_assert_eq!(found, "i64");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_eq_with_null_and_number() -> crate::ExprResult<()> {
-    assert_eq!(check("null == 1")?, ExprType::Bool);
+fn typecheck_expr_allows_eq_with_null_and_number() -> TestCaseResult {
+    prop_assert_eq!(check("null == 1")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_neq_with_text_and_number() -> crate::ExprResult<()> {
-    assert_eq!(check("\"hello\" != 42")?, ExprType::Bool);
+fn typecheck_expr_allows_neq_with_text_and_number() -> TestCaseResult {
+    prop_assert_eq!(check("\"hello\" != 42")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_eq_with_different_numeric_types() -> crate::ExprResult<()> {
-    assert_eq!(check("1 == 3.14")?, ExprType::Bool);
+fn typecheck_expr_allows_eq_with_different_numeric_types() -> TestCaseResult {
+    prop_assert_eq!(check("1 == 3.14")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_neq_with_bool_and_text() -> crate::ExprResult<()> {
-    assert_eq!(check("true != \"hello\"")?, ExprType::Bool);
+fn typecheck_expr_allows_neq_with_bool_and_text() -> TestCaseResult {
+    prop_assert_eq!(check("true != \"hello\"")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_unknown_in_comparison_both_sides() -> crate::ExprResult<()> {
-    assert_eq!(check("$x < $y")?, ExprType::Bool);
+fn typecheck_expr_allows_unknown_in_comparison_both_sides() -> TestCaseResult {
+    prop_assert_eq!(check("$x < $y")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_unknown_in_logical_or() -> crate::ExprResult<()> {
-    assert_eq!(check("$x or $y")?, ExprType::Bool);
+fn typecheck_expr_allows_unknown_in_logical_or() -> TestCaseResult {
+    prop_assert_eq!(check("$x or $y")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_allows_unknown_with_f64_in_arithmetic_result() -> crate::ExprResult<()> {
-    assert_eq!(check("$x + 2.5")?, ExprType::F64);
+fn typecheck_expr_allows_unknown_with_f64_in_arithmetic_result() -> TestCaseResult {
+    prop_assert_eq!(check("$x + 2.5")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_boolean_helpers_extended() -> crate::ExprResult<()> {
-    assert_eq!(check("starts_with($x, $y)")?, ExprType::Bool);
-    assert_eq!(check("ends_with($x, $y)")?, ExprType::Bool);
-    assert_eq!(check("has($x, $y)")?, ExprType::Bool);
-    assert_eq!(check("exists($x)")?, ExprType::Bool);
+fn typecheck_expr_infers_boolean_helpers_extended() -> TestCaseResult {
+    prop_assert_eq!(check("starts_with($x, $y)")?, ExprType::Bool);
+    prop_assert_eq!(check("ends_with($x, $y)")?, ExprType::Bool);
+    prop_assert_eq!(check("has($x, $y)")?, ExprType::Bool);
+    prop_assert_eq!(check("exists($x)")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_count_as_i64() -> crate::ExprResult<()> {
-    assert_eq!(check("count($x)")?, ExprType::I64);
+fn typecheck_expr_infers_count_as_i64() -> TestCaseResult {
+    prop_assert_eq!(check("count($x)")?, ExprType::I64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_append_as_list() -> crate::ExprResult<()> {
-    assert_eq!(check("append($x, $y)")?, ExprType::List);
+fn typecheck_expr_infers_append_as_list() -> TestCaseResult {
+    prop_assert_eq!(check("append($x, $y)")?, ExprType::List);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_append_if_as_list() -> crate::ExprResult<()> {
-    assert_eq!(check("append_if($x, $y, true)")?, ExprType::List);
+fn typecheck_expr_infers_append_if_as_list() -> TestCaseResult {
+    prop_assert_eq!(check("append_if($x, $y, true)")?, ExprType::List);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_propagates_type_error_from_helper_arg() -> crate::ExprResult<()> {
+fn typecheck_expr_propagates_type_error_from_helper_arg() -> TestCaseResult {
     let tokens = lex_expr("sum(\"hello\" + 1)")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch in sum arg".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "number");
-    assert_eq!(found, "text");
+    prop_assert_eq!(expected, "number");
+    prop_assert_eq!(found, "text");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_rejects_sum_boolean_with_exact_mismatch() -> crate::ExprResult<()> {
+fn typecheck_expr_rejects_sum_boolean_with_exact_mismatch() -> TestCaseResult {
     let tokens = lex_expr("sum(true)")?;
     let ast = parse_expr(&tokens)?;
     let result = typecheck_expr(&ast, &TypeContext::new());
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected TypeMismatch for sum(true)".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(expected, "list");
-    assert_eq!(found, "boolean");
+    prop_assert_eq!(expected, "list");
+    prop_assert_eq!(found, "boolean");
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_nested_arithmetic_result() -> crate::ExprResult<()> {
-    assert_eq!(check("1 + 2 * 3")?, ExprType::I64);
+fn typecheck_expr_infers_nested_arithmetic_result() -> TestCaseResult {
+    prop_assert_eq!(check("1 + 2 * 3")?, ExprType::I64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_deeply_nested_coercion() -> crate::ExprResult<()> {
-    assert_eq!(check("1 + 2 * 3.14")?, ExprType::F64);
+fn typecheck_expr_infers_deeply_nested_coercion() -> TestCaseResult {
+    prop_assert_eq!(check("1 + 2 * 3.14")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_nested_logical_with_comparison() -> crate::ExprResult<()> {
-    assert_eq!(check("1 < 2 and 3 > 0")?, ExprType::Bool);
+fn typecheck_expr_infers_nested_logical_with_comparison() -> TestCaseResult {
+    prop_assert_eq!(check("1 < 2 and 3 > 0")?, ExprType::Bool);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_negation_on_f64_preserves_type() -> crate::ExprResult<()> {
-    assert_eq!(check("-3.14")?, ExprType::F64);
+fn typecheck_expr_infers_negation_on_f64_preserves_type() -> TestCaseResult {
+    prop_assert_eq!(check("-3.14")?, ExprType::F64);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_merge_as_object() -> crate::ExprResult<()> {
-    assert_eq!(check("merge($x, $y)")?, ExprType::Object);
+fn typecheck_expr_infers_merge_as_object() -> TestCaseResult {
+    prop_assert_eq!(check("merge($x, $y)")?, ExprType::Object);
     Ok(())
 }
 
 #[test]
-fn typecheck_expr_infers_unique_as_list() -> crate::ExprResult<()> {
-    assert_eq!(check("unique($x)")?, ExprType::List);
+fn typecheck_expr_infers_unique_as_list() -> TestCaseResult {
+    prop_assert_eq!(check("unique($x)")?, ExprType::List);
     Ok(())
 }

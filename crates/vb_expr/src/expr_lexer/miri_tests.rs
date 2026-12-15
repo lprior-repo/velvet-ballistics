@@ -8,8 +8,7 @@ mod tests {
     fn lex_empty_string_no_ub() {
         let result = std::panic::catch_unwind(|| lex_expr(""));
         assert!(result.is_ok(), "lex_expr(\"\") must not panic");
-        let tokens = result.unwrap();
-        assert!(tokens.is_ok(), "lex_expr(\"\") must return Ok");
+        assert!(matches!(result, Ok(Ok(_))), "lex_expr(\"\") must return Ok");
     }
 
     #[test]
@@ -17,9 +16,8 @@ mod tests {
         let large_input = "x".repeat(4097);
         let result = std::panic::catch_unwind(|| lex_expr(&large_input));
         assert!(result.is_ok(), "lex_expr with 4097 bytes must not panic");
-        let tokens = result.unwrap();
         assert!(
-            tokens.is_err(),
+            matches!(result, Ok(Err(_))),
             "lex_expr with 4097 bytes must return Err (ExpressionTooLong)"
         );
     }
@@ -31,9 +29,8 @@ mod tests {
             result.is_ok(),
             "lex_expr with unterminated string must not panic"
         );
-        let tokens = result.unwrap();
         assert!(
-            tokens.is_err(),
+            matches!(result, Ok(Err(_))),
             "lex_expr with unterminated string must return Err (UnterminatedString)"
         );
     }
@@ -42,9 +39,8 @@ mod tests {
     fn lex_lone_dollar_is_valid_token() {
         let result = std::panic::catch_unwind(|| lex_expr("$"));
         assert!(result.is_ok(), "lex_expr with lone $ must not panic");
-        let tokens = result.unwrap();
         assert!(
-            tokens.is_ok(),
+            matches!(result, Ok(Ok(_))),
             "lex_expr with lone $ is a valid Dollar token"
         );
     }
@@ -62,8 +58,10 @@ mod tests {
     fn lex_invalid_char_no_ub() {
         let result = std::panic::catch_unwind(|| lex_expr("@"));
         assert!(result.is_ok(), "lex_expr with @ must not panic");
-        let tokens = result.unwrap();
-        assert!(tokens.is_err(), "lex_expr with @ must return Err");
+        assert!(
+            matches!(result, Ok(Err(_))),
+            "lex_expr with @ must return Err"
+        );
     }
 
     #[test]
@@ -73,9 +71,8 @@ mod tests {
             result.is_ok(),
             "lex_expr with valid expression must not panic"
         );
-        let tokens = result.unwrap();
         assert!(
-            tokens.is_ok(),
+            matches!(result, Ok(Ok(_))),
             "lex_expr with valid expression must return Ok"
         );
     }

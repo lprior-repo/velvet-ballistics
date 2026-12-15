@@ -1,4 +1,4 @@
-#![allow(clippy::panic_in_result_fn)]
+use proptest::{prop_assert, prop_assert_eq, test_runner::TestCaseResult};
 
 use super::*;
 use crate::ExprError;
@@ -22,10 +22,7 @@ fn blackhat_be_001_public_division_error_boundaries() {
 #[test]
 fn blackhat_be_002_public_api_correctly_handles_min_div_neg_one() {
     let result = eval_binary_op(BinaryOp::Div, SlotValue::I64(i64::MIN), SlotValue::I64(-1));
-    match result {
-        Err(ExprError::IntegerOverflow) => {}
-        other => panic!("BH-BE-002: expected IntegerOverflow, got {:?}", other),
-    };
+    assert_eq!(result, Err(ExprError::IntegerOverflow));
 }
 
 #[test]
@@ -115,7 +112,7 @@ fn blackhat_be_010_stack_underflow_no_panic() -> crate::ExprResult<()> {
 }
 
 #[test]
-fn blackhat_be_011_oob_access_no_panic() -> crate::ExprResult<()> {
+fn blackhat_be_011_oob_access_no_panic() {
     use vb_core::{ConstIdx, ExprOp, ExprProgram, SlotIdx};
 
     let program = ExprProgram {
@@ -130,42 +127,41 @@ fn blackhat_be_011_oob_access_no_panic() -> crate::ExprResult<()> {
     };
     let r = crate::eval::eval_expr_program(&program, &[], &[]);
     assert!(r.is_err(), "BH-BE-011b: OOB const should error");
-    Ok(())
 }
 
 #[test]
-fn blackhat_be_012_cross_type_equality_no_panic() -> crate::ExprResult<()> {
+fn blackhat_be_012_cross_type_equality_no_panic() -> TestCaseResult {
     let r = eval_binary_op(BinaryOp::Eq, SlotValue::Null, SlotValue::I64(1))?;
-    assert_eq!(r, SlotValue::Bool(false));
+    prop_assert_eq!(r, SlotValue::Bool(false));
     let r = eval_binary_op(BinaryOp::NotEq, SlotValue::Null, SlotValue::I64(1))?;
-    assert_eq!(r, SlotValue::Bool(true));
+    prop_assert_eq!(r, SlotValue::Bool(true));
     let r = eval_binary_op(BinaryOp::Eq, SlotValue::Null, SlotValue::Null)?;
-    assert_eq!(r, SlotValue::Bool(true));
+    prop_assert_eq!(r, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn blackhat_be_013_division_truncation() -> crate::ExprResult<()> {
+fn blackhat_be_013_division_truncation() -> TestCaseResult {
     let r = eval_binary_op(BinaryOp::Div, SlotValue::I64(7), SlotValue::I64(2))?;
-    assert_eq!(r, SlotValue::I64(3));
+    prop_assert_eq!(r, SlotValue::I64(3));
     let r = eval_binary_op(BinaryOp::Div, SlotValue::I64(-7), SlotValue::I64(2))?;
-    assert_eq!(r, SlotValue::I64(-3));
+    prop_assert_eq!(r, SlotValue::I64(-3));
     let r = eval_binary_op(BinaryOp::Div, SlotValue::I64(7), SlotValue::I64(-2))?;
-    assert_eq!(r, SlotValue::I64(-3));
+    prop_assert_eq!(r, SlotValue::I64(-3));
     let r = eval_binary_op(BinaryOp::Div, SlotValue::I64(-7), SlotValue::I64(-2))?;
-    assert_eq!(r, SlotValue::I64(3));
+    prop_assert_eq!(r, SlotValue::I64(3));
     Ok(())
 }
 
 #[test]
-fn blackhat_be_014_e2e_overflow_nested() -> crate::ExprResult<()> {
+fn blackhat_be_014_e2e_overflow_nested() -> TestCaseResult {
     let source = "1000000 * 1000000 * 1000000 * 10";
     let tokens = crate::lexer::lex_expr(source)?;
     let ast = crate::parser::parse_expr(&tokens)?;
     let mut constants = Vec::new();
     let program = crate::bytecode::compile_expr_with_pool(&ast, &mut constants)?;
     let r = crate::eval::eval_expr_program(&program, &[], &constants);
-    assert!(
+    prop_assert!(
         matches!(r, Err(ExprError::IntegerOverflow)),
         "BH-BE-014: deeply nested overflow must be detected"
     );
@@ -173,25 +169,25 @@ fn blackhat_be_014_e2e_overflow_nested() -> crate::ExprResult<()> {
 }
 
 #[test]
-fn blackhat_be_015_e2e_large_value_no_wrap() -> crate::ExprResult<()> {
+fn blackhat_be_015_e2e_large_value_no_wrap() -> TestCaseResult {
     let source = "1000000 * 1000000 * 1000000";
     let tokens = crate::lexer::lex_expr(source)?;
     let ast = crate::parser::parse_expr(&tokens)?;
     let mut constants = Vec::new();
     let program = crate::bytecode::compile_expr_with_pool(&ast, &mut constants)?;
     let r = crate::eval::eval_expr_program(&program, &[], &constants);
-    assert_eq!(r, Ok(SlotValue::I64(1_000_000_000_000_000_000i64)));
+    prop_assert_eq!(r, Ok(SlotValue::I64(1_000_000_000_000_000_000i64)));
     Ok(())
 }
 
 #[test]
-fn blackhat_be_016_neg_zero_no_overflow() -> crate::ExprResult<()> {
+fn blackhat_be_016_neg_zero_no_overflow() -> TestCaseResult {
     let r = eval_unary_op(UnaryOp::Neg, SlotValue::I64(0))?;
-    assert_eq!(r, SlotValue::I64(0));
+    prop_assert_eq!(r, SlotValue::I64(0));
     let r = eval_unary_op(UnaryOp::Neg, SlotValue::I64(42))?;
-    assert_eq!(r, SlotValue::I64(-42));
+    prop_assert_eq!(r, SlotValue::I64(-42));
     let r = eval_unary_op(UnaryOp::Neg, SlotValue::I64(-42))?;
-    assert_eq!(r, SlotValue::I64(42));
+    prop_assert_eq!(r, SlotValue::I64(42));
     Ok(())
 }
 

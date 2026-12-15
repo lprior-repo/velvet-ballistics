@@ -8,6 +8,7 @@ use crate::lexer::{BinaryOp, UnaryOp, lex_expr};
 use crate::parser::{ExprAst, ExprLiteral, parse_expr};
 use crate::{ExprError, ExprResult};
 use proptest::prelude::*;
+use proptest::test_runner::TestCaseResult;
 use vb_core::value::FiniteF64;
 use vb_core::value_store::{ObjectField, ValueStore};
 use vb_core::{SlotIdx, SlotValue};
@@ -141,21 +142,21 @@ fn evaluate_both(source: &str) -> ExprResult<(ExprResult<SlotValue>, ExprResult<
     Ok((ast_result, bytecode_result))
 }
 
-fn assert_source_equiv(source: &str) -> ExprResult<()> {
+fn assert_source_equiv(source: &str) -> TestCaseResult {
     let (ast_result, bytecode_result) = evaluate_both(source)?;
-    assert_eq!(ast_result, bytecode_result, "source: {source}");
+    prop_assert_eq!(&ast_result, &bytecode_result, "source: {}", source);
     Ok(())
 }
 
-fn assert_source_value(source: &str, expected: SlotValue) -> ExprResult<()> {
+fn assert_source_value(source: &str, expected: SlotValue) -> TestCaseResult {
     let (ast_result, bytecode_result) = evaluate_both(source)?;
-    assert_eq!(ast_result, bytecode_result, "source: {source}");
-    assert_eq!(ast_result, Ok(expected), "source: {source}");
+    prop_assert_eq!(&ast_result, &bytecode_result, "source: {}", source);
+    prop_assert_eq!(ast_result, Ok(expected), "source: {}", source);
     Ok(())
 }
 
 #[test]
-fn bytecode_vs_ast() -> ExprResult<()> {
+fn bytecode_vs_ast() -> TestCaseResult {
     for source in [
         "1 + 2 * 3",
         "(1 + 2) * 3",
@@ -245,7 +246,7 @@ fn bytecode_vs_ast() -> ExprResult<()> {
 }
 
 #[test]
-fn bytecode_vs_ast_anchored_values() -> ExprResult<()> {
+fn bytecode_vs_ast_anchored_values() -> TestCaseResult {
     assert_source_value("3 + 4 * 2", SlotValue::I64(11))?;
     assert_source_value("(3 + 4) * 2", SlotValue::I64(14))?;
     assert_source_value("$a + $c", SlotValue::I64(10))?;
@@ -262,28 +263,37 @@ fn bytecode_vs_ast_anchored_values() -> ExprResult<()> {
 }
 
 #[test]
-fn bytecode_vs_ast_error_shapes() -> ExprResult<()> {
+fn bytecode_vs_ast_error_shapes() -> TestCaseResult {
     let (ast, bytecode) = evaluate_both("1 / 0")?;
-    assert_eq!(ast, bytecode);
-    assert!(matches!(ast, Err(ExprError::DivisionByZero)));
+    prop_assert_eq!(&ast, &bytecode);
+    prop_assert!(matches!(ast, Err(ExprError::DivisionByZero)));
     let (ast, bytecode) = evaluate_both("9223372036854775807 + 1")?;
-    assert_eq!(ast, bytecode);
-    assert!(matches!(ast, Err(ExprError::IntegerOverflow)));
+    prop_assert_eq!(&ast, &bytecode);
+    prop_assert!(matches!(ast, Err(ExprError::IntegerOverflow)));
     let (ast, bytecode) = evaluate_both("1 + true")?;
-    assert_eq!(ast, bytecode);
-    assert!(matches!(ast, Err(ExprError::TypeMismatch { .. })));
+    prop_assert_eq!(&ast, &bytecode);
+    prop_assert!(
+        matches!(ast, Err(ExprError::TypeMismatch { .. })),
+        "expected TypeMismatch"
+    );
     let (ast, bytecode) = evaluate_both("$zz + 1")?;
-    assert_eq!(ast, bytecode);
-    assert!(matches!(ast, Err(ExprError::InvalidReference { .. })));
+    prop_assert_eq!(&ast, &bytecode);
+    prop_assert!(
+        matches!(ast, Err(ExprError::InvalidReference { .. })),
+        "expected InvalidReference"
+    );
     let (ast, bytecode) = evaluate_both("\"hello\"")?;
-    assert_eq!(ast, bytecode);
-    assert!(matches!(ast, Err(ExprError::UnsupportedLiteral { .. })));
+    prop_assert_eq!(&ast, &bytecode);
+    prop_assert!(
+        matches!(ast, Err(ExprError::UnsupportedLiteral { .. })),
+        "expected UnsupportedLiteral"
+    );
     let (ast, bytecode) = evaluate_both("$u + 1")?;
-    assert_eq!(ast, bytecode);
-    assert!(matches!(ast, Err(ExprError::StackUnderflow)));
+    prop_assert_eq!(&ast, &bytecode);
+    prop_assert!(matches!(ast, Err(ExprError::StackUnderflow)));
     let (ast, bytecode) = evaluate_both("1.0 / 0.0")?;
-    assert_eq!(ast, bytecode);
-    assert!(matches!(ast, Err(ExprError::NonFiniteFloat)));
+    prop_assert_eq!(&ast, &bytecode);
+    prop_assert!(matches!(ast, Err(ExprError::NonFiniteFloat)));
     Ok(())
 }
 
@@ -316,22 +326,22 @@ fn binary_op_strategy() -> impl Strategy<Value = BinaryOp> {
 }
 
 fn scalar_ast(depth: u32) -> BoxedStrategy<ExprAst> {
-    if depth == 0 {
+    let Some(child_depth) = depth.checked_sub(1) else {
         return scalar_leaf().boxed();
-    }
+    };
     prop_oneof![
         scalar_leaf(),
-        scalar_ast(depth - 1).prop_map(|expr| ExprAst::Unary {
+        scalar_ast(child_depth).prop_map(|expr| ExprAst::Unary {
             op: UnaryOp::Neg,
             expr: Box::new(expr),
         }),
-        scalar_ast(depth - 1).prop_map(|expr| ExprAst::Unary {
+        scalar_ast(child_depth).prop_map(|expr| ExprAst::Unary {
             op: UnaryOp::Not,
             expr: Box::new(expr),
         }),
         (
-            scalar_ast(depth - 1),
-            scalar_ast(depth - 1),
+            scalar_ast(child_depth),
+            scalar_ast(child_depth),
             binary_op_strategy(),
         )
             .prop_map(|(left, right, op)| ExprAst::Binary {

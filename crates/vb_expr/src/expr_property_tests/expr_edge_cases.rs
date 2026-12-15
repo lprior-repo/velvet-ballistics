@@ -7,12 +7,8 @@ proptest! {
     #[test]
     fn addition_near_overflow(a in i64::MAX - 10..=i64::MAX, b in 1..=10i64) {
         let result = eval_binary_op(BinaryOp::Add, SlotValue::I64(a), SlotValue::I64(b));
-        if result.is_ok() {
-            let val = result.unwrap();
-            if let SlotValue::I64(v) = val {
-                assert!(v >= a, "overflow should be detected");
-            }
-        }
+        let expected = a.checked_add(b).map(SlotValue::I64).ok_or(crate::ExprError::IntegerOverflow);
+        prop_assert_eq!(result, expected);
     }
 }
 
@@ -25,18 +21,14 @@ proptest! {
 }
 
 #[test]
-fn add_i64_to_f64_promotes_to_finite_float() {
+fn add_i64_to_f64_promotes_to_finite_float() -> proptest::test_runner::TestCaseResult {
     let result = eval_binary_op(
         BinaryOp::Add,
         SlotValue::I64(10),
-        SlotValue::F64(FiniteF64::new(5.0).unwrap()),
+        SlotValue::F64(FiniteF64::new(5.0)?),
     );
-    assert_eq!(
-        result,
-        FiniteF64::new(15.0)
-            .map(SlotValue::F64)
-            .map_err(crate::ExprError::from)
-    );
+    prop_assert_eq!(result, Ok(SlotValue::F64(FiniteF64::new(15.0)?)));
+    Ok(())
 }
 
 #[test]
@@ -56,8 +48,8 @@ proptest! {
     fn f64_addition_precision(a in -1e15f64..=1e15f64, b in -1e15f64..=1e15f64) {
         let result = eval_binary_op(
             BinaryOp::Add,
-            SlotValue::F64(FiniteF64::new(a).unwrap()),
-            SlotValue::F64(FiniteF64::new(b).unwrap()),
+            SlotValue::F64(FiniteF64::new(a)?),
+            SlotValue::F64(FiniteF64::new(b)?),
         );
         assert!(result.is_ok());
     }

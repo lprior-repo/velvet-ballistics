@@ -14,38 +14,38 @@ mod tests {
             result.is_ok(),
             "parse_expr with empty tokens must not panic"
         );
-        let ast = result.unwrap();
         assert!(
-            ast.is_err(),
+            matches!(result, Ok(Err(_))),
             "parse_expr with empty tokens must return Err (UnexpectedToken)"
         );
     }
 
     #[test]
-    fn parse_deeply_nested_parens_no_stack_overflow() {
+    fn parse_deeply_nested_parens_no_stack_overflow() -> proptest::test_runner::TestCaseResult {
         let input = "(".repeat(100) + "1" + &")".repeat(100);
-        let tokens = lex_expr(&input).expect("lexing must succeed");
+        let tokens = lex_expr(&input)?;
         let result = std::panic::catch_unwind(|| parse_expr(&tokens));
-        assert!(
+        proptest::prop_assert!(
             result.is_ok(),
             "parse_expr with 100 nested parens must not panic"
         );
+        Ok(())
     }
 
     #[test]
-    fn parse_exceeds_max_depth_no_ub() {
+    fn parse_exceeds_max_depth_no_ub() -> proptest::test_runner::TestCaseResult {
         let input = "(".repeat(65) + "1" + &")".repeat(65);
-        let tokens = lex_expr(&input).expect("lexing must succeed");
+        let tokens = lex_expr(&input)?;
         let result = std::panic::catch_unwind(|| parse_expr(&tokens));
-        assert!(
+        proptest::prop_assert!(
             result.is_ok(),
             "parse_expr exceeding MAX_DEPTH must not panic"
         );
-        let ast = result.unwrap();
-        assert!(
-            ast.is_err(),
+        proptest::prop_assert!(
+            matches!(result, Ok(Err(_))),
             "parse_expr exceeding MAX_DEPTH must return Err (ParseDepthExceeded)"
         );
+        Ok(())
     }
 
     #[test]
@@ -58,9 +58,8 @@ mod tests {
             result.is_ok(),
             "parse_expr with 300 literal tokens must not panic"
         );
-        let ast = result.unwrap();
         assert!(
-            ast.is_err(),
+            matches!(result, Ok(Err(_))),
             "parse_expr with too many tokens must return Err"
         );
     }
@@ -82,9 +81,8 @@ mod tests {
             result.is_ok(),
             "parse_expr with unexpected token must not panic"
         );
-        let ast = result.unwrap();
         assert!(
-            ast.is_err(),
+            matches!(result, Ok(Err(_))),
             "parse_expr with unexpected token must return Err"
         );
     }
@@ -98,22 +96,24 @@ mod tests {
         ];
         let result = std::panic::catch_unwind(|| parse_expr(&tokens));
         assert!(result.is_ok(), "parse_expr with missing ) must not panic");
-        let ast = result.unwrap();
-        assert!(ast.is_err(), "parse_expr with missing ) must return Err");
+        assert!(
+            matches!(result, Ok(Err(_))),
+            "parse_expr with missing ) must return Err"
+        );
     }
 
     #[test]
-    fn parse_valid_expression_no_ub() {
-        let tokens = lex_expr("1 + 2 * 3").expect("lexing must succeed");
+    fn parse_valid_expression_no_ub() -> proptest::test_runner::TestCaseResult {
+        let tokens = lex_expr("1 + 2 * 3")?;
         let result = std::panic::catch_unwind(|| parse_expr(&tokens));
-        assert!(
+        proptest::prop_assert!(
             result.is_ok(),
             "parse_expr with valid expression must not panic"
         );
-        let ast = result.unwrap();
-        assert!(
-            ast.is_ok(),
+        proptest::prop_assert!(
+            matches!(result, Ok(Ok(_))),
             "parse_expr with valid expression must return Ok"
         );
+        Ok(())
     }
 }

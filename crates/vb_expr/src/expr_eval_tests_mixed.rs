@@ -1,30 +1,30 @@
 
     #[test]
-    fn eval_binary_op_mixed_sub_mul_div_promote_to_f64() -> ExprResult<()> {
+    fn eval_binary_op_mixed_sub_mul_div_promote_to_f64() -> TestCaseResult {
         let result = eval_binary_op(
             BinaryOp::Sub,
             SlotValue::I64(10),
-            SlotValue::F64(make_f64(0.5)),
+            SlotValue::F64(make_f64(0.5)?),
         )?;
-        assert_eq!(result, SlotValue::F64(make_f64(9.5)));
+        prop_assert_eq!(result, SlotValue::F64(make_f64(9.5)?));
         let result = eval_binary_op(
             BinaryOp::Mul,
-            SlotValue::F64(make_f64(2.5)),
+            SlotValue::F64(make_f64(2.5)?),
             SlotValue::I64(4),
         )?;
-        assert_eq!(result, SlotValue::F64(make_f64(10.0)));
+        prop_assert_eq!(result, SlotValue::F64(make_f64(10.0)?));
         let result = eval_binary_op(
             BinaryOp::Div,
             SlotValue::I64(1),
-            SlotValue::F64(make_f64(2.0)),
+            SlotValue::F64(make_f64(2.0)?),
         )?;
-        assert_eq!(result, SlotValue::F64(make_f64(0.5)));
+        prop_assert_eq!(result, SlotValue::F64(make_f64(0.5)?));
         let result = eval_binary_op(
             BinaryOp::Div,
-            SlotValue::F64(make_f64(7.5)),
+            SlotValue::F64(make_f64(7.5)?),
             SlotValue::I64(2),
         )?;
-        assert_eq!(result, SlotValue::F64(make_f64(3.75)));
+        prop_assert_eq!(result, SlotValue::F64(make_f64(3.75)?));
         Ok(())
     }
 
@@ -33,7 +33,7 @@
         let result = eval_binary_op(
             BinaryOp::Div,
             SlotValue::I64(1),
-            SlotValue::F64(make_f64(0.0)),
+            SlotValue::F64(make_f64(0.0)?),
         );
         let Err(ExprError::NonFiniteFloat) = result else {
             return Err(ExprError::UnexpectedToken {
@@ -42,7 +42,7 @@
         };
         let result = eval_binary_op(
             BinaryOp::Div,
-            SlotValue::F64(make_f64(1.0)),
+            SlotValue::F64(make_f64(1.0)?),
             SlotValue::I64(0),
         );
         let Err(ExprError::NonFiniteFloat) = result else {
@@ -54,50 +54,50 @@
     }
 
     #[test]
-    fn eval_binary_op_mixed_comparisons_promote_operands() -> ExprResult<()> {
+    fn eval_binary_op_mixed_comparisons_promote_operands() -> TestCaseResult {
         let result = eval_binary_op(
             BinaryOp::Lt,
             SlotValue::I64(3),
-            SlotValue::F64(make_f64(3.5)),
+            SlotValue::F64(make_f64(3.5)?),
         )?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         let result = eval_binary_op(
             BinaryOp::Gt,
             SlotValue::I64(10),
-            SlotValue::F64(make_f64(9.5)),
+            SlotValue::F64(make_f64(9.5)?),
         )?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         let result = eval_binary_op(
             BinaryOp::Lte,
-            SlotValue::F64(make_f64(-0.5)),
+            SlotValue::F64(make_f64(-0.5)?),
             SlotValue::I64(0),
         )?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_mixed_sources_typecheck_then_evaluate() -> ExprResult<()> {
+    fn eval_mixed_sources_typecheck_then_evaluate() -> TestCaseResult {
         let cases: [(&str, crate::typecheck::ExprType, SlotValue); 7] = [
             (
                 "1 + 2.5",
                 crate::typecheck::ExprType::F64,
-                SlotValue::F64(make_f64(3.5)),
+                SlotValue::F64(make_f64(3.5)?),
             ),
             (
                 "10 - 0.5",
                 crate::typecheck::ExprType::F64,
-                SlotValue::F64(make_f64(9.5)),
+                SlotValue::F64(make_f64(9.5)?),
             ),
             (
                 "3 * 1.5",
                 crate::typecheck::ExprType::F64,
-                SlotValue::F64(make_f64(4.5)),
+                SlotValue::F64(make_f64(4.5)?),
             ),
             (
                 "7.5 / 2.5",
                 crate::typecheck::ExprType::F64,
-                SlotValue::F64(make_f64(3.0)),
+                SlotValue::F64(make_f64(3.0)?),
             ),
             (
                 "5 > 2.5",
@@ -116,11 +116,11 @@
             let ast = crate::parser::parse_expr(&tokens)?;
             let inferred =
                 crate::typecheck::typecheck_expr(&ast, &crate::typecheck::TypeContext::new())?;
-            assert_eq!(inferred, expected_type);
+            prop_assert_eq!(inferred, expected_type);
             let mut constants = Vec::new();
             let program = crate::bytecode::compile_expr_with_pool(&ast, &mut constants)?;
             let result = eval_expr_program(&program, &[], &constants)?;
-            assert_eq!(result, expected_value);
+            prop_assert_eq!(result, expected_value);
         }
         Ok(())
     }

@@ -1,4 +1,7 @@
 use super::*;
+use proptest::prop_assert_eq;
+use proptest::prop_assert_ne;
+use proptest::test_runner::TestCaseError;
 use vb_core::value::join_taint;
 
 const TAINTS: [Taint; 5] = [
@@ -44,18 +47,20 @@ fn check_case(op: ExprOp, items: &[(i64, Taint)], expected: (SlotValue, Taint)) 
         &mut store,
     )?
     else {
-        return Err("list result".into());
+        return Err(TestCaseError::fail("list result"));
     };
-    assert_eq!(store.list(result)?.len(), 1);
-    assert_eq!(
+    prop_assert_eq!(store.list(result)?.len(), 1);
+    prop_assert_eq!(
         store.list_item_with_taint(result, 0)?,
         expected,
-        "op={op:?}, items={items:?}"
+        "op={:?}, items={:?}",
+        op,
+        items
     );
-    assert_ne!(result, empty);
-    assert_eq!(store.list_count(), 3);
-    assert_eq!(store.list(empty)?, &[]);
-    assert_eq!(
+    prop_assert_ne!(result, empty);
+    prop_assert_eq!(store.list_count(), 3);
+    prop_assert_eq!(store.list(empty)?, &[]);
+    prop_assert_eq!(
         store.list_items_with_taint(source)?.collect::<Vec<_>>(),
         original
     );

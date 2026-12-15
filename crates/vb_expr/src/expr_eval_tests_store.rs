@@ -45,91 +45,91 @@
 
 
     #[test]
-    fn eval_helper_with_store_empty_returns_true_for_null() -> ExprResult<()> {
+    fn eval_helper_with_store_empty_returns_true_for_null() -> TestCaseResult {
         let mut store = ValueStore::new();
         let args = [SlotValue::Null];
         let result = eval_helper_with_store(ExprHelper::Empty, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_empty_returns_true_for_empty_list() -> ExprResult<()> {
+    fn eval_helper_with_store_empty_returns_true_for_empty_list() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(vec![].into_boxed_slice())
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::List(list)];
         let result = eval_helper_with_store(ExprHelper::Empty, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_empty_returns_false_for_nonempty_list() -> ExprResult<()> {
+    fn eval_helper_with_store_empty_returns_false_for_nonempty_list() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(vec![SlotValue::I64(1)].into_boxed_slice())
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::List(list)];
         let result = eval_helper_with_store(ExprHelper::Empty, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(false));
+        prop_assert_eq!(result, SlotValue::Bool(false));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_empty_returns_true_for_empty_symbol() -> ExprResult<()> {
+    fn eval_helper_with_store_empty_returns_true_for_empty_symbol() -> TestCaseResult {
         let mut store = ValueStore::new();
         let sym = store
             .insert_symbol(Box::<str>::from(""))
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Symbol(sym)];
         let result = eval_helper_with_store(ExprHelper::Empty, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_empty_returns_false_for_nonempty_symbol() -> ExprResult<()> {
+    fn eval_helper_with_store_empty_returns_false_for_nonempty_symbol() -> TestCaseResult {
         let mut store = ValueStore::new();
         let sym = store
             .insert_symbol(Box::<str>::from("hello"))
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Symbol(sym)];
         let result = eval_helper_with_store(ExprHelper::Empty, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(false));
+        prop_assert_eq!(result, SlotValue::Bool(false));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_empty_returns_true_for_empty_object() -> ExprResult<()> {
+    fn eval_helper_with_store_empty_returns_true_for_empty_object() -> TestCaseResult {
         let mut store = ValueStore::new();
         let obj = store
             .insert_object(vec![].into_boxed_slice())
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Object(obj)];
         let result = eval_helper_with_store(ExprHelper::Empty, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_empty_returns_type_mismatch_for_i64() -> ExprResult<()> {
+    fn eval_helper_with_store_empty_returns_type_mismatch_for_i64() -> TestCaseResult {
         let mut store = ValueStore::new();
         let args = [SlotValue::I64(42)];
         let result = eval_helper_with_store(ExprHelper::Empty, &args, &mut store);
         let Err(ExprError::TypeMismatch { expected, found }) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected TypeMismatch for empty(42) with store".into(),
-            });
+            }.into());
         };
-        assert_eq!(expected, "text, list, object, or null");
-        assert_eq!(found, "number");
+        prop_assert_eq!(expected, "text, list, object, or null");
+        prop_assert_eq!(found, "number");
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_unique_deduplicates_list() -> ExprResult<()> {
+    fn eval_helper_with_store_unique_deduplicates_list() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(
@@ -141,19 +141,19 @@
         let SlotValue::List(unique_id) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected List from unique".into(),
-            });
+            }.into());
         };
         let items = store
             .list(unique_id)
             .map_err(|_| ExprError::UnexpectedEof)?;
-        assert_eq!(items.len(), 2);
-        assert_eq!(items[0], SlotValue::I64(1));
-        assert_eq!(items[1], SlotValue::I64(2));
+        prop_assert_eq!(items.len(), 2);
+        prop_assert_eq!(items.first().copied(), Some(SlotValue::I64(1)));
+        prop_assert_eq!(items.get(1).copied(), Some(SlotValue::I64(2)));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_unique_preserves_order() -> ExprResult<()> {
+    fn eval_helper_with_store_unique_preserves_order() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(
@@ -172,20 +172,20 @@
         let SlotValue::List(unique_id) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected List from unique".into(),
-            });
+            }.into());
         };
         let items = store
             .list(unique_id)
             .map_err(|_| ExprError::UnexpectedEof)?;
-        assert_eq!(items.len(), 3);
-        assert_eq!(items[0], SlotValue::I64(3));
-        assert_eq!(items[1], SlotValue::I64(1));
-        assert_eq!(items[2], SlotValue::I64(2));
+        prop_assert_eq!(items.len(), 3);
+        prop_assert_eq!(items.first().copied(), Some(SlotValue::I64(3)));
+        prop_assert_eq!(items.get(1).copied(), Some(SlotValue::I64(1)));
+        prop_assert_eq!(items.get(2).copied(), Some(SlotValue::I64(2)));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_unique_returns_empty_list_for_empty_input() -> ExprResult<()> {
+    fn eval_helper_with_store_unique_returns_empty_list_for_empty_input() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(vec![].into_boxed_slice())
@@ -195,32 +195,32 @@
         let SlotValue::List(unique_id) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected List from unique".into(),
-            });
+            }.into());
         };
         let items = store
             .list(unique_id)
             .map_err(|_| ExprError::UnexpectedEof)?;
-        assert!(items.is_empty());
+        prop_assert_eq!(items.len(), 0);
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_unique_rejects_non_list() -> ExprResult<()> {
+    fn eval_helper_with_store_unique_rejects_non_list() -> TestCaseResult {
         let mut store = ValueStore::new();
         let args = [SlotValue::I64(42)];
         let result = eval_helper_with_store(ExprHelper::Unique, &args, &mut store);
         let Err(ExprError::TypeMismatch { expected, found }) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected TypeMismatch for unique(42) with store".into(),
-            });
+            }.into());
         };
-        assert_eq!(expected, "list");
-        assert_eq!(found, "number");
+        prop_assert_eq!(expected, "list");
+        prop_assert_eq!(found, "number");
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_length_returns_list_length() -> ExprResult<()> {
+    fn eval_helper_with_store_length_returns_list_length() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(
@@ -229,42 +229,42 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::List(list)];
         let result = eval_helper_with_store(ExprHelper::Length, &args, &mut store)?;
-        assert_eq!(result, SlotValue::I64(3));
+        prop_assert_eq!(result, SlotValue::I64(3));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_length_returns_zero_for_null() -> ExprResult<()> {
+    fn eval_helper_with_store_length_returns_zero_for_null() -> TestCaseResult {
         let mut store = ValueStore::new();
         let args = [SlotValue::Null];
         let result = eval_helper_with_store(ExprHelper::Length, &args, &mut store)?;
-        assert_eq!(result, SlotValue::I64(0));
+        prop_assert_eq!(result, SlotValue::I64(0));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_count_returns_zero_for_null() -> ExprResult<()> {
+    fn eval_helper_with_store_count_returns_zero_for_null() -> TestCaseResult {
         let mut store = ValueStore::new();
         let args = [SlotValue::Null];
         let result = eval_helper_with_store(ExprHelper::Count, &args, &mut store)?;
-        assert_eq!(result, SlotValue::I64(0));
+        prop_assert_eq!(result, SlotValue::I64(0));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_length_returns_symbol_length() -> ExprResult<()> {
+    fn eval_helper_with_store_length_returns_symbol_length() -> TestCaseResult {
         let mut store = ValueStore::new();
         let sym = store
             .insert_symbol(Box::<str>::from("hello"))
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Symbol(sym)];
         let result = eval_helper_with_store(ExprHelper::Length, &args, &mut store)?;
-        assert_eq!(result, SlotValue::I64(5));
+        prop_assert_eq!(result, SlotValue::I64(5));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_length_returns_object_field_count() -> ExprResult<()> {
+    fn eval_helper_with_store_length_returns_object_field_count() -> TestCaseResult {
         use vb_core::value_store::ObjectField;
         let mut store = ValueStore::new();
         let obj = store
@@ -286,12 +286,12 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Object(obj)];
         let result = eval_helper_with_store(ExprHelper::Length, &args, &mut store)?;
-        assert_eq!(result, SlotValue::I64(2));
+        prop_assert_eq!(result, SlotValue::I64(2));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_sum_sums_list_elements() -> ExprResult<()> {
+    fn eval_helper_with_store_sum_sums_list_elements() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(
@@ -300,7 +300,7 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::List(list)];
         let result = eval_helper_with_store(ExprHelper::Sum, &args, &mut store)?;
-        assert_eq!(result, SlotValue::I64(60));
+        prop_assert_eq!(result, SlotValue::I64(60));
         Ok(())
     }
 
@@ -321,19 +321,19 @@
     }
 
     #[test]
-    fn eval_helper_with_store_count_returns_list_length() -> ExprResult<()> {
+    fn eval_helper_with_store_count_returns_list_length() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(vec![SlotValue::I64(1), SlotValue::I64(2)].into_boxed_slice())
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::List(list)];
         let result = eval_helper_with_store(ExprHelper::Count, &args, &mut store)?;
-        assert_eq!(result, SlotValue::I64(2));
+        prop_assert_eq!(result, SlotValue::I64(2));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_contains_checks_substring() -> ExprResult<()> {
+    fn eval_helper_with_store_contains_checks_substring() -> TestCaseResult {
         let mut store = ValueStore::new();
         let haystack = store
             .insert_symbol(Box::<str>::from("hello world"))
@@ -343,12 +343,12 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Symbol(haystack), SlotValue::Symbol(needle)];
         let result = eval_helper_with_store(ExprHelper::Contains, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_contains_returns_false_for_absent() -> ExprResult<()> {
+    fn eval_helper_with_store_contains_returns_false_for_absent() -> TestCaseResult {
         let mut store = ValueStore::new();
         let haystack = store
             .insert_symbol(Box::<str>::from("hello world"))
@@ -358,12 +358,12 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Symbol(haystack), SlotValue::Symbol(needle)];
         let result = eval_helper_with_store(ExprHelper::Contains, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(false));
+        prop_assert_eq!(result, SlotValue::Bool(false));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_starts_with_checks_prefix() -> ExprResult<()> {
+    fn eval_helper_with_store_starts_with_checks_prefix() -> TestCaseResult {
         let mut store = ValueStore::new();
         let text = store
             .insert_symbol(Box::<str>::from("hello world"))
@@ -373,12 +373,12 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Symbol(text), SlotValue::Symbol(prefix)];
         let result = eval_helper_with_store(ExprHelper::StartsWith, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_ends_with_checks_suffix() -> ExprResult<()> {
+    fn eval_helper_with_store_ends_with_checks_suffix() -> TestCaseResult {
         let mut store = ValueStore::new();
         let text = store
             .insert_symbol(Box::<str>::from("hello world"))
@@ -388,12 +388,12 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Symbol(text), SlotValue::Symbol(suffix)];
         let result = eval_helper_with_store(ExprHelper::EndsWith, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_has_checks_object_key() -> ExprResult<()> {
+    fn eval_helper_with_store_has_checks_object_key() -> TestCaseResult {
         use vb_core::value_store::ObjectField;
         let mut store = ValueStore::new();
         let key = store
@@ -411,12 +411,12 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Object(obj), SlotValue::Symbol(key)];
         let result = eval_helper_with_store(ExprHelper::Has, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_has_returns_false_for_missing_key() -> ExprResult<()> {
+    fn eval_helper_with_store_has_returns_false_for_missing_key() -> TestCaseResult {
         use vb_core::value_store::ObjectField;
         let mut store = ValueStore::new();
         let key_present = store
@@ -437,12 +437,12 @@
             .map_err(|_| ExprError::UnexpectedEof)?;
         let args = [SlotValue::Object(obj), SlotValue::Symbol(key_absent)];
         let result = eval_helper_with_store(ExprHelper::Has, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(false));
+        prop_assert_eq!(result, SlotValue::Bool(false));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_append_adds_item_to_list() -> ExprResult<()> {
+    fn eval_helper_with_store_append_adds_item_to_list() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(vec![SlotValue::I64(1)].into_boxed_slice())
@@ -452,19 +452,19 @@
         let SlotValue::List(new_list_id) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected List from append".into(),
-            });
+            }.into());
         };
         let items = store
             .list(new_list_id)
             .map_err(|_| ExprError::UnexpectedEof)?;
-        assert_eq!(items.len(), 2);
-        assert_eq!(items[0], SlotValue::I64(1));
-        assert_eq!(items[1], SlotValue::I64(2));
+        prop_assert_eq!(items.len(), 2);
+        prop_assert_eq!(items.first().copied(), Some(SlotValue::I64(1)));
+        prop_assert_eq!(items.get(1).copied(), Some(SlotValue::I64(2)));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_append_if_adds_when_true() -> ExprResult<()> {
+    fn eval_helper_with_store_append_if_adds_when_true() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(vec![SlotValue::I64(1)].into_boxed_slice())
@@ -478,17 +478,17 @@
         let SlotValue::List(new_list_id) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected List from append_if".into(),
-            });
+            }.into());
         };
         let items = store
             .list(new_list_id)
             .map_err(|_| ExprError::UnexpectedEof)?;
-        assert_eq!(items.len(), 2);
+        prop_assert_eq!(items.len(), 2);
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_append_if_skips_when_false() -> ExprResult<()> {
+    fn eval_helper_with_store_append_if_skips_when_false() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(vec![SlotValue::I64(1)].into_boxed_slice())
@@ -502,17 +502,17 @@
         let SlotValue::List(new_list_id) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected List from append_if".into(),
-            });
+            }.into());
         };
         let items = store
             .list(new_list_id)
             .map_err(|_| ExprError::UnexpectedEof)?;
-        assert_eq!(items.len(), 1);
+        prop_assert_eq!(items.len(), 1);
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_merge_combines_objects() -> ExprResult<()> {
+    fn eval_helper_with_store_merge_combines_objects() -> TestCaseResult {
         use vb_core::value_store::ObjectField;
         let mut store = ValueStore::new();
         let key_a = vb_core::ids::SymbolId::new(1);
@@ -542,17 +542,17 @@
         let SlotValue::Object(merged_id) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected Object from merge".into(),
-            });
+            }.into());
         };
         let fields = store
             .object(merged_id)
             .map_err(|_| ExprError::UnexpectedEof)?;
-        assert_eq!(fields.len(), 2);
+        prop_assert_eq!(fields.len(), 2);
         Ok(())
     }
 
     #[test]
-    fn eval_expr_program_with_store_empty_list_returns_true() -> ExprResult<()> {
+    fn eval_expr_program_with_store_empty_list_returns_true() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(vec![].into_boxed_slice())
@@ -563,12 +563,12 @@
         };
         let slots = vec![Some(SlotValue::List(list))];
         let result = eval_expr_program_with_store(&program, &slots, &[], &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }
 
     #[test]
-    fn eval_expr_program_with_store_unique_deduplicates() -> ExprResult<()> {
+    fn eval_expr_program_with_store_unique_deduplicates() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(
@@ -584,17 +584,17 @@
         let SlotValue::List(unique_id) = result else {
             return Err(ExprError::UnexpectedToken {
                 token: "expected List from unique".into(),
-            });
+            }.into());
         };
         let items = store
             .list(unique_id)
             .map_err(|_| ExprError::UnexpectedEof)?;
-        assert_eq!(items.len(), 2);
+        prop_assert_eq!(items.len(), 2);
         Ok(())
     }
 
     #[test]
-    fn eval_expr_program_with_store_length_returns_correct_count() -> ExprResult<()> {
+    fn eval_expr_program_with_store_length_returns_correct_count() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(
@@ -607,12 +607,12 @@
         };
         let slots = vec![Some(SlotValue::List(list))];
         let result = eval_expr_program_with_store(&program, &slots, &[], &mut store)?;
-        assert_eq!(result, SlotValue::I64(3));
+        prop_assert_eq!(result, SlotValue::I64(3));
         Ok(())
     }
 
     #[test]
-    fn eval_expr_program_with_store_sum_computes_total() -> ExprResult<()> {
+    fn eval_expr_program_with_store_sum_computes_total() -> TestCaseResult {
         let mut store = ValueStore::new();
         let list = store
             .insert_list(
@@ -625,24 +625,24 @@
         };
         let slots = vec![Some(SlotValue::List(list))];
         let result = eval_expr_program_with_store(&program, &slots, &[], &mut store)?;
-        assert_eq!(result, SlotValue::I64(60));
+        prop_assert_eq!(result, SlotValue::I64(60));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_exists_returns_false_for_null() -> ExprResult<()> {
+    fn eval_helper_with_store_exists_returns_false_for_null() -> TestCaseResult {
         let mut store = ValueStore::new();
         let args = [SlotValue::Null];
         let result = eval_helper_with_store(ExprHelper::Exists, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(false));
+        prop_assert_eq!(result, SlotValue::Bool(false));
         Ok(())
     }
 
     #[test]
-    fn eval_helper_with_store_exists_returns_true_for_non_null() -> ExprResult<()> {
+    fn eval_helper_with_store_exists_returns_true_for_non_null() -> TestCaseResult {
         let mut store = ValueStore::new();
         let args = [SlotValue::I64(1)];
         let result = eval_helper_with_store(ExprHelper::Exists, &args, &mut store)?;
-        assert_eq!(result, SlotValue::Bool(true));
+        prop_assert_eq!(result, SlotValue::Bool(true));
         Ok(())
     }

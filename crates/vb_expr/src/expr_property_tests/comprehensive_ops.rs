@@ -8,7 +8,7 @@ proptest! {
     fn addition_is_commutative(a in -1000000i64..=1000000i64, b in -1000000i64..=1000000i64) {
         let result_ab = eval_binary_op(BinaryOp::Add, SlotValue::I64(a), SlotValue::I64(b))?;
         let result_ba = eval_binary_op(BinaryOp::Add, SlotValue::I64(b), SlotValue::I64(a))?;
-        let expected = SlotValue::I64(a + b);
+        let expected = SlotValue::I64(a.checked_add(b).ok_or_else(|| TestCaseError::fail("addition outside bounded domain"))?);
         prop_assert_eq!(result_ab, expected);
         prop_assert_eq!(result_ba, expected);
     }
@@ -19,7 +19,7 @@ proptest! {
     fn multiplication_is_commutative(a in -1000000i64..=1000000i64, b in -1000000i64..=1000000i64) {
         let result_ab = eval_binary_op(BinaryOp::Mul, SlotValue::I64(a), SlotValue::I64(b))?;
         let result_ba = eval_binary_op(BinaryOp::Mul, SlotValue::I64(b), SlotValue::I64(a))?;
-        let expected = SlotValue::I64(a * b);
+        let expected = SlotValue::I64(a.checked_mul(b).ok_or_else(|| TestCaseError::fail("product outside bounded domain"))?);
         prop_assert_eq!(result_ab, expected);
         prop_assert_eq!(result_ba, expected);
     }
@@ -132,11 +132,11 @@ proptest! {
 proptest! {
     #[test]
     fn f64_addition_is_commutative(a in -1000000f64..=1000000f64, b in -1000000f64..=1000000f64) {
-        let va = FiniteF64::new(a).unwrap_or(FiniteF64::new(0.0).unwrap());
-        let vb = FiniteF64::new(b).unwrap_or(FiniteF64::new(0.0).unwrap());
+        let va = FiniteF64::new(a)?;
+        let vb = FiniteF64::new(b)?;
         let result_ab = eval_binary_op(BinaryOp::Add, SlotValue::F64(va), SlotValue::F64(vb))?;
         let result_ba = eval_binary_op(BinaryOp::Add, SlotValue::F64(vb), SlotValue::F64(va))?;
-        let expected = SlotValue::F64(FiniteF64::new(a + b).unwrap_or(FiniteF64::new(0.0).unwrap()));
+        let expected = SlotValue::F64(FiniteF64::new(a + b)?);
         prop_assert_eq!(result_ab, expected);
         prop_assert_eq!(result_ba, expected);
     }
@@ -145,11 +145,11 @@ proptest! {
 proptest! {
     #[test]
     fn f64_multiplication_is_commutative(a in -1000000f64..=1000000f64, b in -1000000f64..=1000000f64) {
-        let va = FiniteF64::new(a).unwrap_or(FiniteF64::new(0.0).unwrap());
-        let vb = FiniteF64::new(b).unwrap_or(FiniteF64::new(0.0).unwrap());
+        let va = FiniteF64::new(a)?;
+        let vb = FiniteF64::new(b)?;
         let result_ab = eval_binary_op(BinaryOp::Mul, SlotValue::F64(va), SlotValue::F64(vb))?;
         let result_ba = eval_binary_op(BinaryOp::Mul, SlotValue::F64(vb), SlotValue::F64(va))?;
-        let expected = SlotValue::F64(FiniteF64::new(a * b).unwrap_or(FiniteF64::new(0.0).unwrap()));
+        let expected = SlotValue::F64(FiniteF64::new(a * b)?);
         prop_assert_eq!(result_ab, expected);
         prop_assert_eq!(result_ba, expected);
     }
@@ -158,8 +158,8 @@ proptest! {
 proptest! {
     #[test]
     fn f64_addition_identity(a in -1000000f64..=1000000f64) {
-        let va = FiniteF64::new(a).unwrap_or(FiniteF64::new(0.0).unwrap());
-        let zero = FiniteF64::new(0.0).unwrap();
+        let va = FiniteF64::new(a)?;
+        let zero = FiniteF64::new(0.0)?;
         let result = eval_binary_op(BinaryOp::Add, SlotValue::F64(va), SlotValue::F64(zero));
         assert_eq!(result, Ok(SlotValue::F64(va)));
     }
@@ -168,8 +168,8 @@ proptest! {
 proptest! {
     #[test]
     fn f64_multiplication_identity(a in -1000000f64..=1000000f64) {
-        let va = FiniteF64::new(a).unwrap_or(FiniteF64::new(0.0).unwrap());
-        let one = FiniteF64::new(1.0).unwrap();
+        let va = FiniteF64::new(a)?;
+        let one = FiniteF64::new(1.0)?;
         let result = eval_binary_op(BinaryOp::Mul, SlotValue::F64(va), SlotValue::F64(one));
         assert_eq!(result, Ok(SlotValue::F64(va)));
     }
@@ -178,7 +178,7 @@ proptest! {
 proptest! {
     #[test]
     fn f64_double_negation_is_identity(a in -1000000f64..=1000000f64) {
-        let va = FiniteF64::new(a).unwrap_or(FiniteF64::new(0.0).unwrap());
+        let va = FiniteF64::new(a)?;
         let neg = eval_unary_op(UnaryOp::Neg, SlotValue::F64(va))?;
         let result = eval_unary_op(UnaryOp::Neg, neg)?;
         prop_assert_eq!(result, SlotValue::F64(va));

@@ -1,25 +1,21 @@
-#![forbid(unsafe_code)]
-
-#[cfg(test)]
-#[allow(clippy::panic_in_result_fn)]
 mod tests {
-    use crate::eval::{
+    use super::{
         eval_binary_op, eval_expr_program, eval_expr_program_with_store, eval_helper,
         eval_helper_with_store, eval_unary_op,
     };
     use crate::lexer::{BinaryOp, UnaryOp};
     use crate::parser::ExprHelper;
     use crate::{ExprError, ExprResult};
-    use proptest;
     use proptest::prelude::*;
+    use proptest::test_runner::TestCaseResult;
     use vb_core::limits::MAX_EXPRESSION_STACK;
     use vb_core::value::FiniteF64;
     use vb_core::value::Taint;
     use vb_core::value_store::ValueStore;
     use vb_core::{ConstIdx, ConstValue, ExprOp, ExprProgram, SlotIdx, SlotValue};
 
-    fn make_f64(value: f64) -> FiniteF64 {
-        FiniteF64::new(value).expect("expected finite f64")
+    fn make_f64(value: f64) -> ExprResult<FiniteF64> {
+        FiniteF64::new(value).map_err(|_| ExprError::NonFiniteFloat)
     }
 
     fn make_program(ops: Vec<ExprOp>) -> ExprResult<ExprProgram> {
@@ -59,7 +55,7 @@ mod tests {
     }
 
     #[test]
-    fn vm_append_if_propagates_condition_taint_to_result_list() -> ExprResult<()> {
+    fn vm_append_if_propagates_condition_taint_to_result_list() -> TestCaseResult {
         for condition_flag in [false, true] {
             let mut store = ValueStore::new();
             let base = store
@@ -94,24 +90,24 @@ mod tests {
             let SlotValue::List(outer_res) =
                 eval_expr_program_with_store(&program, &slots, &constants, &mut store)?
             else {
-                return Err(ExprError::UnexpectedEof);
+                return Err(ExprError::UnexpectedEof.into());
             };
             let (SlotValue::List(inner_res), list_taint) = store
                 .list_item_with_taint(outer_res, 0)
                 .map_err(|_| ExprError::UnexpectedEof)?
             else {
-                return Err(ExprError::UnexpectedEof);
+                return Err(ExprError::UnexpectedEof.into());
             };
-            assert_eq!(list_taint, Taint::Secret);
+            prop_assert_eq!(list_taint, Taint::Secret);
             if condition_flag {
-                assert_eq!(
+                prop_assert_eq!(
                     store
                         .list_item_with_taint(inner_res, 1)
                         .map_err(|_| ExprError::UnexpectedEof)?,
                     (SlotValue::I64(9), Taint::Clean)
                 );
             } else {
-                assert_eq!(
+                prop_assert_eq!(
                     store
                         .list(inner_res)
                         .map_err(|_| ExprError::UnexpectedEof)?
@@ -124,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn vm_has_propagates_object_field_taint() -> ExprResult<()> {
+    fn vm_has_propagates_object_field_taint() -> TestCaseResult {
         use vb_core::value_store::ObjectField;
         let mut store = ValueStore::new();
         let k_clean = store
@@ -169,9 +165,9 @@ mod tests {
             let SlotValue::List(result) =
                 eval_expr_program_with_store(&program, &slots, &[], &mut store)?
             else {
-                return Err(ExprError::UnexpectedEof);
+                return Err(ExprError::UnexpectedEof.into());
             };
-            assert_eq!(
+            prop_assert_eq!(
                 store
                     .list_item_with_taint(result, 0)
                     .map_err(|_| ExprError::UnexpectedEof)?,
@@ -182,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn vm_merge_propagates_object_field_taint_and_preserves_order() -> ExprResult<()> {
+    fn vm_merge_propagates_object_field_taint_and_preserves_order() -> TestCaseResult {
         use vb_core::value_store::ObjectField;
         let mut store = ValueStore::new();
         let k_a = store
@@ -225,17 +221,17 @@ mod tests {
         let SlotValue::List(result) =
             eval_expr_program_with_store(&program, &slots, &[], &mut store)?
         else {
-            return Err(ExprError::UnexpectedEof);
+            return Err(ExprError::UnexpectedEof.into());
         };
         let (SlotValue::Object(merged), merged_taint) = store
             .list_item_with_taint(result, 0)
             .map_err(|_| ExprError::UnexpectedEof)?
         else {
-            return Err(ExprError::UnexpectedEof);
+            return Err(ExprError::UnexpectedEof.into());
         };
-        assert_eq!(merged_taint, Taint::Random);
+        prop_assert_eq!(merged_taint, Taint::Random);
         let fields = store.object(merged).map_err(|_| ExprError::UnexpectedEof)?;
-        assert_eq!(
+        prop_assert_eq!(
             fields,
             &[
                 ObjectField::with_taint(k_a, SlotValue::I64(10), Taint::Secret),
@@ -247,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn vm_unique_deduplicates_signed_zero_and_preserves_order_and_taint() -> ExprResult<()> {
+    fn vm_unique_deduplicates_signed_zero_and_preserves_order_and_taint() -> TestCaseResult {
         let mut store = ValueStore::new();
         let neg_zero = FiniteF64::new(-0.0).map_err(|_| ExprError::UnexpectedEof)?;
         let pos_zero = FiniteF64::new(0.0).map_err(|_| ExprError::UnexpectedEof)?;
@@ -270,21 +266,21 @@ mod tests {
         let result =
             eval_helper_with_store(ExprHelper::Unique, &[SlotValue::List(list)], &mut store)?;
         let SlotValue::List(unique_id) = result else {
-            return Err(ExprError::UnexpectedEof);
+            return Err(ExprError::UnexpectedEof.into());
         };
-        assert_eq!(
+        prop_assert_eq!(
             store
                 .list(unique_id)
                 .map_err(|_| ExprError::UnexpectedEof)?,
             &[SlotValue::F64(neg_zero), SlotValue::I64(5)]
         );
-        assert_eq!(
+        prop_assert_eq!(
             store
                 .list_item_with_taint(unique_id, 0)
                 .map_err(|_| ExprError::UnexpectedEof)?,
             (SlotValue::F64(neg_zero), Taint::Secret)
         );
-        assert_eq!(
+        prop_assert_eq!(
             store
                 .list_item_with_taint(unique_id, 1)
                 .map_err(|_| ExprError::UnexpectedEof)?,

@@ -1,8 +1,10 @@
 use super::*;
+use proptest::prop_assert_eq;
+use proptest::test_runner::TestCaseError;
+use proptest::test_runner::TestCaseResult;
 use vb_core::{ConstIdx, SlotIdx, Taint};
 #[test]
-fn failed_binary_operation_does_not_taint_followup_append() -> Result<(), Box<dyn std::error::Error>>
-{
+fn failed_binary_operation_does_not_taint_followup_append() -> TestCaseResult {
     for prior_taint in [
         Taint::Clean,
         Taint::DerivedFromSecret,
@@ -31,26 +33,26 @@ fn failed_binary_operation_does_not_taint_followup_append() -> Result<(), Box<dy
             &constants,
             &mut store,
         )?;
-        assert_eq!(
+        prop_assert_eq!(
             eval_expr_op_with_store(ExprOp::Add, &mut stack, &[], &constants, &mut store),
             Err(ExprError::TypeMismatch {
                 expected: "number".into(),
                 found: "boolean".into()
             })
         );
-        assert_eq!(stack.len(), 1);
+        prop_assert_eq!(stack.len(), 1);
         for op in [ExprOp::LoadConst(ConstIdx::new(1)), ExprOp::Append] {
             eval_expr_op_with_store(op, &mut stack, &[], &constants, &mut store)?;
         }
         let (SlotValue::List(result), tag) = stack.pop_tainted()? else {
-            return Err("list result".into());
+            return Err(TestCaseError::fail("list result"));
         };
-        assert_eq!(tag, Taint::Clean);
-        assert_eq!(
+        prop_assert_eq!(tag, Taint::Clean);
+        prop_assert_eq!(
             store.list_item_with_taint(result, 0)?,
             (SlotValue::I64(9), Taint::Clean)
         );
-        assert_eq!(
+        prop_assert_eq!(
             eval_expr_op_with_store(
                 ExprOp::LoadSlot(SlotIdx::ZERO),
                 &mut stack,
@@ -60,7 +62,7 @@ fn failed_binary_operation_does_not_taint_followup_append() -> Result<(), Box<dy
             ),
             Err(ExprError::StackUnderflow)
         );
-        assert_eq!(stack.len(), 0);
+        prop_assert_eq!(stack.len(), 0);
     }
     Ok(())
 }

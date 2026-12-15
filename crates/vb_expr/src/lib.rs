@@ -15,7 +15,14 @@ mod expr_property_tests;
 #[cfg(test)]
 mod expr_builtin_eval;
 #[cfg(test)]
-mod expr_eval_tests;
+mod expr_eval_tests {
+    // Exercise the public evaluator re-exports with the shared runtime cases.
+    use crate::eval::{
+        eval_binary_op, eval_expr_program, eval_expr_program_with_store, eval_helper,
+        eval_helper_with_store, eval_unary_op,
+    };
+    include!("expr_eval_tests.rs");
+}
 
 pub use expr_bytecode as bytecode;
 pub use expr_eval as eval;

@@ -7,8 +7,8 @@ use proptest::prelude::*;
 
 #[test]
 fn be_check_expr_stack_bound_rejects_100_loads_no_pop() {
-    let ops: Vec<ExprOp> = (0..100)
-        .map(|i| ExprOp::LoadConst(vb_core::ConstIdx::new(i as u16 % 256)))
+    let ops: Vec<ExprOp> = (0_u16..100)
+        .map(|i| ExprOp::LoadConst(vb_core::ConstIdx::new(i % 256)))
         .collect();
     let result = crate::bytecode::check_expr_stack_bound(&ops);
     assert!(
@@ -33,8 +33,8 @@ fn be_check_expr_stack_bound_accepts_proper_program_depth_2() {
 
 #[test]
 fn be_check_expr_stack_bound_rejects_too_many_ops() {
-    let ops: Vec<ExprOp> = (0..300)
-        .map(|i| ExprOp::LoadConst(vb_core::ConstIdx::new(i as u16 % 256)))
+    let ops: Vec<ExprOp> = (0_u16..300)
+        .map(|i| ExprOp::LoadConst(vb_core::ConstIdx::new(i % 256)))
         .collect();
     let result = crate::bytecode::check_expr_stack_bound(&ops);
     assert!(
@@ -64,7 +64,7 @@ fn be_division_depth_is_two() {
 proptest! {
     #[test]
     fn be_eval_add_i64_plus_f64_promotes(i in any::<i64>()) {
-        let f64_val = FiniteF64::new(1.5).expect("valid finite f64");
+        let f64_val = FiniteF64::new(1.5)?;
         let result = eval_binary_op(
             BinaryOp::Add,
             SlotValue::I64(i),
@@ -75,7 +75,7 @@ proptest! {
 
     #[test]
     fn be_eval_sub_f64_minus_i64_promotes(i in any::<i64>()) {
-        let f64_val = FiniteF64::new(1.5).expect("valid finite f64");
+        let f64_val = FiniteF64::new(1.5)?;
         let result = eval_binary_op(
             BinaryOp::Sub,
             SlotValue::F64(f64_val),
@@ -121,8 +121,7 @@ proptest! {
 proptest! {
     #[test]
     fn be_eval_gt_i64_is_correct(a: i64, b: i64) {
-        let result = eval_binary_op(BinaryOp::Gt, SlotValue::I64(a), SlotValue::I64(b))
-            .expect("gt should not overflow");
+        let result = eval_binary_op(BinaryOp::Gt, SlotValue::I64(a), SlotValue::I64(b))?;
         match result {
             SlotValue::Bool(b_vec) => prop_assert_eq!(b_vec, a > b),
             _other => prop_assert!(false),
@@ -131,8 +130,7 @@ proptest! {
 
     #[test]
     fn be_eval_gte_i64_is_correct(a: i64, b: i64) {
-        let result = eval_binary_op(BinaryOp::Gte, SlotValue::I64(a), SlotValue::I64(b))
-            .expect("gte should not overflow");
+        let result = eval_binary_op(BinaryOp::Gte, SlotValue::I64(a), SlotValue::I64(b))?;
         match result {
             SlotValue::Bool(b_vec) => prop_assert_eq!(b_vec, a >= b),
             _other => prop_assert!(false),
@@ -141,8 +139,7 @@ proptest! {
 
     #[test]
     fn be_eval_lt_i64_is_correct(a: i64, b: i64) {
-        let result = eval_binary_op(BinaryOp::Lt, SlotValue::I64(a), SlotValue::I64(b))
-            .expect("lt should not overflow");
+        let result = eval_binary_op(BinaryOp::Lt, SlotValue::I64(a), SlotValue::I64(b))?;
         match result {
             SlotValue::Bool(b_vec) => prop_assert_eq!(b_vec, a < b),
             _other => prop_assert!(false),
@@ -151,8 +148,7 @@ proptest! {
 
     #[test]
     fn be_eval_lte_i64_is_correct(a: i64, b: i64) {
-        let result = eval_binary_op(BinaryOp::Lte, SlotValue::I64(a), SlotValue::I64(b))
-            .expect("lte should not overflow");
+        let result = eval_binary_op(BinaryOp::Lte, SlotValue::I64(a), SlotValue::I64(b))?;
         match result {
             SlotValue::Bool(b_vec) => prop_assert_eq!(b_vec, a <= b),
             _other => prop_assert!(false),
@@ -161,8 +157,7 @@ proptest! {
 
     #[test]
     fn be_eval_eq_i64_is_correct(a: i64, b: i64) {
-        let result = eval_binary_op(BinaryOp::Eq, SlotValue::I64(a), SlotValue::I64(b))
-            .expect("eq should not overflow");
+        let result = eval_binary_op(BinaryOp::Eq, SlotValue::I64(a), SlotValue::I64(b))?;
         match result {
             SlotValue::Bool(b_vec) => prop_assert_eq!(b_vec, a == b),
             _other => prop_assert!(false),
@@ -171,8 +166,7 @@ proptest! {
 
     #[test]
     fn be_eval_noteq_i64_is_correct(a: i64, b: i64) {
-        let result = eval_binary_op(BinaryOp::NotEq, SlotValue::I64(a), SlotValue::I64(b))
-            .expect("noteq should not overflow");
+        let result = eval_binary_op(BinaryOp::NotEq, SlotValue::I64(a), SlotValue::I64(b))?;
         match result {
             SlotValue::Bool(b_vec) => prop_assert_eq!(b_vec, a != b),
             _other => prop_assert!(false),

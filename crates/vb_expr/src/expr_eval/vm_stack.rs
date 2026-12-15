@@ -76,39 +76,39 @@ mod tests {
     use super::*;
 
     #[test]
-    fn vm_stack_tracks_empty_len_taint_and_bounds() -> ExprResult<()> {
+    fn vm_stack_tracks_empty_len_taint_and_bounds() -> proptest::test_runner::TestCaseResult {
         let mut stack = VmStack::new();
-        assert!(stack.is_empty());
-        assert_eq!(stack.len(), 0);
-        assert_eq!(stack.pop_tainted(), Err(ExprError::StackUnderflow));
+        proptest::prop_assert_eq!(stack.is_empty(), true);
+        proptest::prop_assert_eq!(stack.len(), 0);
+        proptest::prop_assert_eq!(stack.pop_tainted(), Err(ExprError::StackUnderflow));
         stack.join_operand_taint(Taint::Secret);
         stack.reset_operand_taint();
         push_value(&mut stack, SlotValue::I64(10))?;
-        assert!(!stack.is_empty());
-        assert_eq!(stack.len(), 1);
-        assert_eq!(stack.pop_tainted()?, (SlotValue::I64(10), Taint::Clean));
-        assert!(stack.is_empty());
+        proptest::prop_assert_eq!(stack.is_empty(), false);
+        proptest::prop_assert_eq!(stack.len(), 1);
+        proptest::prop_assert_eq!(stack.pop_tainted()?, (SlotValue::I64(10), Taint::Clean));
+        proptest::prop_assert_eq!(stack.is_empty(), true);
         stack.push_tainted(SlotValue::I64(1), Taint::DerivedFromSecret)?;
         stack.push_tainted(SlotValue::I64(2), Taint::Secret)?;
-        assert_eq!(
+        proptest::prop_assert_eq!(
             pop_pair(&mut stack)?,
             (SlotValue::I64(1), SlotValue::I64(2))
         );
         push_value(&mut stack, SlotValue::I64(3))?;
-        assert_eq!(stack.pop_tainted()?, (SlotValue::I64(3), Taint::Secret));
+        proptest::prop_assert_eq!(stack.pop_tainted()?, (SlotValue::I64(3), Taint::Secret));
         push_value(&mut stack, SlotValue::I64(4))?;
-        assert_eq!(stack.pop_tainted()?, (SlotValue::I64(4), Taint::Clean));
-        assert!(stack.is_empty());
+        proptest::prop_assert_eq!(stack.pop_tainted()?, (SlotValue::I64(4), Taint::Clean));
+        proptest::prop_assert_eq!(stack.is_empty(), true);
         for _ in 0..MAX_EXPRESSION_STACK_USIZE {
             stack.push_tainted(SlotValue::I64(1), Taint::Clean)?;
         }
-        assert_eq!(
+        proptest::prop_assert_eq!(
             stack.push_tainted(SlotValue::I64(0), Taint::Secret),
             Err(ExprError::StackOverflow {
                 max: MAX_EXPRESSION_STACK
             })
         );
-        assert_eq!(stack.pop_tainted()?, (SlotValue::I64(1), Taint::Clean));
+        proptest::prop_assert_eq!(stack.pop_tainted()?, (SlotValue::I64(1), Taint::Clean));
         Ok(())
     }
 }

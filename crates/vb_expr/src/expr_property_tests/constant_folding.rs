@@ -253,7 +253,7 @@ fn cf_neg_i64_min_returns_none() {
 proptest! {
     #[test]
     fn cf_add_f64_does_not_fold(_unit in Just(())) {
-        let f64_val = FiniteF64::new(1.5).expect("valid finite f64");
+        let f64_val = FiniteF64::new(1.5)?;
         let left = ExprAst::Literal(ExprLiteral::F64(f64_val));
         let right = ExprAst::Literal(ExprLiteral::I64(2));
         let ast = ExprAst::Binary { op: BinaryOp::Add, left: Box::new(left), right: Box::new(right) };
@@ -263,15 +263,16 @@ proptest! {
 }
 
 #[test]
-fn cf_neg_f64_does_not_fold() {
-    let f64_val = FiniteF64::new(1.5).expect("valid finite f64");
+fn cf_neg_f64_does_not_fold() -> proptest::test_runner::TestCaseResult {
+    let f64_val = FiniteF64::new(1.5)?;
     let inner = ExprAst::Literal(ExprLiteral::F64(f64_val));
     let ast = ExprAst::Unary {
         op: UnaryOp::Neg,
         expr: Box::new(inner),
     };
     let result = crate::bytecode::const_fold_expr(&ast);
-    assert_eq!(result, None);
+    prop_assert_eq!(result, None);
+    Ok(())
 }
 
 proptest! {

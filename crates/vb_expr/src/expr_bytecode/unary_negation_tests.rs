@@ -4,6 +4,9 @@ use super::compile_expr;
 use crate::eval::{eval_expr_program, eval_unary_op};
 use crate::lexer::UnaryOp;
 use crate::{ExprError, ExprResult};
+use proptest::prop_assert_eq;
+use proptest::test_runner::TestCaseError;
+use proptest::test_runner::TestCaseResult;
 use vb_core::value::FiniteF64;
 use vb_core::{SlotIdx, SlotValue};
 
@@ -15,24 +18,26 @@ fn evaluate(source: &str, input: SlotValue) -> ExprResult<SlotValue> {
     eval_expr_program(&program, &[Some(input)], &constants)
 }
 
-fn float_bits(value: SlotValue) -> Result<u64, String> {
+fn float_bits(value: SlotValue) -> Result<u64, TestCaseError> {
     match value {
         SlotValue::F64(value) => Ok(value.get().to_bits()),
-        other => Err(format!("expected F64, found {other:?}")),
+        other => Err(TestCaseError::fail(format!(
+            "expected F64, found {other:?}"
+        ))),
     }
 }
 
 #[test]
-fn unary_negation_literal_zero_bits() -> Result<(), String> {
+fn unary_negation_literal_zero_bits() -> TestCaseResult {
     for (source, expected) in [("-0.0", SIGN), ("--0.0", 0), ("-(-0.0)", 0)] {
-        let value = evaluate(source, SlotValue::Null).map_err(|error| error.to_string())?;
-        assert_eq!(float_bits(value)?, expected, "{source}");
+        let value = evaluate(source, SlotValue::Null)?;
+        prop_assert_eq!(float_bits(value)?, expected, "{}", source);
     }
     Ok(())
 }
 
 #[test]
-fn unary_negation_reference_float_bits() -> Result<(), String> {
+fn unary_negation_reference_float_bits() -> TestCaseResult {
     for bits in [
         0,
         SIGN,
@@ -43,23 +48,27 @@ fn unary_negation_reference_float_bits() -> Result<(), String> {
         0x3ff0_0000_0000_0000,
         0xbff0_0000_0000_0000,
     ] {
-        let input = SlotValue::F64(
-            FiniteF64::new(f64::from_bits(bits)).map_err(|error| error.to_string())?,
-        );
-        let ast_once = eval_unary_op(UnaryOp::Neg, input).map_err(|error| error.to_string())?;
-        let ast_twice = eval_unary_op(UnaryOp::Neg, ast_once).map_err(|error| error.to_string())?;
-        assert_eq!(float_bits(ast_once)?, bits ^ SIGN);
-        assert_eq!(float_bits(ast_twice)?, bits);
+        let input = SlotValue::F64(FiniteF64::new(f64::from_bits(bits))?);
+        let ast_once = eval_unary_op(UnaryOp::Neg, input)?;
+        let ast_twice = eval_unary_op(UnaryOp::Neg, ast_once)?;
+        prop_assert_eq!(float_bits(ast_once)?, bits ^ SIGN);
+        prop_assert_eq!(float_bits(ast_twice)?, bits);
         for (source, expected) in [("-$x", bits ^ SIGN), ("--$x", bits)] {
-            let value = evaluate(source, input).map_err(|error| error.to_string())?;
-            assert_eq!(float_bits(value)?, expected, "{source}, input {bits:#018x}");
+            let value = evaluate(source, input)?;
+            prop_assert_eq!(
+                float_bits(value)?,
+                expected,
+                "{}, input {:#018x}",
+                source,
+                bits
+            );
         }
     }
     Ok(())
 }
 
 #[test]
-fn unary_negation_integer_values_and_overflow() -> Result<(), String> {
+fn unary_negation_integer_values_and_overflow() {
     for (input, expected) in [
         (0, 0),
         (1, -1),
@@ -90,11 +99,10 @@ fn unary_negation_integer_values_and_overflow() -> Result<(), String> {
         eval_unary_op(UnaryOp::Neg, SlotValue::I64(i64::MIN)),
         Err(ExprError::IntegerOverflow)
     );
-    Ok(())
 }
 
 #[test]
-fn unary_negation_rejects_nonnumeric_operand() -> Result<(), String> {
+fn unary_negation_rejects_nonnumeric_operand() {
     let expected = ExprError::TypeMismatch {
         expected: "number".into(),
         found: "boolean".into(),
@@ -107,5 +115,4 @@ fn unary_negation_rejects_nonnumeric_operand() -> Result<(), String> {
         eval_unary_op(UnaryOp::Neg, SlotValue::Bool(true)),
         Err(expected)
     );
-    Ok(())
 }

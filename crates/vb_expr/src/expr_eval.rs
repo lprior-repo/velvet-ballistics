@@ -18,8 +18,14 @@ pub use ops::{eval_binary_op, eval_unary_op};
 pub use vb_core::limits::MAX_EXPRESSION_STACK;
 
 #[cfg(test)]
-#[path = "expr_eval_tests.rs"]
-mod tests;
+mod implementation {
+    // Exercise the direct implementations independently of the public imports.
+    use super::environment::eval_helper;
+    use super::evaluate::{eval_expr_program, eval_expr_program_with_store};
+    use super::helper_store::eval_helper_with_store;
+    use super::ops::{eval_binary_op, eval_unary_op};
+    include!("expr_eval_tests.rs");
+}
 
 #[cfg(test)]
 #[path = "expr_eval/taint_tests.rs"]

@@ -63,8 +63,8 @@ proptest! {
 proptest! {
     #[test]
     fn ao_neg_f64_zero_neg_zero(_unit in Just(())) {
-        let result = eval_unary_op(UnaryOp::Neg, SlotValue::F64(FiniteF64::new(-0.0).unwrap()));
-        prop_assert_eq!(result, Ok(SlotValue::F64(FiniteF64::new(0.0).unwrap())));
+        let result = eval_unary_op(UnaryOp::Neg, SlotValue::F64(FiniteF64::new(-0.0)?));
+        prop_assert_eq!(result, Ok(SlotValue::F64(FiniteF64::new(0.0)?)));
     }
 }
 
