@@ -10,7 +10,7 @@ homepage.workspace = true
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
-exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
+exclude = ["*.proptest-regressions", "proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
 arrayvec.workspace = true

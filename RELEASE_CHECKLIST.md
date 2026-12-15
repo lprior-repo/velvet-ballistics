@@ -85,9 +85,9 @@ Use this checklist before cutting any release of `velvet-ballistics`.
 - [ ] Review `./scripts/prepare-public-release.sh` dry-run output (and `--print-filter-repo` if scrubbing history or cutting an orphan-branch public release) to strip internal directories (`.beads`, `.evidence`, `evidence`, `to-fix`, `local`, `bd`, `config.yaml`, `RULES-README.md`, `AGENTS.md`, `restate`, root `crash-*`, root `vb-*`) and check whether any other internal files (e.g., `.omp/`, `reports/`) should be excluded.
 - [ ] Dry-run packaging for publishable crates (and the `velvet-ballistics` binary crate):
   ```bash
-  cargo package --workspace --locked --allow-dirty
+  cargo package --workspace --locked --exclude velvet-ballistics-fuzz --exclude velvet-ballistics-workspace-tests --allow-dirty
   ```
-  *(Drop `--allow-dirty` once all release commits are finalized on a clean tree.)*
+  The fuzz and workspace test crates are private. Drop `--allow-dirty` once all release commits are finalized on a clean tree.
 - [ ] Verify the packaged tarball includes `LICENSE-MIT`, `LICENSE-APACHE`, `README.md`, and excludes unintended local/test artifacts.
 
 ## 6. Licenses & Documentation Check
