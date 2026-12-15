@@ -83,5 +83,5 @@ fn empty_blob_roundtrip() {
 
     let decoded = decode_record(&encoded, MAGIC_BLOB, MAX_PAYLOAD).expect("decode failed");
     let result: BlobRecord = decoded.1;
-    assert_eq!(result.bytes, vec![]);
+    assert_eq!(result.bytes, Vec::<u8>::new());
 }

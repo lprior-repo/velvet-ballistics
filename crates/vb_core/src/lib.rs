@@ -31,6 +31,8 @@ pub mod root_bundle;
 pub mod shard;
 pub mod span;
 pub mod time;
+mod utc_timestamp;
+pub use utc_timestamp::{ParseTimestampError, UtcTimestamp};
 pub mod value;
 pub mod value_store;
 pub mod workflow;

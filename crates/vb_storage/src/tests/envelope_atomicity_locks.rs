@@ -711,7 +711,7 @@
             .workflow_source(digest)
             .expect("get")
             .expect("must exist");
-        assert_eq!(loaded.source, vec![]);
+        assert_eq!(loaded.source, Vec::<u8>::new());
     }
 
     #[test]

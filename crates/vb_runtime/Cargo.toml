@@ -14,7 +14,6 @@ exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verificati
 
 [dependencies]
 blake3.workspace = true
-chrono.workspace = true
 crossbeam-queue.workspace = true
 indexmap.workspace = true
 rtrb.workspace = true

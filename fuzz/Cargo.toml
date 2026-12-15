@@ -24,7 +24,7 @@ panic = "deny"
 
 [dependencies]
 libfuzzer-sys = "0.4"
-postcard = { version = "1", features = ["alloc"] }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
 serde = { version = "1", features = ["derive"] }
 blake3 = "1"
 bytes = { version = "1", features = ["serde"] }

@@ -14,10 +14,10 @@ exclude = ["*.proptest-regressions", "proptest-regressions/", "src/**/proptest-r
 
 [dependencies]
 bytes.workspace = true
-chrono.workspace = true
 indexmap.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+time.workspace = true
 
 [dev-dependencies]
 vb_core = { path = ".", features = ["test-util"] }

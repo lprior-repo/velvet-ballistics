@@ -16,7 +16,6 @@ workspace = true
 [features]
 
 [dependencies]
-chrono.workspace = true
 fjall.workspace = true
 rand.workspace = true
 serde.workspace = true

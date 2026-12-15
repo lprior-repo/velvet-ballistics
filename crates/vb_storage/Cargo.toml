@@ -15,7 +15,6 @@ exclude = ["*.proptest-regressions", "proptest-regressions/", "src/**/proptest-r
 [dependencies]
 arrayvec.workspace = true
 blake3.workspace = true
-chrono.workspace = true
 crc32c.workspace = true
 fjall.workspace = true
 postcard.workspace = true
@@ -27,6 +26,7 @@ vb_core = { version = "0.1.0", path = "../vb_core" }
 vb_validate = { version = "0.1.0", path = "../vb_validate" }
 
 [dev-dependencies]
+serde_json.workspace = true
 proptest = { workspace = true }
 
 [features]
