@@ -59,7 +59,7 @@ impl Shard {
         state: crate::shard::RunState,
         next_seq: vb_storage::EventSeq,
     ) -> RuntimeResult<()> {
-        if let Err(error) = self.reserve_owned_activation_quota(run, &state) {
+        if let Err(error) = self.reserve_run_budget(run, state.admission.as_ref()) {
             self.release_frame(state.frame);
             return Err(error);
         }
@@ -92,22 +92,6 @@ impl Shard {
         self.release_admission_quota(run)?;
         self.discard_journal_sequence(run);
         Ok(())
-    }
-
-    fn reserve_owned_activation_quota(
-        &mut self,
-        run: RunId,
-        state: &crate::shard::RunState,
-    ) -> RuntimeResult<()> {
-        let owned_quota = state.admission.as_ref().and_then(|admission| {
-            admission
-                .budget()
-                .map(|budget| (admission.tenant(), budget.max_cost_units))
-        });
-        let Some((tenant, cost_units)) = owned_quota else {
-            return Ok(());
-        };
-        self.reserve_admission_quota(run, tenant, cost_units)
     }
 
     fn validate_owned_activation_capacity(&self, run: RunId) -> RuntimeResult<()> {

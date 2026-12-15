@@ -115,11 +115,28 @@ mod recover_phases {
                 &verified.workflow,
                 command.retry_checkpoint.is_some(),
             )?;
-            self.seed_journal_sequence(command.run, command.next_seq)?;
+            let next_seq = command.next_seq;
             let continuation = Continuation::take(&mut command, timer);
             let tenant = command.recovered_tenant;
             let state = verified.restore(self, command, origin, store)?;
-            self.admit_recovered_state(continuation.run, state, tenant)?;
+            if let Err(error) = continuation.gates.prepare(
+                self,
+                continuation.run,
+                Some(&state),
+                continuation.boundary.kind(),
+            ) {
+                self.release_frame(state.frame);
+                return Err(error);
+            }
+            let initial = if continuation.gates.is_empty() {
+                RuntimeState::Initial
+            } else {
+                RuntimeState::Resumable
+            };
+            self.admit_recovered_state(continuation.run, state, tenant, initial)?;
+            // Both restore paths reserve the sequence slot via prepare_run_slots.
+            // Publish only after admission so failures preserve any prior cursor.
+            let _previous = self.journal_sequences.insert(continuation.run, next_seq);
             continuation.resume(self)
         }
 
@@ -128,6 +145,7 @@ mod recover_phases {
             run: RunId,
             mut state: RunState,
             tenant: Option<vb_core::ids::TenantId>,
+            initial: RuntimeState,
         ) -> RuntimeResult<()> {
             let rollback_frame = state.frame.clone();
             if let Err(error) = self.restore_recovered_quota(run, &mut state, tenant) {
@@ -135,7 +153,7 @@ mod recover_phases {
                 return Err(error);
             }
             self.terminal_runs_remove(run);
-            if let Err(error) = self.admit_run_state(run, state, RuntimeState::Initial) {
+            if let Err(error) = self.admit_run_state(run, state, initial) {
                 self.release_admission_quota(run)?;
                 self.release_frame(rollback_frame);
                 return Err(error);
@@ -148,8 +166,7 @@ mod recover_phases {
         run: RunId,
         boundary: RecoveredRunBoundary,
         timer: Option<PendingTimer>,
-        open_gates: Vec<crate::shard::types::OpenGate>,
-        bound_open_gates: Vec<crate::shard::types::BoundOpenGate>,
+        gates: RecoveredGates,
     }
 
     impl Continuation {
@@ -158,18 +175,16 @@ mod recover_phases {
                 run: command.run,
                 boundary: command.boundary,
                 timer,
-                open_gates: core::mem::take(&mut command.open_gates),
-                bound_open_gates: core::mem::take(&mut command.bound_open_gates),
+                gates: RecoveredGates {
+                    legacy: core::mem::take(&mut command.open_gates),
+                    bound: core::mem::take(&mut command.bound_open_gates),
+                },
             }
         }
 
         fn resume(self, shard: &mut Shard) -> RuntimeResult<()> {
-            if shard.restore_recovered_gates(
-                self.run,
-                &self.open_gates,
-                &self.bound_open_gates,
-                self.boundary.kind(),
-            )? {
+            if !self.gates.is_empty() {
+                self.gates.publish(shard);
                 return Ok(());
             }
             if shard.restore_suspended_boundary(self.run, self.boundary, self.timer)? {

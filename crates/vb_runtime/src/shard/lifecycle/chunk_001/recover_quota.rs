@@ -8,14 +8,7 @@ impl Shard {
         if let Some(tenant) = recovered_tenant {
             attach_recovered_tenant(state, tenant);
         }
-        let Some((tenant, cost_units)) = state.admission.as_ref().and_then(|admission| {
-            admission
-                .budget()
-                .map(|budget| (admission.tenant(), budget.max_cost_units))
-        }) else {
-            return Ok(());
-        };
-        self.reserve_admission_quota(run, tenant, cost_units)
+        self.reserve_run_budget(run, state.admission.as_ref())
     }
 }
 

@@ -69,6 +69,10 @@ mod tests {
     include!("lifecycle_tests/recovery_context_tests.rs");
     include!("lifecycle_tests/contract_validation_tests.rs");
     include!("lifecycle_tests/action_recovery_tests.rs");
+    include!("lifecycle_tests/gate_restore_atomic.rs");
+    mod recovery_sequence {
+        include!("lifecycle_tests/recovery_sequence.rs");
+    }
     include!("lifecycle_tests/secret_recovery_tests.rs");
     include!("lifecycle_tests/lifetime_clock_regressions.rs");
     include!("lifecycle_tests/legacy_completion_budget_ticket_tests.rs");

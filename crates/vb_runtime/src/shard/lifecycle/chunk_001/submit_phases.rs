@@ -64,7 +64,6 @@ impl Submission<'_> {
             frame,
             self.options.persist_header,
         )?;
-        shard.counters.inc_submitted();
         let run = self.run;
         let state = self.into_state(frame, inputs.store, header, bytes);
         admit_and_drive(shard, run, state)
@@ -145,8 +144,7 @@ impl Submission<'_> {
             shard.release_frame(frame);
             return Err(error);
         }
-        shard.trace_ring.push(TraceEvent::RunSubmitted { run });
-        if let Err(error) = reserve_quota(shard, run, admission) {
+        if let Err(error) = shard.reserve_run_budget(run, admission) {
             shard.release_frame(frame);
             return Err(error);
         }
@@ -177,19 +175,6 @@ impl Submission<'_> {
     }
 }
 
-fn reserve_quota(
-    shard: &mut Shard,
-    run: RunId,
-    admission: Option<&RunAdmission>,
-) -> RuntimeResult<()> {
-    if let Some(admission) = admission
-        && let Some(budget) = admission.budget()
-    {
-        shard.reserve_admission_quota(run, admission.tenant(), budget.max_cost_units)?;
-    }
-    Ok(())
-}
-
 fn validate_capacity(shard: &Shard, run: RunId) -> RuntimeResult<()> {
     if shard.run_state_contains(run) {
         return Err(RuntimeError::RunAlreadyExists);
@@ -212,6 +197,8 @@ fn admit_and_drive(shard: &mut Shard, run: RunId, state: RunState) -> RuntimeRes
         shard.discard_journal_sequence(run);
         return Err(error);
     }
+    shard.trace_ring.push(TraceEvent::RunSubmitted { run });
+    shard.counters.inc_submitted();
     if let Err(error) = shard.drive_run(run) {
         release_unowned_submission_after_drive_failure(shard, run)?;
         return Err(error);

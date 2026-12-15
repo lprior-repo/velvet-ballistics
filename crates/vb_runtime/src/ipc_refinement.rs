@@ -246,6 +246,8 @@ mod tests {
             command_queue_depth: 0,
             command_queue_capacity: 1,
             active_runs: 0,
+            active_usage: vb_core::AggregateResourceUsage::default(),
+            aggregate_capacity: None,
             max_active_runs: 1,
             trace_capacity: 1,
             trace_dropped: 0,

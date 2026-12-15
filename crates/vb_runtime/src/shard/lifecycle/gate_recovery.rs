@@ -1,31 +1,53 @@
+struct RecoveredGates {
+    legacy: Vec<OpenGate>,
+    bound: Vec<BoundOpenGate>,
+}
 
-impl Shard {
-    pub(crate) fn restore_recovered_gates(
-        &mut self,
+impl RecoveredGates {
+    fn is_empty(&self) -> bool {
+        self.legacy.is_empty() && self.bound.is_empty()
+    }
+
+    // Validate against the unpublished state and reserve all map slots before
+    // acquiring quota. Admission cannot change either gate registry.
+    fn prepare(
+        &self,
+        shard: &mut Shard,
         run: RunId,
-        open_gates: &[crate::shard::types::OpenGate],
-        bound_open_gates: &[crate::shard::types::BoundOpenGate],
-        boundary_kind: crate::recovery::RecoveredRunBoundaryKind,
-    ) -> RuntimeResult<bool> {
-        if open_gates.is_empty() && bound_open_gates.is_empty() {
-            return Ok(false);
+        state: Option<&RunState>,
+        boundary: crate::recovery::RecoveredRunBoundaryKind,
+    ) -> RuntimeResult<()> {
+        if self.is_empty() {
+            return Ok(());
         }
-        if boundary_kind != crate::recovery::RecoveredRunBoundaryKind::None {
+        if boundary != crate::recovery::RecoveredRunBoundaryKind::None {
             return Err(RuntimeError::Recovery {
                 error: "recovered run has both an open gate and a suspended boundary".to_string(),
             });
         }
-        if !open_gates.is_empty() && !bound_open_gates.is_empty() {
+        if !self.legacy.is_empty() && !self.bound.is_empty() {
             return Err(RuntimeError::Recovery {
                 error: "recovered run has both legacy and bound open gates".to_string(),
             });
         }
-        if open_gates.is_empty() {
-            self.restore_bound_open_gates(run, bound_open_gates)?;
-        } else {
-            self.restore_open_gates(run, open_gates)?;
+        self.validate_entries(shard, run, state)?;
+        let capacity = shard.max_open_gates;
+        shard
+            .open_gates
+            .try_reserve(self.legacy.len())
+            .map_err(|_| RuntimeError::OpenGateCapacityExceeded { capacity })?;
+        shard
+            .bound_open_gates
+            .try_reserve(self.bound.len())
+            .map_err(|_| RuntimeError::OpenGateCapacityExceeded { capacity })
+    }
+
+    fn publish(self, shard: &mut Shard) {
+        for entry in self.legacy {
+            shard.open_gates.insert(entry.gate.id, entry);
         }
-        self.apply(run, crate::shard::types::RuntimeEvent::AwaitAction)?;
-        Ok(true)
+        for entry in self.bound {
+            shard.bound_open_gates.insert(entry.gate.gate.id, entry);
+        }
     }
 }

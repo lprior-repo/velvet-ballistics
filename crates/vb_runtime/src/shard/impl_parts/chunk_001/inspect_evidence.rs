@@ -58,6 +58,11 @@ impl Shard {
     }
 
     #[must_use]
+    pub fn aggregate_reservation(&self, run: RunId) -> Option<vb_core::AggregateReservation> {
+        self.reservations.get(&run).copied()
+    }
+
+    #[must_use]
     pub fn status(&self) -> ShardStatus {
         let shutting_down = self.control.shutting_down;
         ShardStatus {
@@ -71,6 +76,8 @@ impl Shard {
             command_queue_depth: self.command_queue.len(),
             command_queue_capacity: self.command_queue.capacity(),
             active_runs: self.active_run_count(),
+            active_usage: self.active_usage,
+            aggregate_capacity: self.aggregate_capacity,
             max_active_runs: self.max_active_runs,
             trace_capacity: self.trace_ring.capacity(),
             trace_dropped: self.trace_ring.dropped(),

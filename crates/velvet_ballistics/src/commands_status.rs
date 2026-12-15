@@ -23,11 +23,11 @@ pub(crate) struct CliStatus {
 pub(crate) fn build_status(options: StatusOptions) -> vb_runtime::RuntimeResult<CliStatus> {
     let shard = Shard::new(ShardConfig::default())?;
     let status = shard.status();
-    Ok(from_shard_status(status, options))
+    Ok(from_shard_status(&status, options))
 }
 
 #[must_use]
-fn from_shard_status(status: ShardStatus, options: StatusOptions) -> CliStatus {
+fn from_shard_status(status: &ShardStatus, options: StatusOptions) -> CliStatus {
     CliStatus {
         health: health_name(status.health),
         running: status.running,

@@ -1,8 +1,13 @@
+use vb_core::{AggregateReservation, AggregateResourceCapacity, AggregateResourceUsage};
+
 pub struct Shard {
     pub(crate) secret_availability: std::sync::Arc<[Box<str>]>,
     pub(crate) command_queue: ShardCommandQueue,
     pub(super) runs: IndexMap<RunId, RunState>,
     pub(super) run_aggregate: RunAggregate,
+    pub(crate) active_usage: AggregateResourceUsage,
+    pub(crate) aggregate_capacity: Option<AggregateResourceCapacity>,
+    pub(crate) reservations: IndexMap<RunId, AggregateReservation>,
     pub(crate) journal_sequences: IndexMap<RunId, EventSeq>,
     pub(crate) pending_ask_authorities: IndexMap<RunId, PendingAskAuthority>,
     pub(crate) open_gates: IndexMap<GateId, OpenGate>,
@@ -53,6 +58,10 @@ pub struct ShardStatus {
     pub command_queue_depth: usize,
     pub command_queue_capacity: usize,
     pub active_runs: usize,
+    /// Current reservations. Graceful shutdown releases these even if run state remains.
+    pub active_usage: AggregateResourceUsage,
+    /// Shard-local limits, configured independently of the shared cost ledger.
+    pub aggregate_capacity: Option<AggregateResourceCapacity>,
     pub max_active_runs: usize,
     pub trace_capacity: usize,
     pub trace_dropped: u64,
@@ -97,5 +106,17 @@ impl Default for ShardConfig {
             max_open_gates: 1024,
             policy: vb_core::policy::RuntimePolicy::Strict,
         }
+    }
+}
+
+impl ShardConfig {
+    /// Build a shard with aggregate admission limits and the default journal.
+    pub fn build_with_aggregate_capacity(
+        self,
+        capacity: AggregateResourceCapacity,
+    ) -> RuntimeResult<Shard> {
+        let mut shard = Shard::new(self)?;
+        shard.set_aggregate_capacity(capacity)?;
+        Ok(shard)
     }
 }
