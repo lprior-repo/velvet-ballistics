@@ -1,4 +1,42 @@
     #[test]
+    fn checked_state_writes_only_change_the_requested_cell_on_success()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use StepState::*;
+        let states = [Pending, Running, Succeeded, Failed, Skipped, Waiting, Asking, Cancelled];
+        let mut frame = RunFrame::new(RunId::new(93), StepIdx::ZERO, 2, 1)?;
+        frame.write_slot_with_taint(SlotIdx::ZERO, SlotValue::I64(7), Taint::Secret)?;
+        for from in states {
+            for to in states {
+                *frame.states.get_mut(1).ok_or("second step missing")? = from;
+                let mut expected = frame.clone();
+                let result = frame.write_step_state(StepIdx::new(1), to);
+                if crate::frame::is_valid_step_state_transition(from, to) {
+                    check_assert_eq!(result, Ok(()));
+                    *expected.states.get_mut(1).ok_or("second step missing")? = to;
+                } else {
+                    check_assert_eq!(result, Err(CoreError::InternalInvariantViolation {
+                        reason: "invalid_state_transition".into()
+                    }));
+                }
+                check_assert_eq!(frame, expected, "{from:?} -> {to:?}");
+            }
+        }
+        let before = frame.clone();
+        let step = StepIdx::new(2);
+        let slot = SlotIdx::new(1);
+        check_assert_eq!(
+            frame.write_step_state(step, Running),
+            Err(CoreError::StepStateOutOfBounds { step })
+        );
+        check_assert_eq!(
+            frame.write_slot(slot, SlotValue::Bool(false)),
+            Err(CoreError::SlotOutOfBounds { slot })
+        );
+        check_assert_eq!(frame, before);
+        Ok(())
+    }
+
+    #[test]
     fn reinitialize_resets_all_hot_state_for_new_run() {
         let mut frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 2) {
             Ok(frame) => frame,

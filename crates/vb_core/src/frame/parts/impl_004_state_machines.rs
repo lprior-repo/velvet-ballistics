@@ -39,16 +39,11 @@ impl RunFrame {
     }
 
     fn write_step_state(&mut self, step: StepIdx, state: StepState) -> CoreResult<()> {
-        let current = self
-            .states
-            .get(step.as_usize())
-            .copied()
-            .ok_or(CoreError::StepStateOutOfBounds { step })?;
-        Self::validate_transition(current, state)?;
-        *self
-            .states
-            .get_mut(step.as_usize())
-            .ok_or(CoreError::StepStateOutOfBounds { step })? = state;
+        let Some(current) = self.states.get_mut(step.as_usize()) else {
+            return Err(CoreError::StepStateOutOfBounds { step });
+        };
+        Self::validate_transition(*current, state)?;
+        *current = state;
         Ok(())
     }
 

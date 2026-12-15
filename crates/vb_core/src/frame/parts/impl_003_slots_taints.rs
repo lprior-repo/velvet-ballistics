@@ -21,11 +21,10 @@ impl RunFrame {
         value: SlotValue,
         taint: Taint,
     ) -> CoreResult<()> {
-        *self
-            .cells
-            .get_mut(slot.as_usize())
-            .ok_or(CoreError::SlotOutOfBounds { slot })? =
-            crate::value::SlotCell::value(value, taint);
+        let Some(cell) = self.cells.get_mut(slot.as_usize()) else {
+            return Err(CoreError::SlotOutOfBounds { slot });
+        };
+        *cell = crate::value::SlotCell::value(value, taint);
         Ok(())
     }
 

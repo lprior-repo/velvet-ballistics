@@ -11,15 +11,13 @@ pub(super) fn set_const(
     node: &crate::workflow::CompiledNode,
     value: ConstIdx,
 ) -> Result<EngineSignal, EngineError> {
-    let constant = plan
-        .constant(value)
-        .copied()
-        .ok_or(EngineError::ConstOutOfBounds { index: value })?;
+    let Some(&constant) = plan.constant(value) else {
+        return Err(EngineError::ConstOutOfBounds { index: value });
+    };
     let slot_value = constant.to_slot_value()?;
-    let output = node
-        .output
-        .slot()
-        .ok_or(EngineError::MissingOutputSlot { step: node.id })?;
+    let Some(output) = node.output.slot() else {
+        return Err(EngineError::MissingOutputSlot { step: node.id });
+    };
     run.write_slot(output, slot_value)?;
     jump_to_next(run, node.routing.next, node.id)
 }

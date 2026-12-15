@@ -25,9 +25,9 @@ pub fn step_once(
     store: &mut ValueStore,
 ) -> Result<EngineSignal, EngineError> {
     let pc = run.pc();
-    let node = plan
-        .node(pc)
-        .ok_or(EngineError::InvalidProgramCounter { step: pc })?;
+    let Some(node) = plan.node(pc) else {
+        return Err(EngineError::InvalidProgramCounter { step: pc });
+    };
     run.mark_running(pc)?;
     let signal = match execute_node(plan, run, node, store) {
         Ok(signal) => signal,
