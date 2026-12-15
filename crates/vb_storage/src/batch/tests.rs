@@ -9,23 +9,13 @@ pub(super) use crate::{
     records::RecordKind,
     recovery::RunSnapshot,
 };
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
 use tempfile::TempDir;
 pub(super) use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 
-pub(super) fn temp_journal() -> (TempDir, crate::FjallJournal) {
-    let temp = TempDir::new().expect("tempdir creation should succeed");
-    let journal =
-        crate::FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+pub(super) fn temp_journal() -> crate::test_assertions::TestResult<(TempDir, crate::FjallJournal)> {
+    let temp = TempDir::new()?;
+    let journal = crate::FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 pub(super) fn make_event(run: RunId, seq: u64) -> JournalEvent {

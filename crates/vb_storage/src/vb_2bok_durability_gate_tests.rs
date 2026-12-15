@@ -1,14 +1,6 @@
 #![forbid(unsafe_code)]
 
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
 mod durability_gate_tests {
     use crate::admission::{accepted_artifact_digest, admit_compiled_artifact, submit_artifact};
     use crate::codec::{decode_record, encode_record};

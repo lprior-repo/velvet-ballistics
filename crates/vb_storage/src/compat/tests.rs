@@ -253,9 +253,9 @@ fn journal_round_trip_for_decision_event() -> Result<(), Box<dyn std::error::Err
     );
     journal_compat_decision(&journal, run, EventSeq::new(0), decision)?;
     let found = journaled_decisions(&journal, run)?;
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0], decision);
-    assert_eq!(found[0].class, CompatibilityClass::ReplayOnly);
+    check_assert_eq!(found.len(), 1);
+    check_assert_eq!(found[0], decision);
+    check_assert_eq!(found[0].class, CompatibilityClass::ReplayOnly);
     Ok(())
 }
 
@@ -278,15 +278,15 @@ fn admission_gate_blocks_migration_required_but_journals_first()
         [1u8; 32],
         [2u8; 32],
     );
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(CompatGateError::Compat(CompatError::MigrationRequired {
             boundary: CompatBoundary::IrVersion,
         }))
     ));
     let found = journaled_decisions(&journal, run)?;
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].class, CompatibilityClass::MigrationRequired);
+    check_assert_eq!(found.len(), 1);
+    check_assert_eq!(found[0].class, CompatibilityClass::MigrationRequired);
     Ok(())
 }
 
@@ -308,11 +308,11 @@ fn admission_gate_blocks_rejected() -> Result<(), Box<dyn std::error::Error>> {
         [1u8; 32],
         [2u8; 32],
     );
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(CompatGateError::Compat(CompatError::Rejected { .. }))
     ));
-    assert_eq!(journaled_decisions(&journal, run)?.len(), 1);
+    check_assert_eq!(journaled_decisions(&journal, run)?.len(), 1);
     Ok(())
 }
 
@@ -329,14 +329,14 @@ fn replay_only_passes_admission_but_never_live_dispatch() -> Result<(), Box<dyn 
         [1u8; 32],
         [2u8; 32],
     )?;
-    assert_eq!(decision.class, CompatibilityClass::ReplayOnly);
-    assert_eq!(
+    check_assert_eq!(decision.class, CompatibilityClass::ReplayOnly);
+    check_assert_eq!(
         gate_live_dispatch(decision),
         Err(CompatError::ReplayOnlyLiveEffect {
             boundary: CompatBoundary::SdkAbi,
         })
     );
-    assert!(decision.authorize_replay().is_ok());
+    check_condition!(decision.authorize_replay().is_ok());
     Ok(())
 }
 
@@ -358,8 +358,8 @@ fn compatible_versions_pass_both_gates() -> Result<(), Box<dyn std::error::Error
         [1u8; 32],
         [2u8; 32],
     )?;
-    assert_eq!(decision.class, CompatibilityClass::BackwardCompatible);
-    assert!(gate_live_dispatch(decision).is_ok());
+    check_assert_eq!(decision.class, CompatibilityClass::BackwardCompatible);
+    check_condition!(gate_live_dispatch(decision).is_ok());
     Ok(())
 }
 
@@ -506,7 +506,7 @@ fn gate_run_start_blocks_journaled_replay_only_and_migration()
 -> Result<(), Box<dyn std::error::Error>> {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(31);
-    assert!(super::gate_run_start(&journal, run)?.is_empty());
+    check_condition!(super::gate_run_start(&journal, run)?.is_empty());
     let replay_only = super::gate_admission(
         &journal,
         run,
@@ -521,8 +521,8 @@ fn gate_run_start_blocks_journaled_replay_only_and_migration()
         [1u8; 32],
         [2u8; 32],
     )?;
-    assert_eq!(replay_only.class, CompatibilityClass::ReplayOnly);
-    assert!(
+    check_assert_eq!(replay_only.class, CompatibilityClass::ReplayOnly);
+    check_condition!(
         matches!(
             super::gate_run_start(&journal, run),
             Err(CompatGateError::Compat(
@@ -531,9 +531,9 @@ fn gate_run_start_blocks_journaled_replay_only_and_migration()
         ),
         "journaled replay-only decision must block run start"
     );
-    assert!(replay_only.authorize_replay().is_ok());
+    check_condition!(replay_only.authorize_replay().is_ok());
     let migration_run = RunId::new(32);
-    assert!(
+    check_condition!(
         super::gate_admission(
             &journal,
             migration_run,
@@ -550,7 +550,7 @@ fn gate_run_start_blocks_journaled_replay_only_and_migration()
         )
         .is_err()
     );
-    assert!(
+    check_condition!(
         matches!(
             super::gate_run_start(&journal, migration_run),
             Err(CompatGateError::Compat(CompatError::MigrationRequired {
@@ -596,7 +596,7 @@ fn reopen_preserves_decision_rule_and_schema_digests() -> Result<(), Box<dyn std
         for (boundary, held, required, migration, replay) in wanted {
             let seq = EventSeq::new(seq_no);
             seq_no = seq_no.saturating_add(1);
-            let _ = super::gate_admission(
+            let outcome = super::gate_admission(
                 &journal,
                 run,
                 seq,
@@ -604,22 +604,25 @@ fn reopen_preserves_decision_rule_and_schema_digests() -> Result<(), Box<dyn std
                 [0xABu8; 32],
                 [0xCDu8; 32],
             );
+            if let Err(super::CompatGateError::Journal(error)) = outcome {
+                return Err(error.into());
+            }
         }
     }
     let reopened = FjallJournal::open(temp.path(), None)?;
     let found = super::compat_decisions_for_run(&reopened, run)?;
-    assert_eq!(found.len(), wanted.len());
+    check_assert_eq!(found.len(), wanted.len());
     for (decision, (boundary, held, required, migration, replay)) in found.iter().zip(wanted) {
         let expected = super::decide_boundary(
             inputs(boundary, held, required, migration, replay),
             [0xABu8; 32],
             [0xCDu8; 32],
         );
-        assert_eq!(*decision, expected);
-        assert_eq!(decision.boundary, boundary);
-        assert_eq!(decision.old_schema_digest, [0xABu8; 32]);
-        assert_eq!(decision.new_schema_digest, [0xCDu8; 32]);
-        assert_eq!(
+        check_assert_eq!(*decision, expected);
+        check_assert_eq!(decision.boundary, boundary);
+        check_assert_eq!(decision.old_schema_digest, [0xABu8; 32]);
+        check_assert_eq!(decision.new_schema_digest, [0xCDu8; 32]);
+        check_assert_eq!(
             decision.rule_digest,
             super::compat_rule_digest(boundary, decision.rule)
         );

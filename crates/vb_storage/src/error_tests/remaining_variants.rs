@@ -1,17 +1,18 @@
 
     #[test]
-    fn duplicate_staged_key_variant_and_fields() {
+    fn duplicate_staged_key_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::DuplicateStagedKey {
             run: RunId::new(5),
             seq: EventSeq::new(3),
         };
         match err {
             JournalError::DuplicateStagedKey { run, seq } => {
-                assert_eq!(run, RunId::new(5));
-                assert_eq!(seq, EventSeq::new(3));
+                check_assert_eq!(run, RunId::new(5));
+                check_assert_eq!(seq, EventSeq::new(3));
             }
-            other => panic!("expected DuplicateStagedKey, got {other:?}"),
+            other => return Err(format!("expected DuplicateStagedKey, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -43,20 +44,22 @@
         );
     }
 
-
     #[test]
-    fn journal_batch_bytes_exceeded_variant_and_fields() {
+    fn journal_batch_bytes_exceeded_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::JournalBatchBytesExceeded {
             attempted: 2048,
             limit: 1024,
         };
         match err {
             JournalError::JournalBatchBytesExceeded { attempted, limit } => {
-                assert_eq!(attempted, 2048);
-                assert_eq!(limit, 1024);
+                check_assert_eq!(attempted, 2048);
+                check_assert_eq!(limit, 1024);
             }
-            other => panic!("expected JournalBatchBytesExceeded, got {other:?}"),
+            other => {
+                return Err(format!("expected JournalBatchBytesExceeded, got {other:?}").into());
+            }
         }
+        Ok(())
     }
 
     #[test]
@@ -92,7 +95,6 @@
         );
     }
 
-
     #[test]
     fn batch_aborted_variant_and_display() {
         let err = JournalError::BatchAborted;
@@ -117,9 +119,8 @@
         );
     }
 
-
     #[test]
-    fn replay_key_mismatch_variant_and_fields() {
+    fn replay_key_mismatch_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::ReplayKeyMismatch {
             run: RunId::new(11),
             key_seq: 7,
@@ -131,12 +132,13 @@
                 key_seq,
                 payload_seq,
             } => {
-                assert_eq!(run, RunId::new(11));
-                assert_eq!(key_seq, 7);
-                assert_eq!(payload_seq, 9);
+                check_assert_eq!(run, RunId::new(11));
+                check_assert_eq!(key_seq, 7);
+                check_assert_eq!(payload_seq, 9);
             }
-            other => panic!("expected ReplayKeyMismatch, got {other:?}"),
+            other => return Err(format!("expected ReplayKeyMismatch, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -174,9 +176,9 @@
         );
     }
 
-
     #[test]
-    fn replay_envelope_sequence_mismatch_variant_and_fields() {
+    fn replay_envelope_sequence_mismatch_variant_and_fields() -> crate::test_assertions::TestResult
+    {
         let err = JournalError::ReplayEnvelopeSequenceMismatch {
             run: RunId::new(12),
             envelope_seq: 4,
@@ -188,12 +190,17 @@
                 envelope_seq,
                 payload_seq,
             } => {
-                assert_eq!(run, RunId::new(12));
-                assert_eq!(envelope_seq, 4);
-                assert_eq!(payload_seq, 6);
+                check_assert_eq!(run, RunId::new(12));
+                check_assert_eq!(envelope_seq, 4);
+                check_assert_eq!(payload_seq, 6);
             }
-            other => panic!("expected ReplayEnvelopeSequenceMismatch, got {other:?}"),
+            other => {
+                return Err(
+                    format!("expected ReplayEnvelopeSequenceMismatch, got {other:?}").into(),
+                );
+            }
         }
+        Ok(())
     }
 
     #[test]
@@ -231,9 +238,8 @@
         );
     }
 
-
     #[test]
-    fn record_kind_payload_mismatch_variant_and_fields() {
+    fn record_kind_payload_mismatch_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::RecordKindPayloadMismatch {
             envelope_kind: 3,
             payload_kind: 5,
@@ -243,11 +249,14 @@
                 envelope_kind,
                 payload_kind,
             } => {
-                assert_eq!(envelope_kind, 3);
-                assert_eq!(payload_kind, 5);
+                check_assert_eq!(envelope_kind, 3);
+                check_assert_eq!(payload_kind, 5);
             }
-            other => panic!("expected RecordKindPayloadMismatch, got {other:?}"),
+            other => {
+                return Err(format!("expected RecordKindPayloadMismatch, got {other:?}").into());
+            }
         }
+        Ok(())
     }
 
     #[test]
@@ -276,16 +285,16 @@
         );
     }
 
-
     #[test]
-    fn postcard_encode_failed_variant_and_source() {
+    fn postcard_encode_failed_variant_and_source() -> crate::test_assertions::TestResult {
         let err = JournalError::PostcardEncodeFailed(postcard::Error::SerializeBufferFull);
         match err {
             JournalError::PostcardEncodeFailed(inner) => {
-                assert!(matches!(inner, postcard::Error::SerializeBufferFull));
+                check_condition!(matches!(inner, postcard::Error::SerializeBufferFull));
             }
-            other => panic!("expected PostcardEncodeFailed, got {other:?}"),
+            other => return Err(format!("expected PostcardEncodeFailed, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -311,16 +320,16 @@
         );
     }
 
-
     #[test]
-    fn artifact_validation_variant_and_source() {
+    fn artifact_validation_variant_and_source() -> crate::test_assertions::TestResult {
         let err = JournalError::ArtifactValidation(ValidationError::DuplicateKey);
         match err {
             JournalError::ArtifactValidation(inner) => {
-                assert_eq!(inner, ValidationError::DuplicateKey);
+                check_assert_eq!(inner, ValidationError::DuplicateKey);
             }
-            other => panic!("expected ArtifactValidation, got {other:?}"),
+            other => return Err(format!("expected ArtifactValidation, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -347,18 +356,18 @@
         );
     }
 
-
     #[test]
-    fn artifact_action_registry_variant_and_source() {
+    fn artifact_action_registry_variant_and_source() -> crate::test_assertions::TestResult {
         let err = JournalError::ArtifactActionRegistry(ActionRegistryError::IndexOverflow {
             index: 70000,
         });
         match err {
             JournalError::ArtifactActionRegistry(inner) => {
-                assert_eq!(inner, ActionRegistryError::IndexOverflow { index: 70000 });
+                check_assert_eq!(inner, ActionRegistryError::IndexOverflow { index: 70000 });
             }
-            other => panic!("expected ArtifactActionRegistry, got {other:?}"),
+            other => return Err(format!("expected ArtifactActionRegistry, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -388,16 +397,16 @@
         );
     }
 
-
     #[test]
-    fn workflow_reconstruction_variant_and_source() {
+    fn workflow_reconstruction_variant_and_source() -> crate::test_assertions::TestResult {
         let err = JournalError::WorkflowReconstruction(WorkflowError::EmptyNodes);
         match err {
             JournalError::WorkflowReconstruction(inner) => {
-                assert_eq!(inner, WorkflowError::EmptyNodes);
+                check_assert_eq!(inner, WorkflowError::EmptyNodes);
             }
-            other => panic!("expected WorkflowReconstruction, got {other:?}"),
+            other => return Err(format!("expected WorkflowReconstruction, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -424,16 +433,16 @@
         );
     }
 
-
     #[test]
-    fn compiled_ir_readback_variant_and_source() {
+    fn compiled_ir_readback_variant_and_source() -> crate::test_assertions::TestResult {
         let err = JournalError::CompiledIrReadback(Box::new(JournalError::BatchAborted));
         match err {
             JournalError::CompiledIrReadback(inner) => {
-                assert!(matches!(inner.as_ref(), JournalError::BatchAborted));
+                check_condition!(matches!(inner.as_ref(), JournalError::BatchAborted));
             }
-            other => panic!("expected CompiledIrReadback, got {other:?}"),
+            other => return Err(format!("expected CompiledIrReadback, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -460,74 +469,78 @@
         );
     }
 
-
     #[test]
-    fn admission_allocation_failed_variant_and_source() {
+    fn admission_allocation_failed_variant_and_source() -> crate::test_assertions::TestResult {
         let reserve = Vec::<u8>::new().try_reserve(usize::MAX);
         let source = match reserve {
-            Ok(()) => panic!("reserving usize::MAX bytes must fail"),
+            Ok(()) => return Err("reserving usize::MAX bytes must fail".into()),
             Err(err) => err,
         };
-        assert_eq!(
+        check_assert_eq!(
             format!("{source}"),
             "memory allocation failed because the computed capacity exceeded the collection's maximum"
         );
         let err = JournalError::AdmissionAllocationFailed(source);
         match err {
             JournalError::AdmissionAllocationFailed(inner) => {
-                assert_eq!(
+                check_assert_eq!(
                     format!("{inner}"),
                     "memory allocation failed because the computed capacity exceeded the collection's maximum"
                 );
             }
-            other => panic!("expected AdmissionAllocationFailed, got {other:?}"),
+            other => {
+                return Err(format!("expected AdmissionAllocationFailed, got {other:?}").into());
+            }
         }
+        Ok(())
     }
 
     #[test]
-    fn admission_allocation_failed_display_format() {
+    fn admission_allocation_failed_display_format() -> crate::test_assertions::TestResult {
         let reserve = Vec::<u8>::new().try_reserve(usize::MAX);
         let source = match reserve {
-            Ok(()) => panic!("reserving usize::MAX bytes must fail"),
+            Ok(()) => return Err("reserving usize::MAX bytes must fail".into()),
             Err(err) => err,
         };
         let err = JournalError::AdmissionAllocationFailed(source);
         let display = format!("{err}");
-        assert!(
+        check_condition!(
             display.contains("admission pre-allocation failed"),
             "Display must mention pre-allocation failure: {display}"
         );
-        assert!(
+        check_condition!(
             display.contains("capacity exceeded the collection's maximum"),
             "Display must contain the reserve failure: {display}"
         );
+        Ok(())
     }
 
     #[test]
-    fn admission_allocation_failed_error_code() {
+    fn admission_allocation_failed_error_code() -> crate::test_assertions::TestResult {
         let reserve = Vec::<u8>::new().try_reserve(usize::MAX);
         let source = match reserve {
-            Ok(()) => panic!("reserving usize::MAX bytes must fail"),
+            Ok(()) => return Err("reserving usize::MAX bytes must fail".into()),
             Err(err) => err,
         };
         let err = JournalError::AdmissionAllocationFailed(source);
-        assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
-        assert_eq!(
+        check_assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
+        check_assert_eq!(
             JournalError::ARTIFACT_MALFORMED_CODE,
             DiagnosticCode::new(0x4017),
         );
+        Ok(())
     }
 
-
     #[test]
-    fn owned_inputs_variant_and_source() {
+    fn owned_inputs_variant_and_source() -> crate::test_assertions::TestResult {
         let err = JournalError::OwnedInputs(OwnedInputError::IdentityMismatch);
         match err {
             JournalError::OwnedInputs(inner) => {
-                assert!(matches!(inner, OwnedInputError::IdentityMismatch));
+                check_condition!(matches!(inner, OwnedInputError::IdentityMismatch));
             }
-            other => panic!("expected OwnedInputs, got {other:?}"),
+            other => return Err(format!("expected OwnedInputs, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -554,20 +567,22 @@
         );
     }
 
-
     #[test]
-    fn index_status_state_collision_variant_and_fields() {
+    fn index_status_state_collision_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::IndexStatusStateCollision {
             byte: 0x10,
             min: 0x20,
         };
         match err {
             JournalError::IndexStatusStateCollision { byte, min } => {
-                assert_eq!(byte, 0x10);
-                assert_eq!(min, 0x20);
+                check_assert_eq!(byte, 0x10);
+                check_assert_eq!(min, 0x20);
             }
-            other => panic!("expected IndexStatusStateCollision, got {other:?}"),
+            other => {
+                return Err(format!("expected IndexStatusStateCollision, got {other:?}").into());
+            }
         }
+        Ok(())
     }
 
     #[test]
@@ -610,20 +625,20 @@
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE);
     }
 
-
     #[test]
-    fn invalid_config_variant_and_fields() {
+    fn invalid_config_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::InvalidConfig {
             field: "max_bytes",
             reason: "must be positive",
         };
         match err {
             JournalError::InvalidConfig { field, reason } => {
-                assert_eq!(field, "max_bytes");
-                assert_eq!(reason, "must be positive");
+                check_assert_eq!(field, "max_bytes");
+                check_assert_eq!(reason, "must be positive");
             }
-            other => panic!("expected InvalidConfig, got {other:?}"),
+            other => return Err(format!("expected InvalidConfig, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -656,7 +671,6 @@
         );
     }
 
-
     #[test]
     fn unsupported_read_only_variant_and_display() {
         let err = JournalError::UnsupportedReadOnly;
@@ -684,16 +698,22 @@
         );
     }
 
-
     #[test]
-    fn emergency_deny_marker_unsupported_version_variant_and_fields() {
+    fn emergency_deny_marker_unsupported_version_variant_and_fields()
+    -> crate::test_assertions::TestResult {
         let err = JournalError::EmergencyDenyMarkerUnsupportedVersion { version: 9 };
         match err {
             JournalError::EmergencyDenyMarkerUnsupportedVersion { version } => {
-                assert_eq!(version, 9);
+                check_assert_eq!(version, 9);
             }
-            other => panic!("expected EmergencyDenyMarkerUnsupportedVersion, got {other:?}"),
+            other => {
+                return Err(format!(
+                    "expected EmergencyDenyMarkerUnsupportedVersion, got {other:?}"
+                )
+                .into());
+            }
         }
+        Ok(())
     }
 
     #[test]
@@ -722,7 +742,6 @@
             DiagnosticCode::new(0x4042),
         );
     }
-
 
     #[test]
     fn emergency_deny_marker_malformed_variant_and_display() {

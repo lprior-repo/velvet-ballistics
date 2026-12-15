@@ -11,7 +11,7 @@ fn corrupted_counter_length_7_causes_malformed_row() -> Result<(), String> {
 
     journal
         .artifact_acceptance
-        .insert(b"last_issued", &[0, 0, 0, 0, 0, 0, 0])
+        .insert(b"last_issued", [0, 0, 0, 0, 0, 0, 0])
         .map_err(|e| format!("insert 7-byte counter: {e}"))?;
 
     let workflow = minimal_workflow().map_err(|e| format!("minimal_workflow: {e}"))?;
@@ -25,7 +25,7 @@ fn corrupted_counter_length_7_causes_malformed_row() -> Result<(), String> {
             actual_len: 7
         })
     );
-    assert!(
+    check_condition!(
         matches_malformed,
         "expected MalformedKeyspaceRow actual=7, got {result:?}"
     );
@@ -34,13 +34,13 @@ fn corrupted_counter_length_7_causes_malformed_row() -> Result<(), String> {
         .artifact_acceptance
         .get(b"last_issued")
         .map_err(|e| format!("read counter: {e}"))?
-        .ok_or_else(|| "counter should still exist")?;
-    assert_eq!(
+        .ok_or("counter should still exist")?;
+    check_assert_eq!(
         counter,
         &[0, 0, 0, 0, 0, 0, 0],
         "counter should be unchanged"
     );
-    assert!(
+    check_condition!(
         journal.compiled_ir.iter().next().is_none(),
         "no compiled_ir written"
     );
@@ -55,7 +55,7 @@ fn corrupted_counter_length_9_causes_malformed_row() -> Result<(), String> {
 
     journal
         .artifact_acceptance
-        .insert(b"last_issued", &[0, 0, 0, 0, 0, 0, 0, 0, 0])
+        .insert(b"last_issued", [0, 0, 0, 0, 0, 0, 0, 0, 0])
         .map_err(|e| format!("insert 9-byte counter: {e}"))?;
 
     let workflow = minimal_workflow().map_err(|e| format!("minimal_workflow: {e}"))?;
@@ -69,7 +69,7 @@ fn corrupted_counter_length_9_causes_malformed_row() -> Result<(), String> {
             actual_len: 9
         })
     );
-    assert!(
+    check_condition!(
         matches_malformed,
         "expected MalformedKeyspaceRow actual=9, got {result:?}"
     );
@@ -78,13 +78,13 @@ fn corrupted_counter_length_9_causes_malformed_row() -> Result<(), String> {
         .artifact_acceptance
         .get(b"last_issued")
         .map_err(|e| format!("read counter: {e}"))?
-        .ok_or_else(|| "counter should still exist")?;
-    assert_eq!(
+        .ok_or("counter should still exist")?;
+    check_assert_eq!(
         counter,
         &[0, 0, 0, 0, 0, 0, 0, 0, 0],
         "counter should be unchanged"
     );
-    assert!(
+    check_condition!(
         journal.compiled_ir.iter().next().is_none(),
         "no compiled_ir written"
     );
@@ -100,13 +100,13 @@ fn counter_at_u64_max_causes_sequence_overflow() -> Result<(), String> {
     let max_bytes = u64::MAX.to_be_bytes();
     journal
         .artifact_acceptance
-        .insert(b"last_issued", &max_bytes)
+        .insert(b"last_issued", max_bytes)
         .map_err(|e| format!("insert u64::MAX counter: {e}"))?;
 
     let workflow = minimal_workflow().map_err(|e| format!("minimal_workflow: {e}"))?;
     let result = submit_artifact(journal, &workflow, RuntimePolicy::Relaxed);
 
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::SequenceOverflow)),
         "expected SequenceOverflow, got {result:?}"
     );
@@ -115,9 +115,9 @@ fn counter_at_u64_max_causes_sequence_overflow() -> Result<(), String> {
         .artifact_acceptance
         .get(b"last_issued")
         .map_err(|e| format!("read counter: {e}"))?
-        .ok_or_else(|| "counter should still exist")?;
-    assert_eq!(counter, &max_bytes, "counter should be unchanged");
-    assert!(
+        .ok_or("counter should still exist")?;
+    check_assert_eq!(counter, &max_bytes, "counter should be unchanged");
+    check_condition!(
         journal.compiled_ir.iter().next().is_none(),
         "no compiled_ir written"
     );

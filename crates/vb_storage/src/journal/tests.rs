@@ -1,12 +1,3 @@
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
 use super::*;
 use crate::{
     BlobRecord, CompiledIrRecord, EventSeq, IndexStatusState, JournalError, JournalEvent,
@@ -14,10 +5,10 @@ use crate::{
 };
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-    let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+fn temp_journal() -> crate::test_assertions::TestResult<(tempfile::TempDir, FjallJournal)> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 fn make_event(run: RunId, seq: u64) -> JournalEvent {
@@ -37,16 +28,23 @@ fn make_step_started(run: RunId, seq: u64, step: u16) -> JournalEvent {
     }
 }
 
-fn corrupt_magic_preserving_crc(value: &mut [u8]) {
+fn corrupt_magic_preserving_crc(value: &mut [u8]) -> crate::test_assertions::TestResult {
     let magic_bytes = 0xDEAD_BEEFu32.to_le_bytes();
-    if let Some(slice) = value.get_mut(0..4) {
-        slice.copy_from_slice(&magic_bytes);
-    }
-    let checksum = crc32c::crc32c(&value[..CRC_OFFSET]);
+    value
+        .get_mut(..4)
+        .ok_or("missing magic field")?
+        .copy_from_slice(&magic_bytes);
+    let checksum = crc32c::crc32c(
+        value
+            .get(..CRC_OFFSET)
+            .ok_or("value fixture index out of range")?,
+    );
     let crc_bytes = checksum.to_le_bytes();
-    if let Some(slice) = value.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
-        slice.copy_from_slice(&crc_bytes);
-    }
+    value
+        .get_mut(CRC_OFFSET..CRC_OFFSET + 4)
+        .ok_or("missing CRC field")?
+        .copy_from_slice(&crc_bytes);
+    Ok(())
 }
 
 fn accepted_artifact_record_for_source(

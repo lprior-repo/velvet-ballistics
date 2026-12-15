@@ -225,7 +225,8 @@ mod tests {
     use vb_core::SeqNo;
 
     #[test]
-    fn pre_token_action_abandoned_decodes_with_zero_fencing_token() {
+    fn pre_token_action_abandoned_decodes_with_zero_fencing_token()
+    -> crate::test_assertions::TestResult {
         let legacy = LegacyJournalEvent::ActionAbandoned {
             run: RunId::new(5),
             seq: EventSeq::new(9),
@@ -240,22 +241,23 @@ mod tests {
                 capacity: 3,
             },
         };
-        let bytes = postcard::to_allocvec(&legacy).expect("legacy encode");
-        let (decoded, remainder) =
-            postcard::take_from_bytes::<LegacyJournalEvent>(&bytes).expect("legacy decode");
-        assert!(remainder.is_empty(), "trailing bytes after legacy event");
+        let bytes = postcard::to_allocvec(&legacy)?;
+        let (decoded, remainder) = postcard::take_from_bytes::<LegacyJournalEvent>(&bytes)?;
+        check_condition!(remainder.is_empty(), "trailing bytes after legacy event");
         match decoded.into_current() {
             JournalEvent::ActionAbandoned { ticket, .. } => {
-                assert_eq!(ticket.fencing_token, 0);
-                assert_eq!(ticket.run, RunId::new(5));
-                assert_eq!(ticket.idempotency_key, 7);
+                check_assert_eq!(ticket.fencing_token, 0);
+                check_assert_eq!(ticket.run, RunId::new(5));
+                check_assert_eq!(ticket.idempotency_key, 7);
             }
-            other => panic!("unexpected legacy event: {other:?}"),
+            other => return Err(format!("unexpected legacy event: {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn pre_token_scheduled_ticket_decodes_with_zero_fencing_token() {
+    fn pre_token_scheduled_ticket_decodes_with_zero_fencing_token()
+    -> crate::test_assertions::TestResult {
         let legacy = LegacyJournalEvent::ActionScheduledTicket {
             run: RunId::new(6),
             seq: EventSeq::new(1),
@@ -273,16 +275,16 @@ mod tests {
             output: SlotIdx::new(1),
             action_abi_digest: zero_workflow_digest(),
         };
-        let bytes = postcard::to_allocvec(&legacy).expect("legacy encode");
-        let (decoded, _) =
-            postcard::take_from_bytes::<LegacyJournalEvent>(&bytes).expect("legacy decode");
+        let bytes = postcard::to_allocvec(&legacy)?;
+        let (decoded, _) = postcard::take_from_bytes::<LegacyJournalEvent>(&bytes)?;
         match decoded.into_current() {
             JournalEvent::ActionScheduledTicket { ticket, .. } => {
-                assert_eq!(ticket.fencing_token, 0);
-                assert_eq!(ticket.run_attempt, 2);
-                assert_eq!(ticket.capacity, 5);
+                check_assert_eq!(ticket.fencing_token, 0);
+                check_assert_eq!(ticket.run_attempt, 2);
+                check_assert_eq!(ticket.capacity, 5);
             }
-            other => panic!("unexpected legacy event: {other:?}"),
+            other => return Err(format!("unexpected legacy event: {other:?}").into()),
         }
+        Ok(())
     }
 }

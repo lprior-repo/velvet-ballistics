@@ -22,8 +22,8 @@ fn bound_and_historical_admission_receipts_have_distinct_stable_wire_tags() -> T
     ] {
         let event = admission(binding);
         let payload = postcard::to_allocvec(&event)?;
-        assert_eq!(payload.first(), Some(&tag));
-        assert_eq!(event.record_kind().id(), u16::from(tag));
+        check_assert_eq!(payload.first(), Some(&tag));
+        check_assert_eq!(event.record_kind().id(), u16::from(tag));
         let bytes = encode_record(
             MAGIC_JOURNAL_EVENT,
             event.record_kind(),
@@ -33,10 +33,10 @@ fn bound_and_historical_admission_receipts_have_distinct_stable_wire_tags() -> T
         )?;
         let (_, decoded) =
             decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-        assert_eq!(decoded, event);
+        check_assert_eq!(decoded, event);
         let mut trailing = bytes;
         trailing.push(0);
-        assert!(matches!(
+        check_condition!(matches!(
             decode_journal_event(
                 &trailing,
                 MAGIC_JOURNAL_EVENT,
@@ -71,7 +71,7 @@ fn schema_one_ordinal_admission_decodes_explicitly_unbound() -> TestResult {
     rewrite_schema_version_for_test(&mut bytes, SCHEMA_ONE_VERSION_FOR_TEST)?;
     let (_, decoded) =
         decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-    assert_eq!(decoded, event);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
@@ -85,7 +85,7 @@ fn bound_admission_cannot_be_labeled_as_historical_envelope() -> TestResult {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert!(matches!(
+    check_condition!(matches!(
         decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES),
         Err(JournalError::RecordKindPayloadMismatch {
             envelope_kind: 24,

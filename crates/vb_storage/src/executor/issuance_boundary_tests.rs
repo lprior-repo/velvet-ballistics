@@ -21,7 +21,7 @@ fn check_malformed_counter(bytes: &[u8], expected_actual_len: usize) -> TestResu
     journal.artifact_acceptance.insert(b"last_issued", bytes)?;
 
     let result = fixture.submit(&journal, RuntimePolicy::Relaxed);
-    assert!(
+    check_condition!(
         matches!(
             &result,
             Err(ExecutorError::Artifact(JournalError::MalformedKeyspaceRow {
@@ -37,8 +37,8 @@ fn check_malformed_counter(bytes: &[u8], expected_actual_len: usize) -> TestResu
         .artifact_acceptance
         .get(b"last_issued")?
         .ok_or("counter row should still exist")?;
-    assert_eq!(stored.as_ref(), bytes);
-    assert!(journal.compiled_ir.iter().next().is_none());
+    check_assert_eq!(stored.as_ref(), bytes);
+    check_condition!(journal.compiled_ir.iter().next().is_none());
     Ok(())
 }
 
@@ -50,14 +50,14 @@ fn counter_at_max_yields_sequence_overflow() -> TestResult {
     write_counter(&journal, u64::MAX)?;
 
     assert_sequence_overflow(&fixture, &journal)?;
-    assert_eq!(read_counter(&journal)?, Some(u64::MAX));
-    assert!(journal.compiled_ir.iter().next().is_none());
+    check_assert_eq!(read_counter(&journal)?, Some(u64::MAX));
+    check_condition!(journal.compiled_ir.iter().next().is_none());
     Ok(())
 }
 
 fn assert_sequence_overflow(fixture: &PackedFixture, journal: &crate::FjallJournal) -> TestResult {
     let result = fixture.submit(journal, RuntimePolicy::Relaxed);
-    assert!(
+    check_condition!(
         matches!(
             &result,
             Err(ExecutorError::Artifact(JournalError::SequenceOverflow))
@@ -76,13 +76,13 @@ fn counter_at_max_minus_one_allows_one_more() -> TestResult {
     write_counter(&journal, predecessor)?;
 
     let artifact = fixture.submit(&journal, RuntimePolicy::Relaxed)?;
-    assert_eq!(artifact.accepted_at_seq.get(), u64::MAX);
+    check_assert_eq!(artifact.accepted_at_seq.get(), u64::MAX);
     fixture.check(&journal, &artifact, RuntimePolicy::Relaxed)?;
 
-    assert_eq!(read_counter(&journal)?, Some(u64::MAX));
+    check_assert_eq!(read_counter(&journal)?, Some(u64::MAX));
 
     assert_sequence_overflow(&fixture, &journal)?;
 
-    assert_eq!(read_counter(&journal)?, Some(u64::MAX));
+    check_assert_eq!(read_counter(&journal)?, Some(u64::MAX));
     fixture.check(&journal, &artifact, RuntimePolicy::Relaxed)
 }

@@ -75,7 +75,7 @@ fn frame_seed_rejects_failure_attempt_that_differs_from_full_schedule() -> Resul
         let error = recover_raw_runtime_frame_seed_from_events(&events)
             .err()
             .ok_or("mismatched failure attempt unexpectedly recovered")?;
-        assert_eq!(
+        check_assert_eq!(
             error,
             RecoveryError::ReplayDivergence {
                 step: StepIdx::ZERO,
@@ -96,9 +96,9 @@ fn frame_seed_accepts_failure_attempt_matching_full_schedule() -> Result<(), Str
         ];
         let seed = recover_raw_runtime_frame_seed_from_events(&events)
             .map_err(|error| error.to_string())?;
-        assert!(seed.pending_actions.is_empty());
-        assert_eq!(seed.summary.actions_scheduled, 1);
-        assert_eq!(seed.summary.actions_resolved, 1);
+        check_condition!(seed.pending_actions.is_empty());
+        check_assert_eq!(seed.summary.actions_scheduled, 1);
+        check_assert_eq!(seed.summary.actions_resolved, 1);
     }
     Ok(())
 }
@@ -119,15 +119,15 @@ fn frame_seed_preserves_failure_without_full_schedule() -> Result<(), String> {
     for mut events in cases {
         let seed = recover_raw_runtime_frame_seed_from_events(&events)
             .map_err(|error| error.to_string())?;
-        assert!(seed.pending_actions.is_empty());
-        assert_eq!(seed.summary.actions_resolved, 1);
+        check_condition!(seed.pending_actions.is_empty());
+        check_assert_eq!(seed.summary.actions_resolved, 1);
 
         let next_seq = u64::try_from(events.len()).map_err(|error| error.to_string())?;
         events.push(scheduled(1, EventSeq::new(next_seq)));
         let error = recover_raw_runtime_frame_seed_from_events(&events)
             .err()
             .ok_or("legacy resolved action unexpectedly accepted a schedule")?;
-        assert_eq!(
+        check_assert_eq!(
             error,
             RecoveryError::NonIdempotentActionBlocked {
                 action: ActionId::new(7),
@@ -149,7 +149,7 @@ fn frame_seed_still_blocks_schedule_after_matching_failure() -> Result<(), Strin
     let error = recover_raw_runtime_frame_seed_from_events(&events)
         .err()
         .ok_or("resolved action unexpectedly accepted a replacement schedule")?;
-    assert_eq!(
+    check_assert_eq!(
         error,
         RecoveryError::NonIdempotentActionBlocked {
             action: ActionId::new(7),
@@ -191,9 +191,9 @@ fn frame_seed_rejects_nonzero_step_mismatch_with_competing_schedules() -> Result
     let mut events = competing_schedules().to_vec();
     let seed =
         recover_raw_runtime_frame_seed_from_events(&events).map_err(|error| error.to_string())?;
-    assert_eq!(seed.summary.actions_scheduled, 3);
-    assert_eq!(seed.summary.actions_resolved, 0);
-    assert_eq!(
+    check_assert_eq!(seed.summary.actions_scheduled, 3);
+    check_assert_eq!(seed.summary.actions_resolved, 0);
+    check_assert_eq!(
         pending_pairs(&seed),
         vec![
             (ActionId::new(7), StepIdx::new(3)),
@@ -211,7 +211,7 @@ fn frame_seed_rejects_nonzero_step_mismatch_with_competing_schedules() -> Result
     let error = recover_raw_runtime_frame_seed_from_events(&events)
         .err()
         .ok_or("competing schedule masked a nonzero-step failure mismatch")?;
-    assert_eq!(
+    check_assert_eq!(
         error,
         RecoveryError::ReplayDivergence {
             step: StepIdx::new(3),
@@ -232,9 +232,9 @@ fn frame_seed_matching_failure_preserves_competing_pending_pairs() -> Result<(),
     ));
     let seed =
         recover_raw_runtime_frame_seed_from_events(&events).map_err(|error| error.to_string())?;
-    assert_eq!(seed.summary.actions_scheduled, 3);
-    assert_eq!(seed.summary.actions_resolved, 1);
-    assert_eq!(
+    check_assert_eq!(seed.summary.actions_scheduled, 3);
+    check_assert_eq!(seed.summary.actions_resolved, 1);
+    check_assert_eq!(
         pending_pairs(&seed),
         vec![
             (ActionId::new(7), StepIdx::new(4)),
@@ -255,7 +255,7 @@ fn summary_rejects_failure_attempt_mismatching_full_schedule() -> Result<(), Str
         let error = super::super::apply::summarize_recovery_events(&events)
             .err()
             .ok_or("summary accepted mismatched failure attempt")?;
-        assert_eq!(
+        check_assert_eq!(
             error,
             RecoveryError::ReplayDivergence {
                 step: StepIdx::ZERO,
@@ -276,8 +276,8 @@ fn summary_accepts_matching_failure_attempt() -> Result<(), String> {
         ];
         let hydration = super::super::apply::summarize_recovery_events(&events)
             .map_err(|error| error.to_string())?;
-        assert_eq!(hydration.summary().actions_scheduled, 1);
-        assert_eq!(hydration.summary().actions_resolved, 1);
+        check_assert_eq!(hydration.summary().actions_scheduled, 1);
+        check_assert_eq!(hydration.summary().actions_resolved, 1);
     }
     Ok(())
 }
@@ -298,13 +298,13 @@ fn summary_preserves_failure_without_full_schedule() -> Result<(), String> {
     for mut events in cases {
         let hydration = super::super::apply::summarize_recovery_events(&events)
             .map_err(|error| error.to_string())?;
-        assert_eq!(hydration.summary().actions_resolved, 1);
+        check_assert_eq!(hydration.summary().actions_resolved, 1);
         let next_seq = u64::try_from(events.len()).map_err(|error| error.to_string())?;
         events.push(scheduled(1, EventSeq::new(next_seq)));
         let error = super::super::apply::summarize_recovery_events(&events)
             .err()
             .ok_or("summary accepted schedule after legacy failure")?;
-        assert_eq!(
+        check_assert_eq!(
             error,
             RecoveryError::NonIdempotentActionBlocked {
                 action: ActionId::new(7),
@@ -326,7 +326,7 @@ fn summary_resolved_pair_error_precedes_failure_attempt_mismatch() -> Result<(),
     let error = super::super::apply::summarize_recovery_events(&events)
         .err()
         .ok_or("summary accepted second resolution")?;
-    assert_eq!(
+    check_assert_eq!(
         error,
         RecoveryError::NonIdempotentActionBlocked {
             action: ActionId::new(7),

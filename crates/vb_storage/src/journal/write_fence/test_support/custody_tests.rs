@@ -141,10 +141,10 @@ fn in_child(name: &str, body: fn(&Path) -> TestResult) -> TestResult {
 fn normal_and_failed_cleanup(root: &Path) -> TestResult {
     let (mut owner, trace, path) = fixture(root, &[Step::Live, Step::Reaped(0)], false)?;
     let receipt = owner.reap(limits(2, 1));
-    assert_eq!(receipt.status, 0);
-    assert!(!receipt.notes.failed());
-    assert!(!trace.child_dropped.get());
-    assert!(path.exists());
+    check_assert_eq!(receipt.status, 0);
+    check_condition!(!receipt.notes.failed());
+    check_condition!(!trace.child_dropped.get());
+    check_condition!(path.exists());
     drop(owner);
     check_released(&trace, &path);
     let (mut owner, trace, path) = fixture(
@@ -159,18 +159,18 @@ fn normal_and_failed_cleanup(root: &Path) -> TestResult {
         true,
     )?;
     let receipt = owner.reap(limits(0, 1));
-    assert!(receipt.notes.failed());
-    assert!(receipt.notes.wait_error.is_some());
-    assert!(receipt.notes.kill_error.is_some());
-    assert!(receipt.notes.quarantined);
-    assert!(owner.quarantined);
-    assert_eq!(trace.kills.get(), 1);
-    assert_eq!(
+    check_condition!(receipt.notes.failed());
+    check_condition!(receipt.notes.wait_error.is_some());
+    check_condition!(receipt.notes.kill_error.is_some());
+    check_condition!(receipt.notes.quarantined);
+    check_condition!(owner.quarantined);
+    check_assert_eq!(trace.kills.get(), 1);
+    check_assert_eq!(
         *trace.events.borrow(),
         vec!["unknown", "live", "kill", "live", "live", "reaped"]
     );
-    assert!(!trace.child_dropped.get());
-    assert!(path.exists());
+    check_condition!(!trace.child_dropped.get());
+    check_condition!(path.exists());
     drop(owner);
     check_released(&trace, &path);
     Ok(())
@@ -182,11 +182,11 @@ fn exhausted_grace_is_not_release(root: &Path) -> TestResult {
         false,
     )?;
     let receipt = owner.reap(limits(0, 1));
-    assert!(receipt.notes.intervention);
-    assert!(receipt.notes.quarantined);
-    assert_eq!(trace.kills.get(), 1);
-    assert!(!trace.child_dropped.get());
-    assert!(path.exists());
+    check_condition!(receipt.notes.intervention);
+    check_condition!(receipt.notes.quarantined);
+    check_assert_eq!(trace.kills.get(), 1);
+    check_condition!(!trace.child_dropped.get());
+    check_condition!(path.exists());
     drop(owner);
     check_released(&trace, &path);
     Ok(())
@@ -194,14 +194,17 @@ fn exhausted_grace_is_not_release(root: &Path) -> TestResult {
 fn unwind_keeps_child_and_directory(root: &Path) -> TestResult {
     let (owner, trace, path) =
         fixture(root, &[Step::WaitError, Step::Live, Step::Reaped(0)], false)?;
+    assert_unwind_cleanup(owner, &trace, &path);
+    Ok(())
+}
+fn assert_unwind_cleanup(owner: ModelOwner, trace: &Trace, path: &Path) {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let owner = owner;
         assert!(owner.reaped, "intentional post-spawn ownership unwind");
     }));
     assert!(result.is_err());
     assert_eq!(trace.kills.get(), 1);
-    check_released(&trace, &path);
-    Ok(())
+    check_released(trace, path);
 }
 struct EndlessReader {
     delivered: u64,
@@ -218,13 +221,13 @@ impl Read for EndlessReader {
 fn bounded_capture(root: &Path) -> TestResult {
     let mut reader = EndlessReader { delivered: 0 };
     let log = read_capped_reader(&mut reader, LOG_BYTES)?;
-    assert_eq!(reader.delivered, LOG_BYTES);
-    assert_eq!(u64::try_from(log.len())?, LOG_BYTES);
+    check_assert_eq!(reader.delivered, LOG_BYTES);
+    check_assert_eq!(u64::try_from(log.len())?, LOG_BYTES);
     let expanded = String::from_utf8_lossy(&log);
-    assert!(
+    check_condition!(
         u64::try_from(expanded.len())? <= LOG_BYTES.checked_mul(3).ok_or("text bound overflow")?
     );
-    assert!(
+    check_condition!(
         read_capped_reader(
             std::io::empty(),
             LOG_BYTES.checked_add(1).ok_or("limit overflow")?
@@ -234,14 +237,14 @@ fn bounded_capture(root: &Path) -> TestResult {
     let name = "known";
     let maximum = marker_limit(name)?;
     let bytes = read_capped_reader(std::io::Cursor::new(b"known-extra"), maximum)?;
-    assert_ne!(bytes, name.as_bytes());
-    assert_eq!(u64::try_from(bytes.len())?, maximum);
+    check_assert_ne!(bytes, name.as_bytes());
+    check_assert_eq!(u64::try_from(bytes.len())?, maximum);
     let excessive = "x".repeat(
         MAX_MARKER_BYTES
             .checked_add(1)
             .ok_or("name size overflow")?,
     );
-    assert!(marker_limit(&excessive).is_err());
+    check_condition!(marker_limit(&excessive).is_err());
     let (mut owner, trace, path) = fixture(root, &[Step::Reaped(0)], false)?;
     std::fs::write(
         path.join("child.log"),
@@ -249,9 +252,9 @@ fn bounded_capture(root: &Path) -> TestResult {
     )?;
     let receipt = owner.reap(limits(0, 1));
     let log = read_capped(&receipt, &path.join("child.log"), LOG_BYTES)?;
-    assert_eq!(u64::try_from(log.len())?, LOG_BYTES);
-    assert!(read_capped(&receipt, &path, LOG_BYTES).is_err());
-    assert!(read_capped(&receipt, &path.join("missing"), LOG_BYTES).is_err());
+    check_assert_eq!(u64::try_from(log.len())?, LOG_BYTES);
+    check_condition!(read_capped(&receipt, &path, LOG_BYTES).is_err());
+    check_condition!(read_capped(&receipt, &path.join("missing"), LOG_BYTES).is_err());
     drop(owner);
     check_released(&trace, &path);
     Ok(())

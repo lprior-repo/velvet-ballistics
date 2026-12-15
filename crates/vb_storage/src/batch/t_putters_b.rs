@@ -2,8 +2,9 @@
 use super::*;
 
 #[test]
-fn batch_mixed_operations_across_keyspaces_commit_atomically() {
-    let (_temp, journal) = temp_journal();
+fn batch_mixed_operations_across_keyspaces_commit_atomically() -> crate::test_assertions::TestResult
+{
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(600);
     let digest = WorkflowDigest::from_bytes([0xCC; DIGEST_BYTES]);
 
@@ -32,47 +33,37 @@ fn batch_mixed_operations_across_keyspaces_commit_atomically() {
     let event = make_event(run, 0);
 
     let mut batch = JournalWriteBatch::new(&journal);
-    batch
-        .put_workflow_source(&workflow_record)
-        .expect("workflow source");
-    batch.put_compiled_ir(&ir_record).expect("compiled ir");
-    batch.put_run_header(&header).expect("run header");
-    batch.append_event(&event).expect("event");
-    batch
-        .put_status_index(IndexStatusState::Active, 100, run)
-        .expect("status index");
-    batch
-        .put_workflow_index(WorkflowId::new(42), run)
-        .expect("workflow index");
-    batch
-        .put_action_index(vb_core::ActionId::new(1), run, StepIdx::new(0))
-        .expect("action index");
+    batch.put_workflow_source(&workflow_record)?;
+    batch.put_compiled_ir(&ir_record)?;
+    batch.put_run_header(&header)?;
+    batch.append_event(&event)?;
+    batch.put_status_index(IndexStatusState::Active, 100, run)?;
+    batch.put_workflow_index(WorkflowId::new(42), run)?;
+    batch.put_action_index(vb_core::ActionId::new(1), run, StepIdx::new(0))?;
 
-    assert_eq!(batch.len(), 7, "batch should track 7 operations");
-    batch.commit().expect("mixed batch commit should succeed");
+    check_assert_eq!(batch.len(), 7, "batch should track 7 operations");
+    batch.commit()?;
 
-    assert!(
-        journal
-            .workflow_source(source_digest)
-            .expect("get ws")
-            .is_some(),
+    check_condition!(
+        journal.workflow_source(source_digest)?.is_some(),
         "workflow source should exist"
     );
-    assert!(
-        journal.compiled_ir(ir_digest).expect("get ir").is_some(),
+    check_condition!(
+        journal.compiled_ir(ir_digest)?.is_some(),
         "compiled IR should exist"
     );
-    assert!(
-        journal.run_header(run).expect("get header").is_some(),
+    check_condition!(
+        journal.run_header(run)?.is_some(),
         "run header should exist"
     );
-    let events = journal.events_for_run(run).expect("replay should succeed");
-    assert_eq!(events.len(), 1, "should have 1 event");
+    let events = journal.events_for_run(run)?;
+    check_assert_eq!(events.len(), 1, "should have 1 event");
+    Ok(())
 }
 
 #[test]
-fn batch_put_workflow_source_rejects_digest_mismatch() {
-    let (_temp, journal) = temp_journal();
+fn batch_put_workflow_source_rejects_digest_mismatch() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let source = b"real content".to_vec();
     let wrong_digest = WorkflowDigest::from_bytes([0xFF; DIGEST_BYTES]);
     let record = WorkflowSourceRecord {
@@ -82,17 +73,18 @@ fn batch_put_workflow_source_rejects_digest_mismatch() {
 
     let mut batch = JournalWriteBatch::new(&journal);
     let result = batch.put_workflow_source(&record);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::PayloadDigestMismatch)),
         "batch must reject digest mismatch, got {:?}",
         result
     );
-    assert_eq!(batch.len(), 0);
+    check_assert_eq!(batch.len(), 0);
+    Ok(())
 }
 
 #[test]
-fn batch_put_blob_rejects_digest_mismatch() {
-    let (_temp, journal) = temp_journal();
+fn batch_put_blob_rejects_digest_mismatch() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let payload = vec![1, 2, 3];
     let wrong_digest: [u8; DIGEST_BYTES] = [0xFF; DIGEST_BYTES];
     let record = BlobRecord {
@@ -102,59 +94,57 @@ fn batch_put_blob_rejects_digest_mismatch() {
 
     let mut batch = JournalWriteBatch::new(&journal);
     let result = batch.put_blob(&record);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::PayloadDigestMismatch)),
         "batch must reject blob digest mismatch, got {:?}",
         result
     );
-    assert_eq!(batch.len(), 0);
+    check_assert_eq!(batch.len(), 0);
+    Ok(())
 }
 
 #[test]
-fn batch_index_operations_increment_len_without_payloads() {
-    let (_temp, journal) = temp_journal();
+fn batch_index_operations_increment_len_without_payloads() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(700);
     let wf = WorkflowId::new(10);
     let action = vb_core::ActionId::new(20);
     let step = StepIdx::new(1);
 
     let mut batch = JournalWriteBatch::new(&journal);
-    batch
-        .put_status_index(IndexStatusState::Completed, 5000, run)
-        .expect("status idx");
-    batch.put_workflow_index(wf, run).expect("workflow idx");
-    batch
-        .put_action_index(action, run, step)
-        .expect("action idx");
-    assert_eq!(batch.len(), 3, "three index operations should yield len 3");
-    assert!(!batch.is_empty());
-    batch.commit().expect("index batch commit should succeed");
+    batch.put_status_index(IndexStatusState::Completed, 5000, run)?;
+    batch.put_workflow_index(wf, run)?;
+    batch.put_action_index(action, run, step)?;
+    check_assert_eq!(batch.len(), 3, "three index operations should yield len 3");
+    check_condition!(!batch.is_empty());
+    batch.commit()?;
 
     let mut status_count = 0usize;
     for item in journal.index_status.iter() {
-        let _ = item.key();
+        check_condition!(!item.key()?.is_empty());
         status_count = status_count.saturating_add(1);
     }
-    assert_eq!(status_count, 1, "should have 1 status index marker");
+    check_assert_eq!(status_count, 1, "should have 1 status index marker");
 
     let mut wf_count = 0usize;
     for item in journal.index_workflow.iter() {
-        let _ = item.key();
+        check_condition!(!item.key()?.is_empty());
         wf_count = wf_count.saturating_add(1);
     }
-    assert_eq!(wf_count, 1, "should have 1 workflow index marker");
+    check_assert_eq!(wf_count, 1, "should have 1 workflow index marker");
 
     let mut action_count = 0usize;
     for item in journal.index_action.iter() {
-        let _ = item.key();
+        check_condition!(!item.key()?.is_empty());
         action_count = action_count.saturating_add(1);
     }
-    assert_eq!(action_count, 1, "should have 1 action index marker");
+    check_assert_eq!(action_count, 1, "should have 1 action index marker");
+    Ok(())
 }
 
 #[test]
-fn batch_put_compiled_ir_commits_and_is_readable() {
-    let (_temp, journal) = temp_journal();
+fn batch_put_compiled_ir_commits_and_is_readable() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let ir = b"compiled-artifact-bytes".to_vec();
     let digest = WorkflowDigest::from_bytes(blake3::hash(&ir).into());
     let record = CompiledIrRecord {
@@ -163,42 +153,44 @@ fn batch_put_compiled_ir_commits_and_is_readable() {
     };
 
     let mut batch = JournalWriteBatch::new(&journal);
-    batch.put_compiled_ir(&record).expect("batch compiled ir");
-    batch.commit().expect("commit should succeed");
+    batch.put_compiled_ir(&record)?;
+    batch.commit()?;
 
-    let loaded = journal.compiled_ir(digest).expect("get should succeed");
+    let loaded = journal.compiled_ir(digest)?;
     let Some(found) = loaded else {
-        panic!("compiled IR should be found after batch commit");
+        return Err("compiled IR should be found after batch commit".into());
     };
-    assert_eq!(found.ir, ir);
+    check_assert_eq!(found.ir, ir);
+    Ok(())
 }
 
 #[test]
-fn batch_index_key_error_aborts_commit() {
-    let (_temp, journal) = temp_journal();
+fn batch_index_key_error_aborts_commit() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(7777);
 
     let mut batch = JournalWriteBatch::new(&journal);
     let result = batch.put_status_index(IndexStatusState::Other(0), 1_000, run);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::IndexStatusStateCollision { .. })),
         "IndexStatusState::Other(0) must produce IndexStatusStateCollision, got {result:?}"
     );
-    assert!(
+    check_condition!(
         batch.is_aborted(),
         "key construction failure must set batch.aborted = true so commit() short-circuits"
     );
 
     let commit_result = batch.commit();
-    assert!(
+    check_condition!(
         matches!(commit_result, Err(JournalError::BatchAborted)),
         "aborted batch commit must return Err(JournalError::BatchAborted), got {commit_result:?}"
     );
 
-    let events = journal.events_for_run(run).expect("replay should succeed");
-    assert!(
+    let events = journal.events_for_run(run)?;
+    check_condition!(
         events.is_empty(),
         "aborted batch must persist nothing; got {} events",
         events.len()
     );
+    Ok(())
 }

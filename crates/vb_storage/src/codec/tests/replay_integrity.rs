@@ -1,11 +1,3 @@
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::unwrap_used
-)]
-
 use super::*;
 use crate::{
     JournalEvent, constants::MAGIC_JOURNAL_EVENT, error::JournalError, records::RecordKind,
@@ -132,27 +124,30 @@ fn next_seq_max_returns_overflow() {
 }
 
 #[test]
-fn next_seq_zero_returns_one() {
+fn next_seq_zero_returns_one() -> crate::test_assertions::TestResult {
     let seq = EventSeq::new(0);
     let result = next_seq(seq);
-    assert!(result.is_ok(), "next_seq(0) must succeed");
-    assert_eq!(result.unwrap(), EventSeq::new(1));
+    check_condition!(result.is_ok(), "next_seq(0) must succeed");
+    check_assert_eq!(result?, EventSeq::new(1));
+    Ok(())
 }
 
 #[test]
-fn next_seq_normal_increments() {
+fn next_seq_normal_increments() -> crate::test_assertions::TestResult {
     let seq = EventSeq::new(42);
     let result = next_seq(seq);
-    assert!(result.is_ok(), "next_seq(42) must succeed");
-    assert_eq!(result.unwrap(), EventSeq::new(43));
+    check_condition!(result.is_ok(), "next_seq(42) must succeed");
+    check_assert_eq!(result?, EventSeq::new(43));
+    Ok(())
 }
 
 #[test]
-fn next_seq_max_minus_one_returns_max() {
+fn next_seq_max_minus_one_returns_max() -> crate::test_assertions::TestResult {
     let seq = EventSeq::new(u64::MAX - 1);
     let result = next_seq(seq);
-    assert!(result.is_ok(), "next_seq(u64::MAX-1) must succeed");
-    assert_eq!(result.unwrap(), EventSeq::new(u64::MAX));
+    check_condition!(result.is_ok(), "next_seq(u64::MAX-1) must succeed");
+    check_assert_eq!(result?, EventSeq::new(u64::MAX));
+    Ok(())
 }
 
 #[test]

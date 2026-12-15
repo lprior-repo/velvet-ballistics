@@ -49,7 +49,7 @@ fn store_malformed_event(
 
 #[test]
 fn retention_rejects_terminal_event_under_mismatched_key_sequence() -> Result<(), Box<dyn Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(5001);
     let payload_seq = EventSeq::new(3);
     let key_seq = EventSeq::new(4);
@@ -64,7 +64,7 @@ fn retention_rejects_terminal_event_under_mismatched_key_sequence() -> Result<()
         Ok(result) => return Err(format!("expected corrupt event error, got {result:?}").into()),
     };
 
-    assert!(matches!(
+    check_condition!(matches!(
         error,
         TrimError::Journal(JournalError::ReplayKeyMismatch {
             run: actual_run,
@@ -73,8 +73,8 @@ fn retention_rejects_terminal_event_under_mismatched_key_sequence() -> Result<()
         }) if actual_run == run
     ));
     let after = journal.events.get(key.as_slice())?.ok_or("event removed")?;
-    assert_eq!(after.as_ref(), before.as_ref());
-    assert_eq!(
+    check_assert_eq!(after.as_ref(), before.as_ref());
+    check_assert_eq!(
         journal
             .snapshot(run, EventSeq::new(2))?
             .map(|value| value.seq),
@@ -85,7 +85,7 @@ fn retention_rejects_terminal_event_under_mismatched_key_sequence() -> Result<()
 
 #[test]
 fn retention_rejects_payload_from_another_run() -> Result<(), Box<dyn Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(5002);
     let other_run = RunId::new(5003);
     let event = make_run_finished(other_run, 1);
@@ -106,20 +106,20 @@ fn retention_rejects_payload_from_another_run() -> Result<(), Box<dyn Error>> {
         Ok(result) => return Err(format!("expected run mismatch error, got {result:?}").into()),
     };
 
-    assert!(matches!(
+    check_condition!(matches!(
         error,
         TrimError::Journal(JournalError::WrongRun { expected, actual })
             if expected == run && actual == other_run
     ));
     let after = journal.events.get(key.as_slice())?.ok_or("event removed")?;
-    assert_eq!(after.as_ref(), before.as_ref());
-    assert_eq!(journal.snapshot(run, EventSeq::new(1))?, Some(snapshot));
+    check_assert_eq!(after.as_ref(), before.as_ref());
+    check_assert_eq!(journal.snapshot(run, EventSeq::new(1))?, Some(snapshot));
     Ok(())
 }
 
 #[test]
 fn retention_rejects_corrupt_nonterminal_before_terminal_event() -> Result<(), Box<dyn Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(5004);
     let corrupt = make_step_started(run, 1, 0);
     store_encoded_event(&journal, run, EventSeq::new(0), 1, &corrupt)?;
@@ -131,7 +131,7 @@ fn retention_rejects_corrupt_nonterminal_before_terminal_event() -> Result<(), B
         Ok(found) => return Err(format!("expected corrupt event error, got {found:?}").into()),
     };
 
-    assert!(matches!(
+    check_condition!(matches!(
         error,
         TrimError::Journal(JournalError::ReplayKeyMismatch {
             run: actual_run,
@@ -144,7 +144,7 @@ fn retention_rejects_corrupt_nonterminal_before_terminal_event() -> Result<(), B
 
 #[test]
 fn retention_preserves_envelope_payload_sequence_error() -> Result<(), Box<dyn Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(5005);
     let event = make_step_started(run, 1, 0);
     store_encoded_event(&journal, run, EventSeq::new(1), 9, &event)?;
@@ -154,7 +154,7 @@ fn retention_preserves_envelope_payload_sequence_error() -> Result<(), Box<dyn E
         Ok(found) => return Err(format!("expected envelope mismatch error, got {found:?}").into()),
     };
 
-    assert!(matches!(
+    check_condition!(matches!(
         error,
         TrimError::Journal(JournalError::ReplayEnvelopeSequenceMismatch {
             run: actual_run,
@@ -167,7 +167,7 @@ fn retention_preserves_envelope_payload_sequence_error() -> Result<(), Box<dyn E
 
 #[test]
 fn retention_rejects_malformed_payload_before_terminal_event() -> Result<(), Box<dyn Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(5006);
     store_malformed_event(&journal, run, EventSeq::new(0))?;
     let terminal = make_run_finished(run, 1);
@@ -178,7 +178,7 @@ fn retention_rejects_malformed_payload_before_terminal_event() -> Result<(), Box
         Ok(found) => return Err(format!("expected malformed payload error, got {found:?}").into()),
     };
 
-    assert!(matches!(
+    check_condition!(matches!(
         error,
         TrimError::Journal(JournalError::PostcardDecodeFailed(
             postcard::Error::DeserializeUnexpectedEnd
@@ -189,20 +189,20 @@ fn retention_rejects_malformed_payload_before_terminal_event() -> Result<(), Box
 
 #[test]
 fn zero_retention_short_circuits_populated_corrupt_journal() -> Result<(), Box<dyn Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(5007);
     write_header(
         &journal,
         run,
         WorkflowDigest::from_bytes([0x57; DIGEST_BYTES]),
-    );
+    )?;
     store_malformed_event(&journal, run, EventSeq::new(0))?;
     let zero_policy = TrimPolicy {
         retain_last_n_terminal: 0,
         ..TrimPolicy::default()
     };
     journal.check_retention_policy(run, &zero_policy)?;
-    assert_eq!(
+    check_assert_eq!(
         journal.compute_retained_terminal_runs(&zero_policy)?,
         std::collections::HashSet::new()
     );
@@ -211,7 +211,7 @@ fn zero_retention_short_circuits_populated_corrupt_journal() -> Result<(), Box<d
         retain_last_n_terminal: 1,
         ..TrimPolicy::default()
     };
-    assert!(matches!(
+    check_condition!(matches!(
         journal.compute_retained_terminal_runs(&scan_policy),
         Err(JournalError::PostcardDecodeFailed(
             postcard::Error::DeserializeUnexpectedEnd

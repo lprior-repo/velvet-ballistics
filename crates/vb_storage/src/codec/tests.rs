@@ -1,10 +1,3 @@
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::unwrap_used
-)]
 use super::*;
 use crate::{
     BlobRecord, CompiledIrRecord, DurableActionOutcome, JournalEvent, RecordKind,
@@ -1107,7 +1100,7 @@ fn assert_stable_payload_kind_mismatch(
     event: &JournalEvent,
     envelope_kind: RecordKind,
     payload_kind: RecordKind,
-) -> Result<(), JournalError> {
+) -> crate::test_assertions::TestResult {
     let mut bytes = encode_record(
         MAGIC_JOURNAL_EVENT,
         envelope_kind,
@@ -1127,11 +1120,12 @@ fn assert_stable_payload_kind_mismatch(
         }) if observed_envelope == envelope_kind.id() && observed_payload == payload_kind.id() => {
             Ok(())
         }
-        other => panic!(
+        other => Err(format!(
             "expected stable schema-1 envelope kind {} payload kind {} mismatch, got {other:?}",
             envelope_kind.id(),
             payload_kind.id()
-        ),
+        )
+        .into()),
     }
 }
 

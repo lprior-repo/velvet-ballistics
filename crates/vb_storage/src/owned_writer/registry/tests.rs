@@ -26,10 +26,10 @@ fn actual_public_acquisition_is_nonblocking_under_real_gate_contention() -> Test
         .gate
         .try_lock()
         .map_err(|_| "initial gate unavailable")?;
-    assert_eq!(refused(&journal, 1, 1)?, Error::Contended);
+    check_assert_eq!(refused(&journal, 1, 1)?, Error::Contended);
     drop(held);
     let owner = journal.try_acquire_owned_writer(RunId::new(1), 1)?;
-    assert_eq!(owner.generation(), 1);
+    check_assert_eq!(owner.generation(), 1);
     Ok(())
 }
 
@@ -42,20 +42,20 @@ fn uncertainty_publishes_in_store_even_while_drop_cannot_take_gate() -> TestResu
         .gate
         .try_lock()
         .map_err(|_| "gate unavailable")?;
-    assert_eq!(
+    check_assert_eq!(
         owner.quarantine(Reason::IndeterminateCommit)?,
         Reason::IndeterminateCommit
     );
     drop(owner);
     drop(held);
-    assert_eq!(
+    check_assert_eq!(
         refused(&journal, 1, 1)?,
         Error::Quarantined {
             run: RunId::new(1),
             reason: Reason::IndeterminateCommit,
         }
     );
-    assert_eq!(refused(&journal, 2, 1)?, Error::Full { capacity: 1 });
+    check_assert_eq!(refused(&journal, 2, 1)?, Error::Full { capacity: 1 });
     Ok(())
 }
 
@@ -70,13 +70,13 @@ fn healthy_drop_and_release_refusals_retain_the_existing_entry() -> TestResult {
             .try_lock()
             .map_err(|_| "gate unavailable")?;
         if explicit {
-            assert_eq!(owner.try_release(), Err(Error::Contended));
+            check_assert_eq!(owner.try_release(), Err(Error::Contended));
         } else {
             drop(owner);
         }
         drop(held);
-        assert_eq!(refused(&journal, 1, 1)?, Error::Busy { run: RunId::new(1) });
-        assert_eq!(refused(&journal, 2, 1)?, Error::Full { capacity: 1 });
+        check_assert_eq!(refused(&journal, 1, 1)?, Error::Busy { run: RunId::new(1) });
+        check_assert_eq!(refused(&journal, 2, 1)?, Error::Full { capacity: 1 });
     }
     Ok(())
 }
@@ -88,13 +88,13 @@ fn stale_and_double_release_cannot_free_the_replacement_owner() -> TestResult {
     let original_key = first.key;
     first.try_release()?;
     let expected = Error::StaleOwnership { run: RunId::new(3) };
-    assert_eq!(journal.owned_writers.release(original_key), Err(expected));
+    check_assert_eq!(journal.owned_writers.release(original_key), Err(expected));
     let replacement = journal.try_acquire_owned_writer(RunId::new(3), 1)?;
-    assert_eq!(replacement.generation(), 2);
-    assert_eq!(journal.owned_writers.validate(original_key), Err(expected));
-    assert_eq!(journal.owned_writers.release(original_key), Err(expected));
+    check_assert_eq!(replacement.generation(), 2);
+    check_assert_eq!(journal.owned_writers.validate(original_key), Err(expected));
+    check_assert_eq!(journal.owned_writers.release(original_key), Err(expected));
     journal.validate_owned_writer(&replacement)?;
-    assert_eq!(refused(&journal, 3, 1)?, Error::Busy { run: RunId::new(3) });
+    check_assert_eq!(refused(&journal, 3, 1)?, Error::Busy { run: RunId::new(3) });
     Ok(())
 }
 
@@ -115,10 +115,10 @@ fn actual_generation_boundary_exhaustion_remains_permanently_closed() -> TestRes
         );
     }
     let last = journal.try_acquire_owned_writer(RunId::new(1), 1)?;
-    assert_eq!(last.generation(), u64::MAX);
+    check_assert_eq!(last.generation(), u64::MAX);
     last.try_release()?;
-    assert_eq!(refused(&journal, 2, 1)?, Error::GenerationExhausted);
-    assert_eq!(refused(&journal, 3, 1)?, Error::GenerationExhausted);
+    check_assert_eq!(refused(&journal, 2, 1)?, Error::GenerationExhausted);
+    check_assert_eq!(refused(&journal, 3, 1)?, Error::GenerationExhausted);
     Ok(())
 }
 
@@ -137,7 +137,7 @@ fn actual_guard_poison_result_uses_the_real_public_api_classifier_without_unwind
         .try_lock()
         .map_err(|_| "gate unavailable")?;
     let input = Err(TryLockError::Poisoned(PoisonError::new(held)));
-    assert_eq!(super::classify_lock(input).err(), Some(Error::Poisoned));
+    check_assert_eq!(super::classify_lock(input).err(), Some(Error::Poisoned));
     let owner = journal.try_acquire_owned_writer(RunId::new(1), 1)?;
     journal.validate_owned_writer(&owner)?;
     Ok(())

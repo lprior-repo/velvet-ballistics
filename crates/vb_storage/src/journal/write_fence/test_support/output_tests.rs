@@ -21,14 +21,14 @@ fn exact_limits(_root: &Path) -> TestResult {
     let signals = CaptureSignals::default();
     let stdout = capture(Cursor::new(vec![b'o'; CONTRACT_RETAINED_BYTES]), &signals);
     let stderr = capture(Cursor::new(vec![b'e'; CONTRACT_RETAINED_BYTES]), &signals);
-    assert_eq!(stdout.bytes().len(), CONTRACT_RETAINED_BYTES);
-    assert_eq!(stderr.bytes().len(), CONTRACT_RETAINED_BYTES);
-    assert!(!signals.failed());
+    check_assert_eq!(stdout.bytes()?.len(), CONTRACT_RETAINED_BYTES);
+    check_assert_eq!(stderr.bytes()?.len(), CONTRACT_RETAINED_BYTES);
+    check_condition!(!signals.failed());
     let log = finish(Ok(stdout), Ok(stderr))?;
-    assert!(log.contains(&"o".repeat(CONTRACT_RETAINED_BYTES)));
-    assert!(log.contains(&"e".repeat(CONTRACT_RETAINED_BYTES)));
+    check_condition!(log.contains(&"o".repeat(CONTRACT_RETAINED_BYTES)));
+    check_condition!(log.contains(&"e".repeat(CONTRACT_RETAINED_BYTES)));
     let signals = CaptureSignals::default();
-    assert!(
+    check_condition!(
         finish(
             Ok(capture(std::io::empty(), &signals)),
             Ok(capture(std::io::empty(), &signals))
@@ -38,18 +38,19 @@ fn exact_limits(_root: &Path) -> TestResult {
     Ok(())
 }
 fn fixed_numeric_budget(_root: &Path) -> TestResult {
-    assert_eq!(
-        STREAM_BYTES, 4_096,
+    check_assert_eq!(
+        STREAM_BYTES,
+        4_096,
         "shared watchdog retained-byte contract changed"
     );
     let signals = CaptureSignals::default();
     let mut source = Cursor::new(vec![b'x'; CONTRACT_PROBE_BYTES]);
     let overflow = capture(&mut source, &signals);
-    assert_eq!(source.position(), 4_097);
-    assert_eq!(overflow.bytes().len(), 4_096);
-    assert!(signals.failed());
+    check_assert_eq!(source.position(), 4_097);
+    check_assert_eq!(overflow.bytes()?.len(), 4_096);
+    check_condition!(signals.failed());
     let empty = capture(std::io::empty(), &signals);
-    assert!(finish(Ok(overflow), Ok(empty)).is_err());
+    check_condition!(finish(Ok(overflow), Ok(empty)).is_err());
     Ok(())
 }
 struct CountedReader {
@@ -70,16 +71,16 @@ fn overflow_is_failure(_root: &Path) -> TestResult {
         let signals = CaptureSignals::default();
         let mut source = CountedReader { delivered: 0 };
         let overflow = capture(&mut source, &signals);
-        assert_eq!(source.delivered, CONTRACT_PROBE_BYTES);
-        assert_eq!(overflow.bytes().len(), CONTRACT_RETAINED_BYTES);
-        assert!(signals.failed());
+        check_assert_eq!(source.delivered, CONTRACT_PROBE_BYTES);
+        check_assert_eq!(overflow.bytes()?.len(), CONTRACT_RETAINED_BYTES);
+        check_condition!(signals.failed());
         let empty = capture(std::io::empty(), &signals);
         let result = if stderr_overflow {
             finish(Ok(empty), Ok(overflow))
         } else {
             finish(Ok(overflow), Ok(empty))
         };
-        assert!(
+        check_condition!(
             result.is_err(),
             "overflow must fail independently of child exit or marker success"
         );
@@ -98,12 +99,12 @@ impl Read for BrokenReader {
 fn read_and_worker_failure(_root: &Path) -> TestResult {
     let signals = CaptureSignals::default();
     let failed = capture(BrokenReader, &signals);
-    assert!(signals.failed());
-    assert!(finish(Ok(failed), Ok(capture(std::io::empty(), &signals))).is_err());
+    check_condition!(signals.failed());
+    check_condition!(finish(Ok(failed), Ok(capture(std::io::empty(), &signals))).is_err());
     let failed: std::thread::Result<_> = Err(Box::new("staged stdout worker panic"));
-    assert!(finish(failed, Ok(capture(std::io::empty(), &signals))).is_err());
+    check_condition!(finish(failed, Ok(capture(std::io::empty(), &signals))).is_err());
     let failed: std::thread::Result<_> = Err(Box::new("staged stderr worker panic"));
-    assert!(finish(Ok(capture(std::io::empty(), &signals)), failed).is_err());
+    check_condition!(finish(Ok(capture(std::io::empty(), &signals)), failed).is_err());
     Ok(())
 }
 struct StopChild {
@@ -152,14 +153,14 @@ fn overflow_requests_owned_cleanup(root: &Path) -> TestResult {
         },
         || signals.failed(),
     );
-    assert_eq!(confirmed.status, 0);
-    assert!(confirmed.notes.intervention);
-    assert!(confirmed.notes.failed());
-    assert_eq!(kills.get(), 1);
-    assert!(owned.reaped);
-    assert!(path.exists());
+    check_assert_eq!(confirmed.status, 0);
+    check_condition!(confirmed.notes.intervention);
+    check_condition!(confirmed.notes.failed());
+    check_assert_eq!(kills.get(), 1);
+    check_condition!(owned.reaped);
+    check_condition!(path.exists());
     drop(owned);
-    assert!(!path.exists());
+    check_condition!(!path.exists());
     Ok(())
 }
 fn scoped_readers_report_both(_root: &Path) -> TestResult {
@@ -176,8 +177,8 @@ fn scoped_readers_report_both(_root: &Path) -> TestResult {
         let stderr = stderr.join();
         finish(stdout, stderr)
     })?;
-    assert_eq!(result, "stdout:\nstdout\nstderr:\nstderr");
-    assert!(!signals.failed());
+    check_assert_eq!(result, "stdout:\nstdout\nstderr:\nstderr");
+    check_condition!(!signals.failed());
     Ok(())
 }
 

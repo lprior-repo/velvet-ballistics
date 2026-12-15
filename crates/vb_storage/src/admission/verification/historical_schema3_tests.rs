@@ -47,8 +47,8 @@ fn stamp_provenance(
 
 fn assert_malformed_after_rehash(artifact: &mut AcceptedArtifact) -> TestResult {
     bind_artifact_digest(artifact)?;
-    assert_eq!(accepted_artifact_digest(artifact)?, artifact.digest);
-    assert!(matches!(
+    check_assert_eq!(accepted_artifact_digest(artifact)?, artifact.digest);
+    check_condition!(matches!(
         verify_accepted_artifact(artifact),
         Err(JournalError::ArtifactMalformed)
     ));
@@ -62,11 +62,11 @@ fn newly_prepared_artifacts_keep_current_provenance() -> TestResult {
     let ArtifactEvidence::Verified(evidence) = &artifact.verification.evidence else {
         return Err("missing current evidence".into());
     };
-    assert_eq!(evidence.verifier_digest, verifier_digest());
+    check_assert_eq!(evidence.verifier_digest, verifier_digest());
     for historical in historical_fingerprints()? {
-        assert_ne!(evidence.verifier_digest, historical);
+        check_assert_ne!(evidence.verifier_digest, historical);
     }
-    assert_eq!(
+    check_assert_eq!(
         verify_accepted_artifact_for_policy(&artifact, RuntimePolicy::Strict)?,
         workflow
     );
@@ -88,14 +88,14 @@ fn both_historical_provenances_preserve_the_complete_retained_envelope() -> Test
             let before = artifact.clone();
             let bytes = postcard::to_allocvec(&artifact)?;
             let proof_bytes = postcard::to_allocvec(&artifact.verification)?;
-            assert_eq!(
+            check_assert_eq!(
                 verify_accepted_artifact_for_policy(&artifact, policy)?,
                 workflow
             );
-            assert_eq!(artifact, before);
-            assert_eq!(postcard::to_allocvec(&artifact)?, bytes);
-            assert_eq!(postcard::to_allocvec(&artifact.verification)?, proof_bytes);
-            assert_eq!(artifact.accepted_at_seq, EventSeq::new(37));
+            check_assert_eq!(artifact, before);
+            check_assert_eq!(postcard::to_allocvec(&artifact)?, bytes);
+            check_assert_eq!(postcard::to_allocvec(&artifact.verification)?, proof_bytes);
+            check_assert_eq!(artifact.accepted_at_seq, EventSeq::new(37));
         }
     }
     Ok(())
@@ -190,18 +190,18 @@ fn historical_action_evidence_preserves_its_external_assumption() -> TestResult 
         )?;
         stamp_provenance(&mut artifact, historical, historical)?;
         let before = artifact.clone();
-        assert_eq!(
+        check_assert_eq!(
             verify_accepted_artifact_for_policy(&artifact, RuntimePolicy::Journaled)?,
             workflow
         );
-        assert_eq!(artifact, before);
+        check_assert_eq!(artifact, before);
         let evidence = evidence_mut(&mut artifact)?;
         let effect = evidence
             .ledger
             .iter()
             .find(|entry| entry.obligation == ObligationKind::EffectSafety)
             .ok_or("missing effect safety")?;
-        assert!(matches!(
+        check_condition!(matches!(
             effect.closure,
             ObligationClosure::ExternalAssumption {
                 assumption_id: AssumptionId::ExecutorHonorsActionContracts,
@@ -210,7 +210,7 @@ fn historical_action_evidence_preserves_its_external_assumption() -> TestResult 
         ));
         evidence.admission_policy = RuntimePolicy::Strict;
         bind_artifact_digest(&mut artifact)?;
-        assert!(matches!(
+        check_condition!(matches!(
             verify_accepted_artifact(&artifact),
             Err(JournalError::MissingRequiredProofFlag {
                 flag: "executor_conformance"
@@ -228,14 +228,14 @@ fn historical_packed_artifacts_still_require_the_actual_catalog_and_packs() -> T
         artifact.accepted_at_seq = EventSeq::new(73);
         stamp_provenance(&mut artifact, historical, historical)?;
         let before = postcard::to_allocvec(&artifact)?;
-        assert_eq!(
+        check_assert_eq!(
             fixture
                 .catalog
                 .verify_artifact(&artifact, RuntimePolicy::Strict)?,
             fixture.workflow
         );
-        assert_eq!(postcard::to_allocvec(&artifact)?, before);
-        assert!(matches!(
+        check_assert_eq!(postcard::to_allocvec(&artifact)?, before);
+        check_condition!(matches!(
             verify_accepted_artifact(&artifact),
             Err(JournalError::ArtifactMalformed)
         ));
@@ -255,8 +255,8 @@ fn historical_packed_artifacts_still_require_the_actual_catalog_and_packs() -> T
                     .timeout_ms = 1;
             }
             bind_artifact_digest(&mut forged)?;
-            assert_eq!(accepted_artifact_digest(&forged)?, forged.digest);
-            assert!(matches!(
+            check_assert_eq!(accepted_artifact_digest(&forged)?, forged.digest);
+            check_condition!(matches!(
                 fixture
                     .catalog
                     .verify_artifact(&forged, RuntimePolicy::Strict),
@@ -271,7 +271,7 @@ fn historical_packed_artifacts_still_require_the_actual_catalog_and_packs() -> T
 fn historical_provenance_still_runs_current_action_contract_validation() -> TestResult {
     let workflow = fixture::action_workflow()?;
     let contract = fixture::action_contract()?;
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(workflow.to_parts())?,
         workflow
     );
@@ -282,14 +282,14 @@ fn historical_provenance_still_runs_current_action_contract_validation() -> Test
             std::slice::from_ref(&contract),
         )?;
         stamp_provenance(&mut artifact, historical, historical)?;
-        assert_eq!(
+        check_assert_eq!(
             verify_accepted_artifact_for_policy(&artifact, RuntimePolicy::Journaled)?,
             workflow
         );
         artifact.action_contracts = Box::new([]);
         bind_artifact_digest(&mut artifact)?;
-        assert_eq!(accepted_artifact_digest(&artifact)?, artifact.digest);
-        assert!(matches!(
+        check_assert_eq!(accepted_artifact_digest(&artifact)?, artifact.digest);
+        check_condition!(matches!(
             verify_accepted_artifact(&artifact),
             Err(JournalError::ArtifactValidation(
                 vb_validate::ValidationError::ActionContractMissing {

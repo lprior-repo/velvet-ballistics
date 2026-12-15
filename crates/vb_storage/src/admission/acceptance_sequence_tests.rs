@@ -12,30 +12,32 @@ fn assert_readback_verified(
     let record = journal
         .compiled_ir(artifact.digest)
         .map_err(|e| format!("compiled_ir read: {e}"))?
-        .ok_or_else(|| "compiled_ir read returned None")?;
+        .ok_or("compiled_ir read returned None")?;
 
     let computed =
         accepted_artifact_digest(artifact).map_err(|e| format!("accepted_artifact_digest: {e}"))?;
-    assert_eq!(
-        computed, artifact.digest,
+    check_assert_eq!(
+        computed,
+        artifact.digest,
         "readback digest must match artifact digest"
     );
 
-    assert_eq!(
-        artifact.verification.digest, artifact.digest,
+    check_assert_eq!(
+        artifact.verification.digest,
+        artifact.digest,
         "verification proof digest must match artifact digest"
     );
 
     let compiled = verify_accepted_artifact_for_policy(artifact, policy)
         .map_err(|e| format!("verify_accepted_artifact_for_policy: {e}"))?;
-    assert!(
+    check_condition!(
         compiled.node_count() > 0,
         "compiled workflow must have nodes"
     );
 
     let stamped: AcceptedArtifact =
         postcard::from_bytes(&record.ir).map_err(|e| format!("postcard decode: {e}"))?;
-    assert_eq!(stamped, *artifact, "stamped artifact should roundtrip");
+    check_assert_eq!(stamped, *artifact, "stamped artifact should roundtrip");
 
     Ok(())
 }
@@ -105,8 +107,9 @@ fn repeated_submissions_get_distinct_digests_and_both_readback() -> Result<(), S
         .map_err(|e| format!("second submit: {e}"))?;
     assert_second_seq(&second);
 
-    assert_ne!(
-        first.digest, second.digest,
+    check_assert_ne!(
+        first.digest,
+        second.digest,
         "repeated submissions must have distinct artifact digests"
     );
 
@@ -124,7 +127,7 @@ fn pure_prepare_stays_seq_0_submit_after_gets_seq_1() -> Result<(), String> {
 
     let prepared = prepare_compiled_artifact(&workflow, RuntimePolicy::Relaxed, &[])
         .map_err(|e| format!("prepare_compiled_artifact: {e}"))?;
-    assert_eq!(
+    check_assert_eq!(
         prepared.accepted_at_seq.get(),
         0,
         "pure prepare should be seq 0"
@@ -134,7 +137,7 @@ fn pure_prepare_stays_seq_0_submit_after_gets_seq_1() -> Result<(), String> {
         .artifact_acceptance
         .get(b"last_issued")
         .map_err(|e| format!("counter read: {e}"))?;
-    assert!(
+    check_condition!(
         counter_bytes.is_none(),
         "counter should be absent after pure prepare"
     );
@@ -169,8 +172,8 @@ fn counter_persists_across_reopen() -> Result<(), String> {
             .artifact_acceptance
             .get(b"last_issued")
             .map_err(|e| format!("counter read: {e}"))?
-            .ok_or_else(|| "counter should be present after first submit")?;
-        assert_eq!(
+            .ok_or("counter should be present after first submit")?;
+        check_assert_eq!(
             counter_bytes,
             [0, 0, 0, 0, 0, 0, 0, 1],
             "counter should be exactly 1 (u64 BE)"

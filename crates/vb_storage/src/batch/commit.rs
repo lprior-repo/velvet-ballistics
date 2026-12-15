@@ -15,10 +15,9 @@ impl<'j> JournalWriteBatch<'j> {
         }
         #[cfg(test)]
         if self.journal.consume_batch_commit_failure_for_test() {
-            return Err(JournalError::Fjall(fjall::Error::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "injected batch commit failure (test hook)",
-            ))));
+            return Err(JournalError::Fjall(fjall::Error::Io(
+                std::io::Error::other("injected batch commit failure (test hook)"),
+            )));
         }
         if self.strict && self.inner.is_empty() {
             self.journal.persist_strict()?;

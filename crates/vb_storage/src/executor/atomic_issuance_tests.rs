@@ -26,7 +26,7 @@ fn scalar_submission(
 ) -> Result<RunSubmission, Box<dyn std::error::Error>> {
     let workflow = minimal_workflow()?;
     let artifact = crate::admission::prepare_compiled_artifact(&workflow, policy, &[])?;
-    assert_eq!(artifact.accepted_at_seq.get(), 0);
+    check_assert_eq!(artifact.accepted_at_seq.get(), 0);
     let source = source();
     let inputs = RunInputsRecord::new(
         run,
@@ -54,25 +54,25 @@ fn atomic_submission_mixed_default_catalog_cli_order_survives_reopen() -> TestRe
         let directory = tempfile::tempdir()?;
         let workflow = minimal_workflow()?;
         let journal = FjallJournal::open(directory.path(), None)?;
-        assert_eq!(
+        check_assert_eq!(
             crate::admission::submit_artifact(&journal, &workflow, policy)?
                 .accepted_at_seq
                 .get(),
             1
         );
-        assert_eq!(fixture.submit(&journal, policy)?.accepted_at_seq.get(), 2);
+        check_assert_eq!(fixture.submit(&journal, policy)?.accepted_at_seq.get(), 2);
         journal.commit_run_submission(&scalar_submission(policy, RunId::new(201))?, policy)?;
         let retained = journal.run_inputs(RunId::new(201))?.ok_or("inputs")?;
         let ir = journal
             .compiled_ir(retained.artifact_digest())?
             .ok_or("artifact")?;
         let artifact: crate::AcceptedArtifact = postcard::from_bytes(&ir.ir)?;
-        assert_eq!(artifact.accepted_at_seq.get(), 3);
-        assert_eq!(read_counter(&journal)?, Some(3));
+        check_assert_eq!(artifact.accepted_at_seq.get(), 3);
+        check_assert_eq!(read_counter(&journal)?, Some(3));
         drop(journal);
         let journal = FjallJournal::open(directory.path(), None)?;
-        assert_eq!(read_counter(&journal)?, Some(3));
-        assert_eq!(fixture.submit(&journal, policy)?.accepted_at_seq.get(), 4);
+        check_assert_eq!(read_counter(&journal)?, Some(3));
+        check_assert_eq!(fixture.submit(&journal, policy)?.accepted_at_seq.get(), 4);
         journal.commit_run_submission(&scalar_submission(policy, RunId::new(202))?, policy)?;
         let retained = journal
             .run_inputs(RunId::new(202))?
@@ -81,8 +81,8 @@ fn atomic_submission_mixed_default_catalog_cli_order_survives_reopen() -> TestRe
             .compiled_ir(retained.artifact_digest())?
             .ok_or("reopened artifact")?;
         let artifact: crate::AcceptedArtifact = postcard::from_bytes(&ir.ir)?;
-        assert_eq!(artifact.accepted_at_seq.get(), 5);
-        assert_eq!(read_counter(&journal)?, Some(5));
+        check_assert_eq!(artifact.accepted_at_seq.get(), 5);
+        check_assert_eq!(read_counter(&journal)?, Some(5));
     }
     Ok(())
 }
@@ -98,7 +98,7 @@ fn atomic_submission_owned_catalog_rebinds_complete_input_digest() -> TestResult
         let directory = tempfile::tempdir()?;
         let journal = FjallJournal::open(directory.path(), None)?;
         let artifact = fixture.prepare(policy)?;
-        assert_eq!(artifact.accepted_at_seq.get(), 0);
+        check_assert_eq!(artifact.accepted_at_seq.get(), 0);
         let source = source();
         let run = RunId::new(203);
         let checkpoint = vb_core::value_store::ValueStore::with_max_slots(
@@ -134,22 +134,22 @@ fn atomic_submission_owned_catalog_rebinds_complete_input_digest() -> TestResult
             policy,
             &fixture.catalog,
         )?;
-        assert_eq!(read_counter(&journal)?, Some(1));
+        check_assert_eq!(read_counter(&journal)?, Some(1));
         let artifacts = journal.list_artifacts()?;
         let issued_digest = *artifacts.first().ok_or("issued artifact")?;
         let ir = journal
             .compiled_ir(issued_digest)?
             .ok_or("issued artifact row")?;
         let artifact: crate::AcceptedArtifact = postcard::from_bytes(&ir.ir)?;
-        assert_eq!(artifact.accepted_at_seq.get(), 1);
-        assert_eq!(artifact.digest, artifact.verification.digest);
+        check_assert_eq!(artifact.accepted_at_seq.get(), 1);
+        check_assert_eq!(artifact.digest, artifact.verification.digest);
         fixture.catalog.verify_artifact(&artifact, policy)?;
         let retained = journal
             .owned_run_inputs(run, artifact.digest, source_digest, &fixture.workflow)?
             .ok_or("owned inputs")?;
-        assert_eq!(retained.artifact_digest(), artifact.digest);
-        assert_ne!(retained.input_digest(), old_input_digest);
-        assert_eq!(retained.restore(&fixture.workflow)?.roots(), bundle.roots());
+        check_assert_eq!(retained.artifact_digest(), artifact.digest);
+        check_assert_ne!(retained.input_digest(), old_input_digest);
+        check_assert_eq!(retained.restore(&fixture.workflow)?.roots(), bundle.roots());
         if policy != RuntimePolicy::Relaxed {
             let events = journal.events_for_run(run)?;
             retained.validate_admission(events.get(1).ok_or("admission")?)?;
@@ -189,7 +189,7 @@ fn atomic_submission_bounded_concurrent_issuance_is_unique() -> TestResult {
         sequences.push(artifact.accepted_at_seq.get());
     }
     sequences.sort_unstable();
-    assert_eq!(sequences, [1, 2, 3, 4]);
-    assert_eq!(read_counter(&journal)?, Some(4));
+    check_assert_eq!(sequences, [1, 2, 3, 4]);
+    check_assert_eq!(read_counter(&journal)?, Some(4));
     Ok(())
 }

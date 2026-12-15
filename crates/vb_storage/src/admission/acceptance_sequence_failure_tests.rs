@@ -220,7 +220,7 @@ fn counter_overflow_at_u64_max() -> Result<(), String> {
         .ok_or_else(|| "u64::MAX - 1 underflow".to_string())?;
     journal
         .artifact_acceptance
-        .insert(b"last_issued", &near_max.to_be_bytes())
+        .insert(b"last_issued", near_max.to_be_bytes())
         .map_err(|e| format!("insert counter failed: {e}"))?;
 
     let artifact1 = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed)

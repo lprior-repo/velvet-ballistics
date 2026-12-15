@@ -3,36 +3,36 @@ use crate::constants::DIGEST_BYTES;
 use crate::error::JournalError;
 
 #[test]
-fn u16_roundtrip_zero() -> Result<(), JournalError> {
+fn u16_roundtrip_zero() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 4];
     write_u16(&mut buf, 0, 0)?;
-    assert_eq!(read_u16(&buf, 0)?, 0u16);
+    check_assert_eq!(read_u16(&buf, 0)?, 0u16);
     Ok(())
 }
 
 #[test]
-fn u16_roundtrip_max() -> Result<(), JournalError> {
+fn u16_roundtrip_max() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 4];
     write_u16(&mut buf, 0, u16::MAX)?;
-    assert_eq!(read_u16(&buf, 0)?, u16::MAX);
+    check_assert_eq!(read_u16(&buf, 0)?, u16::MAX);
     Ok(())
 }
 
 #[test]
-fn u16_roundtrip_at_end_of_buffer() -> Result<(), JournalError> {
+fn u16_roundtrip_at_end_of_buffer() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 6];
     write_u16(&mut buf, 4, 0xABCD)?;
-    assert_eq!(read_u16(&buf, 4)?, 0xABCDu16);
+    check_assert_eq!(read_u16(&buf, 4)?, 0xABCDu16);
     Ok(())
 }
 
 #[test]
-fn u16_roundtrip_various_values() -> Result<(), JournalError> {
+fn u16_roundtrip_various_values() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 8];
     for &val in &[1u16, 256, 0x1234, 0xFFFF, 0x0001] {
         buf.fill(0);
         write_u16(&mut buf, 0, val)?;
-        assert_eq!(read_u16(&buf, 0)?, val, "roundtrip failed for {val:#06x}");
+        check_assert_eq!(read_u16(&buf, 0)?, val, "roundtrip failed for {val:#06x}");
     }
     Ok(())
 }
@@ -78,39 +78,39 @@ fn u16_read_rejects_empty_buffer() {
 }
 
 #[test]
-fn u32_roundtrip_zero() -> Result<(), JournalError> {
+fn u32_roundtrip_zero() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 8];
     write_u32(&mut buf, 0, 0)?;
-    assert_eq!(read_u32(&buf, 0)?, 0u32);
+    check_assert_eq!(read_u32(&buf, 0)?, 0u32);
     Ok(())
 }
 
 #[test]
-fn u32_roundtrip_max() -> Result<(), JournalError> {
+fn u32_roundtrip_max() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 8];
     write_u32(&mut buf, 0, u32::MAX)?;
-    assert_eq!(read_u32(&buf, 0)?, u32::MAX);
+    check_assert_eq!(read_u32(&buf, 0)?, u32::MAX);
     Ok(())
 }
 
 #[test]
-fn u32_roundtrip_various_values() -> Result<(), JournalError> {
+fn u32_roundtrip_various_values() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 8];
     for &val in &[1u32, 0x01020304, 0x80000000, 0x7FFFFFFF, 42] {
         buf.fill(0);
         write_u32(&mut buf, 0, val)?;
-        assert_eq!(read_u32(&buf, 0)?, val, "roundtrip failed for {val:#010x}");
+        check_assert_eq!(read_u32(&buf, 0)?, val, "roundtrip failed for {val:#010x}");
     }
     Ok(())
 }
 
 #[test]
-fn u32_roundtrip_at_nonzero_offset() -> Result<(), JournalError> {
+fn u32_roundtrip_at_nonzero_offset() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 12];
     write_u32(&mut buf, 4, 0xDEADBEEF)?;
-    assert_eq!(read_u32(&buf, 4)?, 0xDEADBEEFu32);
-    assert_eq!(&buf[0..4], &[0, 0, 0, 0]);
-    assert_eq!(&buf[8..12], &[0, 0, 0, 0]);
+    check_assert_eq!(read_u32(&buf, 4)?, 0xDEADBEEFu32);
+    check_assert_eq!(&buf[0..4], &[0, 0, 0, 0]);
+    check_assert_eq!(&buf[8..12], &[0, 0, 0, 0]);
     Ok(())
 }
 
@@ -135,37 +135,37 @@ fn u32_write_rejects_offset_at_boundary() {
 }
 
 #[test]
-fn u64_roundtrip_zero() -> Result<(), JournalError> {
+fn u64_roundtrip_zero() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 16];
     write_u64(&mut buf, 0, 0)?;
-    assert_eq!(read_u64(&buf, 0)?, 0u64);
+    check_assert_eq!(read_u64(&buf, 0)?, 0u64);
     Ok(())
 }
 
 #[test]
-fn u64_roundtrip_max() -> Result<(), JournalError> {
+fn u64_roundtrip_max() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 16];
     write_u64(&mut buf, 0, u64::MAX)?;
-    assert_eq!(read_u64(&buf, 0)?, u64::MAX);
+    check_assert_eq!(read_u64(&buf, 0)?, u64::MAX);
     Ok(())
 }
 
 #[test]
-fn u64_roundtrip_various_values() -> Result<(), JournalError> {
+fn u64_roundtrip_various_values() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 16];
     for &val in &[1u64, 256, 0x123456789ABCDEF0, u64::MAX / 2] {
         buf.fill(0);
         write_u64(&mut buf, 0, val)?;
-        assert_eq!(read_u64(&buf, 0)?, val, "roundtrip failed for {val:#018x}");
+        check_assert_eq!(read_u64(&buf, 0)?, val, "roundtrip failed for {val:#018x}");
     }
     Ok(())
 }
 
 #[test]
-fn u64_roundtrip_at_nonzero_offset() -> Result<(), JournalError> {
+fn u64_roundtrip_at_nonzero_offset() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 24];
     write_u64(&mut buf, 8, 0xCAFEBABE_DEADBEEF)?;
-    assert_eq!(read_u64(&buf, 8)?, 0xCAFEBABE_DEADBEEFu64);
+    check_assert_eq!(read_u64(&buf, 8)?, 0xCAFEBABE_DEADBEEFu64);
     Ok(())
 }
 
@@ -190,17 +190,17 @@ fn u64_write_rejects_offset_near_boundary() {
 }
 
 #[test]
-fn write_digest_roundtrip_in_full_header() -> Result<(), JournalError> {
+fn write_digest_roundtrip_in_full_header() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 60];
     let digest = [0xAB; DIGEST_BYTES];
     write_digest(&mut buf, &digest)?;
     let written = &buf[24..56];
-    assert_eq!(written, &digest);
-    assert!(
+    check_assert_eq!(written, &digest);
+    check_condition!(
         buf.iter().take(24).all(|&b| b == 0),
         "prefix must be zeroed"
     );
-    assert!(
+    check_condition!(
         buf.iter().skip(56).all(|&b| b == 0),
         "suffix must be zeroed"
     );
@@ -208,11 +208,11 @@ fn write_digest_roundtrip_in_full_header() -> Result<(), JournalError> {
 }
 
 #[test]
-fn write_digest_all_zero() -> Result<(), JournalError> {
+fn write_digest_all_zero() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 60];
     let digest = [0x00; DIGEST_BYTES];
     write_digest(&mut buf, &digest)?;
-    assert!(
+    check_condition!(
         buf.iter().all(|&b| b == 0),
         "all-zero digest into all-zero buffer"
     );
@@ -242,42 +242,42 @@ fn write_digest_rejects_empty_buffer() {
 }
 
 #[test]
-fn u16_writes_little_endian() -> Result<(), JournalError> {
+fn u16_writes_little_endian() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 2];
     write_u16(&mut buf, 0, 0x0102)?;
-    assert_eq!(buf[0], 0x02);
-    assert_eq!(buf[1], 0x01);
+    check_assert_eq!(buf[0], 0x02);
+    check_assert_eq!(buf[1], 0x01);
     Ok(())
 }
 
 #[test]
-fn u32_writes_little_endian() -> Result<(), JournalError> {
+fn u32_writes_little_endian() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 4];
     write_u32(&mut buf, 0, 0x01020304)?;
-    assert_eq!(buf[0], 0x04);
-    assert_eq!(buf[1], 0x03);
-    assert_eq!(buf[2], 0x02);
-    assert_eq!(buf[3], 0x01);
+    check_assert_eq!(buf[0], 0x04);
+    check_assert_eq!(buf[1], 0x03);
+    check_assert_eq!(buf[2], 0x02);
+    check_assert_eq!(buf[3], 0x01);
     Ok(())
 }
 
 #[test]
-fn u64_writes_little_endian() -> Result<(), JournalError> {
+fn u64_writes_little_endian() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 8];
     write_u64(&mut buf, 0, 0x0102030405060708)?;
-    assert_eq!(buf[0], 0x08);
-    assert_eq!(buf[7], 0x01);
+    check_assert_eq!(buf[0], 0x08);
+    check_assert_eq!(buf[7], 0x01);
     Ok(())
 }
 
 #[test]
-fn multiple_writes_in_same_buffer() -> Result<(), JournalError> {
+fn multiple_writes_in_same_buffer() -> crate::test_assertions::TestResult {
     let mut buf = [0u8; 14];
     write_u16(&mut buf, 0, 0x1234)?;
     write_u32(&mut buf, 2, 0xDEADBEEF)?;
     write_u64(&mut buf, 6, 0xCAFEBABE_DEADBEEF)?;
-    assert_eq!(read_u16(&buf, 0)?, 0x1234u16);
-    assert_eq!(read_u32(&buf, 2)?, 0xDEADBEEFu32);
-    assert_eq!(read_u64(&buf, 6)?, 0xCAFEBABE_DEADBEEFu64);
+    check_assert_eq!(read_u16(&buf, 0)?, 0x1234u16);
+    check_assert_eq!(read_u32(&buf, 2)?, 0xDEADBEEFu32);
+    check_assert_eq!(read_u64(&buf, 6)?, 0xCAFEBABE_DEADBEEFu64);
     Ok(())
 }

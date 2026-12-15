@@ -7,19 +7,21 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed)
             .map_err(|e| format!("submit_artifact failed: {e}"))?;
 
-        assert_eq!(
-            result.verification.gate_count, 0,
+        check_assert_eq!(
+            result.verification.gate_count,
+            0,
             "Relaxed policy must skip gates and return gate_count=0"
         );
-        assert!(
+        check_condition!(
             !result.verification.durable,
             "Relaxed policy must have durable=false"
         );
-        assert_eq!(
-            result.verification.digest, result.digest,
+        check_assert_eq!(
+            result.verification.digest,
+            result.digest,
             "proof digest must match artifact digest"
         );
-        assert_eq!(
+        check_assert_eq!(
             result.source_digest,
             workflow.digest(),
             "source digest must match workflow digest"
@@ -35,11 +37,12 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Journaled)
             .map_err(|e| format!("submit_artifact(journaled) failed: {e}"))?;
 
-        assert_eq!(
-            result.verification.gate_count, 0,
+        check_assert_eq!(
+            result.verification.gate_count,
+            0,
             "Journaled must pass typed checked evidence without a fabricated aggregate count"
         );
-        assert!(
+        check_condition!(
             !result.verification.durable,
             "Journaled must not be durable (no SyncAll)"
         );
@@ -56,11 +59,12 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
             .map_err(|e| format!("submit_artifact(strict) failed: {e}"))?;
 
-        assert_eq!(
-            result.verification.gate_count, 0,
+        check_assert_eq!(
+            result.verification.gate_count,
+            0,
             "Strict must pass typed checked evidence"
         );
-        assert!(
+        check_condition!(
             !result.verification.durable,
             "proof bytes cannot self-certify a durable acknowledgement"
         );
@@ -79,7 +83,7 @@
         let loaded = journal
             .compiled_ir(artifact.digest)
             .map_err(|e| format!("read: {e}"))?;
-        assert!(
+        check_condition!(
             loaded.is_some(),
             "Relaxed policy must persist record to compiled_ir keyspace"
         );
@@ -100,13 +104,14 @@
                 .map_err(|e| format!("submit_artifact({policy:?}) failed: {e}"))?;
             let computed = accepted_artifact_digest(&result)
                 .map_err(|e| format!("accepted artifact digest failed: {e}"))?;
-            assert_eq!(
+            check_assert_eq!(
                 result.source_digest,
                 workflow.digest(),
                 "source digest must equal workflow.digest() for policy {policy:?}"
             );
-            assert_eq!(
-                result.digest, computed,
+            check_assert_eq!(
+                result.digest,
+                computed,
                 "artifact.digest must equal canonical envelope digest for policy {policy:?}"
             );
         }
@@ -125,7 +130,7 @@
         ] {
             let result = submit_artifact(&journal, &workflow, policy)
                 .map_err(|e| format!("submit_artifact({policy:?}) failed: {e}"))?;
-            assert!(
+            check_condition!(
                 !result.ir.is_empty(),
                 "artifact.ir must be non-empty for policy {policy:?}"
             );
@@ -141,14 +146,13 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
             .map_err(|e| format!("submit_artifact failed: {e}"))?;
 
-        assert_eq!(
+        check_assert_eq!(
             result.accepted_at_seq.get(),
             1,
             "accepted_at_seq should be the first issued sequence number (1)"
         );
         Ok(())
     }
-
 
     #[test]
     fn admit_compiled_artifact_structure_gate_enforced() -> Result<(), String> {
@@ -159,8 +163,9 @@
             .map_err(|e| format!("admit_compiled_artifact failed: {e}"))?;
         let expected = compiled_record_digest(&workflow)?;
 
-        assert_eq!(
-            result, expected,
+        check_assert_eq!(
+            result,
+            expected,
             "admit_compiled_artifact must return compiled payload digest on success"
         );
         Ok(())
@@ -176,8 +181,9 @@
         let digest_b = admit_compiled_artifact(&journal, &workflow)
             .map_err(|e| format!("second admit failed: {e}"))?;
 
-        assert_eq!(
-            digest_a, digest_b,
+        check_assert_eq!(
+            digest_a,
+            digest_b,
             "duplicate admission must return same digest (idempotent)"
         );
         Ok(())
@@ -194,7 +200,7 @@
         let loaded = journal
             .compiled_ir(expected_digest)
             .map_err(|e| format!("read: {e}"))?;
-        assert!(
+        check_condition!(
             loaded.is_some(),
             "compiled_ir must contain record with matching digest"
         );
@@ -209,7 +215,7 @@
         let result = admit_compiled_artifact(&journal, &workflow)
             .map_err(|e| format!("admit failed: {e}"))?;
 
-        assert_eq!(
+        check_assert_eq!(
             result,
             compiled_record_digest(&workflow)?,
             "returned digest must equal compiled payload digest"
@@ -217,14 +223,13 @@
         Ok(())
     }
 
-
     #[test]
     fn verify_content_digest_accepts_matching_hash() -> Result<(), String> {
         let content = b"test content for hashing".to_vec();
         let expected: [u8; 32] = blake3::hash(&content).into();
 
         let result = crate::journal::verify_content_digest(&content, &expected);
-        assert!(
+        check_condition!(
             result.is_ok(),
             "verify_content_digest must accept content matching expected hash"
         );
@@ -237,7 +242,7 @@
         let wrong_digest: [u8; 32] = [0xFF; 32];
 
         let result = crate::journal::verify_content_digest(&content, &wrong_digest);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "mismatched hash must return PayloadDigestMismatch"
         );
@@ -251,13 +256,12 @@
 
         let result =
             std::panic::catch_unwind(|| crate::journal::verify_content_digest(&content, &digest));
-        assert!(
+        check_condition!(
             result.is_ok(),
             "verify_content_digest must not panic on any input"
         );
         Ok(())
     }
-
 
     #[test]
     fn gate_count_zero_for_relaxed() -> Result<(), String> {
@@ -267,8 +271,9 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed)
             .map_err(|e| format!("submit failed: {e}"))?;
 
-        assert_eq!(
-            result.verification.gate_count, 0,
+        check_assert_eq!(
+            result.verification.gate_count,
+            0,
             "Relaxed policy must have gate_count == 0"
         );
         Ok(())
@@ -282,8 +287,9 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Journaled)
             .map_err(|e| format!("submit failed: {e}"))?;
 
-        assert_eq!(
-            result.verification.gate_count, 0,
+        check_assert_eq!(
+            result.verification.gate_count,
+            0,
             "Journaled policy must have no fabricated aggregate gate count"
         );
         crate::admission::verify_accepted_artifact_for_policy(&result, RuntimePolicy::Journaled)
@@ -299,8 +305,9 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
             .map_err(|e| format!("submit failed: {e}"))?;
 
-        assert_eq!(
-            result.verification.gate_count, 0,
+        check_assert_eq!(
+            result.verification.gate_count,
+            0,
             "Strict policy must have no fabricated aggregate gate count"
         );
         crate::admission::verify_accepted_artifact_for_policy(&result, RuntimePolicy::Strict)
@@ -320,15 +327,15 @@
         let strict = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
             .map_err(|e| format!("strict failed: {e}"))?;
 
-        assert!(
+        check_condition!(
             !relaxed.verification.durable,
             "Relaxed must have durable == false"
         );
-        assert!(
+        check_condition!(
             !journaled.verification.durable,
             "Journaled must have durable == false"
         );
-        assert!(
+        check_condition!(
             !strict.verification.durable,
             "durability is an executed persistence result, not a proof flag"
         );
@@ -336,7 +343,6 @@
             .map_err(|e| e.to_string())?;
         Ok(())
     }
-
 
     #[test]
     fn forged_workflow_source_digest_rejected() -> Result<(), String> {
@@ -348,7 +354,7 @@
         };
 
         let result = journal.put_workflow_source(&record);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "forged workflow source digest must be rejected"
         );
@@ -365,7 +371,7 @@
         };
 
         let result = journal.put_blob(&record);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "forged blob digest must be rejected"
         );
@@ -383,7 +389,7 @@
             source: b"not the right hash".to_vec(),
         });
 
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "batch forged workflow source digest must be rejected"
         );
@@ -400,7 +406,7 @@
             bytes: b"wrong hash".to_vec(),
         });
 
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "batch forged blob digest must be rejected"
         );
@@ -418,10 +424,9 @@
         };
 
         let result = journal.put_workflow_source(&record);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "all-zero digest must reject non-empty content"
         );
         Ok(())
     }
-

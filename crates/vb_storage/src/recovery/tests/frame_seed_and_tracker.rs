@@ -23,19 +23,19 @@ fn recover_runtime_frame_seed_reopens_fjall_pending_action_ticket()
     let seed = recover_runtime_frame_seed(&reopened, run)?;
     let cannot_resume = seed.cannot_resume_state();
 
-    assert_eq!(seed.summary.workflow, Some(workflow));
-    assert_eq!(seed.summary.actions_scheduled, 1);
-    assert_eq!(seed.step_count, 3);
-    assert_eq!(seed.slot_count, 4);
-    assert_eq!(seed.pc, step);
-    assert!(
+    check_assert_eq!(seed.summary.workflow, Some(workflow));
+    check_assert_eq!(seed.summary.actions_scheduled, 1);
+    check_assert_eq!(seed.step_count, 3);
+    check_assert_eq!(seed.slot_count, 4);
+    check_assert_eq!(seed.pc, step);
+    check_condition!(
         seed.pending_actions
             .iter()
             .any(|entry| entry.step == step && entry.action == action)
     );
-    assert!(seed.unsupported.pending_actions);
-    assert!(cannot_resume.pending_actions);
-    assert_eq!(cannot_resume.unsupported_reason(), "pending_actions");
+    check_condition!(seed.unsupported.pending_actions);
+    check_condition!(cannot_resume.pending_actions);
+    check_assert_eq!(cannot_resume.unsupported_reason(), "pending_actions");
     Ok(())
 }
 
@@ -72,100 +72,101 @@ fn recover_runtime_frame_seed_reopens_fjall_wait_and_ask_boundaries()
     let seed = recover_runtime_frame_seed(&reopened, run)?;
     let cannot_resume = seed.cannot_resume_state();
 
-    assert_eq!(seed.summary.workflow, Some(workflow));
-    assert_eq!(seed.summary.suspensions, 2);
-    assert_eq!(seed.step_count, 3);
-    assert_eq!(seed.pc, ask_step);
-    assert!(
+    check_assert_eq!(seed.summary.workflow, Some(workflow));
+    check_assert_eq!(seed.summary.suspensions, 2);
+    check_assert_eq!(seed.step_count, 3);
+    check_assert_eq!(seed.pc, ask_step);
+    check_condition!(
         seed.steps
             .iter()
             .any(|entry| entry.step == wait_step && entry.state == RecoveredStepState::Waiting)
     );
-    assert!(
+    check_condition!(
         seed.steps
             .iter()
             .any(|entry| entry.step == ask_step && entry.state == RecoveredStepState::Asking)
     );
-    assert_eq!(seed.unsupported, UnsupportedRecoveryState::SUPPORTED);
-    assert!(cannot_resume.pending_timers);
-    assert!(cannot_resume.pending_asks);
-    assert_eq!(cannot_resume.unsupported_reason(), "pending_timers");
+    check_assert_eq!(seed.unsupported, UnsupportedRecoveryState::SUPPORTED);
+    check_condition!(cannot_resume.pending_timers);
+    check_condition!(cannot_resume.pending_asks);
+    check_assert_eq!(cannot_resume.unsupported_reason(), "pending_timers");
     Ok(())
 }
 
 #[test]
-fn recover_all_incomplete_runs_returns_only_non_terminal_runs() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let journal = FjallJournal::open(dir.path(), None).expect("journal opens");
+fn recover_all_incomplete_runs_returns_only_non_terminal_runs() -> crate::test_assertions::TestResult
+{
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
     let workflow = sample_digest(11);
     let incomplete = RunId::new(81);
     let finished = RunId::new(82);
 
-    put_test_header(&journal, incomplete, workflow);
-    journal
-        .append_journaled(&JournalEvent::RunAccepted {
-            run: incomplete,
-            seq: EventSeq::new(0),
-            workflow,
-        })
-        .expect("incomplete accepted append succeeds");
-    journal
-        .append_journaled(&JournalEvent::StepStarted {
-            run: incomplete,
-            seq: EventSeq::new(1),
-            step: StepIdx::new(4),
-            attempt: 1,
-        })
-        .expect("incomplete step append succeeds");
-    journal
-        .append_journaled(&JournalEvent::RunAccepted {
-            run: finished,
-            seq: EventSeq::new(0),
-            workflow,
-        })
-        .expect("finished accepted append succeeds");
-    journal
-        .append_journaled(&JournalEvent::RunFinished {
-            run: finished,
-            seq: EventSeq::new(1),
-            result: SlotIdx::new(2),
-            attempt: 1,
-        })
-        .expect("finished append succeeds");
+    put_test_header(&journal, incomplete, workflow)?;
+    journal.append_journaled(&JournalEvent::RunAccepted {
+        run: incomplete,
+        seq: EventSeq::new(0),
+        workflow,
+    })?;
+    journal.append_journaled(&JournalEvent::StepStarted {
+        run: incomplete,
+        seq: EventSeq::new(1),
+        step: StepIdx::new(4),
+        attempt: 1,
+    })?;
+    journal.append_journaled(&JournalEvent::RunAccepted {
+        run: finished,
+        seq: EventSeq::new(0),
+        workflow,
+    })?;
+    journal.append_journaled(&JournalEvent::RunFinished {
+        run: finished,
+        seq: EventSeq::new(1),
+        result: SlotIdx::new(2),
+        attempt: 1,
+    })?;
 
-    let recovered = recover_all_incomplete_runs(&journal).expect("incomplete recovery succeeds");
+    let recovered = recover_all_incomplete_runs(&journal)?;
 
-    assert_eq!(recovered.len(), 1);
-    assert_eq!(
-        recovered.first().expect("one recovery").summary().run,
+    check_assert_eq!(recovered.len(), 1);
+    check_assert_eq!(
+        recovered.first().ok_or("one recovery")?.summary().run,
         incomplete
     );
+    Ok(())
 }
 
 #[test]
-fn recover_all_incomplete_runs_rejects_header_without_journal() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let journal = FjallJournal::open(dir.path(), None).expect("journal opens");
+fn recover_all_incomplete_runs_rejects_header_without_journal() -> crate::test_assertions::TestResult
+{
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
     let run = RunId::new(83);
     let workflow = sample_digest(12);
 
-    put_test_header(&journal, run, workflow);
+    put_test_header(&journal, run, workflow)?;
 
     let result = recover_all_incomplete_runs(&journal);
 
-    assert!(matches!(result, Err(RecoveryError::NoRecoveryData { run: found }) if found == run));
+    check_condition!(
+        matches!(result, Err(RecoveryError::NoRecoveryData { run: found }) if found == run)
+    );
+    Ok(())
 }
 
-fn put_test_header(journal: &FjallJournal, run: RunId, digest: WorkflowDigest) {
-    journal
-        .put_run_header(&RunHeaderRecord {
-            run,
-            workflow_id: WorkflowId::new(1),
-            compiled_digest: digest,
-            status: 1,
-            accepted_at_ms: 123,
-        })
-        .expect("header write succeeds");
+fn put_test_header(
+    journal: &FjallJournal,
+    run: RunId,
+    digest: WorkflowDigest,
+) -> crate::test_assertions::TestResult {
+    journal.put_run_header(&RunHeaderRecord {
+        run,
+        workflow_id: WorkflowId::new(1),
+        compiled_digest: digest,
+        status: 1,
+        accepted_at_ms: 123,
+    })?;
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -340,7 +341,7 @@ fn assert_snapshot_tail_matches_full_summary(
     let tail_summary = summarize_events(&tail_replay);
     let combined_summary = combine_summaries(snapshot_summary, tail_summary);
 
-    assert_eq!(full_summary, combined_summary);
+    check_assert_eq!(full_summary, combined_summary);
     Ok(())
 }
 
@@ -367,9 +368,9 @@ fn ask_timed_out_recovery_summary_does_not_count_as_answered() -> Result<(), Str
     let timeout_event = events
         .get(1)
         .ok_or_else(|| String::from("missing timed-out event"))?;
-    assert_eq!(timeout_event.record_kind(), RecordKind::AskTimedOut);
-    assert_ne!(timeout_event.record_kind(), RecordKind::AskAnswered);
-    assert_eq!(summary.ask_answered, 1);
+    check_assert_eq!(timeout_event.record_kind(), RecordKind::AskTimedOut);
+    check_assert_ne!(timeout_event.record_kind(), RecordKind::AskAnswered);
+    check_assert_eq!(summary.ask_answered, 1);
     Ok(())
 }
 
@@ -396,26 +397,27 @@ fn wait_resolved_event_does_not_inflate_suspension_count() -> Result<(), String>
     let resolved = events
         .get(1)
         .ok_or_else(|| String::from("missing WaitResolvedEvent"))?;
-    assert_eq!(
+    check_assert_eq!(
         resolved.record_kind(),
         RecordKind::WaitResolved,
         "WaitResolvedEvent must map to RecordKind::WaitResolved"
     );
-    assert_eq!(
-        summary.suspensions, 0,
+    check_assert_eq!(
+        summary.suspensions,
+        0,
         "WaitResolvedEvent must NOT inflate the suspension counter (RE-009: resumption, not retry)"
     );
     Ok(())
 }
 
 #[test]
-fn action_tracker_blocks_non_idempotent_replay() {
+fn action_tracker_blocks_non_idempotent_replay() -> crate::test_assertions::TestResult {
     let mut tracker = ActionReplayTracker::new();
     let action = ActionId::new(1);
     let step = StepIdx::new(5);
 
     tracker.mark_completed(action, step);
-    assert!(tracker.is_resolved(action, step));
+    check_condition!(tracker.is_resolved(action, step));
 
     let events = vec![JournalEvent::ActionScheduled {
         run: RunId::new(1),
@@ -427,16 +429,17 @@ fn action_tracker_blocks_non_idempotent_replay() {
 
     let result = replay_events(&events, &mut tracker, &[]);
     let Err(err) = result else {
-        panic!("replay should fail for already-completed action");
+        return Err("replay should fail for already-completed action".into());
     };
-    assert!(matches!(
+    check_condition!(matches!(
         err,
         RecoveryError::NonIdempotentActionBlocked { .. }
     ));
+    Ok(())
 }
 
 #[test]
-fn action_tracker_allows_first_execution() {
+fn action_tracker_allows_first_execution() -> crate::test_assertions::TestResult {
     let mut tracker = ActionReplayTracker::new();
     let action = ActionId::new(1);
     let step = StepIdx::new(5);
@@ -458,10 +461,10 @@ fn action_tracker_allows_first_execution() {
         },
     ];
 
-    let replayed =
-        replay_events(&events, &mut tracker, &[]).expect("first execution should succeed");
-    assert_eq!(replayed.len(), 2);
-    assert!(tracker.is_resolved(action, step));
+    let replayed = replay_events(&events, &mut tracker, &[])?;
+    check_assert_eq!(replayed.len(), 2);
+    check_condition!(tracker.is_resolved(action, step));
+    Ok(())
 }
 
 #[test]
@@ -592,13 +595,13 @@ fn snapshot_tail_matches_full_journal_ask_summary() -> Result<(), Box<dyn std::e
 }
 
 #[test]
-fn action_tracker_tracks_failed_actions() {
+fn action_tracker_tracks_failed_actions() -> crate::test_assertions::TestResult {
     let mut tracker = ActionReplayTracker::new();
     let action = ActionId::new(2);
     let step = StepIdx::new(3);
 
     tracker.mark_failed(action, step);
-    assert!(tracker.is_resolved(action, step));
+    check_condition!(tracker.is_resolved(action, step));
 
     let events = vec![JournalEvent::ActionScheduled {
         run: RunId::new(1),
@@ -610,31 +613,34 @@ fn action_tracker_tracks_failed_actions() {
 
     let result = replay_events(&events, &mut tracker, &[]);
     let Err(err) = result else {
-        panic!("replay should fail for already-failed action");
+        return Err("replay should fail for already-failed action".into());
     };
-    assert!(matches!(
+    check_condition!(matches!(
         err,
         RecoveryError::NonIdempotentActionBlocked { .. }
     ));
+    Ok(())
 }
 
 #[test]
-fn compiled_ir_digest_match_succeeds() {
+fn compiled_ir_digest_match_succeeds() -> crate::test_assertions::TestResult {
     let digest = sample_digest(42);
-    check_compiled_ir_digest(digest, digest).expect("matching digests should succeed");
+    check_compiled_ir_digest(digest, digest)?;
+    Ok(())
 }
 
 #[test]
-fn compiled_ir_digest_mismatch_fails() {
+fn compiled_ir_digest_mismatch_fails() -> crate::test_assertions::TestResult {
     let expected = sample_digest(1);
     let found = sample_digest(2);
     let Err(err) = check_compiled_ir_digest(expected, found) else {
-        panic!("mismatched digests should fail");
+        return Err("mismatched digests should fail".into());
     };
-    assert!(matches!(
+    check_condition!(matches!(
         err,
         RecoveryError::CompiledIrDigestMismatch { .. }
     ));
+    Ok(())
 }
 
 #[test]

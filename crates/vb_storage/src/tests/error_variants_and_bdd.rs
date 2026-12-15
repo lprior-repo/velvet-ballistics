@@ -1,6 +1,6 @@
 
     #[test]
-    fn decode_record_returns_bad_magic_when_magic_differs() {
+    fn decode_record_returns_bad_magic_when_magic_differs() -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -12,14 +12,14 @@
             event.seq().get(),
             &event,
             128,
-        )
-        .expect("encoding should succeed");
+        )?;
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_WORKFLOW_SOURCE, 128);
         let Err(JournalError::BadMagic { found }) = result else {
-            panic!("expected BadMagic, got {:?}", result);
+            return Err(format!("expected BadMagic, got {:?}", result).into());
         };
-        assert_eq!(found, MAGIC_JOURNAL_EVENT);
+        check_assert_eq!(found, MAGIC_JOURNAL_EVENT);
+        Ok(())
     }
 
     #[test]
@@ -31,7 +31,8 @@
     }
 
     #[test]
-    fn encode_record_returns_payload_too_large_when_payload_exceeds_max() {
+    fn encode_record_returns_payload_too_large_when_payload_exceeds_max()
+    -> crate::test_assertions::TestResult {
         let source = WorkflowSourceRecord {
             digest: WorkflowDigest::from_bytes([1; 32]),
             source: vec![0xAB; 200],
@@ -44,28 +45,32 @@
             10,
         );
         let Err(JournalError::PayloadTooLarge { len, max }) = result else {
-            panic!("expected PayloadTooLarge, got {:?}", result);
+            return Err(format!("expected PayloadTooLarge, got {:?}", result).into());
         };
-        assert_eq!(max, 10);
-        assert!(len > 10);
+        check_assert_eq!(max, 10);
+        check_condition!(len > 10);
+        Ok(())
     }
 
     #[test]
-    fn encode_record_returns_record_kind_family_mismatch_for_wrong_kind() {
+    fn encode_record_returns_record_kind_family_mismatch_for_wrong_kind()
+    -> crate::test_assertions::TestResult {
         let source = WorkflowSourceRecord {
             digest: WorkflowDigest::from_bytes([1; 32]),
             source: vec![1],
         };
         let result = encode_record(MAGIC_WORKFLOW_SOURCE, RecordKind::Blob, 0, &source, 128);
         let Err(JournalError::RecordKindFamilyMismatch { magic, kind }) = result else {
-            panic!("expected RecordKindFamilyMismatch, got {:?}", result);
+            return Err(format!("expected RecordKindFamilyMismatch, got {:?}", result).into());
         };
-        assert_eq!(magic, MAGIC_WORKFLOW_SOURCE);
-        assert_eq!(kind, RecordKind::Blob.id());
+        check_assert_eq!(magic, MAGIC_WORKFLOW_SOURCE);
+        check_assert_eq!(kind, RecordKind::Blob.id());
+        Ok(())
     }
 
     #[test]
-    fn decode_record_returns_header_checksum_mismatch_on_corrupt_crc() {
+    fn decode_record_returns_header_checksum_mismatch_on_corrupt_crc()
+    -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunFinished {
             run: RunId::new(5),
             seq: EventSeq::new(1),
@@ -78,18 +83,19 @@
             event.seq().get(),
             &event,
             128,
-        )
-        .expect("encoding should succeed");
+        )?;
         if let Some(byte) = encoded.get_mut(56) {
             *byte = byte.wrapping_add(1);
         }
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
-        assert!(matches!(result, Err(JournalError::HeaderChecksumMismatch)));
+        check_condition!(matches!(result, Err(JournalError::HeaderChecksumMismatch)));
+        Ok(())
     }
 
     #[test]
-    fn decode_record_returns_payload_digest_mismatch_on_corrupt_payload() {
+    fn decode_record_returns_payload_digest_mismatch_on_corrupt_payload()
+    -> crate::test_assertions::TestResult {
         let event = JournalEvent::StepStarted {
             run: RunId::new(2),
             seq: EventSeq::new(0),
@@ -102,20 +108,21 @@
             event.seq().get(),
             &event,
             128,
-        )
-        .expect("encoding should succeed");
+        )?;
         if let Some(byte) = encoded.get_mut(60) {
             *byte = byte.wrapping_add(1);
         }
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
-        assert!(matches!(result, Err(JournalError::PayloadDigestMismatch)));
+        check_condition!(matches!(result, Err(JournalError::PayloadDigestMismatch)));
+        Ok(())
     }
 
     #[test]
-    fn validate_replayed_event_returns_wrong_run_when_run_id_mismatch() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn validate_replayed_event_returns_wrong_run_when_run_id_mismatch()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let run_a = RunId::new(10);
         let event = JournalEvent::RunAccepted {
@@ -123,20 +130,20 @@
             seq: EventSeq::new(0),
             workflow: WorkflowDigest::from_bytes([1; 32]),
         };
-        journal
-            .append_journaled(&event)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&event)?;
 
         let run_b = RunId::new(20);
         let result = journal.events_for_run(run_b);
-        let events = result.expect("events_for_run should succeed for missing run");
-        assert!(events.is_empty(), "no events should exist for run_b");
+        let events = result?;
+        check_condition!(events.is_empty(), "no events should exist for run_b");
+        Ok(())
     }
 
     #[test]
-    fn validate_replayed_event_returns_sequence_gap_when_seq_out_of_order() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn validate_replayed_event_returns_sequence_gap_when_seq_out_of_order()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let run = RunId::new(100);
         let event0 = JournalEvent::RunAccepted {
@@ -144,9 +151,7 @@
             seq: EventSeq::new(0),
             workflow: WorkflowDigest::from_bytes([1; 32]),
         };
-        journal
-            .append_journaled(&event0)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&event0)?;
 
         let event2 = JournalEvent::StepStarted {
             run,
@@ -154,16 +159,15 @@
             step: StepIdx::new(0),
             attempt: 1,
         };
-        journal
-            .append_journaled(&event2)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&event2)?;
 
         let result = journal.events_for_run(run);
         let Err(JournalError::SequenceGap { expected, actual }) = result else {
-            panic!("expected SequenceGap, got {:?}", result);
+            return Err(format!("expected SequenceGap, got {:?}", result).into());
         };
-        assert_eq!(expected, EventSeq::new(1));
-        assert_eq!(actual, EventSeq::new(2));
+        check_assert_eq!(expected, EventSeq::new(1));
+        check_assert_eq!(actual, EventSeq::new(2));
+        Ok(())
     }
 
     #[test]
@@ -174,29 +178,29 @@
     }
 
     #[test]
-    fn duplicate_event_returns_exact_run_and_seq() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn duplicate_event_returns_exact_run_and_seq() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let event = JournalEvent::RunAccepted {
             run: RunId::new(42),
             seq: EventSeq::new(7),
             workflow: WorkflowDigest::from_bytes([3; 32]),
         };
-        journal
-            .append_journaled(&event)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&event)?;
 
         let result = journal.append_journaled(&event);
         let Err(JournalError::DuplicateEvent { run, seq }) = result else {
-            panic!("expected DuplicateEvent, got {:?}", result);
+            return Err(format!("expected DuplicateEvent, got {:?}", result).into());
         };
-        assert_eq!(run, RunId::new(42));
-        assert_eq!(seq, EventSeq::new(7));
+        check_assert_eq!(run, RunId::new(42));
+        check_assert_eq!(seq, EventSeq::new(7));
+        Ok(())
     }
 
     #[test]
-    fn decode_record_returns_migration_required_for_old_schema() {
+    fn decode_record_returns_migration_required_for_old_schema()
+    -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -208,27 +212,34 @@
             event.seq().get(),
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        )
-        .expect("encoding should succeed");
-        encoded[4] = 0;
-        encoded[5] = 0;
-        let header_prefix = &encoded[..56];
+        )?;
+        *encoded
+            .get_mut(4)
+            .ok_or("encoded fixture index out of range")? = 0;
+        *encoded
+            .get_mut(5)
+            .ok_or("encoded fixture index out of range")? = 0;
+        let header_prefix = encoded
+            .get(..56)
+            .ok_or("encoded fixture index out of range")?;
         let checksum = crc32c::crc32c(header_prefix);
-        encoded[56] = (checksum & 0xFF) as u8;
-        encoded[57] = ((checksum >> 8) & 0xFF) as u8;
-        encoded[58] = ((checksum >> 16) & 0xFF) as u8;
-        encoded[59] = ((checksum >> 24) & 0xFF) as u8;
+        encoded
+            .get_mut(56..60)
+            .ok_or("missing checksum field")?
+            .copy_from_slice(&checksum.to_le_bytes());
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
         let Err(JournalError::MigrationRequired { from, to }) = result else {
-            panic!("expected MigrationRequired, got {:?}", result);
+            return Err(format!("expected MigrationRequired, got {:?}", result).into());
         };
-        assert_eq!(from, 0);
-        assert_eq!(to, 1);
+        check_assert_eq!(from, 0);
+        check_assert_eq!(to, 1);
+        Ok(())
     }
 
     #[test]
-    fn decode_record_returns_unsupported_schema_version_for_future() {
+    fn decode_record_returns_unsupported_schema_version_for_future()
+    -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -240,26 +251,33 @@
             event.seq().get(),
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        )
-        .expect("encoding should succeed");
-        encoded[4] = 99;
-        encoded[5] = 0;
-        let header_prefix = &encoded[..56];
+        )?;
+        *encoded
+            .get_mut(4)
+            .ok_or("encoded fixture index out of range")? = 99;
+        *encoded
+            .get_mut(5)
+            .ok_or("encoded fixture index out of range")? = 0;
+        let header_prefix = encoded
+            .get(..56)
+            .ok_or("encoded fixture index out of range")?;
         let checksum = crc32c::crc32c(header_prefix);
-        encoded[56] = (checksum & 0xFF) as u8;
-        encoded[57] = ((checksum >> 8) & 0xFF) as u8;
-        encoded[58] = ((checksum >> 16) & 0xFF) as u8;
-        encoded[59] = ((checksum >> 24) & 0xFF) as u8;
+        encoded
+            .get_mut(56..60)
+            .ok_or("missing checksum field")?
+            .copy_from_slice(&checksum.to_le_bytes());
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
         let Err(JournalError::UnsupportedSchemaVersion { version }) = result else {
-            panic!("expected UnsupportedSchemaVersion, got {:?}", result);
+            return Err(format!("expected UnsupportedSchemaVersion, got {:?}", result).into());
         };
-        assert_eq!(version, 99);
+        check_assert_eq!(version, 99);
+        Ok(())
     }
 
     #[test]
-    fn decode_record_returns_unknown_record_kind_for_invalid_kind() {
+    fn decode_record_returns_unknown_record_kind_for_invalid_kind()
+    -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -271,27 +289,34 @@
             event.seq().get(),
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        )
-        .expect("encoding should succeed");
+        )?;
         let kind_bytes = 200u16.to_le_bytes();
-        encoded[6] = kind_bytes[0];
-        encoded[7] = kind_bytes[1];
-        let header_prefix = &encoded[..56];
+        *encoded
+            .get_mut(6)
+            .ok_or("encoded fixture index out of range")? = kind_bytes[0];
+        *encoded
+            .get_mut(7)
+            .ok_or("encoded fixture index out of range")? = kind_bytes[1];
+        let header_prefix = encoded
+            .get(..56)
+            .ok_or("encoded fixture index out of range")?;
         let checksum = crc32c::crc32c(header_prefix);
-        encoded[56] = (checksum & 0xFF) as u8;
-        encoded[57] = ((checksum >> 8) & 0xFF) as u8;
-        encoded[58] = ((checksum >> 16) & 0xFF) as u8;
-        encoded[59] = ((checksum >> 24) & 0xFF) as u8;
+        encoded
+            .get_mut(56..60)
+            .ok_or("missing checksum field")?
+            .copy_from_slice(&checksum.to_le_bytes());
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
         let Err(JournalError::UnknownRecordKind { kind }) = result else {
-            panic!("expected UnknownRecordKind, got {:?}", result);
+            return Err(format!("expected UnknownRecordKind, got {:?}", result).into());
         };
-        assert_eq!(kind, 200);
+        check_assert_eq!(kind, 200);
+        Ok(())
     }
 
     #[test]
-    fn decode_record_returns_header_length_mismatch_for_wrong_len() {
+    fn decode_record_returns_header_length_mismatch_for_wrong_len()
+    -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -303,136 +328,155 @@
             event.seq().get(),
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        )
-        .expect("encoding should succeed");
+        )?;
         let len_bytes = 99u32.to_le_bytes();
-        encoded[8] = len_bytes[0];
-        encoded[9] = len_bytes[1];
-        encoded[10] = len_bytes[2];
-        encoded[11] = len_bytes[3];
-        let header_prefix = &encoded[..56];
+        *encoded
+            .get_mut(8)
+            .ok_or("encoded fixture index out of range")? = len_bytes[0];
+        *encoded
+            .get_mut(9)
+            .ok_or("encoded fixture index out of range")? = len_bytes[1];
+        *encoded
+            .get_mut(10)
+            .ok_or("encoded fixture index out of range")? = len_bytes[2];
+        *encoded
+            .get_mut(11)
+            .ok_or("encoded fixture index out of range")? = len_bytes[3];
+        let header_prefix = encoded
+            .get(..56)
+            .ok_or("encoded fixture index out of range")?;
         let checksum = crc32c::crc32c(header_prefix);
-        encoded[56] = (checksum & 0xFF) as u8;
-        encoded[57] = ((checksum >> 8) & 0xFF) as u8;
-        encoded[58] = ((checksum >> 16) & 0xFF) as u8;
-        encoded[59] = ((checksum >> 24) & 0xFF) as u8;
+        encoded
+            .get_mut(56..60)
+            .ok_or("missing checksum field")?
+            .copy_from_slice(&checksum.to_le_bytes());
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
         let Err(JournalError::HeaderLengthMismatch { found }) = result else {
-            panic!("expected HeaderLengthMismatch, got {:?}", result);
+            return Err(format!("expected HeaderLengthMismatch, got {:?}", result).into());
         };
-        assert_eq!(found, 99);
+        check_assert_eq!(found, 99);
+        Ok(())
     }
 
-
     #[test]
-    fn run_event_key_produces_expected_key_bytes() {
+    fn run_event_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let key = run_event_key(RunId::new(1), EventSeq::new(0));
-        let key = key.expect("run_event_key should succeed");
-        assert_eq!(key[0], 0x11);
-        assert_eq!(key[1..9], 1u64.to_be_bytes());
-        assert_eq!(key[9..17], 0u64.to_be_bytes());
+        let key = key?;
+        check_assert_eq!(key[0], 0x11);
+        check_assert_eq!(key[1..9], 1u64.to_be_bytes());
+        check_assert_eq!(key[9..17], 0u64.to_be_bytes());
+        Ok(())
     }
 
     #[test]
-    fn run_header_key_produces_expected_key_bytes() {
+    fn run_header_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let run = RunId::new(0xAABB_CCDD_EEFF_0011);
         let key = run_header_key(run);
-        let key = key.expect("run_header_key should succeed");
-        assert_eq!(key[0], 0x10);
-        assert_eq!(key[1..9], run.get().to_be_bytes());
+        let key = key?;
+        check_assert_eq!(key[0], 0x10);
+        check_assert_eq!(key[1..9], run.get().to_be_bytes());
+        Ok(())
     }
 
     #[test]
-    fn run_snapshot_key_produces_expected_key_bytes() {
+    fn run_snapshot_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let key = run_snapshot_key(RunId::new(5), EventSeq::new(99));
-        let key = key.expect("run_snapshot_key should succeed");
-        assert_eq!(key[0], 0x12);
-        assert_eq!(key[1..9], 5u64.to_be_bytes());
-        assert_eq!(key[9..17], 99u64.to_be_bytes());
+        let key = key?;
+        check_assert_eq!(key[0], 0x12);
+        check_assert_eq!(key[1..9], 5u64.to_be_bytes());
+        check_assert_eq!(key[9..17], 99u64.to_be_bytes());
+        Ok(())
     }
 
     #[test]
-    fn workflow_source_key_produces_expected_key_bytes() {
+    fn workflow_source_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let digest = [7u8; 32];
         let key = workflow_source_key(digest);
-        let key = key.expect("workflow_source_key should succeed");
-        assert_eq!(key[0], 0x01);
-        assert_eq!(key[1..33], digest);
+        let key = key?;
+        check_assert_eq!(key[0], 0x01);
+        check_assert_eq!(key[1..33], digest);
+        Ok(())
     }
 
     #[test]
-    fn compiled_ir_key_produces_expected_key_bytes() {
+    fn compiled_ir_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let digest = [2u8; 32];
         let key = compiled_ir_key(digest);
-        let key = key.expect("compiled_ir_key should succeed");
-        assert_eq!(key[0], 0x02);
-        assert_eq!(key[1..33], digest);
+        let key = key?;
+        check_assert_eq!(key[0], 0x02);
+        check_assert_eq!(key[1..33], digest);
+        Ok(())
     }
 
     #[test]
-    fn index_action_key_produces_expected_key_bytes() {
+    fn index_action_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let key = index_action_key(ActionId::new(100), RunId::new(200), StepIdx::new(300));
-        let key = key.expect("index_action_key should succeed");
-        assert_eq!(key[0], 0x32);
-        assert_eq!(key[1..3], 100u16.to_be_bytes());
-        assert_eq!(key[3..11], 200u64.to_be_bytes());
-        assert_eq!(key[11..13], 300u16.to_be_bytes());
+        let key = key?;
+        check_assert_eq!(key[0], 0x32);
+        check_assert_eq!(key[1..3], 100u16.to_be_bytes());
+        check_assert_eq!(key[3..11], 200u64.to_be_bytes());
+        check_assert_eq!(key[11..13], 300u16.to_be_bytes());
+        Ok(())
     }
 
     #[test]
-    fn index_status_key_produces_expected_key_bytes() {
+    fn index_status_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let key = index_status_key(IndexStatusState::Other(5), 1000, RunId::new(50));
-        let key = key.expect("index_status_key should succeed");
-        assert_eq!(key[0], 0x30);
-        assert_eq!(key[1], 5);
-        assert_eq!(key[2..10], 1000u64.to_be_bytes());
-        assert_eq!(key[10..18], 50u64.to_be_bytes());
+        let key = key?;
+        check_assert_eq!(key[0], 0x30);
+        check_assert_eq!(key[1], 5);
+        check_assert_eq!(key[2..10], 1000u64.to_be_bytes());
+        check_assert_eq!(key[10..18], 50u64.to_be_bytes());
+        Ok(())
     }
 
     #[test]
-    fn index_workflow_key_produces_expected_key_bytes() {
+    fn index_workflow_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let key = index_workflow_key(WorkflowId::new(42), RunId::new(99));
-        let key = key.expect("index_workflow_key should succeed");
-        assert_eq!(key[0], 0x31);
-        assert_eq!(key[1..5], 42u32.to_be_bytes());
-        assert_eq!(key[5..13], 99u64.to_be_bytes());
+        let key = key?;
+        check_assert_eq!(key[0], 0x31);
+        check_assert_eq!(key[1..5], 42u32.to_be_bytes());
+        check_assert_eq!(key[5..13], 99u64.to_be_bytes());
+        Ok(())
     }
 
     #[test]
-    fn blob_key_produces_expected_key_bytes() {
+    fn blob_key_produces_expected_key_bytes() -> crate::test_assertions::TestResult {
         let digest = [0xAB; 32];
         let key = blob_key(digest);
-        let key = key.expect("blob_key should succeed");
-        assert_eq!(key[0], 0x20);
-        assert_eq!(key[1..33], digest);
+        let key = key?;
+        check_assert_eq!(key[0], 0x20);
+        check_assert_eq!(key[1..33], digest);
+        Ok(())
     }
 
-
     #[test]
-    fn journal_opens_and_closes_without_error() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
+    fn journal_opens_and_closes_without_error() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
         let journal = FjallJournal::open(temp_dir.path(), None);
-        assert!(journal.is_ok(), "journal should open with default config");
+        check_condition!(journal.is_ok(), "journal should open with default config");
+        Ok(())
     }
 
     #[test]
-    fn public_open_wrappers_create_declared_keyspaces() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
+    fn public_open_wrappers_create_declared_keyspaces() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
 
         let journal = open_store(temp_dir.path());
-        assert!(journal.is_ok(), "open_store should succeed");
+        check_condition!(journal.is_ok(), "open_store should succeed");
         drop(journal);
 
         let reopened = init_keyspaces(temp_dir.path());
-        assert!(reopened.is_ok(), "init_keyspaces should succeed");
-        assert_eq!(FjallJournal::declared_keyspaces().len(), 12);
+        check_condition!(reopened.is_ok(), "init_keyspaces should succeed");
+        check_assert_eq!(FjallJournal::declared_keyspaces().len(), 12);
+        Ok(())
     }
 
     #[test]
-    fn public_wrappers_delegate_to_journal_storage_paths() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = open_store(temp_dir.path()).expect("setup: journal open");
+    fn public_wrappers_delegate_to_journal_storage_paths() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = open_store(temp_dir.path())?;
         let run = RunId::new(70);
         let event = JournalEvent::RunAccepted {
             run,
@@ -453,46 +497,46 @@
             taint: Vec::new(),
         };
 
-        append_journal_event(&journal, &event).expect("append_journal_event must succeed");
-        journal
-            .put_blob(&blob)
-            .expect("journal.put_blob must succeed");
-        write_snapshot(&journal, &snapshot).expect("write_snapshot must succeed");
+        append_journal_event(&journal, &event)?;
+        journal.put_blob(&blob)?;
+        write_snapshot(&journal, &snapshot)?;
 
         let events = read_run_events(&journal, run);
-        let events = events.expect("read_run_events should succeed");
-        assert_eq!(events, vec![event.clone()]);
+        let events = events?;
+        check_assert_eq!(events, vec![event.clone()]);
         let loaded_blob = read_blob(&journal, blob.digest);
-        let loaded_blob = loaded_blob.expect("read_blob should succeed");
-        assert_eq!(loaded_blob, Some(blob));
+        let loaded_blob = loaded_blob?;
+        check_assert_eq!(loaded_blob, Some(blob));
         let loaded_snapshot = journal.snapshot(run, EventSeq::new(0));
-        let loaded_snapshot = loaded_snapshot.expect("snapshot lookup should succeed");
-        assert_eq!(loaded_snapshot, Some(snapshot));
+        let loaded_snapshot = loaded_snapshot?;
+        check_assert_eq!(loaded_snapshot, Some(snapshot));
+        Ok(())
     }
 
     #[test]
-    fn replay_journal_wrapper_uses_recovery_replay() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = open_store(temp_dir.path()).expect("setup: journal open");
+    fn replay_journal_wrapper_uses_recovery_replay() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = open_store(temp_dir.path())?;
         let run = RunId::new(71);
         let event = JournalEvent::RunAccepted {
             run,
             seq: EventSeq::new(0),
             workflow: WorkflowDigest::from_bytes([8; 32]),
         };
-        append_journal_event(&journal, &event).expect("append_journal_event must succeed");
+        append_journal_event(&journal, &event)?;
 
         let mut tracker = ActionReplayTracker::new();
         let replayed = replay_journal(&journal, run, &mut tracker, &[], &[]);
 
-        let replayed = replayed.expect("replay_journal should succeed");
-        assert_eq!(replayed, vec![event]);
+        let replayed = replayed?;
+        check_assert_eq!(replayed, vec![event]);
+        Ok(())
     }
 
     #[test]
-    fn append_strict_persists_submitted_event() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn append_strict_persists_submitted_event() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let run = RunId::new(55);
         let event = JournalEvent::RunAccepted {
@@ -501,19 +545,21 @@
             workflow: WorkflowDigest::from_bytes([1; 32]),
         };
         let result = journal.append_strict(&event);
-        result.expect("action must succeed");
+        result?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0], event);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
+        check_assert_eq!(
+            *events.first().ok_or("events fixture index out of range")?,
+            event
+        );
+        Ok(())
     }
 
     #[test]
-    fn append_strict_rejects_out_of_order_sequence() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn append_strict_rejects_out_of_order_sequence() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let run = RunId::new(60);
         let event0 = JournalEvent::RunAccepted {
@@ -521,9 +567,7 @@
             seq: EventSeq::new(0),
             workflow: WorkflowDigest::from_bytes([1; 32]),
         };
-        journal
-            .append_strict(&event0)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event0)?;
 
         let event2 = JournalEvent::StepStarted {
             run,
@@ -531,21 +575,20 @@
             step: StepIdx::new(0),
             attempt: 1,
         };
-        journal
-            .append_strict(&event2)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event2)?;
 
         let result = journal.events_for_run(run);
         let Err(JournalError::SequenceGap { expected, actual }) = result else {
-            panic!("expected SequenceGap, got {:?}", result);
+            return Err(format!("expected SequenceGap, got {:?}", result).into());
         };
-        assert_eq!(expected, EventSeq::new(1));
-        assert_eq!(actual, EventSeq::new(2));
+        check_assert_eq!(expected, EventSeq::new(1));
+        check_assert_eq!(actual, EventSeq::new(2));
+        Ok(())
     }
 
     #[test]
-    fn persist_strict_flushes_and_reopens_cleanly() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
+    fn persist_strict_flushes_and_reopens_cleanly() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
 
         let run = RunId::new(77);
         let event = JournalEvent::RunAccepted {
@@ -554,55 +597,51 @@
             workflow: WorkflowDigest::from_bytes([5; 32]),
         };
         {
-            let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
-            journal
-                .append_strict(&event)
-                .expect("journal.append_strict must succeed");
+            let journal = FjallJournal::open(temp_dir.path(), None)?;
+            journal.append_strict(&event)?;
         }
 
         let journal2 = FjallJournal::open(temp_dir.path(), None);
-        let journal2 = journal2.expect("journal should reopen cleanly");
-        let events = journal2
-            .events_for_run(run)
-            .expect("events_for_run should succeed after reopen");
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0], event);
+        let journal2 = journal2?;
+        let events = journal2.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
+        check_assert_eq!(
+            *events.first().ok_or("events fixture index out of range")?,
+            event
+        );
+        Ok(())
     }
 
     #[test]
-    fn put_workflow_source_stores_and_retrieves() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_workflow_source_stores_and_retrieves() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let source = vec![b'h', b'e', b'l', b'l', b'o'];
         let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
         let record = WorkflowSourceRecord { digest, source };
-        journal
-            .put_workflow_source(&record)
-            .expect("journal.put_workflow_source must succeed");
+        journal.put_workflow_source(&record)?;
 
-        let retrieved = journal
-            .workflow_source(digest)
-            .expect("workflow_source lookup should succeed");
-        assert_eq!(retrieved, Some(record));
+        let retrieved = journal.workflow_source(digest)?;
+        check_assert_eq!(retrieved, Some(record));
+        Ok(())
     }
 
     #[test]
-    fn put_workflow_source_returns_none_for_missing_digest() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_workflow_source_returns_none_for_missing_digest() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let missing = WorkflowDigest::from_bytes([99; 32]);
-        let result = journal
-            .workflow_source(missing)
-            .expect("lookup should succeed");
-        assert_eq!(result, None);
+        let result = journal.workflow_source(missing)?;
+        check_assert_eq!(result, None);
+        Ok(())
     }
 
     #[test]
-    fn put_run_header_stores_and_retrieves() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_run_header_stores_and_retrieves() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let record = RunHeaderRecord {
             run: RunId::new(123),
@@ -611,20 +650,17 @@
             status: 1,
             accepted_at_ms: 1700000000,
         };
-        journal
-            .put_run_header(&record)
-            .expect("journal.put_run_header must succeed");
+        journal.put_run_header(&record)?;
 
-        let retrieved = journal
-            .run_header(RunId::new(123))
-            .expect("run_header lookup should succeed");
-        assert_eq!(retrieved, Some(record));
+        let retrieved = journal.run_header(RunId::new(123))?;
+        check_assert_eq!(retrieved, Some(record));
+        Ok(())
     }
 
     #[test]
-    fn cc002_run_headers_fails_closed_on_malformed_key() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn cc002_run_headers_fails_closed_on_malformed_key() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let record = RunHeaderRecord {
             run: RunId::new(0xABCD),
@@ -633,54 +669,48 @@
             status: 1,
             accepted_at_ms: 0,
         };
-        journal
-            .put_run_header(&record)
-            .expect("setup: put_run_header");
+        journal.put_run_header(&record)?;
 
         let bad_key: Vec<u8> = vec![PREFIX_RUN_HEADER, 0xAB, 0xCD];
-        journal
-            .run_header
-            .insert(bad_key, b"any-value".to_vec())
-            .expect("malformed key insert at partition level");
+        journal.run_header.insert(bad_key, b"any-value".to_vec())?;
 
         let err = journal
             .run_headers()
-            .expect_err("run_headers must fail closed on malformed key");
+            .err()
+            .ok_or("run_headers must fail closed on malformed key")?;
         match err {
             JournalError::MalformedKeyspaceRow {
                 prefix,
                 expected_len,
                 actual_len,
             } => {
-                assert_eq!(prefix, PREFIX_RUN_HEADER);
-                assert_eq!(expected_len, 9);
-                assert_eq!(actual_len, 3);
+                check_assert_eq!(prefix, PREFIX_RUN_HEADER);
+                check_assert_eq!(expected_len, 9);
+                check_assert_eq!(actual_len, 3);
             }
-            other => panic!("expected MalformedKeyspaceRow, got {other:?}"),
+            other => return Err(format!("expected MalformedKeyspaceRow, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn put_compiled_ir_stores_and_retrieves() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_compiled_ir_stores_and_retrieves() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let record = compiled_ir_record(vec![0xDE, 0xAD, 0xBE, 0xEF]);
         let digest = record.digest;
-        journal
-            .put_compiled_ir(&record)
-            .expect("journal.put_compiled_ir must succeed");
+        journal.put_compiled_ir(&record)?;
 
-        let retrieved = journal
-            .compiled_ir(digest)
-            .expect("compiled_ir lookup should succeed");
-        assert_eq!(retrieved, Some(record));
+        let retrieved = journal.compiled_ir(digest)?;
+        check_assert_eq!(retrieved, Some(record));
+        Ok(())
     }
 
     #[test]
-    fn put_blob_stores_and_retrieves() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_blob_stores_and_retrieves() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let blob_bytes = vec![1, 2, 3, 4, 5];
         let digest: [u8; DIGEST_BYTES] = blake3::hash(&blob_bytes).into();
@@ -688,18 +718,17 @@
             digest,
             bytes: blob_bytes,
         };
-        journal
-            .put_blob(&record)
-            .expect("journal.put_blob must succeed");
+        journal.put_blob(&record)?;
 
-        let retrieved = journal.blob(digest).expect("blob lookup should succeed");
-        assert_eq!(retrieved, Some(record));
+        let retrieved = journal.blob(digest)?;
+        check_assert_eq!(retrieved, Some(record));
+        Ok(())
     }
 
     #[test]
-    fn put_snapshot_stores_and_retrieves() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_snapshot_stores_and_retrieves() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let snapshot = RunSnapshot {
             run: RunId::new(88),
@@ -708,48 +737,48 @@
             slots: vec![1, 2, 3],
             taint: Vec::new(),
         };
-        journal
-            .put_snapshot(&snapshot)
-            .expect("journal.put_snapshot must succeed");
+        journal.put_snapshot(&snapshot)?;
 
-        let retrieved = journal
-            .snapshot(RunId::new(88), EventSeq::new(10))
-            .expect("snapshot lookup should succeed");
-        assert_eq!(retrieved, Some(snapshot));
+        let retrieved = journal.snapshot(RunId::new(88), EventSeq::new(10))?;
+        check_assert_eq!(retrieved, Some(snapshot));
+        Ok(())
     }
 
     #[test]
-    fn put_action_index_stores_and_retrieves() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_action_index_stores_and_retrieves() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let result = journal.put_action_index(ActionId::new(1), RunId::new(2), StepIdx::new(3));
-        result.expect("action must succeed");
+        result?;
+        Ok(())
     }
 
     #[test]
-    fn put_status_index_stores_and_retrieves() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_status_index_stores_and_retrieves() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let result =
             journal.put_status_index(IndexStatusState::Submitted, 1700000000, RunId::new(99));
-        result.expect("action must succeed");
+        result?;
+        Ok(())
     }
 
     #[test]
-    fn put_workflow_index_stores_and_retrieves() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn put_workflow_index_stores_and_retrieves() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let result = journal.put_workflow_index(WorkflowId::new(7), RunId::new(8));
-        result.expect("action must succeed");
+        result?;
+        Ok(())
     }
 
     #[test]
-    fn events_for_run_returns_only_events_for_target_run() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn events_for_run_returns_only_events_for_target_run() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
         let run_a = RunId::new(10);
         let run_b = RunId::new(20);
@@ -771,28 +800,34 @@
             attempt: 1,
         };
 
-        journal
-            .append_journaled(&event_a0)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&event_b0)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&event_a1)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&event_a0)?;
+        journal.append_journaled(&event_b0)?;
+        journal.append_journaled(&event_a1)?;
 
-        let events_a = journal
-            .events_for_run(run_a)
-            .expect("events_for_run should succeed");
-        assert_eq!(events_a.len(), 2);
-        assert_eq!(events_a[0], event_a0);
-        assert_eq!(events_a[1], event_a1);
+        let events_a = journal.events_for_run(run_a)?;
+        check_assert_eq!(events_a.len(), 2);
+        check_assert_eq!(
+            *events_a
+                .first()
+                .ok_or("events_a fixture index out of range")?,
+            event_a0
+        );
+        check_assert_eq!(
+            *events_a
+                .get(1)
+                .ok_or("events_a fixture index out of range")?,
+            event_a1
+        );
 
-        let events_b = journal
-            .events_for_run(run_b)
-            .expect("events_for_run should succeed");
-        assert_eq!(events_b.len(), 1);
-        assert_eq!(events_b[0], event_b0);
+        let events_b = journal.events_for_run(run_b)?;
+        check_assert_eq!(events_b.len(), 1);
+        check_assert_eq!(
+            *events_b
+                .first()
+                .ok_or("events_b fixture index out of range")?,
+            event_b0
+        );
+        Ok(())
     }
 
     #[test]
@@ -869,7 +904,8 @@
     }
 
     #[test]
-    fn decode_record_returns_postcard_decode_failed_for_garbage_payload() {
+    fn decode_record_returns_postcard_decode_failed_for_garbage_payload()
+    -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -881,28 +917,35 @@
             event.seq().get(),
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        )
-        .expect("encoding should succeed");
+        )?;
         let payload_start = 60;
         if let Some(byte) = encoded.get_mut(payload_start) {
             *byte = 0xFF;
         }
-        let payload = &encoded[60..];
+        let payload = encoded
+            .get(60..)
+            .ok_or("encoded fixture index out of range")?;
         let digest = blake3::hash(payload);
-        encoded[24..56].copy_from_slice(digest.as_bytes());
-        let header_prefix = &encoded[..56];
+        encoded
+            .get_mut(24..56)
+            .ok_or("encoded fixture index out of range")?
+            .copy_from_slice(digest.as_bytes());
+        let header_prefix = encoded
+            .get(..56)
+            .ok_or("encoded fixture index out of range")?;
         let checksum = crc32c::crc32c(header_prefix);
-        encoded[56] = (checksum & 0xFF) as u8;
-        encoded[57] = ((checksum >> 8) & 0xFF) as u8;
-        encoded[58] = ((checksum >> 16) & 0xFF) as u8;
-        encoded[59] = ((checksum >> 24) & 0xFF) as u8;
+        encoded
+            .get_mut(56..60)
+            .ok_or("missing checksum field")?
+            .copy_from_slice(&checksum.to_le_bytes());
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
-        assert!(matches!(result, Err(JournalError::PostcardDecodeFailed(_))));
+        check_condition!(matches!(result, Err(JournalError::PostcardDecodeFailed(_))));
+        Ok(())
     }
 
     #[test]
-    fn envelope_round_trips_workflow_source_record() {
+    fn envelope_round_trips_workflow_source_record() -> crate::test_assertions::TestResult {
         let record = WorkflowSourceRecord {
             digest: WorkflowDigest::from_bytes([0xAA; 32]),
             source: vec![1, 2, 3],
@@ -913,19 +956,18 @@
             0,
             &record,
             128,
-        )
-        .expect("encoding should succeed");
+        )?;
 
         let (envelope, decoded) =
-            decode_record::<WorkflowSourceRecord>(&encoded, MAGIC_WORKFLOW_SOURCE, 128)
-                .expect("decoding should succeed");
-        assert_eq!(envelope.magic, MAGIC_WORKFLOW_SOURCE);
-        assert_eq!(envelope.record_kind, RecordKind::WorkflowSource.id());
-        assert_eq!(decoded, record);
+            decode_record::<WorkflowSourceRecord>(&encoded, MAGIC_WORKFLOW_SOURCE, 128)?;
+        check_assert_eq!(envelope.magic, MAGIC_WORKFLOW_SOURCE);
+        check_assert_eq!(envelope.record_kind, RecordKind::WorkflowSource.id());
+        check_assert_eq!(decoded, record);
+        Ok(())
     }
 
     #[test]
-    fn envelope_round_trips_compiled_ir_record() {
+    fn envelope_round_trips_compiled_ir_record() -> crate::test_assertions::TestResult {
         let record = CompiledIrRecord {
             digest: WorkflowDigest::from_bytes([0xBB; 32]),
             ir: vec![4, 5, 6],
@@ -936,31 +978,29 @@
             0,
             &record,
             128,
-        )
-        .expect("encoding should succeed");
+        )?;
 
         let (envelope, decoded) =
-            decode_record::<CompiledIrRecord>(&encoded, MAGIC_COMPILED_ARTIFACT, 128)
-                .expect("decoding should succeed");
-        assert_eq!(envelope.magic, MAGIC_COMPILED_ARTIFACT);
-        assert_eq!(envelope.record_kind, RecordKind::CompiledIr.id());
-        assert_eq!(decoded, record);
+            decode_record::<CompiledIrRecord>(&encoded, MAGIC_COMPILED_ARTIFACT, 128)?;
+        check_assert_eq!(envelope.magic, MAGIC_COMPILED_ARTIFACT);
+        check_assert_eq!(envelope.record_kind, RecordKind::CompiledIr.id());
+        check_assert_eq!(decoded, record);
+        Ok(())
     }
 
     #[test]
-    fn envelope_round_trips_blob_record() {
+    fn envelope_round_trips_blob_record() -> crate::test_assertions::TestResult {
         let record = BlobRecord {
             digest: [0xDD; 32],
             bytes: vec![7, 8, 9],
         };
-        let encoded =
-            encode_record(MAGIC_BLOB, RecordKind::Blob, 0, &record, 128).expect("encoding ok");
+        let encoded = encode_record(MAGIC_BLOB, RecordKind::Blob, 0, &record, 128)?;
 
-        let (envelope, decoded) =
-            decode_record::<BlobRecord>(&encoded, MAGIC_BLOB, 128).expect("decoding ok");
-        assert_eq!(envelope.magic, MAGIC_BLOB);
-        assert_eq!(envelope.record_kind, RecordKind::Blob.id());
-        assert_eq!(decoded, record);
+        let (envelope, decoded) = decode_record::<BlobRecord>(&encoded, MAGIC_BLOB, 128)?;
+        check_assert_eq!(envelope.magic, MAGIC_BLOB);
+        check_assert_eq!(envelope.record_kind, RecordKind::Blob.id());
+        check_assert_eq!(decoded, record);
+        Ok(())
     }
 
     #[test]
@@ -982,43 +1022,41 @@
     }
 
     #[test]
-    fn run_header_returns_none_for_missing_run() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn run_header_returns_none_for_missing_run() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
-        let result = journal
-            .run_header(RunId::new(999))
-            .expect("lookup should succeed");
-        assert_eq!(result, None);
+        let result = journal.run_header(RunId::new(999))?;
+        check_assert_eq!(result, None);
+        Ok(())
     }
 
     #[test]
-    fn compiled_ir_returns_none_for_missing_digest() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn compiled_ir_returns_none_for_missing_digest() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
-        let result = journal
-            .compiled_ir(WorkflowDigest::from_bytes([0; 32]))
-            .expect("lookup should succeed");
-        assert_eq!(result, None);
+        let result = journal.compiled_ir(WorkflowDigest::from_bytes([0; 32]))?;
+        check_assert_eq!(result, None);
+        Ok(())
     }
 
     #[test]
-    fn snapshot_returns_none_for_missing_entry() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn snapshot_returns_none_for_missing_entry() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
-        let result = journal
-            .snapshot(RunId::new(1), EventSeq::new(0))
-            .expect("lookup should succeed");
-        assert_eq!(result, None);
+        let result = journal.snapshot(RunId::new(1), EventSeq::new(0))?;
+        check_assert_eq!(result, None);
+        Ok(())
     }
 
     #[test]
-    fn blob_returns_none_for_missing_digest() {
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+    fn blob_returns_none_for_missing_digest() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
 
-        let result = journal.blob([0; 32]).expect("lookup should succeed");
-        assert_eq!(result, None);
+        let result = journal.blob([0; 32])?;
+        check_assert_eq!(result, None);
+        Ok(())
     }

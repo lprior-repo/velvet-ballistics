@@ -1,63 +1,53 @@
-
 #[test]
-fn compiled_ir_returns_none_for_unwritten_digest() {
-    let (_temp, journal) = temp_journal();
+fn compiled_ir_returns_none_for_unwritten_digest() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let missing = WorkflowDigest::from_bytes([0xAA; DIGEST_BYTES]);
-    let result = journal.compiled_ir(missing).expect("lookup should succeed");
-    assert_eq!(result, None, "missing compiled IR should return None");
+    let result = journal.compiled_ir(missing)?;
+    check_assert_eq!(result, None, "missing compiled IR should return None");
+    Ok(())
 }
 
 #[test]
-fn snapshot_returns_none_for_missing_run() {
-    let (_temp, journal) = temp_journal();
-    let result = journal
-        .snapshot(RunId::new(99999), EventSeq::new(0))
-        .expect("lookup should succeed");
-    assert_eq!(result, None, "missing snapshot should return None");
+fn snapshot_returns_none_for_missing_run() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
+    let result = journal.snapshot(RunId::new(99999), EventSeq::new(0))?;
+    check_assert_eq!(result, None, "missing snapshot should return None");
+    Ok(())
 }
 
 #[test]
-fn blob_returns_none_for_unwritten_digest() {
-    let (_temp, journal) = temp_journal();
-    let result = journal
-        .blob([0x99; DIGEST_BYTES])
-        .expect("lookup should succeed");
-    assert_eq!(result, None, "missing blob should return None");
+fn blob_returns_none_for_unwritten_digest() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
+    let result = journal.blob([0x99; DIGEST_BYTES])?;
+    check_assert_eq!(result, None, "missing blob should return None");
+    Ok(())
 }
 
-
 #[test]
-fn compiled_ir_roundtrip_large_payload() {
-    let (_temp, journal) = temp_journal();
+fn compiled_ir_roundtrip_large_payload() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let ir = vec![0x42u8; 65536];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&ir).into());
     let record = CompiledIrRecord {
         digest,
         ir: ir.clone(),
     };
-    journal
-        .put_compiled_ir(&record)
-        .expect("put should succeed");
-    let loaded = journal
-        .compiled_ir(digest)
-        .expect("get should succeed")
-        .expect("present");
-    assert_eq!(loaded.ir, ir);
+    journal.put_compiled_ir(&record)?;
+    let loaded = journal.compiled_ir(digest)?.ok_or("present")?;
+    check_assert_eq!(loaded.ir, ir);
+    Ok(())
 }
 
-
 #[test]
-fn persist_strict_succeeds_without_prior_writes() {
-    let (_temp, journal) = temp_journal();
-    journal
-        .persist_strict()
-        .expect("persist_strict on idle journal should succeed");
+fn persist_strict_succeeds_without_prior_writes() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
+    journal.persist_strict()?;
+    Ok(())
 }
 
-
 #[test]
-fn write_and_read_single_event() {
-    let (_temp, journal) = temp_journal();
+fn write_and_read_single_event() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(7777);
     let digest = WorkflowDigest::from_bytes([0xDD; DIGEST_BYTES]);
     let event = JournalEvent::RunAccepted {
@@ -65,122 +55,113 @@ fn write_and_read_single_event() {
         seq: EventSeq::new(0),
         workflow: digest,
     };
-    journal
-        .append_strict(&event)
-        .expect("append should succeed");
-    let replayed = journal.events_for_run(run).expect("replay should succeed");
-    assert_eq!(replayed.len(), 1, "should have exactly one event");
-    assert_eq!(replayed[0], event, "replayed event should match original");
+    journal.append_strict(&event)?;
+    let replayed = journal.events_for_run(run)?;
+    check_assert_eq!(replayed.len(), 1, "should have exactly one event");
+    check_assert_eq!(
+        *replayed
+            .first()
+            .ok_or("replayed fixture index out of range")?,
+        event,
+        "replayed event should match original"
+    );
+    Ok(())
 }
 
-
 #[test]
-fn write_batch_100_events_read_all_in_order() {
-    let (_temp, journal) = temp_journal();
+fn write_batch_100_events_read_all_in_order() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(8888);
     let count: u64 = 100;
 
     let events: Vec<JournalEvent> = (0..count)
-        .map(|i| JournalEvent::StepStarted {
-            run,
-            seq: EventSeq::new(i),
-            step: StepIdx::new((i % 256) as u16),
-            attempt: 1,
+        .map(|i| {
+            Ok(JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(i),
+                step: StepIdx::new(u16::try_from(i % 256)?),
+                attempt: 1,
+            })
         })
-        .collect();
+        .collect::<Result<_, std::num::TryFromIntError>>()
+        .map_err(|e| e.to_string())?;
 
-    journal
-        .append_strict_batch(&events)
-        .expect("batch append should succeed");
+    journal.append_strict_batch(&events)?;
 
-    let replayed = journal.events_for_run(run).expect("replay should succeed");
-    assert_eq!(
+    let replayed = journal.events_for_run(run)?;
+    check_assert_eq!(
         replayed.len(),
-        count as usize,
+        usize::try_from(count)?,
         "should have exactly 100 events"
     );
 
     for (i, event) in replayed.iter().enumerate() {
-        assert_eq!(
+        check_assert_eq!(
             event.seq().get(),
-            i as u64,
+            u64::try_from(i)?,
             "event at index {} should have seq {}",
             i,
             i
         );
-        assert_eq!(event.run_id(), run, "all events should belong to same run");
-        assert_eq!(
-            *event, events[i],
+        check_assert_eq!(event.run_id(), run, "all events should belong to same run");
+        check_assert_eq!(
+            *event,
+            *events.get(i).ok_or("events fixture index out of range")?,
             "event at index {} should match original",
             i
         );
     }
+    Ok(())
 }
 
-
 #[test]
-fn read_from_empty_journal_returns_nothing() {
-    let (_temp, journal) = temp_journal();
+fn read_from_empty_journal_returns_nothing() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
 
-    let events = journal
-        .events_for_run(RunId::new(1))
-        .expect("events_for_run on empty journal should succeed");
-    assert_eq!(events.len(), 0, "empty journal should have no events");
+    let events = journal.events_for_run(RunId::new(1))?;
+    check_assert_eq!(events.len(), 0, "empty journal should have no events");
 
-    let source = journal
-        .workflow_source(WorkflowDigest::from_bytes([0; DIGEST_BYTES]))
-        .expect("workflow_source on empty journal should succeed");
-    assert_eq!(
-        source, None,
+    let source = journal.workflow_source(WorkflowDigest::from_bytes([0; DIGEST_BYTES]))?;
+    check_assert_eq!(
+        source,
+        None,
         "empty journal should return None for workflow source"
     );
 
-    let ir = journal
-        .compiled_ir(WorkflowDigest::from_bytes([0; DIGEST_BYTES]))
-        .expect("compiled_ir on empty journal should succeed");
-    assert_eq!(ir, None, "empty journal should return None for compiled IR");
+    let ir = journal.compiled_ir(WorkflowDigest::from_bytes([0; DIGEST_BYTES]))?;
+    check_assert_eq!(ir, None, "empty journal should return None for compiled IR");
 
-    let header = journal
-        .run_header(RunId::new(1))
-        .expect("run_header on empty journal should succeed");
-    assert_eq!(
-        header, None,
+    let header = journal.run_header(RunId::new(1))?;
+    check_assert_eq!(
+        header,
+        None,
         "empty journal should return None for run header"
     );
 
-    let snap = journal
-        .snapshot(RunId::new(1), EventSeq::new(0))
-        .expect("snapshot on empty journal should succeed");
-    assert_eq!(snap, None, "empty journal should return None for snapshot");
+    let snap = journal.snapshot(RunId::new(1), EventSeq::new(0))?;
+    check_assert_eq!(snap, None, "empty journal should return None for snapshot");
 
-    let blob = journal
-        .blob([0; DIGEST_BYTES])
-        .expect("blob on empty journal should succeed");
-    assert_eq!(blob, None, "empty journal should return None for blob");
+    let blob = journal.blob([0; DIGEST_BYTES])?;
+    check_assert_eq!(blob, None, "empty journal should return None for blob");
 
-    let headers = journal
-        .run_headers()
-        .expect("run_headers on empty journal should succeed");
-    assert_eq!(headers.len(), 0, "empty journal should have no run headers");
+    let headers = journal.run_headers()?;
+    check_assert_eq!(headers.len(), 0, "empty journal should have no run headers");
+    Ok(())
 }
 
-
 #[test]
-fn header_validation_rejects_corrupted_magic_in_stored_event() {
-    let (_temp, journal) = temp_journal();
+fn header_validation_rejects_corrupted_magic_in_stored_event() -> crate::test_assertions::TestResult
+{
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(9001);
     let event = make_event(run, 0);
-    journal
-        .append_strict(&event)
-        .expect("append should succeed");
+    journal.append_strict(&event)?;
 
-    let key =
-        crate::keys::run_event_key(run, EventSeq::new(0)).expect("key construction should succeed");
+    let key = crate::keys::run_event_key(run, EventSeq::new(0))?;
     let mut value = journal
         .events
-        .get(key.as_slice())
-        .expect("fjall get should succeed")
-        .expect("event should exist")
+        .get(key.as_slice())?
+        .ok_or("event should exist")?
         .to_vec();
 
     let garbage_magic: u32 = 0xDEAD_BEEF;
@@ -188,23 +169,25 @@ fn header_validation_rejects_corrupted_magic_in_stored_event() {
     if let Some(slice) = value.get_mut(0..4) {
         slice.copy_from_slice(&magic_bytes);
     }
-    let checksum = crc32c::crc32c(&value[..CRC_OFFSET]);
+    let checksum = crc32c::crc32c(
+        value
+            .get(..CRC_OFFSET)
+            .ok_or("value fixture index out of range")?,
+    );
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = value.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
         slice.copy_from_slice(&crc_bytes);
     }
 
-    journal
-        .events
-        .insert(key.to_vec(), value)
-        .expect("insert should succeed");
+    journal.events.insert(key.to_vec(), value)?;
 
     let result = journal.events_for_run(run);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::BadMagic { .. })),
         "corrupted magic in stored event must yield BadMagic, got {:?}",
         result
     );
+    Ok(())
 }
 
 #[test]
@@ -240,7 +223,6 @@ fn events_for_run_rejects_header_payload_kind_mismatch() -> Result<(), Box<dyn s
         Ok(_) | Err(_) => Err(Box::new(JournalError::InvalidEvent)),
     }
 }
-
 
 #[test]
 fn events_for_run_rejects_ask_timed_out_envelope_with_ask_answered_payload()
@@ -322,23 +304,19 @@ fn events_for_run_rejects_ask_answered_envelope_with_ask_timed_out_payload()
     }
 }
 
-
 #[test]
-fn header_validation_rejects_wrong_schema_version_in_stored_event() {
-    let (_temp, journal) = temp_journal();
+fn header_validation_rejects_wrong_schema_version_in_stored_event()
+-> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(9002);
     let event = make_event(run, 0);
-    journal
-        .append_strict(&event)
-        .expect("append should succeed");
+    journal.append_strict(&event)?;
 
-    let key =
-        crate::keys::run_event_key(run, EventSeq::new(0)).expect("key construction should succeed");
+    let key = crate::keys::run_event_key(run, EventSeq::new(0))?;
     let mut value = journal
         .events
-        .get(key.as_slice())
-        .expect("fjall get should succeed")
-        .expect("event should exist")
+        .get(key.as_slice())?
+        .ok_or("event should exist")?
         .to_vec();
 
     let future_version: u16 = 99;
@@ -346,29 +324,30 @@ fn header_validation_rejects_wrong_schema_version_in_stored_event() {
     if let Some(slice) = value.get_mut(4..6) {
         slice.copy_from_slice(&version_bytes);
     }
-    let checksum = crc32c::crc32c(&value[..CRC_OFFSET]);
+    let checksum = crc32c::crc32c(
+        value
+            .get(..CRC_OFFSET)
+            .ok_or("value fixture index out of range")?,
+    );
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = value.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
         slice.copy_from_slice(&crc_bytes);
     }
 
-    journal
-        .events
-        .insert(key.to_vec(), value)
-        .expect("insert should succeed");
+    journal.events.insert(key.to_vec(), value)?;
 
     let result = journal.events_for_run(run);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::UnsupportedSchemaVersion { .. })),
         "wrong schema version in stored event must yield UnsupportedSchemaVersion, got {:?}",
         result
     );
+    Ok(())
 }
 
-
 #[test]
-fn snapshot_roundtrip_preserves_all_fields() {
-    let (_temp, journal) = temp_journal();
+fn snapshot_roundtrip_preserves_all_fields() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(7777);
     let workflow = WorkflowDigest::from_bytes([0x77; DIGEST_BYTES]);
     let slots = vec![0x01_u8, 0x02, 0x03, 0x04];
@@ -381,24 +360,22 @@ fn snapshot_roundtrip_preserves_all_fields() {
         taint: taint.clone(),
     };
 
-    journal
-        .put_snapshot(&snapshot)
-        .expect("put_snapshot should succeed");
+    journal.put_snapshot(&snapshot)?;
     let loaded = journal
-        .snapshot(run, EventSeq::new(42))
-        .expect("snapshot get should succeed")
-        .expect("snapshot should exist");
+        .snapshot(run, EventSeq::new(42))?
+        .ok_or("snapshot should exist")?;
 
-    assert_eq!(loaded.run, run, "run must match");
-    assert_eq!(loaded.seq, EventSeq::new(42), "seq must match");
-    assert_eq!(loaded.workflow, workflow, "workflow must match");
-    assert_eq!(loaded.slots, slots, "slots must match byte-for-byte");
-    assert_eq!(loaded.taint, taint, "taint must match byte-for-byte");
+    check_assert_eq!(loaded.run, run, "run must match");
+    check_assert_eq!(loaded.seq, EventSeq::new(42), "seq must match");
+    check_assert_eq!(loaded.workflow, workflow, "workflow must match");
+    check_assert_eq!(loaded.slots, slots, "slots must match byte-for-byte");
+    check_assert_eq!(loaded.taint, taint, "taint must match byte-for-byte");
+    Ok(())
 }
 
 #[test]
-fn snapshot_roundtrip_with_empty_slots_and_taint() {
-    let (_temp, journal) = temp_journal();
+fn snapshot_roundtrip_with_empty_slots_and_taint() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(7778);
     let workflow = WorkflowDigest::from_bytes([0; DIGEST_BYTES]);
     let snapshot = RunSnapshot {
@@ -409,23 +386,20 @@ fn snapshot_roundtrip_with_empty_slots_and_taint() {
         taint: vec![],
     };
 
-    journal
-        .put_snapshot(&snapshot)
-        .expect("put_snapshot should succeed");
+    journal.put_snapshot(&snapshot)?;
     let loaded = journal
-        .snapshot(run, EventSeq::new(0))
-        .expect("snapshot get should succeed")
-        .expect("snapshot should exist");
+        .snapshot(run, EventSeq::new(0))?
+        .ok_or("snapshot should exist")?;
 
-    assert_eq!(loaded.slots.len(), 0, "slots should be empty");
-    assert_eq!(loaded.taint.len(), 0, "taint should be empty");
-    assert_eq!(loaded, snapshot, "full snapshot must round-trip");
+    check_assert_eq!(loaded.slots.len(), 0, "slots should be empty");
+    check_assert_eq!(loaded.taint.len(), 0, "taint should be empty");
+    check_assert_eq!(loaded, snapshot, "full snapshot must round-trip");
+    Ok(())
 }
 
-
 #[test]
-fn source_marker_roundtrip_preserves_content_and_digest() {
-    let (_temp, journal) = temp_journal();
+fn source_marker_roundtrip_preserves_content_and_digest() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let source = b"workflow:\n  name: edge_test\n  steps: []".to_vec();
     let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
     let record = WorkflowSourceRecord {
@@ -433,24 +407,23 @@ fn source_marker_roundtrip_preserves_content_and_digest() {
         source: source.clone(),
     };
 
-    journal
-        .put_workflow_source(&record)
-        .expect("put_workflow_source should succeed");
+    journal.put_workflow_source(&record)?;
     let loaded = journal
-        .workflow_source(digest)
-        .expect("workflow_source get should succeed")
-        .expect("workflow source should exist");
+        .workflow_source(digest)?
+        .ok_or("workflow source should exist")?;
 
-    assert_eq!(
-        loaded.source, source,
+    check_assert_eq!(
+        loaded.source,
+        source,
         "source bytes must round-trip exactly"
     );
-    assert_eq!(loaded.digest, digest, "digest must round-trip exactly");
+    check_assert_eq!(loaded.digest, digest, "digest must round-trip exactly");
+    Ok(())
 }
 
 #[test]
-fn source_marker_roundtrip_with_minimal_source() {
-    let (_temp, journal) = temp_journal();
+fn source_marker_roundtrip_with_minimal_source() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let source: Vec<u8> = vec![];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
     let record = WorkflowSourceRecord {
@@ -458,77 +431,85 @@ fn source_marker_roundtrip_with_minimal_source() {
         source: source.clone(),
     };
 
-    journal
-        .put_workflow_source(&record)
-        .expect("put_workflow_source should succeed for empty source");
+    journal.put_workflow_source(&record)?;
     let loaded = journal
-        .workflow_source(digest)
-        .expect("workflow_source get should succeed")
-        .expect("workflow source should exist");
+        .workflow_source(digest)?
+        .ok_or("workflow source should exist")?;
 
-    assert_eq!(loaded.source.len(), 0, "empty source should round-trip");
-    assert_eq!(loaded.source, source);
+    check_assert_eq!(loaded.source.len(), 0, "empty source should round-trip");
+    check_assert_eq!(loaded.source, source);
+    Ok(())
 }
 
-
 #[test]
-fn multiple_persist_strict_calls_succeed() {
-    let (_temp, journal) = temp_journal();
+fn multiple_persist_strict_calls_succeed() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(9900);
     let event = make_event(run, 0);
-    journal.append_strict(&event).expect("first append");
-    journal.persist_strict().expect("first persist");
-    journal.persist_strict().expect("second persist");
-    journal.persist_strict().expect("third persist");
-    let replayed = journal.events_for_run(run).expect("replay should succeed");
-    assert_eq!(replayed.len(), 1);
+    journal.append_strict(&event)?;
+    journal.persist_strict()?;
+    journal.persist_strict()?;
+    journal.persist_strict()?;
+    let replayed = journal.events_for_run(run)?;
+    check_assert_eq!(replayed.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn fjall_fsync_boundary() {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
+fn fjall_fsync_boundary() -> crate::test_assertions::TestResult {
+    let temp = tempfile::tempdir()?;
     let path = temp.path().to_path_buf();
     let run = RunId::new(4242);
     {
-        let journal = FjallJournal::open(&path, None).expect("journal open should succeed");
+        let journal = FjallJournal::open(&path, None)?;
         let first = make_event(run, 0);
         let second = make_event(run, 1);
-        journal
-            .append_journaled(&first)
-            .expect("unfsynced append should succeed");
-        journal
-            .append_journaled(&second)
-            .expect("unfsynced append should succeed");
-        let visible = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(
+        journal.append_journaled(&first)?;
+        journal.append_journaled(&second)?;
+        let visible = journal.events_for_run(run)?;
+        check_assert_eq!(
             visible.len(),
             2,
             "unfsynced appends must be visible pre-barrier"
         );
         let strict = make_event(run, 2);
-        journal
-            .append_strict(&strict)
-            .expect("strict append should succeed");
-        journal
-            .persist_strict()
-            .expect("explicit barrier should succeed");
+        journal.append_strict(&strict)?;
+        journal.persist_strict()?;
     }
-    let reopened = FjallJournal::open(&path, None).expect("journal should reopen after drop");
-    let replayed = reopened.events_for_run(run).expect("replay should succeed");
-    assert_eq!(
+    let reopened = FjallJournal::open(&path, None)?;
+    let replayed = reopened.events_for_run(run)?;
+    check_assert_eq!(
         replayed.len(),
         3,
         "all three events must survive the barrier plus reopen"
     );
-    assert_eq!(replayed[0].seq(), EventSeq::new(0));
-    assert_eq!(replayed[1].seq(), EventSeq::new(1));
-    assert_eq!(replayed[2].seq(), EventSeq::new(2));
+    check_assert_eq!(
+        (*replayed
+            .first()
+            .ok_or("replayed fixture index out of range")?)
+        .seq(),
+        EventSeq::new(0)
+    );
+    check_assert_eq!(
+        (*replayed
+            .get(1)
+            .ok_or("replayed fixture index out of range")?)
+        .seq(),
+        EventSeq::new(1)
+    );
+    check_assert_eq!(
+        (*replayed
+            .get(2)
+            .ok_or("replayed fixture index out of range")?)
+        .seq(),
+        EventSeq::new(2)
+    );
+    Ok(())
 }
 
-
 #[test]
-fn interleaved_writes_to_different_runs_preserves_ordering() {
-    let (_temp, journal) = temp_journal();
+fn interleaved_writes_to_different_runs_preserves_ordering() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run_a = RunId::new(10001);
     let run_b = RunId::new(10002);
     let digest = WorkflowDigest::from_bytes([0x11; DIGEST_BYTES]);
@@ -563,50 +544,84 @@ fn interleaved_writes_to_different_runs_preserves_ordering() {
             attempt: 1,
         },
     ];
-    journal
-        .append_strict_batch(&events)
-        .expect("batch should succeed");
+    journal.append_strict_batch(&events)?;
 
-    let replayed_a = journal.events_for_run(run_a).expect("replay A");
-    let replayed_b = journal.events_for_run(run_b).expect("replay B");
+    let replayed_a = journal.events_for_run(run_a)?;
+    let replayed_b = journal.events_for_run(run_b)?;
 
-    assert_eq!(replayed_a.len(), 3, "run A should have 3 events");
-    assert_eq!(replayed_b.len(), 2, "run B should have 2 events");
-    assert_eq!(replayed_a[0].seq().get(), 0);
-    assert_eq!(replayed_a[1].seq().get(), 1);
-    assert_eq!(replayed_a[2].seq().get(), 2);
-    assert_eq!(replayed_b[0].seq().get(), 0);
-    assert_eq!(replayed_b[1].seq().get(), 1);
+    check_assert_eq!(replayed_a.len(), 3, "run A should have 3 events");
+    check_assert_eq!(replayed_b.len(), 2, "run B should have 2 events");
+    check_assert_eq!(
+        (*replayed_a
+            .first()
+            .ok_or("replayed_a fixture index out of range")?)
+        .seq()
+        .get(),
+        0
+    );
+    check_assert_eq!(
+        (*replayed_a
+            .get(1)
+            .ok_or("replayed_a fixture index out of range")?)
+        .seq()
+        .get(),
+        1
+    );
+    check_assert_eq!(
+        (*replayed_a
+            .get(2)
+            .ok_or("replayed_a fixture index out of range")?)
+        .seq()
+        .get(),
+        2
+    );
+    check_assert_eq!(
+        (*replayed_b
+            .first()
+            .ok_or("replayed_b fixture index out of range")?)
+        .seq()
+        .get(),
+        0
+    );
+    check_assert_eq!(
+        (*replayed_b
+            .get(1)
+            .ok_or("replayed_b fixture index out of range")?)
+        .seq()
+        .get(),
+        1
+    );
+    Ok(())
 }
 
-
 #[test]
-fn append_strict_batch_single_element_roundtrips() {
-    let (_temp, journal) = temp_journal();
+fn append_strict_batch_single_element_roundtrips() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(10100);
     let event = make_event(run, 0);
-    journal
-        .append_strict_batch(&[event.clone()])
-        .expect("single-element batch");
-    let replayed = journal.events_for_run(run).expect("replay");
-    assert_eq!(replayed.len(), 1);
-    assert_eq!(replayed[0], event);
+    journal.append_strict_batch(std::slice::from_ref(&event))?;
+    let replayed = journal.events_for_run(run)?;
+    check_assert_eq!(replayed.len(), 1);
+    check_assert_eq!(
+        *replayed
+            .first()
+            .ok_or("replayed fixture index out of range")?,
+        event
+    );
+    Ok(())
 }
 
-
 #[test]
-fn duplicate_event_after_batch_commit_is_rejected() {
-    let (_temp, journal) = temp_journal();
+fn duplicate_event_after_batch_commit_is_rejected() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(10200);
     let event = make_event(run, 0);
-    journal
-        .append_strict_batch(&[event.clone()])
-        .expect("batch commit");
+    journal.append_strict_batch(std::slice::from_ref(&event))?;
     let result = journal.append_strict(&event);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::DuplicateEvent { .. })),
         "duplicate after batch should be rejected, got {:?}",
         result
     );
+    Ok(())
 }
-

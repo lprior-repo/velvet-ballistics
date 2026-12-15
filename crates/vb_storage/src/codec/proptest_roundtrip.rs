@@ -12,9 +12,7 @@ const MAX_PAYLOAD: u32 = 65536;
 fn test_digest(data: &[u8]) -> [u8; DIGEST_BYTES] {
     let mut hasher = Hasher::new();
     hasher.update(data);
-    hasher.finalize().as_bytes()[0..DIGEST_BYTES]
-        .try_into()
-        .unwrap_or([0u8; DIGEST_BYTES])
+    *hasher.finalize().as_bytes()
 }
 
 proptest! {
@@ -26,17 +24,15 @@ proptest! {
             digest,
             bytes: bytes.to_vec(),
         };
-        let encoded = encode_record(MAGIC_BLOB, RecordKind::Blob, 1, &record, MAX_PAYLOAD)
-            .expect("encode failed");
+        let encoded = encode_record(MAGIC_BLOB, RecordKind::Blob, 1, &record, MAX_PAYLOAD)?;
 
-        let decoded = decode_record(&encoded, MAGIC_BLOB, MAX_PAYLOAD)
-            .expect("decode failed");
+        let decoded = decode_record(&encoded, MAGIC_BLOB, MAX_PAYLOAD)?;
         let envelope = decoded.0;
         let result: BlobRecord = decoded.1;
 
-        assert_eq!(envelope.record_kind, 40);
-        assert_eq!(result.digest, record.digest);
-        assert_eq!(result.bytes, record.bytes);
+        prop_assert_eq!(envelope.record_kind, 40);
+        prop_assert_eq!(result.digest, record.digest);
+        prop_assert_eq!(result.bytes, record.bytes);
     }
 }
 
@@ -49,16 +45,14 @@ proptest! {
             digest,
             bytes: data.clone(),
         };
-        let encoded = encode_record(MAGIC_BLOB, RecordKind::Blob, 1, &record, MAX_PAYLOAD)
-            .expect("encode failed");
+        let encoded = encode_record(MAGIC_BLOB, RecordKind::Blob, 1, &record, MAX_PAYLOAD)?;
 
-        let decoded = decode_record(&encoded, MAGIC_BLOB, MAX_PAYLOAD)
-            .expect("decode failed");
+        let decoded = decode_record(&encoded, MAGIC_BLOB, MAX_PAYLOAD)?;
         let envelope = decoded.0;
         let result: BlobRecord = decoded.1;
 
-        assert_eq!(envelope.record_kind, 40);
-        assert_eq!(result.bytes, data);
+        prop_assert_eq!(envelope.record_kind, 40);
+        prop_assert_eq!(result.bytes, data);
     }
 }
 
@@ -67,21 +61,21 @@ proptest! {
     fn known_kind_validation(kind in 0u16..=65535) {
         let known = crate::codec::is_known_record_kind(kind);
         let validate_result = validate_known_record_kind(kind);
-        assert_eq!(known, validate_result.is_ok());
+        prop_assert_eq!(known, validate_result.is_ok());
     }
 }
 
 #[test]
-fn empty_blob_roundtrip() {
+fn empty_blob_roundtrip() -> crate::test_assertions::TestResult {
     let digest = test_digest(&[]);
     let record = BlobRecord {
         digest,
         bytes: vec![],
     };
-    let encoded = encode_record(MAGIC_BLOB, RecordKind::Blob, 1, &record, MAX_PAYLOAD)
-        .expect("encode failed");
+    let encoded = encode_record(MAGIC_BLOB, RecordKind::Blob, 1, &record, MAX_PAYLOAD)?;
 
-    let decoded = decode_record(&encoded, MAGIC_BLOB, MAX_PAYLOAD).expect("decode failed");
+    let decoded = decode_record(&encoded, MAGIC_BLOB, MAX_PAYLOAD)?;
     let result: BlobRecord = decoded.1;
-    assert_eq!(result.bytes, Vec::<u8>::new());
+    check_assert_eq!(result.bytes, Vec::<u8>::new());
+    Ok(())
 }

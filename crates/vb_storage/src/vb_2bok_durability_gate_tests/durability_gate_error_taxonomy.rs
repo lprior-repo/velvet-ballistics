@@ -2,7 +2,7 @@
     #[test]
     fn artifact_malformed_error_code() -> Result<(), String> {
         let code = JournalError::ARTIFACT_MALFORMED_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4017,
             "ArtifactMalformed must have diagnostic code 0x4017"
@@ -13,7 +13,7 @@
     #[test]
     fn artifact_checksum_mismatch_error_code() -> Result<(), String> {
         let code = JournalError::ARTIFACT_CHECKSUM_MISMATCH_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4018,
             "ArtifactChecksumMismatch must have diagnostic code 0x4018"
@@ -24,7 +24,7 @@
     #[test]
     fn bad_magic_error_code() -> Result<(), String> {
         let code = JournalError::BAD_MAGIC_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x400B,
             "BadMagic must have diagnostic code 0x400B"
@@ -35,7 +35,7 @@
     #[test]
     fn header_checksum_mismatch_error_code() -> Result<(), String> {
         let code = JournalError::HEADER_CHECKSUM_MISMATCH_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4012,
             "HeaderChecksumMismatch must have diagnostic code 0x4012"
@@ -46,7 +46,7 @@
     #[test]
     fn payload_digest_mismatch_error_code() -> Result<(), String> {
         let code = JournalError::PAYLOAD_DIGEST_MISMATCH_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4013,
             "PayloadDigestMismatch must have diagnostic code 0x4013"
@@ -57,7 +57,7 @@
     #[test]
     fn header_length_mismatch_error_code() -> Result<(), String> {
         let code = JournalError::HEADER_LENGTH_MISMATCH_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4010,
             "HeaderLengthMismatch must have diagnostic code 0x4010"
@@ -68,7 +68,7 @@
     #[test]
     fn payload_too_large_error_code() -> Result<(), String> {
         let code = JournalError::PAYLOAD_TOO_LARGE_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4011,
             "PayloadTooLarge must have diagnostic code 0x4011"
@@ -79,7 +79,7 @@
     #[test]
     fn unexpected_eof_error_code() -> Result<(), String> {
         let code = JournalError::UNEXPECTED_EOF_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4014,
             "UnexpectedEof must have diagnostic code 0x4014"
@@ -90,7 +90,7 @@
     #[test]
     fn postcard_decode_failed_error_code() -> Result<(), String> {
         let code = JournalError::POSTCARD_DECODE_FAILED_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4015,
             "PostcardDecodeFailed must have diagnostic code 0x4015"
@@ -101,7 +101,7 @@
     #[test]
     fn unknown_record_kind_error_code() -> Result<(), String> {
         let code = JournalError::UNKNOWN_RECORD_KIND_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x400E,
             "UnknownRecordKind must have diagnostic code 0x400E"
@@ -112,7 +112,7 @@
     #[test]
     fn process_lock_held_error_code() -> Result<(), String> {
         let code = JournalError::PROCESS_LOCK_HELD_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x401A,
             "ProcessLockHeld must have diagnostic code 0x401A"
@@ -123,7 +123,7 @@
     #[test]
     fn write_lock_poisoned_error_code() -> Result<(), String> {
         let code = JournalError::WRITE_LOCK_POISONED_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x4005,
             "WriteLockPoisoned must have diagnostic code 0x4005"
@@ -134,7 +134,7 @@
     #[test]
     fn unsupported_schema_version_error_code() -> Result<(), String> {
         let code = JournalError::UNSUPPORTED_SCHEMA_VERSION_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x400C,
             "UnsupportedSchemaVersion must have diagnostic code 0x400C"
@@ -145,14 +145,13 @@
     #[test]
     fn migration_required_error_code() -> Result<(), String> {
         let code = JournalError::MIGRATION_REQUIRED_CODE;
-        assert_eq!(
+        check_assert_eq!(
             code.code(),
             0x400D,
             "MigrationRequired must have diagnostic code 0x400D"
         );
         Ok(())
     }
-
 
     #[test]
     fn bdd_relaxed_policy_accepts_without_gate_validation() -> Result<(), String> {
@@ -165,14 +164,14 @@
         let loaded = journal
             .compiled_ir(result.digest)
             .map_err(|e| format!("read: {e}"))?;
-        assert!(
+        check_condition!(
             loaded.is_some(),
             "artifact must be persisted in compiled_ir keyspace"
         );
 
-        assert_eq!(result.verification.gate_count, 0, "gate_count must be 0");
-        assert!(!result.verification.durable, "durable must be false");
-        assert_eq!(result.source_digest, workflow.digest());
+        check_assert_eq!(result.verification.gate_count, 0, "gate_count must be 0");
+        check_condition!(!result.verification.durable, "durable must be false");
+        check_assert_eq!(result.source_digest, workflow.digest());
 
         Ok(())
     }
@@ -185,11 +184,12 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Journaled)
             .map_err(|e| format!("submit failed: {e}"))?;
 
-        assert_eq!(
-            result.verification.gate_count, 0,
+        check_assert_eq!(
+            result.verification.gate_count,
+            0,
             "aggregate count is not proof evidence"
         );
-        assert!(!result.verification.durable, "durable must be false");
+        check_condition!(!result.verification.durable, "durable must be false");
 
         crate::admission::verify_accepted_artifact_for_policy(&result, RuntimePolicy::Journaled)
             .map_err(|e| e.to_string())?;
@@ -204,11 +204,12 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
             .map_err(|e| format!("submit failed: {e}"))?;
 
-        assert_eq!(
-            result.verification.gate_count, 0,
+        check_assert_eq!(
+            result.verification.gate_count,
+            0,
             "aggregate count is not proof evidence"
         );
-        assert!(
+        check_condition!(
             !result.verification.durable,
             "proof bytes cannot self-certify a durable acknowledgement"
         );
@@ -228,7 +229,7 @@
         let digest_b = admit_compiled_artifact(&journal, &workflow)
             .map_err(|e| format!("second admit: {e}"))?;
 
-        assert_eq!(digest_a, digest_b, "both calls must return same digest");
+        check_assert_eq!(digest_a, digest_b, "both calls must return same digest");
 
         Ok(())
     }
@@ -246,12 +247,13 @@
             .map_err(|e| format!("read: {e}"))?;
         let record = loaded.ok_or_else(|| String::from("artifact not found"))?;
 
-        assert!(
+        check_condition!(
             !record.ir.is_empty(),
             "retrieved ir bytes must be non-empty"
         );
-        assert_eq!(
-            record.digest, artifact.digest,
+        check_assert_eq!(
+            record.digest,
+            artifact.digest,
             "retrieved digest must equal accepted artifact digest"
         );
 
@@ -287,7 +289,7 @@
         let loaded_source = journal
             .workflow_source(source_digest)
             .map_err(|e| format!("read ws: {e}"))?;
-        assert!(
+        check_condition!(
             loaded_source.is_some(),
             "workflow_source must be readable after batch commit"
         );
@@ -295,7 +297,7 @@
         let loaded_blob = journal
             .blob(blob_digest)
             .map_err(|e| format!("read blob: {e}"))?;
-        assert!(
+        check_condition!(
             loaded_blob.is_some(),
             "blob must be readable after batch commit"
         );
@@ -313,12 +315,12 @@
         let computed = accepted_artifact_digest(&artifact)
             .map_err(|e| format!("accepted artifact digest failed: {e}"))?;
 
-        assert_eq!(
+        check_assert_eq!(
             artifact.source_digest.as_bytes(),
             workflow.digest().as_bytes(),
             "source digest must equal workflow.digest()"
         );
-        assert_eq!(artifact.digest, computed);
+        check_assert_eq!(artifact.digest, computed);
 
         Ok(())
     }
@@ -332,7 +334,7 @@
             let event = JournalEvent::StepStarted {
                 run,
                 seq: EventSeq::new(i),
-                step: StepIdx::new(i as u16),
+                step: StepIdx::new(u16::try_from(i).map_err(|e| e.to_string())?),
                 attempt: 1,
             };
             journal
@@ -345,9 +347,9 @@
             .map_err(|e| format!("replay: {e}"))?;
 
         for (i, event) in replayed.iter().enumerate() {
-            assert_eq!(
+            check_assert_eq!(
                 event.seq().get(),
-                i as u64,
+                u64::try_from(i).map_err(|e| e.to_string())?,
                 "event {} must have seq {}",
                 i,
                 i
@@ -367,7 +369,7 @@
         };
 
         let result = journal.put_workflow_source(&record);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "forged digest must yield PayloadDigestMismatch"
         );
@@ -385,7 +387,7 @@
         };
 
         let result = journal.put_blob(&record);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "forged digest must yield PayloadDigestMismatch"
         );
@@ -404,11 +406,11 @@
             source: b"not the right hash".to_vec(),
         });
 
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "forged digest must yield PayloadDigestMismatch"
         );
-        assert_eq!(batch.len(), 0, "batch.len() must remain 0 after failed put");
+        check_assert_eq!(batch.len(), 0, "batch.len() must remain 0 after failed put");
 
         Ok(())
     }
@@ -423,11 +425,11 @@
             bytes: b"wrong hash".to_vec(),
         });
 
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "forged digest must yield PayloadDigestMismatch"
         );
-        assert_eq!(batch.len(), 0, "batch.len() must remain 0 after failed put");
+        check_assert_eq!(batch.len(), 0, "batch.len() must remain 0 after failed put");
 
         Ok(())
     }
@@ -443,7 +445,7 @@
         };
 
         let result = journal.put_workflow_source(&record);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "all-zero digest must reject non-empty content"
         );
@@ -477,7 +479,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "corrupt payload must yield PayloadDigestMismatch"
         );
@@ -503,7 +505,7 @@
 
         let result =
             decode_record::<JournalEvent>(&bytes, MAGIC_BLOB, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::BadMagic { .. })),
             "wrong magic must yield BadMagic"
         );
@@ -536,7 +538,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::HeaderChecksumMismatch)),
             "CRC bit flip must yield HeaderChecksumMismatch"
         );
@@ -569,7 +571,11 @@
             .ok_or_else(|| String::from("schema version field not found"))?
             .copy_from_slice(&future_version.to_le_bytes());
 
-        let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
+        let checksum = crc32c::crc32c(
+            bytes
+                .get(..CRC_OFFSET)
+                .ok_or("bytes fixture index out of range")?,
+        );
         bytes
             .get_mut(CRC_OFFSET..CRC_OFFSET + 4)
             .ok_or_else(|| String::from("CRC field not found"))?
@@ -580,7 +586,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::UnsupportedSchemaVersion { .. })),
             "future schema version must yield UnsupportedSchemaVersion"
         );
@@ -605,13 +611,15 @@
         )
         .map_err(|e| format!("encode: {e}"))?;
 
-        let truncated = &full[..RECORD_HEADER_BYTES];
+        let truncated = full
+            .get(..RECORD_HEADER_BYTES)
+            .ok_or("full fixture index out of range")?;
         let result = decode_record::<JournalEvent>(
             truncated,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::UnexpectedEof)),
             "truncated record must yield UnexpectedEof"
         );
@@ -621,7 +629,13 @@
 
     #[test]
     fn bdd_payload_exceeding_max_size_rejected() -> Result<(), String> {
-        let big_value = vec![0xFFu8; MAX_JOURNAL_EVENT_PAYLOAD_BYTES as usize + 1];
+        let big_value = vec![
+            0xFFu8;
+            usize::try_from(MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+                .map_err(|e| e.to_string())?
+                .checked_add(1)
+                .ok_or("oversized payload overflow")?
+        ];
         let event = JournalEvent::SlotWrittenEvent {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -637,7 +651,7 @@
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadTooLarge { .. })),
             "oversized payload must yield PayloadTooLarge"
         );
@@ -653,7 +667,7 @@
             FjallJournal::open(temp.path(), None).map_err(|e| format!("first open: {e}"))?;
 
         let result = FjallJournal::open(temp.path(), None);
-        assert!(
+        check_condition!(
             result.is_err(),
             "second open on same path must fail due to process lock"
         );
@@ -685,7 +699,7 @@
             .map_err(|e| format!("append 2: {e}"))?;
 
         let result = journal.events_for_run(run);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::SequenceGap { .. })),
             "sequence gap must yield SequenceGap error"
         );
@@ -715,7 +729,7 @@
         });
 
         if forged_blob_result.is_err() {
-            assert_eq!(
+            check_assert_eq!(
                 batch.len(),
                 0,
                 "batch must be empty after forged item rejection"

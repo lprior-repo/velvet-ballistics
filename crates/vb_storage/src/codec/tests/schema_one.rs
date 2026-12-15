@@ -1,5 +1,6 @@
 #[test]
-fn schema_one_fixture_payloads_decode_for_unchanged_envelope_kinds() -> Result<(), JournalError> {
+fn schema_one_fixture_payloads_decode_for_unchanged_envelope_kinds()
+-> crate::test_assertions::TestResult {
     let cases = schema_one_fixture_cases()?;
     let mut checked = 0usize;
     for (i, case) in cases.iter().enumerate() {
@@ -16,19 +17,22 @@ fn schema_one_fixture_payloads_decode_for_unchanged_envelope_kinds() -> Result<(
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
-        assert_eq!(
-            envelope.schema_version, SCHEMA_ONE_VERSION_FOR_TEST,
+        check_assert_eq!(
+            envelope.schema_version,
+            SCHEMA_ONE_VERSION_FOR_TEST,
             "schema-one fixture compatibility must be explicit schema 1 at index {i}"
         );
-        assert_eq!(envelope.record_kind, case.envelope_kind.id());
-        assert_eq!(
-            decoded, case.expected,
+        check_assert_eq!(envelope.record_kind, case.envelope_kind.id());
+        check_assert_eq!(
+            decoded,
+            case.expected,
             "schema-one fixture decode mismatch at index {i}"
         );
         checked = checked.saturating_add(1);
     }
-    assert_eq!(
-        checked, 21,
+    check_assert_eq!(
+        checked,
+        21,
         "schema-one ordinal fixture decode must cover unchanged envelope kinds only"
     );
     Ok(())
@@ -36,7 +40,7 @@ fn schema_one_fixture_payloads_decode_for_unchanged_envelope_kinds() -> Result<(
 
 #[test]
 fn schema_one_fixture_shared_envelope_records_decode_through_compatibility_path()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let cases = schema_one_fixture_cases()?;
     let mut checked = 0usize;
     for (i, case) in cases.iter().enumerate() {
@@ -50,30 +54,34 @@ fn schema_one_fixture_shared_envelope_records_decode_through_compatibility_path(
         )?;
         let (envelope, decoded) =
             decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-        assert_eq!(
-            envelope.schema_version, SCHEMA_ONE_VERSION_FOR_TEST,
+        check_assert_eq!(
+            envelope.schema_version,
+            SCHEMA_ONE_VERSION_FOR_TEST,
             "shared-envelope fixture path must be explicit schema 1 at index {i}"
         );
-        assert_eq!(
+        check_assert_eq!(
             envelope.record_kind,
             case.envelope_kind.id(),
             "old envelope kind mismatch at index {i}"
         );
-        assert_eq!(
-            decoded, case.expected,
+        check_assert_eq!(
+            decoded,
+            case.expected,
             "shared-envelope fixture decode mismatch at index {i}"
         );
         checked = checked.saturating_add(1);
     }
-    assert_eq!(
-        checked, 3,
+    check_assert_eq!(
+        checked,
+        3,
         "schema-one compatibility must cover exactly the three old shared-envelope records"
     );
     Ok(())
 }
 
 #[test]
-fn schema_one_missing_default_fields_decode_with_historical_defaults() -> Result<(), JournalError> {
+fn schema_one_missing_default_fields_decode_with_historical_defaults()
+-> crate::test_assertions::TestResult {
     let cases = schema_one_missing_field_cases()?;
     for case in &cases {
         let bytes = encode_schema_one_fixture_record(
@@ -83,19 +91,21 @@ fn schema_one_missing_default_fields_decode_with_historical_defaults() -> Result
         )?;
         let (envelope, decoded) =
             decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-        assert_eq!(
-            envelope.schema_version, SCHEMA_ONE_VERSION_FOR_TEST,
+        check_assert_eq!(
+            envelope.schema_version,
+            SCHEMA_ONE_VERSION_FOR_TEST,
             "{} must remain a schema-one fixture",
             case.name
         );
-        assert_eq!(
+        check_assert_eq!(
             envelope.record_kind,
             case.envelope_kind.id(),
             "{} envelope kind changed",
             case.name
         );
-        assert_eq!(
-            decoded, case.expected,
+        check_assert_eq!(
+            decoded,
+            case.expected,
             "{} must decode with historical default values",
             case.name
         );
@@ -105,7 +115,7 @@ fn schema_one_missing_default_fields_decode_with_historical_defaults() -> Result
 
 #[test]
 fn schema_one_fixture_unchanged_envelope_rejects_trailing_postcard_bytes()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let case = SchemaOneFixtureCase {
         payload: SchemaOneJournalEventFixture::RunAccepted {
             run: RunId::new(901),
@@ -125,7 +135,7 @@ fn schema_one_fixture_unchanged_envelope_rejects_trailing_postcard_bytes()
 
     let result =
         decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(JournalError::PostcardDecodeFailed(
@@ -138,8 +148,8 @@ fn schema_one_fixture_unchanged_envelope_rejects_trailing_postcard_bytes()
 }
 
 #[test]
-fn schema_one_fixture_shared_envelope_rejects_trailing_postcard_bytes() -> Result<(), JournalError>
-{
+fn schema_one_fixture_shared_envelope_rejects_trailing_postcard_bytes()
+-> crate::test_assertions::TestResult {
     let cases = schema_one_fixture_cases()?;
     let mut checked = 0usize;
     for (i, case) in cases.iter().enumerate() {
@@ -153,7 +163,7 @@ fn schema_one_fixture_shared_envelope_rejects_trailing_postcard_bytes() -> Resul
 
         let result =
             decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-        assert!(
+        check_condition!(
             matches!(
                 result,
                 Err(JournalError::PostcardDecodeFailed(
@@ -164,8 +174,9 @@ fn schema_one_fixture_shared_envelope_rejects_trailing_postcard_bytes() -> Resul
         );
         checked = checked.saturating_add(1);
     }
-    assert_eq!(
-        checked, 3,
+    check_assert_eq!(
+        checked,
+        3,
         "trailing-byte rejection must cover exactly the three schema-one shared-envelope cases"
     );
     Ok(())
@@ -173,7 +184,7 @@ fn schema_one_fixture_shared_envelope_rejects_trailing_postcard_bytes() -> Resul
 
 #[test]
 fn schema_one_missing_default_field_payloads_reject_trailing_postcard_bytes()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let cases = schema_one_missing_field_cases()?;
     for case in &cases {
         let mut payload = schema_one_fixture_payload(&case.payload)?;
@@ -182,7 +193,7 @@ fn schema_one_missing_default_field_payloads_reject_trailing_postcard_bytes()
             encode_schema_one_payload_bytes(&payload, case.envelope_kind, case.expected.seq())?;
         let result =
             decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-        assert!(
+        check_condition!(
             matches!(
                 result,
                 Err(JournalError::PostcardDecodeFailed(
@@ -197,8 +208,8 @@ fn schema_one_missing_default_field_payloads_reject_trailing_postcard_bytes()
 }
 
 #[test]
-fn workflow_source_payload_rejects_digest_valid_trailing_postcard_bytes() -> Result<(), JournalError>
-{
+fn workflow_source_payload_rejects_digest_valid_trailing_postcard_bytes()
+-> crate::test_assertions::TestResult {
     let source = b"workflow: exact-consumption".to_vec();
     let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
     let record = WorkflowSourceRecord { digest, source };
@@ -218,7 +229,7 @@ fn workflow_source_payload_rejects_digest_valid_trailing_postcard_bytes() -> Res
         MAGIC_WORKFLOW_SOURCE,
         MAX_WORKFLOW_SOURCE_BYTES,
     );
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(JournalError::PostcardDecodeFailed(

@@ -1,5 +1,3 @@
-#![allow(clippy::as_conversions, clippy::cast_possible_truncation)]
-
 use proptest::prelude::*;
 
 const DETERMINISTIC_REPLAY_CASES: u32 = 64;

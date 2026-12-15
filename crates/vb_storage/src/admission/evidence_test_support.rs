@@ -47,10 +47,10 @@ pub(super) fn assert_checked(
     policy: vb_core::RuntimePolicy,
 ) -> Result<(), String> {
     verify_accepted_artifact_for_policy(artifact, policy).map_err(|e| e.to_string())?;
-    assert_eq!(artifact.verification.gate_count, 0);
-    assert_eq!(artifact.verification.durable, false);
-    assert_eq!(artifact.verification.replayable_claimed, false);
-    assert_eq!(artifact.verification.taint_safe_claimed, false);
+    check_assert_eq!(artifact.verification.gate_count, 0);
+    check_assert_eq!(artifact.verification.durable, false);
+    check_assert_eq!(artifact.verification.replayable_claimed, false);
+    check_assert_eq!(artifact.verification.taint_safe_claimed, false);
     Ok(())
 }
 
@@ -60,7 +60,7 @@ pub(super) fn assert_declarations(
 ) -> Result<(), String> {
     use vb_core::artifact::{ArtifactEvidence, AssumptionId, ObligationClosure, ObligationKind};
 
-    assert_eq!(
+    check_assert_eq!(
         artifact
             .action_contracts
             .iter()
@@ -68,8 +68,8 @@ pub(super) fn assert_declarations(
             .collect::<Vec<_>>(),
         actions
     );
-    assert_eq!(artifact.verification.idempotency_keyed.as_ref(), &[]);
-    assert_eq!(artifact.verification.idempotency_attested.as_ref(), &[]);
+    check_assert_eq!(artifact.verification.idempotency_keyed.as_ref(), &[]);
+    check_assert_eq!(artifact.verification.idempotency_attested.as_ref(), &[]);
     let ArtifactEvidence::Verified(evidence) = &artifact.verification.evidence else {
         return Err("missing checked evidence".into());
     };
@@ -79,13 +79,13 @@ pub(super) fn assert_declarations(
         )
         .into(),
     );
-    assert_eq!(evidence.action_contract_digest, contract_digest);
+    check_assert_eq!(evidence.action_contract_digest, contract_digest);
     let effect = evidence
         .ledger
         .iter()
         .find(|entry| entry.obligation == ObligationKind::EffectSafety)
         .ok_or("missing effect entry")?;
-    assert_eq!(
+    check_assert_eq!(
         effect.closure,
         ObligationClosure::ExternalAssumption {
             assumption_id: AssumptionId::ExecutorHonorsActionContracts,

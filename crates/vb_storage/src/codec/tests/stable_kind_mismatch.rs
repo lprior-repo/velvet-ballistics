@@ -1,6 +1,6 @@
 #[test]
 fn stable_schema_one_step_succeeded_payload_under_slot_written_envelope_is_rejected()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let event = JournalEvent::StepSucceeded {
         run: RunId::new(501),
         seq: EventSeq::new(1),
@@ -12,7 +12,7 @@ fn stable_schema_one_step_succeeded_payload_under_slot_written_envelope_is_rejec
 
 #[test]
 fn stable_schema_one_slot_written_payload_under_step_succeeded_envelope_is_rejected()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let event = JournalEvent::SlotWrittenEvent {
         run: RunId::new(502),
         seq: EventSeq::new(2),
@@ -26,7 +26,7 @@ fn stable_schema_one_slot_written_payload_under_step_succeeded_envelope_is_rejec
 
 #[test]
 fn stable_schema_one_action_ticket_payload_under_legacy_action_scheduled_envelope_is_rejected()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let run = RunId::new(503);
     let ticket = codec_action_ticket(run, StepIdx::new(4), ActionId::new(9));
     let event = JournalEvent::ActionScheduledTicket {
@@ -46,7 +46,7 @@ fn stable_schema_one_action_ticket_payload_under_legacy_action_scheduled_envelop
 
 #[test]
 fn stable_schema_one_action_envelope_payload_under_legacy_action_completed_envelope_is_rejected()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let run = RunId::new(504);
     let ticket = codec_action_ticket(run, StepIdx::new(5), ActionId::new(10));
     let value = postcard::to_allocvec(&SlotValue::Bool(true)).map_err(JournalError::Encode)?;

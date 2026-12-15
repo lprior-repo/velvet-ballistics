@@ -27,25 +27,25 @@ fn spawn_child(mode: &str) -> Result<(tempfile::TempDir, Output), Box<dyn std::e
 fn abrupt_crash_after_commit_reopens_all_rows_and_duplicate_retries() -> TestResult {
     let (dir, output) = spawn_child("commit")?;
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
+    check_condition!(
         stdout.contains("child-committed"),
         "child must reach the commit marker: {stdout}"
     );
-    assert!(!output.status.success(), "child must abort");
-    assert_eq!(
+    check_condition!(!output.status.success(), "child must abort");
+    check_assert_eq!(
         output.status.signal(),
         Some(6),
         "child must terminate with SIGABRT"
     );
     let mut adapter = FjallRegister::open(&dir.path().join("register"), 2)?;
     let grant = scratch_grant();
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(grant.scope)?, Some(42));
+    check_assert_eq!(adapter.effect_count()?, 1);
+    check_assert_eq!(adapter.value(grant.scope)?, Some(42));
     let receipt = adapter.reconcile(&grant, grant.ticket, 42)?;
-    assert_eq!(receipt.value(), 42);
+    check_assert_eq!(receipt.value(), 42);
     let duplicate = adapter.execute(&grant, grant.ticket, 42)?;
-    assert_eq!(duplicate, receipt);
-    assert_eq!(adapter.effect_count()?, 1);
+    check_assert_eq!(duplicate, receipt);
+    check_assert_eq!(adapter.effect_count()?, 1);
     Ok(())
 }
 
@@ -53,21 +53,21 @@ fn abrupt_crash_after_commit_reopens_all_rows_and_duplicate_retries() -> TestRes
 fn abrupt_crash_before_commit_leaves_no_partial_rows() -> TestResult {
     let (dir, output) = spawn_child("before")?;
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
+    check_condition!(
         stdout.contains("child-ready"),
         "child must open the register before aborting: {stdout}"
     );
-    assert!(!output.status.success(), "child must abort");
-    assert_eq!(
+    check_condition!(!output.status.success(), "child must abort");
+    check_assert_eq!(
         output.status.signal(),
         Some(6),
         "child must terminate with SIGABRT"
     );
     let mut adapter = FjallRegister::open(&dir.path().join("register"), 2)?;
     let grant = scratch_grant();
-    assert_eq!(adapter.effect_count()?, 0);
-    assert_eq!(adapter.value(grant.scope)?, None);
-    assert!(matches!(
+    check_assert_eq!(adapter.effect_count()?, 0);
+    check_assert_eq!(adapter.value(grant.scope)?, None);
+    check_condition!(matches!(
         adapter.reconcile(&grant, grant.ticket, 42),
         Err(ExecutorError::ReceiptMissing)
     ));

@@ -1,15 +1,6 @@
 #![forbid(unsafe_code)]
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
-mod recover_tests {
+mod cases {
     use crate::recovery::{
         RecoveryError, check_action_abi_digest, check_action_abi_digests, check_compiled_ir_digest,
         check_policy_digest, check_policy_digests,

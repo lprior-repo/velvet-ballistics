@@ -1,15 +1,6 @@
 #![forbid(unsafe_code)]
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
-mod hydrate_tests {
+mod cases {
     use crate::EventSeq;
     use crate::recovery::hydrate::{
         SnapshotRecoveryInputViolation, TailEventMetadata, validate_recovery_data_present,

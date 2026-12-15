@@ -1,15 +1,6 @@
 #![forbid(unsafe_code)]
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
-mod recovery_type_tests {
+mod cases {
     use crate::EventSeq;
     use crate::recovery::{
         ActionReplayTracker, DigestCheck, RecoveredPendingAction, RecoveredSlotEntry,
@@ -74,14 +65,15 @@ mod recovery_type_tests {
     }
 
     #[test]
-    fn terminal_state_finished_carries_result_slot() {
+    fn terminal_state_finished_carries_result_slot() -> crate::test_assertions::TestResult {
         let state = RecoveryTerminalState::Finished {
             result: SlotIdx::new(5),
         };
         match state {
-            RecoveryTerminalState::Finished { result } => assert_eq!(result, SlotIdx::new(5)),
-            _ => panic!("expected Finished"),
+            RecoveryTerminalState::Finished { result } => check_assert_eq!(result, SlotIdx::new(5)),
+            _ => return Err("expected Finished".into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -220,20 +212,19 @@ mod recovery_type_tests {
         };
 
         let hydration = RecoveryHydration::from_frame_seed(seed);
-        match hydration {
-            RecoveryHydration::FrameSeed(product) => {
-                assert_eq!(product.summary().run, RunId::new(2));
-                assert!(matches!(product, RecoveryFrameSeedProduct::CannotResume(_)));
-                assert!(product.seed().unsupported.is_fully_supported());
-                assert!(!product.is_resumable());
-                assert_eq!(
-                    product.cannot_resume_state().unsupported_reason(),
-                    "workflow_missing"
-                );
-            }
-            RecoveryHydration::Summary(_) => {
-                assert!(false, "expected typed frame-seed product");
-            }
+        assert!(
+            matches!(&hydration, RecoveryHydration::FrameSeed(_)),
+            "expected typed frame-seed product"
+        );
+        if let RecoveryHydration::FrameSeed(product) = hydration {
+            assert_eq!(product.summary().run, RunId::new(2));
+            assert!(matches!(product, RecoveryFrameSeedProduct::CannotResume(_)));
+            assert!(product.seed().unsupported.is_fully_supported());
+            assert!(!product.is_resumable());
+            assert_eq!(
+                product.cannot_resume_state().unsupported_reason(),
+                "workflow_missing"
+            );
         }
     }
 

@@ -1,15 +1,6 @@
 #![forbid(unsafe_code)]
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
-mod type_tests {
+mod cases {
     use crate::keys::index_status_key;
     use crate::{
         DurabilityProfile, EventSeq, FjallConfig, IndexStatusState, JournalBatchSize, JournalError,
@@ -54,35 +45,39 @@ mod type_tests {
     }
 
     #[test]
-    fn journal_queue_capacity_new_and_get() {
-        let nz = NonZeroUsize::new(10).expect("10 is non-zero");
+    fn journal_queue_capacity_new_and_get() -> crate::test_assertions::TestResult {
+        let nz = NonZeroUsize::new(10).ok_or("10 is non-zero")?;
         let cap = JournalQueueCapacity::new(nz);
-        assert_eq!(cap.get(), 10);
+        check_assert_eq!(cap.get(), 10);
+        Ok(())
     }
 
     #[test]
-    fn journal_queue_capacity_try_from_usize() {
-        let cap = JournalQueueCapacity::try_from_usize(5).expect("5 should succeed");
-        assert_eq!(cap.get(), 5);
+    fn journal_queue_capacity_try_from_usize() -> crate::test_assertions::TestResult {
+        let cap = JournalQueueCapacity::try_from_usize(5)?;
+        check_assert_eq!(cap.get(), 5);
 
         let err = JournalQueueCapacity::try_from_usize(0);
-        assert!(err.is_err(), "zero should fail with QueueCapacity error");
+        check_condition!(err.is_err(), "zero should fail with QueueCapacity error");
+        Ok(())
     }
 
     #[test]
-    fn journal_batch_size_new_and_get() {
-        let nz = NonZeroUsize::new(20).expect("20 is non-zero");
+    fn journal_batch_size_new_and_get() -> crate::test_assertions::TestResult {
+        let nz = NonZeroUsize::new(20).ok_or("20 is non-zero")?;
         let batch_size = JournalBatchSize::new(nz);
-        assert_eq!(batch_size.get(), 20);
+        check_assert_eq!(batch_size.get(), 20);
+        Ok(())
     }
 
     #[test]
-    fn journal_batch_size_try_from_usize() {
-        let bs = JournalBatchSize::try_from_usize(100).expect("100 should succeed");
-        assert_eq!(bs.get(), 100);
+    fn journal_batch_size_try_from_usize() -> crate::test_assertions::TestResult {
+        let bs = JournalBatchSize::try_from_usize(100)?;
+        check_assert_eq!(bs.get(), 100);
 
         let err = JournalBatchSize::try_from_usize(0);
-        assert!(err.is_err(), "zero should fail");
+        check_condition!(err.is_err(), "zero should fail");
+        Ok(())
     }
 
     #[test]
@@ -102,31 +97,32 @@ mod type_tests {
     }
 
     #[test]
-    fn fjall_config_rejects_zero_and_extreme_cache() {
-        assert_eq!(FjallConfig::try_new(0), None);
-        assert_eq!(
+    fn fjall_config_rejects_zero_and_extreme_cache() -> crate::test_assertions::TestResult {
+        check_assert_eq!(FjallConfig::try_new(0), None);
+        check_assert_eq!(
             FjallConfig::try_new(FjallConfig::MIN_CACHE_SIZE_BYTES - 1),
             None
         );
-        assert_eq!(FjallConfig::try_new(u64::MAX), None);
-        assert_eq!(
+        check_assert_eq!(FjallConfig::try_new(u64::MAX), None);
+        check_assert_eq!(
             FjallConfig::try_new(2 * FjallConfig::MAX_CACHE_SIZE_BYTES),
             None
         );
         let min_cfg =
-            FjallConfig::try_new(FjallConfig::MIN_CACHE_SIZE_BYTES).expect("MIN must be valid");
-        assert_eq!(
+            FjallConfig::try_new(FjallConfig::MIN_CACHE_SIZE_BYTES).ok_or("MIN must be valid")?;
+        check_assert_eq!(
             min_cfg.cache_size_bytes(),
             FjallConfig::MIN_CACHE_SIZE_BYTES
         );
         let max_cfg =
-            FjallConfig::try_new(FjallConfig::MAX_CACHE_SIZE_BYTES).expect("MAX must be valid");
-        assert_eq!(
+            FjallConfig::try_new(FjallConfig::MAX_CACHE_SIZE_BYTES).ok_or("MAX must be valid")?;
+        check_assert_eq!(
             max_cfg.cache_size_bytes(),
             FjallConfig::MAX_CACHE_SIZE_BYTES
         );
-        let mid = FjallConfig::try_new(256 * 1024 * 1024).expect("256 MiB must be valid");
-        assert_eq!(mid.cache_size_bytes(), 256 * 1024 * 1024);
+        let mid = FjallConfig::try_new(256 * 1024 * 1024).ok_or("256 MiB must be valid")?;
+        check_assert_eq!(mid.cache_size_bytes(), 256 * 1024 * 1024);
+        Ok(())
     }
 
     #[test]
@@ -146,12 +142,14 @@ mod type_tests {
     }
 
     #[test]
-    fn index_status_state_from_u8_other_value_returns_other() {
+    fn index_status_state_from_u8_other_value_returns_other() -> crate::test_assertions::TestResult
+    {
         let state = IndexStatusState::from_u8(42);
         match state {
-            IndexStatusState::Other(v) => assert_eq!(v, 42),
-            other => panic!("expected Other(42), got {:?}", other),
+            IndexStatusState::Other(v) => check_assert_eq!(v, 42),
+            other => return Err(format!("expected Other(42), got {:?}", other).into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -275,7 +273,8 @@ mod type_tests {
     }
 
     #[test]
-    fn index_status_key_rejects_other_with_named_variant_collision_byte() {
+    fn index_status_key_rejects_other_with_named_variant_collision_byte()
+    -> crate::test_assertions::TestResult {
         let run = RunId::new(0x1234_5678);
         let timestamp = 0x0102_0304_0506_0708_u64;
 
@@ -283,29 +282,27 @@ mod type_tests {
             let result = index_status_key(IndexStatusState::Other(collision_byte), timestamp, run);
             match result {
                 Err(JournalError::IndexStatusStateCollision { byte, min }) => {
-                    assert_eq!(
+                    check_assert_eq!(
                         byte, collision_byte,
                         "collision variant must carry the rejected byte"
                     );
-                    assert_eq!(
+                    check_assert_eq!(
                         min,
                         crate::constants::MIN_OTHER_STATUS_BYTE,
                         "collision variant must surface MIN_OTHER_STATUS_BYTE"
                     );
-                    assert_eq!(
+                    check_assert_eq!(
                         min, 3,
                         "MIN_OTHER_STATUS_BYTE contract is 3 (first non-reserved byte)"
                     );
                 }
-                other => panic!(
-                    "expected JournalError::IndexStatusStateCollision for Other({collision_byte}), got {other:?}"
-                ),
+                other => return Err(format!("expected JournalError::IndexStatusStateCollision for Other({collision_byte}), got {other:?}").into()),
             }
         }
 
         for ok_byte in [3u8, 4, 7, 42, 99, 255] {
             let result = index_status_key(IndexStatusState::Other(ok_byte), timestamp, run);
-            assert!(
+            check_condition!(
                 result.is_ok(),
                 "Other({ok_byte}) must encode without collision (>= MIN_OTHER_STATUS_BYTE)"
             );
@@ -317,10 +314,11 @@ mod type_tests {
             IndexStatusState::Completed,
         ] {
             let result = index_status_key(named, timestamp, run);
-            assert!(
+            check_condition!(
                 result.is_ok(),
                 "named variant {named:?} must always encode successfully"
             );
         }
+        Ok(())
     }
 }

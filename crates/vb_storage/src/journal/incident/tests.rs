@@ -82,29 +82,53 @@ fn t_003_run_cancelled() {
 }
 
 #[test]
-fn t_004_action_completed_side_effects() {
+fn t_004_action_completed_side_effects() -> crate::test_assertions::TestResult {
     let events = vec![action_completed(1, 100)];
     let analysis = analyze_incident_events(&events);
-    assert!(!analysis.failure_found);
-    assert_eq!(analysis.side_effects.len(), 1);
-    assert_eq!(analysis.side_effects[0].step, 1);
-    assert_eq!(analysis.side_effects[0].action, 100);
-    assert!(matches!(
-        analysis.side_effects[0].certainty,
+    check_condition!(!analysis.failure_found);
+    check_assert_eq!(analysis.side_effects.len(), 1);
+    check_assert_eq!(
+        analysis
+            .side_effects
+            .first()
+            .ok_or("analysis.side_effects fixture index out of range")?
+            .step,
+        1
+    );
+    check_assert_eq!(
+        analysis
+            .side_effects
+            .first()
+            .ok_or("analysis.side_effects fixture index out of range")?
+            .action,
+        100
+    );
+    check_condition!(matches!(
+        analysis
+            .side_effects
+            .first()
+            .ok_or("analysis.side_effects fixture index out of range")?
+            .certainty,
         SideEffectCertainty::Confirmed
     ));
+    Ok(())
 }
 
 #[test]
-fn t_005_action_failed_side_effects() {
+fn t_005_action_failed_side_effects() -> crate::test_assertions::TestResult {
     let events = vec![action_failed(2, 200)];
     let analysis = analyze_incident_events(&events);
-    assert!(!analysis.failure_found);
-    assert_eq!(analysis.side_effects.len(), 1);
-    assert!(matches!(
-        analysis.side_effects[0].certainty,
+    check_condition!(!analysis.failure_found);
+    check_assert_eq!(analysis.side_effects.len(), 1);
+    check_condition!(matches!(
+        analysis
+            .side_effects
+            .first()
+            .ok_or("analysis.side_effects fixture index out of range")?
+            .certainty,
         SideEffectCertainty::Failed
     ));
+    Ok(())
 }
 
 #[test]
@@ -157,65 +181,69 @@ fn t_008_mixed_events() {
 }
 
 #[test]
-fn t_009_run_failed_1_hint() {
+fn t_009_run_failed_1_hint() -> crate::test_assertions::TestResult {
     let hints = build_repair_hints("RunFailed", &[], None);
-    assert_eq!(hints.len(), 1);
-    assert_eq!(
-        hints[0],
+    check_assert_eq!(hints.len(), 1);
+    check_assert_eq!(
+        *hints.first().ok_or("hints fixture index out of range")?,
         "investigate step output and engine logs for the failed step"
     );
+    Ok(())
 }
 
 #[test]
-fn t_010_run_failed_3_hints() {
+fn t_010_run_failed_3_hints() -> crate::test_assertions::TestResult {
     let side_effects = vec![SideEffect {
         step: 1,
         action: 0,
         certainty: SideEffectCertainty::Confirmed,
     }];
     let hints = build_repair_hints("RunFailed", &side_effects, Some(3));
-    assert_eq!(hints.len(), 3);
-    assert_eq!(
-        hints[0],
+    check_assert_eq!(hints.len(), 3);
+    check_assert_eq!(
+        *hints.first().ok_or("hints fixture index out of range")?,
         "investigate step output and engine logs for the failed step"
     );
-    assert_eq!(
-        hints[1],
+    check_assert_eq!(
+        *hints.get(1).ok_or("hints fixture index out of range")?,
         "review side effects that completed before failure for compensating actions"
     );
-    assert_eq!(
-        hints[2],
+    check_assert_eq!(
+        *hints.get(2).ok_or("hints fixture index out of range")?,
         "consider retry from step 3 using the retry command"
     );
+    Ok(())
 }
 
 #[test]
-fn t_011_run_cancelled_1_hint() {
+fn t_011_run_cancelled_1_hint() -> crate::test_assertions::TestResult {
     let hints = build_repair_hints("RunCancelled", &[], None);
-    assert_eq!(hints.len(), 1);
-    assert_eq!(
-        hints[0],
+    check_assert_eq!(hints.len(), 1);
+    check_assert_eq!(
+        *hints.first().ok_or("hints fixture index out of range")?,
         "run was cancelled; check if cancellation was intentional"
     );
+    Ok(())
 }
 
 #[test]
-fn t_012_run_cancelled_2_hints() {
+fn t_012_run_cancelled_2_hints() -> crate::test_assertions::TestResult {
     let side_effects = vec![SideEffect {
         step: 2,
         action: 0,
         certainty: SideEffectCertainty::Confirmed,
     }];
     let hints = build_repair_hints("RunCancelled", &side_effects, None);
-    assert_eq!(hints.len(), 2);
-    assert_eq!(
-        hints[0],
+    check_assert_eq!(hints.len(), 2);
+    check_assert_eq!(
+        *hints.first().ok_or("hints fixture index out of range")?,
         "run was cancelled; check if cancellation was intentional"
     );
-    assert_eq!(
-        hints[1],
+    check_assert_eq!(
+        *hints.get(1).ok_or("hints fixture index out of range")?,
         "review completed side effects for partial cleanup needs"
     );
+    Ok(())
 }
 
 #[test]
@@ -246,15 +274,34 @@ fn action_abandoned(step: u16, action: u16) -> JournalEvent {
 }
 
 #[test]
-fn t_014_action_abandoned_keeps_ticket_identity() {
+fn t_014_action_abandoned_keeps_ticket_identity() -> crate::test_assertions::TestResult {
     let events = vec![action_abandoned(5, 9), run_cancelled()];
     let analysis = analyze_incident_events(&events);
-    assert!(analysis.failure_found);
-    assert_eq!(analysis.side_effects.len(), 1);
-    assert_eq!(analysis.side_effects[0].step, 5);
-    assert_eq!(analysis.side_effects[0].action, 9);
-    assert!(matches!(
-        analysis.side_effects[0].certainty,
+    check_condition!(analysis.failure_found);
+    check_assert_eq!(analysis.side_effects.len(), 1);
+    check_assert_eq!(
+        analysis
+            .side_effects
+            .first()
+            .ok_or("analysis.side_effects fixture index out of range")?
+            .step,
+        5
+    );
+    check_assert_eq!(
+        analysis
+            .side_effects
+            .first()
+            .ok_or("analysis.side_effects fixture index out of range")?
+            .action,
+        9
+    );
+    check_condition!(matches!(
+        analysis
+            .side_effects
+            .first()
+            .ok_or("analysis.side_effects fixture index out of range")?
+            .certainty,
         SideEffectCertainty::Confirmed
     ));
+    Ok(())
 }

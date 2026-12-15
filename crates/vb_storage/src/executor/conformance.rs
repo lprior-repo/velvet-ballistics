@@ -19,7 +19,7 @@ const CHANGED_PACK_PROBE: u8 = 2;
 
 #[cfg(test)]
 thread_local! {
-    static OBSERVED_PROBES: Cell<u8> = Cell::new(0);
+    static OBSERVED_PROBES: Cell<u8> = const { Cell::new(0) };
 }
 
 #[cfg(test)]

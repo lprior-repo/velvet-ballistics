@@ -1,5 +1,5 @@
 #[test]
-fn encode_decode_roundtrip_journal_event_run_accepted() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_journal_event_run_accepted() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunAccepted {
         run: RunId::new(42),
         seq: EventSeq::new(0),
@@ -17,15 +17,15 @@ fn encode_decode_roundtrip_journal_event_run_accepted() -> Result<(), JournalErr
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-    assert_eq!(envelope.record_kind, RecordKind::RunAccepted.id());
-    assert_eq!(envelope.sequence, 0);
-    assert_eq!(decoded_event, event);
+    check_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+    check_assert_eq!(envelope.record_kind, RecordKind::RunAccepted.id());
+    check_assert_eq!(envelope.sequence, 0);
+    check_assert_eq!(decoded_event, event);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_journal_event_tenant_admission() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_journal_event_tenant_admission() -> crate::test_assertions::TestResult {
     let event = JournalEvent::TenantAdmissionEvent {
         run: RunId::new(42),
         seq: EventSeq::new(3),
@@ -44,17 +44,17 @@ fn encode_decode_roundtrip_journal_event_tenant_admission() -> Result<(), Journa
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-    assert_eq!(envelope.record_kind, RecordKind::TenantAdmission.id());
-    assert_eq!(envelope.sequence, 3);
-    assert_eq!(decoded_event, event);
-    assert_eq!(decoded_event.record_kind(), RecordKind::TenantAdmission);
-    assert!(decoded_event.is_valid());
+    check_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+    check_assert_eq!(envelope.record_kind, RecordKind::TenantAdmission.id());
+    check_assert_eq!(envelope.sequence, 3);
+    check_assert_eq!(decoded_event, event);
+    check_assert_eq!(decoded_event.record_kind(), RecordKind::TenantAdmission);
+    check_condition!(decoded_event.is_valid());
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_journal_event_step_started() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_journal_event_step_started() -> crate::test_assertions::TestResult {
     let event = JournalEvent::StepStarted {
         run: RunId::new(100),
         seq: EventSeq::new(1),
@@ -73,12 +73,12 @@ fn encode_decode_roundtrip_journal_event_step_started() -> Result<(), JournalErr
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(decoded, event);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_journal_event_run_finished() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_journal_event_run_finished() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunFinished {
         run: RunId::new(7),
         seq: EventSeq::new(99),
@@ -97,12 +97,13 @@ fn encode_decode_roundtrip_journal_event_run_finished() -> Result<(), JournalErr
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(decoded, event);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_journal_event_slot_written_with_value() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_journal_event_slot_written_with_value()
+-> crate::test_assertions::TestResult {
     let slot_bytes =
         postcard::to_allocvec(&vb_core::SlotValue::Bool(true)).map_err(JournalError::Encode)?;
     let event = JournalEvent::SlotWrittenEvent {
@@ -125,12 +126,12 @@ fn encode_decode_roundtrip_journal_event_slot_written_with_value() -> Result<(),
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(decoded, event);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_journal_event_run_cancelled() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_journal_event_run_cancelled() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(55),
         seq: EventSeq::new(2),
@@ -149,12 +150,13 @@ fn encode_decode_roundtrip_journal_event_run_cancelled() -> Result<(), JournalEr
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(decoded, event);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_journal_event_run_cancelled_with_reason() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_journal_event_run_cancelled_with_reason()
+-> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(56),
         seq: EventSeq::new(3),
@@ -173,12 +175,12 @@ fn encode_decode_roundtrip_journal_event_run_cancelled_with_reason() -> Result<(
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(decoded, event);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_journal_event_action_failed() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_journal_event_action_failed() -> crate::test_assertions::TestResult {
     let event = JournalEvent::ActionFailedEvent {
         run: RunId::new(200),
         seq: EventSeq::new(3),
@@ -198,7 +200,7 @@ fn encode_decode_roundtrip_journal_event_action_failed() -> Result<(), JournalEr
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(decoded, event);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
@@ -255,10 +257,9 @@ fn decode_journal_event_rejects_ask_timed_out_under_ask_answered_kind() -> Resul
     }
 }
 
-
 #[test]
 fn decode_record_journal_event_rejects_ask_answered_envelope_with_ask_timed_out_payload()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let event = JournalEvent::AskTimedOutEvent {
         run: RunId::new(91),
         seq: EventSeq::new(11),
@@ -285,16 +286,17 @@ fn decode_record_journal_event_rejects_ask_answered_envelope_with_ask_timed_out_
         {
             Ok(())
         }
-        other => panic!(
+        other => Err(format!(
             "decode_record::<JournalEvent> must reject AskAnswered(18) envelope \
              carrying AskTimedOut payload, got {other:?}"
-        ),
+        )
+        .into()),
     }
 }
 
 #[test]
 fn decode_record_journal_event_rejects_ask_timed_out_envelope_with_ask_answered_payload()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let event = JournalEvent::AskAnsweredEvent {
         run: RunId::new(92),
         seq: EventSeq::new(12),
@@ -321,16 +323,17 @@ fn decode_record_journal_event_rejects_ask_timed_out_envelope_with_ask_answered_
         {
             Ok(())
         }
-        other => panic!(
+        other => Err(format!(
             "decode_record::<JournalEvent> must reject AskTimedOut(29) envelope \
              carrying AskAnswered payload, got {other:?}"
-        ),
+        )
+        .into()),
     }
 }
 
 #[test]
 fn decode_journal_event_rejects_ask_timed_out_envelope_with_ask_answered_payload()
--> Result<(), JournalError> {
+-> crate::test_assertions::TestResult {
     let event = JournalEvent::AskAnsweredEvent {
         run: RunId::new(93),
         seq: EventSeq::new(13),
@@ -353,16 +356,17 @@ fn decode_journal_event_rejects_ask_timed_out_envelope_with_ask_answered_payload
         {
             Ok(())
         }
-        other => panic!(
+        other => Err(format!(
             "decode_journal_event must reject AskTimedOut(29) envelope \
              carrying AskAnswered payload, got {other:?}"
-        ),
+        )
+        .into()),
     }
 }
 
 #[test]
-fn decode_record_journal_event_accepts_ask_timed_out_with_matching_kind() -> Result<(), JournalError>
-{
+fn decode_record_journal_event_accepts_ask_timed_out_with_matching_kind()
+-> crate::test_assertions::TestResult {
     let event = JournalEvent::AskTimedOutEvent {
         run: RunId::new(94),
         seq: EventSeq::new(14),
@@ -381,13 +385,13 @@ fn decode_record_journal_event_accepts_ask_timed_out_with_matching_kind() -> Res
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(envelope.record_kind, RecordKind::AskTimedOut.id());
-    assert_eq!(decoded, event);
+    check_assert_eq!(envelope.record_kind, RecordKind::AskTimedOut.id());
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
 #[test]
-fn run_budget_origin_round_trips_at_unused_kind_56() -> Result<(), JournalError> {
+fn run_budget_origin_round_trips_at_unused_kind_56() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunBudgetOriginEvent {
         run: RunId::new(95),
         seq: EventSeq::new(15),
@@ -405,7 +409,7 @@ fn run_budget_origin_round_trips_at_unused_kind_56() -> Result<(), JournalError>
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(envelope.record_kind, 56);
-    assert_eq!(decoded, event);
+    check_assert_eq!(envelope.record_kind, 56);
+    check_assert_eq!(decoded, event);
     Ok(())
 }

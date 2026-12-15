@@ -1,15 +1,6 @@
 #![forbid(unsafe_code)]
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
-mod error_tests {
+mod cases {
     use crate::JournalError;
     use crate::OwnedInputError;
     use crate::error::ArtifactInvalidSource;
@@ -36,15 +27,16 @@ mod error_tests {
     }
 
     #[test]
-    fn artifact_invalid_variant_and_fields() {
+    fn artifact_invalid_variant_and_fields() -> crate::test_assertions::TestResult {
         let source = ArtifactInvalidSource::PayloadDigestMismatch;
         let err = JournalError::ArtifactInvalid { source };
         match err {
             JournalError::ArtifactInvalid { source: got } => {
-                assert_eq!(got, ArtifactInvalidSource::PayloadDigestMismatch);
+                check_assert_eq!(got, ArtifactInvalidSource::PayloadDigestMismatch);
             }
-            other => panic!("expected ArtifactInvalid, got {other:?}"),
+            other => return Err(format!("expected ArtifactInvalid, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -71,18 +63,19 @@ mod error_tests {
     }
 
     #[test]
-    fn input_too_large_variant_and_fields() {
+    fn input_too_large_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::InputTooLarge {
             len: 1024,
             max: 512,
         };
         match err {
             JournalError::InputTooLarge { len, max } => {
-                assert_eq!(len, 1024);
-                assert_eq!(max, 512);
+                check_assert_eq!(len, 1024);
+                check_assert_eq!(max, 512);
             }
-            other => panic!("expected InputTooLarge, got {other:?}"),
+            other => return Err(format!("expected InputTooLarge, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -246,7 +239,7 @@ mod error_tests {
     }
 
     #[test]
-    fn too_many_events_variant_and_fields() {
+    fn too_many_events_variant_and_fields() -> crate::test_assertions::TestResult {
         let run = RunId::new(42);
         let err = JournalError::TooManyEvents {
             run,
@@ -259,12 +252,13 @@ mod error_tests {
                 limit: got_limit,
                 observed: got_observed,
             } => {
-                assert_eq!(got_run, RunId::new(42));
-                assert_eq!(got_limit, 100);
-                assert_eq!(got_observed, 200);
+                check_assert_eq!(got_run, RunId::new(42));
+                check_assert_eq!(got_limit, 100);
+                check_assert_eq!(got_observed, 200);
             }
-            other => panic!("expected TooManyEvents, got {other:?}"),
+            other => return Err(format!("expected TooManyEvents, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -301,7 +295,7 @@ mod error_tests {
     }
 
     #[test]
-    fn replay_allocation_failed_variant_and_fields() {
+    fn replay_allocation_failed_variant_and_fields() -> crate::test_assertions::TestResult {
         let run = RunId::new(99);
         let err = JournalError::ReplayAllocationFailed {
             run,
@@ -312,11 +306,12 @@ mod error_tests {
                 run: got_run,
                 requested: got_requested,
             } => {
-                assert_eq!(got_run, RunId::new(99));
-                assert_eq!(got_requested, 1024);
+                check_assert_eq!(got_run, RunId::new(99));
+                check_assert_eq!(got_requested, 1024);
             }
-            other => panic!("expected ReplayAllocationFailed, got {other:?}"),
+            other => return Err(format!("expected ReplayAllocationFailed, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -374,14 +369,15 @@ mod error_tests {
     }
 
     #[test]
-    fn invalid_gate_count_variant_and_fields() {
+    fn invalid_gate_count_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::InvalidGateCount { found: 42 };
         match err {
             JournalError::InvalidGateCount { found } => {
-                assert_eq!(found, 42);
+                check_assert_eq!(found, 42);
             }
-            other => panic!("expected InvalidGateCount, got {other:?}"),
+            other => return Err(format!("expected InvalidGateCount, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -409,16 +405,17 @@ mod error_tests {
     }
 
     #[test]
-    fn missing_required_proof_flag_variant_and_fields() {
+    fn missing_required_proof_flag_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::MissingRequiredProofFlag {
             flag: "contract_seal",
         };
         match err {
             JournalError::MissingRequiredProofFlag { flag } => {
-                assert_eq!(flag, "contract_seal");
+                check_assert_eq!(flag, "contract_seal");
             }
-            other => panic!("expected MissingRequiredProofFlag, got {other:?}"),
+            other => return Err(format!("expected MissingRequiredProofFlag, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -667,14 +664,15 @@ mod error_tests {
     }
 
     #[test]
-    fn invalid_run_id_variant_and_fields() {
+    fn invalid_run_id_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::InvalidRunId { run: RunId::new(7) };
         match err {
             JournalError::InvalidRunId { run } => {
-                assert_eq!(run, RunId::new(7));
+                check_assert_eq!(run, RunId::new(7));
             }
-            other => panic!("expected InvalidRunId, got {other:?}"),
+            other => return Err(format!("expected InvalidRunId, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -722,7 +720,7 @@ mod error_tests {
     }
 
     #[test]
-    fn process_lock_held_variant_and_fields() {
+    fn process_lock_held_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::ProcessLockHeld {
             path: PathBuf::from("/tmp/vb-test-process.lock").into_boxed_path(),
             source: rustix::io::Errno::WOULDBLOCK,
@@ -734,15 +732,16 @@ mod error_tests {
                 source,
                 holder_pid,
             } => {
-                assert_eq!(
+                check_assert_eq!(
                     path,
                     PathBuf::from("/tmp/vb-test-process.lock").into_boxed_path()
                 );
-                assert!(matches!(source, rustix::io::Errno::WOULDBLOCK));
-                assert_eq!(holder_pid, Some(4242));
+                check_condition!(matches!(source, rustix::io::Errno::WOULDBLOCK));
+                check_assert_eq!(holder_pid, Some(4242));
             }
-            other => panic!("expected ProcessLockHeld, got {other:?}"),
+            other => return Err(format!("expected ProcessLockHeld, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
@@ -782,21 +781,22 @@ mod error_tests {
     }
 
     #[test]
-    fn process_lock_io_variant_and_fields() {
+    fn process_lock_io_variant_and_fields() -> crate::test_assertions::TestResult {
         let err = JournalError::ProcessLockIo {
             path: PathBuf::from("/tmp/vb-test-process.lock").into_boxed_path(),
             source: std::io::Error::new(std::io::ErrorKind::NotFound, "test lock file missing"),
         };
         match err {
             JournalError::ProcessLockIo { path, source } => {
-                assert_eq!(
+                check_assert_eq!(
                     path,
                     PathBuf::from("/tmp/vb-test-process.lock").into_boxed_path()
                 );
-                assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
+                check_assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
             }
-            other => panic!("expected ProcessLockIo, got {other:?}"),
+            other => return Err(format!("expected ProcessLockIo, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]

@@ -1,21 +1,20 @@
 #[test]
-fn trim_preserves_events_at_or_after_snapshot() {
-    let (_temp, journal) = temp_journal();
+fn trim_preserves_events_at_or_after_snapshot() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(900);
     let digest = WorkflowDigest::from_bytes([0xEF; DIGEST_BYTES]);
 
-    let events: Vec<JournalEvent> = (0..4u64)
-        .map(|i| {
+    let events: Vec<JournalEvent> = (0..4u16)
+        .map(|step| {
+            let i = u64::from(step);
             if i == 0 {
                 make_event(run, i)
             } else {
-                make_step_started(run, i, i as u16 - 1)
+                make_step_started(run, i, step.saturating_sub(1))
             }
         })
         .collect();
-    journal
-        .append_strict_batch(&events)
-        .expect("batch should succeed");
+    journal.append_strict_batch(&events)?;
 
     let snapshot = RunSnapshot {
         run,
@@ -24,49 +23,45 @@ fn trim_preserves_events_at_or_after_snapshot() {
         slots: vec![0u8],
         taint: vec![],
     };
-    journal
-        .put_snapshot(&snapshot)
-        .expect("snapshot should succeed");
+    journal.put_snapshot(&snapshot)?;
 
-    let result = journal
-        .trim_events_for_run(run, TrimPolicy::default())
-        .expect("trim should succeed");
-    assert_eq!(result.deleted_count, 2, "should delete events 0-1");
-    assert_eq!(result.status, TrimStatus::Trimmed);
+    let result = journal.trim_events_for_run(run, TrimPolicy::default())?;
+    check_assert_eq!(result.deleted_count, 2, "should delete events 0-1");
+    check_assert_eq!(result.status, TrimStatus::Trimmed);
 
-    let remaining = journal.events_for_run(run).expect("replay should succeed");
-    assert_eq!(remaining.len(), 1, "should preserve event 3 only");
+    let remaining = journal.events_for_run(run)?;
+    check_assert_eq!(remaining.len(), 1, "should preserve event 3 only");
     for event in &remaining {
-        assert!(
+        check_condition!(
             event.seq().get() >= 3,
             "event seq {} should be >= 2",
             event.seq().get()
         );
     }
+    Ok(())
 }
 
 #[test]
-fn terminal_retention_blocks_recent_terminal_runs() {
-    let (_temp, journal) = temp_journal();
+fn terminal_retention_blocks_recent_terminal_runs() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(1000);
     let workflow_id = WorkflowId::new(1);
     let digest = WorkflowDigest::from_bytes([0x11; DIGEST_BYTES]);
 
-    let events: Vec<JournalEvent> = (0..4u64)
-        .map(|i| {
+    let events: Vec<JournalEvent> = (0..4u16)
+        .map(|step| {
+            let i = u64::from(step);
             if i == 0 {
                 make_event(run, i)
             } else if i == 3 {
                 make_run_finished(run, i)
             } else {
-                make_step_started(run, i, i as u16 - 1)
+                make_step_started(run, i, step.saturating_sub(1))
             }
         })
         .collect();
-    journal
-        .append_strict_batch(&events)
-        .expect("batch should succeed");
-    write_header_with_workflow(&journal, run, workflow_id, digest, 1000);
+    journal.append_strict_batch(&events)?;
+    write_header_with_workflow(&journal, run, workflow_id, digest, 1000)?;
 
     let snapshot = RunSnapshot {
         run,
@@ -75,45 +70,43 @@ fn terminal_retention_blocks_recent_terminal_runs() {
         slots: vec![0u8],
         taint: vec![],
     };
-    journal
-        .put_snapshot(&snapshot)
-        .expect("snapshot should succeed");
+    journal.put_snapshot(&snapshot)?;
 
     let policy = TrimPolicy {
         skip_noop_runs: true,
         retain_last_n_terminal: 5,
     };
     let result = journal.trim_events_for_run(run, policy);
-    assert!(
+    check_condition!(
         matches!(result, Err(TrimError::RetentionPolicyBlocks { .. })),
         "recent terminal run should be blocked by retention, got {:?}",
         result
     );
+    Ok(())
 }
 
 #[test]
-fn terminal_retention_allows_older_terminal_runs() {
-    let (_temp, journal) = temp_journal();
+fn terminal_retention_allows_older_terminal_runs() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let workflow_id = WorkflowId::new(1);
     let digest = WorkflowDigest::from_bytes([0x22; DIGEST_BYTES]);
 
     for run_id in 1u64..=5 {
         let run = RunId::new(run_id);
-        let events: Vec<JournalEvent> = (0..3u64)
-            .map(|i| {
+        let events: Vec<JournalEvent> = (0..3u16)
+            .map(|step| {
+                let i = u64::from(step);
                 if i == 0 {
                     make_event(run, i)
                 } else if i == 2 {
                     make_run_finished(run, i)
                 } else {
-                    make_step_started(run, i, i as u16 - 1)
+                    make_step_started(run, i, step.saturating_sub(1))
                 }
             })
             .collect();
-        journal
-            .append_strict_batch(&events)
-            .expect("batch should succeed");
-        write_header_with_workflow(&journal, run, workflow_id, digest, run_id * 100);
+        journal.append_strict_batch(&events)?;
+        write_header_with_workflow(&journal, run, workflow_id, digest, run_id * 100)?;
         let snapshot = RunSnapshot {
             run,
             seq: EventSeq::new(1),
@@ -121,9 +114,7 @@ fn terminal_retention_allows_older_terminal_runs() {
             slots: vec![0u8],
             taint: vec![],
         };
-        journal
-            .put_snapshot(&snapshot)
-            .expect("snapshot should succeed");
+        journal.put_snapshot(&snapshot)?;
     }
 
     let policy = TrimPolicy {
@@ -131,33 +122,31 @@ fn terminal_retention_allows_older_terminal_runs() {
         retain_last_n_terminal: 3,
     };
 
-    let result = journal
-        .trim_events_for_run(RunId::new(1), policy)
-        .expect("oldest terminal run should be trimmable");
-    assert_eq!(result.status, TrimStatus::Trimmed);
-    assert_eq!(result.deleted_count, 1);
+    let result = journal.trim_events_for_run(RunId::new(1), policy)?;
+    check_assert_eq!(result.status, TrimStatus::Trimmed);
+    check_assert_eq!(result.deleted_count, 1);
+    Ok(())
 }
 
 #[test]
-fn non_terminal_runs_ignore_retention_policy() {
-    let (_temp, journal) = temp_journal();
+fn non_terminal_runs_ignore_retention_policy() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(2000);
     let workflow_id = WorkflowId::new(2);
     let digest = WorkflowDigest::from_bytes([0x33; DIGEST_BYTES]);
 
-    let events: Vec<JournalEvent> = (0..3u64)
-        .map(|i| {
+    let events: Vec<JournalEvent> = (0..3u16)
+        .map(|step| {
+            let i = u64::from(step);
             if i == 0 {
                 make_event(run, i)
             } else {
-                make_step_started(run, i, i as u16 - 1)
+                make_step_started(run, i, step.saturating_sub(1))
             }
         })
         .collect();
-    journal
-        .append_strict_batch(&events)
-        .expect("batch should succeed");
-    write_header_with_workflow(&journal, run, workflow_id, digest, 2000);
+    journal.append_strict_batch(&events)?;
+    write_header_with_workflow(&journal, run, workflow_id, digest, 2000)?;
 
     let snapshot = RunSnapshot {
         run,
@@ -166,39 +155,35 @@ fn non_terminal_runs_ignore_retention_policy() {
         slots: vec![0u8],
         taint: vec![],
     };
-    journal
-        .put_snapshot(&snapshot)
-        .expect("snapshot should succeed");
+    journal.put_snapshot(&snapshot)?;
 
     let policy = TrimPolicy {
         skip_noop_runs: true,
         retain_last_n_terminal: 0,
     };
-    let result = journal
-        .trim_events_for_run(run, policy)
-        .expect("non-terminal run should trim");
-    assert_eq!(result.status, TrimStatus::Trimmed);
-    assert_eq!(result.deleted_count, 1);
+    let result = journal.trim_events_for_run(run, policy)?;
+    check_assert_eq!(result.status, TrimStatus::Trimmed);
+    check_assert_eq!(result.deleted_count, 1);
+    Ok(())
 }
 
 #[test]
-fn replay_equivalence_after_trim() {
-    let (_temp, journal) = temp_journal();
+fn replay_equivalence_after_trim() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(3000);
     let digest = WorkflowDigest::from_bytes([0x44; DIGEST_BYTES]);
 
-    let events: Vec<JournalEvent> = (0..6u64)
-        .map(|i| {
+    let events: Vec<JournalEvent> = (0..6u16)
+        .map(|step| {
+            let i = u64::from(step);
             if i == 0 {
                 make_event(run, i)
             } else {
-                make_step_started(run, i, i as u16 - 1)
+                make_step_started(run, i, step.saturating_sub(1))
             }
         })
         .collect();
-    journal
-        .append_strict_batch(&events)
-        .expect("batch should succeed");
+    journal.append_strict_batch(&events)?;
 
     let snapshot = RunSnapshot {
         run,
@@ -207,22 +192,16 @@ fn replay_equivalence_after_trim() {
         slots: vec![0u8],
         taint: vec![],
     };
-    journal
-        .put_snapshot(&snapshot)
-        .expect("snapshot should succeed");
+    journal.put_snapshot(&snapshot)?;
 
-    let trim_result = journal
-        .trim_events_for_run(run, TrimPolicy::default())
-        .expect("trim should succeed");
-    assert_eq!(trim_result.deleted_count, 3, "should delete events 0-2");
+    let trim_result = journal.trim_events_for_run(run, TrimPolicy::default())?;
+    check_assert_eq!(trim_result.deleted_count, 3, "should delete events 0-2");
 
-    let after_trim = journal
-        .events_for_run(run)
-        .expect("replay after trim should succeed");
-    assert_eq!(after_trim.len(), 2, "should preserve events 4-5");
+    let after_trim = journal.events_for_run(run)?;
+    check_assert_eq!(after_trim.len(), 2, "should preserve events 4-5");
     for (i, event) in after_trim.iter().enumerate() {
-        let expected_seq = 4 + i as u64;
-        assert_eq!(
+        let expected_seq = 4 + u64::try_from(i)?;
+        check_assert_eq!(
             event.seq().get(),
             expected_seq,
             "event at index {} should have seq {}",
@@ -232,13 +211,14 @@ fn replay_equivalence_after_trim() {
     }
 
     for seq in 0..3u64 {
-        let key = crate::keys::run_event_key(run, EventSeq::new(seq)).expect("key ok");
-        let got = journal.events.get(key).expect("get ok");
-        assert!(
+        let key = crate::keys::run_event_key(run, EventSeq::new(seq))?;
+        let got = journal.events.get(key)?;
+        check_condition!(
             got.is_none(),
             "event seq {} should be deleted after trim, but was found: {:?}",
             seq,
             got
         );
     }
+    Ok(())
 }

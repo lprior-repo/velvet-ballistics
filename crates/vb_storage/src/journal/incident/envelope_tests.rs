@@ -114,6 +114,6 @@ fn reopened_journal_envelope_identity_reaches_incident_analysis()
         })
         .collect();
 
-    assert_eq!(effects, [(7, 700, true)]);
+    check_assert_eq!(effects, [(7, 700, true)]);
     Ok(())
 }

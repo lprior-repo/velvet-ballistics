@@ -1,21 +1,16 @@
-
-
 #[test]
-fn persist_corrupt_snapshot_survives_reopen_and_fails_closed() {
-    let temp = tempfile::tempdir().expect("tempdir");
+fn persist_corrupt_snapshot_survives_reopen_and_fails_closed() -> crate::test_assertions::TestResult
+{
+    let temp = tempfile::tempdir()?;
     let dir = temp.path();
 
     let run = RunId::new(70001);
     let workflow = WorkflowDigest::from_bytes([0x70; 32]);
 
     {
-        let journal = FjallJournal::open(dir, None).expect("open journal");
-        journal
-            .append_unfsynced(&crate::journal::tests::make_step_started(run, 0, 0))
-            .expect("append event 0");
-        journal
-            .append_unfsynced(&crate::journal::tests::make_step_started(run, 1, 1))
-            .expect("append event 1");
+        let journal = FjallJournal::open(dir, None)?;
+        journal.append_unfsynced(&crate::journal::tests::make_step_started(run, 0, 0))?;
+        journal.append_unfsynced(&crate::journal::tests::make_step_started(run, 1, 1))?;
 
         let snapshot = crate::recovery::RunSnapshot {
             run,
@@ -24,37 +19,36 @@ fn persist_corrupt_snapshot_survives_reopen_and_fails_closed() {
             slots: vec![],
             taint: vec![],
         };
-        journal.put_snapshot(&snapshot).expect("put snapshot");
-        journal
-            .append_unfsynced(&crate::journal::tests::make_step_started(run, 3, 3))
-            .expect("append tail");
+        journal.put_snapshot(&snapshot)?;
+        journal.append_unfsynced(&crate::journal::tests::make_step_started(run, 3, 3))?;
 
         drop(journal);
     }
 
     {
-        let journal = FjallJournal::open(dir, None).expect("reopen journal");
+        let journal = FjallJournal::open(dir, None)?;
 
-        let healthy_events = journal.events_for_run(run).expect("healthy replay");
-        assert_eq!(healthy_events.len(), 1, "should replay only tail");
-        assert_eq!(healthy_events[0].seq(), EventSeq::new(3));
+        let healthy_events = journal.events_for_run(run)?;
+        check_assert_eq!(healthy_events.len(), 1, "should replay only tail");
+        check_assert_eq!(
+            (*healthy_events
+                .first()
+                .ok_or("healthy_events fixture index out of range")?)
+            .seq(),
+            EventSeq::new(3)
+        );
 
-        let snap_key = crate::keys::run_snapshot_key(run, EventSeq::new(2))
-            .expect("snapshot key");
+        let snap_key = crate::keys::run_snapshot_key(run, EventSeq::new(2))?;
         let snap_value = journal
             .run_snapshot
-            .get(snap_key.as_slice())
-            .expect("get snapshot")
-            .expect("snapshot present");
+            .get(snap_key.as_slice())?
+            .ok_or("snapshot present")?;
         let mut corrupt = snap_value.to_vec();
-        corrupt_magic_preserving_crc(&mut corrupt);
-        journal
-            .run_snapshot
-            .insert(snap_key.to_vec(), corrupt)
-            .expect("insert corrupt");
+        corrupt_magic_preserving_crc(&mut corrupt)?;
+        journal.run_snapshot.insert(snap_key.to_vec(), corrupt)?;
 
         let result = journal.events_for_run(run);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::BadMagic { found: 0xDEAD_BEEF })),
             "corrupted snapshot must fail closed after reopen, got {:?}",
             result
@@ -62,25 +56,21 @@ fn persist_corrupt_snapshot_survives_reopen_and_fails_closed() {
 
         drop(journal);
     }
+    Ok(())
 }
 
-
 #[test]
-fn persist_healthy_journal_survives_reopen_without_failing() {
-    let temp = tempfile::tempdir().expect("tempdir");
+fn persist_healthy_journal_survives_reopen_without_failing() -> crate::test_assertions::TestResult {
+    let temp = tempfile::tempdir()?;
     let dir = temp.path();
 
     let run = RunId::new(70002);
     let workflow = WorkflowDigest::from_bytes([0x71; 32]);
 
     {
-        let journal = FjallJournal::open(dir, None).expect("open journal");
-        journal
-            .append_unfsynced(&crate::journal::tests::make_step_started(run, 0, 0))
-            .expect("append event 0");
-        journal
-            .append_unfsynced(&crate::journal::tests::make_step_started(run, 1, 1))
-            .expect("append event 1");
+        let journal = FjallJournal::open(dir, None)?;
+        journal.append_unfsynced(&crate::journal::tests::make_step_started(run, 0, 0))?;
+        journal.append_unfsynced(&crate::journal::tests::make_step_started(run, 1, 1))?;
 
         let snapshot = crate::recovery::RunSnapshot {
             run,
@@ -89,27 +79,36 @@ fn persist_healthy_journal_survives_reopen_without_failing() {
             slots: vec![1, 2, 3],
             taint: vec![0, 0, 0],
         };
-        journal.put_snapshot(&snapshot).expect("put snapshot");
-        journal
-            .append_unfsynced(&crate::journal::tests::make_step_started(run, 3, 3))
-            .expect("append tail");
+        journal.put_snapshot(&snapshot)?;
+        journal.append_unfsynced(&crate::journal::tests::make_step_started(run, 3, 3))?;
 
         drop(journal);
     }
 
     {
-        let journal = FjallJournal::open(dir, None).expect("reopen journal");
-        let events = journal.events_for_run(run).expect("replay after reopen");
-        assert_eq!(events.len(), 1, "should replay only tail event");
-        assert_eq!(events[0].seq(), EventSeq::new(3));
+        let journal = FjallJournal::open(dir, None)?;
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1, "should replay only tail event");
+        check_assert_eq!(
+            (*events.first().ok_or("events fixture index out of range")?).seq(),
+            EventSeq::new(3)
+        );
 
         let snapshot = journal
-            .snapshot(run, EventSeq::new(2))
-            .expect("get snapshot")
-            .expect("snapshot present");
-        assert_eq!(snapshot.slots, vec![1, 2, 3], "slot values must survive reopen");
-        assert_eq!(snapshot.taint, vec![0, 0, 0], "taint mask must survive reopen");
+            .snapshot(run, EventSeq::new(2))?
+            .ok_or("snapshot present")?;
+        check_assert_eq!(
+            snapshot.slots,
+            vec![1, 2, 3],
+            "slot values must survive reopen"
+        );
+        check_assert_eq!(
+            snapshot.taint,
+            vec![0, 0, 0],
+            "taint mask must survive reopen"
+        );
 
         drop(journal);
     }
+    Ok(())
 }

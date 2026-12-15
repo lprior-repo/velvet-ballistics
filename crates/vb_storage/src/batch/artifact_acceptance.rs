@@ -39,19 +39,19 @@ mod tests {
         let journal = crate::FjallJournal::open(directory.path(), None)?;
         let mut batch = journal.batch();
         batch.byte_limit = Some(18);
-        assert!(matches!(
+        check_condition!(matches!(
             batch.put_artifact_sequence(1),
             Err(crate::JournalError::JournalBatchBytesExceeded {
                 attempted: 19,
                 limit: 18
             })
         ));
-        assert!(batch.is_aborted());
-        assert!(matches!(
+        check_condition!(batch.is_aborted());
+        check_condition!(matches!(
             batch.commit(),
             Err(crate::JournalError::BatchAborted)
         ));
-        assert!(journal.artifact_acceptance.is_empty()?);
+        check_condition!(journal.artifact_acceptance.is_empty()?);
         Ok(())
     }
 }

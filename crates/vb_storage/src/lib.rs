@@ -5,6 +5,10 @@
 #![allow(clippy::return_self_not_must_use)]
 #![allow(clippy::comparison_chain)]
 
+#[cfg(test)]
+#[macro_use]
+mod test_assertions;
+
 mod owned_writer;
 pub use owned_writer::{
     MAX_OWNED_WRITERS, OwnedWriterError, OwnedWriterLease, OwnedWriterQuarantine,

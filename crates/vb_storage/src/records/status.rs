@@ -146,13 +146,15 @@ mod run_header_status_tests {
     }
 
     #[test]
-    fn unknown_status_byte_is_preserved_by_byte_and_u8_accessors() {
+    fn unknown_status_byte_is_preserved_by_byte_and_u8_accessors()
+    -> crate::test_assertions::TestResult {
         let unknown = match RunHeaderStatus::from_byte(7).known() {
             Err(unknown) => unknown,
-            Ok(_) => panic!("status byte 7 must be unknown"),
+            Ok(_) => return Err("status byte 7 must be unknown".into()),
         };
-        assert_eq!(unknown.byte(), 7);
-        assert_eq!(u8::from(RunHeaderStatus::from_byte(7)), 7);
+        check_assert_eq!(unknown.byte(), 7);
+        check_assert_eq!(u8::from(RunHeaderStatus::from_byte(7)), 7);
+        Ok(())
     }
 
     #[test]

@@ -20,8 +20,10 @@ pub(super) struct Capture {
     error: Option<ErrorKind>,
 }
 impl Capture {
-    pub(super) fn bytes(&self) -> &[u8] {
-        &self.bytes[..self.length]
+    pub(super) fn bytes(&self) -> Result<&[u8], &'static str> {
+        self.bytes
+            .get(..self.length)
+            .ok_or("invalid capture length")
     }
 }
 pub(super) fn capture(mut reader: impl Read, signals: &CaptureSignals) -> Capture {
@@ -31,7 +33,10 @@ pub(super) fn capture(mut reader: impl Read, signals: &CaptureSignals) -> Captur
         if used == probe.len() {
             break None;
         }
-        match reader.read(&mut probe[used..]) {
+        let Some(buffer) = probe.get_mut(used..) else {
+            break Some(ErrorKind::InvalidData);
+        };
+        match reader.read(buffer) {
             Ok(0) => break None,
             Ok(count) => match used.checked_add(count).filter(|end| *end <= probe.len()) {
                 Some(end) => used = end,
@@ -43,7 +48,9 @@ pub(super) fn capture(mut reader: impl Read, signals: &CaptureSignals) -> Captur
     let overflow = used > STREAM_BYTES;
     let length = used.min(STREAM_BYTES);
     let mut bytes = [0u8; STREAM_BYTES];
-    bytes[..length].copy_from_slice(&probe[..length]);
+    for (slot, byte) in bytes.iter_mut().zip(probe).take(length) {
+        *slot = byte;
+    }
     if overflow || error.is_some() {
         signals.failed.store(true, Ordering::Release);
     }
@@ -62,8 +69,8 @@ pub(super) fn finish(
     let stderr = stderr.map_err(|_| "stderr capture thread panicked".to_owned())?;
     let log = format!(
         "stdout:\n{}\nstderr:\n{}",
-        String::from_utf8_lossy(stdout.bytes()),
-        String::from_utf8_lossy(stderr.bytes())
+        String::from_utf8_lossy(stdout.bytes()?),
+        String::from_utf8_lossy(stderr.bytes()?)
     );
     if stdout.overflow || stderr.overflow || stdout.error.is_some() || stderr.error.is_some() {
         return Err(format!(

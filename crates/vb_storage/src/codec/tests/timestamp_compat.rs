@@ -10,14 +10,14 @@ use vb_core::UtcTimestamp;
 // same UTC instant, so some of the 25 input triples have identical bytes.
 const FIXTURES: &str = include_str!("journal_timestamps.tsv");
 
-fn unhex(text: &str) -> Vec<u8> {
+fn unhex(text: &str) -> crate::test_assertions::TestResult<Vec<u8>> {
     let (pairs, remainder) = text.as_bytes().as_chunks::<2>();
-    assert!(remainder.is_empty());
+    check_condition!(remainder.is_empty());
     pairs
         .iter()
         .map(|pair| {
-            let digits = std::str::from_utf8(pair).expect("ASCII hex fixture");
-            u8::from_str_radix(digits, 16).expect("hex byte")
+            let digits = std::str::from_utf8(pair)?;
+            Ok(u8::from_str_radix(digits, 16)?)
         })
         .collect()
 }
@@ -55,56 +55,63 @@ fn events(timestamp: UtcTimestamp) -> [(RecordKind, JournalEvent); 3] {
     ]
 }
 
-fn check_bytes(kind: RecordKind, event: &JournalEvent, payload: &[u8], record: &[u8]) {
-    let decoded = postcard::from_bytes::<JournalEvent>(payload).expect("legacy postcard");
-    assert_eq!(&decoded, event);
-    assert_eq!(
-        postcard::to_allocvec(event).expect("encode payload"),
-        payload
-    );
-    let (header, stored) = decode_record::<JournalEvent>(record, MAGIC_JOURNAL_EVENT, 4096)
-        .expect("legacy journal record");
-    assert_eq!(header.record_kind, kind.id());
-    assert_eq!(header.sequence, 42);
-    assert_eq!(&stored, event);
-    let encoded =
-        encode_record(MAGIC_JOURNAL_EVENT, kind, 42, &stored, 4096).expect("encode journal record");
-    assert_eq!(encoded, record);
+fn check_bytes(
+    kind: RecordKind,
+    event: &JournalEvent,
+    payload: &[u8],
+    record: &[u8],
+) -> crate::test_assertions::TestResult {
+    let decoded = postcard::from_bytes::<JournalEvent>(payload)?;
+    check_assert_eq!(&decoded, event);
+    check_assert_eq!(postcard::to_allocvec(event)?, payload);
+    let (header, stored) = decode_record::<JournalEvent>(record, MAGIC_JOURNAL_EVENT, 4096)?;
+    check_assert_eq!(header.record_kind, kind.id());
+    check_assert_eq!(header.sequence, 42);
+    check_assert_eq!(&stored, event);
+    let encoded = encode_record(MAGIC_JOURNAL_EVENT, kind, 42, &stored, 4096)?;
+    check_assert_eq!(encoded, record);
+    Ok(())
 }
 
-fn check_json(kind: RecordKind, event: &JournalEvent, json: &str) {
-    assert_eq!(serde_json::to_string(event).expect("encode event"), json);
+fn check_json(
+    kind: RecordKind,
+    event: &JournalEvent,
+    json: &str,
+) -> crate::test_assertions::TestResult {
+    check_assert_eq!(serde_json::to_string(event)?, json);
     // Historical JSON output uses names. The input visitor expects numeric keys.
     let numeric = json.replacen(&format!("{kind:?}"), &kind.id().to_string(), 1);
-    let decoded = serde_json::from_str::<JournalEvent>(&numeric).expect("numeric event key");
-    assert_eq!(&decoded, event);
+    let decoded = serde_json::from_str::<JournalEvent>(&numeric)?;
+    check_assert_eq!(&decoded, event);
+    Ok(())
 }
 
 #[test]
-fn timestamped_journal_events_preserve_pre_migration_bytes() {
+fn timestamped_journal_events_preserve_pre_migration_bytes() -> crate::test_assertions::TestResult {
     let mut rows = FIXTURES.lines().peekable();
     for _ in 0..25 {
-        let mut first = rows.peek().expect("timestamp triple").split('\t');
-        let seconds = first.next().expect("seconds").parse().expect("i64");
-        let nanos = first.next().expect("nanos").parse().expect("u32");
-        let timestamp = UtcTimestamp::from_timestamp(seconds, nanos).expect("legacy instant");
+        let mut first = rows.peek().ok_or("timestamp triple")?.split('\t');
+        let seconds = first.next().ok_or("seconds")?.parse()?;
+        let nanos = first.next().ok_or("nanos")?.parse()?;
+        let timestamp = UtcTimestamp::from_timestamp(seconds, nanos).ok_or("legacy instant")?;
         for (kind, event) in events(timestamp) {
-            let mut row = rows.next().expect("complete event triple").split('\t');
-            assert_eq!(
-                row.next().expect("seconds"),
+            let mut row = rows.next().ok_or("complete event triple")?.split('\t');
+            check_assert_eq!(
+                row.next().ok_or("seconds")?,
                 timestamp.timestamp().to_string()
             );
-            assert_eq!(
-                row.next().expect("nanos"),
+            check_assert_eq!(
+                row.next().ok_or("nanos")?,
                 timestamp.timestamp_subsec_nanos().to_string()
             );
-            assert_eq!(row.next().expect("kind"), format!("{kind:?}"));
-            check_json(kind, &event, row.next().expect("JSON"));
-            let payload = unhex(row.next().expect("payload"));
-            let record = unhex(row.next().expect("record"));
-            assert_eq!(row.next(), None);
-            check_bytes(kind, &event, &payload, &record);
+            check_assert_eq!(row.next().ok_or("kind")?, format!("{kind:?}"));
+            check_json(kind, &event, row.next().ok_or("JSON")?)?;
+            let payload = unhex(row.next().ok_or("payload")?)?;
+            let record = unhex(row.next().ok_or("record")?)?;
+            check_assert_eq!(row.next(), None);
+            check_bytes(kind, &event, &payload, &record)?;
         }
     }
-    assert!(rows.next().is_none());
+    check_condition!(rows.next().is_none());
+    Ok(())
 }

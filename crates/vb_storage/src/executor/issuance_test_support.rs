@@ -135,7 +135,7 @@ pub(super) fn read_counter(journal: &FjallJournal) -> Result<Option<u64>, BoxErr
 pub(super) fn write_counter(journal: &FjallJournal, value: u64) -> Result<(), BoxError> {
     journal
         .artifact_acceptance
-        .insert(b"last_issued", &value.to_be_bytes())?;
+        .insert(b"last_issued", value.to_be_bytes())?;
     Ok(())
 }
 
@@ -218,7 +218,7 @@ impl PackedFixture {
         policy: RuntimePolicy,
     ) -> TestResult {
         let restored = self.catalog.verify_artifact(artifact, policy)?;
-        if &restored != &self.workflow {
+        if restored != self.workflow {
             return Err("verified workflow differs from original".into());
         }
         match &artifact.verification.evidence {

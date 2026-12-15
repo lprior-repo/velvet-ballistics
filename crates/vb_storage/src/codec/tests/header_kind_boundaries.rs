@@ -1,5 +1,5 @@
 #[test]
-fn decode_header_rejects_header_length_mismatch() -> Result<(), JournalError> {
+fn decode_header_rejects_header_length_mismatch() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -18,14 +18,18 @@ fn decode_header_rejects_header_length_mismatch() -> Result<(), JournalError> {
     if let Some(slice) = bytes.get_mut(8..12) {
         slice.copy_from_slice(&len_bytes);
     }
-    let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
+    let checksum = crc32c::crc32c(
+        bytes
+            .get(..CRC_OFFSET)
+            .ok_or("bytes fixture index out of range")?,
+    );
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = bytes.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
         slice.copy_from_slice(&crc_bytes);
     }
     let result =
         decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::HeaderLengthMismatch { .. })),
         "wrong header len must yield HeaderLengthMismatch, got {:?}",
         result
@@ -34,7 +38,7 @@ fn decode_header_rejects_header_length_mismatch() -> Result<(), JournalError> {
 }
 
 #[test]
-fn decode_header_rejects_payload_exceeding_max() -> Result<(), JournalError> {
+fn decode_header_rejects_payload_exceeding_max() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -49,7 +53,7 @@ fn decode_header_rejects_payload_exceeding_max() -> Result<(), JournalError> {
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
     let result = decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, 1);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::PayloadTooLarge { .. })),
         "payload exceeding max must yield PayloadTooLarge, got {:?}",
         result
@@ -249,7 +253,7 @@ fn encode_rejects_run_header_kind_with_snapshot_magic() {
 }
 
 #[test]
-fn encode_rejects_payload_one_byte_over_max() -> Result<(), JournalError> {
+fn encode_rejects_payload_one_byte_over_max() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(0),
         seq: EventSeq::new(0),
@@ -272,7 +276,7 @@ fn encode_rejects_payload_one_byte_over_max() -> Result<(), JournalError> {
         &event,
         max_len,
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::PayloadTooLarge { len, max }) if len == u32::try_from(payload_len).unwrap_or(u32::MAX) && max == max_len),
         "payload one byte over max must be rejected with exact sizes, got {result:?}"
     );
@@ -280,7 +284,7 @@ fn encode_rejects_payload_one_byte_over_max() -> Result<(), JournalError> {
 }
 
 #[test]
-fn decode_rejects_trailing_bytes_beyond_declared_payload() -> Result<(), JournalError> {
+fn decode_rejects_trailing_bytes_beyond_declared_payload() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -299,7 +303,7 @@ fn decode_rejects_trailing_bytes_beyond_declared_payload() -> Result<(), Journal
     bytes.push(0xFD);
     let result =
         decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(JournalError::PostcardDecodeFailed(
@@ -312,7 +316,8 @@ fn decode_rejects_trailing_bytes_beyond_declared_payload() -> Result<(), Journal
 }
 
 #[test]
-fn decode_rejects_header_only_input_with_nonzero_payload_len() -> Result<(), JournalError> {
+fn decode_rejects_header_only_input_with_nonzero_payload_len() -> crate::test_assertions::TestResult
+{
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -326,13 +331,15 @@ fn decode_rejects_header_only_input_with_nonzero_payload_len() -> Result<(), Jou
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    let header_only = &full[..RECORD_HEADER_BYTES];
+    let header_only = full
+        .get(..RECORD_HEADER_BYTES)
+        .ok_or("full fixture index out of range")?;
     let result = decode_record::<JournalEvent>(
         header_only,
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::UnexpectedEof)),
         "header-only with nonzero payload_len must yield UnexpectedEof, got {:?}",
         result
@@ -341,7 +348,7 @@ fn decode_rejects_header_only_input_with_nonzero_payload_len() -> Result<(), Jou
 }
 
 #[test]
-fn decode_rejects_mismatched_digest_in_header() -> Result<(), JournalError> {
+fn decode_rejects_mismatched_digest_in_header() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -359,14 +366,18 @@ fn decode_rejects_mismatched_digest_in_header() -> Result<(), JournalError> {
     if let Some(byte) = bytes.get_mut(digest_offset) {
         *byte = byte.wrapping_add(1);
     }
-    let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
+    let checksum = crc32c::crc32c(
+        bytes
+            .get(..CRC_OFFSET)
+            .ok_or("bytes fixture index out of range")?,
+    );
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = bytes.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
         slice.copy_from_slice(&crc_bytes);
     }
     let result =
         decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::PayloadDigestMismatch)),
         "corrupted digest must yield PayloadDigestMismatch, got {:?}",
         result
@@ -375,7 +386,7 @@ fn decode_rejects_mismatched_digest_in_header() -> Result<(), JournalError> {
 }
 
 #[test]
-fn encode_accepts_run_header_kind_with_index_record_magic() -> Result<(), JournalError> {
+fn encode_accepts_run_header_kind_with_index_record_magic() -> crate::test_assertions::TestResult {
     let record = crate::records::RunHeaderRecord {
         run: RunId::new(1),
         workflow_id: vb_core::WorkflowId::new(1),
@@ -390,7 +401,7 @@ fn encode_accepts_run_header_kind_with_index_record_magic() -> Result<(), Journa
         &record,
         MAX_RUN_HEADER_BYTES,
     );
-    assert!(
+    check_condition!(
         result.is_ok(),
         "RunHeader (kind 3) should be accepted by MAGIC_INDEX_RECORD"
     );
@@ -413,20 +424,21 @@ fn step_succeeded_event_maps_to_unique_kind() {
 }
 
 #[test]
-fn encode_record_header_with_empty_payload() -> Result<(), JournalError> {
+fn encode_record_header_with_empty_payload() -> crate::test_assertions::TestResult {
     let payload: &[u8] = &[];
     let header = encode_record_header(MAGIC_BLOB, RecordKind::Blob, 0, payload, 1024)?;
     let decoded = decode_record_header(&header, MAGIC_BLOB, 1024)?;
-    assert_eq!(
-        decoded.payload_len, 0,
+    check_assert_eq!(
+        decoded.payload_len,
+        0,
         "empty payload should report zero length"
     );
-    assert_eq!(decoded.magic, MAGIC_BLOB);
+    check_assert_eq!(decoded.magic, MAGIC_BLOB);
     Ok(())
 }
 
 #[test]
-fn header_roundtrip_preserves_sequence_and_kind() -> Result<(), JournalError> {
+fn header_roundtrip_preserves_sequence_and_kind() -> crate::test_assertions::TestResult {
     let payload = b"test";
     let sequence: u64 = 0xDEAD_BEEF_CAFE_BABE;
     let header = encode_record_header(
@@ -437,18 +449,19 @@ fn header_roundtrip_preserves_sequence_and_kind() -> Result<(), JournalError> {
         1024,
     )?;
     let decoded = decode_record_header(&header, MAGIC_WORKFLOW_SOURCE, 1024)?;
-    assert_eq!(
-        decoded.sequence, sequence,
+    check_assert_eq!(
+        decoded.sequence,
+        sequence,
         "sequence must survive round-trip"
     );
-    assert_eq!(decoded.record_kind, RecordKind::WorkflowSource.id());
-    assert_eq!(decoded.schema_version, CURRENT_SCHEMA_VERSION);
-    assert_eq!(decoded.header_len, RECORD_HEADER_LEN);
+    check_assert_eq!(decoded.record_kind, RecordKind::WorkflowSource.id());
+    check_assert_eq!(decoded.schema_version, CURRENT_SCHEMA_VERSION);
+    check_assert_eq!(decoded.header_len, RECORD_HEADER_LEN);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_minimum_valid_run_accepted() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_minimum_valid_run_accepted() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunAccepted {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -466,15 +479,15 @@ fn encode_decode_roundtrip_minimum_valid_run_accepted() -> Result<(), JournalErr
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-    assert_eq!(envelope.record_kind, RecordKind::RunAccepted.id());
-    assert_eq!(envelope.sequence, 0);
-    assert_eq!(decoded, event);
+    check_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+    check_assert_eq!(envelope.record_kind, RecordKind::RunAccepted.id());
+    check_assert_eq!(envelope.sequence, 0);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_max_field_values() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_max_field_values() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunAccepted {
         run: RunId::new(u64::MAX),
         seq: EventSeq::new(u64::MAX - 1),
@@ -492,18 +505,18 @@ fn encode_decode_roundtrip_max_field_values() -> Result<(), JournalError> {
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(envelope.sequence, u64::MAX - 1);
-    assert_eq!(decoded, event);
+    check_assert_eq!(envelope.sequence, u64::MAX - 1);
+    check_assert_eq!(decoded, event);
     Ok(())
 }
 
 #[test]
-fn encode_decode_roundtrip_slot_written_with_large_value() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_slot_written_with_large_value() -> crate::test_assertions::TestResult {
     let large_value = vec![0xAB_u8; 1024];
     let event = JournalEvent::SlotWrittenEvent {
         run: RunId::new(1),
         seq: EventSeq::new(0),
-        slot: SlotIdx::new(u16::MAX.into()),
+        slot: SlotIdx::new(u16::MAX),
         value: Some(large_value.clone()),
         extra: None,
         attempt: 1,
@@ -520,11 +533,11 @@ fn encode_decode_roundtrip_slot_written_with_large_value() -> Result<(), Journal
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(decoded, event);
+    check_assert_eq!(decoded, event);
     if let JournalEvent::SlotWrittenEvent { value: Some(v), .. } = decoded {
-        assert_eq!(v.len(), large_value.len());
+        check_assert_eq!(v.len(), large_value.len());
     } else {
-        panic!("expected SlotWrittenEvent with value");
+        return Err("expected SlotWrittenEvent with value".into());
     }
     Ok(())
 }
@@ -574,23 +587,23 @@ fn decode_rejects_59_byte_header_one_short() {
 }
 
 #[test]
-fn encode_decode_header_with_zero_length_payload_roundtrip() -> Result<(), JournalError> {
+fn encode_decode_header_with_zero_length_payload_roundtrip() -> crate::test_assertions::TestResult {
     let payload: &[u8] = &[];
     let header = encode_record_header(MAGIC_BLOB, RecordKind::Blob, 0, payload, 1024)?;
     let decoded = decode_record_header(&header, MAGIC_BLOB, 1024)?;
-    assert_eq!(decoded.payload_len, 0);
-    assert_eq!(decoded.magic, MAGIC_BLOB);
-    assert_eq!(decoded.header_len, RECORD_HEADER_LEN);
+    check_assert_eq!(decoded.payload_len, 0);
+    check_assert_eq!(decoded.magic, MAGIC_BLOB);
+    check_assert_eq!(decoded.header_len, RECORD_HEADER_LEN);
     Ok(())
 }
 
 #[test]
-fn multiple_sequential_encode_decode_cycles() -> Result<(), JournalError> {
-    let events: Vec<JournalEvent> = (0..10)
+fn multiple_sequential_encode_decode_cycles() -> crate::test_assertions::TestResult {
+    let events: Vec<JournalEvent> = (0u8..10)
         .map(|i| JournalEvent::RunAccepted {
-            run: RunId::new((i + 1) as u64),
-            seq: EventSeq::new(i as u64),
-            workflow: WorkflowDigest::from_bytes([i as u8; DIGEST_BYTES]),
+            run: RunId::new(u64::from(i) + 1),
+            seq: EventSeq::new(u64::from(i)),
+            workflow: WorkflowDigest::from_bytes([i; DIGEST_BYTES]),
         })
         .collect();
 
@@ -607,13 +620,13 @@ fn multiple_sequential_encode_decode_cycles() -> Result<(), JournalError> {
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
-        assert_eq!(decoded, *event);
+        check_assert_eq!(decoded, *event);
     }
     Ok(())
 }
 
 #[test]
-fn sequential_cycles_with_varying_kinds() -> Result<(), JournalError> {
+fn sequential_cycles_with_varying_kinds() -> crate::test_assertions::TestResult {
     let run = RunId::new(42);
     let digest = WorkflowDigest::from_bytes([0x55; DIGEST_BYTES]);
 
@@ -661,13 +674,17 @@ fn sequential_cycles_with_varying_kinds() -> Result<(), JournalError> {
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
-        assert_eq!(decoded, events[i], "mismatch at cycle {i}");
+        check_assert_eq!(
+            decoded,
+            *events.get(i).ok_or("events fixture index out of range")?,
+            "mismatch at cycle {i}"
+        );
     }
     Ok(())
 }
 
 #[test]
-fn all_journal_event_kinds_encode_and_decode_correctly() -> Result<(), JournalError> {
+fn all_journal_event_kinds_encode_and_decode_correctly() -> crate::test_assertions::TestResult {
     let events_and_kinds = all_journal_event_cases()?;
     for (i, (event, expected_kind)) in events_and_kinds.iter().enumerate() {
         let bytes = encode_record(
@@ -682,14 +699,14 @@ fn all_journal_event_kinds_encode_and_decode_correctly() -> Result<(), JournalEr
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
-        assert_eq!(
+        check_assert_eq!(
             envelope.record_kind,
             expected_kind.id(),
             "kind mismatch at index {i}: expected {}, got {}",
             expected_kind.id(),
             envelope.record_kind,
         );
-        assert_eq!(decoded, *event, "event mismatch at index {i}");
+        check_assert_eq!(decoded, *event, "event mismatch at index {i}");
     }
     Ok(())
 }
@@ -731,7 +748,8 @@ fn kind_id_matches_wire_value_for_every_variant() {
 }
 
 #[test]
-fn decode_rejects_old_schema_version_with_migration_required() -> Result<(), JournalError> {
+fn decode_rejects_old_schema_version_with_migration_required() -> crate::test_assertions::TestResult
+{
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -750,14 +768,18 @@ fn decode_rejects_old_schema_version_with_migration_required() -> Result<(), Jou
     if let Some(slice) = bytes.get_mut(4..6) {
         slice.copy_from_slice(&version_bytes);
     }
-    let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
+    let checksum = crc32c::crc32c(
+        bytes
+            .get(..CRC_OFFSET)
+            .ok_or("bytes fixture index out of range")?,
+    );
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = bytes.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
         slice.copy_from_slice(&crc_bytes);
     }
     let result =
         decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::MigrationRequired { from, to }) if from == 0 && to == CURRENT_SCHEMA_VERSION),
         "old schema must yield MigrationRequired, got {:?}",
         result
@@ -766,11 +788,11 @@ fn decode_rejects_old_schema_version_with_migration_required() -> Result<(), Jou
 }
 
 #[test]
-fn every_event_variant_roundtrips_via_record_kind_method() -> Result<(), JournalError> {
+fn every_event_variant_roundtrips_via_record_kind_method() -> crate::test_assertions::TestResult {
     let cases = all_journal_event_cases()?;
     for (i, (event, expected_kind)) in cases.iter().enumerate() {
         let kind = event.record_kind();
-        assert_eq!(kind, *expected_kind, "record_kind mismatch at index {i}");
+        check_assert_eq!(kind, *expected_kind, "record_kind mismatch at index {i}");
         let bytes = encode_record(
             MAGIC_JOURNAL_EVENT,
             kind,
@@ -778,7 +800,7 @@ fn every_event_variant_roundtrips_via_record_kind_method() -> Result<(), Journal
             event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
-        assert_eq!(
+        check_assert_eq!(
             bytes.get(RECORD_HEADER_BYTES).copied(),
             Some(u8::try_from(kind.id()).unwrap_or(u8::MAX)),
             "first postcard payload tag must be stable RecordKind id at index {i}"
@@ -788,21 +810,22 @@ fn every_event_variant_roundtrips_via_record_kind_method() -> Result<(), Journal
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
-        assert_eq!(
-            envelope.magic, MAGIC_JOURNAL_EVENT,
+        check_assert_eq!(
+            envelope.magic,
+            MAGIC_JOURNAL_EVENT,
             "magic mismatch at index {i}"
         );
-        assert_eq!(
+        check_assert_eq!(
             envelope.record_kind,
             kind.id(),
             "kind mismatch at index {i}"
         );
-        assert_eq!(
+        check_assert_eq!(
             envelope.sequence,
             event.seq().get(),
             "sequence mismatch at index {i}"
         );
-        assert_eq!(decoded, *event, "payload mismatch at index {i}");
+        check_assert_eq!(decoded, *event, "payload mismatch at index {i}");
     }
     Ok(())
 }

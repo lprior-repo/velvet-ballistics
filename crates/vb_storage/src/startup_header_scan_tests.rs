@@ -28,7 +28,7 @@ fn startup_scan_accepts_exact_cap_and_visits_key_order() -> TestResult {
         runs.push(item.run.get());
         Ok::<(), JournalError>(())
     })?;
-    assert_eq!(runs, [1, 2]);
+    check_assert_eq!(runs, [1, 2]);
     Ok(())
 }
 
@@ -44,11 +44,11 @@ fn startup_scan_cap_plus_one_calls_no_visitor() -> TestResult {
         called = true;
         Ok::<(), JournalError>(())
     });
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RunHeaderScanError::LimitExceeded { limit: 2 })
     ));
-    assert!(!called);
+    check_condition!(!called);
     Ok(())
 }
 
@@ -73,10 +73,10 @@ fn startup_scan_validates_all_key_header_identities_before_visiting() -> TestRes
         called = true;
         Ok::<(), JournalError>(())
     });
-    assert!(
+    check_condition!(
         matches!(result, Err(RunHeaderScanError::Storage(JournalError::WrongRun { expected, actual })) if expected.get() == 2 && actual.get() == 3)
     );
-    assert!(!called);
+    check_condition!(!called);
     Ok(())
 }
 
@@ -97,8 +97,8 @@ fn startup_scan_repeats_the_same_pinned_snapshot() -> TestResult {
         seen.push(item);
         Ok::<(), JournalError>(())
     })?;
-    assert_eq!(seen, [header(1), header(2)]);
-    assert_eq!(journal.run_headers()?.len(), 3);
+    check_assert_eq!(seen, [header(1), header(2)]);
+    check_assert_eq!(journal.run_headers()?.len(), 3);
     Ok(())
 }
 
@@ -124,14 +124,14 @@ fn startup_scan_rejects_wrong_kind_before_any_visitor() -> TestResult {
             .ok_or(JournalError::SequenceOverflow)?;
         Ok::<(), JournalError>(())
     });
-    assert!(matches!(result,
+    check_condition!(matches!(result,
         Err(RunHeaderScanError::Storage(JournalError::RecordKindPayloadMismatch {
             envelope_kind,
             payload_kind,
         })) if envelope_kind == crate::RecordKind::RunInputs.id()
             && payload_kind == crate::RecordKind::RunHeader.id()
     ));
-    assert_eq!(callbacks, 0);
+    check_assert_eq!(callbacks, 0);
     Ok(())
 }
 
@@ -155,7 +155,7 @@ fn assert_corrupt_key_prevents_visitors(key: Vec<u8>) -> TestResult {
             .ok_or(JournalError::SequenceOverflow)?;
         Ok::<(), JournalError>(())
     });
-    assert!(matches!(result,
+    check_condition!(matches!(result,
         Err(RunHeaderScanError::Storage(JournalError::MalformedKeyspaceRow {
             prefix,
             expected_len,
@@ -164,7 +164,7 @@ fn assert_corrupt_key_prevents_visitors(key: Vec<u8>) -> TestResult {
             && expected_len == RUN_ONLY_KEY_BYTES
             && actual_len == key_len
     ));
-    assert_eq!(callbacks, 0);
+    check_assert_eq!(callbacks, 0);
     Ok(())
 }
 

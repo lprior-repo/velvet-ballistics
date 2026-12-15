@@ -7,15 +7,6 @@ mod codec_fixtures;
 #[path = "proptest_codec_matrix.rs"]
 mod codec_matrix;
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
 mod storage_tests {
     use crate::{
         BlobRecord, DIGEST_BYTES, EventSeq, FjallJournal, JournalEvent, JournalWriterQueue,
@@ -32,16 +23,20 @@ mod storage_tests {
         journal: FjallJournal,
     }
 
-    static SHARED: LazyLock<SharedJournal> = LazyLock::new(|| {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(dir.path(), None).expect("journal open");
-        SharedJournal { _dir: dir, journal }
+    static SHARED: LazyLock<Result<SharedJournal, String>> = LazyLock::new(|| {
+        let dir = tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))?;
+        let journal =
+            FjallJournal::open(dir.path(), None).map_err(|e| format!("journal open: {e}"))?;
+        Ok(SharedJournal { _dir: dir, journal })
     });
 
     static NEXT_SCOPE: AtomicU64 = AtomicU64::new(1);
 
-    fn shared_journal() -> &'static FjallJournal {
-        &SHARED.journal
+    fn shared_journal() -> Result<&'static FjallJournal, TestCaseError> {
+        SHARED
+            .as_ref()
+            .map(|shared| &shared.journal)
+            .map_err(|error| TestCaseError::fail(error.clone()))
     }
 
     fn fresh_scope() -> u64 {
@@ -51,7 +46,7 @@ mod storage_tests {
     #[test]
     fn journal_append_read_roundtrip_with_arbitrary_run() {
         proptest!(|(run_val in 1u64..10000u64, event_count in 1u16..50u16)| {
-            let journal = shared_journal();
+            let journal = shared_journal()?;
             let run = RunId::new(fresh_scope() | run_val);
             let mut events = Vec::new();
 
@@ -63,16 +58,16 @@ mod storage_tests {
                     step: StepIdx::new(i),
                     attempt: 1,
                 };
-                journal.append_journaled(&ev).unwrap();
+                journal.append_journaled(&ev)?;
                 events.push(ev);
             }
 
-            let replayed = journal.events_for_run(run).unwrap();
-            prop_assert_eq!(replayed.len(), event_count as usize);
+            let replayed = journal.events_for_run(run)?;
+            prop_assert_eq!(replayed.len(), usize::from(event_count));
             for (i, ev) in replayed.iter().enumerate() {
                 prop_assert_eq!(ev.run_id(), run);
-                prop_assert_eq!(ev.seq(), EventSeq::new(i as u64));
-                prop_assert_eq!(ev, &events[i]);
+                prop_assert_eq!(ev.seq(), EventSeq::new(u64::try_from(i)?));
+                prop_assert_eq!(ev, events.get(i).ok_or_else(|| TestCaseError::fail("missing original event"))?);
             }
         });
     }
@@ -80,7 +75,7 @@ mod storage_tests {
     #[test]
     fn journal_append_read_roundtrip_mixed_kinds() {
         proptest!(|(run_val in 1u64..1000u64)| {
-            let journal = shared_journal();
+            let journal = shared_journal()?;
             let run = RunId::new(fresh_scope() | run_val);
             let digest = WorkflowDigest::from_bytes([0x42; 32]);
 
@@ -119,8 +114,8 @@ mod storage_tests {
                 },
             ];
 
-            journal.append_strict_batch(&events).unwrap();
-            let replayed = journal.events_for_run(run).unwrap();
+            journal.append_strict_batch(&events)?;
+            let replayed = journal.events_for_run(run)?;
             prop_assert_eq!(replayed, events);
         });
     }
@@ -224,53 +219,47 @@ mod storage_tests {
     #[test]
     fn codec_decode_never_panics_on_any_bytes() {
         proptest!(|(data in proptest::collection::vec(any::<u8>(), 0..1024usize))| {
-            let _ = decode_record::<JournalEvent>(
-                &data,
-                MAGIC_JOURNAL_EVENT,
-                MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-            );
-            let _ = decode_record::<JournalEvent>(&data, MAGIC_BLOB, MAX_BLOB_BYTES);
-            let _ = decode_record::<JournalEvent>(
-                &data,
-                crate::MAGIC_COMPILED_ARTIFACT,
-                crate::MAX_COMPILED_IR_BYTES,
-            );
-            let _ = decode_record::<JournalEvent>(
-                &data,
-                crate::MAGIC_SNAPSHOT,
-                crate::MAX_SNAPSHOT_BYTES,
-            );
-            let _ = decode_record::<JournalEvent>(
-                &data,
-                crate::MAGIC_WORKFLOW_SOURCE,
-                crate::MAX_WORKFLOW_SOURCE_BYTES,
-            );
-            let _ = crate::decode_record_header(&data, MAGIC_JOURNAL_EVENT, 1024);
+            for (magic, limit) in [
+                (MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES),
+                (MAGIC_BLOB, MAX_BLOB_BYTES),
+                (crate::MAGIC_COMPILED_ARTIFACT, crate::MAX_COMPILED_IR_BYTES),
+                (crate::MAGIC_SNAPSHOT, crate::MAX_SNAPSHOT_BYTES),
+                (crate::MAGIC_WORKFLOW_SOURCE, crate::MAX_WORKFLOW_SOURCE_BYTES),
+            ] {
+                let decode = || decode_record::<JournalEvent>(&data, magic, limit)
+                    .map_err(|e| e.to_string());
+                let first = decode();
+                prop_assert_eq!(first, decode());
+            }
+            let header = || crate::decode_record_header(&data, MAGIC_JOURNAL_EVENT, 1024)
+                .map_err(|e| e.to_string());
+            let first = header();
+            prop_assert_eq!(first, header());
         });
     }
 
     #[test]
     fn queue_fifo_ordering_invariant() {
         proptest!(|(num_events in 1usize..8usize, run_val in 1u64..1000u64)| {
-            let journal = shared_journal();
-            let queue = JournalWriterQueue::new(16, 8, StorageLimits::DEFAULT).unwrap();
+            let journal = shared_journal()?;
+            let queue = JournalWriterQueue::new(16, 8, StorageLimits::DEFAULT)?;
             let run = RunId::new(fresh_scope() | run_val);
 
             for i in 0..num_events {
                 let ev = JournalEvent::StepStarted {
                     run,
-                    seq: EventSeq::new(i as u64),
-                    step: StepIdx::new(i as u16),
+                    seq: EventSeq::new(u64::try_from(i)?),
+                    step: StepIdx::new(u16::try_from(i)?),
                     attempt: 1,
                 };
-                queue.enqueue_journaled(ev).unwrap();
+                queue.enqueue_journaled(ev)?;
             }
 
-            queue.drain_all(journal).unwrap();
-            let events = journal.events_for_run(run).unwrap();
+            queue.drain_all(journal)?;
+            let events = journal.events_for_run(run)?;
             prop_assert_eq!(events.len(), num_events);
             for (i, ev) in events.iter().enumerate() {
-                prop_assert_eq!(ev.seq(), EventSeq::new(i as u64));
+                prop_assert_eq!(ev.seq(), EventSeq::new(u64::try_from(i)?));
                 prop_assert_eq!(ev.run_id(), run);
             }
         });
@@ -279,25 +268,25 @@ mod storage_tests {
     #[test]
     fn queue_fifo_preserved_across_multiple_batches() {
         proptest!(|(num_events in 4usize..16usize, run_val in 1u64..1000u64)| {
-            let journal = shared_journal();
-            let queue = JournalWriterQueue::new(32, 3, StorageLimits::DEFAULT).unwrap();
+            let journal = shared_journal()?;
+            let queue = JournalWriterQueue::new(32, 3, StorageLimits::DEFAULT)?;
             let run = RunId::new(fresh_scope() | run_val);
 
             for i in 0..num_events {
                 let ev = JournalEvent::StepStarted {
                     run,
-                    seq: EventSeq::new(i as u64),
-                    step: StepIdx::new(i as u16),
+                    seq: EventSeq::new(u64::try_from(i)?),
+                    step: StepIdx::new(u16::try_from(i)?),
                     attempt: 1,
                 };
-                queue.enqueue_journaled(ev).unwrap();
+                queue.enqueue_journaled(ev)?;
             }
 
-            queue.drain_all(journal).unwrap();
-            let events = journal.events_for_run(run).unwrap();
+            queue.drain_all(journal)?;
+            let events = journal.events_for_run(run)?;
             prop_assert_eq!(events.len(), num_events);
             for (i, ev) in events.iter().enumerate() {
-                prop_assert_eq!(ev.seq(), EventSeq::new(i as u64));
+                prop_assert_eq!(ev.seq(), EventSeq::new(u64::try_from(i)?));
             }
         });
     }
@@ -305,21 +294,20 @@ mod storage_tests {
     #[test]
     fn queue_capacity_limit_never_exceeded() {
         proptest!(|(capacity in 1usize..8usize)| {
-            let queue = JournalWriterQueue::new(capacity, capacity, StorageLimits::DEFAULT).unwrap();
+            let queue = JournalWriterQueue::new(capacity, capacity, StorageLimits::DEFAULT)?;
             let run = RunId::new(42);
 
-            let mut enqueued = 0usize;
-            for i in 0..(capacity + 2) {
+            let attempts = capacity.checked_add(2).ok_or_else(|| TestCaseError::fail("capacity overflow"))?;
+            for i in 0..attempts {
                 let ev = JournalEvent::StepStarted {
                     run,
-                    seq: EventSeq::new(i as u64),
-                    step: StepIdx::new(i as u16),
+                    seq: EventSeq::new(u64::try_from(i)?),
+                    step: StepIdx::new(u16::try_from(i)?),
                     attempt: 1,
                 };
                 let result = queue.enqueue_journaled(ev);
-                if enqueued < capacity {
+                if i < capacity {
                     prop_assert!(result.is_ok(), "enqueue must succeed within capacity");
-                    enqueued += 1;
                 } else {
                     prop_assert!(
                         matches!(result, Err(crate::JournalError::QueueFull)),
@@ -342,7 +330,7 @@ mod storage_tests {
             use crate::RunHeaderRecord;
             use vb_core::ids::WorkflowId;
 
-            let journal = shared_journal();
+            let journal = shared_journal()?;
             let run = RunId::new(fresh_scope() | run_val);
             let digest = WorkflowDigest::from_bytes([0xBB; 32]);
             let snapshot_seq = EventSeq::new(snapshot_seq_val);
@@ -354,7 +342,7 @@ mod storage_tests {
                 status: 0,
                 accepted_at_ms: 0,
             };
-            journal.put_run_header(&header).unwrap();
+            journal.put_run_header(&header)?;
 
             let mut events = Vec::new();
             events.push(JournalEvent::RunAccepted {
@@ -363,18 +351,16 @@ mod storage_tests {
                 workflow: digest,
             });
 
-            let mut seq = 1u64;
-            while seq < snapshot_seq_val {
+            for seq in 1u64..snapshot_seq_val {
                 events.push(JournalEvent::StepStarted {
                     run,
                     seq: EventSeq::new(seq),
-                    step: StepIdx::new(seq as u16),
+                    step: StepIdx::new(u16::try_from(seq)?),
                     attempt: 1,
                 });
-                seq += 1;
             }
 
-            journal.append_strict_batch(&events).unwrap();
+            journal.append_strict_batch(&events)?;
 
             let snapshot = RunSnapshot {
                 run,
@@ -383,45 +369,49 @@ mod storage_tests {
                 slots: vec![0u8],
                 taint: vec![],
             };
-            journal.put_snapshot(&snapshot).unwrap();
+            journal.put_snapshot(&snapshot)?;
 
+            let tail_start = snapshot_seq_val.checked_add(1)
+                .ok_or_else(|| TestCaseError::fail("snapshot sequence overflow"))?;
             for i in 0..tail_count {
-                let tail_seq = snapshot_seq_val + 1 + u64::from(i);
+                let tail_seq = tail_start.checked_add(u64::from(i))
+                    .ok_or_else(|| TestCaseError::fail("tail sequence overflow"))?;
                 events.push(JournalEvent::StepStarted {
                     run,
                     seq: EventSeq::new(tail_seq),
-                    step: StepIdx::new(tail_seq as u16),
+                    step: StepIdx::new(u16::try_from(tail_seq)?),
                     attempt: 1,
                 });
             }
 
-            let total_tail: usize = tail_count as usize;
+            let total_tail: usize = usize::from(tail_count);
             if total_tail > 0 {
-                let tail_start = snapshot_seq_val + 1;
                 for i in 0..total_tail {
+                    let tail_seq = tail_start.checked_add(u64::try_from(i)?)
+                        .ok_or_else(|| TestCaseError::fail("tail sequence overflow"))?;
                     journal.append_journaled(&JournalEvent::StepStarted {
                         run,
-                        seq: EventSeq::new(tail_start + i as u64),
-                        step: StepIdx::new((tail_start + i as u64) as u16),
+                        seq: EventSeq::new(tail_seq),
+                        step: StepIdx::new(u16::try_from(tail_seq)?),
                         attempt: 1,
-                    }).unwrap();
+                    })?;
                 }
             }
 
             let policy = TrimPolicy::default();
-            let diagnostic = journal.trim_eligibility_diagnostic(policy).unwrap();
+            let diagnostic = journal.trim_eligibility_diagnostic(policy)?;
             let eligible_has_run = diagnostic.runs.iter().any(|e| match e {
                 crate::TrimEligibility::Eligible { run: r, .. } => *r == run,
                 _ => false,
             });
 
-            let replayed_after = journal.events_for_run(run).unwrap();
-            let snapshot_present = journal.snapshot(run, snapshot_seq).unwrap();
+            let replayed_after = journal.events_for_run(run)?;
+            let snapshot_present = journal.snapshot(run, snapshot_seq)?;
             prop_assert!(snapshot_present.is_some(), "snapshot must survive");
 
-            if eligible_has_run {
-                if let Ok(result) = journal.trim_events_for_run(run, policy) {
-                    let replayed_trimmed = journal.events_for_run(run).unwrap();
+            if eligible_has_run
+                && let Ok(result) = journal.trim_events_for_run(run, policy) {
+                    let replayed_trimmed = journal.events_for_run(run)?;
                     if result.deleted_count > 0 {
                         prop_assert!(
                             replayed_trimmed.len() <= replayed_after.len(),
@@ -429,7 +419,6 @@ mod storage_tests {
                         );
                     }
                 }
-            }
         });
     }
 
@@ -528,13 +517,13 @@ mod storage_tests {
     #[test]
     fn prop_replay_contiguity_mixed_kinds() {
         proptest!(|(run_val in 1u64..10000u64, event_count in 2usize..8usize)| {
-            let journal = shared_journal();
+            let journal = shared_journal()?;
             let run = RunId::new(fresh_scope() | run_val);
-            let mut seq: u64 = 0;
 
             let kill_position = event_count / 2;
 
             for i in 0..event_count {
+                let seq = u64::try_from(i)?;
                 let event = if i == kill_position {
                     JournalEvent::RunKilled {
                         run,
@@ -545,19 +534,18 @@ mod storage_tests {
                     JournalEvent::StepStarted {
                         run,
                         seq: EventSeq::new(seq),
-                        step: StepIdx::new(i as u16),
+                        step: StepIdx::new(u16::try_from(i)?),
                         attempt: 1,
                     }
                 };
-                journal.append_journaled(&event).unwrap();
-                seq += 1;
+                journal.append_journaled(&event)?;
             }
 
-            let replayed = journal.events_for_run(run).unwrap();
+            let replayed = journal.events_for_run(run)?;
             prop_assert_eq!(replayed.len(), event_count, "replay must recover all events");
 
             for (i, ev) in replayed.iter().enumerate() {
-                prop_assert_eq!(ev.seq().get(), i as u64, "event at index {} must have seq={}", i, i);
+                prop_assert_eq!(ev.seq().get(), u64::try_from(i)?, "event at index {} must have seq={}", i, i);
                 prop_assert_eq!(ev.run_id(), run, "all events must belong to the correct run");
             }
         });
@@ -566,7 +554,7 @@ mod storage_tests {
     #[test]
     fn prop_replay_gap_detection() {
         proptest!(|(run_val in 1u64..10000u64)| {
-            let journal = shared_journal();
+            let journal = shared_journal()?;
             let run = RunId::new(fresh_scope() | run_val);
 
             let events = vec![
@@ -584,7 +572,7 @@ mod storage_tests {
             ];
 
             for ev in &events {
-                journal.append_journaled(ev).unwrap();
+                journal.append_journaled(ev)?;
             }
 
             match journal.events_for_run(run) {
@@ -609,7 +597,7 @@ mod storage_tests {
     #[test]
     fn prop_duplicate_seq_rejected_at_append() {
         proptest!(|(run_val in 1u64..10000u64)| {
-            let journal = shared_journal();
+            let journal = shared_journal()?;
             let run = RunId::new(fresh_scope() | run_val);
 
             let first = JournalEvent::StepStarted {
@@ -618,7 +606,7 @@ mod storage_tests {
                 step: StepIdx::new(0),
                 attempt: 1,
             };
-            journal.append_journaled(&first).unwrap();
+            journal.append_journaled(&first)?;
 
             let duplicate = JournalEvent::RunKilled {
                 run,
@@ -637,9 +625,9 @@ mod storage_tests {
                 ),
             }
 
-            let replayed = journal.events_for_run(run).unwrap();
+            let replayed = journal.events_for_run(run)?;
             prop_assert_eq!(replayed.len(), 1);
-            prop_assert_eq!(&replayed[0], &first);
+            prop_assert_eq!(replayed.first(), Some(&first));
         });
     }
 }

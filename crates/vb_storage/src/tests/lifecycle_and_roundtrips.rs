@@ -1,8 +1,8 @@
 
-    fn open_journal() -> (tempfile::TempDir, FjallJournal) {
-        let temp_dir = tempfile::tempdir().expect("tempdir should be created");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("journal should open");
-        (temp_dir, journal)
+    fn open_journal() -> crate::test_assertions::TestResult<(tempfile::TempDir, FjallJournal)> {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        Ok((temp_dir, journal))
     }
 
     fn test_digest(byte: u8) -> WorkflowDigest {
@@ -10,37 +10,37 @@
     }
 
     #[test]
-    fn journal_open_creates_fresh_instance_with_no_data() {
-        let (_guard, journal) = open_journal();
-        let events = journal
-            .events_for_run(RunId::new(1))
-            .expect("events_for_run should succeed on empty journal");
-        assert!(events.is_empty());
+    fn journal_open_creates_fresh_instance_with_no_data() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
+        let events = journal.events_for_run(RunId::new(1))?;
+        check_condition!(events.is_empty());
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_submitted_event_with_correct_run_id() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_submitted_event_with_correct_run_id()
+    -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(42);
         let event = JournalEvent::RunAccepted {
             run,
             seq: EventSeq::new(0),
             workflow: test_digest(1),
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].run_id(), run);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
+        check_assert_eq!(
+            (*events.first().ok_or("events fixture index out of range")?).run_id(),
+            run
+        );
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_accepted_event_after_submitted() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_accepted_event_after_submitted() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(1);
         let accepted = JournalEvent::RunAccepted {
             run,
@@ -53,24 +53,26 @@
             step: StepIdx::new(0),
             attempt: 1,
         };
-        journal
-            .append_strict(&accepted)
-            .expect("journal.append_strict must succeed");
-        journal
-            .append_strict(&started)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&accepted)?;
+        journal.append_strict(&started)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 2);
-        assert_eq!(events[0], accepted);
-        assert_eq!(events[1], started);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 2);
+        check_assert_eq!(
+            *events.first().ok_or("events fixture index out of range")?,
+            accepted
+        );
+        check_assert_eq!(
+            *events.get(1).ok_or("events fixture index out of range")?,
+            started
+        );
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_step_started_event_with_correct_step() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_step_started_event_with_correct_step()
+    -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(10);
         let step = StepIdx::new(5);
         let event = JournalEvent::StepStarted {
@@ -79,26 +81,24 @@
             step,
             attempt: 1,
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
         let JournalEvent::StepStarted {
             step: found_step, ..
-        } = events[0]
+        } = *events.first().ok_or("events fixture index out of range")?
         else {
-            panic!("expected StepStarted event");
+            return Err("expected StepStarted event".into());
         };
-        assert_eq!(found_step, step);
+        check_assert_eq!(found_step, step);
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_step_ended_event_with_correct_step() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_step_ended_event_with_correct_step()
+    -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(11);
         let step = StepIdx::new(3);
         let output = vb_core::SlotIdx::new(7);
@@ -108,29 +108,27 @@
             step,
             output,
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
         let JournalEvent::StepSucceeded {
             step: found_step,
             output: found_output,
             ..
-        } = events[0]
+        } = *events.first().ok_or("events fixture index out of range")?
         else {
-            panic!("expected StepSucceeded event");
+            return Err("expected StepSucceeded event".into());
         };
-        assert_eq!(found_step, step);
-        assert_eq!(found_output, output);
+        check_assert_eq!(found_step, step);
+        check_assert_eq!(found_output, output);
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_slot_written_event_with_correct_slot() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_slot_written_event_with_correct_slot()
+    -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(12);
         let slot = vb_core::SlotIdx::new(9);
         let event = JournalEvent::SlotWrittenEvent {
@@ -141,26 +139,24 @@
             extra: None,
             attempt: 1,
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
         let JournalEvent::SlotWrittenEvent {
             slot: found_slot, ..
-        } = events[0]
+        } = *events.first().ok_or("events fixture index out of range")?
         else {
-            panic!("expected SlotWrittenEvent");
+            return Err("expected SlotWrittenEvent".into());
         };
-        assert_eq!(found_slot, slot);
+        check_assert_eq!(found_slot, slot);
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_action_scheduled_event_with_correct_step() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_action_scheduled_event_with_correct_step()
+    -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(13);
         let step = StepIdx::new(4);
         let action = ActionId::new(2);
@@ -171,29 +167,27 @@
             action,
             attempt: 1,
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
         let JournalEvent::ActionScheduled {
             step: found_step,
             action: found_action,
             ..
-        } = events[0]
+        } = *events.first().ok_or("events fixture index out of range")?
         else {
-            panic!("expected ActionScheduled event");
+            return Err("expected ActionScheduled event".into());
         };
-        assert_eq!(found_step, step);
-        assert_eq!(found_action, action);
+        check_assert_eq!(found_step, step);
+        check_assert_eq!(found_action, action);
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_action_completed_event_with_correct_step() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_action_completed_event_with_correct_step()
+    -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(14);
         let step = StepIdx::new(6);
         let action = ActionId::new(3);
@@ -204,29 +198,27 @@
             action,
             attempt: 1,
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
         let JournalEvent::ActionCompletedEvent {
             step: found_step,
             action: found_action,
             ..
-        } = events[0]
+        } = *events.first().ok_or("events fixture index out of range")?
         else {
-            panic!("expected ActionCompletedEvent");
+            return Err("expected ActionCompletedEvent".into());
         };
-        assert_eq!(found_step, step);
-        assert_eq!(found_action, action);
+        check_assert_eq!(found_step, step);
+        check_assert_eq!(found_action, action);
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_run_finished_event_with_correct_result() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_run_finished_event_with_correct_result()
+    -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(15);
         let result = vb_core::SlotIdx::new(15);
         let event = JournalEvent::RunFinished {
@@ -235,47 +227,45 @@
             result,
             attempt: 1,
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
         let JournalEvent::RunFinished {
             result: found_result,
             ..
-        } = events[0]
+        } = *events.first().ok_or("events fixture index out of range")?
         else {
-            panic!("expected RunFinished event");
+            return Err("expected RunFinished event".into());
         };
-        assert_eq!(found_result, result);
+        check_assert_eq!(found_result, result);
+        Ok(())
     }
 
     #[test]
-    fn append_strict_writes_run_failed_event() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_writes_run_failed_event() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(16);
         let event = JournalEvent::RunFailedEvent {
             run,
             seq: EventSeq::new(0),
             attempt: 1,
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].run_id(), run);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
+        check_assert_eq!(
+            (*events.first().ok_or("events fixture index out of range")?).run_id(),
+            run
+        );
+        Ok(())
     }
 
     #[test]
-    fn append_strict_assigns_monotonically_increasing_sequences() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_assigns_monotonically_increasing_sequences()
+    -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(17);
         let e0 = JournalEvent::RunAccepted {
             run,
@@ -294,37 +284,37 @@
             result: vb_core::SlotIdx::new(0),
             attempt: 1,
         };
-        journal
-            .append_strict(&e0)
-            .expect("journal.append_strict must succeed");
-        journal
-            .append_strict(&e1)
-            .expect("journal.append_strict must succeed");
-        journal
-            .append_strict(&e2)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&e0)?;
+        journal.append_strict(&e1)?;
+        journal.append_strict(&e2)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 3);
-        assert_eq!(events[0].seq(), EventSeq::new(0));
-        assert_eq!(events[1].seq(), EventSeq::new(1));
-        assert_eq!(events[2].seq(), EventSeq::new(2));
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 3);
+        check_assert_eq!(
+            (*events.first().ok_or("events fixture index out of range")?).seq(),
+            EventSeq::new(0)
+        );
+        check_assert_eq!(
+            (*events.get(1).ok_or("events fixture index out of range")?).seq(),
+            EventSeq::new(1)
+        );
+        check_assert_eq!(
+            (*events.get(2).ok_or("events fixture index out of range")?).seq(),
+            EventSeq::new(2)
+        );
+        Ok(())
     }
 
     #[test]
-    fn append_strict_rejects_duplicate_sequence() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_rejects_duplicate_sequence() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(50);
         let event = JournalEvent::RunAccepted {
             run,
             seq: EventSeq::new(0),
             workflow: test_digest(1),
         };
-        journal
-            .append_strict(&event)
-            .expect("journal.append_strict must succeed");
+        journal.append_strict(&event)?;
 
         let result = journal.append_strict(&event);
         let Err(JournalError::DuplicateEvent {
@@ -332,15 +322,16 @@
             seq: dup_seq,
         }) = result
         else {
-            panic!("expected DuplicateEvent, got {:?}", result);
+            return Err(format!("expected DuplicateEvent, got {:?}", result).into());
         };
-        assert_eq!(dup_run, run);
-        assert_eq!(dup_seq, EventSeq::new(0));
+        check_assert_eq!(dup_run, run);
+        check_assert_eq!(dup_seq, EventSeq::new(0));
+        Ok(())
     }
 
     #[test]
-    fn events_for_run_returns_events_in_sequence_order() {
-        let (_guard, journal) = open_journal();
+    fn events_for_run_returns_events_in_sequence_order() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(18);
         let e0 = JournalEvent::RunAccepted {
             run,
@@ -373,55 +364,56 @@
             result: vb_core::SlotIdx::new(1),
             attempt: 1,
         };
-        journal
-            .append_journaled(&e0)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&e1)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&e2)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&e3)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&e4)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&e0)?;
+        journal.append_journaled(&e1)?;
+        journal.append_journaled(&e2)?;
+        journal.append_journaled(&e3)?;
+        journal.append_journaled(&e4)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 5);
-        assert_eq!(events[0], e0);
-        assert_eq!(events[1], e1);
-        assert_eq!(events[2], e2);
-        assert_eq!(events[3], e3);
-        assert_eq!(events[4], e4);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 5);
+        check_assert_eq!(
+            *events.first().ok_or("events fixture index out of range")?,
+            e0
+        );
+        check_assert_eq!(
+            *events.get(1).ok_or("events fixture index out of range")?,
+            e1
+        );
+        check_assert_eq!(
+            *events.get(2).ok_or("events fixture index out of range")?,
+            e2
+        );
+        check_assert_eq!(
+            *events.get(3).ok_or("events fixture index out of range")?,
+            e3
+        );
+        check_assert_eq!(
+            *events.get(4).ok_or("events fixture index out of range")?,
+            e4
+        );
+        Ok(())
     }
 
     #[test]
-    fn events_for_run_returns_empty_for_run_with_no_events() {
-        let (_guard, journal) = open_journal();
+    fn events_for_run_returns_empty_for_run_with_no_events() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run_a = RunId::new(1);
         let event = JournalEvent::RunAccepted {
             run: run_a,
             seq: EventSeq::new(0),
             workflow: test_digest(1),
         };
-        journal
-            .append_journaled(&event)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&event)?;
 
-        let events = journal
-            .events_for_run(RunId::new(2))
-            .expect("events_for_run should succeed");
-        assert!(events.is_empty());
+        let events = journal.events_for_run(RunId::new(2))?;
+        check_condition!(events.is_empty());
+        Ok(())
     }
 
     #[test]
-    fn append_strict_handles_concurrent_runs_interleaved() {
-        let (_guard, journal) = open_journal();
+    fn append_strict_handles_concurrent_runs_interleaved() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run_a = RunId::new(100);
         let run_b = RunId::new(200);
 
@@ -454,61 +446,73 @@
             attempt: 1,
         };
 
-        journal
-            .append_journaled(&a0)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&b0)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&a1)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&b1)
-            .expect("journal.append_journaled must succeed");
-        journal
-            .append_journaled(&a2)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&a0)?;
+        journal.append_journaled(&b0)?;
+        journal.append_journaled(&a1)?;
+        journal.append_journaled(&b1)?;
+        journal.append_journaled(&a2)?;
 
-        let events_a = journal
-            .events_for_run(run_a)
-            .expect("events_for_run A should succeed");
-        assert_eq!(events_a.len(), 3);
-        assert_eq!(events_a[0], a0);
-        assert_eq!(events_a[1], a1);
-        assert_eq!(events_a[2], a2);
+        let events_a = journal.events_for_run(run_a)?;
+        check_assert_eq!(events_a.len(), 3);
+        check_assert_eq!(
+            *events_a
+                .first()
+                .ok_or("events_a fixture index out of range")?,
+            a0
+        );
+        check_assert_eq!(
+            *events_a
+                .get(1)
+                .ok_or("events_a fixture index out of range")?,
+            a1
+        );
+        check_assert_eq!(
+            *events_a
+                .get(2)
+                .ok_or("events_a fixture index out of range")?,
+            a2
+        );
 
-        let events_b = journal
-            .events_for_run(run_b)
-            .expect("events_for_run B should succeed");
-        assert_eq!(events_b.len(), 2);
-        assert_eq!(events_b[0], b0);
-        assert_eq!(events_b[1], b1);
+        let events_b = journal.events_for_run(run_b)?;
+        check_assert_eq!(events_b.len(), 2);
+        check_assert_eq!(
+            *events_b
+                .first()
+                .ok_or("events_b fixture index out of range")?,
+            b0
+        );
+        check_assert_eq!(
+            *events_b
+                .get(1)
+                .ok_or("events_b fixture index out of range")?,
+            b1
+        );
+        Ok(())
     }
 
     #[test]
-    fn append_journaled_succeeds_without_flush() {
-        let (_guard, journal) = open_journal();
+    fn append_journaled_succeeds_without_flush() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let run = RunId::new(30);
         let event = JournalEvent::RunAccepted {
             run,
             seq: EventSeq::new(0),
             workflow: test_digest(1),
         };
-        journal
-            .append_journaled(&event)
-            .expect("journal.append_journaled must succeed");
+        journal.append_journaled(&event)?;
 
-        let events = journal
-            .events_for_run(run)
-            .expect("events_for_run should succeed");
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0], event);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
+        check_assert_eq!(
+            *events.first().ok_or("events fixture index out of range")?,
+            event
+        );
+        Ok(())
     }
 
     #[test]
-    fn run_header_record_roundtrip_with_large_timestamp() {
-        let (_guard, journal) = open_journal();
+    fn run_header_record_roundtrip_with_large_timestamp() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let record = RunHeaderRecord {
             run: RunId::new(1),
             workflow_id: WorkflowId::new(2),
@@ -516,19 +520,16 @@
             status: 0,
             accepted_at_ms: u64::MAX / 2,
         };
-        journal
-            .put_run_header(&record)
-            .expect("journal.put_run_header must succeed");
+        journal.put_run_header(&record)?;
 
-        let retrieved = journal
-            .run_header(RunId::new(1))
-            .expect("lookup should succeed");
-        assert_eq!(retrieved, Some(record));
+        let retrieved = journal.run_header(RunId::new(1))?;
+        check_assert_eq!(retrieved, Some(record));
+        Ok(())
     }
 
     #[test]
-    fn snapshot_record_roundtrip_with_nonempty_slots() {
-        let (_guard, journal) = open_journal();
+    fn snapshot_record_roundtrip_with_nonempty_slots() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let snapshot = RunSnapshot {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -536,47 +537,39 @@
             slots: vec![0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE],
             taint: Vec::new(),
         };
-        journal
-            .put_snapshot(&snapshot)
-            .expect("journal.put_snapshot must succeed");
+        journal.put_snapshot(&snapshot)?;
 
-        let retrieved = journal
-            .snapshot(RunId::new(1), EventSeq::new(0))
-            .expect("lookup should succeed");
-        assert_eq!(retrieved, Some(snapshot));
+        let retrieved = journal.snapshot(RunId::new(1), EventSeq::new(0))?;
+        check_assert_eq!(retrieved, Some(snapshot));
+        Ok(())
     }
 
     #[test]
-    fn compiled_ir_returns_none_when_different_digest_queried() {
-        let (_guard, journal) = open_journal();
+    fn compiled_ir_returns_none_when_different_digest_queried() -> crate::test_assertions::TestResult
+    {
+        let (_guard, journal) = open_journal()?;
         let record = compiled_ir_record(vec![1, 2, 3]);
-        journal
-            .put_compiled_ir(&record)
-            .expect("journal.put_compiled_ir must succeed");
+        journal.put_compiled_ir(&record)?;
 
-        let result = journal
-            .compiled_ir(test_digest(2))
-            .expect("lookup should succeed");
-        assert_eq!(result, None);
+        let result = journal.compiled_ir(test_digest(2))?;
+        check_assert_eq!(result, None);
+        Ok(())
     }
 
     #[test]
-    fn workflow_source_returns_none_for_different_digest() {
-        let (_guard, journal) = open_journal();
+    fn workflow_source_returns_none_for_different_digest() -> crate::test_assertions::TestResult {
+        let (_guard, journal) = open_journal()?;
         let source = vec![1];
         let stored_digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
         let record = WorkflowSourceRecord {
             digest: stored_digest,
             source,
         };
-        journal
-            .put_workflow_source(&record)
-            .expect("journal.put_workflow_source must succeed");
+        journal.put_workflow_source(&record)?;
 
-        let result = journal
-            .workflow_source(test_digest(11))
-            .expect("lookup should succeed");
-        assert_eq!(result, None);
+        let result = journal.workflow_source(test_digest(11))?;
+        check_assert_eq!(result, None);
+        Ok(())
     }
 
     fn sample_action_ticket(run: RunId, seq: EventSeq) -> ActionTicket {
@@ -882,72 +875,74 @@
     }
 
     #[test]
-    fn record_kind_magic_family_keeps_journal_kinds_under_journal_magic() {
-        assert_eq!(
+    fn record_kind_magic_family_keeps_journal_kinds_under_journal_magic()
+    -> crate::test_assertions::TestResult {
+        check_assert_eq!(
             RecordKind::RunAdmission.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::RunResumed.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::RunRetried.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::RunAnswered.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::WaitResolved.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::ActionAbandoned.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::StepSucceeded.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::ActionScheduledTicket.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::ActionCompletedEnvelope.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::RunKilled.belongs_to_magic(MAGIC_SNAPSHOT),
             false
         );
-        assert_eq!(RecordKind::RunKilled.belongs_to_magic(MAGIC_BLOB), false);
-        assert_eq!(
+        check_assert_eq!(RecordKind::RunKilled.belongs_to_magic(MAGIC_BLOB), false);
+        check_assert_eq!(
             RecordKind::WaitResolved.belongs_to_magic(MAGIC_SNAPSHOT),
             false
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::ActionCompletedEnvelope.belongs_to_magic(MAGIC_BLOB),
             false
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::Snapshot.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             false
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::Blob.belongs_to_magic(MAGIC_JOURNAL_EVENT),
             false
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::RunHeader.belongs_to_magic(MAGIC_INDEX_RECORD),
             true
         );
-        assert_eq!(
+        check_assert_eq!(
             RecordKind::IndexUpdate.belongs_to_magic(MAGIC_INDEX_RECORD),
             true
         );
+        Ok(())
     }
 
     #[test]
@@ -976,38 +971,35 @@
         }
     }
 
-
     #[test]
-    fn encode_decode_roundtrip_for_run_accepted_record() {
+    fn encode_decode_roundtrip_for_run_accepted_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
             workflow: test_digest(42),
         };
-        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, 0, &event, 128)
-            .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, 0, &event, 128)?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
 
     #[test]
-    fn encode_decode_roundtrip_for_step_started_record() {
+    fn encode_decode_roundtrip_for_step_started_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::StepStarted {
             run: RunId::new(2),
             seq: EventSeq::new(1),
             step: StepIdx::new(5),
             attempt: 1,
         };
-        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::StepStarted, 1, &event, 128)
-            .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::StepStarted, 1, &event, 128)?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
 
     #[test]
-    fn encode_decode_roundtrip_for_step_ended_record() {
+    fn encode_decode_roundtrip_for_step_ended_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::StepSucceeded {
             run: RunId::new(3),
             seq: EventSeq::new(2),
@@ -1020,15 +1012,14 @@
             2,
             &event,
             128,
-        )
-        .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        )?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
 
     #[test]
-    fn encode_decode_roundtrip_for_slot_written_record() {
+    fn encode_decode_roundtrip_for_slot_written_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::SlotWrittenEvent {
             run: RunId::new(4),
             seq: EventSeq::new(3),
@@ -1037,15 +1028,14 @@
             extra: None,
             attempt: 1,
         };
-        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::SlotWritten, 3, &event, 128)
-            .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::SlotWritten, 3, &event, 128)?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
 
     #[test]
-    fn encode_decode_roundtrip_for_action_scheduled_record() {
+    fn encode_decode_roundtrip_for_action_scheduled_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::ActionScheduled {
             run: RunId::new(5),
             seq: EventSeq::new(4),
@@ -1059,15 +1049,14 @@
             4,
             &event,
             128,
-        )
-        .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        )?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
 
     #[test]
-    fn encode_decode_roundtrip_for_action_completed_record() {
+    fn encode_decode_roundtrip_for_action_completed_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::ActionCompletedEvent {
             run: RunId::new(6),
             seq: EventSeq::new(5),
@@ -1081,44 +1070,41 @@
             5,
             &event,
             128,
-        )
-        .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        )?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
 
     #[test]
-    fn encode_decode_roundtrip_for_run_finished_record() {
+    fn encode_decode_roundtrip_for_run_finished_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunFinished {
             run: RunId::new(7),
             seq: EventSeq::new(6),
             result: vb_core::SlotIdx::new(99),
             attempt: 1,
         };
-        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunFinished, 6, &event, 128)
-            .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunFinished, 6, &event, 128)?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
 
     #[test]
-    fn encode_decode_roundtrip_for_run_failed_record() {
+    fn encode_decode_roundtrip_for_run_failed_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunFailedEvent {
             run: RunId::new(8),
             seq: EventSeq::new(7),
             attempt: 1,
         };
-        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunFailed, 7, &event, 128)
-            .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunFailed, 7, &event, 128)?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
 
     #[test]
-    fn encode_record_rejects_record_exceeding_max_payload() {
+    fn encode_record_rejects_record_exceeding_max_payload() -> crate::test_assertions::TestResult {
         let source = WorkflowSourceRecord {
             digest: test_digest(1),
             source: vec![0u8; 200],
@@ -1131,14 +1117,15 @@
             10,
         );
         let Err(JournalError::PayloadTooLarge { len, max }) = result else {
-            panic!("expected PayloadTooLarge, got {:?}", result);
+            return Err(format!("expected PayloadTooLarge, got {:?}", result).into());
         };
-        assert_eq!(max, 10);
-        assert!(len > 10);
+        check_assert_eq!(max, 10);
+        check_condition!(len > 10);
+        Ok(())
     }
 
     #[test]
-    fn encode_decode_roundtrip_for_action_failed_record() {
+    fn encode_decode_roundtrip_for_action_failed_record() -> crate::test_assertions::TestResult {
         let event = JournalEvent::ActionFailedEvent {
             run: RunId::new(9),
             seq: EventSeq::new(3),
@@ -1152,13 +1139,11 @@
             3,
             &event,
             128,
-        )
-        .expect("encoding should succeed");
-        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(decoded, event);
+        )?;
+        let (_, decoded) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(decoded, event);
+        Ok(())
     }
-
 
     #[test]
     fn journal_error_encode_from_postcard_error() {
@@ -1221,18 +1206,17 @@
     }
 
     #[test]
-    fn record_envelope_fields_match_encoded_values() {
+    fn record_envelope_fields_match_encoded_values() -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(77),
             seq: EventSeq::new(3),
             workflow: test_digest(5),
         };
-        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, 3, &event, 128)
-            .expect("encoding should succeed");
-        let (envelope, _) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
-            .expect("decoding should succeed");
-        assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-        assert_eq!(envelope.schema_version, 1);
-        assert_eq!(envelope.record_kind, RecordKind::RunAccepted.id());
-        assert_eq!(envelope.sequence, 3);
+        let encoded = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, 3, &event, 128)?;
+        let (envelope, _) = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)?;
+        check_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+        check_assert_eq!(envelope.schema_version, 1);
+        check_assert_eq!(envelope.record_kind, RecordKind::RunAccepted.id());
+        check_assert_eq!(envelope.sequence, 3);
+        Ok(())
     }

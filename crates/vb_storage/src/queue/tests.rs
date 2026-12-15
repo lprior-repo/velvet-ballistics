@@ -1,13 +1,4 @@
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
 mod internal_tests {
     use super::super::*;
     use crate::{
@@ -16,10 +7,10 @@ mod internal_tests {
     };
     use vb_core::{RunId, WorkflowDigest};
 
-    fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-        let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-        let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-        (temp, journal)
+    fn temp_journal() -> crate::test_assertions::TestResult<(tempfile::TempDir, FjallJournal)> {
+        let temp = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp.path(), None)?;
+        Ok((temp, journal))
     }
 
     fn make_event(run: RunId, seq: u64) -> JournalEvent {
@@ -57,234 +48,198 @@ mod internal_tests {
     }
 
     #[test]
-    fn enqueue_rejects_when_at_capacity() {
-        let queue = JournalWriterQueue::new(2, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn enqueue_rejects_when_at_capacity() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(2, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(1);
         let e0 = make_event(run, 0);
         let e1 = make_event(run, 1);
         let e2 = make_event(run, 2);
 
-        queue
-            .enqueue_journaled(e0)
-            .expect("first enqueue should succeed");
-        queue
-            .enqueue_journaled(e1)
-            .expect("second enqueue should succeed");
+        queue.enqueue_journaled(e0)?;
+        queue.enqueue_journaled(e1)?;
         let result = queue.enqueue_journaled(e2);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::QueueFull)),
             "enqueue beyond capacity must yield QueueFull, got {:?}",
             result
         );
+        Ok(())
     }
 
     #[test]
-    fn enqueue_at_exact_capacity_succeeds() {
-        let queue = JournalWriterQueue::new(3, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn enqueue_at_exact_capacity_succeeds() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(3, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(1);
         for i in 0..3u64 {
             queue
                 .enqueue_journaled(make_event(run, i))
-                .unwrap_or_else(|_| panic!("enqueue {} should succeed within capacity", i));
+                .map_err(|e| format!("enqueue {i} failed: {e}"))?;
         }
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 3);
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 3);
+        Ok(())
     }
 
     #[test]
-    fn pending_profile_counts_tracks_journaled_events() {
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn pending_profile_counts_tracks_journaled_events() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(10);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue should succeed");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("enqueue should succeed");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
 
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 2, "should have 2 journaled events");
-        assert_eq!(counts.strict, 0, "should have 0 strict events");
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 2, "should have 2 journaled events");
+        check_assert_eq!(counts.strict, 0, "should have 0 strict events");
+        Ok(())
     }
 
     #[test]
-    fn pending_profile_counts_tracks_strict_events() {
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn pending_profile_counts_tracks_strict_events() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(20);
-        queue
-            .enqueue_strict(make_event(run, 0))
-            .expect("enqueue should succeed");
-        queue
-            .enqueue_strict(make_event(run, 1))
-            .expect("enqueue should succeed");
+        queue.enqueue_strict(make_event(run, 0))?;
+        queue.enqueue_strict(make_event(run, 1))?;
 
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 0, "should have 0 journaled events");
-        assert_eq!(counts.strict, 2, "should have 2 strict events");
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 0, "should have 0 journaled events");
+        check_assert_eq!(counts.strict, 2, "should have 2 strict events");
+        Ok(())
     }
 
     #[test]
-    fn pending_profile_counts_tracks_mixed_profiles() {
-        let queue = JournalWriterQueue::new(6, 3, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn pending_profile_counts_tracks_mixed_profiles() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(6, 3, StorageLimits::DEFAULT)?;
         let run = RunId::new(30);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue should succeed");
-        queue
-            .enqueue_strict(make_event(run, 1))
-            .expect("enqueue should succeed");
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("enqueue should succeed");
-        queue
-            .enqueue_strict(make_event(run, 3))
-            .expect("enqueue should succeed");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_strict(make_event(run, 1))?;
+        queue.enqueue_journaled(make_event(run, 2))?;
+        queue.enqueue_strict(make_event(run, 3))?;
 
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 2, "should have 2 journaled events");
-        assert_eq!(counts.strict, 2, "should have 2 strict events");
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 2, "should have 2 journaled events");
+        check_assert_eq!(counts.strict, 2, "should have 2 strict events");
+        Ok(())
     }
 
     #[test]
-    fn pending_profile_counts_empty_queue() {
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 0);
-        assert_eq!(counts.strict, 0);
+    fn pending_profile_counts_empty_queue() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 0);
+        check_assert_eq!(counts.strict, 0);
+        Ok(())
     }
 
     #[test]
-    fn shutdown_rejects_new_writes_after_call() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn shutdown_rejects_new_writes_after_call() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(40);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue before shutdown");
+        queue.enqueue_journaled(make_event(run, 0))?;
 
-        let report = queue.shutdown(&journal).expect("shutdown should succeed");
-        assert!(report.drained > 0, "shutdown should drain pending events");
+        let report = queue.shutdown(&journal)?;
+        check_condition!(report.drained > 0, "shutdown should drain pending events");
 
         let result = queue.enqueue_journaled(make_event(run, 1));
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::QueueShutdown)),
             "enqueue after shutdown must yield QueueShutdown, got {:?}",
             result
         );
+        Ok(())
     }
 
     #[test]
-    fn shutdown_drains_all_pending_events() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn shutdown_drains_all_pending_events() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(50);
         for i in 0..5u64 {
             queue
                 .enqueue_journaled(make_event(run, i))
-                .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                .map_err(|e| format!("enqueue {i} failed: {e}"))?;
         }
 
-        let report = queue.shutdown(&journal).expect("shutdown should succeed");
-        assert_eq!(report.drained, 5, "shutdown should drain all 5 events");
-        assert_eq!(report.written, 5, "shutdown should write all 5 events");
+        let report = queue.shutdown(&journal)?;
+        check_assert_eq!(report.drained, 5, "shutdown should drain all 5 events");
+        check_assert_eq!(report.written, 5, "shutdown should write all 5 events");
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(
             events.len(),
             5,
             "journal should contain 5 events after shutdown"
         );
+        Ok(())
     }
 
     #[test]
-    fn shutdown_on_empty_queue_succeeds_with_zero_drained() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn shutdown_on_empty_queue_succeeds_with_zero_drained() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
 
-        let report = queue.shutdown(&journal).expect("shutdown should succeed");
-        assert_eq!(report.drained, 0, "empty shutdown should drain 0");
-        assert_eq!(report.written, 0, "empty shutdown should write 0");
+        let report = queue.shutdown(&journal)?;
+        check_assert_eq!(report.drained, 0, "empty shutdown should drain 0");
+        check_assert_eq!(report.written, 0, "empty shutdown should write 0");
 
         let result = queue.enqueue_journaled(make_event(RunId::new(1), 0));
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::QueueShutdown)),
             "enqueue after shutdown must fail, got {:?}",
             result
         );
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_on_empty_queue_returns_zero() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_on_empty_queue_returns_zero() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 0);
-        assert_eq!(report.written, 0);
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 0);
+        check_assert_eq!(report.written, 0);
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_drains_up_to_batch_size() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_drains_up_to_batch_size() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(60);
         for i in 0..5u64 {
             queue
                 .enqueue_journaled(make_event(run, i))
-                .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                .map_err(|e| format!("enqueue {i} failed: {e}"))?;
         }
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 2, "first flush should drain batch_size (2)");
-        assert_eq!(report.written, 2);
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 2, "first flush should drain batch_size (2)");
+        check_assert_eq!(report.written, 2);
 
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 3, "should have 3 remaining events");
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 3, "should have 3 remaining events");
+        Ok(())
     }
 
     #[test]
-    fn drain_all_flushes_until_empty() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn drain_all_flushes_until_empty() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(70);
         for i in 0..5u64 {
             queue
                 .enqueue_journaled(make_event(run, i))
-                .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                .map_err(|e| format!("enqueue {i} failed: {e}"))?;
         }
 
-        let report = queue.drain_all(&journal).expect("drain_all should succeed");
-        assert_eq!(report.drained, 5, "drain_all should drain all 5 events");
-        assert_eq!(report.written, 5);
+        let report = queue.drain_all(&journal)?;
+        check_assert_eq!(report.drained, 5, "drain_all should drain all 5 events");
+        check_assert_eq!(report.written, 5);
 
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 0, "queue should be empty after drain_all");
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 0, "queue should be empty after drain_all");
+        Ok(())
     }
 
     #[test]
@@ -313,524 +268,494 @@ mod internal_tests {
     }
 
     #[test]
-    fn batch_builder_push_adds_events() {
+    fn batch_builder_push_adds_events() -> crate::test_assertions::TestResult {
         let mut builder = BatchBuilder::new();
         let event = make_event(RunId::new(1), 0);
-        builder.push(event.clone()).expect("push within cap");
-        assert!(!builder.is_empty());
-        assert_eq!(builder.len(), 1);
-        assert_eq!(builder.as_slice().first(), Some(&event));
+        builder.push(event.clone())?;
+        check_condition!(!builder.is_empty());
+        check_assert_eq!(builder.len(), 1);
+        check_assert_eq!(builder.as_slice().first(), Some(&event));
+        Ok(())
     }
 
     #[test]
-    fn batch_builder_accumulates_multiple_events() {
+    fn batch_builder_accumulates_multiple_events() -> crate::test_assertions::TestResult {
         let mut builder = BatchBuilder::new();
         let e1 = make_event(RunId::new(1), 0);
         let e2 = make_event(RunId::new(2), 0);
         let e3 = make_event(RunId::new(3), 0);
-        builder.push(e1.clone()).expect("push within cap");
-        builder.push(e2.clone()).expect("push within cap");
-        builder.push(e3.clone()).expect("push within cap");
-        assert_eq!(builder.len(), 3);
-        assert_eq!(builder.as_slice(), &[e1, e2, e3]);
+        builder.push(e1.clone())?;
+        builder.push(e2.clone())?;
+        builder.push(e3.clone())?;
+        check_assert_eq!(builder.len(), 3);
+        check_assert_eq!(builder.as_slice(), &[e1, e2, e3]);
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_writes_events_readable_from_journal() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_writes_events_readable_from_journal() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(80);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue 0");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("enqueue 1");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 2);
-        assert_eq!(report.written, 2);
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 2);
+        check_assert_eq!(report.written, 2);
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 2);
-        assert_eq!(events[0].seq().get(), 0);
-        assert_eq!(events[1].seq().get(), 1);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 2);
+        check_assert_eq!(
+            (*events.first().ok_or("events fixture index out of range")?)
+                .seq()
+                .get(),
+            0
+        );
+        check_assert_eq!(
+            (*events.get(1).ok_or("events fixture index out of range")?)
+                .seq()
+                .get(),
+            1
+        );
+        Ok(())
     }
 
     #[test]
-    fn drain_all_with_mixed_profiles_writes_all() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn drain_all_with_mixed_profiles_writes_all() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(90);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue journaled");
-        queue
-            .enqueue_strict(make_event(run, 1))
-            .expect("enqueue strict");
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("enqueue journaled");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_strict(make_event(run, 1))?;
+        queue.enqueue_journaled(make_event(run, 2))?;
 
-        let report = queue.drain_all(&journal).expect("drain_all should succeed");
-        assert_eq!(report.drained, 3);
-        assert_eq!(report.written, 3);
+        let report = queue.drain_all(&journal)?;
+        check_assert_eq!(report.drained, 3);
+        check_assert_eq!(report.written, 3);
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 3);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 3);
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_persists_strict_events_to_journal() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_persists_strict_events_to_journal() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(100);
-        queue
-            .enqueue_strict(make_event(run, 0))
-            .expect("enqueue strict 0");
-        queue
-            .enqueue_strict(make_event(run, 1))
-            .expect("enqueue strict 1");
+        queue.enqueue_strict(make_event(run, 0))?;
+        queue.enqueue_strict(make_event(run, 1))?;
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 2, "strict flush should drain 2 events");
-        assert_eq!(report.written, 2, "strict flush should write 2 events");
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 2, "strict flush should drain 2 events");
+        check_assert_eq!(report.written, 2, "strict flush should write 2 events");
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(
             events.len(),
             2,
             "journal should contain 2 strict events after flush"
         );
-        assert_eq!(events[0].seq().get(), 0, "first event seq should be 0");
-        assert_eq!(events[1].seq().get(), 1, "second event seq should be 1");
+        check_assert_eq!(
+            (*events.first().ok_or("events fixture index out of range")?)
+                .seq()
+                .get(),
+            0,
+            "first event seq should be 0"
+        );
+        check_assert_eq!(
+            (*events.get(1).ok_or("events fixture index out of range")?)
+                .seq()
+                .get(),
+            1,
+            "second event seq should be 1"
+        );
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_persists_journaled_events_to_journal() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_persists_journaled_events_to_journal() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(101);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue journaled 0");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("enqueue journaled 1");
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("enqueue journaled 2");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        queue.enqueue_journaled(make_event(run, 2))?;
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 3, "journaled flush should drain 3 events");
-        assert_eq!(report.written, 3, "journaled flush should write 3 events");
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 3, "journaled flush should drain 3 events");
+        check_assert_eq!(report.written, 3, "journaled flush should write 3 events");
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(
             events.len(),
             3,
             "journal should contain 3 journaled events after flush"
         );
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_mixed_strict_and_journaled_writes_all() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_mixed_strict_and_journaled_writes_all() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(102);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue journaled");
-        queue
-            .enqueue_strict(make_event(run, 1))
-            .expect("enqueue strict");
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("enqueue journaled");
-        queue
-            .enqueue_strict(make_event(run, 3))
-            .expect("enqueue strict");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_strict(make_event(run, 1))?;
+        queue.enqueue_journaled(make_event(run, 2))?;
+        queue.enqueue_strict(make_event(run, 3))?;
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 4, "mixed batch should drain 4 events");
-        assert_eq!(report.written, 4, "mixed batch should write 4 events");
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 4, "mixed batch should drain 4 events");
+        check_assert_eq!(report.written, 4, "mixed batch should write 4 events");
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 4, "journal should contain all 4 events");
-        assert_eq!(events[0].seq().get(), 0);
-        assert_eq!(events[1].seq().get(), 1);
-        assert_eq!(events[2].seq().get(), 2);
-        assert_eq!(events[3].seq().get(), 3);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 4, "journal should contain all 4 events");
+        check_assert_eq!(
+            (*events.first().ok_or("events fixture index out of range")?)
+                .seq()
+                .get(),
+            0
+        );
+        check_assert_eq!(
+            (*events.get(1).ok_or("events fixture index out of range")?)
+                .seq()
+                .get(),
+            1
+        );
+        check_assert_eq!(
+            (*events.get(2).ok_or("events fixture index out of range")?)
+                .seq()
+                .get(),
+            2
+        );
+        check_assert_eq!(
+            (*events.get(3).ok_or("events fixture index out of range")?)
+                .seq()
+                .get(),
+            3
+        );
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_strict_only_drains_in_batches() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_strict_only_drains_in_batches() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(103);
-        queue
-            .enqueue_strict(make_event(run, 0))
-            .expect("enqueue strict 0");
-        queue
-            .enqueue_strict(make_event(run, 1))
-            .expect("enqueue strict 1");
-        queue
-            .enqueue_strict(make_event(run, 2))
-            .expect("enqueue strict 2");
+        queue.enqueue_strict(make_event(run, 0))?;
+        queue.enqueue_strict(make_event(run, 1))?;
+        queue.enqueue_strict(make_event(run, 2))?;
 
-        let r1 = queue.flush_batch(&journal).expect("first flush");
-        assert_eq!(r1.drained, 2);
-        assert_eq!(r1.written, 2);
+        let r1 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r1.drained, 2);
+        check_assert_eq!(r1.written, 2);
 
-        let r2 = queue.flush_batch(&journal).expect("second flush");
-        assert_eq!(r2.drained, 1);
-        assert_eq!(r2.written, 1);
+        let r2 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r2.drained, 1);
+        check_assert_eq!(r2.written, 1);
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 3, "all strict events should be in journal");
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 3, "all strict events should be in journal");
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_journaled_only_drains_in_batches() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_journaled_only_drains_in_batches() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(104);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue journaled 0");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("enqueue journaled 1");
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("enqueue journaled 2");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        queue.enqueue_journaled(make_event(run, 2))?;
 
-        let r1 = queue.flush_batch(&journal).expect("first flush");
-        assert_eq!(r1.drained, 2);
-        assert_eq!(r1.written, 2);
+        let r1 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r1.drained, 2);
+        check_assert_eq!(r1.written, 2);
 
-        let r2 = queue.flush_batch(&journal).expect("second flush");
-        assert_eq!(r2.drained, 1);
-        assert_eq!(r2.written, 1);
+        let r2 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r2.drained, 1);
+        check_assert_eq!(r2.written, 1);
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 3, "all journaled events should be in journal");
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 3, "all journaled events should be in journal");
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_returns_items_in_fifo_order() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 8, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_returns_items_in_fifo_order() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 8, StorageLimits::DEFAULT)?;
         let run = RunId::new(110);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue 0");
-        queue.enqueue_strict(make_event(run, 1)).expect("enqueue 1");
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("enqueue 2");
-        queue.enqueue_strict(make_event(run, 3)).expect("enqueue 3");
-        queue
-            .enqueue_journaled(make_event(run, 4))
-            .expect("enqueue 4");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_strict(make_event(run, 1))?;
+        queue.enqueue_journaled(make_event(run, 2))?;
+        queue.enqueue_strict(make_event(run, 3))?;
+        queue.enqueue_journaled(make_event(run, 4))?;
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 5);
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 5);
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 5, "all 5 events should be present");
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 5, "all 5 events should be present");
         for (i, ev) in events.iter().enumerate() {
-            assert_eq!(
+            check_assert_eq!(
                 ev.seq().get(),
-                i as u64,
+                u64::try_from(i)?,
                 "event at index {} should have seq {}, got {}",
                 i,
                 i,
                 ev.seq().get()
             );
         }
+        Ok(())
     }
 
     #[test]
-    fn multi_flush_maintains_fifo_across_batches() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn multi_flush_maintains_fifo_across_batches() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(111);
         for i in 0..6u64 {
             if i % 2 == 0 {
                 queue
                     .enqueue_strict(make_event(run, i))
-                    .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                    .map_err(|e| format!("enqueue {i} failed: {e}"))?;
             } else {
                 queue
                     .enqueue_journaled(make_event(run, i))
-                    .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                    .map_err(|e| format!("enqueue {i} failed: {e}"))?;
             }
         }
 
         for _ in 0..3 {
-            let r = queue.flush_batch(&journal).expect("flush should succeed");
-            assert_eq!(r.drained, 2, "each flush should drain batch_size events");
+            let r = queue.flush_batch(&journal)?;
+            check_assert_eq!(r.drained, 2, "each flush should drain batch_size events");
         }
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 6, "all 6 events should be persisted");
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 6, "all 6 events should be persisted");
         for (i, ev) in events.iter().enumerate() {
-            assert_eq!(
+            check_assert_eq!(
                 ev.seq().get(),
-                i as u64,
+                u64::try_from(i)?,
                 "event at index {} should have seq {}",
                 i,
                 i
             );
         }
+        Ok(())
     }
 
     #[test]
-    fn mixed_batch_with_one_strict_among_journaled_writes_all() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn mixed_batch_with_one_strict_among_journaled_writes_all() -> crate::test_assertions::TestResult
+    {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(120);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue journaled");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("enqueue journaled");
-        queue
-            .enqueue_strict(make_event(run, 2))
-            .expect("enqueue strict");
-        queue
-            .enqueue_journaled(make_event(run, 3))
-            .expect("enqueue journaled");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        queue.enqueue_strict(make_event(run, 2))?;
+        queue.enqueue_journaled(make_event(run, 3))?;
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 4, "mixed batch should drain all 4");
-        assert_eq!(report.written, 4, "mixed batch should write all 4");
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 4, "mixed batch should drain all 4");
+        check_assert_eq!(report.written, 4, "mixed batch should write all 4");
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 4);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 4);
+        Ok(())
     }
 
     #[test]
-    fn mixed_batch_followed_by_journaled_only_batch() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn mixed_batch_followed_by_journaled_only_batch() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(121);
-        queue
-            .enqueue_strict(make_event(run, 0))
-            .expect("enqueue strict");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("enqueue journaled");
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("enqueue journaled");
-        queue
-            .enqueue_journaled(make_event(run, 3))
-            .expect("enqueue journaled");
+        queue.enqueue_strict(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        queue.enqueue_journaled(make_event(run, 2))?;
+        queue.enqueue_journaled(make_event(run, 3))?;
 
-        let r1 = queue.flush_batch(&journal).expect("first flush");
-        assert_eq!(r1.drained, 2);
-        assert_eq!(r1.written, 2);
+        let r1 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r1.drained, 2);
+        check_assert_eq!(r1.written, 2);
 
-        let r2 = queue.flush_batch(&journal).expect("second flush");
-        assert_eq!(r2.drained, 2);
-        assert_eq!(r2.written, 2);
+        let r2 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r2.drained, 2);
+        check_assert_eq!(r2.written, 2);
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(
             events.len(),
             4,
             "all events from both batches should be persisted"
         );
         for (i, ev) in events.iter().enumerate() {
-            assert_eq!(ev.seq().get(), i as u64);
+            check_assert_eq!(ev.seq().get(), u64::try_from(i)?);
         }
+        Ok(())
     }
 
     #[test]
-    fn capacity_limit_applies_to_strict_events() {
-        let queue = JournalWriterQueue::new(2, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn capacity_limit_applies_to_strict_events() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(2, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(130);
-        queue
-            .enqueue_strict(make_event(run, 0))
-            .expect("first strict enqueue");
-        queue
-            .enqueue_strict(make_event(run, 1))
-            .expect("second strict enqueue");
+        queue.enqueue_strict(make_event(run, 0))?;
+        queue.enqueue_strict(make_event(run, 1))?;
         let result = queue.enqueue_strict(make_event(run, 2));
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::QueueFull)),
             "strict enqueue beyond capacity must yield QueueFull, got {:?}",
             result
         );
+        Ok(())
     }
 
     #[test]
-    fn capacity_limit_shared_across_strict_and_journaled() {
-        let queue = JournalWriterQueue::new(3, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn capacity_limit_shared_across_strict_and_journaled() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(3, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(131);
-        queue.enqueue_strict(make_event(run, 0)).expect("strict 0");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("journaled 1");
-        queue.enqueue_strict(make_event(run, 2)).expect("strict 2");
+        queue.enqueue_strict(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        queue.enqueue_strict(make_event(run, 2))?;
 
         let strict_result = queue.enqueue_strict(make_event(run, 3));
-        assert!(
+        check_condition!(
             matches!(strict_result, Err(JournalError::QueueFull)),
             "strict beyond shared capacity must fail, got {:?}",
             strict_result
         );
         let journaled_result = queue.enqueue_journaled(make_event(run, 4));
-        assert!(
+        check_condition!(
             matches!(journaled_result, Err(JournalError::QueueFull)),
             "journaled beyond shared capacity must fail, got {:?}",
             journaled_result
         );
+        Ok(())
     }
 
     #[test]
-    fn shutdown_drains_mixed_strict_and_journaled() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn shutdown_drains_mixed_strict_and_journaled() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(140);
-        queue.enqueue_strict(make_event(run, 0)).expect("strict 0");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("journaled 1");
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("journaled 2");
-        queue.enqueue_strict(make_event(run, 3)).expect("strict 3");
-        queue
-            .enqueue_journaled(make_event(run, 4))
-            .expect("journaled 4");
+        queue.enqueue_strict(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        queue.enqueue_journaled(make_event(run, 2))?;
+        queue.enqueue_strict(make_event(run, 3))?;
+        queue.enqueue_journaled(make_event(run, 4))?;
 
-        let report = queue.shutdown(&journal).expect("shutdown should succeed");
-        assert_eq!(
-            report.drained, 5,
+        let report = queue.shutdown(&journal)?;
+        check_assert_eq!(
+            report.drained,
+            5,
             "shutdown should drain all 5 mixed events"
         );
-        assert_eq!(
-            report.written, 5,
+        check_assert_eq!(
+            report.written,
+            5,
             "shutdown should write all 5 mixed events"
         );
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(
             events.len(),
             5,
             "journal should have all 5 events after shutdown"
         );
         for (i, ev) in events.iter().enumerate() {
-            assert_eq!(ev.seq().get(), i as u64, "FIFO order must be preserved");
+            check_assert_eq!(
+                ev.seq().get(),
+                u64::try_from(i)?,
+                "FIFO order must be preserved"
+            );
         }
+        Ok(())
     }
 
     #[test]
-    fn shutdown_rejects_strict_and_journaled_after_drain() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn shutdown_rejects_strict_and_journaled_after_drain() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(141);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue before shutdown");
+        queue.enqueue_journaled(make_event(run, 0))?;
 
-        queue.shutdown(&journal).expect("shutdown should succeed");
+        queue.shutdown(&journal)?;
 
         let strict_result = queue.enqueue_strict(make_event(run, 1));
-        assert!(
+        check_condition!(
             matches!(strict_result, Err(JournalError::QueueShutdown)),
             "strict enqueue after shutdown must fail, got {:?}",
             strict_result
         );
         let journaled_result = queue.enqueue_journaled(make_event(run, 2));
-        assert!(
+        check_condition!(
             matches!(journaled_result, Err(JournalError::QueueShutdown)),
             "journaled enqueue after shutdown must fail, got {:?}",
             journaled_result
         );
+        Ok(())
     }
 
     #[test]
-    fn drain_all_mixed_tiers_across_multiple_batches() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(16, 3, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn drain_all_mixed_tiers_across_multiple_batches() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(16, 3, StorageLimits::DEFAULT)?;
         let run = RunId::new(150);
         for i in 0..7u64 {
             if i % 2 == 0 {
                 queue
                     .enqueue_strict(make_event(run, i))
-                    .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                    .map_err(|e| format!("enqueue {i} failed: {e}"))?;
             } else {
                 queue
                     .enqueue_journaled(make_event(run, i))
-                    .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                    .map_err(|e| format!("enqueue {i} failed: {e}"))?;
             }
         }
 
-        let report = queue.drain_all(&journal).expect("drain_all should succeed");
-        assert_eq!(report.drained, 7, "drain_all should drain all 7 events");
-        assert_eq!(report.written, 7, "drain_all should write all 7 events");
+        let report = queue.drain_all(&journal)?;
+        check_assert_eq!(report.drained, 7, "drain_all should drain all 7 events");
+        check_assert_eq!(report.written, 7, "drain_all should write all 7 events");
 
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.strict, 0, "queue should be empty after drain_all");
-        assert_eq!(counts.journaled, 0, "queue should be empty after drain_all");
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.strict, 0, "queue should be empty after drain_all");
+        check_assert_eq!(counts.journaled, 0, "queue should be empty after drain_all");
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 7);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 7);
         for (i, ev) in events.iter().enumerate() {
-            assert_eq!(ev.seq().get(), i as u64);
+            check_assert_eq!(ev.seq().get(), u64::try_from(i)?);
         }
+        Ok(())
     }
 
     #[test]
-    fn counts_after_partial_strict_flush() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn counts_after_partial_strict_flush() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(160);
-        queue.enqueue_strict(make_event(run, 0)).expect("strict 0");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("journaled 1");
-        queue.enqueue_strict(make_event(run, 2)).expect("strict 2");
-        queue
-            .enqueue_journaled(make_event(run, 3))
-            .expect("journaled 3");
+        queue.enqueue_strict(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        queue.enqueue_strict(make_event(run, 2))?;
+        queue.enqueue_journaled(make_event(run, 3))?;
 
-        let counts_before = queue.pending_profile_counts().expect("counts before flush");
-        assert_eq!(counts_before.strict, 2);
-        assert_eq!(counts_before.journaled, 2);
+        let counts_before = queue.pending_profile_counts()?;
+        check_assert_eq!(counts_before.strict, 2);
+        check_assert_eq!(counts_before.journaled, 2);
 
-        queue.flush_batch(&journal).expect("flush should succeed");
+        queue.flush_batch(&journal)?;
 
-        let counts_after = queue.pending_profile_counts().expect("counts after flush");
-        assert_eq!(counts_after.strict, 1, "should have 1 strict remaining");
-        assert_eq!(
-            counts_after.journaled, 1,
+        let counts_after = queue.pending_profile_counts()?;
+        check_assert_eq!(counts_after.strict, 1, "should have 1 strict remaining");
+        check_assert_eq!(
+            counts_after.journaled,
+            1,
             "should have 1 journaled remaining"
         );
+        Ok(())
     }
 
     #[test]
@@ -845,232 +770,215 @@ mod internal_tests {
     }
 
     #[test]
-    fn batch_builder_as_slice_returns_event_order() {
+    fn batch_builder_as_slice_returns_event_order() -> crate::test_assertions::TestResult {
         let mut builder = BatchBuilder::new();
         let e0 = make_event(RunId::new(200), 0);
         let e1 = make_event(RunId::new(201), 0);
-        builder.push(e0.clone()).expect("push within cap");
-        builder.push(e1.clone()).expect("push within cap");
+        builder.push(e0.clone())?;
+        builder.push(e1.clone())?;
         let slice = builder.as_slice();
-        assert_eq!(slice.len(), 2);
-        assert_eq!(slice[0], e0, "first element should be e0");
-        assert_eq!(slice[1], e1, "second element should be e1");
+        check_assert_eq!(slice.len(), 2);
+        check_assert_eq!(
+            *slice.first().ok_or("slice fixture index out of range")?,
+            e0,
+            "first element should be e0"
+        );
+        check_assert_eq!(
+            *slice.get(1).ok_or("slice fixture index out of range")?,
+            e1,
+            "second element should be e1"
+        );
+        Ok(())
     }
 
     #[test]
-    fn queue_with_capacity_one_accepts_single_event() {
-        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn queue_with_capacity_one_accepts_single_event() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT)?;
         let run = RunId::new(210);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("single enqueue should succeed");
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 1);
+        queue.enqueue_journaled(make_event(run, 0))?;
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 1);
+        Ok(())
     }
 
     #[test]
-    fn queue_with_capacity_one_rejects_second_event() {
-        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn queue_with_capacity_one_rejects_second_event() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT)?;
         let run = RunId::new(211);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("first enqueue");
+        queue.enqueue_journaled(make_event(run, 0))?;
         let result = queue.enqueue_journaled(make_event(run, 1));
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::QueueFull)),
             "second enqueue on capacity-1 queue must yield QueueFull, got {:?}",
             result
         );
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_single_event_with_large_batch_size() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(10, 10, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_single_event_with_large_batch_size() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(10, 10, StorageLimits::DEFAULT)?;
         let run = RunId::new(220);
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue");
+        queue.enqueue_journaled(make_event(run, 0))?;
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 1, "should drain the single event");
-        assert_eq!(report.written, 1, "should write the single event");
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 1, "should drain the single event");
+        check_assert_eq!(report.written, 1, "should write the single event");
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 1, "journal should have 1 event");
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1, "journal should have 1 event");
+        Ok(())
     }
 
     #[test]
-    fn drain_all_on_empty_queue_returns_zero() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn drain_all_on_empty_queue_returns_zero() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
 
-        let report = queue.drain_all(&journal).expect("drain_all should succeed");
-        assert_eq!(report.drained, 0, "empty drain_all should drain 0");
-        assert_eq!(report.written, 0, "empty drain_all should write 0");
+        let report = queue.drain_all(&journal)?;
+        check_assert_eq!(report.drained, 0, "empty drain_all should drain 0");
+        check_assert_eq!(report.written, 0, "empty drain_all should write 0");
+        Ok(())
     }
 
     #[test]
-    fn flush_then_enqueue_then_flush_again() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_then_enqueue_then_flush_again() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(230);
 
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue 0");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("enqueue 1");
-        let r1 = queue.flush_batch(&journal).expect("first flush");
-        assert_eq!(r1.drained, 2);
-        assert_eq!(r1.written, 2);
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        let r1 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r1.drained, 2);
+        check_assert_eq!(r1.written, 2);
 
-        queue
-            .enqueue_journaled(make_event(run, 2))
-            .expect("enqueue 2");
-        queue
-            .enqueue_journaled(make_event(run, 3))
-            .expect("enqueue 3");
-        let r2 = queue.flush_batch(&journal).expect("second flush");
-        assert_eq!(r2.drained, 2);
-        assert_eq!(r2.written, 2);
+        queue.enqueue_journaled(make_event(run, 2))?;
+        queue.enqueue_journaled(make_event(run, 3))?;
+        let r2 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r2.drained, 2);
+        check_assert_eq!(r2.written, 2);
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 4, "journal should have all 4 events");
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 4, "journal should have all 4 events");
         for (i, ev) in events.iter().enumerate() {
-            assert_eq!(
+            check_assert_eq!(
                 ev.seq().get(),
-                i as u64,
+                u64::try_from(i)?,
                 "event at index {} should have seq {}",
                 i,
                 i
             );
         }
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_size_equals_queue_size_drains_all() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(5, 5, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_size_equals_queue_size_drains_all() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(5, 5, StorageLimits::DEFAULT)?;
         let run = RunId::new(240);
         for i in 0..5u64 {
             queue
                 .enqueue_journaled(make_event(run, i))
-                .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                .map_err(|e| format!("enqueue {i} failed: {e}"))?;
         }
 
-        let report = queue.flush_batch(&journal).expect("flush should succeed");
-        assert_eq!(report.drained, 5, "should drain all 5 events in one flush");
-        assert_eq!(report.written, 5);
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 5, "should drain all 5 events in one flush");
+        check_assert_eq!(report.written, 5);
 
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 0, "queue should be empty after flush");
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 0, "queue should be empty after flush");
+        Ok(())
     }
 
     #[test]
-    fn pending_profile_counts_reflects_partial_drain() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn pending_profile_counts_reflects_partial_drain() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(250);
 
         for i in 0..4u64 {
-            queue
-                .enqueue_journaled(make_event(run, i))
-                .expect("journaled enqueue");
+            queue.enqueue_journaled(make_event(run, i))?;
         }
-        queue.enqueue_strict(make_event(run, 4)).expect("strict 4");
-        queue.enqueue_strict(make_event(run, 5)).expect("strict 5");
+        queue.enqueue_strict(make_event(run, 4))?;
+        queue.enqueue_strict(make_event(run, 5))?;
 
-        let counts_before = queue.pending_profile_counts().expect("counts before");
-        assert_eq!(counts_before.journaled, 4);
-        assert_eq!(counts_before.strict, 2);
+        let counts_before = queue.pending_profile_counts()?;
+        check_assert_eq!(counts_before.journaled, 4);
+        check_assert_eq!(counts_before.strict, 2);
 
-        queue.flush_batch(&journal).expect("flush");
+        queue.flush_batch(&journal)?;
 
-        let counts_after = queue.pending_profile_counts().expect("counts after");
-        assert_eq!(
-            counts_after.journaled, 2,
+        let counts_after = queue.pending_profile_counts()?;
+        check_assert_eq!(
+            counts_after.journaled,
+            2,
             "should have 2 journaled remaining"
         );
-        assert_eq!(
-            counts_after.strict, 2,
+        check_assert_eq!(
+            counts_after.strict,
+            2,
             "should have 2 strict remaining (not yet flushed)"
         );
+        Ok(())
     }
 
     #[test]
-    fn shutdown_on_previously_flushed_queue_still_works() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn shutdown_on_previously_flushed_queue_still_works() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(260);
 
-        queue
-            .enqueue_journaled(make_event(run, 0))
-            .expect("enqueue 0");
-        queue
-            .enqueue_journaled(make_event(run, 1))
-            .expect("enqueue 1");
-        queue.flush_batch(&journal).expect("flush");
+        queue.enqueue_journaled(make_event(run, 0))?;
+        queue.enqueue_journaled(make_event(run, 1))?;
+        queue.flush_batch(&journal)?;
 
-        queue.enqueue_strict(make_event(run, 2)).expect("enqueue 2");
-        queue
-            .enqueue_journaled(make_event(run, 3))
-            .expect("enqueue 3");
+        queue.enqueue_strict(make_event(run, 2))?;
+        queue.enqueue_journaled(make_event(run, 3))?;
 
-        let report = queue.shutdown(&journal).expect("shutdown should succeed");
-        assert_eq!(
-            report.drained, 2,
+        let report = queue.shutdown(&journal)?;
+        check_assert_eq!(
+            report.drained,
+            2,
             "shutdown should drain remaining 2 events"
         );
-        assert_eq!(report.written, 2);
+        check_assert_eq!(report.written, 2);
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 4);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 4);
+        Ok(())
     }
 
     #[test]
-    fn queue_holds_exact_capacity_without_overflow() {
-        let queue = JournalWriterQueue::new(3, 3, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn queue_holds_exact_capacity_without_overflow() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(3, 3, StorageLimits::DEFAULT)?;
         let run = RunId::new(270);
 
         for i in 0..3u64 {
             queue
                 .enqueue_journaled(make_event(run, i))
-                .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
+                .map_err(|e| format!("enqueue {i} failed: {e}"))?;
         }
 
-        let counts = queue
-            .pending_profile_counts()
-            .expect("counts should succeed");
-        assert_eq!(counts.journaled, 3);
+        let counts = queue.pending_profile_counts()?;
+        check_assert_eq!(counts.journaled, 3);
 
         let result = queue.enqueue_journaled(make_event(run, 3));
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::QueueFull)),
             "enqueue beyond exact capacity must fail, got {:?}",
             result
         );
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_rejects_same_batch_duplicate_key() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_rejects_same_batch_duplicate_key() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(280);
         let first = make_event(run, 0);
         let second = JournalEvent::RunAccepted {
@@ -1078,15 +986,11 @@ mod internal_tests {
             seq: EventSeq::new(0),
             workflow: WorkflowDigest::from_bytes([0xAB; DIGEST_BYTES]),
         };
-        queue
-            .enqueue_journaled(first.clone())
-            .expect("enqueue first should succeed");
-        queue
-            .enqueue_journaled(second.clone())
-            .expect("enqueue second should succeed");
+        queue.enqueue_journaled(first.clone())?;
+        queue.enqueue_journaled(second.clone())?;
 
         let result = queue.flush_batch(&journal);
-        assert!(
+        check_condition!(
             matches!(
                 &result,
                 Err(JournalError::DuplicateStagedKey { run: r, seq: s })
@@ -1096,91 +1000,80 @@ mod internal_tests {
             result
         );
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert!(
+        let events = journal.events_for_run(run)?;
+        check_condition!(
             events.is_empty(),
             "journal must contain zero events after a rejected same-batch duplicate, got {}",
             events.len()
         );
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_across_calls_handles_idempotent_retry() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_across_calls_handles_idempotent_retry() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(281);
         let event = make_event(run, 0);
 
-        queue
-            .enqueue_journaled(event.clone())
-            .expect("first enqueue should succeed");
-        let r1 = queue
-            .flush_batch(&journal)
-            .expect("first flush should succeed");
-        assert_eq!(r1.drained, 1);
-        assert_eq!(r1.written, 1);
+        queue.enqueue_journaled(event.clone())?;
+        let r1 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r1.drained, 1);
+        check_assert_eq!(r1.written, 1);
 
-        queue
-            .enqueue_journaled(event.clone())
-            .expect("second enqueue should succeed");
-        let r2 = queue
-            .flush_batch(&journal)
-            .expect("idempotent flush should succeed");
-        assert_eq!(r2.drained, 1, "second flush should drain the retried event");
-        assert_eq!(
-            r2.written, 1,
+        queue.enqueue_journaled(event.clone())?;
+        let r2 = queue.flush_batch(&journal)?;
+        check_assert_eq!(r2.drained, 1, "second flush should drain the retried event");
+        check_assert_eq!(
+            r2.written,
+            1,
             "second flush reports the retried event as written (no-op insert)"
         );
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(
             events.len(),
             1,
             "journal must contain exactly one event after idempotent retry"
         );
-        assert_eq!(
-            events[0], event,
+        check_assert_eq!(
+            *events.first().ok_or("events fixture index out of range")?,
+            event,
             "the durable event must equal the retried payload"
         );
+        Ok(())
     }
 
     #[test]
-    fn flush_batch_same_call_drains_already_durable_idempotent_retries() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+    fn flush_batch_same_call_drains_already_durable_idempotent_retries()
+    -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)?;
         let run = RunId::new(282);
         let event = make_event(run, 0);
 
-        journal
-            .append_journaled(&event)
-            .expect("durable seed append should succeed");
-        queue
-            .enqueue_journaled(event.clone())
-            .expect("first retry enqueue should succeed");
-        queue
-            .enqueue_journaled(event.clone())
-            .expect("second retry enqueue should succeed");
+        journal.append_journaled(&event)?;
+        queue.enqueue_journaled(event.clone())?;
+        queue.enqueue_journaled(event.clone())?;
 
-        let report = queue
-            .flush_batch(&journal)
-            .expect("already-durable duplicate retries must drain without staged-key poison");
-        assert_eq!(report.drained, 2, "both queued retries must drain");
-        assert_eq!(
-            report.written, 2,
+        let report = queue.flush_batch(&journal)?;
+        check_assert_eq!(report.drained, 2, "both queued retries must drain");
+        check_assert_eq!(
+            report.written,
+            2,
             "idempotent no-op retries are counted as processed writes"
         );
-        assert!(matches!(
+        check_condition!(matches!(
             queue.pending_profile_counts(),
             Ok(counts) if counts.journaled == 0 && counts.strict == 0
         ));
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(
             events,
             vec![event],
             "durable store must still contain exactly the original event"
         );
+        Ok(())
     }
 }

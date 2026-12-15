@@ -1,5 +1,5 @@
 #[test]
-fn summarize_recovery_events_returns_summary_hydration() {
+fn summarize_recovery_events_returns_summary_hydration() -> crate::test_assertions::TestResult {
     let run = RunId::new(77);
     let workflow = sample_digest(9);
     let events = vec![
@@ -36,28 +36,30 @@ fn summarize_recovery_events_returns_summary_hydration() {
         },
     ];
 
-    let hydration = summarize_recovery_events(&events).expect("summary recovery succeeds");
+    let hydration = summarize_recovery_events(&events)?;
     let RecoveryHydration::Summary(summary) = hydration else {
-        panic!("expected summary hydration");
+        return Err("expected summary hydration".into());
     };
 
-    assert_eq!(summary.run, run);
-    assert_eq!(summary.first_seq, EventSeq::new(0));
-    assert_eq!(summary.last_seq, EventSeq::new(4));
-    assert_eq!(summary.workflow, Some(workflow));
-    assert_eq!(summary.steps_started, 1);
-    assert_eq!(summary.actions_scheduled, 1);
-    assert_eq!(summary.actions_resolved, 1);
-    assert_eq!(
+    check_assert_eq!(summary.run, run);
+    check_assert_eq!(summary.first_seq, EventSeq::new(0));
+    check_assert_eq!(summary.last_seq, EventSeq::new(4));
+    check_assert_eq!(summary.workflow, Some(workflow));
+    check_assert_eq!(summary.steps_started, 1);
+    check_assert_eq!(summary.actions_scheduled, 1);
+    check_assert_eq!(summary.actions_resolved, 1);
+    check_assert_eq!(
         summary.terminal,
         Some(RecoveryTerminalState::Finished {
             result: SlotIdx::new(3),
         })
     );
+    Ok(())
 }
 
 #[test]
-fn summarize_recovery_events_counts_duplicate_action_completed_envelope_once() {
+fn summarize_recovery_events_counts_duplicate_action_completed_envelope_once()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(78);
     let ticket = recovery_action_ticket(run, StepIdx::ZERO, ActionId::new(1));
     let events = vec![
@@ -75,7 +77,7 @@ fn summarize_recovery_events_counts_duplicate_action_completed_envelope_once() {
             SlotIdx::new(1),
             SlotValue::I64(42),
             Taint::Clean,
-        ),
+        )?,
         recovery_action_completed_envelope_event(
             run,
             EventSeq::new(2),
@@ -83,22 +85,24 @@ fn summarize_recovery_events_counts_duplicate_action_completed_envelope_once() {
             SlotIdx::new(1),
             SlotValue::I64(42),
             Taint::Clean,
-        ),
+        )?,
     ];
 
-    let hydration = summarize_recovery_events(&events).expect("summary recovery succeeds");
+    let hydration = summarize_recovery_events(&events)?;
     let RecoveryHydration::Summary(summary) = hydration else {
-        panic!("expected summary hydration");
+        return Err("expected summary hydration".into());
     };
 
-    assert_eq!(summary.actions_scheduled, 1);
-    assert_eq!(summary.actions_resolved, 1);
-    assert_eq!(summary.steps_succeeded, 1);
-    assert_eq!(summary.slots_written, 1);
+    check_assert_eq!(summary.actions_scheduled, 1);
+    check_assert_eq!(summary.actions_resolved, 1);
+    check_assert_eq!(summary.steps_succeeded, 1);
+    check_assert_eq!(summary.slots_written, 1);
+    Ok(())
 }
 
 #[test]
-fn summarize_recovery_events_counts_duplicate_action_scheduled_ticket_once() {
+fn summarize_recovery_events_counts_duplicate_action_scheduled_ticket_once()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(780);
     let ticket = recovery_action_ticket(run, StepIdx::ZERO, ActionId::new(1));
     let events = vec![
@@ -123,16 +127,17 @@ fn summarize_recovery_events_counts_duplicate_action_scheduled_ticket_once() {
             SlotIdx::new(1),
             SlotValue::I64(42),
             Taint::Clean,
-        ),
+        )?,
     ];
 
-    let hydration = summarize_recovery_events(&events).expect("summary recovery succeeds");
+    let hydration = summarize_recovery_events(&events)?;
     let RecoveryHydration::Summary(summary) = hydration else {
-        panic!("expected summary hydration");
+        return Err("expected summary hydration".into());
     };
 
-    assert_eq!(summary.actions_scheduled, 1);
-    assert_eq!(summary.actions_resolved, 1);
+    check_assert_eq!(summary.actions_scheduled, 1);
+    check_assert_eq!(summary.actions_resolved, 1);
+    Ok(())
 }
 
 #[test]
@@ -166,7 +171,8 @@ fn summarize_recovery_events_rejects_divergent_action_scheduled_ticket() {
 }
 
 #[test]
-fn summarize_recovery_events_rejects_completion_output_mismatch_with_schedule() {
+fn summarize_recovery_events_rejects_completion_output_mismatch_with_schedule()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(782);
     let ticket = recovery_action_ticket(run, StepIdx::ZERO, ActionId::new(1));
     let events = vec![
@@ -184,21 +190,23 @@ fn summarize_recovery_events_rejects_completion_output_mismatch_with_schedule() 
             SlotIdx::new(2),
             SlotValue::I64(42),
             Taint::Clean,
-        ),
+        )?,
     ];
 
     let result = summarize_recovery_events(&events);
 
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RecoveryError::ReplayDivergence { step, detail })
             if step == StepIdx::ZERO
                 && detail == "action completion envelope does not match schedule ticket"
     ));
+    Ok(())
 }
 
 #[test]
-fn summarize_recovery_events_rejects_action_completed_envelope_without_schedule() {
+fn summarize_recovery_events_rejects_action_completed_envelope_without_schedule()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(786);
     let ticket = recovery_action_ticket(run, StepIdx::ZERO, ActionId::new(1));
     let events = vec![recovery_action_completed_envelope_event(
@@ -208,20 +216,22 @@ fn summarize_recovery_events_rejects_action_completed_envelope_without_schedule(
         SlotIdx::new(1),
         SlotValue::I64(42),
         Taint::Clean,
-    )];
+    )?];
 
     let result = summarize_recovery_events(&events);
 
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RecoveryError::ReplayDivergence { step, detail })
             if step == StepIdx::ZERO
                 && detail == "action completion envelope missing schedule ticket"
     ));
+    Ok(())
 }
 
 #[test]
-fn replay_events_accepts_identical_duplicate_action_scheduled_ticket() {
+fn replay_events_accepts_identical_duplicate_action_scheduled_ticket()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(783);
     let ticket = recovery_action_ticket(run, StepIdx::ZERO, ActionId::new(1));
     let events = vec![
@@ -246,14 +256,15 @@ fn replay_events_accepts_identical_duplicate_action_scheduled_ticket() {
             SlotIdx::new(1),
             SlotValue::I64(42),
             Taint::Clean,
-        ),
+        )?,
     ];
     let mut tracker = ActionReplayTracker::new();
     let expected = [(ticket.action, sample_digest(0xA1))];
 
     let result = replay_events(&events, &mut tracker, &expected);
 
-    assert!(result.is_ok(), "expected Ok, got {:?}", result);
+    check_condition!(result.is_ok(), "expected Ok, got {:?}", result);
+    Ok(())
 }
 
 #[test]
@@ -289,7 +300,8 @@ fn replay_events_rejects_divergent_action_scheduled_ticket() {
 }
 
 #[test]
-fn replay_events_rejects_completion_output_mismatch_with_schedule() {
+fn replay_events_rejects_completion_output_mismatch_with_schedule()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(785);
     let ticket = recovery_action_ticket(run, StepIdx::ZERO, ActionId::new(1));
     let events = vec![
@@ -307,23 +319,25 @@ fn replay_events_rejects_completion_output_mismatch_with_schedule() {
             SlotIdx::new(2),
             SlotValue::I64(42),
             Taint::Clean,
-        ),
+        )?,
     ];
     let mut tracker = ActionReplayTracker::new();
     let expected = [(ticket.action, sample_digest(0xA1))];
 
     let result = replay_events(&events, &mut tracker, &expected);
 
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RecoveryError::ReplayDivergence { step, detail })
             if step == StepIdx::ZERO
                 && detail == "action completion envelope does not match schedule ticket"
     ));
+    Ok(())
 }
 
 #[test]
-fn replay_events_rejects_action_completed_envelope_without_schedule() {
+fn replay_events_rejects_action_completed_envelope_without_schedule()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(787);
     let ticket = recovery_action_ticket(run, StepIdx::ZERO, ActionId::new(1));
     let events = vec![recovery_action_completed_envelope_event(
@@ -333,49 +347,45 @@ fn replay_events_rejects_action_completed_envelope_without_schedule() {
         SlotIdx::new(1),
         SlotValue::I64(42),
         Taint::Clean,
-    )];
+    )?];
     let mut tracker = ActionReplayTracker::new();
 
     let result = replay_events(&events, &mut tracker, &[]);
 
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RecoveryError::ReplayDivergence { step, detail })
             if step == StepIdx::ZERO
                 && detail == "action completion envelope missing schedule ticket"
     ));
+    Ok(())
 }
 
 #[test]
-fn recover_runtime_summary_reads_summary_from_journal() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let journal = FjallJournal::open(dir.path(), None).expect("journal opens");
+fn recover_runtime_summary_reads_summary_from_journal() -> crate::test_assertions::TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
     let run = RunId::new(79);
     let workflow = sample_digest(10);
 
-    journal
-        .append_journaled(&JournalEvent::RunAccepted {
-            run,
-            seq: EventSeq::new(0),
-            workflow,
-        })
-        .expect("accepted append succeeds");
-    journal
-        .append_journaled(&JournalEvent::RunCancelled {
-            run,
-            seq: EventSeq::new(1),
-            attempt: 1,
-            reason: None,
-        })
-        .expect("cancelled append succeeds");
+    journal.append_journaled(&JournalEvent::RunAccepted {
+        run,
+        seq: EventSeq::new(0),
+        workflow,
+    })?;
+    journal.append_journaled(&JournalEvent::RunCancelled {
+        run,
+        seq: EventSeq::new(1),
+        attempt: 1,
+        reason: None,
+    })?;
 
-    let summary = recover_runtime_summary(&journal, run)
-        .expect("summary recovers")
-        .summary();
+    let summary = recover_runtime_summary(&journal, run)?.summary();
 
-    assert_eq!(summary.run, run);
-    assert_eq!(summary.workflow, Some(workflow));
-    assert_eq!(summary.terminal, Some(RecoveryTerminalState::Cancelled));
+    check_assert_eq!(summary.run, run);
+    check_assert_eq!(summary.workflow, Some(workflow));
+    check_assert_eq!(summary.terminal, Some(RecoveryTerminalState::Cancelled));
+    Ok(())
 }
 
 #[test]
@@ -418,23 +428,23 @@ fn recover_runtime_frame_seed_from_events_rebuilds_dimensions_and_step_states() 
     let seed = recover_runtime_frame_seed_from_events(&events)
         .map_err(|error| format!("seed recovery failed: {error:?}"))?;
 
-    assert_eq!(seed.summary.run, run);
-    assert_eq!(seed.summary.workflow, Some(workflow));
-    assert_eq!(seed.step_count, 4);
-    assert_eq!(seed.slot_count, 6);
-    assert_eq!(seed.pc, StepIdx::new(3));
-    assert!(
+    check_assert_eq!(seed.summary.run, run);
+    check_assert_eq!(seed.summary.workflow, Some(workflow));
+    check_assert_eq!(seed.step_count, 4);
+    check_assert_eq!(seed.slot_count, 6);
+    check_assert_eq!(seed.pc, StepIdx::new(3));
+    check_condition!(
         seed.steps.iter().any(
             |entry| entry.step == StepIdx::new(1) && entry.state == RecoveredStepState::Waiting
         )
     );
-    assert!(
+    check_condition!(
         seed.steps
             .iter()
             .any(|entry| entry.step == StepIdx::new(3)
                 && entry.state == RecoveredStepState::Succeeded)
     );
-    assert_eq!(
+    check_assert_eq!(
         seed.unsupported,
         UnsupportedRecoveryState {
             slot_values: true,
@@ -455,8 +465,8 @@ fn frame_seed_with_workflow_replays_deterministic_slot_values()
 
     let seed = recover_runtime_frame_seed_from_events_with_workflow(&events, &plan)?;
 
-    assert!(!seed.unsupported.slot_values);
-    assert!(!seed.unsupported.slot_taint);
+    check_condition!(!seed.unsupported.slot_values);
+    check_condition!(!seed.unsupported.slot_taint);
     assert_recovered_i64_slot(&seed, SlotIdx::new(0));
     assert_recovered_i64_slot(&seed, SlotIdx::new(1));
     Ok(())
@@ -515,21 +525,21 @@ fn frame_seed_with_workflow_preserves_action_completed_envelope_output_slot_valu
             SlotIdx::new(1),
             SlotValue::I64(1234),
             Taint::Secret,
-        ),
+        )?,
     ];
 
     let seed = recover_runtime_frame_seed_from_events_with_workflow(&events, &plan)?;
 
-    assert!(seed.slots.iter().any(|entry| {
+    check_condition!(seed.slots.iter().any(|entry| {
         entry.slot == SlotIdx::new(1)
             && entry.value == SlotValue::I64(1234)
             && entry.taint == Taint::Secret
     }));
-    assert!(seed.steps.iter().any(|entry| {
+    check_condition!(seed.steps.iter().any(|entry| {
         entry.step == StepIdx::ZERO && entry.state == RecoveredStepState::Succeeded
     }));
-    assert!(!seed.unsupported.slot_values);
-    assert!(!seed.unsupported.action_payloads);
+    check_condition!(!seed.unsupported.slot_values);
+    check_condition!(!seed.unsupported.action_payloads);
     Ok(())
 }
 
@@ -544,7 +554,7 @@ fn frame_seed_builder_delegates_to_workflow_replay() -> Result<(), Box<dyn std::
         .build(&events)?;
 
     assert_recovered_i64_slot(&seed, SlotIdx::new(1));
-    assert_eq!(
+    check_assert_eq!(
         seed.unsupported,
         UnsupportedRecoveryState {
             slot_values: false,
@@ -604,34 +614,31 @@ fn recover_runtime_frame_seed_rejects_dimension_overflow() {
 }
 
 #[test]
-fn recover_runtime_frame_seed_reads_events_from_journal() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let journal = FjallJournal::open(dir.path(), None).expect("journal opens");
+fn recover_runtime_frame_seed_reads_events_from_journal() -> crate::test_assertions::TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
     let run = RunId::new(93);
     let workflow = sample_digest(14);
 
-    journal
-        .append_journaled(&JournalEvent::RunAccepted {
-            run,
-            seq: EventSeq::new(0),
-            workflow,
-        })
-        .expect("accepted append succeeds");
-    journal
-        .append_journaled(&JournalEvent::AskScheduledEvent {
-            run,
-            seq: EventSeq::new(1),
-            step: StepIdx::new(2),
-            attempt: 1,
-        })
-        .expect("ask append succeeds");
+    journal.append_journaled(&JournalEvent::RunAccepted {
+        run,
+        seq: EventSeq::new(0),
+        workflow,
+    })?;
+    journal.append_journaled(&JournalEvent::AskScheduledEvent {
+        run,
+        seq: EventSeq::new(1),
+        step: StepIdx::new(2),
+        attempt: 1,
+    })?;
 
-    let seed = recover_runtime_frame_seed(&journal, run).expect("seed recovers");
+    let seed = recover_runtime_frame_seed(&journal, run)?;
 
-    assert_eq!(seed.step_count, 3);
-    assert_eq!(seed.slot_count, 0);
-    assert_eq!(seed.pc, StepIdx::new(2));
-    assert!(seed.steps.iter().any(
+    check_assert_eq!(seed.step_count, 3);
+    check_assert_eq!(seed.slot_count, 0);
+    check_assert_eq!(seed.pc, StepIdx::new(2));
+    check_condition!(seed.steps.iter().any(
         |entry| entry.step == StepIdx::new(2) && entry.state == RecoveredStepState::Asking
     ));
+    Ok(())
 }

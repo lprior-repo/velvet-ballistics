@@ -225,7 +225,7 @@ fn blob_roundtrip_empty() -> Result<(), TestCaseError> {
             "blob decoded record differs from original (empty)",
         ));
     }
-    if decoded.bytes.len() != 0 {
+    if !decoded.bytes.is_empty() {
         return Err(TestCaseError::fail("blob decoded length mismatch (empty)"));
     }
 

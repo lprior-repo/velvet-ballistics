@@ -165,7 +165,7 @@ mod delete_action_index_tests {
         if !batch.is_aborted() {
             return Err(String::from("failed delete_action_index must abort batch"));
         }
-        if batch.len() != 0 {
+        if (batch.len(), batch.is_empty()) != (0, true) {
             return Err(format!(
                 "aborted batch must report len 0, got {}",
                 batch.len()

@@ -1,6 +1,5 @@
 #![forbid(unsafe_code)]
 #[cfg(test)]
-#[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 mod proptests {
     use crate::keys::{
         blob_key, compiled_ir_key, index_action_key, index_status_key, index_workflow_key,
@@ -59,7 +58,7 @@ mod proptests {
             let event = crate::JournalEvent::RunAccepted {
                 run,
                 seq,
-                workflow: WorkflowDigest::from_bytes([kind_id as u8; 32]),
+                workflow: WorkflowDigest::from_bytes([u8::try_from(kind_id)?; 32]),
             };
             let kind = match kind_id {
                 10 => RecordKind::RunAccepted,
@@ -280,7 +279,7 @@ mod proptests {
             use tempfile::TempDir;
 
             let run = RunId::new(run_val);
-            let digest = WorkflowDigest::from_bytes([seed_val as u8; 32]);
+            let digest = WorkflowDigest::from_bytes([u8::try_from(seed_val)?; 32]);
 
             let mut events = Vec::new();
             events.push(crate::JournalEvent::RunAccepted {
@@ -297,32 +296,30 @@ mod proptests {
                     step: StepIdx::new(step_idx),
                     attempt: 1,
                 });
-                seq += 1;
+                seq = seq.checked_add(1).ok_or_else(|| TestCaseError::fail("sequence overflow"))?;
                 events.push(crate::JournalEvent::StepSucceeded {
                     run,
                     seq: crate::EventSeq::new(seq),
                     step: StepIdx::new(step_idx),
                     output: SlotIdx::ZERO,
                 });
-                seq += 1;
+                seq = seq.checked_add(1).ok_or_else(|| TestCaseError::fail("sequence overflow"))?;
             }
 
-            let dir1 = TempDir::new().unwrap();
-            let journal1 = crate::FjallJournal::open(dir1.path(), Some(crate::FjallConfig::default()))
-                .unwrap();
+            let dir1 = TempDir::new()?;
+            let journal1 = crate::FjallJournal::open(dir1.path(), Some(crate::FjallConfig::default()))?;
             for event in &events {
-                journal1.append_strict(event).unwrap();
+                journal1.append_strict(event)?;
             }
             let summary1 = required_result(
                 recover_runtime_summary(&journal1, run),
                 "recover_runtime_summary(first)",
             )?;
 
-            let dir2 = TempDir::new().unwrap();
-            let journal2 = crate::FjallJournal::open(dir2.path(), Some(crate::FjallConfig::default()))
-                .unwrap();
+            let dir2 = TempDir::new()?;
+            let journal2 = crate::FjallJournal::open(dir2.path(), Some(crate::FjallConfig::default()))?;
             for event in &events {
-                journal2.append_strict(event).unwrap();
+                journal2.append_strict(event)?;
             }
             let summary2 = required_result(
                 recover_runtime_summary(&journal2, run),
@@ -362,15 +359,15 @@ mod proptests {
             };
 
             let mut tail = Vec::new();
-            let mut seq = snapshot_seq + 1;
+            let mut seq = snapshot_seq.checked_add(1).ok_or_else(|| TestCaseError::fail("snapshot sequence overflow"))?;
             for i in 0..tail_count {
                 tail.push(JournalEvent::StepStarted {
                     run,
                     seq: crate::EventSeq::new(seq),
-                    step: StepIdx::new(i as u16),
+                    step: StepIdx::new(i),
                     attempt: 1,
                 });
-                seq += 1;
+                seq = seq.checked_add(1).ok_or_else(|| TestCaseError::fail("sequence overflow"))?;
             }
 
             let all_after = tail.iter().all(|e| e.seq() > snapshot.seq);
@@ -381,10 +378,9 @@ mod proptests {
 
             if all_after && tail_count > 0 {
                 let result = hydrate_run_frame(&snapshot, &tail, run);
-                if result.is_err() {
-                    return Ok(());
+                if let Ok(frame) = result {
+                    prop_assert_eq!(frame.run_id(), run);
                 }
-                prop_assert!(matches!(result, Ok(_)));
             }
         }
 
@@ -398,9 +394,8 @@ mod proptests {
 
             let run = RunId::new(run_val);
 
-            let dir = TempDir::new().unwrap();
-            let journal = crate::FjallJournal::open(dir.path(), Some(crate::FjallConfig::default()))
-                .unwrap();
+            let dir = TempDir::new()?;
+            let journal = crate::FjallJournal::open(dir.path(), Some(crate::FjallConfig::default()))?;
 
             let result = recover_runtime_summary(&journal, run);
             prop_assert!(
@@ -421,7 +416,7 @@ mod proptests {
             use crate::recovery::ActionReplayTracker;
             use vb_core::{ActionId, StepIdx};
 
-            let action = ActionId::new(action_val as u16);
+            let action = ActionId::new(u16::try_from(action_val)?);
             let step = StepIdx::new(step_val);
 
             let mut tracker = ActionReplayTracker::new();
@@ -596,17 +591,17 @@ fn admit_compiled_artifact_accepts_valid_workflow() -> Result<(), Box<dyn std::e
     let digest = WorkflowDigest::from_bytes(blake3::hash(&ir_bytes).into());
 
     let result = admit_compiled_artifact(&journal, &workflow)?;
-    assert_eq!(result, digest);
+    check_assert_eq!(result, digest);
 
     let loaded = journal.compiled_ir(digest)?;
-    assert!(loaded.is_some());
-    let record = loaded.unwrap();
-    assert_eq!(record.digest, digest);
+    check_condition!(loaded.is_some());
+    let record = loaded.ok_or("missing value")?;
+    check_assert_eq!(record.digest, digest);
     Ok(())
 }
 
 #[test]
-fn admit_compiled_artifact_rejects_checksum_mismatch() {
+fn admit_compiled_artifact_rejects_checksum_mismatch() -> crate::test_assertions::TestResult {
     use crate::{FjallJournal, JournalError, admit_compiled_artifact};
     use vb_core::{
         CompiledWorkflow, SlotIdx, StepIdx, WorkflowDigest, WorkflowParts,
@@ -614,8 +609,8 @@ fn admit_compiled_artifact_rejects_checksum_mismatch() {
         workflow::{CompiledNodeKind, ResourceContract},
     };
 
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
 
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
@@ -649,17 +644,19 @@ fn admit_compiled_artifact_rejects_checksum_mismatch() {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::from([]),
     };
-    let corrupted = CompiledWorkflow::try_from_parts(parts).expect("still structurally valid");
+    let corrupted = CompiledWorkflow::try_from_parts(parts)?;
 
     let result = admit_compiled_artifact(&journal, &corrupted);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(JournalError::ArtifactChecksumMismatch)
     ));
+    Ok(())
 }
 
 #[allow(dead_code)]
-fn build_valid_workflow_for_submit() -> vb_core::CompiledWorkflow {
+fn build_valid_workflow_for_submit() -> crate::test_assertions::TestResult<vb_core::CompiledWorkflow>
+{
     use vb_core::ids::ConstIdx;
     use vb_core::{
         CompiledWorkflow, SlotIdx, StepIdx, WorkflowDigest, WorkflowParts,
@@ -700,7 +697,7 @@ fn build_valid_workflow_for_submit() -> vb_core::CompiledWorkflow {
         step_names: Box::from([]),
     };
 
-    let hash_bytes = postcard::to_allocvec(&parts_zeroed).expect("serialize parts");
+    let hash_bytes = postcard::to_allocvec(&parts_zeroed)?;
     let computed = blake3::hash(&hash_bytes);
     let correct_parts = WorkflowParts {
         semantic_source_identity: None,
@@ -709,39 +706,38 @@ fn build_valid_workflow_for_submit() -> vb_core::CompiledWorkflow {
         ..parts_zeroed
     };
 
-    CompiledWorkflow::try_from_parts(correct_parts).expect("valid workflow")
+    Ok(CompiledWorkflow::try_from_parts(correct_parts)?)
 }
 
 #[test]
-fn submit_artifact_valid_workflow_succeeds() {
+fn submit_artifact_valid_workflow_succeeds() -> crate::test_assertions::TestResult {
     use crate::{FjallJournal, submit_artifact};
     use vb_core::RuntimePolicy;
 
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
-    let workflow = build_valid_workflow_for_submit();
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
+    let workflow = build_valid_workflow_for_submit()?;
     let source_digest = workflow.digest();
 
     let result = submit_artifact(&journal, &workflow, RuntimePolicy::Journaled);
-    assert!(
-        matches!(result, Ok(_)),
+    check_condition!(
+        result.is_ok(),
         "submit_artifact should succeed: {:?}",
         result
     );
-    let artifact = result.expect("ok");
-    assert_eq!(artifact.source_digest.as_bytes(), source_digest.as_bytes());
-    assert_eq!(artifact.verification.digest, artifact.digest);
+    let artifact = result?;
+    check_assert_eq!(artifact.source_digest.as_bytes(), source_digest.as_bytes());
+    check_assert_eq!(artifact.verification.digest, artifact.digest);
 
-    let loaded = journal
-        .compiled_ir(artifact.digest)
-        .expect("load compiled ir");
-    assert!(loaded.is_some());
-    let record = loaded.expect("some");
-    assert_eq!(record.digest, artifact.digest);
+    let loaded = journal.compiled_ir(artifact.digest)?;
+    check_condition!(loaded.is_some());
+    let record = loaded.ok_or("some")?;
+    check_assert_eq!(record.digest, artifact.digest);
+    Ok(())
 }
 
 #[test]
-fn submit_artifact_checksum_mismatch_rejected() {
+fn submit_artifact_checksum_mismatch_rejected() -> crate::test_assertions::TestResult {
     use crate::{FjallJournal, JournalError, submit_artifact};
     use vb_core::RuntimePolicy;
     use vb_core::ids::ConstIdx;
@@ -751,8 +747,8 @@ fn submit_artifact_checksum_mismatch_rejected() {
         workflow::{CompiledNodeKind, ResourceContract},
     };
 
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
 
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
@@ -786,18 +782,19 @@ fn submit_artifact_checksum_mismatch_rejected() {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::from([]),
     };
-    let corrupted = CompiledWorkflow::try_from_parts(parts).expect("structurally valid");
+    let corrupted = CompiledWorkflow::try_from_parts(parts)?;
 
     let result = submit_artifact(&journal, &corrupted, RuntimePolicy::Strict);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::ArtifactChecksumMismatch)),
         "expected checksum mismatch, got {:?}",
         result
     );
+    Ok(())
 }
 
 #[test]
-fn submit_artifact_stale_digest_rejected() {
+fn submit_artifact_stale_digest_rejected() -> crate::test_assertions::TestResult {
     use crate::{FjallJournal, JournalError, submit_artifact};
     use vb_core::RuntimePolicy;
     use vb_core::{
@@ -806,15 +803,14 @@ fn submit_artifact_stale_digest_rejected() {
         workflow::{CompiledNodeKind, ResourceContract},
     };
 
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
-    let workflow = build_valid_workflow_for_submit();
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
+    let workflow = build_valid_workflow_for_submit()?;
     let original_digest = workflow.digest();
 
-    let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
-        .expect("original submit should succeed");
-    assert_eq!(artifact.source_digest, original_digest);
-    assert_eq!(artifact.verification.digest, artifact.digest);
+    let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)?;
+    check_assert_eq!(artifact.source_digest, original_digest);
+    check_assert_eq!(artifact.verification.digest, artifact.digest);
 
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
@@ -848,36 +844,36 @@ fn submit_artifact_stale_digest_rejected() {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::from([]),
     };
-    let stale = CompiledWorkflow::try_from_parts(parts).expect("structurally valid");
+    let stale = CompiledWorkflow::try_from_parts(parts)?;
     let stale_result = submit_artifact(&journal, &stale, RuntimePolicy::Strict);
-    assert!(
+    check_condition!(
         matches!(stale_result, Err(JournalError::ArtifactChecksumMismatch)),
         "stale digest must be rejected by checksum gate, got {:?}",
         stale_result
     );
+    Ok(())
 }
 
 #[test]
-fn list_artifacts_empty_returns_empty() {
+fn list_artifacts_empty_returns_empty() -> crate::test_assertions::TestResult {
     use crate::FjallJournal;
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
 
-    let artifacts = journal
-        .list_artifacts()
-        .expect("list_artifacts should succeed");
-    assert!(
+    let artifacts = journal.list_artifacts()?;
+    check_condition!(
         artifacts.is_empty(),
         "empty journal should have no artifacts"
     );
+    Ok(())
 }
 
 #[test]
-fn list_artifacts_returns_stored_digests() {
+fn list_artifacts_returns_stored_digests() -> crate::test_assertions::TestResult {
     use crate::{CompiledIrRecord, FjallJournal};
     use vb_core::WorkflowDigest;
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
 
     let ir1 = vec![1u8];
     let ir2 = vec![2u8];
@@ -886,113 +882,95 @@ fn list_artifacts_returns_stored_digests() {
     let d2 = WorkflowDigest::from_bytes(blake3::hash(&ir2).into());
     let d3 = WorkflowDigest::from_bytes(blake3::hash(&ir3).into());
 
-    journal
-        .put_compiled_ir(&CompiledIrRecord {
-            digest: d1,
-            ir: ir1,
-        })
-        .expect("put d1");
-    journal
-        .put_compiled_ir(&CompiledIrRecord {
-            digest: d2,
-            ir: ir2,
-        })
-        .expect("put d2");
-    journal
-        .put_compiled_ir(&CompiledIrRecord {
-            digest: d3,
-            ir: ir3,
-        })
-        .expect("put d3");
+    journal.put_compiled_ir(&CompiledIrRecord {
+        digest: d1,
+        ir: ir1,
+    })?;
+    journal.put_compiled_ir(&CompiledIrRecord {
+        digest: d2,
+        ir: ir2,
+    })?;
+    journal.put_compiled_ir(&CompiledIrRecord {
+        digest: d3,
+        ir: ir3,
+    })?;
 
-    let mut artifacts = journal
-        .list_artifacts()
-        .expect("list_artifacts should succeed");
-    artifacts.sort_by(|a, b| a.as_bytes().cmp(&b.as_bytes()));
+    let mut artifacts = journal.list_artifacts()?;
+    artifacts.sort_by_key(|a| a.as_bytes());
 
-    assert_eq!(artifacts.len(), 3, "should list all 3 artifacts");
-    assert!(artifacts.contains(&d1), "should contain d1");
-    assert!(artifacts.contains(&d2), "should contain d2");
-    assert!(artifacts.contains(&d3), "should contain d3");
+    check_assert_eq!(artifacts.len(), 3, "should list all 3 artifacts");
+    check_condition!(artifacts.contains(&d1), "should contain d1");
+    check_condition!(artifacts.contains(&d2), "should contain d2");
+    check_condition!(artifacts.contains(&d3), "should contain d3");
+    Ok(())
 }
 
 #[test]
-fn remove_artifact_removes_from_list() {
+fn remove_artifact_removes_from_list() -> crate::test_assertions::TestResult {
     use crate::{CompiledIrRecord, FjallJournal};
     use vb_core::WorkflowDigest;
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
 
     let ir1 = vec![1u8];
     let ir2 = vec![2u8];
     let d1 = WorkflowDigest::from_bytes(blake3::hash(&ir1).into());
     let d2 = WorkflowDigest::from_bytes(blake3::hash(&ir2).into());
 
-    journal
-        .put_compiled_ir(&CompiledIrRecord {
-            digest: d1,
-            ir: ir1,
-        })
-        .expect("put d1");
-    journal
-        .put_compiled_ir(&CompiledIrRecord {
-            digest: d2,
-            ir: ir2,
-        })
-        .expect("put d2");
+    journal.put_compiled_ir(&CompiledIrRecord {
+        digest: d1,
+        ir: ir1,
+    })?;
+    journal.put_compiled_ir(&CompiledIrRecord {
+        digest: d2,
+        ir: ir2,
+    })?;
 
-    journal
-        .remove_artifact(d1)
-        .expect("remove d1 should succeed");
+    journal.remove_artifact(d1)?;
 
-    let artifacts = journal
-        .list_artifacts()
-        .expect("list_artifacts should succeed");
-    assert_eq!(artifacts.len(), 1, "should have 1 artifact after removal");
-    assert!(artifacts.contains(&d2), "remaining artifact should be d2");
-    assert!(
+    let artifacts = journal.list_artifacts()?;
+    check_assert_eq!(artifacts.len(), 1, "should have 1 artifact after removal");
+    check_condition!(artifacts.contains(&d2), "remaining artifact should be d2");
+    check_condition!(
         !artifacts.contains(&d1),
         "removed artifact should not be in list"
     );
+    Ok(())
 }
 
 #[test]
-fn remove_artifact_not_found_returns_error() {
+fn remove_artifact_not_found_returns_error() -> crate::test_assertions::TestResult {
     use crate::{FjallJournal, JournalError};
     use vb_core::WorkflowDigest;
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
 
     let missing = WorkflowDigest::from_bytes([0xFF; 32]);
     let result = journal.remove_artifact(missing);
 
     let Err(JournalError::ArtifactNotFound { digest }) = result else {
-        panic!("expected ArtifactNotFound error variant");
+        return Err("expected ArtifactNotFound error variant".into());
     };
-    assert_eq!(digest, missing, "error should contain the requested digest");
+    check_assert_eq!(digest, missing, "error should contain the requested digest");
+    Ok(())
 }
 
 #[test]
-fn artifact_exists_returns_true_for_stored() {
+fn artifact_exists_returns_true_for_stored() -> crate::test_assertions::TestResult {
     use crate::{CompiledIrRecord, FjallJournal};
     use vb_core::WorkflowDigest;
-    let temp_dir = tempfile::tempdir().expect("tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
 
     let ir = vec![42u8];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&ir).into());
 
-    let exists_before = journal
-        .artifact_exists(digest)
-        .expect("artifact_exists should succeed");
-    assert!(!exists_before, "artifact should not exist before storage");
+    let exists_before = journal.artifact_exists(digest)?;
+    check_condition!(!exists_before, "artifact should not exist before storage");
 
-    journal
-        .put_compiled_ir(&CompiledIrRecord { digest, ir })
-        .expect("put should succeed");
+    journal.put_compiled_ir(&CompiledIrRecord { digest, ir })?;
 
-    let exists_after = journal
-        .artifact_exists(digest)
-        .expect("artifact_exists should succeed");
-    assert!(exists_after, "artifact should exist after storage");
+    let exists_after = journal.artifact_exists(digest)?;
+    check_condition!(exists_after, "artifact should exist after storage");
+    Ok(())
 }

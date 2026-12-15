@@ -129,12 +129,12 @@ mod keyspace_tests {
     use tempfile::Builder;
 
     #[test]
-    fn all_declared_keyspaces_are_opened_with_correct_profiles() {
+    fn all_declared_keyspaces_are_opened_with_correct_profiles()
+    -> crate::test_assertions::TestResult {
         let dir = Builder::new()
             .prefix("fjall-keyspace-profile-test-")
-            .tempdir()
-            .unwrap();
-        let journal = FjallJournal::open(&dir, None).unwrap();
+            .tempdir()?;
+        let journal = FjallJournal::open(&dir, None)?;
 
         let opened = journal.database.list_keyspace_names();
         let opened_set: std::collections::HashSet<String> =
@@ -156,18 +156,18 @@ mod keyspace_tests {
         ];
 
         for (name, expected_profile) in &expected_keyspaces {
-            assert!(
+            check_condition!(
                 opened_set.contains(*name),
                 "Expected keyspace '{}' to be opened",
                 name
             );
 
             let opts = keyspace_options_for(*expected_profile);
-            let created = journal.database.keyspace(name, || opts).unwrap();
+            let created = journal.database.keyspace(name, || opts)?;
             drop(created);
         }
 
-        assert_eq!(
+        check_assert_eq!(
             opened.len(),
             expected_keyspaces.len(),
             "Expected exactly {} keyspaces, got {}",
@@ -176,6 +176,7 @@ mod keyspace_tests {
         );
 
         drop(journal);
+        Ok(())
     }
 
     #[test]

@@ -57,11 +57,11 @@ fn scoped_issuance_binds_exact_declarations() -> TestResult {
     let scoped = fixture
         .catalog
         .issue_scoped_grant(&artifact, &register, params()?)?;
-    assert_eq!(scoped.artifact, artifact.digest);
-    assert_eq!(scoped.ticket, ticket());
-    assert_eq!(scoped.capability, params()?.capability);
-    assert_eq!(scoped.scope, register_scope());
-    assert_eq!(
+    check_assert_eq!(scoped.artifact, artifact.digest);
+    check_assert_eq!(scoped.ticket, ticket());
+    check_assert_eq!(scoped.capability, params()?.capability);
+    check_assert_eq!(scoped.scope, register_scope());
+    check_assert_eq!(
         scoped.scope,
         fixture
             .catalog
@@ -86,7 +86,7 @@ fn scoped_issuance_rejects_overgrant_scope() -> TestResult {
     let result = fixture
         .catalog
         .issue_scoped_grant(&artifact, &register, overgrant);
-    assert!(
+    check_condition!(
         matches!(result, Err(ExecutorError::Unauthorized)),
         "expected Unauthorized for overgrant scope, got: {result:?}"
     );
@@ -106,7 +106,7 @@ fn scoped_issuance_rejects_foreign_capability() -> TestResult {
     let result = fixture
         .catalog
         .issue_scoped_grant(&artifact, &register, foreign);
-    assert!(
+    check_condition!(
         matches!(result, Err(ExecutorError::Unauthorized)),
         "expected Unauthorized for foreign capability, got: {result:?}"
     );
@@ -119,14 +119,14 @@ fn scoped_issuance_rejects_foreign_register_grant() -> TestResult {
     let (_dir, journal) = open_test_journal()?;
     let first = fixture.submit(&journal, RuntimePolicy::Strict)?;
     let second = fixture.submit(&journal, RuntimePolicy::Strict)?;
-    assert_ne!(first.digest, second.digest);
+    check_assert_ne!(first.digest, second.digest);
     let foreign = fixture
         .catalog
         .issue_register_grant(&second, ticket(), register_scope())?;
     let result = fixture
         .catalog
         .issue_scoped_grant(&first, &foreign, params()?);
-    assert!(
+    check_condition!(
         matches!(result, Err(ExecutorError::Unauthorized)),
         "expected Unauthorized for foreign register grant, got: {result:?}"
     );
@@ -152,7 +152,7 @@ fn scoped_issuance_rejects_tampered_artifact_capabilities() -> TestResult {
     let result = fixture
         .catalog
         .issue_scoped_grant(&artifact, &register, forged_params);
-    assert!(
+    check_condition!(
         matches!(result, Err(ExecutorError::PackMismatch)),
         "expected PackMismatch for tampered artifact, got: {result:?}"
     );
@@ -175,7 +175,7 @@ fn register_grant_rejects_zero_run_attempt() -> TestResult {
     let result = fixture
         .catalog
         .issue_register_grant(&artifact, zero_run_ticket, register_scope());
-    assert!(
+    check_condition!(
         matches!(result, Err(ExecutorError::InvalidTicket)),
         "expected InvalidTicket for zero run_attempt, got: {result:?}"
     );

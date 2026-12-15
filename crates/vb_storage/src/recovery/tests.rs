@@ -143,11 +143,11 @@ fn recovery_action_completed_envelope_event(
     output: SlotIdx,
     value: SlotValue,
     taint: Taint,
-) -> JournalEvent {
-    let encoded = postcard::to_allocvec(&value).expect("slot value encodes");
-    let encoded_len = u32::try_from(encoded.len()).expect("encoded length fits u32");
+) -> crate::test_assertions::TestResult<JournalEvent> {
+    let encoded = postcard::to_allocvec(&value)?;
+    let encoded_len = u32::try_from(encoded.len())?;
     let value_digest = *blake3::hash(&encoded).as_bytes();
-    JournalEvent::ActionCompletedEnvelope {
+    Ok(JournalEvent::ActionCompletedEnvelope {
         run,
         seq,
         ticket,
@@ -158,7 +158,7 @@ fn recovery_action_completed_envelope_event(
         encoded_len,
         taint,
         value_digest,
-    }
+    })
 }
 
 fn started_event(run: RunId, seq: EventSeq, step: StepIdx) -> JournalEvent {

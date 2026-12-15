@@ -71,7 +71,7 @@ fn startup_union_includes_header_only_event_only_and_overlap_once_in_order() -> 
         step: StepIdx::ZERO,
         attempt: 1,
     })?;
-    assert_eq!(collect(&journal, 5, 4096)?, [1, 2, 3]);
+    check_assert_eq!(collect(&journal, 5, 4096)?, [1, 2, 3]);
     Ok(())
 }
 
@@ -91,7 +91,7 @@ fn combined_row_and_byte_limits_count_duplicate_ids_before_visiting() -> TestRes
     journal
         .events
         .insert(run_event_key(RunId::new(1), EventSeq::ZERO)?.to_vec(), e)?;
-    assert_eq!(collect(&journal, 2, total)?, [1]);
+    check_assert_eq!(collect(&journal, 2, total)?, [1]);
     for row_limited in [true, false] {
         let mut called = 0usize;
         let rows = if row_limited { 1 } else { 2 };
@@ -110,16 +110,16 @@ fn combined_row_and_byte_limits_count_duplicate_ids_before_visiting() -> TestRes
                 Ok::<(), JournalError>(())
             });
         if row_limited {
-            assert!(matches!(
+            check_condition!(matches!(
                 result,
                 Err(StartupDiscoveryError::RowLimitExceeded { limit: 1 })
             ));
         } else {
-            assert!(
+            check_condition!(
                 matches!(result, Err(StartupDiscoveryError::ByteLimitExceeded { limit }) if limit == bytes)
             );
         }
-        assert_eq!(called, 0);
+        check_assert_eq!(called, 0);
     }
     Ok(())
 }
@@ -174,33 +174,33 @@ fn corrupt_header_or_event_prevents_all_callbacks_after_valid_candidates() -> Te
                 Ok::<(), JournalError>(())
             });
         match case {
-            0 | 1 | 5 | 6 => assert!(matches!(
+            0 | 1 | 5 | 6 => check_condition!(matches!(
                 result,
                 Err(StartupDiscoveryError::Storage(
                     JournalError::MalformedKeyspaceRow { .. }
                 ))
             )),
-            2 | 7 => assert!(
+            2 | 7 => check_condition!(
                 matches!(result, Err(StartupDiscoveryError::Storage(JournalError::WrongRun { expected, actual })) if expected == RunId::new(2) && actual == RunId::new(3))
             ),
-            3 => assert!(
+            3 => check_condition!(
                 matches!(result, Err(StartupDiscoveryError::Storage(JournalError::ReplayEnvelopeSequenceMismatch { run, envelope_seq: 9, payload_seq: 2 })) if run == RunId::new(2))
             ),
-            4 => assert!(
+            4 => check_condition!(
                 matches!(result, Err(StartupDiscoveryError::Storage(JournalError::RecordKindPayloadMismatch { envelope_kind, payload_kind })) if envelope_kind == RecordKind::RunInputs.id() && payload_kind == RecordKind::RunHeader.id())
             ),
-            8 => assert!(
+            8 => check_condition!(
                 matches!(result, Err(StartupDiscoveryError::Storage(JournalError::ReplayKeyMismatch { run, .. })) if run == RunId::new(2))
             ),
-            9 => assert!(
+            9 => check_condition!(
                 matches!(result, Err(StartupDiscoveryError::Storage(JournalError::ReplayEnvelopeSequenceMismatch { run, envelope_seq: 9, payload_seq: 0 })) if run == RunId::new(2))
             ),
-            10 => assert!(
+            10 => check_condition!(
                 matches!(result, Err(StartupDiscoveryError::Storage(JournalError::RecordKindPayloadMismatch { envelope_kind, payload_kind })) if envelope_kind == RecordKind::RunFinished.id() && payload_kind == RecordKind::RunAccepted.id())
             ),
             _ => return Err("unexpected corruption case".into()),
         }
-        assert_eq!(called, 0);
+        check_assert_eq!(called, 0);
     }
     Ok(())
 }
@@ -220,8 +220,8 @@ fn visitors_observe_complete_pinned_union_despite_callback_writes() -> TestResul
         seen.push(run.get());
         Ok::<(), JournalError>(())
     })?;
-    assert_eq!(seen, [1, 2]);
-    assert_eq!(collect(&journal, 4, 4096)?, [1, 2, 3, 4]);
+    check_assert_eq!(seen, [1, 2]);
+    check_assert_eq!(collect(&journal, 4, 4096)?, [1, 2, 3, 4]);
     Ok(())
 }
 
@@ -253,10 +253,10 @@ fn header_and_event_scans_share_one_snapshot_acquisition() -> TestResult {
             batch.strict().commit()
         },
     )?;
-    assert_eq!(snapshot_calls.get(), 1);
-    assert_eq!(observer_calls.get(), 1);
-    assert_eq!(seen, [1, 2]);
-    assert_eq!(collect(&journal, 4, 4096)?, [1, 2, 3, 4]);
+    check_assert_eq!(snapshot_calls.get(), 1);
+    check_assert_eq!(observer_calls.get(), 1);
+    check_assert_eq!(seen, [1, 2]);
+    check_assert_eq!(collect(&journal, 4, 4096)?, [1, 2, 3, 4]);
     Ok(())
 }
 
@@ -271,12 +271,12 @@ fn visitor_refusal_is_returned_without_visiting_later_runs() -> TestResult {
         seen.push(run.get());
         Err::<(), JournalError>(JournalError::SequenceOverflow)
     });
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(StartupDiscoveryError::Visitor(
             JournalError::SequenceOverflow
         ))
     ));
-    assert_eq!(seen, [1]);
+    check_assert_eq!(seen, [1]);
     Ok(())
 }

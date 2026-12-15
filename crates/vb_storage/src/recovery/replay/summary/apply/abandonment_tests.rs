@@ -88,7 +88,8 @@ fn summary_and_frame_block_resolution_or_reschedule_after_abandonment() {
 }
 
 #[test]
-fn repeated_abandonment_preserves_existing_summary_counters() -> Result<(), RecoveryError> {
+fn repeated_abandonment_preserves_existing_summary_counters() -> crate::test_assertions::TestResult
+{
     let ticket = ticket();
     let events = [
         scheduled(ticket, EventSeq::ZERO),
@@ -97,22 +98,23 @@ fn repeated_abandonment_preserves_existing_summary_counters() -> Result<(), Reco
     ];
     let summary = summarize_recovery_events(&events)?.summary();
     let frame = recover_raw_runtime_frame_seed_from_events(&events)?;
-    assert_eq!(summary.actions_scheduled, 1);
-    assert_eq!(summary.actions_resolved, 2);
-    assert_eq!(frame.summary.actions_scheduled, summary.actions_scheduled);
-    assert_eq!(frame.summary.actions_resolved, summary.actions_resolved);
+    check_assert_eq!(summary.actions_scheduled, 1);
+    check_assert_eq!(summary.actions_resolved, 2);
+    check_assert_eq!(frame.summary.actions_scheduled, summary.actions_scheduled);
+    check_assert_eq!(frame.summary.actions_resolved, summary.actions_resolved);
     Ok(())
 }
 
 #[test]
-fn legacy_abandonment_without_full_schedule_remains_accepted() -> Result<(), RecoveryError> {
+fn legacy_abandonment_without_full_schedule_remains_accepted() -> crate::test_assertions::TestResult
+{
     let ticket = ticket();
     let events = [
         abandoned(ticket, EventSeq::ZERO),
         abandoned(ticket, EventSeq::new(1)),
     ];
     let summary = summarize_recovery_events(&events)?.summary();
-    assert_eq!(summary.actions_scheduled, 0);
-    assert_eq!(summary.actions_resolved, 2);
+    check_assert_eq!(summary.actions_scheduled, 0);
+    check_assert_eq!(summary.actions_resolved, 2);
     Ok(())
 }

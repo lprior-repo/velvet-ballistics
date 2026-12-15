@@ -1,55 +1,63 @@
 
     #[test]
-    fn adversarial_key_prefix_isolation_proves_different_prefixes() {
+    fn adversarial_key_prefix_isolation_proves_different_prefixes()
+    -> crate::test_assertions::TestResult {
         let digest = [0xAB; 32];
-        let ws = workflow_source_key(digest).expect("ws");
-        let ci = compiled_ir_key(digest).expect("ci");
-        let bl = blob_key(digest).expect("bl");
-        assert_ne!(ws[0], ci[0]);
-        assert_ne!(ws[0], bl[0]);
-        assert_eq!(ws[1..], ci[1..]);
-        assert_eq!(ws[1..], bl[1..]);
+        let ws = workflow_source_key(digest)?;
+        let ci = compiled_ir_key(digest)?;
+        let bl = blob_key(digest)?;
+        check_assert_ne!(ws[0], ci[0]);
+        check_assert_ne!(ws[0], bl[0]);
+        check_assert_eq!(ws[1..], ci[1..]);
+        check_assert_eq!(ws[1..], bl[1..]);
+        Ok(())
     }
 
     #[test]
-    fn adversarial_key_wrong_endianness_produces_different_keys() {
-        let key = run_header_key(RunId::new(1)).expect("key");
+    fn adversarial_key_wrong_endianness_produces_different_keys()
+    -> crate::test_assertions::TestResult {
+        let key = run_header_key(RunId::new(1))?;
         let mut le = [0u8; 9];
         le[0] = PREFIX_RUN_HEADER;
         le[1..9].copy_from_slice(&1u64.to_le_bytes());
-        assert_ne!(key.as_slice(), le.as_slice());
-        assert_eq!(key[1..9], 1u64.to_be_bytes());
+        check_assert_ne!(key.as_slice(), le.as_slice());
+        check_assert_eq!(key[1..9], 1u64.to_be_bytes());
+        Ok(())
     }
 
     #[test]
-    fn adversarial_key_no_collision_different_runs_same_seq() {
-        let k1 = run_event_key(RunId::new(100), EventSeq::new(5)).expect("k1");
-        let k2 = run_event_key(RunId::new(200), EventSeq::new(5)).expect("k2");
-        assert_ne!(k1.as_slice(), k2.as_slice());
+    fn adversarial_key_no_collision_different_runs_same_seq() -> crate::test_assertions::TestResult
+    {
+        let k1 = run_event_key(RunId::new(100), EventSeq::new(5))?;
+        let k2 = run_event_key(RunId::new(200), EventSeq::new(5))?;
+        check_assert_ne!(k1.as_slice(), k2.as_slice());
+        Ok(())
     }
 
     #[test]
-    fn adversarial_key_no_collision_same_run_different_seq() {
-        let k1 = run_event_key(RunId::new(100), EventSeq::new(0)).expect("k1");
-        let k2 = run_event_key(RunId::new(100), EventSeq::new(1)).expect("k2");
-        assert_ne!(k1.as_slice(), k2.as_slice());
+    fn adversarial_key_no_collision_same_run_different_seq() -> crate::test_assertions::TestResult {
+        let k1 = run_event_key(RunId::new(100), EventSeq::new(0))?;
+        let k2 = run_event_key(RunId::new(100), EventSeq::new(1))?;
+        check_assert_ne!(k1.as_slice(), k2.as_slice());
+        Ok(())
     }
 
     #[test]
-    fn adversarial_key_no_collision_different_digests() {
-        assert_ne!(
-            blob_key([1u8; 32]).expect("k1").as_slice(),
-            blob_key([2u8; 32]).expect("k2").as_slice()
+    fn adversarial_key_no_collision_different_digests() -> crate::test_assertions::TestResult {
+        check_assert_ne!(
+            blob_key([1u8; 32])?.as_slice(),
+            blob_key([2u8; 32])?.as_slice()
         );
+        Ok(())
     }
 
-
     #[test]
-    fn adversarial_append_duplicate_sequence_rejected_with_exact_fields() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
+    fn adversarial_append_duplicate_sequence_rejected_with_exact_fields()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
         let run = RunId::new(50);
-        assert!(
+        check_condition!(
             journal
                 .append_journaled(&JournalEvent::RunAccepted {
                     run,
@@ -65,18 +73,20 @@
             attempt: 1,
         });
         let Err(JournalError::DuplicateEvent { run: r, seq: s }) = result else {
-            panic!("expected DuplicateEvent, got {:?}", result)
+            return Err(format!("expected DuplicateEvent, got {:?}", result).into());
         };
-        assert_eq!(r, run);
-        assert_eq!(s, EventSeq::new(0));
+        check_assert_eq!(r, run);
+        check_assert_eq!(s, EventSeq::new(0));
+        Ok(())
     }
 
     #[test]
-    fn adversarial_read_events_with_sequence_gap_returns_exact_gap() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
+    fn adversarial_read_events_with_sequence_gap_returns_exact_gap()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
         let run = RunId::new(777);
-        assert!(
+        check_condition!(
             journal
                 .append_journaled(&JournalEvent::RunAccepted {
                     run,
@@ -85,7 +95,7 @@
                 })
                 .is_ok()
         );
-        assert!(
+        check_condition!(
             journal
                 .append_journaled(&JournalEvent::RunFinished {
                     run,
@@ -97,61 +107,65 @@
         );
         let Err(JournalError::SequenceGap { expected, actual }) = journal.events_for_run(run)
         else {
-            panic!("expected SequenceGap")
+            return Err("expected SequenceGap".into());
         };
-        assert_eq!(expected, EventSeq::new(1));
-        assert_eq!(actual, EventSeq::new(5));
+        check_assert_eq!(expected, EventSeq::new(1));
+        check_assert_eq!(actual, EventSeq::new(5));
+        Ok(())
     }
 
-
     #[test]
-    fn adversarial_put_blob_exceeding_max_returns_payload_too_large() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
-        let bytes = vec![0u8; (MAX_BLOB_BYTES as usize).saturating_add(1)];
+    fn adversarial_put_blob_exceeding_max_returns_payload_too_large()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let bytes = vec![0u8; (usize::try_from(MAX_BLOB_BYTES)?).saturating_add(1)];
         let digest: [u8; DIGEST_BYTES] = blake3::hash(&bytes).into();
         let record = BlobRecord { digest, bytes };
-        assert!(matches!(
+        check_condition!(matches!(
             journal.put_blob(&record),
             Err(JournalError::PayloadTooLarge { .. })
         ));
+        Ok(())
     }
 
     #[test]
-    fn adversarial_blob_zero_length_round_trips() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
+    fn adversarial_blob_zero_length_round_trips() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
         let bytes: Vec<u8> = vec![];
         let digest: [u8; DIGEST_BYTES] = blake3::hash(&bytes).into();
         let record = BlobRecord {
             digest,
             bytes: bytes.clone(),
         };
-        journal
-            .put_blob(&record)
-            .expect("journal.put_blob must succeed");
-        assert_eq!(journal.blob(digest).expect("ok"), Some(record));
+        journal.put_blob(&record)?;
+        check_assert_eq!(journal.blob(digest)?, Some(record));
+        Ok(())
     }
 
     #[test]
-    fn adversarial_snapshot_exceeding_max_returns_payload_too_large() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
+    fn adversarial_snapshot_exceeding_max_returns_payload_too_large()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
         let snap = RunSnapshot {
             run: RunId::new(888),
             seq: EventSeq::new(0),
             workflow: test_digest(1),
-            slots: vec![0u8; (MAX_SNAPSHOT_BYTES as usize).saturating_add(1)],
+            slots: vec![0u8; (usize::try_from(MAX_SNAPSHOT_BYTES)?).saturating_add(1)],
             taint: Vec::new(),
         };
-        assert!(matches!(
+        check_condition!(matches!(
             journal.put_snapshot(&snap),
             Err(JournalError::PayloadTooLarge { .. })
         ));
+        Ok(())
     }
 
     #[test]
-    fn adversarial_snapshot_corrupt_magic_returns_bad_magic() {
+    fn adversarial_snapshot_corrupt_magic_returns_bad_magic() -> crate::test_assertions::TestResult
+    {
         let snap = RunSnapshot {
             run: RunId::new(889),
             seq: EventSeq::new(0),
@@ -165,81 +179,85 @@
             snap.seq.get(),
             &snap,
             MAX_SNAPSHOT_BYTES,
-        )
-        .expect("ok");
+        )?;
         if let Some(b) = enc.get_mut(0) {
             *b ^= 0xFF;
         }
-        assert!(matches!(
+        check_condition!(matches!(
             decode_record::<RunSnapshot>(&enc, MAGIC_SNAPSHOT, MAX_SNAPSHOT_BYTES),
             Err(JournalError::BadMagic { .. })
         ));
+        Ok(())
     }
 
     #[test]
-    fn adversarial_workflow_source_exceeding_max_returns_payload_too_large() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
-        let source = vec![0u8; (MAX_WORKFLOW_SOURCE_BYTES as usize).saturating_add(1)];
+    fn adversarial_workflow_source_exceeding_max_returns_payload_too_large()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let source = vec![0u8; (usize::try_from(MAX_WORKFLOW_SOURCE_BYTES)?).saturating_add(1)];
         let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
         let record = WorkflowSourceRecord { digest, source };
-        assert!(matches!(
+        check_condition!(matches!(
             journal.put_workflow_source(&record),
             Err(JournalError::PayloadTooLarge { .. })
         ));
+        Ok(())
     }
 
     #[test]
-    fn adversarial_compiled_ir_exceeding_max_returns_payload_too_large() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
-        let oversized_ir = vec![0u8; (MAX_COMPILED_IR_BYTES as usize).saturating_add(1)];
+    fn adversarial_compiled_ir_exceeding_max_returns_payload_too_large()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let oversized_ir = vec![0u8; (usize::try_from(MAX_COMPILED_IR_BYTES)?).saturating_add(1)];
         let record = CompiledIrRecord {
             digest: compiled_ir_digest(&oversized_ir),
             ir: oversized_ir,
         };
-        assert!(matches!(
+        check_condition!(matches!(
             journal.put_compiled_ir(&record),
             Err(JournalError::PayloadTooLarge { .. })
         ));
+        Ok(())
     }
 
-
     #[test]
-    fn adversarial_schema_migration_from_zero_exact_fields() {
+    fn adversarial_schema_migration_from_zero_exact_fields() -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(11),
             seq: EventSeq::new(0),
             workflow: test_digest(11),
         };
         let encoded =
-            encode_and_patch_field(&event, RecordKind::RunAccepted, 4, &0u16.to_le_bytes());
+            encode_and_patch_field(&event, RecordKind::RunAccepted, 4, &0u16.to_le_bytes())?;
         let Err(JournalError::MigrationRequired { from, to }) =
             decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
         else {
-            panic!("expected MigrationRequired")
+            return Err("expected MigrationRequired".into());
         };
-        assert_eq!(from, 0);
-        assert_eq!(to, CURRENT_SCHEMA_VERSION);
+        check_assert_eq!(from, 0);
+        check_assert_eq!(to, CURRENT_SCHEMA_VERSION);
+        Ok(())
     }
 
     #[test]
-    fn adversarial_schema_future_version_max_unsupported() {
+    fn adversarial_schema_future_version_max_unsupported() -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(12),
             seq: EventSeq::new(0),
             workflow: test_digest(12),
         };
         let encoded =
-            encode_and_patch_field(&event, RecordKind::RunAccepted, 4, &u16::MAX.to_le_bytes());
+            encode_and_patch_field(&event, RecordKind::RunAccepted, 4, &u16::MAX.to_le_bytes())?;
         let Err(JournalError::UnsupportedSchemaVersion { version }) =
             decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128)
         else {
-            panic!("expected UnsupportedSchemaVersion")
+            return Err("expected UnsupportedSchemaVersion".into());
         };
-        assert_eq!(version, u16::MAX);
+        check_assert_eq!(version, u16::MAX);
+        Ok(())
     }
-
 
     #[test]
     fn adversarial_queue_zero_capacity_returns_queue_capacity() {
@@ -258,31 +276,30 @@
     }
 
     #[test]
-    fn adversarial_queue_full_returns_queue_full() {
-        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT).expect("q");
+    fn adversarial_queue_full_returns_queue_full() -> crate::test_assertions::TestResult {
+        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT)?;
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
             workflow: test_digest(1),
         };
-        queue
-            .enqueue_journaled(event.clone())
-            .expect("queue.enqueue_journaled must succeed");
-        assert!(matches!(
+        queue.enqueue_journaled(event.clone())?;
+        check_condition!(matches!(
             queue.enqueue_journaled(event),
             Err(JournalError::QueueFull)
         ));
+        Ok(())
     }
 
     #[test]
-    fn journal_writer_queue_drain_all_flushes_until_empty() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
-        let queue = JournalWriterQueue::new(4, 1, StorageLimits::DEFAULT).expect("q");
+    fn journal_writer_queue_drain_all_flushes_until_empty() -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let queue = JournalWriterQueue::new(4, 1, StorageLimits::DEFAULT)?;
         let run = RunId::new(2);
         let workflow = test_digest(2);
 
-        assert!(
+        check_condition!(
             queue
                 .enqueue_journaled(JournalEvent::RunAccepted {
                     run,
@@ -291,7 +308,7 @@
                 })
                 .is_ok()
         );
-        assert!(
+        check_condition!(
             queue
                 .enqueue_journaled(JournalEvent::RunCancelled {
                     run,
@@ -302,18 +319,20 @@
                 .is_ok()
         );
 
-        assert!(matches!(
+        check_condition!(matches!(
             queue.drain_all(&journal),
             Ok(report) if report.drained == 2 && report.written == 2
         ));
-        assert!(matches!(journal.events_for_run(run), Ok(events) if events.len() == 2));
+        check_condition!(matches!(journal.events_for_run(run), Ok(events) if events.len() == 2));
+        Ok(())
     }
 
     #[test]
-    fn journal_writer_queue_retains_events_when_append_fails() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT).expect("q");
+    fn journal_writer_queue_retains_events_when_append_fails() -> crate::test_assertions::TestResult
+    {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(3);
         let duplicate = JournalEvent::RunAccepted {
             run,
@@ -332,29 +351,31 @@
             reason: None,
         };
 
-        assert!(matches!(journal.append_journaled(&duplicate), Ok(())));
-        assert!(matches!(
+        check_condition!(matches!(journal.append_journaled(&duplicate), Ok(())));
+        check_condition!(matches!(
             queue.enqueue_journaled(conflicting_duplicate),
             Ok(())
         ));
-        assert!(matches!(queue.enqueue_journaled(next), Ok(())));
+        check_condition!(matches!(queue.enqueue_journaled(next), Ok(())));
 
-        assert!(matches!(
+        check_condition!(matches!(
             queue.flush_batch(&journal),
             Err(JournalError::DuplicateEvent { run: found, seq })
                 if found == run && seq == EventSeq::new(0)
         ));
-        assert!(matches!(
+        check_condition!(matches!(
             queue.pending_profile_counts(),
             Ok(counts) if counts.journaled == 2 && counts.strict == 0
         ));
+        Ok(())
     }
 
     #[test]
-    fn journal_writer_queue_rejects_same_flush_duplicate_keys() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT).expect("q");
+    fn journal_writer_queue_rejects_same_flush_duplicate_keys() -> crate::test_assertions::TestResult
+    {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(30_010);
         let first = JournalEvent::RunAccepted {
             run,
@@ -367,28 +388,30 @@
             workflow: test_digest(11),
         };
 
-        assert!(matches!(queue.enqueue_journaled(first), Ok(())));
-        assert!(matches!(queue.enqueue_journaled(duplicate_key), Ok(())));
+        check_condition!(matches!(queue.enqueue_journaled(first), Ok(())));
+        check_condition!(matches!(queue.enqueue_journaled(duplicate_key), Ok(())));
 
-        assert!(matches!(
+        check_condition!(matches!(
             queue.flush_batch(&journal),
             Err(JournalError::DuplicateStagedKey { run: found, seq })
                 if found == run && seq == EventSeq::new(0)
         ));
-        assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
-        assert!(matches!(journal.run_header(run), Ok(None)));
-        assert!(matches!(
+        check_condition!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+        check_condition!(matches!(journal.run_header(run), Ok(None)));
+        check_condition!(matches!(
             queue.pending_profile_counts(),
             Ok(counts) if counts.journaled == 2 && counts.strict == 0
         ));
+        Ok(())
     }
 
     #[test]
-    fn journal_writer_queue_flush_persists_journaled_events_before_drain() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
+    fn journal_writer_queue_flush_persists_journaled_events_before_drain()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
         let path = temp_dir.path().to_path_buf();
-        let journal = FjallJournal::open(&path, None).expect("opens");
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT).expect("q");
+        let journal = FjallJournal::open(&path, None)?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(4);
         let accepted = JournalEvent::RunAccepted {
             run,
@@ -402,27 +425,25 @@
             reason: None,
         };
 
-        queue
-            .enqueue_journaled(accepted)
-            .expect("queue.enqueue_journaled must succeed");
-        queue
-            .enqueue_journaled(cancelled)
-            .expect("queue.enqueue_journaled must succeed");
-        assert!(matches!(
+        queue.enqueue_journaled(accepted)?;
+        queue.enqueue_journaled(cancelled)?;
+        check_condition!(matches!(
             queue.flush_batch(&journal),
             Ok(report) if report.drained == 2 && report.written == 2
         ));
         drop(journal);
 
-        let reopened = FjallJournal::open(&path, None).expect("reopen");
-        assert!(matches!(reopened.events_for_run(run), Ok(events) if events.len() == 2));
+        let reopened = FjallJournal::open(&path, None)?;
+        check_condition!(matches!(reopened.events_for_run(run), Ok(events) if events.len() == 2));
+        Ok(())
     }
 
     #[test]
-    fn journal_writer_queue_shutdown_rejects_new_writes_after_durable_drain() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
-        let queue = JournalWriterQueue::new(4, 1, StorageLimits::DEFAULT).expect("q");
+    fn journal_writer_queue_shutdown_rejects_new_writes_after_durable_drain()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let queue = JournalWriterQueue::new(4, 1, StorageLimits::DEFAULT)?;
         let run = RunId::new(5);
         let accepted = JournalEvent::RunAccepted {
             run,
@@ -436,28 +457,26 @@
             reason: None,
         };
 
-        queue
-            .enqueue_journaled(accepted.clone())
-            .expect("queue.enqueue_journaled must succeed");
-        queue
-            .enqueue_strict(cancelled)
-            .expect("queue.enqueue_strict must succeed");
-        assert!(matches!(
+        queue.enqueue_journaled(accepted.clone())?;
+        queue.enqueue_strict(cancelled)?;
+        check_condition!(matches!(
             queue.shutdown(&journal),
             Ok(report) if report.drained == 2 && report.written == 2
         ));
-        assert!(matches!(
+        check_condition!(matches!(
             queue.enqueue_journaled(accepted),
             Err(JournalError::QueueShutdown)
         ));
-        assert!(matches!(journal.events_for_run(run), Ok(events) if events.len() == 2));
+        check_condition!(matches!(journal.events_for_run(run), Ok(events) if events.len() == 2));
+        Ok(())
     }
 
     #[test]
-    fn journal_writer_queue_crash_window_retry_drains_already_written_same_event() {
-        let temp_dir = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None).expect("opens");
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT).expect("q");
+    fn journal_writer_queue_crash_window_retry_drains_already_written_same_event()
+    -> crate::test_assertions::TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(6);
         let accepted = JournalEvent::RunAccepted {
             run,
@@ -471,30 +490,25 @@
             reason: None,
         };
 
-        journal
-            .append_journaled(&accepted)
-            .expect("journal.append_journaled must succeed");
-        queue
-            .enqueue_journaled(accepted)
-            .expect("queue.enqueue_journaled must succeed");
-        queue
-            .enqueue_journaled(cancelled)
-            .expect("queue.enqueue_journaled must succeed");
+        journal.append_journaled(&accepted)?;
+        queue.enqueue_journaled(accepted)?;
+        queue.enqueue_journaled(cancelled)?;
 
-        assert!(matches!(
+        check_condition!(matches!(
             queue.flush_batch(&journal),
             Ok(report) if report.drained == 2 && report.written == 2
         ));
-        assert!(matches!(
+        check_condition!(matches!(
             queue.pending_profile_counts(),
             Ok(counts) if counts.journaled == 0 && counts.strict == 0
         ));
-        assert!(matches!(journal.events_for_run(run), Ok(events) if events.len() == 2));
+        check_condition!(matches!(journal.events_for_run(run), Ok(events) if events.len() == 2));
+        Ok(())
     }
 
-
     #[test]
-    fn adversarial_valid_header_garbage_postcard_returns_decode_failed() {
+    fn adversarial_valid_header_garbage_postcard_returns_decode_failed()
+    -> crate::test_assertions::TestResult {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(13),
             seq: EventSeq::new(0),
@@ -506,28 +520,29 @@
             event.seq().get(),
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        )
-        .expect("ok");
+        )?;
         if let Some(b) = enc.get_mut(60) {
             *b = 0xFF;
         }
-        let digest_bytes = *blake3::hash(&enc[60..]).as_bytes();
+        let digest_bytes =
+            *blake3::hash(enc.get(60..).ok_or("enc fixture index out of range")?).as_bytes();
         enc.get_mut(24..56)
-            .expect("digest")
+            .ok_or("digest")?
             .copy_from_slice(&digest_bytes);
-        let cs = crc32c::crc32c(&enc[..56]);
-        enc[56] = (cs & 0xFF) as u8;
-        enc[57] = ((cs >> 8) & 0xFF) as u8;
-        enc[58] = ((cs >> 16) & 0xFF) as u8;
-        enc[59] = ((cs >> 24) & 0xFF) as u8;
-        assert!(matches!(
+        let cs = crc32c::crc32c(enc.get(..56).ok_or("enc fixture index out of range")?);
+        enc.get_mut(56..60)
+            .ok_or("missing checksum field")?
+            .copy_from_slice(&cs.to_le_bytes());
+        check_condition!(matches!(
             decode_record::<JournalEvent>(&enc, MAGIC_JOURNAL_EVENT, 128),
             Err(JournalError::PostcardDecodeFailed(_))
         ));
+        Ok(())
     }
 
     #[test]
-    fn adversarial_run_header_wrong_magic_returns_bad_magic() {
+    fn adversarial_run_header_wrong_magic_returns_bad_magic() -> crate::test_assertions::TestResult
+    {
         let record = RunHeaderRecord {
             run: RunId::new(123),
             workflow_id: WorkflowId::new(456),
@@ -541,12 +556,12 @@
             record.run.get(),
             &record,
             MAX_RUN_HEADER_BYTES,
-        )
-        .expect("ok");
-        assert!(matches!(
+        )?;
+        check_condition!(matches!(
             decode_record::<RunHeaderRecord>(&enc, MAGIC_BLOB, MAX_RUN_HEADER_BYTES),
             Err(JournalError::BadMagic { .. })
         ));
+        Ok(())
     }
 
     #[test]

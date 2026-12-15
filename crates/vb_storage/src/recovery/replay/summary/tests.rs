@@ -202,7 +202,7 @@ fn summary_events_cover_workflow_admission_retry_and_terminals() {
 }
 
 #[test]
-fn recover_run_admission_returns_latest_metadata_or_none() {
+fn recover_run_admission_returns_latest_metadata_or_none() -> crate::test_assertions::TestResult {
     let run = RunId::new(12);
     let first = digest(1);
     let latest = digest(2);
@@ -233,7 +233,7 @@ fn recover_run_admission_returns_latest_metadata_or_none() {
     ];
 
     let recovered = recover_run_admission_from_events(&events);
-    assert!(matches!(
+    check_condition!(matches!(
         recovered,
         Some(RecoveredRunAdmission {
             artifact_digest,
@@ -242,7 +242,15 @@ fn recover_run_admission_returns_latest_metadata_or_none() {
             ..
         }) if artifact_digest == latest && run_id == run
     ));
-    assert_eq!(recover_run_admission_from_events(&events[0..1]), None);
+    check_assert_eq!(
+        recover_run_admission_from_events(
+            events
+                .get(0..1)
+                .ok_or("events fixture index out of range")?
+        ),
+        None
+    );
+    Ok(())
 }
 
 #[test]
@@ -268,19 +276,18 @@ fn replayed_scalar_slots_remain_supported() {
 }
 
 #[test]
-fn replayed_all_scalar_slot_variants_remain_supported() {
-    [
+fn replayed_all_scalar_slot_variants_remain_supported() -> crate::test_assertions::TestResult {
+    for value in [
         SlotValue::Null,
         SlotValue::Bool(true),
-        SlotValue::F64(finite_f64(1.25)),
+        SlotValue::F64(finite_f64(1.25)?),
         SlotValue::Symbol(vb_core::SymbolId::new(4)),
-    ]
-    .into_iter()
-    .for_each(|value| {
+    ] {
         let slots = recovered_single_slot(value);
-        assert!(slots.fully_supported, "scalar slot must be supported");
-        assert_eq!(slots.entries.len(), 1);
-    });
+        check_condition!(slots.fully_supported, "scalar slot must be supported");
+        check_assert_eq!(slots.entries.len(), 1);
+    }
+    Ok(())
 }
 
 #[test]
@@ -364,7 +371,8 @@ fn workflow_digest_rejection_fails_closed_without_run_accepted() {
 }
 
 #[test]
-fn frame_seed_slot_dimension_overflow_reports_exact_variant() {
+fn frame_seed_slot_dimension_overflow_reports_exact_variant() -> crate::test_assertions::TestResult
+{
     let run = RunId::new(41);
     let events = [JournalEvent::StepSucceeded {
         run,
@@ -374,21 +382,23 @@ fn frame_seed_slot_dimension_overflow_reports_exact_variant() {
     }];
 
     let result = recover_runtime_frame_seed_from_events(&events);
-    assert!(result.is_ok(), "Expected Ok, got: {:?}", result);
-    let seed = result.unwrap();
-    assert_eq!(seed.step_count, 1);
-    assert!(
+    check_condition!(result.is_ok(), "Expected Ok, got: {:?}", result);
+    let seed = result?;
+    check_assert_eq!(seed.step_count, 1);
+    check_condition!(
         seed.steps
             .iter()
             .any(|entry| entry.step == StepIdx::new(0)
                 && entry.state == RecoveredStepState::Succeeded)
     );
+    Ok(())
 }
 
 #[test]
-fn event_slot_values_cover_valid_corrupt_and_missing_frame_paths() {
+fn event_slot_values_cover_valid_corrupt_and_missing_frame_paths()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(51);
-    let valid_bytes = encoded_slot_value(SlotValue::Bool(true));
+    let valid_bytes = encoded_slot_value(SlotValue::Bool(true))?;
     let events = vec![
         JournalEvent::SlotWrittenEvent {
             run,
@@ -418,8 +428,8 @@ fn event_slot_values_cover_valid_corrupt_and_missing_frame_paths() {
 
     let seed = recover_runtime_frame_seed_from_events(&events);
 
-    let recovered = seed.expect("should recover successfully");
-    assert!(
+    let recovered = seed?;
+    check_condition!(
         recovered
             .slots
             .iter()
@@ -428,10 +438,11 @@ fn event_slot_values_cover_valid_corrupt_and_missing_frame_paths() {
                 && entry.taint == Taint::Secret),
         "Expected slot 0 with Bool(true) and Secret taint"
     );
-    assert!(
+    check_condition!(
         recovered.unsupported.slot_values,
         "Expected slot_values unsupported"
     );
+    Ok(())
 }
 
 #[test]
@@ -579,18 +590,18 @@ fn digest(byte: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([byte; 32])
 }
 
-fn encoded_slot_value(value: SlotValue) -> Vec<u8> {
-    match postcard::to_allocvec(&value) {
+fn encoded_slot_value(value: SlotValue) -> crate::test_assertions::TestResult<Vec<u8>> {
+    Ok(match postcard::to_allocvec(&value) {
         Ok(bytes) => bytes,
-        Err(error) => panic!("slot value encoding failed: {error}"),
-    }
+        Err(error) => return Err(format!("slot value encoding failed: {error}").into()),
+    })
 }
 
-fn finite_f64(value: f64) -> FiniteF64 {
-    match FiniteF64::new(value) {
+fn finite_f64(value: f64) -> crate::test_assertions::TestResult<FiniteF64> {
+    Ok(match FiniteF64::new(value) {
         Ok(finite) => finite,
-        Err(error) => panic!("finite test value rejected: {error}"),
-    }
+        Err(error) => return Err(format!("finite test value rejected: {error}").into()),
+    })
 }
 
 fn two_run_events() -> [JournalEvent; 2] {
@@ -619,7 +630,8 @@ fn assert_replay_divergence(error: ReplayError, step: StepIdx, detail: &str) {
 }
 
 #[test]
-fn action_scheduled_ticket_advances_max_slot_and_step_dimensions() {
+fn action_scheduled_ticket_advances_max_slot_and_step_dimensions()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(70);
     let ticket = vb_core::ActionTicket {
         run,
@@ -646,37 +658,41 @@ fn action_scheduled_ticket_advances_max_slot_and_step_dimensions() {
         action_abi_digest: sample_digest(0xA1),
     }];
 
-    let seed = recover_runtime_frame_seed_from_events(&events)
-        .expect("schedule-only event must produce a seed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
 
-    assert_eq!(
-        seed.slot_count, 10,
+    check_assert_eq!(
+        seed.slot_count,
+        10,
         "max_slot_idx=9 implies slot_count=10 (slot indices 0..=9)",
     );
-    assert_eq!(
-        seed.step_count, 6,
+    check_assert_eq!(
+        seed.step_count,
+        6,
         "step 5 must be visible in recovered step dimension",
     );
-    assert!(
+    check_condition!(
         seed.steps.iter().any(|entry| {
             entry.step == StepIdx::new(5) && entry.state == RecoveredStepState::Running
         }),
         "scheduled ticket must leave the action step Running in the seed",
     );
-    assert_eq!(
-        seed.summary.actions_scheduled, 1,
+    check_assert_eq!(
+        seed.summary.actions_scheduled,
+        1,
         "summary must count the ActionScheduledTicket event",
     );
-    assert!(
+    check_condition!(
         seed.pending_actions
             .iter()
             .any(|entry| { entry.step == StepIdx::new(5) && entry.action == ActionId::new(11) }),
         "ActionScheduledTicket must remain pending until completion/abandon",
     );
+    Ok(())
 }
 
 #[test]
-fn action_abandoned_event_drops_pending_action_and_increments_resolved() {
+fn action_abandoned_event_drops_pending_action_and_increments_resolved()
+-> crate::test_assertions::TestResult {
     let run = RunId::new(71);
     let ticket = vb_core::ActionTicket {
         run,
@@ -716,38 +732,41 @@ fn action_abandoned_event_drops_pending_action_and_increments_resolved() {
         },
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events)
-        .expect("abandon + cancel sequence must produce a seed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
 
-    assert!(
+    check_condition!(
         seed.pending_actions.is_empty(),
         "ActionAbandoned must drop the scheduled ticket from the resume queue",
     );
-    assert_eq!(
-        seed.summary.actions_resolved, 1,
+    check_assert_eq!(
+        seed.summary.actions_resolved,
+        1,
         "ActionAbandoned must increment actions_resolved counter",
     );
-    assert!(matches!(
+    check_condition!(matches!(
         seed.summary.terminal,
         Some(RecoveryTerminalState::Cancelled)
     ));
-    assert_eq!(
-        seed.slot_count, 5,
+    check_assert_eq!(
+        seed.slot_count,
+        5,
         "max_slot_idx from schedule must survive the abandon terminal (slot indices 0..=4)",
     );
-    assert_eq!(
-        seed.step_count, 5,
+    check_assert_eq!(
+        seed.step_count,
+        5,
         "scheduled step 4 must survive the abandon terminal (step indices 0..=4)",
     );
-    assert_eq!(
+    check_assert_eq!(
         seed.unsupported,
         UnsupportedRecoveryState::SUPPORTED,
         "abandon + cancel must not leave the recovery unsupported",
     );
+    Ok(())
 }
 
 #[test]
-fn crash_after_schedule_then_recover_hydrates_resume_queue() {
+fn crash_after_schedule_then_recover_hydrates_resume_queue() -> crate::test_assertions::TestResult {
     let run = RunId::new(72);
     let ticket = vb_core::ActionTicket {
         run,
@@ -787,31 +806,33 @@ fn crash_after_schedule_then_recover_hydrates_resume_queue() {
         },
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events)
-        .expect("post-schedule crash must produce a recoverable seed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
 
-    assert!(
+    check_condition!(
         seed.pending_actions
             .iter()
             .any(|entry| { entry.step == StepIdx::new(6) && entry.action == ActionId::new(17) }),
         "crashed-while-pending action must surface in the resume queue",
     );
-    assert_eq!(
-        seed.slot_count, 9,
+    check_assert_eq!(
+        seed.slot_count,
+        9,
         "output slot 8 must be in the recovered slot dimension after crash",
     );
-    assert_eq!(
-        seed.step_count, 7,
+    check_assert_eq!(
+        seed.step_count,
+        7,
         "step 6 must be in the recovered step dimension after crash",
     );
     let frame_recovery =
-        crate::recovery::replay::summary::recover_runtime_frame_seed_from_events(&events)
-            .expect("summary recoverable");
+        crate::recovery::replay::summary::recover_runtime_frame_seed_from_events(&events)?;
     let _ = frame_recovery;
+    Ok(())
 }
 
 #[test]
-fn budgeted_admission_recovery_carries_budget_and_latest_wins() {
+fn budgeted_admission_recovery_carries_budget_and_latest_wins() -> crate::test_assertions::TestResult
+{
     let run = RunId::new(9);
     let budget = AggregateResourceBudget {
         max_steps_executable: 3,
@@ -863,13 +884,14 @@ fn budgeted_admission_recovery_carries_budget_and_latest_wins() {
         budget,
     };
     let recovered = recover_run_admission_from_events(&[plain.clone(), budgeted.clone()])
-        .expect("budgeted admission recovers");
-    assert_eq!(recovered.budget, Some(budget));
-    assert_eq!(recovered.artifact_digest, sample_digest(2));
+        .ok_or("budgeted admission recovers")?;
+    check_assert_eq!(recovered.budget, Some(budget));
+    check_assert_eq!(recovered.artifact_digest, sample_digest(2));
     let recovered_plain =
-        recover_run_admission_from_events(&[budgeted, plain]).expect("plain admission recovers");
-    assert_eq!(recovered_plain.budget, None);
-    assert_eq!(recovered_plain.artifact_digest, sample_digest(1));
+        recover_run_admission_from_events(&[budgeted, plain]).ok_or("plain admission recovers")?;
+    check_assert_eq!(recovered_plain.budget, None);
+    check_assert_eq!(recovered_plain.artifact_digest, sample_digest(1));
+    Ok(())
 }
 
 #[test]
@@ -944,7 +966,7 @@ fn retry_check_recovery_requires_execution_policy_authority() -> Result<(), Stri
             output: SlotIdx::ZERO,
         },
     ];
-    assert_eq!(
+    check_assert_eq!(
         recover_runtime_frame_seed_from_events_with_workflow(&events, &workflow),
         Err(RecoveryError::ReplayDivergence {
             step: StepIdx::ZERO,

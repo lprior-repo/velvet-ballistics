@@ -1,12 +1,3 @@
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
 use super::*;
 use crate::{
     EventSeq, FjallJournal, JournalError, JournalEvent, RunHeaderRecord, RunSnapshot,
@@ -14,10 +5,10 @@ use crate::{
 };
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-    let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+fn temp_journal() -> crate::test_assertions::TestResult<(tempfile::TempDir, FjallJournal)> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 fn make_event(run: RunId, seq: u64) -> JournalEvent {
@@ -46,7 +37,11 @@ fn make_run_finished(run: RunId, seq: u64) -> JournalEvent {
     }
 }
 
-fn write_header(journal: &FjallJournal, run: RunId, digest: WorkflowDigest) {
+fn write_header(
+    journal: &FjallJournal,
+    run: RunId,
+    digest: WorkflowDigest,
+) -> crate::test_assertions::TestResult {
     let header = RunHeaderRecord {
         run,
         workflow_id: WorkflowId::new(0),
@@ -54,9 +49,8 @@ fn write_header(journal: &FjallJournal, run: RunId, digest: WorkflowDigest) {
         status: 0,
         accepted_at_ms: 0,
     };
-    journal
-        .put_run_header(&header)
-        .expect("header write should succeed");
+    journal.put_run_header(&header)?;
+    Ok(())
 }
 
 fn write_header_with_workflow(
@@ -65,7 +59,7 @@ fn write_header_with_workflow(
     workflow_id: WorkflowId,
     digest: WorkflowDigest,
     accepted_at_ms: u64,
-) {
+) -> crate::test_assertions::TestResult {
     let header = RunHeaderRecord {
         run,
         workflow_id,
@@ -73,9 +67,8 @@ fn write_header_with_workflow(
         status: 0,
         accepted_at_ms,
     };
-    journal
-        .put_run_header(&header)
-        .expect("header write should succeed");
+    journal.put_run_header(&header)?;
+    Ok(())
 }
 
 fn write_terminal_run_with_snapshot(
@@ -84,22 +77,21 @@ fn write_terminal_run_with_snapshot(
     workflow_id: WorkflowId,
     digest: WorkflowDigest,
     accepted_at_ms: u64,
-) {
-    let events: Vec<JournalEvent> = (0..3u64)
-        .map(|i| {
+) -> crate::test_assertions::TestResult {
+    let events: Vec<JournalEvent> = (0..3u16)
+        .map(|step| {
+            let i = u64::from(step);
             if i == 0 {
                 make_event(run, i)
             } else if i == 2 {
                 make_run_finished(run, i)
             } else {
-                make_step_started(run, i, i as u16 - 1)
+                make_step_started(run, i, step.saturating_sub(1))
             }
         })
         .collect();
-    journal
-        .append_strict_batch(&events)
-        .expect("terminal run batch should succeed");
-    write_header_with_workflow(journal, run, workflow_id, digest, accepted_at_ms);
+    journal.append_strict_batch(&events)?;
+    write_header_with_workflow(journal, run, workflow_id, digest, accepted_at_ms)?;
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(1),
@@ -107,9 +99,8 @@ fn write_terminal_run_with_snapshot(
         slots: vec![0u8],
         taint: vec![],
     };
-    journal
-        .put_snapshot(&snapshot)
-        .expect("snapshot should succeed");
+    journal.put_snapshot(&snapshot)?;
+    Ok(())
 }
 
 fn write_non_terminal_run_with_snapshot(
@@ -118,20 +109,19 @@ fn write_non_terminal_run_with_snapshot(
     workflow_id: WorkflowId,
     digest: WorkflowDigest,
     accepted_at_ms: u64,
-) {
-    let events: Vec<JournalEvent> = (0..3u64)
-        .map(|i| {
+) -> crate::test_assertions::TestResult {
+    let events: Vec<JournalEvent> = (0..3u16)
+        .map(|step| {
+            let i = u64::from(step);
             if i == 0 {
                 make_event(run, i)
             } else {
-                make_step_started(run, i, i as u16 - 1)
+                make_step_started(run, i, step.saturating_sub(1))
             }
         })
         .collect();
-    journal
-        .append_strict_batch(&events)
-        .expect("non-terminal run batch should succeed");
-    write_header_with_workflow(journal, run, workflow_id, digest, accepted_at_ms);
+    journal.append_strict_batch(&events)?;
+    write_header_with_workflow(journal, run, workflow_id, digest, accepted_at_ms)?;
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(1),
@@ -139,9 +129,8 @@ fn write_non_terminal_run_with_snapshot(
         slots: vec![0u8],
         taint: vec![],
     };
-    journal
-        .put_snapshot(&snapshot)
-        .expect("snapshot should succeed");
+    journal.put_snapshot(&snapshot)?;
+    Ok(())
 }
 
 include!("tests/basic_trim.rs");

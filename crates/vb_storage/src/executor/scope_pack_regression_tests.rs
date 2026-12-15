@@ -11,7 +11,7 @@ fn changed_scope_only_conflicts_without_extra_effect() -> TestResult {
     let mut adapter = FjallRegister::open(dir.path(), 8)?;
     let grant = scratch_grant();
     let first = adapter.execute(&grant, grant.ticket, 42)?;
-    assert_eq!(adapter.effect_count()?, 1);
+    check_assert_eq!(adapter.effect_count()?, 1);
     let changed_scope = RegisterGrant {
         scope: CapabilityScopeSpec {
             namespace: 1,
@@ -19,14 +19,14 @@ fn changed_scope_only_conflicts_without_extra_effect() -> TestResult {
         },
         ..grant.clone()
     };
-    assert!(matches!(
+    check_condition!(matches!(
         adapter.execute(&changed_scope, grant.ticket, 42),
         Err(ExecutorError::ReceiptConflict)
     ));
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(grant.scope)?, Some(42));
-    assert_eq!(adapter.value(changed_scope.scope)?, None);
-    assert_eq!(adapter.reconcile(&grant, grant.ticket, 42)?, first);
+    check_assert_eq!(adapter.effect_count()?, 1);
+    check_assert_eq!(adapter.value(grant.scope)?, Some(42));
+    check_assert_eq!(adapter.value(changed_scope.scope)?, None);
+    check_assert_eq!(adapter.reconcile(&grant, grant.ticket, 42)?, first);
     Ok(())
 }
 
@@ -36,18 +36,18 @@ fn changed_pack_only_conflicts_without_extra_effect() -> TestResult {
     let mut adapter = FjallRegister::open(dir.path(), 8)?;
     let grant = scratch_grant();
     let first = adapter.execute(&grant, grant.ticket, 42)?;
-    assert_eq!(adapter.effect_count()?, 1);
+    check_assert_eq!(adapter.effect_count()?, 1);
     let changed_pack = RegisterGrant {
         pack: ActionPackDigest::from_digest(WorkflowDigest::from_bytes([2; 32])),
         ..grant.clone()
     };
-    assert!(matches!(
+    check_condition!(matches!(
         adapter.execute(&changed_pack, grant.ticket, 42),
         Err(ExecutorError::ReceiptConflict)
     ));
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(grant.scope)?, Some(42));
-    assert_eq!(adapter.reconcile(&grant, grant.ticket, 42)?, first);
+    check_assert_eq!(adapter.effect_count()?, 1);
+    check_assert_eq!(adapter.value(grant.scope)?, Some(42));
+    check_assert_eq!(adapter.reconcile(&grant, grant.ticket, 42)?, first);
     Ok(())
 }
 
@@ -79,7 +79,7 @@ fn register_rejects_trailing_bytes_in_target_receipt_and_metadata() -> TestResul
     };
     {
         let adapter = FjallRegister::open(dir.path(), 8)?;
-        assert!(matches!(
+        check_condition!(matches!(
             adapter.value(grant.scope),
             Err(ExecutorError::Corrupt)
         ));
@@ -106,7 +106,7 @@ fn register_rejects_trailing_bytes_in_target_receipt_and_metadata() -> TestResul
     };
     {
         let mut adapter = FjallRegister::open(dir.path(), 8)?;
-        assert!(matches!(
+        check_condition!(matches!(
             adapter.reconcile(&grant, grant.ticket, 42),
             Err(ExecutorError::Corrupt)
         ));
@@ -130,7 +130,7 @@ fn register_rejects_trailing_bytes_in_target_receipt_and_metadata() -> TestResul
         metadata.insert(b"state", corrupted)?;
         db.persist(PersistMode::SyncAll)?;
     }
-    assert!(matches!(
+    check_condition!(matches!(
         FjallRegister::open(dir.path(), 8),
         Err(ExecutorError::Corrupt)
     ));

@@ -1,15 +1,5 @@
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
-
 #[cfg(test)]
-mod edge_case_tests {
+mod cases {
     use crate::{
         BlobRecord, CompiledIrRecord, DIGEST_BYTES, EventSeq, FjallJournal, JournalError,
         JournalEvent, JournalWriterQueue, MAGIC_BLOB, MAGIC_INDEX_RECORD, MAGIC_JOURNAL_EVENT,
@@ -20,69 +10,64 @@ mod edge_case_tests {
     use std::thread;
     use vb_core::{RunId, StepIdx, WorkflowDigest, WorkflowId};
 
-    fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-        let temp = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp.path(), None).expect("journal open");
-        (temp, journal)
+    fn temp_journal() -> crate::test_assertions::TestResult<(tempfile::TempDir, FjallJournal)> {
+        let temp = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp.path(), None)?;
+        Ok((temp, journal))
     }
 
     #[test]
-    fn persist_strict_handles_simulated_failure() {
-        let (_temp, journal) = temp_journal();
+    fn persist_strict_handles_simulated_failure() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let run = RunId::new(1);
         let event = JournalEvent::RunAccepted {
             run,
             seq: EventSeq::new(0),
             workflow: WorkflowDigest::from_bytes([0u8; 32]),
         };
-        journal
-            .append_journaled(&event)
-            .expect("append should succeed");
+        journal.append_journaled(&event)?;
 
         journal.fail_next_persist_for_test();
         let result = journal.persist_strict();
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::StrictDurabilityFailed)),
             "simulated disk failure must yield StrictDurabilityFailed"
         );
 
-        let replayed = journal
-            .events_for_run(run)
-            .expect("replay after failure should succeed");
-        assert_eq!(replayed.len(), 1, "event should still be in WAL");
+        let replayed = journal.events_for_run(run)?;
+        check_assert_eq!(replayed.len(), 1, "event should still be in WAL");
+        Ok(())
     }
 
     #[test]
-    fn persist_strict_recovers_after_simulated_failure() {
-        let (_temp, journal) = temp_journal();
+    fn persist_strict_recovers_after_simulated_failure() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let run = RunId::new(2);
         let event = JournalEvent::RunAccepted {
             run,
             seq: EventSeq::new(0),
             workflow: WorkflowDigest::from_bytes([0x11; 32]),
         };
-        journal
-            .append_journaled(&event)
-            .expect("append_journaled should stage the event");
+        journal.append_journaled(&event)?;
 
         journal.fail_next_persist_for_test();
         let result = journal.persist_strict();
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::StrictDurabilityFailed)),
             "first persist_strict should simulate failure, got {:?}",
             result
         );
 
-        journal
-            .persist_strict()
-            .expect("retry persist_strict should succeed");
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), 1);
+        journal.persist_strict()?;
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
+        Ok(())
     }
 
     #[test]
-    fn append_strict_commit_failure_leaves_event_not_visible_and_retry_is_idempotent() {
-        let (_temp, journal) = temp_journal();
+    fn append_strict_commit_failure_leaves_event_not_visible_and_retry_is_idempotent()
+    -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let run = RunId::new(3);
         let event = JournalEvent::RunAccepted {
             run,
@@ -93,265 +78,281 @@ mod edge_case_tests {
         journal.fail_next_batch_commit_for_test();
 
         let result = journal.append_strict(&event);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::Fjall(_))),
             "append_strict commit failure must surface JournalError::Fjall, got {:?}",
             result
         );
 
-        let visible = journal
-            .events_for_run(run)
-            .expect("replay after failed commit should succeed");
-        assert!(
+        let visible = journal.events_for_run(run)?;
+        check_condition!(
             visible.is_empty(),
             "event must not be visible after a failed batch commit"
         );
 
         let retry = journal.append_strict(&event);
-        assert!(
+        check_condition!(
             retry.is_ok(),
             "retry append_strict must be Ok (idempotent), got {:?}",
             retry
         );
 
-        let replayed = journal
-            .events_for_run(run)
-            .expect("replay after retry should succeed");
-        assert_eq!(
+        let replayed = journal.events_for_run(run)?;
+        check_assert_eq!(
             replayed.len(),
             1,
             "event must be durable and visible after the retried commit"
         );
-        assert_eq!(
-            replayed[0], event,
+        check_assert_eq!(
+            *replayed
+                .first()
+                .ok_or("replayed fixture index out of range")?,
+            event,
             "replayed event must equal the appended event"
         );
+        Ok(())
     }
 
     #[test]
-    fn multiple_threads_append_to_different_runs() {
-        let (_temp, journal) = temp_journal();
+    fn multiple_threads_append_to_different_runs() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let journal = Arc::new(journal);
         let mut handles = Vec::new();
 
-        for thread_idx in 0..8 {
+        for thread_idx in 0u32..8 {
             let j = Arc::clone(&journal);
-            let handle = thread::spawn(move || {
-                let run = RunId::new(u64::from(thread_idx as u64) + 1);
-                for seq in 0..5u64 {
-                    let event = JournalEvent::StepStarted {
-                        run,
-                        seq: EventSeq::new(seq),
-                        step: StepIdx::new(seq as u16),
-                        attempt: 1,
-                    };
-                    j.append_journaled(&event)
-                        .expect("append from thread should succeed");
-                }
-            });
+            let handle = thread::spawn(
+                move || -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+                    let run = RunId::new(u64::from(thread_idx) + 1);
+                    for seq in 0..5u64 {
+                        let event = JournalEvent::StepStarted {
+                            run,
+                            seq: EventSeq::new(seq),
+                            step: StepIdx::new(u16::try_from(seq)?),
+                            attempt: 1,
+                        };
+                        j.append_journaled(&event)?;
+                    }
+                    Ok(())
+                },
+            );
             handles.push(handle);
         }
 
         for handle in handles {
-            handle.join().expect("thread should not panic");
+            handle
+                .join()
+                .map_err(|_| "thread should not panic")?
+                .map_err(|e| e.to_string())?;
         }
 
-        for thread_idx in 0..8 {
-            let run = RunId::new((thread_idx as u64) + 1);
-            let events = journal.events_for_run(run).expect("replay should succeed");
-            assert_eq!(
+        for thread_idx in 0u32..8 {
+            let run = RunId::new(u64::from(thread_idx) + 1);
+            let events = journal.events_for_run(run)?;
+            check_assert_eq!(
                 events.len(),
                 5,
                 "thread {} should have 5 events",
                 thread_idx
             );
             for (i, ev) in events.iter().enumerate() {
-                assert_eq!(ev.seq(), EventSeq::new(i as u64));
-                assert_eq!(ev.run_id(), run);
+                check_assert_eq!(ev.seq(), EventSeq::new(u64::try_from(i)?));
+                check_assert_eq!(ev.run_id(), run);
             }
         }
+        Ok(())
     }
 
     #[test]
-    fn concurrent_enqueue_to_writer_queue() {
-        let (_temp, journal) = temp_journal();
-        let queue = Arc::new(
-            JournalWriterQueue::new(32, 16, StorageLimits::DEFAULT).expect("queue creation"),
-        );
+    fn concurrent_enqueue_to_writer_queue() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = Arc::new(JournalWriterQueue::new(32, 16, StorageLimits::DEFAULT)?);
         let journal = Arc::new(journal);
         let mut handles = Vec::new();
 
-        for thread_idx in 0..4 {
+        for thread_idx in 0u32..4 {
             let q = Arc::clone(&queue);
             let j = Arc::clone(&journal);
-            let handle = thread::spawn(move || {
-                let run = RunId::new((thread_idx as u64) * 100 + 1);
-                for seq in 0..5u64 {
-                    let event = JournalEvent::StepStarted {
-                        run,
-                        seq: EventSeq::new(seq),
-                        step: StepIdx::new(seq as u16),
-                        attempt: 1,
-                    };
-                    q.enqueue_journaled(event)
-                        .expect("enqueue from thread should succeed");
-                }
-                q.drain_all(&j).expect("drain_all should succeed");
-            });
+            let handle = thread::spawn(
+                move || -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+                    let run = RunId::new(u64::from(thread_idx) * 100 + 1);
+                    for seq in 0..5u64 {
+                        let event = JournalEvent::StepStarted {
+                            run,
+                            seq: EventSeq::new(seq),
+                            step: StepIdx::new(u16::try_from(seq)?),
+                            attempt: 1,
+                        };
+                        q.enqueue_journaled(event)?;
+                    }
+                    q.drain_all(&j)?;
+                    Ok(())
+                },
+            );
             handles.push(handle);
         }
 
         for handle in handles {
-            handle.join().expect("thread should not panic");
+            handle
+                .join()
+                .map_err(|_| "thread should not panic")?
+                .map_err(|e| e.to_string())?;
         }
 
-        for thread_idx in 0..4 {
-            let run = RunId::new((thread_idx as u64) * 100 + 1);
-            let events = journal.events_for_run(run).expect("replay should succeed");
-            assert_eq!(events.len(), 5);
+        for thread_idx in 0u32..4 {
+            let run = RunId::new(u64::from(thread_idx) * 100 + 1);
+            let events = journal.events_for_run(run)?;
+            check_assert_eq!(events.len(), 5);
         }
+        Ok(())
     }
 
     #[test]
-    fn concurrent_batch_writes_from_multiple_threads() {
-        let (_temp, journal) = temp_journal();
+    fn concurrent_batch_writes_from_multiple_threads() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let journal = Arc::new(journal);
         let mut handles = Vec::new();
 
-        for thread_idx in 0..4 {
+        for thread_idx in 0u32..4 {
             let j = Arc::clone(&journal);
-            let handle = thread::spawn(move || {
-                let run = RunId::new((thread_idx as u64) + 1000);
-                let mut batch = j.batch();
-                for seq in 0..3u64 {
-                    let event = JournalEvent::StepStarted {
-                        run,
-                        seq: EventSeq::new(seq),
-                        step: StepIdx::new(seq as u16),
-                        attempt: 1,
-                    };
-                    batch
-                        .append_event(&event)
-                        .expect("batch append should succeed");
-                }
-                batch.commit().expect("batch commit should succeed");
-            });
+            let handle = thread::spawn(
+                move || -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+                    let run = RunId::new(u64::from(thread_idx) + 1000);
+                    let mut batch = j.batch();
+                    for seq in 0..3u64 {
+                        let event = JournalEvent::StepStarted {
+                            run,
+                            seq: EventSeq::new(seq),
+                            step: StepIdx::new(u16::try_from(seq)?),
+                            attempt: 1,
+                        };
+                        batch.append_event(&event)?;
+                    }
+                    batch.commit()?;
+                    Ok(())
+                },
+            );
             handles.push(handle);
         }
 
         for handle in handles {
-            handle.join().expect("thread should not panic");
+            handle
+                .join()
+                .map_err(|_| "thread should not panic")?
+                .map_err(|e| e.to_string())?;
         }
 
-        for thread_idx in 0..4 {
-            let run = RunId::new((thread_idx as u64) + 1000);
-            let events = journal.events_for_run(run).expect("replay should succeed");
-            assert_eq!(events.len(), 3);
+        for thread_idx in 0u32..4 {
+            let run = RunId::new(u64::from(thread_idx) + 1000);
+            let events = journal.events_for_run(run)?;
+            check_assert_eq!(events.len(), 3);
         }
+        Ok(())
     }
 
     #[test]
-    fn concurrent_read_while_another_writes() {
-        let (_temp, journal) = temp_journal();
+    fn concurrent_read_while_another_writes() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let journal = Arc::new(journal);
         let run = RunId::new(5000);
 
-        journal
-            .append_journaled(&JournalEvent::RunAccepted {
-                run,
-                seq: EventSeq::new(0),
-                workflow: WorkflowDigest::from_bytes([0u8; 32]),
-            })
-            .expect("initial append");
+        journal.append_journaled(&JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::new(0),
+            workflow: WorkflowDigest::from_bytes([0u8; 32]),
+        })?;
 
         let j_reader = Arc::clone(&journal);
-        let read_handle = thread::spawn(move || {
-            for _ in 0..10 {
-                let events = j_reader.events_for_run(run);
-                if let Ok(ev) = events {
-                    assert!(!ev.is_empty(), "reader should find events");
+        let read_handle = thread::spawn(
+            move || -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+                for _ in 0..10 {
+                    let events = j_reader.events_for_run(run);
+                    if let Ok(ev) = events {
+                        check_condition!(!ev.is_empty(), "reader should find events");
+                    }
                 }
-            }
-        });
+                Ok(())
+            },
+        );
 
         let j_writer = Arc::clone(&journal);
-        let write_handle = thread::spawn(move || {
-            for seq in 1..6u64 {
-                let event = JournalEvent::StepStarted {
-                    run,
-                    seq: EventSeq::new(seq),
-                    step: StepIdx::new(seq as u16),
-                    attempt: 1,
-                };
-                j_writer
-                    .append_journaled(&event)
-                    .expect("write should succeed");
-            }
-        });
+        let write_handle = thread::spawn(
+            move || -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+                for seq in 1..6u64 {
+                    let event = JournalEvent::StepStarted {
+                        run,
+                        seq: EventSeq::new(seq),
+                        step: StepIdx::new(u16::try_from(seq)?),
+                        attempt: 1,
+                    };
+                    j_writer.append_journaled(&event)?;
+                }
+                Ok(())
+            },
+        );
 
-        read_handle.join().expect("reader should not panic");
-        write_handle.join().expect("writer should not panic");
+        read_handle
+            .join()
+            .map_err(|_| "reader should not panic")?
+            .map_err(|e| e.to_string())?;
+        write_handle
+            .join()
+            .map_err(|_| "writer should not panic")?
+            .map_err(|e| e.to_string())?;
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert!(events.len() >= 1, "should have at least initial event");
+        let events = journal.events_for_run(run)?;
+        check_condition!(!events.is_empty(), "should have at least initial event");
+        Ok(())
     }
 
     #[test]
-    fn very_large_blob_payload() {
-        let (_temp, journal) = temp_journal();
+    fn very_large_blob_payload() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let large = vec![0x42u8; 1024 * 1024];
         let digest: [u8; DIGEST_BYTES] = blake3::hash(&large).into();
         let record = BlobRecord {
             digest,
             bytes: large.clone(),
         };
-        journal.put_blob(&record).expect("large blob put");
-        let loaded = journal
-            .blob(digest)
-            .expect("get should succeed")
-            .expect("present");
-        assert_eq!(loaded.bytes, large);
+        journal.put_blob(&record)?;
+        let loaded = journal.blob(digest)?.ok_or("present")?;
+        check_assert_eq!(loaded.bytes, large);
+        Ok(())
     }
 
     #[test]
-    fn very_large_compiled_ir_payload() {
-        let (_temp, journal) = temp_journal();
+    fn very_large_compiled_ir_payload() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let large_ir = vec![0xAAu8; 512 * 1024];
         let digest = WorkflowDigest::from_bytes(blake3::hash(&large_ir).into());
         let record = CompiledIrRecord {
             digest,
             ir: large_ir.clone(),
         };
-        journal.put_compiled_ir(&record).expect("large ir put");
-        let loaded = journal
-            .compiled_ir(digest)
-            .expect("get should succeed")
-            .expect("present");
-        assert_eq!(loaded.ir, large_ir);
+        journal.put_compiled_ir(&record)?;
+        let loaded = journal.compiled_ir(digest)?.ok_or("present")?;
+        check_assert_eq!(loaded.ir, large_ir);
+        Ok(())
     }
 
     #[test]
-    fn very_large_workflow_source_payload() {
-        let (_temp, journal) = temp_journal();
+    fn very_large_workflow_source_payload() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let large_source = vec![b'x'; 128 * 1024];
         let digest = WorkflowDigest::from_bytes(blake3::hash(&large_source).into());
         let record = WorkflowSourceRecord {
             digest,
             source: large_source.clone(),
         };
-        journal
-            .put_workflow_source(&record)
-            .expect("large source put");
-        let loaded = journal
-            .workflow_source(digest)
-            .expect("get should succeed")
-            .expect("present");
-        assert_eq!(loaded.source, large_source);
+        journal.put_workflow_source(&record)?;
+        let loaded = journal.workflow_source(digest)?.ok_or("present")?;
+        check_assert_eq!(loaded.source, large_source);
+        Ok(())
     }
 
     #[test]
-    fn very_large_snapshot_with_many_slots() {
-        let (_temp, journal) = temp_journal();
+    fn very_large_snapshot_with_many_slots() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let run = RunId::new(1001);
         let slots = vec![1u8; 10_000];
         let taint = vec![0u8; 10_000];
@@ -362,18 +363,16 @@ mod edge_case_tests {
             slots: slots.clone(),
             taint: taint.clone(),
         };
-        journal.put_snapshot(&snapshot).expect("large snapshot put");
-        let loaded = journal
-            .snapshot(run, EventSeq::new(0))
-            .expect("get should succeed")
-            .expect("present");
-        assert_eq!(loaded.slots, slots);
-        assert_eq!(loaded.taint, taint);
+        journal.put_snapshot(&snapshot)?;
+        let loaded = journal.snapshot(run, EventSeq::new(0))?.ok_or("present")?;
+        check_assert_eq!(loaded.slots, slots);
+        check_assert_eq!(loaded.taint, taint);
+        Ok(())
     }
 
     #[test]
-    fn very_large_run_header_values() {
-        let (_temp, journal) = temp_journal();
+    fn very_large_run_header_values() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let run = RunId::new(u64::MAX);
         let header = RunHeaderRecord {
             run,
@@ -382,21 +381,17 @@ mod edge_case_tests {
             status: 255,
             accepted_at_ms: u64::MAX,
         };
-        journal
-            .put_run_header(&header)
-            .expect("max-value header put");
-        let loaded = journal
-            .run_header(run)
-            .expect("get should succeed")
-            .expect("present");
-        assert_eq!(loaded.run, run);
-        assert_eq!(loaded.status, 255);
-        assert_eq!(loaded.accepted_at_ms, u64::MAX);
+        journal.put_run_header(&header)?;
+        let loaded = journal.run_header(run)?.ok_or("present")?;
+        check_assert_eq!(loaded.run, run);
+        check_assert_eq!(loaded.status, 255);
+        check_assert_eq!(loaded.accepted_at_ms, u64::MAX);
+        Ok(())
     }
 
     #[test]
-    fn many_events_per_run() {
-        let (_temp, journal) = temp_journal();
+    fn many_events_per_run() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let run = RunId::new(9999);
 
         let count = 200u64;
@@ -404,100 +399,107 @@ mod edge_case_tests {
             let ev = JournalEvent::StepStarted {
                 run,
                 seq: EventSeq::new(i),
-                step: StepIdx::new((i % 256) as u16),
+                step: StepIdx::new(u16::try_from(i % 256)?),
                 attempt: 1,
             };
-            journal
-                .append_journaled(&ev)
-                .expect("append should succeed");
+            journal.append_journaled(&ev)?;
         }
 
-        let events = journal.events_for_run(run).expect("replay should succeed");
-        assert_eq!(events.len(), count as usize);
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), usize::try_from(count)?);
         for (i, ev) in events.iter().enumerate() {
-            assert_eq!(ev.seq(), EventSeq::new(i as u64));
+            check_assert_eq!(ev.seq(), EventSeq::new(u64::try_from(i)?));
         }
+        Ok(())
     }
 
     #[test]
-    fn rapid_open_close_cycles_preserve_data() {
-        let temp = tempfile::tempdir().expect("tempdir");
+    fn rapid_open_close_cycles_preserve_data() -> crate::test_assertions::TestResult {
+        let temp = tempfile::tempdir()?;
         let path = temp.path().to_path_buf();
 
         for cycle in 0..10 {
-            let mut journal = FjallJournal::open(&path, None).expect("open");
-            let run = RunId::new((cycle as u64) + 1);
+            let mut journal = FjallJournal::open(&path, None)?;
+            let run = RunId::new(u64::from(cycle) + 1);
             let event = JournalEvent::StepStarted {
                 run,
                 seq: EventSeq::new(0),
                 step: StepIdx::new(cycle),
                 attempt: 1,
             };
-            journal.append_journaled(&event).expect("append");
-            journal.close().expect("close should succeed");
+            journal.append_journaled(&event)?;
+            journal.close()?;
         }
 
-        let journal = FjallJournal::open(&path, None).expect("reopen");
+        let journal = FjallJournal::open(&path, None)?;
         for cycle in 0..10 {
-            let run = RunId::new((cycle as u64) + 1);
-            let events = journal.events_for_run(run).expect("replay should succeed");
-            assert_eq!(events.len(), 1, "cycle {} should have 1 event", cycle);
-            assert_eq!(events[0].seq(), EventSeq::new(0));
+            let run = RunId::new((u64::try_from(cycle)?) + 1);
+            let events = journal.events_for_run(run)?;
+            check_assert_eq!(events.len(), 1, "cycle {} should have 1 event", cycle);
+            check_assert_eq!(
+                (*events.first().ok_or("events fixture index out of range")?).seq(),
+                EventSeq::new(0)
+            );
         }
+        Ok(())
     }
 
     #[test]
-    fn rapid_open_close_without_writes() {
-        let temp = tempfile::tempdir().expect("tempdir");
+    fn rapid_open_close_without_writes() -> crate::test_assertions::TestResult {
+        let temp = tempfile::tempdir()?;
         let path = temp.path().to_path_buf();
 
         for _ in 0..20 {
-            let mut journal = FjallJournal::open(&path, None).expect("open");
-            journal.close().expect("close should succeed");
+            let mut journal = FjallJournal::open(&path, None)?;
+            journal.close()?;
         }
 
-        let journal = FjallJournal::open(&path, None).expect("reopen");
-        let events = journal.events_for_run(RunId::new(1)).expect("replay");
-        assert_eq!(events.len(), 0, "empty journal after close cycles");
+        let journal = FjallJournal::open(&path, None)?;
+        let events = journal.events_for_run(RunId::new(1))?;
+        check_assert_eq!(events.len(), 0, "empty journal after close cycles");
+        Ok(())
     }
 
     #[test]
-    fn open_append_close_reopen_verify() {
-        let temp = tempfile::tempdir().expect("tempdir");
+    fn open_append_close_reopen_verify() -> crate::test_assertions::TestResult {
+        let temp = tempfile::tempdir()?;
         let path = temp.path().to_path_buf();
 
         {
-            let mut journal = FjallJournal::open(&path, None).expect("open 1");
+            let mut journal = FjallJournal::open(&path, None)?;
             let run = RunId::new(42);
-            journal
-                .append_journaled(&JournalEvent::RunAccepted {
-                    run,
-                    seq: EventSeq::new(0),
-                    workflow: WorkflowDigest::from_bytes([0x99; 32]),
-                })
-                .expect("append");
-            journal.close().expect("close 1");
+            journal.append_journaled(&JournalEvent::RunAccepted {
+                run,
+                seq: EventSeq::new(0),
+                workflow: WorkflowDigest::from_bytes([0x99; 32]),
+            })?;
+            journal.close()?;
         }
 
         {
-            let mut journal = FjallJournal::open(&path, None).expect("open 2");
+            let mut journal = FjallJournal::open(&path, None)?;
             let run = RunId::new(42);
-            journal
-                .append_journaled(&JournalEvent::StepStarted {
-                    run,
-                    seq: EventSeq::new(1),
-                    step: StepIdx::new(0),
-                    attempt: 1,
-                })
-                .expect("append 2");
-            journal.close().expect("close 2");
+            journal.append_journaled(&JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(1),
+                step: StepIdx::new(0),
+                attempt: 1,
+            })?;
+            journal.close()?;
         }
 
-        let journal = FjallJournal::open(&path, None).expect("open final");
-        let events = journal.events_for_run(RunId::new(42)).expect("replay");
-        assert_eq!(events.len(), 2, "should have 2 events across close/reopen");
-        assert_eq!(events[0].seq(), EventSeq::new(0));
-        assert_eq!(events[1].seq(), EventSeq::new(1));
+        let journal = FjallJournal::open(&path, None)?;
+        let events = journal.events_for_run(RunId::new(42))?;
+        check_assert_eq!(events.len(), 2, "should have 2 events across close/reopen");
+        check_assert_eq!(
+            (*events.first().ok_or("events fixture index out of range")?).seq(),
+            EventSeq::new(0)
+        );
+        check_assert_eq!(
+            (*events.get(1).ok_or("events fixture index out of range")?).seq(),
+            EventSeq::new(1)
+        );
+        Ok(())
     }
 
     #[test]
@@ -558,7 +560,8 @@ mod edge_case_tests {
     }
 
     #[test]
-    fn decode_rejects_zero_max_payload_with_nonzero_payload() {
+    fn decode_rejects_zero_max_payload_with_nonzero_payload() -> crate::test_assertions::TestResult
+    {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -570,14 +573,14 @@ mod edge_case_tests {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        )
-        .expect("encode should succeed");
+        )?;
 
         let result = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 0);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadTooLarge { .. })),
             "zero max_payload_len with nonzero payload must be rejected"
         );
+        Ok(())
     }
 
     #[test]
@@ -591,8 +594,9 @@ mod edge_case_tests {
     }
 
     #[test]
-    fn batch_commit_then_second_batch_with_same_run_seq_rejected() {
-        let (_temp, journal) = temp_journal();
+    fn batch_commit_then_second_batch_with_same_run_seq_rejected()
+    -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let run = RunId::new(1);
         let event = JournalEvent::StepStarted {
             run,
@@ -602,20 +606,21 @@ mod edge_case_tests {
         };
 
         let mut batch1 = journal.batch();
-        batch1.append_event(&event).expect("first batch append");
-        batch1.commit().expect("first commit");
+        batch1.append_event(&event)?;
+        batch1.commit()?;
 
         let mut batch2 = journal.batch();
         let result = batch2.append_event(&event);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::DuplicateEvent { .. })),
             "duplicate event in separate batch must be rejected"
         );
+        Ok(())
     }
 
     #[test]
-    fn batch_len_zero_after_digest_mismatch_abort() {
-        let (_temp, journal) = temp_journal();
+    fn batch_len_zero_after_digest_mismatch_abort() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let source = b"real".to_vec();
         let wrong = WorkflowDigest::from_bytes([0xFF; 32]);
         let record = WorkflowSourceRecord {
@@ -624,77 +629,79 @@ mod edge_case_tests {
         };
 
         let mut batch = journal.batch();
-        let _ = batch.put_workflow_source(&record);
-        assert_eq!(
+        check_condition!(matches!(
+            batch.put_workflow_source(&record),
+            Err(JournalError::PayloadDigestMismatch)
+        ));
+        check_assert_eq!(
             batch.len(),
             0,
             "batch should report 0 after digest mismatch abort"
         );
+        Ok(())
     }
 
     #[test]
-    fn empty_batch_strict_commits_successfully() {
-        let (_temp, journal) = temp_journal();
+    fn empty_batch_strict_commits_successfully() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
         let batch = journal.batch();
         let batch = batch.strict();
-        assert!(batch.is_empty());
-        batch.commit().expect("empty strict batch commit");
+        check_condition!(batch.is_empty());
+        batch.commit()?;
+        Ok(())
     }
 
     #[test]
-    fn queue_capacity_one_single_enqueue_dequeue() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT).expect("queue");
+    fn queue_capacity_one_single_enqueue_dequeue() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT)?;
         let run = RunId::new(42);
-        queue
-            .enqueue_journaled(JournalEvent::StepStarted {
-                run,
-                seq: EventSeq::new(0),
-                step: StepIdx::new(0),
-                attempt: 1,
-            })
-            .expect("enqueue");
-        queue.flush_batch(&journal).expect("flush");
-        let events = journal.events_for_run(run).expect("replay");
-        assert_eq!(events.len(), 1);
+        queue.enqueue_journaled(JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(0),
+            step: StepIdx::new(0),
+            attempt: 1,
+        })?;
+        queue.flush_batch(&journal)?;
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 1);
+        Ok(())
     }
 
     #[test]
-    fn queue_drain_all_with_large_batch_relative_to_capacity() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 10, StorageLimits::DEFAULT).expect("queue");
+    fn queue_drain_all_with_large_batch_relative_to_capacity() -> crate::test_assertions::TestResult
+    {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 10, StorageLimits::DEFAULT)?;
         let run = RunId::new(100);
         for i in 0..4u64 {
-            queue
-                .enqueue_journaled(JournalEvent::StepStarted {
-                    run,
-                    seq: EventSeq::new(i),
-                    step: StepIdx::new(i as u16),
-                    attempt: 1,
-                })
-                .expect("enqueue");
+            queue.enqueue_journaled(JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(i),
+                step: StepIdx::new(u16::try_from(i)?),
+                attempt: 1,
+            })?;
         }
-        queue.drain_all(&journal).expect("drain_all");
-        let events = journal.events_for_run(run).expect("replay");
-        assert_eq!(events.len(), 4);
+        queue.drain_all(&journal)?;
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(events.len(), 4);
+        Ok(())
     }
 
     #[test]
-    fn queue_rejects_all_writes_after_shutdown() {
-        let (_temp, journal) = temp_journal();
-        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT).expect("queue");
+    fn queue_rejects_all_writes_after_shutdown() -> crate::test_assertions::TestResult {
+        let (_temp, journal) = temp_journal()?;
+        let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
         let run = RunId::new(1);
 
-        queue
-            .enqueue_journaled(JournalEvent::StepStarted {
-                run,
-                seq: EventSeq::new(0),
-                step: StepIdx::new(0),
-                attempt: 1,
-            })
-            .expect("enqueue");
+        queue.enqueue_journaled(JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(0),
+            step: StepIdx::new(0),
+            attempt: 1,
+        })?;
 
-        queue.shutdown(&journal).expect("shutdown");
+        queue.shutdown(&journal)?;
 
         let result_j = queue.enqueue_journaled(JournalEvent::StepStarted {
             run,
@@ -702,7 +709,7 @@ mod edge_case_tests {
             step: StepIdx::new(1),
             attempt: 1,
         });
-        assert!(matches!(result_j, Err(JournalError::QueueShutdown)));
+        check_condition!(matches!(result_j, Err(JournalError::QueueShutdown)));
 
         let result_s = queue.enqueue_strict(JournalEvent::StepStarted {
             run,
@@ -710,6 +717,7 @@ mod edge_case_tests {
             step: StepIdx::new(2),
             attempt: 1,
         });
-        assert!(matches!(result_s, Err(JournalError::QueueShutdown)));
+        check_condition!(matches!(result_s, Err(JournalError::QueueShutdown)));
+        Ok(())
     }
 }

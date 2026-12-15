@@ -1,6 +1,6 @@
 #[test]
-fn encode_rejects_workflow_source_payload_exceeding_max() -> Result<(), JournalError> {
-    let large_source = vec![0u8; (MAX_WORKFLOW_SOURCE_BYTES as usize).saturating_add(1)];
+fn encode_rejects_workflow_source_payload_exceeding_max() -> crate::test_assertions::TestResult {
+    let large_source = vec![0u8; (usize::try_from(MAX_WORKFLOW_SOURCE_BYTES)?).saturating_add(1)];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&large_source).into());
     let record = WorkflowSourceRecord {
         digest,
@@ -13,7 +13,7 @@ fn encode_rejects_workflow_source_payload_exceeding_max() -> Result<(), JournalE
         &record,
         MAX_WORKFLOW_SOURCE_BYTES,
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::PayloadTooLarge { .. })),
         "oversized workflow source must yield PayloadTooLarge, got {result:?}"
     );
@@ -21,8 +21,8 @@ fn encode_rejects_workflow_source_payload_exceeding_max() -> Result<(), JournalE
 }
 
 #[test]
-fn encode_rejects_compiled_ir_payload_exceeding_max() -> Result<(), JournalError> {
-    let large_ir = vec![0u8; (MAX_COMPILED_IR_BYTES as usize).saturating_add(1)];
+fn encode_rejects_compiled_ir_payload_exceeding_max() -> crate::test_assertions::TestResult {
+    let large_ir = vec![0u8; (usize::try_from(MAX_COMPILED_IR_BYTES)?).saturating_add(1)];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&large_ir).into());
     let record = CompiledIrRecord {
         digest,
@@ -35,7 +35,7 @@ fn encode_rejects_compiled_ir_payload_exceeding_max() -> Result<(), JournalError
         &record,
         MAX_COMPILED_IR_BYTES,
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::PayloadTooLarge { .. })),
         "oversized compiled IR must yield PayloadTooLarge, got {result:?}"
     );
@@ -43,7 +43,7 @@ fn encode_rejects_compiled_ir_payload_exceeding_max() -> Result<(), JournalError
 }
 
 #[test]
-fn encode_with_empty_source_and_generous_max_succeeds() -> Result<(), JournalError> {
+fn encode_with_empty_source_and_generous_max_succeeds() -> crate::test_assertions::TestResult {
     let empty_source: Vec<u8> = vec![];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&empty_source).into());
     let record = WorkflowSourceRecord {
@@ -57,7 +57,7 @@ fn encode_with_empty_source_and_generous_max_succeeds() -> Result<(), JournalErr
         &record,
         128,
     );
-    assert!(
+    check_condition!(
         result.is_ok(),
         "empty source with generous max should succeed, got {result:?}"
     );
@@ -65,7 +65,7 @@ fn encode_with_empty_source_and_generous_max_succeeds() -> Result<(), JournalErr
 }
 
 #[test]
-fn encode_decode_roundtrip_run_snapshot_record() -> Result<(), JournalError> {
+fn encode_decode_roundtrip_run_snapshot_record() -> crate::test_assertions::TestResult {
     let snapshot = crate::recovery::RunSnapshot {
         run: RunId::new(55),
         seq: EventSeq::new(42),
@@ -82,15 +82,15 @@ fn encode_decode_roundtrip_run_snapshot_record() -> Result<(), JournalError> {
     )?;
     let (envelope, decoded) =
         decode_record::<crate::recovery::RunSnapshot>(&bytes, MAGIC_SNAPSHOT, MAX_SNAPSHOT_BYTES)?;
-    assert_eq!(envelope.magic, MAGIC_SNAPSHOT);
-    assert_eq!(envelope.record_kind, RecordKind::Snapshot.id());
-    assert_eq!(envelope.sequence, 42);
-    assert_eq!(decoded, snapshot);
+    check_assert_eq!(envelope.magic, MAGIC_SNAPSHOT);
+    check_assert_eq!(envelope.record_kind, RecordKind::Snapshot.id());
+    check_assert_eq!(envelope.sequence, 42);
+    check_assert_eq!(decoded, snapshot);
     Ok(())
 }
 
 #[test]
-fn encode_decode_snapshot_large_slots_empty_taint() -> Result<(), JournalError> {
+fn encode_decode_snapshot_large_slots_empty_taint() -> crate::test_assertions::TestResult {
     let slots = vec![0xAB_u8; 8192];
     let snapshot = crate::recovery::RunSnapshot {
         run: RunId::new(100),
@@ -108,13 +108,13 @@ fn encode_decode_snapshot_large_slots_empty_taint() -> Result<(), JournalError> 
     )?;
     let (_, decoded) =
         decode_record::<crate::recovery::RunSnapshot>(&bytes, MAGIC_SNAPSHOT, MAX_SNAPSHOT_BYTES)?;
-    assert_eq!(decoded.slots, slots);
-    assert!(decoded.taint.is_empty());
+    check_assert_eq!(decoded.slots, slots);
+    check_condition!(decoded.taint.is_empty());
     Ok(())
 }
 
 #[test]
-fn decode_record_header_succeeds_without_payload() -> Result<(), JournalError> {
+fn decode_record_header_succeeds_without_payload() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -129,20 +129,21 @@ fn decode_record_header_succeeds_without_payload() -> Result<(), JournalError> {
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
     let header = decode_record_header(
-        &full[..RECORD_HEADER_BYTES],
+        full.get(..RECORD_HEADER_BYTES)
+            .ok_or("full fixture index out of range")?,
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(header.magic, MAGIC_JOURNAL_EVENT);
-    assert_eq!(header.schema_version, CURRENT_SCHEMA_VERSION);
-    assert_eq!(header.record_kind, RecordKind::RunCancelled.id());
-    assert_eq!(header.header_len, RECORD_HEADER_LEN);
-    assert!(header.payload_len > 0);
+    check_assert_eq!(header.magic, MAGIC_JOURNAL_EVENT);
+    check_assert_eq!(header.schema_version, CURRENT_SCHEMA_VERSION);
+    check_assert_eq!(header.record_kind, RecordKind::RunCancelled.id());
+    check_assert_eq!(header.header_len, RECORD_HEADER_LEN);
+    check_condition!(header.payload_len > 0);
     Ok(())
 }
 
 #[test]
-fn encoded_size_matches_header_declared_payload_len() -> Result<(), JournalError> {
+fn encoded_size_matches_header_declared_payload_len() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunAccepted {
         run: RunId::new(99),
         seq: EventSeq::new(5),
@@ -158,7 +159,7 @@ fn encoded_size_matches_header_declared_payload_len() -> Result<(), JournalError
     let header =
         decode_record_header(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
     let payload_len = usize::try_from(header.payload_len).unwrap_or(0);
-    assert_eq!(
+    check_assert_eq!(
         bytes.len(),
         RECORD_HEADER_BYTES.saturating_add(payload_len),
         "total bytes must equal header plus declared payload length"
@@ -167,7 +168,7 @@ fn encoded_size_matches_header_declared_payload_len() -> Result<(), JournalError
 }
 
 #[test]
-fn encode_produces_valid_envelope_for_each_record_type() -> Result<(), JournalError> {
+fn encode_produces_valid_envelope_for_each_record_type() -> crate::test_assertions::TestResult {
     let source = b"test".to_vec();
     let ws_digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
     let ws_record = WorkflowSourceRecord {
@@ -186,7 +187,7 @@ fn encode_produces_valid_envelope_for_each_record_type() -> Result<(), JournalEr
         MAGIC_WORKFLOW_SOURCE,
         MAX_WORKFLOW_SOURCE_BYTES,
     )?;
-    assert_eq!(ws_env.magic, MAGIC_WORKFLOW_SOURCE);
+    check_assert_eq!(ws_env.magic, MAGIC_WORKFLOW_SOURCE);
 
     let ir = b"ir".to_vec();
     let ir_digest = WorkflowDigest::from_bytes(blake3::hash(&ir).into());
@@ -206,7 +207,7 @@ fn encode_produces_valid_envelope_for_each_record_type() -> Result<(), JournalEr
         MAGIC_COMPILED_ARTIFACT,
         MAX_COMPILED_IR_BYTES,
     )?;
-    assert_eq!(ir_env.magic, MAGIC_COMPILED_ARTIFACT);
+    check_assert_eq!(ir_env.magic, MAGIC_COMPILED_ARTIFACT);
 
     let blob_data = vec![0xDE_u8, 0xAD];
     let blob_digest: [u8; DIGEST_BYTES] = blake3::hash(&blob_data).into();
@@ -222,13 +223,13 @@ fn encode_produces_valid_envelope_for_each_record_type() -> Result<(), JournalEr
         MAX_BLOB_BYTES,
     )?;
     let (blob_env, _) = decode_record::<BlobRecord>(&blob_bytes, MAGIC_BLOB, MAX_BLOB_BYTES)?;
-    assert_eq!(blob_env.magic, MAGIC_BLOB);
+    check_assert_eq!(blob_env.magic, MAGIC_BLOB);
 
     Ok(())
 }
 
 #[test]
-fn magic_journal_event_accepts_all_journal_event_kinds() -> Result<(), JournalError> {
+fn magic_journal_event_accepts_all_journal_event_kinds() -> crate::test_assertions::TestResult {
     let journal_kinds = [
         RecordKind::RunAccepted,
         RecordKind::StepStarted,
@@ -264,7 +265,7 @@ fn magic_journal_event_accepts_all_journal_event_kinds() -> Result<(), JournalEr
             &payload,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             result.is_ok(),
             "MAGIC_JOURNAL_EVENT should accept kind {:?} (id {}), got {:?}",
             kind,
@@ -276,7 +277,7 @@ fn magic_journal_event_accepts_all_journal_event_kinds() -> Result<(), JournalEr
 }
 
 #[test]
-fn corrupted_payload_byte_is_detected() -> Result<(), JournalError> {
+fn corrupted_payload_byte_is_detected() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunAccepted {
         run: RunId::new(42),
         seq: EventSeq::new(0),
@@ -299,7 +300,7 @@ fn corrupted_payload_byte_is_detected() -> Result<(), JournalError> {
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "corrupted first payload byte must yield PayloadDigestMismatch, got {:?}",
             result
@@ -309,7 +310,8 @@ fn corrupted_payload_byte_is_detected() -> Result<(), JournalError> {
 }
 
 #[test]
-fn forged_payload_trailing_postcard_bytes_are_rejected_exactly() -> Result<(), JournalError> {
+fn forged_payload_trailing_postcard_bytes_are_rejected_exactly()
+-> crate::test_assertions::TestResult {
     let event = JournalEvent::RunAccepted {
         run: RunId::new(43),
         seq: EventSeq::new(0),
@@ -328,7 +330,7 @@ fn forged_payload_trailing_postcard_bytes_are_rejected_exactly() -> Result<(), J
     )?;
     let result =
         decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(JournalError::PostcardDecodeFailed(
@@ -342,7 +344,7 @@ fn forged_payload_trailing_postcard_bytes_are_rejected_exactly() -> Result<(), J
 }
 
 #[test]
-fn fully_corrupted_crc_is_detected() -> Result<(), JournalError> {
+fn fully_corrupted_crc_is_detected() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -363,7 +365,7 @@ fn fully_corrupted_crc_is_detected() -> Result<(), JournalError> {
     }
     let result =
         decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::HeaderChecksumMismatch)),
         "fully corrupted CRC must yield HeaderChecksumMismatch, got {:?}",
         result
@@ -389,7 +391,7 @@ fn encode_accepts_index_update_kind_with_index_record_magic() {
 }
 
 #[test]
-fn decode_record_header_rejects_kind_family_mismatch() -> Result<(), JournalError> {
+fn decode_record_header_rejects_kind_family_mismatch() -> crate::test_assertions::TestResult {
     let payload = b"test data";
     let mut header = encode_record_header(
         MAGIC_JOURNAL_EVENT,
@@ -411,7 +413,7 @@ fn decode_record_header_rejects_kind_family_mismatch() -> Result<(), JournalErro
     }
 
     let result = decode_record_header(&header, MAGIC_JOURNAL_EVENT, 1024);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::RecordKindFamilyMismatch { .. })),
         "kind family mismatch in header must be rejected, got {:?}",
         result
@@ -420,7 +422,7 @@ fn decode_record_header_rejects_kind_family_mismatch() -> Result<(), JournalErro
 }
 
 #[test]
-fn encode_decode_header_with_max_sequence_roundtrip() -> Result<(), JournalError> {
+fn encode_decode_header_with_max_sequence_roundtrip() -> crate::test_assertions::TestResult {
     let payload = b"data";
     let header = encode_record_header(
         MAGIC_SNAPSHOT,
@@ -430,12 +432,12 @@ fn encode_decode_header_with_max_sequence_roundtrip() -> Result<(), JournalError
         MAX_SNAPSHOT_BYTES,
     )?;
     let decoded = decode_record_header(&header, MAGIC_SNAPSHOT, MAX_SNAPSHOT_BYTES)?;
-    assert_eq!(decoded.sequence, u64::MAX);
+    check_assert_eq!(decoded.sequence, u64::MAX);
     Ok(())
 }
 
 #[test]
-fn empty_blob_record_round_trip_through_codec() -> Result<(), JournalError> {
+fn empty_blob_record_round_trip_through_codec() -> crate::test_assertions::TestResult {
     let empty: Vec<u8> = vec![];
     let digest: [u8; DIGEST_BYTES] = blake3::hash(&empty).into();
     let record = BlobRecord {
@@ -444,8 +446,8 @@ fn empty_blob_record_round_trip_through_codec() -> Result<(), JournalError> {
     };
     let bytes = encode_record(MAGIC_BLOB, RecordKind::Blob, 0, &record, MAX_BLOB_BYTES)?;
     let (_, decoded) = decode_record::<BlobRecord>(&bytes, MAGIC_BLOB, MAX_BLOB_BYTES)?;
-    assert_eq!(decoded.bytes.len(), 0);
-    assert_eq!(decoded.digest, digest);
+    check_assert_eq!(decoded.bytes.len(), 0);
+    check_assert_eq!(decoded.digest, digest);
     Ok(())
 }
 
@@ -474,19 +476,19 @@ fn validate_replayed_event_with_max_run_and_seq() {
 }
 
 #[test]
-fn next_seq_from_zero_yields_one() -> Result<(), JournalError> {
+fn next_seq_from_zero_yields_one() -> crate::test_assertions::TestResult {
     let result = next_seq(EventSeq::new(0))?;
-    assert_eq!(result.get(), 1);
+    check_assert_eq!(result.get(), 1);
     Ok(())
 }
 
 #[test]
-fn header_with_zero_length_payload_has_valid_blake3_digest() -> Result<(), JournalError> {
+fn header_with_zero_length_payload_has_valid_blake3_digest() -> crate::test_assertions::TestResult {
     let empty_payload: &[u8] = &[];
     let header = encode_record_header(MAGIC_BLOB, RecordKind::Blob, 0, empty_payload, 1024)?;
     let decoded = decode_record_header(&header, MAGIC_BLOB, 1024)?;
     let expected_array: [u8; DIGEST_BYTES] = blake3::hash(empty_payload).into();
-    assert_eq!(decoded.payload_digest, expected_array);
+    check_assert_eq!(decoded.payload_digest, expected_array);
     Ok(())
 }
 
@@ -502,7 +504,7 @@ fn verify_digest_match_empty_payload() {
 }
 
 #[test]
-fn decode_with_valid_header_but_garbage_payload_fails() -> Result<(), JournalError> {
+fn decode_with_valid_header_but_garbage_payload_fails() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunCancelled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -524,7 +526,9 @@ fn decode_with_valid_header_but_garbage_payload_fails() -> Result<(), JournalErr
         }
     }
 
-    let payload = &bytes[payload_start..];
+    let payload = bytes
+        .get(payload_start..)
+        .ok_or("bytes fixture index out of range")?;
     let new_digest = blake3::hash(payload);
     let digest_bytes = new_digest.as_bytes();
     for (i, &b) in digest_bytes.iter().enumerate() {
@@ -533,7 +537,11 @@ fn decode_with_valid_header_but_garbage_payload_fails() -> Result<(), JournalErr
         }
     }
 
-    let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
+    let checksum = crc32c::crc32c(
+        bytes
+            .get(..CRC_OFFSET)
+            .ok_or("bytes fixture index out of range")?,
+    );
     let crc_bytes = checksum.to_le_bytes();
     for (i, &b) in crc_bytes.iter().enumerate() {
         if let Some(byte) = bytes.get_mut(CRC_OFFSET.saturating_add(i)) {
@@ -543,7 +551,7 @@ fn decode_with_valid_header_but_garbage_payload_fails() -> Result<(), JournalErr
 
     let result =
         decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::PostcardDecodeFailed(_))),
         "garbage payload with valid header should yield PostcardDecodeFailed, got {:?}",
         result
@@ -552,7 +560,7 @@ fn decode_with_valid_header_but_garbage_payload_fails() -> Result<(), JournalErr
 }
 
 #[test]
-fn header_encode_decode_consistency_for_all_magics() -> Result<(), JournalError> {
+fn header_encode_decode_consistency_for_all_magics() -> crate::test_assertions::TestResult {
     let payload = b"consistency test payload data";
 
     let test_cases: Vec<(u32, RecordKind, u32)> = vec![
@@ -583,21 +591,23 @@ fn header_encode_decode_consistency_for_all_magics() -> Result<(), JournalError>
     for (magic, kind, max_len) in &test_cases {
         let header = encode_record_header(*magic, *kind, 42, payload, *max_len)?;
         let decoded = decode_record_header(&header, *magic, *max_len)?;
-        assert_eq!(decoded.magic, *magic, "magic mismatch for kind {:?}", kind);
-        assert_eq!(
+        check_assert_eq!(decoded.magic, *magic, "magic mismatch for kind {:?}", kind);
+        check_assert_eq!(
             decoded.record_kind,
             kind.id(),
             "kind mismatch for {:?}",
             kind
         );
-        assert_eq!(decoded.sequence, 42, "sequence mismatch for {:?}", kind);
-        assert_eq!(
-            decoded.schema_version, CURRENT_SCHEMA_VERSION,
+        check_assert_eq!(decoded.sequence, 42, "sequence mismatch for {:?}", kind);
+        check_assert_eq!(
+            decoded.schema_version,
+            CURRENT_SCHEMA_VERSION,
             "schema version mismatch for {:?}",
             kind
         );
-        assert_eq!(
-            decoded.header_len, RECORD_HEADER_LEN,
+        check_assert_eq!(
+            decoded.header_len,
+            RECORD_HEADER_LEN,
             "header_len mismatch for {:?}",
             kind
         );

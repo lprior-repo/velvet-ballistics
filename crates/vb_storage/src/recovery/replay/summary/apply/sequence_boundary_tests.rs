@@ -41,7 +41,7 @@ fn summary_rejects_sequence_sentinel_at_first_or_later_event() {
 }
 
 #[test]
-fn summary_accepts_highest_nonsentinel_sequence() -> Result<(), RecoveryError> {
+fn summary_accepts_highest_nonsentinel_sequence() -> crate::test_assertions::TestResult {
     let run = RunId::new(81_402);
     let seq = EventSeq::new(EventSeq::MAX.get() - 1);
     let hydration = summarize_recovery_events(&[
@@ -53,10 +53,10 @@ fn summary_accepts_highest_nonsentinel_sequence() -> Result<(), RecoveryError> {
         },
     ])?;
     let summary = hydration.summary();
-    assert_eq!(summary.run, run);
-    assert_eq!(summary.first_seq, EventSeq::ZERO);
-    assert_eq!(summary.last_seq, seq);
-    assert_eq!(summary.terminal, Some(RecoveryTerminalState::Failed));
+    check_assert_eq!(summary.run, run);
+    check_assert_eq!(summary.first_seq, EventSeq::ZERO);
+    check_assert_eq!(summary.last_seq, seq);
+    check_assert_eq!(summary.terminal, Some(RecoveryTerminalState::Failed));
     Ok(())
 }
 

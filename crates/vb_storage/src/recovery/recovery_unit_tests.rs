@@ -382,7 +382,7 @@ mod tests {
     }
 
     #[test]
-    fn summarize_recovery_events_with_run_finished() {
+    fn summarize_recovery_events_with_run_finished() -> crate::test_assertions::TestResult {
         let run = RunId::new(100);
         let workflow = sample_digest(7);
         let events = vec![
@@ -405,22 +405,23 @@ mod tests {
             },
         ];
         let result = summarize_recovery_events(&events);
-        assert!(matches!(result, Ok(_)));
-        let hydration = result.unwrap();
+        check_condition!(result.is_ok());
+        let hydration = result?;
         let summary = hydration.summary();
-        assert_eq!(summary.run, run);
-        assert_eq!(summary.workflow, Some(workflow));
-        assert_eq!(summary.steps_started, 1);
-        assert_eq!(
+        check_assert_eq!(summary.run, run);
+        check_assert_eq!(summary.workflow, Some(workflow));
+        check_assert_eq!(summary.steps_started, 1);
+        check_assert_eq!(
             summary.terminal,
             Some(RecoveryTerminalState::Finished {
                 result: SlotIdx::new(0)
             })
         );
+        Ok(())
     }
 
     #[test]
-    fn summarize_recovery_events_with_run_cancelled() {
+    fn summarize_recovery_events_with_run_cancelled() -> crate::test_assertions::TestResult {
         let run = RunId::new(101);
         let events = vec![
             JournalEvent::RunAccepted {
@@ -436,14 +437,15 @@ mod tests {
             },
         ];
         let result = summarize_recovery_events(&events);
-        assert!(matches!(result, Ok(_)));
-        let hydration = result.unwrap();
+        check_condition!(result.is_ok());
+        let hydration = result?;
         let summary = hydration.summary();
-        assert_eq!(summary.terminal, Some(RecoveryTerminalState::Cancelled));
+        check_assert_eq!(summary.terminal, Some(RecoveryTerminalState::Cancelled));
+        Ok(())
     }
 
     #[test]
-    fn summarize_recovery_events_with_run_failed() {
+    fn summarize_recovery_events_with_run_failed() -> crate::test_assertions::TestResult {
         let run = RunId::new(102);
         let events = vec![
             JournalEvent::RunAccepted {
@@ -458,14 +460,15 @@ mod tests {
             },
         ];
         let result = summarize_recovery_events(&events);
-        assert!(matches!(result, Ok(_)));
-        let hydration = result.unwrap();
+        check_condition!(result.is_ok());
+        let hydration = result?;
         let summary = hydration.summary();
-        assert_eq!(summary.terminal, Some(RecoveryTerminalState::Failed));
+        check_assert_eq!(summary.terminal, Some(RecoveryTerminalState::Failed));
+        Ok(())
     }
 
     #[test]
-    fn summarize_recovery_events_counts_all_event_types() {
+    fn summarize_recovery_events_counts_all_event_types() -> crate::test_assertions::TestResult {
         let run = RunId::new(103);
         let events = vec![
             JournalEvent::RunAccepted {
@@ -515,20 +518,21 @@ mod tests {
             },
         ];
         let result = summarize_recovery_events(&events);
-        assert!(matches!(result, Ok(_)));
-        let hydration = result.unwrap();
+        check_condition!(result.is_ok());
+        let hydration = result?;
         let summary = hydration.summary();
-        assert_eq!(summary.steps_started, 1);
-        assert_eq!(summary.steps_succeeded, 1);
-        assert_eq!(summary.actions_scheduled, 1);
-        assert_eq!(summary.actions_resolved, 1);
-        assert_eq!(summary.slots_written, 1);
-        assert_eq!(summary.slots_written, 1);
-        assert_eq!(summary.suspensions, 1);
+        check_assert_eq!(summary.steps_started, 1);
+        check_assert_eq!(summary.steps_succeeded, 1);
+        check_assert_eq!(summary.actions_scheduled, 1);
+        check_assert_eq!(summary.actions_resolved, 1);
+        check_assert_eq!(summary.slots_written, 1);
+        check_assert_eq!(summary.slots_written, 1);
+        check_assert_eq!(summary.suspensions, 1);
+        Ok(())
     }
 
     #[test]
-    fn recover_run_admission_from_events_finds_latest() {
+    fn recover_run_admission_from_events_finds_latest() -> crate::test_assertions::TestResult {
         let run = RunId::new(200);
         let first = sample_digest(1);
         let latest = sample_digest(2);
@@ -558,11 +562,12 @@ mod tests {
             },
         ];
         let admission = recover_run_admission_from_events(&events);
-        assert!(admission.is_some());
-        let admission = admission.unwrap();
-        assert_eq!(admission.run_id, run);
-        assert_eq!(admission.artifact_digest, latest);
-        assert_eq!(admission.policy, RuntimePolicy::Strict);
+        check_condition!(admission.is_some());
+        let admission = admission.ok_or("missing value")?;
+        check_assert_eq!(admission.run_id, run);
+        check_assert_eq!(admission.artifact_digest, latest);
+        check_assert_eq!(admission.policy, RuntimePolicy::Strict);
+        Ok(())
     }
 
     #[test]
@@ -585,7 +590,8 @@ mod tests {
     }
 
     #[test]
-    fn recover_runtime_frame_seed_from_events_reconstructs_pc() {
+    fn recover_runtime_frame_seed_from_events_reconstructs_pc() -> crate::test_assertions::TestResult
+    {
         let run = RunId::new(300);
         let events = vec![
             JournalEvent::RunAccepted {
@@ -607,14 +613,15 @@ mod tests {
             },
         ];
         let seed = recover_runtime_frame_seed_from_events(&events);
-        assert!(seed.is_ok());
-        let seed = seed.unwrap();
-        assert_eq!(seed.pc, StepIdx::new(3));
-        assert_eq!(seed.step_count, 4);
+        check_condition!(seed.is_ok());
+        let seed = seed?;
+        check_assert_eq!(seed.pc, StepIdx::new(3));
+        check_assert_eq!(seed.step_count, 4);
+        Ok(())
     }
 
     #[test]
-    fn recover_runtime_frame_seed_from_events_no_steps() {
+    fn recover_runtime_frame_seed_from_events_no_steps() -> crate::test_assertions::TestResult {
         let run = RunId::new(301);
         let events = vec![JournalEvent::RunAccepted {
             run,
@@ -622,15 +629,17 @@ mod tests {
             workflow: sample_digest(12),
         }];
         let seed = recover_runtime_frame_seed_from_events(&events);
-        assert!(seed.is_ok());
-        let seed = seed.unwrap();
-        assert_eq!(seed.step_count, 0);
-        assert_eq!(seed.first_step, StepIdx::ZERO);
-        assert_eq!(seed.pc, StepIdx::ZERO);
+        check_condition!(seed.is_ok());
+        let seed = seed?;
+        check_assert_eq!(seed.step_count, 0);
+        check_assert_eq!(seed.first_step, StepIdx::ZERO);
+        check_assert_eq!(seed.pc, StepIdx::ZERO);
+        Ok(())
     }
 
     #[test]
-    fn recover_runtime_frame_seed_from_events_with_asking_step() {
+    fn recover_runtime_frame_seed_from_events_with_asking_step()
+    -> crate::test_assertions::TestResult {
         let run = RunId::new(302);
         let events = vec![
             JournalEvent::RunAccepted {
@@ -646,16 +655,18 @@ mod tests {
             },
         ];
         let seed = recover_runtime_frame_seed_from_events(&events);
-        assert!(seed.is_ok());
-        let seed = seed.unwrap();
-        assert!(seed.steps.iter().any(|e| {
+        check_condition!(seed.is_ok());
+        let seed = seed?;
+        check_condition!(seed.steps.iter().any(|e| {
             e.step == StepIdx::new(0)
                 && e.state == crate::recovery::types::RecoveredStepState::Asking
         }));
+        Ok(())
     }
 
     #[test]
-    fn recover_runtime_frame_seed_from_events_with_waiting_step() {
+    fn recover_runtime_frame_seed_from_events_with_waiting_step()
+    -> crate::test_assertions::TestResult {
         let run = RunId::new(303);
         let events = vec![
             JournalEvent::RunAccepted {
@@ -671,12 +682,13 @@ mod tests {
             },
         ];
         let seed = recover_runtime_frame_seed_from_events(&events);
-        assert!(seed.is_ok());
-        let seed = seed.unwrap();
-        assert!(seed.steps.iter().any(|e| {
+        check_condition!(seed.is_ok());
+        let seed = seed?;
+        check_condition!(seed.steps.iter().any(|e| {
             e.step == StepIdx::new(1)
                 && e.state == crate::recovery::types::RecoveredStepState::Waiting
         }));
+        Ok(())
     }
 
     #[test]
@@ -877,7 +889,7 @@ mod tests {
     }
 
     #[test]
-    fn replay_events_skips_old_attempt_events() {
+    fn replay_events_skips_old_attempt_events() -> crate::test_assertions::TestResult {
         let run = RunId::new(500);
         let events = vec![
             JournalEvent::StepStarted {
@@ -895,9 +907,10 @@ mod tests {
         ];
         let mut tracker = ActionReplayTracker::new();
         let result = replay_events(&events, &mut tracker, &[]);
-        assert!(matches!(result, Ok(_)));
-        let replayed = result.unwrap();
-        assert_eq!(replayed.len(), 2);
+        check_condition!(result.is_ok());
+        let replayed = result?;
+        check_assert_eq!(replayed.len(), 2);
+        Ok(())
     }
 
     #[test]
@@ -923,16 +936,17 @@ mod tests {
         ];
         let mut tracker = ActionReplayTracker::new();
         let result = replay_events(&events, &mut tracker, &[]);
-        assert!(matches!(result, Ok(_)));
+        assert_eq!(result.ok(), Some(events));
         assert!(tracker.is_resolved(action, step));
     }
 
     #[test]
-    fn replay_events_empty_input_succeeds() {
+    fn replay_events_empty_input_succeeds() -> crate::test_assertions::TestResult {
         let mut tracker = ActionReplayTracker::new();
         let result = replay_events(&[], &mut tracker, &[]);
-        assert!(matches!(result, Ok(_)));
-        assert!(result.unwrap().is_empty());
+        check_condition!(result.is_ok());
+        check_condition!(result?.is_empty());
+        Ok(())
     }
 
     #[test]
@@ -978,7 +992,8 @@ mod tests {
     }
 
     #[test]
-    fn extract_terminal_returns_runkilled_when_no_other_terminal_present() {
+    fn extract_terminal_returns_runkilled_when_no_other_terminal_present()
+    -> crate::test_assertions::TestResult {
         let run = RunId::new(1011);
         let events = vec![
             JournalEvent::RunAccepted {
@@ -992,8 +1007,9 @@ mod tests {
                 attempt: 1,
             },
         ];
-        let terminal = extract_terminal(&events).expect("RunKilled must be extracted");
-        assert!(matches!(terminal, JournalEvent::RunKilled { .. }));
+        let terminal = extract_terminal(&events).ok_or("RunKilled must be extracted")?;
+        check_condition!(matches!(terminal, JournalEvent::RunKilled { .. }));
+        Ok(())
     }
 
     #[test]

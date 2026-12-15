@@ -55,7 +55,7 @@ mod tests {
             extra: None,
             attempt: 1,
         };
-        assert_eq!(valid_event.slot_value()?, Some(SlotValue::I64(42)));
+        check_assert_eq!(valid_event.slot_value()?, Some(SlotValue::I64(42)));
 
         let mut trailing_bytes = valid_bytes;
         trailing_bytes.push(0xAA);
@@ -67,7 +67,7 @@ mod tests {
             extra: None,
             attempt: 1,
         };
-        assert!(matches!(
+        check_condition!(matches!(
             trailing_event.slot_value(),
             Err(JournalError::PostcardDecodeFailed(_))
         ));

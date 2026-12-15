@@ -1,11 +1,3 @@
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::unwrap_used
-)]
-
 use super::*;
 use crate::{
     JournalEvent,
@@ -80,7 +72,7 @@ fn validate_kind_family_blob_28_returns_rejection() {
 }
 
 #[test]
-fn encode_record_runkilled_produces_valid_bytes() {
+fn encode_record_runkilled_produces_valid_bytes() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunKilled {
         run: RunId::new(42),
         seq: EventSeq::new(0),
@@ -93,20 +85,21 @@ fn encode_record_runkilled_produces_valid_bytes() {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     );
-    assert!(result.is_ok(), "RunKilled event must encode successfully");
-    let bytes = result.unwrap();
-    assert!(
+    check_condition!(result.is_ok(), "RunKilled event must encode successfully");
+    let bytes = result?;
+    check_condition!(
         !bytes.is_empty(),
         "encoded RunKilled must produce non-empty bytes"
     );
-    assert!(
+    check_condition!(
         bytes.len() > RECORD_HEADER_BYTES,
         "encoded RunKilled must be larger than header alone"
     );
+    Ok(())
 }
 
 #[test]
-fn decode_record_runkilled_roundtrip() {
+fn decode_record_runkilled_roundtrip() -> crate::test_assertions::TestResult {
     let original = JournalEvent::RunKilled {
         run: RunId::new(99),
         seq: EventSeq::new(5),
@@ -118,24 +111,27 @@ fn decode_record_runkilled_roundtrip() {
         original.seq().get(),
         &original,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    )
-    .expect("encode RunKilled should succeed");
+    )?;
 
-    let (envelope, decoded) =
-        decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
-            .expect("decode RunKilled should succeed");
+    let (envelope, decoded) = decode_record::<JournalEvent>(
+        &bytes,
+        MAGIC_JOURNAL_EVENT,
+        MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+    )?;
 
-    assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-    assert_eq!(envelope.record_kind, RecordKind::RunKilled.id());
-    assert_eq!(envelope.sequence, 5);
-    assert_eq!(
-        decoded, original,
+    check_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+    check_assert_eq!(envelope.record_kind, RecordKind::RunKilled.id());
+    check_assert_eq!(envelope.sequence, 5);
+    check_assert_eq!(
+        decoded,
+        original,
         "RunKilled must round-trip through encode/decode"
     );
+    Ok(())
 }
 
 #[test]
-fn decode_journal_event_runkilled_passes_validation() {
+fn decode_journal_event_runkilled_passes_validation() -> crate::test_assertions::TestResult {
     let original = JournalEvent::RunKilled {
         run: RunId::new(10),
         seq: EventSeq::new(1),
@@ -147,19 +143,18 @@ fn decode_journal_event_runkilled_passes_validation() {
         original.seq().get(),
         &original,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    )
-    .expect("encode RunKilled should succeed");
+    )?;
 
     let (envelope, decoded) =
-        decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
-            .expect("decode_journal_event RunKilled should succeed with valid fields");
+        decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
 
-    assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-    assert_eq!(decoded, original);
+    check_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+    check_assert_eq!(decoded, original);
+    Ok(())
 }
 
 #[test]
-fn decode_journal_event_runkilled_zero_run_rejected() {
+fn decode_journal_event_runkilled_zero_run_rejected() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunKilled {
         run: RunId::new(0),
         seq: EventSeq::new(0),
@@ -171,19 +166,19 @@ fn decode_journal_event_runkilled_zero_run_rejected() {
         event.seq().get(),
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    )
-    .expect("encode should succeed even for zero-run (checked at validate level)");
+    )?;
 
     let result = decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::InvalidEvent)),
         "decode_journal_event must reject RunKilled with RunId(0), got {:?}",
         result
     );
+    Ok(())
 }
 
 #[test]
-fn decode_journal_event_runkilled_zero_attempt_rejected() {
+fn decode_journal_event_runkilled_zero_attempt_rejected() -> crate::test_assertions::TestResult {
     let event = JournalEvent::RunKilled {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -195,15 +190,15 @@ fn decode_journal_event_runkilled_zero_attempt_rejected() {
         event.seq().get(),
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    )
-    .expect("encode should succeed even for zero-attempt");
+    )?;
 
     let result = decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::InvalidEvent)),
         "decode_journal_event must reject RunKilled with attempt=0, got {:?}",
         result
     );
+    Ok(())
 }
 
 #[test]

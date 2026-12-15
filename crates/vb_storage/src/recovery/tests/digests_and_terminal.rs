@@ -1,5 +1,5 @@
 #[test]
-fn snapshot_plus_tail_rejects_event_before_snapshot() {
+fn snapshot_plus_tail_rejects_event_before_snapshot() -> crate::test_assertions::TestResult {
     let snapshot = RunSnapshot {
         run: RunId::new(1),
         seq: EventSeq::new(5),
@@ -17,28 +17,30 @@ fn snapshot_plus_tail_rejects_event_before_snapshot() {
 
     let result = recover_snapshot_plus_tail(&snapshot, &tail, &mut tracker, &[]);
     let Err(err) = result else {
-        panic!("tail event before snapshot should be rejected");
+        return Err("tail event before snapshot should be rejected".into());
     };
-    assert!(matches!(err, RecoveryError::ReplayDivergence { .. }));
+    check_condition!(matches!(err, RecoveryError::ReplayDivergence { .. }));
+    Ok(())
 }
 
 #[test]
-fn full_journal_recovery_with_no_data_fails() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn full_journal_recovery_with_no_data_fails() -> crate::test_assertions::TestResult {
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
     let mut tracker = ActionReplayTracker::new();
 
     let result = recover_full_journal(&journal, RunId::new(999), &mut tracker, &[], &[]);
     let Err(err) = result else {
-        panic!("empty journal should produce NoRecoveryData");
+        return Err("empty journal should produce NoRecoveryData".into());
     };
-    assert!(matches!(err, RecoveryError::NoRecoveryData { .. }));
+    check_condition!(matches!(err, RecoveryError::NoRecoveryData { .. }));
+    Ok(())
 }
 
 #[test]
-fn full_journal_recovery_replays_events() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn full_journal_recovery_replays_events() -> crate::test_assertions::TestResult {
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
     let run = RunId::new(42);
 
     let accepted = JournalEvent::RunAccepted {
@@ -59,24 +61,18 @@ fn full_journal_recovery_replays_events() {
         attempt: 1,
     };
 
-    journal
-        .append_journaled(&accepted)
-        .expect("setup: append accepted");
-    journal
-        .append_journaled(&started)
-        .expect("setup: append started");
-    journal
-        .append_journaled(&finished)
-        .expect("setup: append finished");
+    journal.append_journaled(&accepted)?;
+    journal.append_journaled(&started)?;
+    journal.append_journaled(&finished)?;
 
     let mut tracker = ActionReplayTracker::new();
-    let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])
-        .expect("full journal recovery should succeed");
-    assert_eq!(replayed.len(), 3);
+    let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])?;
+    check_assert_eq!(replayed.len(), 3);
+    Ok(())
 }
 
 #[test]
-fn replay_all_event_kinds() {
+fn replay_all_event_kinds() -> crate::test_assertions::TestResult {
     let run = RunId::new(7);
     let events = vec![
         JournalEvent::RunAccepted {
@@ -151,14 +147,14 @@ fn replay_all_event_kinds() {
     ];
 
     let mut tracker = ActionReplayTracker::new();
-    let replayed = replay_events(&events, &mut tracker, &[])
-        .expect("replay of all event kinds should succeed");
-    assert_eq!(replayed.len(), 11);
-    assert!(tracker.is_resolved(ActionId::new(1), StepIdx::new(0)));
+    let replayed = replay_events(&events, &mut tracker, &[])?;
+    check_assert_eq!(replayed.len(), 11);
+    check_condition!(tracker.is_resolved(ActionId::new(1), StepIdx::new(0)));
+    Ok(())
 }
 
 #[test]
-fn snapshot_plus_tail_accepts_valid_tail_events() {
+fn snapshot_plus_tail_accepts_valid_tail_events() -> crate::test_assertions::TestResult {
     let snapshot = RunSnapshot {
         run: RunId::new(10),
         seq: EventSeq::new(5),
@@ -182,13 +178,13 @@ fn snapshot_plus_tail_accepts_valid_tail_events() {
     ];
     let mut tracker = ActionReplayTracker::new();
 
-    let replayed = recover_snapshot_plus_tail(&snapshot, &tail, &mut tracker, &[])
-        .expect("valid tail events should replay successfully");
-    assert_eq!(replayed.len(), 2);
+    let replayed = recover_snapshot_plus_tail(&snapshot, &tail, &mut tracker, &[])?;
+    check_assert_eq!(replayed.len(), 2);
+    Ok(())
 }
 
 #[test]
-fn replay_detects_out_of_order_step() {
+fn replay_detects_out_of_order_step() -> crate::test_assertions::TestResult {
     let run = RunId::new(20);
     let events = vec![
         JournalEvent::StepStarted {
@@ -208,16 +204,17 @@ fn replay_detects_out_of_order_step() {
     let mut tracker = ActionReplayTracker::new();
     let result = replay_events(&events, &mut tracker, &[]);
     let Err(err) = result else {
-        panic!("out-of-order steps should cause divergence");
+        return Err("out-of-order steps should cause divergence".into());
     };
-    assert!(matches!(err, RecoveryError::ReplayDivergence { .. }));
+    check_condition!(matches!(err, RecoveryError::ReplayDivergence { .. }));
+    Ok(())
 }
 
-
 #[test]
-fn check_workflow_source_digest_returns_mismatch_when_digests_differ() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = crate::FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn check_workflow_source_digest_returns_mismatch_when_digests_differ()
+-> crate::test_assertions::TestResult {
+    let temp_dir = tempfile::tempdir()?;
+    let journal = crate::FjallJournal::open(temp_dir.path(), None)?;
 
     let run = RunId::new(100);
     let stored_digest = sample_digest(1);
@@ -226,23 +223,23 @@ fn check_workflow_source_digest_returns_mismatch_when_digests_differ() {
         seq: EventSeq::new(0),
         workflow: stored_digest,
     };
-    journal
-        .append_journaled(&event)
-        .expect("setup: append event");
+    journal.append_journaled(&event)?;
 
     let wrong_digest = sample_digest(2);
     let result = check_workflow_source_digest(&journal, run, wrong_digest);
     let Err(RecoveryError::WorkflowSourceDigestMismatch { expected, found }) = result else {
-        panic!("expected WorkflowSourceDigestMismatch, got {:?}", result);
+        return Err(format!("expected WorkflowSourceDigestMismatch, got {:?}", result).into());
     };
-    assert_eq!(expected, wrong_digest);
-    assert_eq!(found, stored_digest);
+    check_assert_eq!(expected, wrong_digest);
+    check_assert_eq!(found, stored_digest);
+    Ok(())
 }
 
 #[test]
-fn check_workflow_source_digest_succeeds_when_digests_match() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = crate::FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn check_workflow_source_digest_succeeds_when_digests_match() -> crate::test_assertions::TestResult
+{
+    let temp_dir = tempfile::tempdir()?;
+    let journal = crate::FjallJournal::open(temp_dir.path(), None)?;
 
     let run = RunId::new(101);
     let digest = sample_digest(5);
@@ -251,15 +248,15 @@ fn check_workflow_source_digest_succeeds_when_digests_match() {
         seq: EventSeq::new(0),
         workflow: digest,
     };
-    journal
-        .append_journaled(&event)
-        .expect("setup: append event");
+    journal.append_journaled(&event)?;
 
-    check_workflow_source_digest(&journal, run, digest).expect("matching digest should succeed");
+    check_workflow_source_digest(&journal, run, digest)?;
+    Ok(())
 }
 
 #[test]
-fn check_compiled_ir_digest_returns_mismatch_when_digests_differ() {
+fn check_compiled_ir_digest_returns_mismatch_when_digests_differ()
+-> crate::test_assertions::TestResult {
     let expected = sample_digest(10);
     let found = sample_digest(20);
     let result = check_compiled_ir_digest(expected, found);
@@ -268,16 +265,17 @@ fn check_compiled_ir_digest_returns_mismatch_when_digests_differ() {
         found: fnd,
     }) = result
     else {
-        panic!("expected CompiledIrDigestMismatch, got {:?}", result);
+        return Err(format!("expected CompiledIrDigestMismatch, got {:?}", result).into());
     };
-    assert_eq!(exp, expected);
-    assert_eq!(fnd, found);
+    check_assert_eq!(exp, expected);
+    check_assert_eq!(fnd, found);
+    Ok(())
 }
 
 #[test]
-fn verify_digests_returns_ok_when_all_match() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = crate::FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn verify_digests_returns_ok_when_all_match() -> crate::test_assertions::TestResult {
+    let temp_dir = tempfile::tempdir()?;
+    let journal = crate::FjallJournal::open(temp_dir.path(), None)?;
 
     let run = RunId::new(200);
     let digest = sample_digest(7);
@@ -286,9 +284,7 @@ fn verify_digests_returns_ok_when_all_match() {
         seq: EventSeq::new(0),
         workflow: digest,
     };
-    journal
-        .append_journaled(&event)
-        .expect("setup: append event");
+    journal.append_journaled(&event)?;
 
     verify_digests(
         &journal,
@@ -299,14 +295,14 @@ fn verify_digests_returns_ok_when_all_match() {
             sample_digest(8),
             FullDigestEvidence::no_contracts(),
         ),
-    )
-    .expect("matching digests at Full level should succeed");
+    )?;
+    Ok(())
 }
 
 #[test]
-fn verify_digests_returns_mismatch_when_ir_differs() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = crate::FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn verify_digests_returns_mismatch_when_ir_differs() -> crate::test_assertions::TestResult {
+    let temp_dir = tempfile::tempdir()?;
+    let journal = crate::FjallJournal::open(temp_dir.path(), None)?;
 
     let run = RunId::new(201);
     let digest = sample_digest(7);
@@ -315,25 +311,25 @@ fn verify_digests_returns_mismatch_when_ir_differs() {
         seq: EventSeq::new(0),
         workflow: digest,
     };
-    journal
-        .append_journaled(&event)
-        .expect("setup: append event");
+    journal.append_journaled(&event)?;
 
     let result = verify_digests(
         &journal,
         run,
         DigestVerificationRequest::workflow_and_ir(digest, sample_digest(8), sample_digest(9)),
     );
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RecoveryError::CompiledIrDigestMismatch { .. })
     ));
+    Ok(())
 }
 
 #[test]
-fn verify_digests_full_rejects_mismatched_action_abi_digest() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = crate::FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn verify_digests_full_rejects_mismatched_action_abi_digest() -> crate::test_assertions::TestResult
+{
+    let temp_dir = tempfile::tempdir()?;
+    let journal = crate::FjallJournal::open(temp_dir.path(), None)?;
 
     let run = RunId::new(300);
     let source = sample_digest(7);
@@ -344,9 +340,7 @@ fn verify_digests_full_rejects_mismatched_action_abi_digest() {
         seq: EventSeq::new(0),
         workflow: source,
     };
-    journal
-        .append_journaled(&event)
-        .expect("setup: append event");
+    journal.append_journaled(&event)?;
 
     let action = ActionId::new(11);
     let expected_action_abi = sample_digest(11);
@@ -368,19 +362,20 @@ fn verify_digests_full_rejects_mismatched_action_abi_digest() {
         ),
     );
 
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(RecoveryError::ActionAbiMismatch { action_id: a }) if a == action
         ),
         "verify_digests::Full must reject mismatched action-ABI digest with ActionAbiMismatch, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn verify_digests_full_rejects_mismatched_policy_digest() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = crate::FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn verify_digests_full_rejects_mismatched_policy_digest() -> crate::test_assertions::TestResult {
+    let temp_dir = tempfile::tempdir()?;
+    let journal = crate::FjallJournal::open(temp_dir.path(), None)?;
 
     let run = RunId::new(301);
     let source = sample_digest(7);
@@ -391,9 +386,7 @@ fn verify_digests_full_rejects_mismatched_policy_digest() {
         seq: EventSeq::new(0),
         workflow: source,
     };
-    journal
-        .append_journaled(&event)
-        .expect("setup: append event");
+    journal.append_journaled(&event)?;
 
     let step = StepIdx::new(2);
     let expected_policy = sample_digest(21);
@@ -415,19 +408,21 @@ fn verify_digests_full_rejects_mismatched_policy_digest() {
         ),
     );
 
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(RecoveryError::PolicyDigestMismatch { step: s }) if s == step
         ),
         "verify_digests::Full must reject mismatched policy digest with PolicyDigestMismatch, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn verify_digests_full_zero_digest_corruption_is_not_silently_equal() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = crate::FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn verify_digests_full_zero_digest_corruption_is_not_silently_equal()
+-> crate::test_assertions::TestResult {
+    let temp_dir = tempfile::tempdir()?;
+    let journal = crate::FjallJournal::open(temp_dir.path(), None)?;
 
     let run = RunId::new(302);
     let source = sample_digest(7);
@@ -438,15 +433,13 @@ fn verify_digests_full_zero_digest_corruption_is_not_silently_equal() {
         seq: EventSeq::new(0),
         workflow: source,
     };
-    journal
-        .append_journaled(&event)
-        .expect("setup: append event");
+    journal.append_journaled(&event)?;
 
     let zero = WorkflowDigest::from_bytes([0u8; 32]);
     let action = ActionId::new(13);
     let step = StepIdx::new(0);
 
-    assert_eq!(zero, zero, "sanity: zero digests are byte-equal");
+    check_assert_eq!(zero, zero, "sanity: zero digests are byte-equal");
 
     let action_evidence = [ActionAbiDigestComparison::new(
         action,
@@ -463,7 +456,7 @@ fn verify_digests_full_zero_digest_corruption_is_not_silently_equal() {
             FullDigestEvidence::action_abi_only(&action_evidence),
         ),
     );
-    assert!(
+    check_condition!(
         matches!(result_action, Err(RecoveryError::ActionAbiMismatch { .. })),
         "asymmetric action-ABI digest must reject, got {result_action:?}"
     );
@@ -483,38 +476,42 @@ fn verify_digests_full_zero_digest_corruption_is_not_silently_equal() {
             FullDigestEvidence::policy_only(&policy_evidence),
         ),
     );
-    assert!(
+    check_condition!(
         matches!(
             result_policy,
             Err(RecoveryError::PolicyDigestMismatch { .. })
         ),
         "asymmetric policy digest must reject, got {result_policy:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn recover_full_journal_returns_no_recovery_data_when_empty() {
-    let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-    let journal = crate::FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
+fn recover_full_journal_returns_no_recovery_data_when_empty() -> crate::test_assertions::TestResult
+{
+    let temp_dir = tempfile::tempdir()?;
+    let journal = crate::FjallJournal::open(temp_dir.path(), None)?;
 
     let run = RunId::new(999);
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
     let Err(RecoveryError::NoRecoveryData { run: found_run }) = result else {
-        panic!("expected NoRecoveryData, got {:?}", result);
+        return Err(format!("expected NoRecoveryData, got {:?}", result).into());
     };
-    assert_eq!(found_run, run);
+    check_assert_eq!(found_run, run);
+    Ok(())
 }
 
 #[test]
-fn replay_events_produces_correct_final_state_from_empty() {
+fn replay_events_produces_correct_final_state_from_empty() -> crate::test_assertions::TestResult {
     let mut tracker = ActionReplayTracker::new();
-    let replayed = replay_events(&[], &mut tracker, &[]).expect("empty replay should succeed");
-    assert!(replayed.is_empty());
+    let replayed = replay_events(&[], &mut tracker, &[])?;
+    check_condition!(replayed.is_empty());
+    Ok(())
 }
 
 #[test]
-fn replay_events_accumulates_state_from_multiple_events() {
+fn replay_events_accumulates_state_from_multiple_events() -> crate::test_assertions::TestResult {
     let run = RunId::new(30);
     let action = ActionId::new(1);
     let step = StepIdx::new(0);
@@ -542,9 +539,10 @@ fn replay_events_accumulates_state_from_multiple_events() {
     ];
 
     let mut tracker = ActionReplayTracker::new();
-    let replayed = replay_events(&events, &mut tracker, &[]).expect("replay should succeed");
-    assert_eq!(replayed.len(), 3);
-    assert!(tracker.is_resolved(action, step));
+    let replayed = replay_events(&events, &mut tracker, &[])?;
+    check_assert_eq!(replayed.len(), 3);
+    check_condition!(tracker.is_resolved(action, step));
+    Ok(())
 }
 
 #[test]
@@ -640,9 +638,8 @@ fn extract_terminal_returns_none_for_non_terminal_event() {
     assert!(terminal.is_none());
 }
 
-
 #[test]
-fn summarize_recovery_events_rejects_multi_run_divergence() {
+fn summarize_recovery_events_rejects_multi_run_divergence() -> crate::test_assertions::TestResult {
     let run_a = RunId::new(500);
     let run_b = RunId::new(501);
     let events = vec![
@@ -667,17 +664,19 @@ fn summarize_recovery_events_rejects_multi_run_divergence() {
 
     let result = summarize_recovery_events(&events);
     let Err(RecoveryError::ReplayDivergence { step, detail }) = result else {
-        panic!(
+        return Err(format!(
             "expected ReplayDivergence for multi-run events, got {:?}",
             result
-        );
+        )
+        .into());
     };
-    assert_eq!(step, StepIdx::ZERO);
-    assert!(detail.contains("multiple runs"));
+    check_assert_eq!(step, StepIdx::ZERO);
+    check_condition!(detail.contains("multiple runs"));
+    Ok(())
 }
 
 #[test]
-fn frame_seed_rejects_multi_run_divergence() {
+fn frame_seed_rejects_multi_run_divergence() -> crate::test_assertions::TestResult {
     let run_a = RunId::new(600);
     let run_b = RunId::new(601);
     let events = vec![
@@ -702,34 +701,39 @@ fn frame_seed_rejects_multi_run_divergence() {
 
     let result = recover_runtime_frame_seed_from_events(&events);
     let Err(RecoveryError::ReplayDivergence { step, detail }) = result else {
-        panic!(
+        return Err(format!(
             "expected ReplayDivergence for mixed-run frame seed, got {:?}",
             result
-        );
+        )
+        .into());
     };
-    assert_eq!(step, StepIdx::ZERO);
-    assert!(detail.contains("multiple runs"));
+    check_assert_eq!(step, StepIdx::ZERO);
+    check_condition!(detail.contains("multiple runs"));
+    Ok(())
 }
 
 #[test]
-fn empty_events_returns_no_recovery_data() {
+fn empty_events_returns_no_recovery_data() -> crate::test_assertions::TestResult {
     let events: Vec<JournalEvent> = vec![];
 
     let summary_result = summarize_recovery_events(&events);
     let Err(RecoveryError::NoRecoveryData { .. }) = summary_result else {
-        panic!(
+        return Err(format!(
             "summarize_recovery_events: expected NoRecoveryData, got {:?}",
             summary_result
-        );
+        )
+        .into());
     };
 
     let seed_result = recover_runtime_frame_seed_from_events(&events);
     let Err(RecoveryError::NoRecoveryData { .. }) = seed_result else {
-        panic!(
+        return Err(format!(
             "recover_runtime_frame_seed_from_events: expected NoRecoveryData, got {:?}",
             seed_result
-        );
+        )
+        .into());
     };
+    Ok(())
 }
 
 #[test]
@@ -758,15 +762,16 @@ fn frame_seed_first_step_defaults_to_zero_when_no_steps_started() -> Result<(), 
 
     let seed = recover_runtime_frame_seed_from_events(&events)
         .map_err(|error| format!("seed recovery failed: {error:?}"))?;
-    assert_eq!(seed.first_step, StepIdx::ZERO);
-    assert_eq!(seed.step_count, 0);
-    assert!(seed.steps.is_empty());
-    assert_eq!(seed.pc, StepIdx::ZERO);
+    check_assert_eq!(seed.first_step, StepIdx::ZERO);
+    check_assert_eq!(seed.step_count, 0);
+    check_condition!(seed.steps.is_empty());
+    check_assert_eq!(seed.pc, StepIdx::ZERO);
     Ok(())
 }
 
 #[test]
-fn slot_written_events_track_max_slot_without_step_succeeded() {
+fn slot_written_events_track_max_slot_without_step_succeeded() -> crate::test_assertions::TestResult
+{
     let run = RunId::new(800);
     let events = vec![
         JournalEvent::RunAccepted {
@@ -805,12 +810,11 @@ fn slot_written_events_track_max_slot_without_step_succeeded() {
         },
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events)
-        .expect("seed should recover from SlotWritten-only events");
-    assert_eq!(seed.slot_count, 8);
-    assert_eq!(seed.summary.slots_written, 3);
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
+    check_assert_eq!(seed.slot_count, 8);
+    check_assert_eq!(seed.summary.slots_written, 3);
+    Ok(())
 }
-
 
 #[test]
 fn recovery_error_action_abi_mismatch_constructs_correctly() {

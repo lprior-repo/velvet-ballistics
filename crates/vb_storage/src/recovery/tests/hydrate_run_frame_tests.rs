@@ -43,8 +43,8 @@ fn action_ticket(run: RunId, step: StepIdx, action: ActionId) -> ActionTicket {
     }
 }
 
-fn encoded_slot(value: &SlotValue) -> Vec<u8> {
-    postcard::to_allocvec(value).expect("slot value encodes")
+fn encoded_slot(value: &SlotValue) -> crate::test_assertions::TestResult<Vec<u8>> {
+    Ok(postcard::to_allocvec(value)?)
 }
 
 fn action_scheduled_ticket_event(
@@ -71,11 +71,11 @@ fn action_completed_envelope_event(
     output: SlotIdx,
     value: SlotValue,
     taint: Taint,
-) -> JournalEvent {
-    let encoded = encoded_slot(&value);
-    let encoded_len = u32::try_from(encoded.len()).expect("encoded length fits u32");
+) -> crate::test_assertions::TestResult<JournalEvent> {
+    let encoded = encoded_slot(&value)?;
+    let encoded_len = u32::try_from(encoded.len())?;
     let value_digest = *blake3::hash(&encoded).as_bytes();
-    JournalEvent::ActionCompletedEnvelope {
+    Ok(JournalEvent::ActionCompletedEnvelope {
         run,
         seq,
         ticket,
@@ -86,24 +86,24 @@ fn action_completed_envelope_event(
         encoded_len,
         taint,
         value_digest,
-    }
+    })
 }
 
 fn snapshot_with_slots(
     run: RunId,
     seq: EventSeq,
     slot_entries: &[(SlotIdx, SlotValue, Taint)],
-) -> RunSnapshot {
+) -> crate::test_assertions::TestResult<RunSnapshot> {
     let slots: Vec<(SlotIdx, SlotValue, Taint)> = slot_entries.to_vec();
-    let slots_bytes = postcard::to_allocvec(&slots).expect("postcard encode slots");
-    let taint_bytes = postcard::to_allocvec(&slots).expect("postcard encode taint");
-    RunSnapshot {
+    let slots_bytes = postcard::to_allocvec(&slots)?;
+    let taint_bytes = postcard::to_allocvec(&slots)?;
+    Ok(RunSnapshot {
         run,
         seq,
         workflow: sample_digest(1),
         slots: slots_bytes,
         taint: taint_bytes,
-    }
+    })
 }
 
 include!("hydrate_a.rs");

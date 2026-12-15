@@ -49,12 +49,6 @@ pub(crate) fn decode_envelope_only(bytes: &[u8]) -> Result<(RecordEnvelope, &[u8
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::indexing_slicing,
-    clippy::as_conversions
-)]
 mod tests {
 
     use super::decode_envelope_only;
@@ -65,78 +59,87 @@ mod tests {
         records::RecordKind,
     };
 
-    fn build_valid_record(payload: &[u8]) -> Vec<u8> {
+    fn build_valid_record(payload: &[u8]) -> crate::test_assertions::TestResult<Vec<u8>> {
         let header = encode_record_header(
             MAGIC_JOURNAL_EVENT,
             RecordKind::RunAccepted,
             1,
             payload,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        )
-        .expect("encode_record_header must succeed for valid inputs");
-        let mut bytes = Vec::with_capacity(header.len() + payload.len());
+        )?;
+        let mut bytes = Vec::with_capacity(
+            header
+                .len()
+                .checked_add(payload.len())
+                .ok_or("record length overflow")?,
+        );
         bytes.extend_from_slice(&header);
         bytes.extend_from_slice(payload);
-        bytes
+        Ok(bytes)
     }
 
     #[test]
-    fn decode_envelope_only_accepts_valid_record() {
+    fn decode_envelope_only_accepts_valid_record() -> crate::test_assertions::TestResult {
         let payload = b"valid payload bytes";
-        let record = build_valid_record(payload);
+        let record = build_valid_record(payload)?;
 
-        let (envelope, returned_payload) =
-            decode_envelope_only(&record).expect("valid record must decode");
+        let (envelope, returned_payload) = decode_envelope_only(&record)?;
 
-        assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-        assert_eq!(envelope.record_kind, RecordKind::RunAccepted.id());
-        assert_eq!(envelope.sequence, 1);
-        assert_eq!(returned_payload, payload);
+        check_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+        check_assert_eq!(envelope.record_kind, RecordKind::RunAccepted.id());
+        check_assert_eq!(envelope.sequence, 1);
+        check_assert_eq!(returned_payload, payload);
+        Ok(())
     }
 
     #[test]
-    fn decode_envelope_only_rejects_corrupted_payload() {
+    fn decode_envelope_only_rejects_corrupted_payload() -> crate::test_assertions::TestResult {
         let original_payload = b"original payload bytes";
-        let mut record = build_valid_record(original_payload);
+        let mut record = build_valid_record(original_payload)?;
 
         let tampered_offset = record.len() - original_payload.len();
-        record[tampered_offset] ^= 0xFF;
+        *record
+            .get_mut(tampered_offset)
+            .ok_or("record fixture index out of range")? ^= 0xFF;
 
         let result = decode_envelope_only(&record);
 
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "corrupted payload must yield PayloadDigestMismatch, got {:?}",
             result
         );
+        Ok(())
     }
 
     #[test]
-    fn decode_envelope_only_rejects_truncated_payload() {
+    fn decode_envelope_only_rejects_truncated_payload() -> crate::test_assertions::TestResult {
         let payload = b"payload to truncate";
-        let mut record = build_valid_record(payload);
+        let mut record = build_valid_record(payload)?;
 
         let truncated_len = record.len() - 1;
         record.truncate(truncated_len);
 
         let result = decode_envelope_only(&record);
 
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::UnexpectedEof)),
             "truncated payload must yield UnexpectedEof, got {:?}",
             result
         );
+        Ok(())
     }
 
     #[test]
-    fn decode_envelope_only_rejects_trailing_physical_bytes() {
+    fn decode_envelope_only_rejects_trailing_physical_bytes() -> crate::test_assertions::TestResult
+    {
         let payload = b"payload with forged trailing bytes";
-        let mut record = build_valid_record(payload);
+        let mut record = build_valid_record(payload)?;
         record.push(0xAA);
 
         let result = decode_envelope_only(&record);
 
-        assert!(
+        check_condition!(
             matches!(
                 result,
                 Err(JournalError::PostcardDecodeFailed(
@@ -146,5 +149,6 @@ mod tests {
             "trailing bytes after declared payload_len must be rejected, got {:?}",
             result
         );
+        Ok(())
     }
 }

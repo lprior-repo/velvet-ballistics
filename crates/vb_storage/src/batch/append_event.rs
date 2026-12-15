@@ -130,7 +130,7 @@ mod append_event_accounting_tests {
                 "expected JournalBatchBytesExceeded(limit=1), got {outcome:?}"
             ));
         }
-        if batch.staged_event_bytes() != 0 || batch.len() != 0 || batch.is_aborted() {
+        if (batch.staged_event_bytes(), batch.len(), batch.is_aborted()) != (0, 0, false) {
             return Err(format!(
                 "unexpected state after rejection: bytes={}, len={}, aborted={}",
                 batch.staged_event_bytes(),

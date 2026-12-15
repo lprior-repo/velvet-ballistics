@@ -1,16 +1,6 @@
 #![forbid(unsafe_code)]
 #[cfg(test)]
-#[allow(
-    clippy::assertions_on_constants,
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
-mod tests {
+mod cases {
     use crate::keys::{
         blob_key, compiled_ir_key, encode_key, index_action_key, index_status_key,
         index_workflow_key, journal_key, run_event_key, run_header_key, run_snapshot_key,

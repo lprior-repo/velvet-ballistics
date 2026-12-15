@@ -2,71 +2,74 @@
 use super::*;
 
 #[test]
-fn duplicate_detection_fires_before_count_check() {
-    let (_temp, journal) = temp_journal();
+fn duplicate_detection_fires_before_count_check() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(200);
     let event = make_event(run, 0);
 
     let mut batch1 = JournalWriteBatch::new(&journal);
-    batch1.append_event(&event).expect("first append");
-    batch1.commit().expect("first commit");
+    batch1.append_event(&event)?;
+    batch1.commit()?;
 
     let mut batch2 = JournalWriteBatch::new(&journal);
     let result = batch2.append_event(&event);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::DuplicateEvent { .. })),
         "duplicate must fire before QueueFull, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn payload_too_large_fires_before_queue_count_check() {
-    let (_temp, journal) = temp_journal();
+fn payload_too_large_fires_before_queue_count_check() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(202);
     let event = make_event(run, 0);
 
     let mut batch = JournalWriteBatch::new(&journal);
     let result = batch.append_event(&event);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "valid event must be accepted, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn queue_full_fires_before_any_possible_encoding_guard_for_new_events() {
-    let (_temp, journal) = temp_journal();
+fn queue_full_fires_before_any_possible_encoding_guard_for_new_events()
+-> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(201);
     let mut batch = JournalWriteBatch::new(&journal);
 
     for i in 0..MAX_BATCH_COUNT {
-        batch
-            .append_event(&make_event(run, i as u64))
-            .expect("append");
+        batch.append_event(&make_event(run, u64::try_from(i)?))?;
     }
-    let result = batch.append_event(&make_event(run, MAX_BATCH_COUNT as u64));
-    assert!(
+    let result = batch.append_event(&make_event(run, u64::try_from(MAX_BATCH_COUNT)?));
+    check_condition!(
         matches!(result, Err(JournalError::QueueFull)),
         "QueueFull must fire at count limit, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn duplicate_and_queue_full_conflict_duplicate_wins() {
-    let (_temp, journal) = temp_journal();
+fn duplicate_and_queue_full_conflict_duplicate_wins() -> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(204);
     let event = make_event(run, 0);
 
     let mut batch1 = JournalWriteBatch::new(&journal);
-    batch1.append_event(&event).expect("append");
-    batch1.commit().expect("commit");
+    batch1.append_event(&event)?;
+    batch1.commit()?;
 
     let mut batch2 = JournalWriteBatch::new(&journal);
     let result = batch2.append_event(&event);
-    assert!(
+    check_condition!(
         matches!(result, Err(JournalError::DuplicateEvent { .. })),
         "DuplicateEvent must win over other guards, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
@@ -90,11 +93,12 @@ fn checked_add_overflow_returns_none() {
 }
 
 #[test]
-fn checked_add_normal_returns_some_with_correct_sum() {
+fn checked_add_normal_returns_some_with_correct_sum() -> crate::test_assertions::TestResult {
     let result = 100u64.checked_add(200u64);
-    assert!(result.is_some(), "100 + 200 must not overflow");
-    let sum = result.expect("checked_add must not fail at this magnitude");
-    assert_eq!(sum, 300u64, "sum must equal 300");
+    check_condition!(result.is_some(), "100 + 200 must not overflow");
+    let sum = result.ok_or("checked_add must not fail at this magnitude")?;
+    check_assert_eq!(sum, 300u64, "sum must equal 300");
+    Ok(())
 }
 
 #[test]
@@ -112,10 +116,11 @@ fn storage_default_byte_limit_is_nonzero() {
 }
 
 #[test]
-fn default_limit_fits_in_u32() {
+fn default_limit_fits_in_u32() -> crate::test_assertions::TestResult {
     let limit: u64 = 1_048_576;
-    assert!(
-        limit <= u32::MAX as u64,
+    check_condition!(
+        limit <= u64::from(u32::MAX),
         "default limit must fit in u32 without truncation"
     );
+    Ok(())
 }

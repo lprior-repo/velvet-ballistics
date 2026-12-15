@@ -1,15 +1,6 @@
 #![forbid(unsafe_code)]
 #[cfg(test)]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
-mod replay_core_tests {
+mod cases {
     use crate::recovery::{
         ActionReplayTracker, RecoveryError,
         replay::core::{extract_terminal, is_terminal_event, replay_events},
@@ -97,7 +88,7 @@ mod replay_core_tests {
     }
 
     #[test]
-    fn extract_terminal_returns_terminal_when_present() {
+    fn extract_terminal_returns_terminal_when_present() -> crate::test_assertions::TestResult {
         let run = RunId::new(1);
         let events = vec![
             make_run_accepted(run, 0),
@@ -105,8 +96,9 @@ mod replay_core_tests {
             make_run_finished(run, 2),
         ];
         let terminal = extract_terminal(&events);
-        assert!(terminal.is_some(), "should find terminal event");
-        assert!(is_terminal_event(terminal.unwrap()));
+        check_condition!(terminal.is_some(), "should find terminal event");
+        check_condition!(is_terminal_event(terminal.ok_or("missing value")?));
+        Ok(())
     }
 
     #[test]
@@ -117,7 +109,8 @@ mod replay_core_tests {
     }
 
     #[test]
-    fn extract_terminal_returns_last_terminal_with_highest_attempt() {
+    fn extract_terminal_returns_last_terminal_with_highest_attempt()
+    -> crate::test_assertions::TestResult {
         let run = RunId::new(2);
         let events = vec![
             make_run_accepted(run, 0),
@@ -136,12 +129,13 @@ mod replay_core_tests {
             make_run_finished(run, 3),
         ];
         let terminal = extract_terminal(&events);
-        assert!(terminal.is_some(), "should find terminal in latest attempt");
-        let found = terminal.unwrap();
-        assert!(
+        check_condition!(terminal.is_some(), "should find terminal in latest attempt");
+        let found = terminal.ok_or("missing value")?;
+        check_condition!(
             matches!(found, JournalEvent::RunFinished { .. }),
             "should return terminal from latest attempt"
         );
+        Ok(())
     }
 
     #[test]

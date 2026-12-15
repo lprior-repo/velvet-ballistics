@@ -7,7 +7,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             result.is_err(),
             "all-zero bytes must be rejected, not panic"
         );
@@ -40,7 +40,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadDigestMismatch)),
             "corrupt payload must yield PayloadDigestMismatch"
         );
@@ -51,7 +51,7 @@
     fn event_seq_overflow_rejected() -> Result<(), String> {
         let seq = EventSeq::new(u64::MAX);
         let result = crate::codec::next_seq(seq);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::SequenceOverflow)),
             "u64::MAX + 1 must yield SequenceOverflow"
         );
@@ -75,13 +75,15 @@
         )
         .map_err(|e| format!("encode failed: {e}"))?;
 
-        let truncated = &full[..RECORD_HEADER_BYTES];
+        let truncated = full
+            .get(..RECORD_HEADER_BYTES)
+            .ok_or("full fixture index out of range")?;
         let result = decode_record::<JournalEvent>(
             truncated,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::UnexpectedEof)),
             "truncated record must yield UnexpectedEof"
         );
@@ -113,7 +115,11 @@
             .ok_or_else(|| String::from("schema version field not found"))?
             .copy_from_slice(&future_version.to_le_bytes());
 
-        let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
+        let checksum = crc32c::crc32c(
+            bytes
+                .get(..CRC_OFFSET)
+                .ok_or("bytes fixture index out of range")?,
+        );
         bytes
             .get_mut(CRC_OFFSET..CRC_OFFSET + 4)
             .ok_or_else(|| String::from("CRC field not found"))?
@@ -124,7 +130,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::UnsupportedSchemaVersion { .. })),
             "future schema version must yield UnsupportedSchemaVersion"
         );
@@ -144,7 +150,7 @@
             &record,
             128,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::RecordKindFamilyMismatch { .. })),
             "kind family mismatch must be rejected"
         );
@@ -176,7 +182,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::HeaderChecksumMismatch)),
             "CRC bit flip must yield HeaderChecksumMismatch"
         );
@@ -185,7 +191,13 @@
 
     #[test]
     fn journal_event_respects_max_payload() -> Result<(), String> {
-        let big_value = vec![0xFFu8; MAX_JOURNAL_EVENT_PAYLOAD_BYTES as usize + 1];
+        let big_value = vec![
+            0xFFu8;
+            usize::try_from(MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+                .map_err(|e| e.to_string())?
+                .checked_add(1)
+                .ok_or("oversized payload overflow")?
+        ];
         let event = JournalEvent::SlotWrittenEvent {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -201,13 +213,12 @@
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::PayloadTooLarge { .. })),
             "oversized journal event must yield PayloadTooLarge"
         );
         Ok(())
     }
-
 
     #[test]
     fn second_journal_open_on_same_path_is_prevented_by_process_lock() -> Result<(), String> {
@@ -217,13 +228,12 @@
             FjallJournal::open(temp.path(), None).map_err(|e| format!("first open failed: {e}"))?;
 
         let result = FjallJournal::open(temp.path(), None);
-        assert!(
+        check_condition!(
             result.is_err(),
             "second open on same path must fail due to process lock"
         );
         Ok(())
     }
-
 
     #[test]
     fn submit_then_retrieve_artifact_round_trips() -> Result<(), String> {
@@ -238,15 +248,17 @@
             .map_err(|e| format!("read failed: {e}"))?;
         let record = loaded.ok_or_else(|| String::from("artifact not found after submit"))?;
 
-        assert_eq!(
-            record.digest, artifact.digest,
+        check_assert_eq!(
+            record.digest,
+            artifact.digest,
             "stored digest must match submitted digest"
         );
 
         let decoded: crate::admission::AcceptedArtifact =
             postcard::from_bytes(&record.ir).map_err(|e| format!("postcard decode: {e}"))?;
-        assert_eq!(
-            decoded.digest, artifact.digest,
+        check_assert_eq!(
+            decoded.digest,
+            artifact.digest,
             "decoded artifact digest must match original"
         );
         Ok(())
@@ -263,7 +275,7 @@
         let loaded = journal
             .compiled_ir(result.digest)
             .map_err(|e| format!("read: {e}"))?;
-        assert!(
+        check_condition!(
             loaded.is_some(),
             "journaled artifact must be readable by digest"
         );
@@ -280,12 +292,12 @@
         let digest_b = admit_compiled_artifact(&journal, &workflow)
             .map_err(|e| format!("second admit: {e}"))?;
 
-        assert_eq!(digest_a, digest_b, "both calls must return same digest");
+        check_assert_eq!(digest_a, digest_b, "both calls must return same digest");
 
         let loaded = journal
             .compiled_ir(digest_a)
             .map_err(|e| format!("read: {e}"))?;
-        assert!(loaded.is_some(), "artifact must be stored after admission");
+        check_condition!(loaded.is_some(), "artifact must be stored after admission");
         Ok(())
     }
 
@@ -321,7 +333,7 @@
         let loaded_source = journal
             .workflow_source(source_digest)
             .map_err(|e| format!("read ws: {e}"))?;
-        assert!(
+        check_condition!(
             loaded_source.is_some(),
             "workflow_source must be readable after batch commit"
         );
@@ -329,7 +341,7 @@
         let loaded_blob = journal
             .blob(blob_digest)
             .map_err(|e| format!("read blob: {e}"))?;
-        assert!(
+        check_condition!(
             loaded_blob.is_some(),
             "blob must be readable after batch commit"
         );
@@ -350,7 +362,7 @@
             digest: good_digest,
             source: good_source.clone(),
         });
-        assert!(
+        check_condition!(
             result1.is_ok(),
             "valid workflow source must be accepted into batch"
         );
@@ -359,12 +371,12 @@
             digest: forged_digest,
             source: b"forged content".to_vec(),
         });
-        assert!(
+        check_condition!(
             matches!(result2, Err(JournalError::PayloadDigestMismatch)),
             "forged digest must cause batch put to fail"
         );
 
-        assert_eq!(
+        check_assert_eq!(
             batch.len(),
             0,
             "batch must be empty after failed put (nothing staged)"
@@ -387,13 +399,14 @@
             let computed = accepted_artifact_digest(&artifact)
                 .map_err(|e| format!("accepted artifact digest failed: {e}"))?;
 
-            assert_eq!(
+            check_assert_eq!(
                 artifact.source_digest.as_bytes(),
                 workflow.digest().as_bytes(),
                 "source digest must equal workflow.digest() for policy {policy:?}"
             );
-            assert_eq!(
-                artifact.digest, computed,
+            check_assert_eq!(
+                artifact.digest,
+                computed,
                 "artifact.digest must equal canonical envelope digest for policy {policy:?}"
             );
         }
@@ -406,13 +419,16 @@
         let run = RunId::new(12345);
 
         let events: Vec<JournalEvent> = (0..5)
-            .map(|i| JournalEvent::StepStarted {
-                run,
-                seq: EventSeq::new(i),
-                step: StepIdx::new(i as u16),
-                attempt: 1,
+            .map(|i| {
+                Ok(JournalEvent::StepStarted {
+                    run,
+                    seq: EventSeq::new(i),
+                    step: StepIdx::new(u16::try_from(i)?),
+                    attempt: 1,
+                })
             })
-            .collect();
+            .collect::<Result<_, std::num::TryFromIntError>>()
+            .map_err(|e| e.to_string())?;
 
         for event in &events {
             journal
@@ -425,9 +441,9 @@
             .map_err(|e| format!("replay: {e}"))?;
 
         for (i, event) in replayed.iter().enumerate() {
-            assert_eq!(
+            check_assert_eq!(
                 event.seq().get(),
-                i as u64,
+                u64::try_from(i).map_err(|e| e.to_string())?,
                 "event {} must have seq {}",
                 i,
                 i
@@ -454,7 +470,7 @@
         let events_b = journal
             .events_for_run(run_b)
             .map_err(|e| format!("replay: {e}"))?;
-        assert!(
+        check_condition!(
             events_b.is_empty(),
             "run B must have zero events from run A"
         );
@@ -485,7 +501,7 @@
             .map_err(|e| format!("append 2: {e}"))?;
 
         let result = journal.events_for_run(run);
-        assert!(
+        check_condition!(
             matches!(result, Err(JournalError::SequenceGap { .. })),
             "sequence gap must yield SequenceGap error"
         );
@@ -513,10 +529,9 @@
         let loaded = journal
             .workflow_source(source_digest)
             .map_err(|e| format!("read: {e}"))?;
-        assert!(
+        check_condition!(
             loaded.is_some(),
             "after successful batch commit, record must be visible"
         );
         Ok(())
     }
-
