@@ -69,33 +69,60 @@ fn verify(text: &str, profile: &str) -> Result<std::process::Output, Box<dyn std
         .output()?)
 }
 
-fn assert_compile_rejection(output: std::process::Output, message: &str) -> TestResult {
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(output.stdout.as_slice(), b"");
+fn rejection_report(message: &str) -> serde_json::Value {
+    serde_json::json!({
+        "success": false,
+        "error": "ValidationFailed",
+        "exit_code": 2,
+        "message": format!("compilation failed:\n  {message}\n"),
+    })
+}
+
+fn shape_rejection_report() -> serde_json::Value {
+    // The examples sequence starts at the first item in the source fixture.
+    serde_json::json!({
+        "success": false,
+        "error": "ValidationFailed",
+        "exit_code": 2,
+        "message": format!("compilation failed:\n  {}\n", shape_error()),
+        "diagnostics": [{
+            "code": "TYPE_MISMATCH",
+            "message": "Unexpected value type",
+            "explanation": "A value has the wrong type or shape; replace it with the expected form in the repair value.",
+            "path": "$.examples",
+            "span": {"line_start": 11, "column_start": 3, "line_end": 11, "column_end": 3},
+            "repair": {
+                "kind": "set_value",
+                "path": "$.examples",
+                "value": "an optional input mapping and a required expected value",
+            },
+        }],
+    })
+}
+
+fn assert_compile_rejection(
+    output: std::process::Output,
+    expected: &serde_json::Value,
+) -> TestResult {
+    if output.status.code() != Some(2) || !output.stdout.is_empty() {
+        return Err(format!("expected validation exit 2 and empty stdout, got {output:?}").into());
+    }
     let report: serde_json::Value = serde_saphyr::from_str(std::str::from_utf8(&output.stderr)?)?;
-    assert_eq!(
-        report,
-        serde_json::json!({
-            "success": false,
-            "error": "ValidationFailed",
-            "exit_code": 2,
-            "message": format!("compilation failed:\n  {message}\n"),
-        })
-    );
+    if &report != expected {
+        return Err(format!("expected {expected}, got {report}").into());
+    }
     Ok(())
 }
 
 #[test]
 fn malformed_examples_preserve_compile_category_in_all_cli_profiles() -> TestResult {
+    let expected = shape_rejection_report();
     for profile in ["quick", "standard", "full"] {
         for input in ["3", "[3]", "null"] {
             let text = source(&format!("  - input: {input}\n    expected: {{value: 42}}"));
-            assert_compile_rejection(verify(&text, profile)?, &shape_error().to_string())?;
+            assert_compile_rejection(verify(&text, profile)?, &expected)?;
         }
-        assert_compile_rejection(
-            verify(&source("  - input: {}"), profile)?,
-            &shape_error().to_string(),
-        )?;
+        assert_compile_rejection(verify(&source("  - input: {}"), profile)?, &expected)?;
     }
     Ok(())
 }
@@ -139,7 +166,7 @@ fn valid_defaults_inputs_and_expected_results_work_in_all_cli_profiles() -> Test
         let wrong = source("  - input: {}\n    expected: {value: 43}");
         assert_compile_rejection(
             verify(&wrong, profile)?,
-            "example 0: result differs from expected",
+            &rejection_report("example 0: result differs from expected"),
         )?;
     }
     Ok(())
