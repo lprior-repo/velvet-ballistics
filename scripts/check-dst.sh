@@ -13,6 +13,8 @@ if ! grep -Fq 'test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 fi
 fi
 cargo test --locked -p vb_runtime --test action_queue_dst --test timer_wheel_dst --test aggregate_admission_dst \
     -- --format pretty --color never --test-threads=2 | tee -a "$log"
+cargo test --locked -p vb_runtime --lib migrated_submission_checks_destination_capacity \
+    -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib _dst -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib queue::writer::crash_dst::replay_survives_second_crash \
     -- --ignored --exact --format pretty --color never --test-threads=2 | tee -a "$log"
@@ -40,6 +42,8 @@ for test_name in \
     durable_completion_before_continuation_recovers_without_reissuing_action \
     scripted_resume_refusals_preserve_retry_authority \
     seeded_strict_workflow_replay_matches_uninterrupted \
+    runtime::tests::tests::migrated_submission_checks_destination_capacity \
+    cold_recovery::cold_recovery_refusals_preserve_ticket_and_release_budget \
     shard_reservations::replay_projected_reservation_matrix \
     incident_limit_refuses_overcommit_and_shrink_until_release \
     max_incident_emissions \

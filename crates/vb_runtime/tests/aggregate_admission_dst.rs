@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
 //! Keep one action pending while other submissions contend for the same shard.
+#[path = "aggregate_admission_dst/cold_recovery.rs"]
+mod cold_recovery;
 #[path = "support/dst.rs"]
 mod dst;
 #[path = "aggregate_admission_dst/shard_reservations.rs"]
@@ -71,8 +73,8 @@ fn workflow_with_retries(max_retry_attempts: u16, digest_byte: u8) -> TestResult
     })?)
 }
 
-fn submit(shard: &Shard, run: RunId, workflow: &CompiledWorkflow) -> TestResult {
-    let contract = ActionContract {
+fn pending_contract() -> TestResult<ActionContract> {
+    Ok(ActionContract {
         id: ActionId::new(0),
         name: ActionName::new("pending")?,
         input_slot_count: 1,
@@ -84,7 +86,11 @@ fn submit(shard: &Shard, run: RunId, workflow: &CompiledWorkflow) -> TestResult 
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
-    };
+    })
+}
+
+fn submit(shard: &Shard, run: RunId, workflow: &CompiledWorkflow) -> TestResult {
+    let contract = pending_contract()?;
     shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
         run,
         workflow: workflow.clone(),

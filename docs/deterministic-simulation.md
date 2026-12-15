@@ -46,7 +46,16 @@ each zero-based shard ID before accepting work. `Runtime::shard_status`
 reports the ceiling and active reservations. Queued submissions and recovery
 requests are checked against the destination shard at dispatch, including
 after migration. A refusal consumes that command and rolls back its queued
-cost charge. Resubmit explicitly after making room.
+cost charge. Retry the refused command explicitly after making room.
+For recovery, use `recover_and_resume` again with the original run ID.
+
+The migration regression moves a pending submission to a shard with no room,
+checks the exact rejection and refund, then migrates a fresh submission and
+raises the destination limit before dispatch. The cold recovery test closes
+and reopens a strict Fjall journal with a pending action. It first refuses
+the cost and step budgets separately, checks the durable prefix and both
+ledgers, then admits at the exact limit. Cancellation must abandon the same
+ticket and release the local and shared charges.
 
 Use `ShardConfig::build_with_aggregate_capacity` for a new shard or
 `Shard::set_aggregate_capacity` for one with a custom journal. Set the
@@ -64,7 +73,9 @@ setting through `set_resource_quotas`.
 The seeded histories use identical budgets and vary the executable step
 ceiling. The bounded ShardReservations model varies costs and steps by run,
 with three run IDs and limits on count, cost and steps. The model assumes
-the same capacity is reinstalled after restart. Shared quotas and arithmetic
+the same capacity is reinstalled after restart. A mutant that resets this
+limit to the widest setting must violate `RestartPreservesCapacity`.
+Shared quotas and arithmetic
 overflow are outside its scope.
 
 The reservation runner also checks a second configuration for comparison
