@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use tempfile::tempdir;
 
-const VALID: &str = "version: velvet-ballistics/v1\nname: minimal_workflow\nwhen:\n  manual: {}\nsteps:\n  - id: step_hello\n    set:\n      output: greeting\n      value: \"1\"\n  - id: done\n    finish:\n      result: greeting\n";
+const VALID: &str = include_str!("../fixtures/valid/minimal.yaml");
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 

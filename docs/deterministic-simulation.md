@@ -19,9 +19,12 @@ loop when replaying the queue because the capacities share a stream.
 The Cargo alias runs a private Rust binary in `crates/workspace_tests/src/bin/dst`.
 Moon's `verify-dst` uses the compatibility entry point `scripts/check-dst.sh`.
 The runner requires named passing results even when Cargo exits successfully.
-`cargo dst verify` adds the model and mutation checks listed below to the
-release campaign. Run it with Java, Verus and `TLA2TOOLS_JAR` configured.
-Linux also runs the WAL sync check.
+`cargo dst verify` runs the release campaign and the crash, retry, reservation
+and timer models. It checks targeted Verus mutations and Rust mutations in
+the queue and crash tests. Linux also runs the WAL sync check. Configure
+Java, Verus and `TLA2TOOLS_JAR` first. Run the separate `cargo mutants` timer
+sweep, full Verus registry and production binding audit under [Mutation and
+model checks](#mutation-and-model-checks) for the remaining evidence.
 
 ## Distribute seed ranges
 
@@ -311,7 +314,7 @@ TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-retry-models.sh
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-reservation-model.sh
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-timer-model.sh
 bash scripts/verify-verus.sh
-bash scripts/check-verus-production-binding.sh
+bash scripts/check-verus-production-binding.sh "$PWD"
 scripts/check-queue-verus-mutants.sh
 ```
 

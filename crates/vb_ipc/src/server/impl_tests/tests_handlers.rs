@@ -387,8 +387,13 @@ struct CleanupDir<'a>(&'a std::path::Path);
 
 impl Drop for CleanupDir<'_> {
     fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_dir_all(self.0) {
-            eprintln!("cleanup remove_dir_all failed: {error}");
+        if let Err(error) = std::fs::remove_dir_all(self.0)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            let _diagnostic = writeln!(
+                std::io::stderr().lock(),
+                "cleanup remove_dir_all failed: {error}"
+            );
         }
     }
 }

@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::Command;
 use tempfile::tempdir;
 
-const MINIMAL_YAML: &str = "version: velvet-ballistics/v1\nname: minimal_workflow\nwhen:\n  manual: {}\nsteps:\n  - id: step_hello\n    set:\n      output: greeting\n      value: \"1\"\n  - id: done\n    finish:\n      result: greeting\n";
+const MINIMAL_YAML: &str = include_str!("../fixtures/valid/minimal.yaml");
 
 fn cli(args: &[&str]) -> std::io::Result<(bool, String, String)> {
     let output = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))

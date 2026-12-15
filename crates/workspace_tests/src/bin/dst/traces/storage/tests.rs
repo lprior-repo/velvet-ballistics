@@ -3,7 +3,7 @@ use super::*;
 use Op::*;
 
 #[test]
-fn mixed_group_survives_lost_report_and_retry() -> Result<(), Error> {
+fn mixed_group_survives_lost_report_and_retry() {
     let mut ops = vec![Submit, Ack, Drop, Restart, Submit, Ack, Ack, Restart];
     for (steps, durable, acknowledged, pending) in [
         (8, 4, 4, 0),
@@ -16,28 +16,34 @@ fn mixed_group_survives_lost_report_and_retry() -> Result<(), Error> {
     ] {
         ops.truncate(steps);
         assert_eq!(
-            dispatch(&ops, Writer::Storage)?,
-            Outcome {
+            dispatch(&ops, Writer::Storage),
+            Ok(Outcome {
                 failure: None,
                 steps,
                 durable,
                 acknowledged,
                 pending
-            }
+            }),
+            "steps={steps} {ops:?}"
         );
     }
     assert_eq!(
         minimize(STORAGE_EXAMPLE, Writer::Storage, 128),
         Err(Error::NoFailure)
     );
-    Ok(())
 }
 
 #[test]
-fn storage_trace_rejects_simulated_faults_and_wrong_backend() -> Result<(), Error> {
-    let text = encode(STORAGE_EXAMPLE, Writer::Storage)?;
-    assert_eq!(parse(&text, Writer::Storage)?, STORAGE_EXAMPLE);
-    assert_eq!(parse(&text, Writer::Correct), Err(Error::Header));
+fn storage_trace_rejects_simulated_faults_and_wrong_backend() {
+    let encoded = encode(STORAGE_EXAMPLE, Writer::Storage);
+    let decode = |writer| {
+        encoded
+            .as_deref()
+            .map_err(|&error| error)
+            .and_then(|text| parse(text, writer))
+    };
+    assert_eq!(decode(Writer::Storage), Ok(STORAGE_EXAMPLE.to_vec()));
+    assert_eq!(decode(Writer::Correct), Err(Error::Header));
     assert_eq!(
         parse(&format!("{HEADER}\nsync_fail\n"), Writer::Storage),
         Err(Error::Operation)
@@ -50,11 +56,10 @@ fn storage_trace_rejects_simulated_faults_and_wrong_backend() -> Result<(), Erro
         dispatch(&[Submit, Ack, Drop, Ack], Writer::Storage),
         Err(Error::Prerequisite)
     );
-    Ok(())
 }
 
 #[test]
-fn every_group_boundary_reopens_with_or_without_a_lost_reply() -> Result<(), Error> {
+fn every_group_boundary_reopens_with_or_without_a_lost_reply() {
     // Vary restart after submission, after the first and second confirmed
     // reports, and loss of the mixed group's report. Always reopen at end.
     for mask in 0u8..16 {
@@ -70,16 +75,15 @@ fn every_group_boundary_reopens_with_or_without_a_lost_reply() -> Result<(), Err
         }
         ops.extend([Restart, Inspect]);
         assert_eq!(
-            dispatch(&ops, Writer::Storage)?,
-            Outcome {
+            dispatch(&ops, Writer::Storage),
+            Ok(Outcome {
                 failure: None,
                 steps: ops.len(),
                 durable: 4,
                 acknowledged: 4,
                 pending: 0
-            },
+            }),
             "mask={mask} {ops:?}"
         );
     }
-    Ok(())
 }

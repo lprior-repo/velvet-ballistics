@@ -4,7 +4,6 @@ edition.workspace = true
 license.workspace = true
 version.workspace = true
 description = "Cold-path control-flow, reference, schema, and taint validation for velvet-ballistics workflows."
-rust-version.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme.workspace = true

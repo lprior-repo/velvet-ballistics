@@ -67,7 +67,7 @@ fuzz/                     Parser, decoder, and IR fuzz targets
 
 ## Prerequisites
 
-- **Rust toolchain**: Nightly Rust pinned via `rust-toolchain.toml` (`nightly-2026-04-28`, Edition 2024). Installing [`rustup`](https://rustup.rs/) automatically selects the pinned toolchain and components (`rustfmt`, `clippy`, `rust-src`, `miri`, `llvm-tools-preview`).
+- Use `nightly-2026-04-28` with Rust 2024. In the repository checkout, [`rustup`](https://rustup.rs/) reads `rust-toolchain.toml` to select the pinned toolchain and its components (`rustfmt`, `clippy`, `rust-src`, `miri`, and `llvm-tools-preview`). The project has no verified minimum stable Rust version.
 - **Platform**: Linux or Unix target (Unix domain sockets are required for `vb_ipc`; `rust-toolchain.toml` targets `x86_64-unknown-linux-gnu`).
 - **Build tools**: Standard `cargo` is sufficient to build, test, and run the binary. [`moon`](https://moonrepo.dev/) is optional for running the full verification and CI pipeline.
 

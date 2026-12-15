@@ -4,7 +4,6 @@ edition.workspace = true
 license.workspace = true
 version.workspace = true
 description = "Bounded cold-path HTTP observations and request profiles for velvet-ballistics."
-rust-version.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme.workspace = true

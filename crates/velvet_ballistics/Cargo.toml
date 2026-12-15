@@ -4,7 +4,6 @@ edition.workspace = true
 license.workspace = true
 version.workspace = true
 description = "Formally bounded, deterministic workflow orchestration runtime and CLI for AI agent workflows."
-rust-version.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme.workspace = true

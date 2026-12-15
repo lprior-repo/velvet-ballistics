@@ -4,7 +4,6 @@ edition.workspace = true
 license.workspace = true
 version.workspace = true
 description = "Expression lexer, parser, type checker, bytecode compiler, and evaluator for velvet-ballistics."
-rust-version.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme.workspace = true
