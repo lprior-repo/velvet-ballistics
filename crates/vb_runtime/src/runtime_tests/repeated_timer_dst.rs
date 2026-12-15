@@ -444,3 +444,7 @@ fn repeated_timer_dst_replays_every_tlc_edge() -> TestCaseResult {
 mod strict_timer_dst {
     include!("strict_timer_dst.rs");
 }
+
+mod strict_restart_matrix {
+    include!("strict_restart_matrix.rs");
+}
