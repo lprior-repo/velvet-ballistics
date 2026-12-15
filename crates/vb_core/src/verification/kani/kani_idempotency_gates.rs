@@ -631,11 +631,8 @@ fn check_ticket_key_case(run_raw: u64, seq_raw: u64, action_raw: u16, use_canoni
     let action = ActionId::new(action_raw);
     let run_attempt = kani::any::<u16>();
     let canonical_key = compute_action_idempotency_key(run, run_attempt, seq, action);
-    let idempotency_key = if use_canonical_key {
-        canonical_key
-    } else {
-        canonical_key ^ 1
-    };
+    // Flip only the low bit, keeping the other 127 bits identical on both paths.
+    let idempotency_key = canonical_key ^ u128::from(!use_canonical_key);
     let ticket = ActionTicket {
         run,
         step: StepIdx::new(kani::any::<u16>()),
