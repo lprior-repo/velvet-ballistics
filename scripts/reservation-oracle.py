@@ -105,6 +105,64 @@ def outcomes(graph, state):
     return submit, release, adjust
 
 
+def check_recovery(graph, usage, rows):
+    """Check every durable subset with the remaining actors still new.
+
+    Recheck after refusal, but count each request and partial restart only
+    once. These graph checks leave the normal admission fixture unchanged.
+    """
+    fully_durable = set()
+    accepted = rejected = restarts = 0
+    for state, (owners, cost, steps) in usage.items():
+        phases = set(state.phase)
+        if not phases <= {"active", "recoverable", "new"}:
+            continue
+        key = (owners, *state.capacity)
+        expected_cost, expected_steps, submit, _, _ = rows[key]
+        if (cost, steps) != (expected_cost, expected_steps):
+            raise ValueError(f"recovery usage mismatch {state}")
+        if not state.refused and "new" not in phases:
+            fully_durable.add(key)
+
+        successors = graph[state]
+        if {"active", "recoverable"} <= phases:
+            # A second crash drops only live ownership. Already recoverable
+            # runs must survive and the caller reinstalls the same capacity.
+            reset = tuple("recoverable" if p == "active" else p for p in state.phase)
+            restarted = State(reset, state.capacity, False)
+            if restarted not in successors or usage[restarted] != (0, 0, 0):
+                raise ValueError(f"invalid partial recovery restart {state}")
+            if not state.refused:
+                restarts += 1
+
+        for i, phase in enumerate(state.phase):
+            if phase != "recoverable":
+                continue
+            updated = list(state.phase)
+            updated[i] = "active"
+            recovered = State(tuple(updated), state.capacity, False)
+            allowed = bool(submit & (1 << i))
+            if (recovered in successors) != allowed:
+                raise ValueError(f"recovery mismatch for run {i + 1} in {state}")
+            if allowed:
+                if usage[recovered] != (owners | (1 << i), cost + i + 1, steps + 1):
+                    raise ValueError(f"wrong recovered charge for run {i + 1} in {state}")
+                if not state.refused:
+                    accepted += 1
+            else:
+                witness = state._replace(refused=True)
+                if witness not in successors or usage[witness] != usage[state]:
+                    raise ValueError(f"missing unchanged refusal for run {i + 1} in {state}")
+                if not state.refused:
+                    rejected += 1
+
+    if fully_durable != rows.keys():
+        raise ValueError("incomplete recovery projection")
+    # All three durable: 35 accepted, 35 refused. Mixed: 72 and 40.
+    if (accepted, rejected, restarts) != (107, 75, 66):
+        raise ValueError(f"unexpected recovery counts {accepted=} {rejected=} {restarts=}")
+
+
 def project(path):
     graph, usage = parse_graph(path)
     rows = {}
@@ -118,6 +176,7 @@ def project(path):
             raise ValueError(f"history-dependent outcomes {state}")
     if len(rows) != 35:
         raise ValueError("unexpected number of reachable ledger projections")
+    check_recovery(graph, usage, rows)
     for key in sorted(rows):
         print(*key, *rows[key])
 
