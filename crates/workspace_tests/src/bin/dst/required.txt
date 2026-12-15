@@ -61,3 +61,9 @@ runtime::tests::scenarios::repeated_timer_dst::repeated_timer_dst_replays_every_
 runtime::tests::scenarios::retry_dst::retry_dst_resubmission_retains_wire_identity
 runtime::tests::scenarios::migrated_timer_dst_rejects_prior_owner
 runtime::tests::scenarios::timer_dst_manual_exhaustion_is_local
+receipts::tests::individual_and_combined_streams
+receipts::tests::rejects_corrupt_transcripts
+receipts::tests::files_cover_wrapped_and_sparse_streams
+retry_journal::tests::event_codes_distinguish_action_attempt_and_step
+retry_journal::tests::rejects_wrong_outcome_and_changed_neighbor
+retry_journal::tests::rejects_truncated_noncanonical_or_duplicate_input

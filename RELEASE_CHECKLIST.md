@@ -18,7 +18,9 @@ Use this checklist before cutting any release of `velvet-ballistics`.
   VB_DST_SEED=0 cargo dst verify
   ```
 
-  `cargo dst release` runs 4,096 runtime seeds, 64 strict workflow seeds, the fixed matrices and workspace boundary tests. `verify` also runs the crash, retry, reservation and timer models, Verus mutations and Rust queue and crash mutations. Keep each named result with the Git revision. Distributed workers cover only the seeded subset.
+  `cargo dst release` runs 4,096 runtime seeds, 64 strict workflow seeds, the fixed matrices and workspace boundary tests. `verify` also runs the crash, retry, reservation and timer models, Verus mutations and Rust queue and crash mutations. Keep each named result with the Git revision. The retry gate compares 5,296 projected TLA+ transitions with direct and queued journal appends in Fjall.
+
+  Distributed workers cover only the seeded subset. If you split a campaign, [verify all worker reports](docs/deterministic-simulation.md#check-the-collected-results) with `cargo dst verify-shards WORKERS REVISION DIR` under the original seed settings. Retain the job ID and the stdout and exit status of every assigned worker.
 
   Moon CI and `moon run :ci` include `verify-dst` with the default campaign, `verify-dst-mutants`, `verify-dst-models` and `verify-queue-verus-mutants`. Run the larger campaign above before release.
 

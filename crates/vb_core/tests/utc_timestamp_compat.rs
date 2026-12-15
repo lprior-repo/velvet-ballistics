@@ -120,6 +120,32 @@ fn assert_strict_rejection(raw: &str) {
 }
 
 #[test]
+fn offset_minutes_stop_at_59_for_both_signs() -> TestResult {
+    for (raw, expected) in [
+        ("1970-01-01T00:00:00+00:59", "1969-12-31T23:01:00Z"),
+        ("1970-01-01T00:00:00-00:59", "1970-01-01T00:59:00Z"),
+        ("1970-01-01T00:00:00+00:60", "reject"),
+        ("1970-01-01T00:00:00-00:60", "reject"),
+    ] {
+        assert_parse(
+            raw,
+            expected,
+            &serde_json::to_string(raw)?,
+            &postcard::to_allocvec(raw)?,
+        );
+        if expected == "reject" {
+            assert_strict_rejection(raw);
+        } else {
+            let parsed = UtcTimestamp::parse_from_rfc3339(raw)?;
+            if format!("{parsed:?}") != expected {
+                return Err(format!("{raw} parsed as {parsed:?}, expected {expected}").into());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn trailing_whitespace_is_accepted_only_by_relaxed_readers() -> TestResult {
     for raw in [
         "1970-01-01T00:00:00Z  ",

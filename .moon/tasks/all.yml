@@ -447,6 +447,11 @@ tasks:
     toolchains:
       - rust
     inputs:
+      - '@globs(sources)'
+      - 'fuzz/Cargo.toml'
+      - '.cargo/config.toml'
+      - 'verification/RetryJournalProjection.tla'
+      - 'verification/retry-journal-project.rs'
       - '.moon/tasks/all.yml'
       - 'specs/*.tla'
       - 'specs/*.cfg'

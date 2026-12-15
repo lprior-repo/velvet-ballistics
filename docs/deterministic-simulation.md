@@ -46,6 +46,50 @@ logs from every worker and run the fixed crash, corruption, timer and IPC
 cases once with `VB_DST_CASES=1 VB_DST_WORKFLOW_CASES=1 cargo dst check`.
 Run `cargo dst verify` for the release campaign and mutation controls.
 
+### Check the collected results
+
+Run the following from a clean checkout with the same pinned Rust toolchain
+on each worker. Use a fresh directory for each campaign. Keep the four
+environment variables and the expected Git revision with the job request.
+For the four-worker example above, a coordinator records the plan once.
+
+```bash
+export VB_DST_SEED=0 VB_DST_CASES=4096
+export VB_DST_WORKFLOW_SEED=0 VB_DST_WORKFLOW_CASES=64
+revision=$(git rev-parse HEAD)
+reports=$(mktemp -d)
+printf '%s\n' "$revision" > "$reports/revision"
+cargo dst plan 4 > "$reports/plan.json"
+```
+
+Each worker writes its own files. In a distributed job, collect these files
+alongside the coordinator's plan. The loop below runs all four workers locally.
+
+```bash
+for worker in 0 1 2 3
+do
+    status=0
+    cargo dst shard 4 "$worker" > "$reports/$worker.stdout" \
+        2> "$reports/$worker.stderr" || status=$?
+    printf '%s\n' "$status" > "$reports/$worker.status"
+done
+cargo dst verify-shards 4 "$revision" "$reports"
+```
+
+Use the expected revision from the job request when verifying an archived
+campaign. The verifier regenerates the plan from the requested counts and
+seeds. It requires the exact plan, matching clean revisions, a successful
+exit status and complete passing test groups for each nonempty assignment.
+Do not combine standard output with Cargo's diagnostic stream. Only the
+numbered files shown above, the revision and the plan belong in this
+directory. Diagnostics are optional. If the worker count exceeds both
+case counts, omit workers assigned no cases.
+
+A passing report establishes consistency between the assignments and
+the collected test logs. It cannot establish which loop iterations ran
+inside a test or distinguish two executions with identical inputs and
+logs. Retain the job's own run ID and the original logs for that purpose.
+
 ## Replay and minimize
 
 ```sh
@@ -327,12 +371,13 @@ uses Rust to regenerate the prefix table and checks five mutations covering
 split groups, duplicates, lost rows, premature acknowledgement and stalled restart.
 
 `scripts/check-retry-models.sh` runs both configurations of
-RetryFSM and RetryJournal. It pins the five normalized configurations and
+RetryFSM and RetryJournal. The [RetryJournal replay](../verification/retry-journal.md)
+compares 5,296 projected appends with production Fjall storage and the queue. The script pins the five normalized configurations and
 their graph counts, rejects retry after exhaustion and checks that removing
 fairness breaks eventual progress. Accepting every duplicate or ignoring the
 action ID violates `AcceptedDuplicateMatchesStoredEvent`. The Rust journal matrix
 uses 1 and 2 for the two action and attempt values labeled 0 and 1 in the model.
-The comparison covers occupied keys with one event per retry batch. The two-row
+The original Rust matrix covers occupied keys with one event per retry batch. The projection also covers empty keys and sparse histories. The two-row
 setup, failed writes and reopen are separate Rust checks.
 
 The same script checks ResumeStateMachine with room for ten operations.

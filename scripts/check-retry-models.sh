@@ -185,3 +185,14 @@ for cfg in RetryFSM RetryFSM_test; do
     check_model RetryFSM "$cfg" retry-exhausted NoDoubleRetryAfterExhaustion
 done
 check_model RetryFSM RetryFSM no-fairness EventuallyTerminalOrExhausted
+
+# Project from the exact baseline and configuration snapshots already checked.
+work=$(realpath "$work")
+(
+    cd "$specs/.."
+    rustc --edition 2024 -Dwarnings verification/retry-journal-project.rs \
+        -o "$work/retry-journal-project"
+    TLA2TOOLS_JAR="$jar" "$work/retry-journal-project" "$work"
+    cargo dst replay-retry "$work/projection/retry-journal-traces.txt" | tee "$work/replay.log"
+    grep -Fxq 'RetryJournal replay passed 5296 transitions' "$work/replay.log"
+)

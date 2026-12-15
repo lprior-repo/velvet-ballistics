@@ -1,6 +1,8 @@
 //! Developer-only deterministic simulation and replay commands.
 #![forbid(unsafe_code)]
 pub mod clock;
+mod receipts;
+mod retry_journal;
 mod runner;
 pub mod seedplan;
 mod traces;
@@ -18,6 +20,8 @@ const HELP: &str = "cargo dst [check|release|verify]
   verify                   release plus TLC, Verus and mutation controls
   plan WORKERS             print seed allocations as JSON
   shard WORKERS WORKER     run the selected zero-based worker's seeded tests
+  verify-shards WORKERS REVISION DIR   verify collected shard results
+  replay-retry FILE        compare projected RetryJournal cases with Fjall
   schedule SEED            replay a virtual-clock ordering in the model
   example [storage]        emit a synthetic or two-run Fjall trace
   replay [WRITER]          replay a queue trace from stdin
@@ -26,8 +30,8 @@ const HELP: &str = "cargo dst [check|release|verify]
 WRITER is correct (default), duplicate, competing or storage. Duplicate
 and competing inject synthetic faults. Storage runs a fresh temporary
 Fjall database with two runs, and only accepts storage traces. Use VB_DST_SEED, VB_DST_CASES and VB_DST_WORKFLOW_CASES
-for check, plan and shard. Use VB_DST_WORKFLOW_SEED for an independent
-workflow start when planning or sharding.";
+for check, plan, shard and verify-shards. Use VB_DST_WORKFLOW_SEED for an independent
+workflow start when planning, sharding or verifying reports.";
 
 fn number(value: &str) -> Result<u64, String> {
     let n: u64 = value.parse().map_err(|_| "expected unsigned decimal")?;
@@ -130,6 +134,19 @@ fn run(args: &[&str]) -> Result<(), String> {
         ["shard", workers, index] => {
             runner::worker(&plan(number(workers)?, false, true)?, number(index)?)
         }
+        ["verify-shards", workers, revision, dir] => {
+            let plan = plan(number(workers)?, false, true)?;
+            receipts::verify(std::path::Path::new(dir), revision, &plan)?;
+            writeln!(
+                std::io::stdout().lock(),
+                "Verified shard reports revision={revision} runtime_cases={} workflow_cases={}",
+                plan.runtime.count,
+                plan.workflow.count
+            )
+            .map_err(|e| e.to_string())
+        }
+        ["replay-retry", path] => retry_journal::replay(std::path::Path::new(path))
+            .map_err(|e| format!("retry journal: {e}")),
         ["schedule", seed] => {
             let history = clock::scenario(number(seed)?).map_err(|e| format!("{e:?}"))?;
             writeln!(std::io::stdout().lock(), "{history:?}").map_err(|e| e.to_string())?;
