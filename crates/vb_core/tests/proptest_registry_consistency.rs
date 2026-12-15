@@ -2,9 +2,10 @@
 #[path = "common/checks.rs"]
 mod checks;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use vb_core::diagnostic::{
-    CODE_REGISTRY, CodeCategory, SymbolicCode, numeric_to_symbolic, symbolic_to_numeric,
+    CODE_REGISTRY, CodeCategory, DiagnosticCode, SymbolicCode, is_registered_numeric,
+    numeric_to_symbolic, numeric_to_symbolic_code, symbolic_to_numeric,
 };
 
 #[test]
@@ -121,6 +122,34 @@ fn code_registry_bijection_symbolic_to_numeric_round_trip() -> Result<(), String
         );
     }
     Ok(())
+}
+
+#[test]
+fn typed_numeric_lookups_match_registry_for_every_u16() {
+    let names: BTreeMap<_, _> = CODE_REGISTRY
+        .iter()
+        .map(|entry| (entry.numeric, entry.symbolic))
+        .collect();
+    for number in u16::MIN..=u16::MAX {
+        let expected = names.get(&number).copied();
+        let code = DiagnosticCode::new(number);
+        assert_eq!(code.code(), number);
+        assert_eq!(
+            is_registered_numeric(number),
+            expected.is_some(),
+            "{number:#06X}"
+        );
+        assert_eq!(
+            numeric_to_symbolic_code(number).map(SymbolicCode::as_str),
+            expected,
+            "{number:#06X}"
+        );
+        assert_eq!(
+            code.symbolic_code().map(SymbolicCode::as_str),
+            expected,
+            "{number:#06X}"
+        );
+    }
 }
 
 #[test]
