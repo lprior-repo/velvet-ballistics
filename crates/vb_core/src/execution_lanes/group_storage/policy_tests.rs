@@ -58,7 +58,7 @@ fn reject_policy_case(
     reject_activation(
         &mut s,
         ActivationAttempt {
-            mode: mode,
+            mode,
             group: id(1)?,
             total_items: total,
             declared_cap: cap,

@@ -1,5 +1,4 @@
 #[cfg(test)]
-#[allow(clippy::panic_in_result_fn)]
 mod tests {
     use crate::errors::{CoreError, CoreResult};
     use crate::frame::{RunFrame, SlotIdx, SlotValue, StepIdx, StepState, Taint};
