@@ -14,7 +14,8 @@ use crate::shard::timer_wheel::TimerEntry;
 use crate::shard::{AskAnswer, AskTicket, PendingTimerKind, ShardConfig};
 
 #[allow(dead_code)]
-fn small_workflow() -> vb_core::workflow::CompiledWorkflow {
+fn small_workflow()
+-> Result<vb_core::workflow::CompiledWorkflow, proptest::test_runner::TestCaseError> {
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Finish {
@@ -39,7 +40,7 @@ fn small_workflow() -> vb_core::workflow::CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         input_slots: Box::from([]),
     };
-    vb_core::workflow::CompiledWorkflow::try_from_parts(parts).expect("bounded parts must compile")
+    Ok(vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?)
 }
 
 fn make_answer(run: RunId) -> AskAnswer {
@@ -76,8 +77,8 @@ proptest! {
         shard_count in 1usize..=4,
         run_raw in 0u64..16,
     ) {
-        let count = NonZeroUsize::new(shard_count).unwrap();
-        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default()).expect("valid test configuration");
+        let count = NonZeroUsize::new(shard_count).ok_or_else(|| proptest::test_runner::TestCaseError::fail("generated zero shard count"))?;
+        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default())?;
         let run = RunId::new(run_raw);
         let answer = make_answer(run);
         let result = runtime.answer_ask(answer);
@@ -89,8 +90,8 @@ proptest! {
         shard_count in 1usize..=4,
         run_raw in 0u64..16,
     ) {
-        let count = NonZeroUsize::new(shard_count).unwrap();
-        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default()).expect("valid test configuration");
+        let count = NonZeroUsize::new(shard_count).ok_or_else(|| proptest::test_runner::TestCaseError::fail("generated zero shard count"))?;
+        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default())?;
         let run = RunId::new(run_raw);
         let result = runtime.list_events(run);
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
@@ -101,8 +102,8 @@ proptest! {
         shard_count in 1usize..=4,
         run_raw in 0u64..16,
     ) {
-        let count = NonZeroUsize::new(shard_count).unwrap();
-        let mut runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default()).expect("valid test configuration");
+        let count = NonZeroUsize::new(shard_count).ok_or_else(|| proptest::test_runner::TestCaseError::fail("generated zero shard count"))?;
+        let mut runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default())?;
         let run = RunId::new(run_raw);
         let result = runtime.take_inspect_response(run);
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
@@ -113,8 +114,8 @@ proptest! {
         shard_count in 1usize..=4,
         run_raw in 0u64..16,
     ) {
-        let count = NonZeroUsize::new(shard_count).unwrap();
-        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default()).expect("valid test configuration");
+        let count = NonZeroUsize::new(shard_count).ok_or_else(|| proptest::test_runner::TestCaseError::fail("generated zero shard count"))?;
+        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default())?;
         let run = RunId::new(run_raw);
         let result = runtime.capture_timer_entry(run);
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
@@ -125,8 +126,8 @@ proptest! {
         shard_count in 1usize..=4,
         run_raw in 0u64..16,
     ) {
-        let count = NonZeroUsize::new(shard_count).unwrap();
-        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default()).expect("valid test configuration");
+        let count = NonZeroUsize::new(shard_count).ok_or_else(|| proptest::test_runner::TestCaseError::fail("generated zero shard count"))?;
+        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default())?;
         let run = RunId::new(run_raw);
         let entry = make_timer_entry(run);
         let result = runtime.timer_entry_fired(entry);
@@ -151,8 +152,8 @@ proptest! {
         shard_count in 2usize..=4,
         run_raw in 1u64..=8,
     ) {
-        let count = NonZeroUsize::new(shard_count).unwrap();
-        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default()).expect("valid test configuration");
+        let count = NonZeroUsize::new(shard_count).ok_or_else(|| proptest::test_runner::TestCaseError::fail("generated zero shard count"))?;
+        let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default())?;
         let run = RunId::new(run_raw);
         let home = (run_raw % (shard_count as u64)) as usize;
         if home >= shard_count || home == 0 {

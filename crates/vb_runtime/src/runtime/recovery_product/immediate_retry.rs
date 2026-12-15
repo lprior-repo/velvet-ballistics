@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn immediate_retry_missing_rescheduled_ticket_after_run_resumed_is_rejected()
-    -> Result<(), Box<dyn std::error::Error>> {
+    -> proptest::test_runner::TestCaseResult {
         let workflow = immediate_retry_workflow()?;
         let run = RunId::new(1);
         let events = [
@@ -270,7 +270,7 @@ mod tests {
                 attempt: 1,
             },
         ];
-        assert_eq!(
+        proptest::prop_assert_eq!(
             validate(&events, &workflow),
             Err(RuntimeError::RecoveryCannotResume {
                 reason: String::from("immediate_retry_decision_missing"),

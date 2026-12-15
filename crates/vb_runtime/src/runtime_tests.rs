@@ -15,7 +15,7 @@ use vb_core::value::{ConstValue, SlotValue, Taint};
 use vb_core::workflow::{CompiledNodeKind, ResourceContract, WorkflowParts};
 
 #[cfg(test)]
-pub(crate) mod tests {
+pub(crate) mod scenarios {
     use super::*;
     use crate::RuntimeError;
     use crate::engine::action::compute_idempotency_key;

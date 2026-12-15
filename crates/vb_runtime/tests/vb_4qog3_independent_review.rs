@@ -190,54 +190,68 @@ fn produce_failed_attempt(
 }
 
 #[test]
-fn b_independent_verify_strict_durability_barrier() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn b_independent_verify_strict_durability_barrier() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(93_001);
 
-    let (checkpoint, next_seq, _) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, _) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
-    let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let mut runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     runtime
         .recover_retry(run, checkpoint, next_seq)
-        .map_err(|e| format!("recover_retry failed: {e}"))?;
-    runtime
-        .tick_all()
-        .map_err(|e| format!("tick failed after recover_retry: {e}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("recover_retry failed: {e}"))
+        })?;
+    runtime.tick_all().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("tick failed after recover_retry: {e}"))
+    })?;
 
     if let Some(t) = runtime.lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get())) {
-        let output = action_output(SlotValue::I64(42))?;
+        let output = action_output(SlotValue::I64(42))
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         runtime
             .complete_action_with_output(t, output)
-            .map_err(|e| format!("complete_action failed: {e}"))?;
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("complete_action failed: {e}"))
+            })?;
     }
     runtime
         .tick_all()
-        .map_err(|e| format!("tick_all failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick_all failed: {e}")))?;
 
-    let events = journal
-        .events_for_run(run)
-        .map_err(|e| format!("events_for_run failed: {e}"))?;
-    let last = events.last().ok_or("no last event")?;
-    assert!(
+    let events = journal.events_for_run(run).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+    })?;
+    let last = events
+        .last()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("no last event"))?;
+    proptest::prop_assert!(
         matches!(last, JournalEvent::RunFinished { .. }),
         "Run should be finished after retry completion"
     );
 
-    let events2 = journal
-        .events_for_run(run)
-        .map_err(|e| format!("events_for_run failed: {e}"))?;
-    assert!(
+    let events2 = journal.events_for_run(run).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+    })?;
+    proptest::prop_assert!(
         events2
             .iter()
             .any(|e| matches!(e, JournalEvent::RunFinished { .. })),
         "RunFinished must be visible in journal (SyncAll barrier)"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events.len(),
         events2.len(),
         "Event count must match (durability)"
@@ -246,34 +260,43 @@ fn b_independent_verify_strict_durability_barrier() -> Result<(), String> {
 }
 
 #[test]
-fn c_independent_multiple_auto_recovery_calls() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn c_independent_multiple_auto_recovery_calls() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(93_002);
 
-    let (_checkpoint, _next_seq, _old_ticket) = produce_failed_attempt(&path, run)?;
+    let (_checkpoint, _next_seq, _old_ticket) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
-    let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     let events_before = journal
         .events_for_run(run)
-        .map_err(|e| format!("events_for_run failed: {e}"))?
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+        })?
         .len();
 
     for i in 0..3 {
-        let product = runtime
-            .recover_product(run)
-            .map_err(|e| format!("recover_product failed: {e}"))?;
-        assert!(
+        let product = runtime.recover_product(run).map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("recover_product failed: {e}"))
+        })?;
+        proptest::prop_assert!(
             !product.is_resumable(),
             "Attempt {}: run should still be CannotResume",
             i
         );
         let result = runtime.recover_and_resume(run);
-        assert!(
+        proptest::prop_assert!(
             result.is_err(),
             "Attempt {}: recover_and_resume should fail",
             i
@@ -282,36 +305,48 @@ fn c_independent_multiple_auto_recovery_calls() -> Result<(), String> {
 
     let events_after = journal
         .events_for_run(run)
-        .map_err(|e| format!("events_for_run failed: {e}"))?
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+        })?
         .len();
 
-    assert_eq!(
-        events_before, events_after,
+    proptest::prop_assert_eq!(
+        events_before,
+        events_after,
         "Journal must not have mutated after 3 failed recovery attempts"
     );
     Ok(())
 }
 
 #[test]
-fn c_independent_suspended_run_still_recovers() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn c_independent_suspended_run_still_recovers() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(93_003);
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
-    let workflow = retry_action_workflow()?;
-    let contracts = Box::from([action_contract()?]);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
+    let workflow = retry_action_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let contracts =
+        Box::from([action_contract().map_err(proptest::test_runner::TestCaseError::fail)?]);
     vb_storage::submit_artifact_with_contracts(
         &journal,
         &workflow,
         RuntimePolicy::Strict,
         &contracts,
     )
-    .map_err(|e| format!("artifact submit failed: {e}"))?;
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("artifact submit failed: {e}"))
+    })?;
 
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
-    let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let mut runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
@@ -321,17 +356,18 @@ fn c_independent_suspended_run_still_recovers() -> Result<(), String> {
             CapabilitySet::empty(),
             contracts,
         )
-        .map_err(|e| format!("submit failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("submit failed: {e}")))?;
     runtime
         .tick_all()
-        .map_err(|e| format!("tick failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
 
-    let _ticket = pending_ticket(&runtime, run)?;
+    let _ticket =
+        pending_ticket(&runtime, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let product = runtime
-        .recover_product(run)
-        .map_err(|e| format!("recover_product failed: {e}"))?;
-    assert!(
+    let product = runtime.recover_product(run).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("recover_product failed: {e}"))
+    })?;
+    proptest::prop_assert!(
         product.is_resumable(),
         "Suspended run without terminal event should be resumable"
     );
@@ -339,46 +375,60 @@ fn c_independent_suspended_run_still_recovers() -> Result<(), String> {
 }
 
 #[test]
-fn d_independent_consumed_checkpoint_reuse_rejected() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn d_independent_consumed_checkpoint_reuse_rejected() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(93_004);
 
-    let (checkpoint, next_seq, _) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, _) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
-    let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let mut runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     runtime
         .recover_retry(run, checkpoint.clone(), next_seq)
-        .map_err(|e| format!("first recover_retry failed: {e}"))?;
-    runtime
-        .tick_all()
-        .map_err(|e| format!("tick failed after first retry: {e}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("first recover_retry failed: {e}"))
+        })?;
+    runtime.tick_all().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("tick failed after first retry: {e}"))
+    })?;
 
     if let Some(t) = runtime.lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get())) {
-        let output = action_output(SlotValue::I64(42))?;
+        let output = action_output(SlotValue::I64(42))
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         runtime
             .complete_action_with_output(t, output)
-            .map_err(|e| format!("complete_action failed: {e}"))?;
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("complete_action failed: {e}"))
+            })?;
     }
     runtime
         .tick_all()
-        .map_err(|e| format!("tick_all failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick_all failed: {e}")))?;
 
     let result = runtime.recover_retry(run, checkpoint, next_seq);
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "Re-using consumed checkpoint should be rejected"
     );
 
-    let events = journal
-        .events_for_run(run)
-        .map_err(|e| format!("events_for_run failed: {e}"))?;
-    let last = events.last().ok_or("no last event")?;
-    assert!(
+    let events = journal.events_for_run(run).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+    })?;
+    let last = events
+        .last()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("no last event"))?;
+    proptest::prop_assert!(
         matches!(last, JournalEvent::RunFinished { .. }),
         "Journal should still end with RunFinished (no mutation from failed retry); last event: {last:?}"
     );
@@ -386,26 +436,33 @@ fn d_independent_consumed_checkpoint_reuse_rejected() -> Result<(), String> {
 }
 
 #[test]
-fn d_independent_cross_run_checkpoint_rejected() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn d_independent_cross_run_checkpoint_rejected() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run1 = RunId::new(93_005);
     let run2 = RunId::new(93_006);
 
-    let (checkpoint, next_seq, _) = produce_failed_attempt(&path, run1)?;
+    let (checkpoint, next_seq, _) =
+        produce_failed_attempt(&path, run1).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
-    let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     let result = runtime.recover_retry(run2, checkpoint, next_seq);
-    assert!(result.is_err(), "Cross-run checkpoint should be rejected");
+    proptest::prop_assert!(result.is_err(), "Cross-run checkpoint should be rejected");
 
-    let events = journal
-        .events_for_run(run2)
-        .map_err(|e| format!("events_for_run failed: {e}"))?;
-    assert!(
+    let events = journal.events_for_run(run2).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+    })?;
+    proptest::prop_assert!(
         events.is_empty(),
         "run2 journal should be empty after failed retry"
     );
@@ -413,26 +470,32 @@ fn d_independent_cross_run_checkpoint_rejected() -> Result<(), String> {
 }
 
 #[test]
-fn d_independent_wrong_prior_seq_rejected() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn d_independent_wrong_prior_seq_rejected() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(93_007);
 
-    let (checkpoint, next_seq, _) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, _) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let mut tampered = checkpoint;
-    tampered.prior_seq = tampered
-        .prior_seq
-        .checked_sub(1)
-        .ok_or("prior_seq must be > 0 for tampering")?;
+    tampered.prior_seq = tampered.prior_seq.checked_sub(1).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("prior_seq must be > 0 for tampering")
+    })?;
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
-    let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     let result = runtime.recover_retry(run, tampered, next_seq);
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "Checkpoint with wrong prior_seq should be rejected"
     );
@@ -440,24 +503,32 @@ fn d_independent_wrong_prior_seq_rejected() -> Result<(), String> {
 }
 
 #[test]
-fn d_independent_wrong_run_attempt_rejected() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn d_independent_wrong_run_attempt_rejected() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(93_008);
 
-    let (checkpoint, next_seq, _) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, _) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let mut tampered = checkpoint;
-    let wrong_attempt = std::num::NonZeroU16::new(99).ok_or("99 must be nonzero")?;
+    let wrong_attempt = std::num::NonZeroU16::new(99)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("99 must be nonzero"))?;
     tampered.run_attempt = wrong_attempt;
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
-    let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     let result = runtime.recover_retry(run, tampered, next_seq);
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "Checkpoint with wrong run_attempt should be rejected"
     );
@@ -465,41 +536,57 @@ fn d_independent_wrong_run_attempt_rejected() -> Result<(), String> {
 }
 
 #[test]
-fn d_independent_valid_retry_still_works() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn d_independent_valid_retry_still_works() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(93_009);
 
-    let (checkpoint, next_seq, _) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, _) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
-    let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let mut runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     runtime
         .recover_retry(run, checkpoint, next_seq)
-        .map_err(|e| format!("recover_retry failed: {e}"))?;
-    runtime
-        .tick_all()
-        .map_err(|e| format!("tick failed after recover_retry: {e}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("recover_retry failed: {e}"))
+        })?;
+    runtime.tick_all().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("tick failed after recover_retry: {e}"))
+    })?;
 
     let t = runtime
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
-        .ok_or("No pending ticket after recover_retry")?;
-    let output = action_output(SlotValue::I64(42))?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("No pending ticket after recover_retry")
+        })?;
+    let output =
+        action_output(SlotValue::I64(42)).map_err(proptest::test_runner::TestCaseError::fail)?;
     runtime
         .complete_action_with_output(t, output)
-        .map_err(|e| format!("complete_action failed: {e}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("complete_action failed: {e}"))
+        })?;
     runtime
         .tick_all()
-        .map_err(|e| format!("tick_all failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick_all failed: {e}")))?;
 
-    let events = journal
-        .events_for_run(run)
-        .map_err(|e| format!("events_for_run failed: {e}"))?;
-    let last = events.last().ok_or("no last event")?;
-    assert!(
+    let events = journal.events_for_run(run).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+    })?;
+    let last = events
+        .last()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("no last event"))?;
+    proptest::prop_assert!(
         matches!(last, JournalEvent::RunFinished { .. }),
         "Run should complete after valid retry; last event: {last:?}"
     );
@@ -507,53 +594,60 @@ fn d_independent_valid_retry_still_works() -> Result<(), String> {
 }
 
 #[test]
-fn cross_independent_no_mutation_on_rejected_retry() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn cross_independent_no_mutation_on_rejected_retry() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(93_010);
 
-    let (checkpoint, next_seq, _) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, _) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
-    let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
-    let events_before = journal
-        .events_for_run(run)
-        .map_err(|e| format!("events_for_run failed: {e}"))?;
+    let events_before = journal.events_for_run(run).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+    })?;
 
     let tampered_attempt = {
         let mut c = checkpoint.clone();
-        c.run_attempt = std::num::NonZeroU16::new(99).ok_or("99 must be nonzero")?;
+        c.run_attempt = std::num::NonZeroU16::new(99)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("99 must be nonzero"))?;
         c
     };
     let result1 = runtime.recover_retry(run, tampered_attempt, next_seq);
-    assert!(result1.is_err(), "Tampered run_attempt should be rejected");
+    proptest::prop_assert!(result1.is_err(), "Tampered run_attempt should be rejected");
 
     let tampered_prior = {
         let mut c = checkpoint.clone();
-        c.prior_seq = checkpoint
-            .prior_seq
-            .checked_sub(1)
-            .ok_or("prior_seq must be > 0 for tampering")?;
+        c.prior_seq = checkpoint.prior_seq.checked_sub(1).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("prior_seq must be > 0 for tampering")
+        })?;
         c
     };
     let result2 = runtime.recover_retry(run, tampered_prior, next_seq);
-    assert!(result2.is_err(), "Tampered prior_seq should be rejected");
+    proptest::prop_assert!(result2.is_err(), "Tampered prior_seq should be rejected");
 
-    let events_after = journal
-        .events_for_run(run)
-        .map_err(|e| format!("events_for_run failed: {e}"))?;
+    let events_after = journal.events_for_run(run).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
+    })?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events_before.len(),
         events_after.len(),
         "Journal must be identical after rejected retry attempts"
     );
 
     for (i, (before, after)) in events_before.iter().zip(events_after.iter()).enumerate() {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             before.seq().get(),
             after.seq().get(),
             "Event {} seq must match",

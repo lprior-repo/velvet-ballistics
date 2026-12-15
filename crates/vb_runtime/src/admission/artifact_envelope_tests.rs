@@ -1,4 +1,3 @@
-
 #[cfg(test)]
 mod artifact_envelope_bdd_tests {
     use crate::admission::{
@@ -278,10 +277,12 @@ mod artifact_envelope_bdd_tests {
     }
 
     #[test]
-    fn admit_artifact_run_returns_digest_mismatch_when_stored_digest_differs() -> Result<(), String>
-    {
+    fn admit_artifact_run_returns_digest_mismatch_when_stored_digest_differs()
+    -> proptest::test_runner::TestCaseResult {
         let requested_digest = WorkflowDigest::from_bytes([0xAA_u8; 32]);
-        let stored_digest = valid_artifact().map_err(|e| format!("{e:?}"))?.digest;
+        let stored_digest = valid_artifact()
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?
+            .digest;
         let store = DigestMismatchStore::new(stored_digest);
         let run_id = RunId::new(1);
         let caps = CapabilitySet::empty();
@@ -294,7 +295,7 @@ mod artifact_envelope_bdd_tests {
             caps,
         );
 
-        assert!(
+        proptest::prop_assert!(
             matches!(
                 result,
                 Err(AdmissionError::ArtifactDigestMismatch {
@@ -415,23 +416,20 @@ mod artifact_envelope_bdd_tests {
     }
 
     #[test]
-    fn storage_artifact_store_rejects_trailing_bytes_after_envelope() -> Result<(), String> {
-        let artifact = valid_artifact().map_err(|error| error.to_string())?;
-        let mut encoded = postcard::to_allocvec(&artifact).map_err(|error| error.to_string())?;
+    fn storage_artifact_store_rejects_trailing_bytes_after_envelope()
+    -> proptest::test_runner::TestCaseResult {
+        let artifact = valid_artifact()?;
+        let mut encoded = postcard::to_allocvec(&artifact)?;
         encoded.push(0xAA);
-        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
-        let journal = std::sync::Arc::new(
-            vb_storage::FjallJournal::open(dir.path(), None).map_err(|error| error.to_string())?,
-        );
+        let dir = tempfile::tempdir()?;
+        let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(dir.path(), None)?);
         let trailing_digest = WorkflowDigest::from_bytes(*blake3::hash(&encoded).as_bytes());
-        journal
-            .put_compiled_ir(&vb_storage::CompiledIrRecord {
-                digest: trailing_digest,
-                ir: encoded,
-            })
-            .map_err(|error| error.to_string())?;
+        journal.put_compiled_ir(&vb_storage::CompiledIrRecord {
+            digest: trailing_digest,
+            ir: encoded,
+        })?;
         let store = crate::admission::StorageArtifactStore::new(journal);
-        assert_eq!(
+        proptest::prop_assert_eq!(
             store.load_accepted_artifact(trailing_digest),
             Err(ArtifactEnvelopeError::PostcardDecodeFailed)
         );

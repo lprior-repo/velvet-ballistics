@@ -124,32 +124,34 @@ fn frame_pool_new_preallocates_capacity_frames() {
 }
 
 #[test]
-fn frame_pool_no_runtime_allocation_after_construction() {
+fn frame_pool_no_runtime_allocation_after_construction() -> proptest::test_runner::TestCaseResult {
     let mut pool = new_pool(2, 1, 4);
     for i in 1u64..=100 {
         let frame = match pool.take(RunId::new(i), StepIdx::new(0)) {
             Ok(f) => f,
-            Err(e) => panic!("take should never fail when pool not exhausted: {e}"),
+            Err(e) => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "take should never fail when pool not exhausted: {e}"
+                )));
+            }
         };
         pool.release(frame);
     }
-    assert_eq!(pool.available(), 4);
+    proptest::prop_assert_eq!(pool.available(), 4);
+    Ok(())
 }
 
 #[test]
-fn frame_pool_exhausted_take_returns_error() {
+fn frame_pool_exhausted_take_returns_error() -> proptest::test_runner::TestCaseResult {
     let mut pool = new_pool(2, 1, 2);
-    let _f1 = pool
-        .take(RunId::new(1), StepIdx::new(0))
-        .expect("first take");
-    let _f2 = pool
-        .take(RunId::new(2), StepIdx::new(0))
-        .expect("second take");
+    let _f1 = pool.take(RunId::new(1), StepIdx::new(0))?;
+    let _f2 = pool.take(RunId::new(2), StepIdx::new(0))?;
     let result = pool.take(RunId::new(3), StepIdx::new(0));
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         result,
         Err(vb_core::errors::CoreError::AllocationFailed)
     ));
+    Ok(())
 }
 
 #[test]
@@ -470,20 +472,23 @@ fn frame_pool_release_never_panics_or_overflows_capacity() {
 }
 
 #[test]
-fn frame_pool_zero_step_count_rejects_construction() {
+fn frame_pool_zero_step_count_rejects_construction() -> proptest::test_runner::TestCaseResult {
     let result = FramePool::new(0, 1, 4);
     match result {
         Err(vb_core::errors::CoreError::InvalidCompiledWorkflow { reason }) => {
-            assert_eq!(reason, "step_count_zero");
+            proptest::prop_assert_eq!(reason, "step_count_zero");
         }
         Err(other) => {
             let msg = format!("unexpected error: {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
         Ok(_) => {
-            panic!("expected error for step_count=0");
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected error for step_count=0",
+            ));
         }
     }
+    Ok(())
 }
 
 #[test]

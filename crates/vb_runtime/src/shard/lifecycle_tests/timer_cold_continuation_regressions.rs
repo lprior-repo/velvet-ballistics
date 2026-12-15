@@ -25,23 +25,30 @@ fn assert_cold_timer_retired(
     fixture: &mut ColdTimerFixture,
     run: RunId,
     before: &ColdTimerJournalSnapshot,
-) -> Result<ColdTimerJournalSnapshot, String> {
+) -> Result<ColdTimerJournalSnapshot, proptest::test_runner::TestCaseError> {
     let boundary = fixture.runtime.pending_boundary_snapshot(8);
-    assert_eq!(boundary.pending_timer_count(), 0);
-    assert!(
+    proptest::prop_assert_eq!(boundary.pending_timer_count(), 0);
+    proptest::prop_assert!(
         boundary
             .shards()
             .iter()
             .all(|shard| shard.pending_timers().is_empty())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         fixture.runtime.capture_timer_entry(run),
         Err(RuntimeError::InvalidTimerFire)
     );
-    assert!(matches!(
-        fixture.runtime.snapshot_run(run, 5),
-        Ok(InspectResponse::NotFound { .. })
-    ));
+    proptest::prop_assert!(
+        matches!(
+            fixture.runtime.snapshot_run(run, 5),
+            Ok(InspectResponse::NotFound { .. })
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            fixture.runtime.snapshot_run(run, 5),
+            Ok(InspectResponse::NotFound { .. })
+        ))
+    );
     let after = cold_timer_events(&fixture.journal, run)?;
     assert_cold_journal_prefix(before, &after);
     Ok(after)
@@ -51,13 +58,13 @@ fn assert_cold_idle_unchanged(
     fixture: &mut ColdTimerFixture,
     run: RunId,
     expected: &ColdTimerJournalSnapshot,
-) -> Result<(), String> {
+) -> proptest::test_runner::TestCaseResult {
     let counters = fixture.runtime.counters_snapshot();
     let boundary = fixture.runtime.pending_boundary_snapshot(8);
-    assert_eq!(fixture.runtime.tick_all(), Ok(true));
-    assert_eq!(fixture.runtime.counters_snapshot(), counters);
-    assert_eq!(fixture.runtime.pending_boundary_snapshot(8), boundary);
-    assert_eq!(cold_timer_events(&fixture.journal, run)?, *expected);
+    proptest::prop_assert_eq!(fixture.runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(fixture.runtime.counters_snapshot(), counters);
+    proptest::prop_assert_eq!(fixture.runtime.pending_boundary_snapshot(8), boundary);
+    proptest::prop_assert_eq!(&cold_timer_events(&fixture.journal, run)?, &*expected);
     Ok(())
 }
 
@@ -66,7 +73,7 @@ fn strict_cold_automatic_timer_case(
     run: RunId,
     step: StepIdx,
     kind: PendingTimerKind,
-) -> Result<(), String> {
+) -> proptest::test_runner::TestCaseResult {
     let mut fixture = hydrate_strict_cold_timer(
         workflow,
         run,
@@ -75,24 +82,21 @@ fn strict_cold_automatic_timer_case(
         std::time::Duration::from_millis(10),
     )?;
     let before = cold_timer_events(&fixture.journal, run)?;
-    let entry = fixture
-        .runtime
-        .capture_timer_entry(run)
-        .map_err(|error| error.to_string())?;
+    let entry = fixture.runtime.capture_timer_entry(run)?;
     std::thread::sleep(
         entry
             .deadline
             .saturating_duration_since(std::time::Instant::now()),
     );
-    assert_eq!(fixture.runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(fixture.runtime.tick_all(), Ok(true));
     let after = assert_cold_timer_retired(&mut fixture, run, &before)?;
-    assert_eq!(cold_resolution_count(&after.events, run), 1);
+    proptest::prop_assert_eq!(cold_resolution_count(&after.events, run), 1);
     let counters = fixture.runtime.counters_snapshot();
     match kind {
         PendingTimerKind::Wait => {
-            assert_eq!(counters.runs_completed, 1);
-            assert_eq!(counters.runs_failed, 0);
-            assert_eq!(
+            proptest::prop_assert_eq!(counters.runs_completed, 1);
+            proptest::prop_assert_eq!(counters.runs_failed, 0);
+            proptest::prop_assert_eq!(
                 after
                     .events
                     .iter()
@@ -103,9 +107,9 @@ fn strict_cold_automatic_timer_case(
             );
         }
         PendingTimerKind::Ask => {
-            assert_eq!(counters.runs_completed, 0);
-            assert_eq!(counters.runs_failed, 1);
-            assert_eq!(
+            proptest::prop_assert_eq!(counters.runs_completed, 0);
+            proptest::prop_assert_eq!(counters.runs_failed, 1);
+            proptest::prop_assert_eq!(
                 after
                     .events
                     .iter()
@@ -120,9 +124,12 @@ fn strict_cold_automatic_timer_case(
 }
 
 #[test]
-fn strict_fjall_cold_positive_wait_resumes_on_empty_tick_once() -> Result<(), String> {
+fn strict_fjall_cold_positive_wait_resumes_on_empty_tick_once()
+-> proptest::test_runner::TestCaseResult {
     strict_cold_automatic_timer_case(
-        timer_wait_workflow().ok_or("wait workflow")?,
+        timer_wait_workflow()
+            .ok_or("wait workflow")
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         RunId::new(84_050),
         StepIdx::new(1),
         PendingTimerKind::Wait,
@@ -130,9 +137,12 @@ fn strict_fjall_cold_positive_wait_resumes_on_empty_tick_once() -> Result<(), St
 }
 
 #[test]
-fn strict_fjall_cold_positive_ask_times_out_on_empty_tick_once() -> Result<(), String> {
+fn strict_fjall_cold_positive_ask_times_out_on_empty_tick_once()
+-> proptest::test_runner::TestCaseResult {
     strict_cold_automatic_timer_case(
-        timer_ask_workflow().ok_or("ask workflow")?,
+        timer_ask_workflow()
+            .ok_or("ask workflow")
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         RunId::new(84_051),
         StepIdx::new(2),
         PendingTimerKind::Ask,
@@ -144,7 +154,7 @@ fn strict_cold_cancel_timer_case(
     run: RunId,
     step: StepIdx,
     kind: PendingTimerKind,
-) -> Result<(), String> {
+) -> proptest::test_runner::TestCaseResult {
     let mut fixture = hydrate_strict_cold_timer(
         workflow,
         run,
@@ -153,15 +163,12 @@ fn strict_cold_cancel_timer_case(
         std::time::Duration::from_millis(10),
     )?;
     let before = cold_timer_events(&fixture.journal, run)?;
-    let stale = fixture
-        .runtime
-        .capture_timer_entry(run)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(fixture.runtime.cancel_run(run), Ok(()));
-    assert_eq!(fixture.runtime.tick_all(), Ok(true));
+    let stale = fixture.runtime.capture_timer_entry(run)?;
+    proptest::prop_assert_eq!(fixture.runtime.cancel_run(run), Ok(()));
+    proptest::prop_assert_eq!(fixture.runtime.tick_all(), Ok(true));
     let after = assert_cold_timer_retired(&mut fixture, run, &before)?;
-    assert_eq!(cold_resolution_count(&after.events, run), 0);
-    assert_eq!(
+    proptest::prop_assert_eq!(cold_resolution_count(&after.events, run), 0);
+    proptest::prop_assert_eq!(
         after
             .events
             .iter()
@@ -170,10 +177,10 @@ fn strict_cold_cancel_timer_case(
             .count(),
         1
     );
-    assert_eq!(fixture.runtime.counters_snapshot().runs_failed, 1);
-    assert_eq!(fixture.runtime.counters_snapshot().runs_completed, 0);
-    assert_eq!(fixture.runtime.lookup_pending_ask_ticket(run, step), None);
-    assert_eq!(
+    proptest::prop_assert_eq!(fixture.runtime.counters_snapshot().runs_failed, 1);
+    proptest::prop_assert_eq!(fixture.runtime.counters_snapshot().runs_completed, 0);
+    proptest::prop_assert_eq!(fixture.runtime.lookup_pending_ask_ticket(run, step), None);
+    proptest::prop_assert_eq!(
         fixture.runtime.timer_entry_fired(stale),
         Err(RuntimeError::InvalidTimerFire)
     );
@@ -186,9 +193,12 @@ fn strict_cold_cancel_timer_case(
 }
 
 #[test]
-fn strict_fjall_cold_cancelled_wait_cannot_resolve_after_deadline() -> Result<(), String> {
+fn strict_fjall_cold_cancelled_wait_cannot_resolve_after_deadline()
+-> proptest::test_runner::TestCaseResult {
     strict_cold_cancel_timer_case(
-        timer_wait_workflow().ok_or("wait workflow")?,
+        timer_wait_workflow()
+            .ok_or("wait workflow")
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         RunId::new(84_052),
         StepIdx::new(1),
         PendingTimerKind::Wait,
@@ -196,9 +206,12 @@ fn strict_fjall_cold_cancelled_wait_cannot_resolve_after_deadline() -> Result<()
 }
 
 #[test]
-fn strict_fjall_cold_cancelled_ask_cannot_time_out_after_deadline() -> Result<(), String> {
+fn strict_fjall_cold_cancelled_ask_cannot_time_out_after_deadline()
+-> proptest::test_runner::TestCaseResult {
     strict_cold_cancel_timer_case(
-        timer_ask_workflow().ok_or("ask workflow")?,
+        timer_ask_workflow()
+            .ok_or("ask workflow")
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         RunId::new(84_053),
         StepIdx::new(2),
         PendingTimerKind::Ask,
@@ -206,25 +219,24 @@ fn strict_fjall_cold_cancelled_ask_cannot_time_out_after_deadline() -> Result<()
 }
 
 #[test]
-fn strict_fjall_cold_answered_ask_cannot_time_out_after_deadline() -> Result<(), String> {
+fn strict_fjall_cold_answered_ask_cannot_time_out_after_deadline()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(84_054);
     let mut fixture = hydrate_strict_cold_timer(
-        timer_ask_workflow().ok_or("ask workflow")?,
+        timer_ask_workflow()
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("ask workflow"))?,
         run,
         StepIdx::new(2),
         PendingTimerKind::Ask,
         std::time::Duration::from_millis(10),
     )?;
     let before = cold_timer_events(&fixture.journal, run)?;
-    let stale = fixture
-        .runtime
-        .capture_timer_entry(run)
-        .map_err(|error| error.to_string())?;
+    let stale = fixture.runtime.capture_timer_entry(run)?;
     let ticket = fixture
         .runtime
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
-        .ok_or("recovered ask ticket")?;
-    assert_eq!(
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("recovered ask ticket"))?;
+    proptest::prop_assert_eq!(
         fixture.runtime.answer_ask(AskAnswer {
             ticket,
             answer_slot: SlotIdx::new(2),
@@ -234,10 +246,10 @@ fn strict_fjall_cold_answered_ask_cannot_time_out_after_deadline() -> Result<(),
         }),
         Ok(())
     );
-    assert_eq!(fixture.runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(fixture.runtime.tick_all(), Ok(true));
     let after = assert_cold_timer_retired(&mut fixture, run, &before)?;
-    assert_eq!(cold_resolution_count(&after.events, run), 0);
-    assert_eq!(
+    proptest::prop_assert_eq!(cold_resolution_count(&after.events, run), 0);
+    proptest::prop_assert_eq!(
         after
             .events
             .iter()
@@ -247,7 +259,7 @@ fn strict_fjall_cold_answered_ask_cannot_time_out_after_deadline() -> Result<(),
             .count(),
         1
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         after
             .events
             .iter()
@@ -256,15 +268,15 @@ fn strict_fjall_cold_answered_ask_cannot_time_out_after_deadline() -> Result<(),
             .count(),
         1
     );
-    assert_eq!(fixture.runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(fixture.runtime.counters_snapshot().runs_failed, 0);
-    assert_eq!(
+    proptest::prop_assert_eq!(fixture.runtime.counters_snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(fixture.runtime.counters_snapshot().runs_failed, 0);
+    proptest::prop_assert_eq!(
         fixture
             .runtime
             .lookup_pending_ask_ticket(run, StepIdx::new(2)),
         None
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         fixture.runtime.timer_entry_fired(stale),
         Err(RuntimeError::InvalidTimerFire)
     );

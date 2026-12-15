@@ -55,7 +55,7 @@ mod tests {
     use vb_core::ids::RunId;
 
     #[test]
-    fn handle_retry_check_preserves_policy_slot_taint() -> RuntimeEngineResult<()> {
+    fn handle_retry_check_preserves_policy_slot_taint() -> proptest::test_runner::TestCaseResult {
         let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 2)?;
         let slot = SlotIdx::new(0);
         run.write_slot_with_taint(slot, SlotValue::I64(1), Taint::Secret)?;
@@ -67,10 +67,10 @@ mod tests {
             StepIdx::new(2),
             RetryPolicy::DEFAULT,
         )?;
-        assert_eq!(signal, RuntimeSignal::Continue);
-        assert_eq!(*run.read_slot(slot)?, SlotValue::I64(2));
-        assert_eq!(run.read_taint(slot)?, Taint::Secret);
-        assert_eq!(run.pc(), StepIdx::new(1));
+        proptest::prop_assert_eq!(signal, RuntimeSignal::Continue);
+        proptest::prop_assert_eq!(*run.read_slot(slot)?, SlotValue::I64(2));
+        proptest::prop_assert_eq!(run.read_taint(slot)?, Taint::Secret);
+        proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
         Ok(())
     }
 }

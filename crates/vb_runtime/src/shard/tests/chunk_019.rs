@@ -1,14 +1,16 @@
 #[test]
-fn shard_active_run_count_across_lifecycle() {
+fn shard_active_run_count_across_lifecycle() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.active_run_count(), 0);
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run_a = super::RunId::new(920);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_a,
             workflow: wf,
@@ -18,14 +20,16 @@ fn shard_active_run_count_across_lifecycle() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
 
     let Some(wf2) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run_b = super::RunId::new(921);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_b,
             workflow: wf2,
@@ -35,32 +39,33 @@ fn shard_active_run_count_across_lifecycle() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 2);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 2);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: run_a,
             reason: None
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: run_b,
             reason: None
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    Ok(())
 }
 
 #[test]
-fn shard_submit_after_full_cancel_resets_capacity() {
+fn shard_submit_after_full_cancel_resets_capacity() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 16,
@@ -69,13 +74,15 @@ fn shard_submit_after_full_cancel_resets_capacity() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
 
     let Some(wf1) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run1 = super::RunId::new(930);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run1,
             workflow: wf1,
@@ -85,12 +92,14 @@ fn shard_submit_after_full_cancel_resets_capacity() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
     let Some(wf2) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: super::RunId::new(931),
             workflow: wf2,
@@ -100,24 +109,26 @@ fn shard_submit_after_full_cancel_resets_capacity() {
         }),
         Ok(())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.tick(),
         Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 1 })
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: run1,
             reason: None
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
     let Some(wf3) = finished_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: super::RunId::new(932),
             workflow: wf3,
@@ -127,60 +138,66 @@ fn shard_submit_after_full_cancel_resets_capacity() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    Ok(())
 }
 
 #[test]
-fn shard_inspect_active_run_returns_correct_state() {
+fn shard_inspect_active_run_returns_correct_state() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(940);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
             inputs: Box::from([(SlotIdx::ZERO, SlotValue::I64(0))])
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
             correlation: 42,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
     match shard.take_inspect_response() {
         Some(InspectResponse::Found(snap)) => {
-            assert_eq!(snap.run, run);
-            assert_eq!(snap.correlation, 42);
-            assert_eq!(snap.pc, vb_core::ids::StepIdx::ZERO);
+            proptest::prop_assert_eq!(snap.run, run);
+            proptest::prop_assert_eq!(snap.correlation, 42);
+            proptest::prop_assert_eq!(snap.pc, vb_core::ids::StepIdx::ZERO);
         }
-        other => assert_eq!(other, None),
+        other => proptest::prop_assert_eq!(other, None),
     }
+    Ok(())
 }
 
 #[test]
-fn shard_submit_with_inputs_after_cancel() {
+fn shard_submit_with_inputs_after_cancel() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(950);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: workflow.clone(),
@@ -192,14 +209,14 @@ fn shard_submit_with_inputs_after_cancel() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel { run, reason: None }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -211,82 +228,89 @@ fn shard_submit_with_inputs_after_cancel() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_submitted, 2);
-    assert_eq!(shard.counters().snapshot().runs_failed, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 2);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
+    Ok(())
 }
 
 #[test]
-fn shard_repeated_inspect_same_run() {
+fn shard_repeated_inspect_same_run() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(960);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
             inputs: Box::from([(SlotIdx::ZERO, SlotValue::I64(0))])
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
             correlation: 1,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let first = shard.take_inspect_response();
-    assert_eq!(first.is_some(), true);
+    proptest::prop_assert_eq!(first.is_some(), true);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
             correlation: 2,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     match shard.take_inspect_response() {
         Some(InspectResponse::Found(snap)) => {
-            assert_eq!(snap.run, run);
-            assert_eq!(snap.correlation, 2);
+            proptest::prop_assert_eq!(snap.run, run);
+            proptest::prop_assert_eq!(snap.correlation, 2);
         }
-        other => assert_eq!(other, None),
+        other => proptest::prop_assert_eq!(other, None),
     }
+    Ok(())
 }
 
 #[test]
-fn shard_commands_for_pending_but_unprocessed_run() {
+fn shard_commands_for_pending_but_unprocessed_run() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(970);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
             inputs: Box::from([(SlotIdx::ZERO, SlotValue::I64(0))])
         }),
         Ok(())
     );
-    assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
 
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    Ok(())
 }

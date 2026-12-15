@@ -241,15 +241,16 @@ fn small_config() -> ShardConfig {
 }
 
 #[test]
-fn submit_handler_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
+fn submit_handler_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
-    let workflow = finished_workflow().ok_or("finished workflow")?;
+    let workflow = finished_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("finished workflow"))?;
     let run = RunId::new(1);
 
     shard.enqueue(ShardCommand::SubmitWithContracts {
-        run: run,
-        workflow: workflow,
+        run,
+        workflow,
         caps: CapabilitySet::empty(),
         action_contracts: Box::new([]),
     })?;
@@ -259,7 +260,7 @@ fn submit_handler_persists_before_ack() -> Result<(), Box<dyn std::error::Error>
     let has_run_submitted = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::RunSubmitted { run: r, .. } if *r == run));
-    assert!(
+    proptest::prop_assert!(
         has_run_submitted,
         "RunSubmitted must be persisted before ack"
     );
@@ -267,17 +268,19 @@ fn submit_handler_persists_before_ack() -> Result<(), Box<dyn std::error::Error>
 }
 
 #[test]
-fn action_completed_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
+fn action_completed_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
-    let workflow = suspended_workflow().ok_or("suspended workflow")?;
+    let workflow = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
     let run = RunId::new(1);
-    submit_suspended(&shard, run, workflow)?;
+    submit_suspended(&shard, run, workflow)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
     let before = journal.snapshot()?;
     let ticket = shard
         .pending_action_get(run)
-        .ok_or("issued action ticket")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("issued action ticket"))?;
     let value = SlotValue::Bool(true);
     let encoded = postcard::to_allocvec(&value)?;
     let output = vb_core::action::ActionOutputReady {
@@ -292,12 +295,13 @@ fn action_completed_persists_before_ack() -> Result<(), Box<dyn std::error::Erro
     let events = journal.snapshot()?;
     let completed = events
         .strip_prefix(before.as_slice())
-        .ok_or("journal prefix changed")?;
-    let contract = suspended_action_contracts()?
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("journal prefix changed"))?;
+    let contract = suspended_action_contracts()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?
         .into_vec()
         .into_iter()
         .next()
-        .ok_or("action contract")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("action contract"))?;
     let expected = RuntimeJournalEvent::ActionCompletedEnvelope {
         ticket,
         output: output.output_slot,
@@ -309,19 +313,19 @@ fn action_completed_persists_before_ack() -> Result<(), Box<dyn std::error::Erro
             *blake3::hash(&postcard::to_allocvec(&contract)?).as_bytes(),
         ),
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         completed.first(),
         Some(&expected),
         "the atomic value/completion envelope must persist before ack"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         completed
             .iter()
             .filter(|event| matches!(event, RuntimeJournalEvent::ActionCompletedEnvelope { .. }))
             .collect::<Vec<_>>(),
         vec![&expected]
     );
-    assert!(
+    proptest::prop_assert!(
         !completed
             .iter()
             .any(|event| matches!(event, RuntimeJournalEvent::SlotWritten { .. })),
@@ -331,13 +335,15 @@ fn action_completed_persists_before_ack() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[test]
-fn action_failed_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
+fn action_failed_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
-    let workflow = suspended_workflow().ok_or("suspended workflow")?;
+    let workflow = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
     let run = RunId::new(1);
 
-    submit_suspended(&shard, run, workflow)?;
+    submit_suspended(&shard, run, workflow)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let _ = journal.snapshot()?;
@@ -369,7 +375,7 @@ fn action_failed_persists_before_ack() -> Result<(), Box<dyn std::error::Error>>
     let has_action_failed = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::ActionFailed { run: r, .. } if *r == run));
-    assert!(
+    proptest::prop_assert!(
         has_action_failed,
         "ActionFailed must be persisted before ack"
     );
@@ -377,10 +383,11 @@ fn action_failed_persists_before_ack() -> Result<(), Box<dyn std::error::Error>>
 }
 
 #[test]
-fn ask_answered_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
+fn ask_answered_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
-    let workflow = timed_ask_without_answer_workflow().ok_or("timed ask workflow")?;
+    let workflow = timed_ask_without_answer_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("timed ask workflow"))?;
     let run = RunId::new(1);
 
     shard.enqueue(ShardCommand::SubmitWithContracts {
@@ -394,7 +401,9 @@ fn ask_answered_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> 
     let _ = journal.snapshot()?;
     let ticket = shard
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
-        .ok_or("suspended ask must issue a ticket")?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("suspended ask must issue a ticket")
+        })?;
 
     let answer = vb_runtime::shard::AskAnswer {
         ticket,
@@ -417,9 +426,9 @@ fn ask_answered_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> 
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::StepSucceeded { run: r, .. } if *r == run));
 
-    assert!(has_ask_answered, "AskAnswered must be persisted before ack");
-    assert!(has_slot_written, "SlotWritten must be persisted before ack");
-    assert!(
+    proptest::prop_assert!(has_ask_answered, "AskAnswered must be persisted before ack");
+    proptest::prop_assert!(has_slot_written, "SlotWritten must be persisted before ack");
+    proptest::prop_assert!(
         has_step_succeeded,
         "StepSucceeded must be persisted before ack"
     );
@@ -427,13 +436,15 @@ fn ask_answered_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> 
 }
 
 #[test]
-fn cancel_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
+fn cancel_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
-    let workflow = suspended_workflow().ok_or("suspended workflow")?;
+    let workflow = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
     let run = RunId::new(1);
 
-    submit_suspended(&shard, run, workflow)?;
+    submit_suspended(&shard, run, workflow)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let _ = journal.snapshot()?;
@@ -445,7 +456,7 @@ fn cancel_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
     let has_run_cancelled = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::RunCancelled { run: r, reason: _, attempt: 1} if *r == run));
-    assert!(
+    proptest::prop_assert!(
         has_run_cancelled,
         "RunCancelled must be persisted before ack"
     );
@@ -453,10 +464,11 @@ fn cancel_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn timer_fired_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
+fn timer_fired_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
-    let workflow = timed_wait_then_finish_workflow().ok_or("timed wait workflow")?;
+    let workflow = timed_wait_then_finish_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("timed wait workflow"))?;
     let run = RunId::new(1);
 
     shard.enqueue(ShardCommand::Submit {
@@ -468,7 +480,9 @@ fn timer_fired_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
 
     let _ = journal.snapshot()?;
 
-    let entry = shard.timer_entry(run).ok_or("missing timer entry")?;
+    let entry = shard
+        .timer_entry(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing timer entry"))?;
     std::thread::sleep(
         entry
             .deadline
@@ -486,7 +500,7 @@ fn timer_fired_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
     let has_wait_resolved = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::WaitResolved { run: r, .. } if *r == run));
-    assert!(
+    proptest::prop_assert!(
         has_wait_resolved,
         "WaitResolved must be persisted before ack"
     );

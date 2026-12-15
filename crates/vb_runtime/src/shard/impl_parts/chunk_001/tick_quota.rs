@@ -167,13 +167,18 @@ mod recover_duplicate_guard_tests {
     }
 
     #[test]
-    fn duplicate_recovery_guard_and_queue_cleanup_preserve_owned_quota() -> TestResult {
+    fn duplicate_recovery_guard_and_queue_cleanup_preserve_owned_quota()
+    -> proptest::test_runner::TestCaseResult {
         for ownership in [0, 1, 2] {
             for pending in [false, true] {
-                let mut shard = test_shard()?;
+                let mut shard = test_shard().map_err(|error| {
+                    proptest::test_runner::TestCaseError::fail(error.to_string())
+                })?;
                 let run = RunId::new(71_901);
                 if ownership == 0 {
-                    insert_live_state(&mut shard, run)?;
+                    insert_live_state(&mut shard, run).map_err(|error| {
+                        proptest::test_runner::TestCaseError::fail(error.to_string())
+                    })?;
                 } else {
                     shard.checked_out_run_insert(run)?;
                     if ownership == 2 {
@@ -199,54 +204,64 @@ mod recover_duplicate_guard_tests {
                         },
                     ));
                 }
-                let result = shard.handle_recover(raw_command(run)?);
-                assert_eq!(result, Err(RuntimeError::RunAlreadyExists));
-                assert_eq!(shard.journal_seq_get(run), Some(EventSeq::new(100)));
-                assert_eq!(shard.charged_quotas, charges);
-                assert_eq!(shard.global_cost_usage(), if pending { 10 } else { 7 });
-                assert_eq!(
+                let result = shard.handle_recover(raw_command(run).map_err(|error| {
+                    proptest::test_runner::TestCaseError::fail(error.to_string())
+                })?);
+                proptest::prop_assert_eq!(&result, &Err(RuntimeError::RunAlreadyExists));
+                proptest::prop_assert_eq!(shard.journal_seq_get(run), Some(EventSeq::new(100)));
+                proptest::prop_assert_eq!(&shard.charged_quotas, &charges);
+                proptest::prop_assert_eq!(shard.global_cost_usage(), if pending { 10 } else { 7 });
+                proptest::prop_assert_eq!(
                     shard.finish_queued_quota(Some(run), result.map(|()| true)),
                     Err(RuntimeError::RunAlreadyExists)
                 );
-                assert_eq!(shard.ledger.pending_quota_reservation, None);
-                assert_eq!(shard.global_cost_usage(), 7);
-                assert_eq!(shard.usage_snapshot(), usage);
-                assert_eq!(shard.charged_quotas, charges);
-                assert_eq!(shard.journal_seq_get(run), Some(EventSeq::new(100)));
-                assert_eq!(shard.run_state_get(run), live.as_ref());
-                assert_eq!(shard.runtime_state_get(run), states);
-                assert_eq!(shard.checked_out_run_contains(run), checked_out);
+                proptest::prop_assert_eq!(shard.ledger.pending_quota_reservation, None);
+                proptest::prop_assert_eq!(shard.global_cost_usage(), 7);
+                proptest::prop_assert_eq!(shard.usage_snapshot(), usage);
+                proptest::prop_assert_eq!(shard.charged_quotas, charges);
+                proptest::prop_assert_eq!(shard.journal_seq_get(run), Some(EventSeq::new(100)));
+                proptest::prop_assert_eq!(shard.run_state_get(run), live.as_ref());
+                proptest::prop_assert_eq!(shard.runtime_state_get(run), states);
+                proptest::prop_assert_eq!(shard.checked_out_run_contains(run), checked_out);
             }
         }
         Ok(())
     }
 
     #[test]
-    fn failed_unowned_submission_still_releases_its_claimed_quota() -> TestResult {
-        let mut shard = test_shard()?;
+    fn failed_unowned_submission_still_releases_its_claimed_quota()
+    -> proptest::test_runner::TestCaseResult {
+        let mut shard = test_shard()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let run = RunId::new(71_902);
         shard.charge_admission_quota(run, None, 7)?;
-        assert_eq!(shard.global_cost_usage(), 7);
-        assert_eq!(
+        proptest::prop_assert_eq!(shard.global_cost_usage(), 7);
+        proptest::prop_assert_eq!(
             shard.finish_queued_quota(Some(run), Err(RuntimeError::RunAlreadyExists)),
             Err(RuntimeError::RunAlreadyExists)
         );
-        assert_eq!(shard.global_cost_usage(), 0);
-        assert!(!shard.charged_quotas.contains_key(&run));
+        proptest::prop_assert_eq!(shard.global_cost_usage(), 0);
+        proptest::prop_assert!(!shard.charged_quotas.contains_key(&run));
         Ok(())
     }
 
     #[test]
-    fn terminal_only_recovery_still_reaches_artifact_validation() -> TestResult {
-        let mut shard = test_shard()?;
+    fn terminal_only_recovery_still_reaches_artifact_validation()
+    -> proptest::test_runner::TestCaseResult {
+        let mut shard = test_shard()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let run = RunId::new(71_903);
         shard.checked_out_run_insert(run)?;
         shard.terminal_runs_insert(run)?;
-        assert!(shard.terminal_runs_contains(run));
-        assert!(!shard.checked_out_run_contains(run));
-        assert_eq!(shard.runtime_state_get(run), None);
-        assert_eq!(
-            shard.handle_recover(raw_command(run)?),
+        proptest::prop_assert!(shard.terminal_runs_contains(run));
+        proptest::prop_assert!(!shard.checked_out_run_contains(run));
+        proptest::prop_assert_eq!(shard.runtime_state_get(run), None);
+        proptest::prop_assert_eq!(
+            shard.handle_recover(
+                raw_command(run).map_err(|error| proptest::test_runner::TestCaseError::fail(
+                    error.to_string()
+                ))?
+            ),
             Err(RuntimeError::Recovery {
                 error: format!(
                     "artifact not found during recovery: {:?}",
@@ -254,7 +269,7 @@ mod recover_duplicate_guard_tests {
                 ),
             })
         );
-        assert!(shard.terminal_runs_contains(run));
+        proptest::prop_assert!(shard.terminal_runs_contains(run));
         Ok(())
     }
 }

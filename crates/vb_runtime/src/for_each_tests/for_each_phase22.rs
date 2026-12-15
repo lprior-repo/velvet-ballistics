@@ -1,10 +1,9 @@
-
 const DEFAULT_FANOUT: u32 = 64;
 
-
 #[test]
-fn phase22_for_each_start_accepts_list_at_default_fanout() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_accepts_list_at_default_fanout() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
@@ -13,7 +12,7 @@ fn phase22_for_each_start_accepts_list_at_default_fanout() {
     let items: Vec<SlotValue> = (0..DEFAULT_FANOUT)
         .map(|i| SlotValue::I64(i64::try_from(i).unwrap_or(0)))
         .collect();
-    list_in_slot(&mut run, &mut store, input, items);
+    list_in_slot(&mut run, &mut store, input, items)?;
 
     let result = for_each_start(
         &mut run,
@@ -26,19 +25,16 @@ fn phase22_for_each_start_accepts_list_at_default_fanout() {
         Some(output_slot),
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(0)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(0));
+    Ok(())
 }
 
 #[test]
-fn phase22_for_each_start_rejects_list_exceeding_default_fanout() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_rejects_list_exceeding_default_fanout()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
@@ -51,7 +47,7 @@ fn phase22_for_each_start_rejects_list_exceeding_default_fanout() {
     let items: Vec<SlotValue> = (0..count)
         .map(|i| SlotValue::I64(i64::try_from(i).unwrap_or(0)))
         .collect();
-    list_in_slot(&mut run, &mut store, input, items);
+    list_in_slot(&mut run, &mut store, input, items)?;
 
     let result = for_each_start(
         &mut run,
@@ -66,23 +62,24 @@ fn phase22_for_each_start_rejects_list_exceeding_default_fanout() {
 
     match result {
         Err(EngineError::IterationLimitExceeded { resource }) => {
-            assert_eq!(resource, "for_each_limit");
+            proptest::prop_assert_eq!(resource, "for_each_limit");
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn phase22_for_each_start_custom_fanout_limit_enforced() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_custom_fanout_limit_enforced() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
     let items: Vec<SlotValue> = (0..10).map(SlotValue::I64).collect();
-    list_in_slot(&mut run, &mut store, input, items);
+    list_in_slot(&mut run, &mut store, input, items)?;
 
     let result = for_each_start(
         &mut run,
@@ -97,24 +94,25 @@ fn phase22_for_each_start_custom_fanout_limit_enforced() {
 
     match result {
         Err(EngineError::IterationLimitExceeded { resource }) => {
-            assert_eq!(resource, "for_each_limit");
+            proptest::prop_assert_eq!(resource, "for_each_limit");
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
-
 #[test]
-fn phase22_for_each_start_empty_list_respects_zero_bound() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_empty_list_respects_zero_bound() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
     let done = StepIdx::new(3);
-    list_in_slot(&mut run, &mut store, input, vec![]);
+    list_in_slot(&mut run, &mut store, input, vec![])?;
 
     let result = for_each_start(
         &mut run,
@@ -127,19 +125,20 @@ fn phase22_for_each_start_empty_list_respects_zero_bound() {
         Some(output_slot),
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    Ok(())
 }
 
 #[test]
-fn phase22_for_each_start_single_item_within_bound() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_single_item_within_bound() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
     let body = StepIdx::new(1);
-    list_in_slot(&mut run, &mut store, input, vec![SlotValue::I64(42)]);
+    list_in_slot(&mut run, &mut store, input, vec![SlotValue::I64(42)])?;
 
     let result = for_each_start(
         &mut run,
@@ -152,19 +151,15 @@ fn phase22_for_each_start_single_item_within_bound() {
         Some(output_slot),
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(42)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(42));
+    Ok(())
 }
 
 #[test]
-fn phase22_for_each_start_two_items_exceeds_limit_one() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_two_items_exceeds_limit_one() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
@@ -174,7 +169,7 @@ fn phase22_for_each_start_two_items_exceeds_limit_one() {
         &mut store,
         input,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
 
     let result = for_each_start(
         &mut run,
@@ -187,23 +182,24 @@ fn phase22_for_each_start_two_items_exceeds_limit_one() {
         Some(output_slot),
     );
 
-    assert!(
+    proptest::prop_assert!(
         matches!(result, Err(EngineError::IterationLimitExceeded { resource }) if resource == "for_each_limit"),
         "expected IterationLimitExceeded, got {result:?}"
     );
+    Ok(())
 }
 
-
 #[test]
-fn phase22_for_each_start_validates_all_items_before_binding() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_validates_all_items_before_binding()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
-    assert_eq!(run.write_slot(item_slot, SlotValue::I64(999)), Ok(()));
+    proptest::prop_assert_eq!(run.write_slot(item_slot, SlotValue::I64(999)), Ok(()));
     let items: Vec<SlotValue> = (0..5).map(SlotValue::I64).collect();
-    list_in_slot(&mut run, &mut store, input, items);
+    list_in_slot(&mut run, &mut store, input, items)?;
 
     let result = for_each_start(
         &mut run,
@@ -216,28 +212,25 @@ fn phase22_for_each_start_validates_all_items_before_binding() {
         Some(output_slot),
     );
 
-    assert!(
+    proptest::prop_assert!(
         matches!(result, Err(EngineError::IterationLimitExceeded { resource }) if resource == "for_each_limit"),
         "expected IterationLimitExceeded, got {result:?}"
     );
-    assert_eq!(
-        *run.read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(999)
-    );
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(999));
+    Ok(())
 }
 
 #[test]
-fn phase22_for_each_start_at_once_all_items_within_bound() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_at_once_all_items_within_bound() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
     let body = StepIdx::new(1);
     let items: Vec<SlotValue> = (100..105).map(SlotValue::I64).collect();
-    list_in_slot(&mut run, &mut store, input, items);
+    list_in_slot(&mut run, &mut store, input, items)?;
 
     let result = for_each_start(
         &mut run,
@@ -250,20 +243,15 @@ fn phase22_for_each_start_at_once_all_items_within_bound() {
         Some(output_slot),
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(100)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(100));
+    Ok(())
 }
 
-
 #[test]
-fn phase22_for_each_full_iteration_preserves_order() {
-    let mut run = fresh_frame();
+fn phase22_for_each_full_iteration_preserves_order() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
@@ -278,7 +266,7 @@ fn phase22_for_each_full_iteration_preserves_order() {
         SlotValue::I64(40),
         SlotValue::I64(50),
     ];
-    list_in_slot(&mut run, &mut store, input, original.clone());
+    list_in_slot(&mut run, &mut store, input, original.clone())?;
 
     let result = for_each_start(
         &mut run,
@@ -290,20 +278,11 @@ fn phase22_for_each_full_iteration_preserves_order() {
         done,
         Some(iterator_slot),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(10)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(10));
 
-    let mut collected: Vec<SlotValue> = vec![
-        *run.read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-    ];
+    let mut collected: Vec<SlotValue> = vec![*run.read_slot(item_slot)?];
 
     for expected_value in [20i64, 30, 40, 50] {
         let result = for_each_next(
@@ -314,13 +293,10 @@ fn phase22_for_each_full_iteration_preserves_order() {
             done,
             Some(item_slot),
         );
-        assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-        assert_eq!(run.pc(), body);
-        let bound = *run
-            .read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed"));
-        assert_eq!(bound, SlotValue::I64(expected_value));
+        proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+        proptest::prop_assert_eq!(run.pc(), body);
+        let bound = *run.read_slot(item_slot)?;
+        proptest::prop_assert_eq!(bound, SlotValue::I64(expected_value));
         collected.push(bound);
     }
 
@@ -332,15 +308,16 @@ fn phase22_for_each_full_iteration_preserves_order() {
         done,
         Some(item_slot),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
 
-    assert_eq!(collected, original);
+    proptest::prop_assert_eq!(collected, original);
+    Ok(())
 }
 
 #[test]
-fn phase22_for_each_join_preserves_list_order() {
-    let mut run = fresh_frame();
+fn phase22_for_each_join_preserves_list_order() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let materialized_slot = SlotIdx::new(0);
     let output_slot = SlotIdx::new(1);
@@ -352,7 +329,7 @@ fn phase22_for_each_join_preserves_list_order() {
         SlotValue::I64(400),
         SlotValue::I64(500),
     ];
-    list_in_slot(&mut run, &mut store, materialized_slot, ordered.clone());
+    list_in_slot(&mut run, &mut store, materialized_slot, ordered.clone())?;
 
     let result = for_each_join(
         &mut run,
@@ -362,24 +339,21 @@ fn phase22_for_each_join_preserves_list_order() {
         StepIdx::ZERO,
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    let output_value = *run
-        .read_slot(output_slot)
-        .ok()
-        .unwrap_or_else(|| panic!("read must succeed"));
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    let output_value = *run.read_slot(output_slot)?;
     let SlotValue::List(list_id) = output_value else {
-        panic!("output must be list");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "output must be list",
+        ));
     };
-    let items = store
-        .list(list_id)
-        .ok()
-        .unwrap_or_else(|| panic!("list read must succeed"));
-    assert_eq!(items, ordered.as_slice());
+    let items = store.list(list_id)?;
+    proptest::prop_assert_eq!(items, ordered.as_slice());
+    Ok(())
 }
 
 #[test]
-fn phase22_for_each_preserves_order_with_varied_types() {
-    let mut run = fresh_frame();
+fn phase22_for_each_preserves_order_with_varied_types() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
@@ -393,7 +367,7 @@ fn phase22_for_each_preserves_order_with_varied_types() {
         SlotValue::Null,
         SlotValue::I64(4),
     ];
-    list_in_slot(&mut run, &mut store, input, original.clone());
+    list_in_slot(&mut run, &mut store, input, original.clone())?;
 
     let result = for_each_start(
         &mut run,
@@ -405,13 +379,9 @@ fn phase22_for_each_preserves_order_with_varied_types() {
         done,
         Some(iterator_slot),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
 
-    let mut collected: Vec<SlotValue> = vec![
-        *run.read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-    ];
+    let mut collected: Vec<SlotValue> = vec![*run.read_slot(item_slot)?];
 
     for _ in 0..3 {
         let result = for_each_next(
@@ -422,12 +392,8 @@ fn phase22_for_each_preserves_order_with_varied_types() {
             done,
             Some(item_slot),
         );
-        assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-        collected.push(
-            *run.read_slot(item_slot)
-                .ok()
-                .unwrap_or_else(|| panic!("read must succeed")),
-        );
+        proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+        collected.push(*run.read_slot(item_slot)?);
     }
 
     let result = for_each_next(
@@ -438,16 +404,17 @@ fn phase22_for_each_preserves_order_with_varied_types() {
         done,
         Some(item_slot),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
 
-    assert_eq!(collected, original);
+    proptest::prop_assert_eq!(collected, original);
+    Ok(())
 }
 
-
 #[test]
-fn phase22_nested_for_each_outer_and_inner_have_separate_limits() {
-    let mut run = fresh_frame();
+fn phase22_nested_for_each_outer_and_inner_have_separate_limits()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let outer_input = SlotIdx::new(0);
     let outer_item_slot = SlotIdx::new(1);
@@ -463,10 +430,10 @@ fn phase22_nested_for_each_outer_and_inner_have_separate_limits() {
         SlotValue::I64(200),
         SlotValue::I64(300),
     ];
-    list_in_slot(&mut run, &mut store, outer_input, outer_items);
+    list_in_slot(&mut run, &mut store, outer_input, outer_items)?;
 
     let inner_items = vec![SlotValue::I64(1), SlotValue::I64(2)];
-    list_in_slot(&mut run, &mut store, inner_input, inner_items);
+    list_in_slot(&mut run, &mut store, inner_input, inner_items)?;
 
     let outer_result = for_each_start(
         &mut run,
@@ -478,14 +445,9 @@ fn phase22_nested_for_each_outer_and_inner_have_separate_limits() {
         done,
         Some(outer_iterator),
     );
-    assert_eq!(outer_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(outer_item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(100)
-    );
+    proptest::prop_assert_eq!(outer_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(outer_item_slot)?, SlotValue::I64(100));
 
     let inner_result = for_each_start(
         &mut run,
@@ -497,14 +459,9 @@ fn phase22_nested_for_each_outer_and_inner_have_separate_limits() {
         done,
         Some(inner_iterator),
     );
-    assert_eq!(inner_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(inner_item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(1)
-    );
+    proptest::prop_assert_eq!(inner_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(inner_item_slot)?, SlotValue::I64(1));
 
     let inner_next = for_each_next(
         &mut run,
@@ -514,13 +471,8 @@ fn phase22_nested_for_each_outer_and_inner_have_separate_limits() {
         done,
         Some(inner_item_slot),
     );
-    assert_eq!(inner_next, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        *run.read_slot(inner_item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(2)
-    );
+    proptest::prop_assert_eq!(inner_next, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(*run.read_slot(inner_item_slot)?, SlotValue::I64(2));
 
     let inner_done = for_each_next(
         &mut run,
@@ -530,10 +482,10 @@ fn phase22_nested_for_each_outer_and_inner_have_separate_limits() {
         done,
         Some(inner_item_slot),
     );
-    assert_eq!(inner_done, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(inner_done, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
 
-    assert!(run.set_pc(StepIdx::ZERO).is_ok());
+    proptest::prop_assert!(run.set_pc(StepIdx::ZERO).is_ok());
     let outer_next = for_each_next(
         &mut run,
         &mut store,
@@ -542,19 +494,16 @@ fn phase22_nested_for_each_outer_and_inner_have_separate_limits() {
         done,
         Some(outer_item_slot),
     );
-    assert_eq!(outer_next, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(outer_item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(200)
-    );
+    proptest::prop_assert_eq!(outer_next, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(outer_item_slot)?, SlotValue::I64(200));
+    Ok(())
 }
 
 #[test]
-fn phase22_nested_for_each_inner_exceeding_own_limit_rejected() {
-    let mut run = fresh_frame();
+fn phase22_nested_for_each_inner_exceeding_own_limit_rejected()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let outer_input = SlotIdx::new(0);
     let outer_item_slot = SlotIdx::new(1);
@@ -564,7 +513,7 @@ fn phase22_nested_for_each_inner_exceeding_own_limit_rejected() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    list_in_slot(&mut run, &mut store, outer_input, vec![SlotValue::I64(100)]);
+    list_in_slot(&mut run, &mut store, outer_input, vec![SlotValue::I64(100)])?;
     let outer_result = for_each_start(
         &mut run,
         &mut store,
@@ -575,10 +524,10 @@ fn phase22_nested_for_each_inner_exceeding_own_limit_rejected() {
         done,
         Some(outer_iterator),
     );
-    assert_eq!(outer_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(outer_result, Ok(vb_core::EngineSignal::Continue));
 
     let inner_items = vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)];
-    list_in_slot(&mut run, &mut store, inner_input, inner_items);
+    list_in_slot(&mut run, &mut store, inner_input, inner_items)?;
 
     let inner_result = for_each_start(
         &mut run,
@@ -591,22 +540,19 @@ fn phase22_nested_for_each_inner_exceeding_own_limit_rejected() {
         Some(SlotIdx::new(5)),
     );
 
-    assert!(
+    proptest::prop_assert!(
         matches!(inner_result, Err(EngineError::IterationLimitExceeded { resource }) if resource == "for_each_limit"),
         "inner loop must reject list exceeding its own budget, got {inner_result:?}"
     );
 
-    assert_eq!(
-        *run.read_slot(outer_item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(100)
-    );
+    proptest::prop_assert_eq!(*run.read_slot(outer_item_slot)?, SlotValue::I64(100));
+    Ok(())
 }
 
 #[test]
-fn phase22_nested_for_each_inner_with_larger_budget_than_outer_succeeds() {
-    let mut run = fresh_frame();
+fn phase22_nested_for_each_inner_with_larger_budget_than_outer_succeeds()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let outer_input = SlotIdx::new(0);
     let outer_item_slot = SlotIdx::new(1);
@@ -622,7 +568,7 @@ fn phase22_nested_for_each_inner_with_larger_budget_than_outer_succeeds() {
         &mut store,
         outer_input,
         vec![SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
     let outer_result = for_each_start(
         &mut run,
         &mut store,
@@ -633,10 +579,10 @@ fn phase22_nested_for_each_inner_with_larger_budget_than_outer_succeeds() {
         done,
         Some(outer_iterator),
     );
-    assert_eq!(outer_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(outer_result, Ok(vb_core::EngineSignal::Continue));
 
     let inner_items: Vec<SlotValue> = (0..5).map(SlotValue::I64).collect();
-    list_in_slot(&mut run, &mut store, inner_input, inner_items);
+    list_in_slot(&mut run, &mut store, inner_input, inner_items)?;
     let inner_result = for_each_start(
         &mut run,
         &mut store,
@@ -648,27 +594,23 @@ fn phase22_nested_for_each_inner_with_larger_budget_than_outer_succeeds() {
         Some(inner_iterator),
     );
 
-    assert_eq!(inner_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(inner_item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(0)
-    );
+    proptest::prop_assert_eq!(inner_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(inner_item_slot)?, SlotValue::I64(0));
+    Ok(())
 }
 
-
 #[test]
-fn phase22_for_each_start_u32_max_limit_accepts_large_list() {
-    let mut run = fresh_frame();
+fn phase22_for_each_start_u32_max_limit_accepts_large_list() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
     let body = StepIdx::new(1);
     let items: Vec<SlotValue> = (0..100).map(SlotValue::I64).collect();
-    list_in_slot(&mut run, &mut store, input, items);
+    list_in_slot(&mut run, &mut store, input, items)?;
 
     let result = for_each_start(
         &mut run,
@@ -681,13 +623,15 @@ fn phase22_for_each_start_u32_max_limit_accepts_large_list() {
         Some(output_slot),
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn phase22_for_each_iteration_drains_all_items_sequentially() {
-    let mut run = fresh_frame();
+fn phase22_for_each_iteration_drains_all_items_sequentially()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
@@ -702,7 +646,7 @@ fn phase22_for_each_iteration_drains_all_items_sequentially() {
         SlotValue::I64(30),
         SlotValue::I64(40),
     ];
-    list_in_slot(&mut run, &mut store, input, original.clone());
+    list_in_slot(&mut run, &mut store, input, original.clone())?;
 
     for_each_start(
         &mut run,
@@ -713,16 +657,10 @@ fn phase22_for_each_iteration_drains_all_items_sequentially() {
         body,
         done,
         Some(iterator_slot),
-    )
-    .ok()
-    .unwrap_or_else(|| panic!("start must succeed"));
+    )?;
 
     let mut seen: Vec<SlotValue> = Vec::new();
-    seen.push(
-        *run.read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-    );
+    seen.push(*run.read_slot(item_slot)?);
 
     loop {
         let before_pc = run.pc();
@@ -734,18 +672,16 @@ fn phase22_for_each_iteration_drains_all_items_sequentially() {
             done,
             Some(item_slot),
         );
-        assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+        proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
         if run.pc() == done {
             break;
         }
-        assert_eq!(run.pc(), body);
-        let item = *run
-            .read_slot(item_slot)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed"));
+        proptest::prop_assert_eq!(run.pc(), body);
+        let item = *run.read_slot(item_slot)?;
         seen.push(item);
         let _ = before_pc;
     }
 
-    assert_eq!(seen, original);
+    proptest::prop_assert_eq!(seen, original);
+    Ok(())
 }

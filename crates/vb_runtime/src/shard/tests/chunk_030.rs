@@ -1,24 +1,25 @@
-
-
 #[test]
-fn shard_created_with_default_config_has_expected_properties() {
+fn shard_created_with_default_config_has_expected_properties()
+-> proptest::test_runner::TestCaseResult {
     let config = ShardConfig::default();
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.command_queue_capacity(), 1024);
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(shard.pending_timer_count(), 0);
-    assert_eq!(shard.is_shutting_down(), false);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.command_queue_capacity(), 1024);
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    proptest::prop_assert_eq!(shard.is_shutting_down(), false);
     let status = shard.status();
-    assert_eq!(status.health, super::ShardHealth::Running);
-    assert_eq!(status.running, true);
-    assert_eq!(status.shutting_down, false);
-    assert_eq!(status.command_queue_capacity, 1024);
-    assert_eq!(status.max_active_runs, 1024);
-    assert_eq!(status.step_budget_per_tick, 1000);
+    proptest::prop_assert_eq!(status.health, super::ShardHealth::Running);
+    proptest::prop_assert_eq!(status.running, true);
+    proptest::prop_assert_eq!(status.shutting_down, false);
+    proptest::prop_assert_eq!(status.command_queue_capacity, 1024);
+    proptest::prop_assert_eq!(status.max_active_runs, 1024);
+    proptest::prop_assert_eq!(status.step_budget_per_tick, 1000);
+    Ok(())
 }
 
 #[test]
-fn shard_created_with_custom_config_has_custom_properties() {
+fn shard_created_with_custom_config_has_custom_properties() -> proptest::test_runner::TestCaseResult
+{
     let config = ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 128,
@@ -27,15 +28,19 @@ fn shard_created_with_custom_config_has_custom_properties() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Strict,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.command_queue_capacity(), 64);
-    assert_eq!(shard.active_run_count(), 0);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.command_queue_capacity(), 64);
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
     let status = shard.status();
-    assert_eq!(status.command_queue_capacity, 64);
-    assert_eq!(status.max_active_runs, 16);
-    assert_eq!(status.step_budget_per_tick, 500);
-    assert_eq!(status.trace_capacity, 128);
-    assert_eq!(status.runtime_policy, vb_core::policy::RuntimePolicy::Strict);
+    proptest::prop_assert_eq!(status.command_queue_capacity, 64);
+    proptest::prop_assert_eq!(status.max_active_runs, 16);
+    proptest::prop_assert_eq!(status.step_budget_per_tick, 500);
+    proptest::prop_assert_eq!(status.trace_capacity, 128);
+    proptest::prop_assert_eq!(
+        status.runtime_policy,
+        vb_core::policy::RuntimePolicy::Strict
+    );
+    Ok(())
 }
 
 #[test]
@@ -46,8 +51,8 @@ fn shard_config_new_rejects_zero_queue_capacity_via_validated_constructor() {
         1000,
         1024,
         1,
-
-        vb_core::policy::RuntimePolicy::Strict);
+        vb_core::policy::RuntimePolicy::Strict,
+    );
     assert_eq!(
         result,
         Err(RuntimeError::CommandQueueCapacityExceeded {
@@ -66,8 +71,8 @@ fn shard_config_new_rejects_exceeding_max_command_queue_capacity() {
         1000,
         1024,
         1,
-
-        vb_core::policy::RuntimePolicy::Strict);
+        vb_core::policy::RuntimePolicy::Strict,
+    );
     assert_eq!(
         result,
         Err(RuntimeError::CommandQueueCapacityExceeded {
@@ -85,21 +90,14 @@ fn shard_config_new_rejects_zero_active_runs_via_validated_constructor() {
         1000,
         0,
         1,
-
-        vb_core::policy::RuntimePolicy::Strict);
+        vb_core::policy::RuntimePolicy::Strict,
+    );
     assert_eq!(result, Err(RuntimeError::ActiveRunCapacityZero));
 }
 
 #[test]
 fn shard_config_new_accepts_minimal_valid_config() {
-    let result = ShardConfig::new(
-        1,
-        1,
-        1,
-        1,
-        1,
-
-        vb_core::policy::RuntimePolicy::Relaxed);
+    let result = ShardConfig::new(1, 1, 1, 1, 1, vb_core::policy::RuntimePolicy::Relaxed);
     assert_eq!(result.is_ok(), true);
     let config = match result {
         Ok(c) => c,
@@ -118,45 +116,50 @@ fn shard_config_new_accepts_maximum_capacity_limit() {
         1000,
         1,
         1,
-
-        vb_core::policy::RuntimePolicy::Relaxed);
+        vb_core::policy::RuntimePolicy::Relaxed,
+    );
     assert_eq!(result.is_ok(), true);
 }
 
-
 #[test]
-fn shard_status_reports_running_health_for_fresh_shard() {
+fn shard_status_reports_running_health_for_fresh_shard() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let shard = Shard::new(config).expect("valid test configuration");
+    let shard = Shard::new(config)?;
     let status = shard.status();
-    assert_eq!(status.health, super::ShardHealth::Running);
-    assert_eq!(status.running, true);
-    assert_eq!(status.shutting_down, false);
-    assert_eq!(status.active_runs, 0);
-    assert_eq!(status.command_queue_depth, 0);
+    proptest::prop_assert_eq!(status.health, super::ShardHealth::Running);
+    proptest::prop_assert_eq!(status.running, true);
+    proptest::prop_assert_eq!(status.shutting_down, false);
+    proptest::prop_assert_eq!(status.active_runs, 0);
+    proptest::prop_assert_eq!(status.command_queue_depth, 0);
+    Ok(())
 }
 
 #[test]
-fn shard_status_reports_shutting_down_after_shutdown_command() {
+fn shard_status_reports_shutting_down_after_shutdown_command()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.tick(), Ok(false));
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
     let status = shard.status();
-    assert_eq!(status.health, super::ShardHealth::ShuttingDown);
-    assert_eq!(status.running, false);
-    assert_eq!(status.shutting_down, true);
+    proptest::prop_assert_eq!(status.health, super::ShardHealth::ShuttingDown);
+    proptest::prop_assert_eq!(status.running, false);
+    proptest::prop_assert_eq!(status.shutting_down, true);
+    Ok(())
 }
 
 #[test]
-fn shard_status_active_runs_increments_after_submitting_run() {
+fn shard_status_active_runs_increments_after_submitting_run()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(9001);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -166,21 +169,25 @@ fn shard_status_active_runs_increments_after_submitting_run() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
     let status = shard.status();
-    assert_eq!(status.active_runs, 1);
+    proptest::prop_assert_eq!(status.active_runs, 1);
+    Ok(())
 }
 
 #[test]
-fn shard_is_shutting_down_returns_false_before_shutdown_command() {
+fn shard_is_shutting_down_returns_false_before_shutdown_command()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.is_shutting_down(), false);
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.is_shutting_down(), false);
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: super::RunId::new(9002),
             workflow,
@@ -190,44 +197,50 @@ fn shard_is_shutting_down_returns_false_before_shutdown_command() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.is_shutting_down(), false);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.is_shutting_down(), false);
+    Ok(())
 }
 
 #[test]
-fn shard_tick_returns_false_when_shutting_down_and_queue_empty() {
+fn shard_tick_returns_false_when_shutting_down_and_queue_empty()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.tick(), Ok(false));
-    assert_eq!(shard.tick(), Ok(false));
-    assert_eq!(shard.tick(), Ok(false));
-    assert_eq!(shard.is_shutting_down(), true);
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
+    proptest::prop_assert_eq!(shard.is_shutting_down(), true);
+    Ok(())
 }
 
-
 #[test]
-fn shard_drain_for_shutdown_clears_queue_and_shuts_down() {
+fn shard_drain_for_shutdown_clears_queue_and_shuts_down() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.drain_for_shutdown(), Ok(()));
-    assert_eq!(shard.is_shutting_down(), true);
-    assert_eq!(shard.command_queue_len(), 0);
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.is_shutting_down(), true);
+    proptest::prop_assert_eq!(shard.command_queue_len(), 0);
+    Ok(())
 }
 
 #[test]
-fn shard_drain_pending_and_shutdown_clears_timers_and_shuts_down() {
+fn shard_drain_pending_and_shutdown_clears_timers_and_shuts_down()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
-    assert_eq!(shard.is_shutting_down(), true);
-    assert_eq!(shard.pending_timer_count(), 0);
-    assert_eq!(shard.command_queue_len(), 0);
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.is_shutting_down(), true);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    proptest::prop_assert_eq!(shard.command_queue_len(), 0);
+    Ok(())
 }
 
 #[test]
-fn shard_remaining_capacity_decreases_after_each_enqueue() {
+fn shard_remaining_capacity_decreases_after_each_enqueue() -> proptest::test_runner::TestCaseResult
+{
     let config = ShardConfig {
         command_queue_capacity: 8,
         trace_capacity: 16,
@@ -236,30 +249,33 @@ fn shard_remaining_capacity_decreases_after_each_enqueue() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
+    let shard = Shard::new(config)?;
     let initial = shard.remaining_capacity();
-    assert_eq!(initial, 8);
-    assert_eq!(
+    proptest::prop_assert_eq!(initial, 8);
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: super::RunId::new(9999),
             reason: None,
         }),
         Ok(())
     );
-    assert_eq!(shard.remaining_capacity(), 7);
-    assert_eq!(shard.command_queue_len(), 1);
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 7);
+    proptest::prop_assert_eq!(shard.command_queue_len(), 1);
+    Ok(())
 }
 
 #[test]
-fn shard_can_process_commands_in_fifo_order() {
+fn shard_can_process_commands_in_fifo_order() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run_a = super::RunId::new(5001);
     let run_b = super::RunId::new(5002);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_a,
             workflow: workflow.clone(),
@@ -269,7 +285,7 @@ fn shard_can_process_commands_in_fifo_order() {
         }),
         Ok(())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_b,
             workflow,
@@ -279,15 +295,15 @@ fn shard_can_process_commands_in_fifo_order() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 2);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 2);
+    Ok(())
 }
 
-
 #[test]
-fn shard_command_queue_initial_capacity_matches_config() {
+fn shard_command_queue_initial_capacity_matches_config() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 256,
         trace_capacity: 16,
@@ -296,24 +312,26 @@ fn shard_command_queue_initial_capacity_matches_config() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.command_queue_capacity(), 256);
-    assert_eq!(shard.remaining_capacity(), 256);
-    assert_eq!(shard.command_queue_len(), 0);
-    assert_eq!(shard.is_queue_full(), false);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.command_queue_capacity(), 256);
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 256);
+    proptest::prop_assert_eq!(shard.command_queue_len(), 0);
+    proptest::prop_assert_eq!(shard.is_queue_full(), false);
+    Ok(())
 }
 
 #[test]
-fn shard_frame_pool_metrics_new_shard_has_no_pools() {
+fn shard_frame_pool_metrics_new_shard_has_no_pools() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let shard = Shard::new(config).expect("valid test configuration");
+    let shard = Shard::new(config)?;
     let (free, total) = shard.frame_pool_metrics();
-    assert_eq!(free, 0);
-    assert_eq!(total, 0);
+    proptest::prop_assert_eq!(free, 0);
+    proptest::prop_assert_eq!(total, 0);
+    Ok(())
 }
 
 #[test]
-fn shard_trace_ring_capacity_matches_config() {
+fn shard_trace_ring_capacity_matches_config() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 32,
@@ -322,42 +340,51 @@ fn shard_trace_ring_capacity_matches_config() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
+    let shard = Shard::new(config)?;
     let status = shard.status();
-    assert_eq!(status.trace_capacity, 32);
+    proptest::prop_assert_eq!(status.trace_capacity, 32);
+    Ok(())
 }
 
 #[test]
-fn shard_pending_timer_count_zero_for_new_shard() {
+fn shard_pending_timer_count_zero_for_new_shard() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.pending_timer_count(), 0);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    Ok(())
 }
 
 #[test]
-fn shard_snapshot_run_returns_not_found_for_unknown_run() {
+fn shard_snapshot_run_returns_not_found_for_unknown_run() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let shard = Shard::new(config).expect("valid test configuration");
+    let shard = Shard::new(config)?;
     let unknown_run = super::RunId::new(8888);
     let response = shard.snapshot_run(unknown_run, 42);
     match response {
         InspectResponse::NotFound { run, correlation } => {
-            assert_eq!(run, unknown_run);
-            assert_eq!(correlation, 42);
+            proptest::prop_assert_eq!(run, unknown_run);
+            proptest::prop_assert_eq!(correlation, 42);
         }
-        InspectResponse::Found(_) => panic!("expected NotFound for unknown run"),
+        InspectResponse::Found(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected NotFound for unknown run",
+            ));
+        }
     }
+    Ok(())
 }
 
 #[test]
-fn shard_snapshot_run_returns_found_for_active_run() {
+fn shard_snapshot_run_returns_found_for_active_run() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(6001);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -367,20 +394,24 @@ fn shard_snapshot_run_returns_found_for_active_run() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let response = shard.snapshot_run(run, 99);
     match response {
         InspectResponse::Found(snapshot) => {
-            assert_eq!(snapshot.run, run);
-            assert_eq!(snapshot.correlation, 99);
+            proptest::prop_assert_eq!(snapshot.run, run);
+            proptest::prop_assert_eq!(snapshot.correlation, 99);
         }
-        InspectResponse::NotFound { .. } => panic!("expected Found for active run"),
+        InspectResponse::NotFound { .. } => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected Found for active run",
+            ));
+        }
     }
+    Ok(())
 }
 
-
 #[test]
-fn shard_enqueue_rejects_when_queue_is_full() {
+fn shard_enqueue_rejects_when_queue_is_full() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 2,
         trace_capacity: 16,
@@ -389,19 +420,21 @@ fn shard_enqueue_rejects_when_queue_is_full() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
+    let shard = Shard::new(config)?;
     let cancel_cmd = ShardCommand::Cancel {
         run: super::RunId::new(7001),
         reason: None,
     };
-    assert_eq!(shard.enqueue(cancel_cmd.clone()), Ok(()));
-    assert_eq!(shard.enqueue(cancel_cmd.clone()), Ok(()));
-    assert_eq!(shard.enqueue(cancel_cmd), Err(RuntimeError::QueueFull));
-    assert_eq!(shard.is_queue_full(), true);
+    proptest::prop_assert_eq!(shard.enqueue(cancel_cmd.clone()), Ok(()));
+    proptest::prop_assert_eq!(shard.enqueue(cancel_cmd.clone()), Ok(()));
+    proptest::prop_assert_eq!(shard.enqueue(cancel_cmd), Err(RuntimeError::QueueFull));
+    proptest::prop_assert_eq!(shard.is_queue_full(), true);
+    Ok(())
 }
 
 #[test]
-fn shard_is_queue_full_returns_false_when_below_capacity() {
+fn shard_is_queue_full_returns_false_when_below_capacity() -> proptest::test_runner::TestCaseResult
+{
     let config = ShardConfig {
         command_queue_capacity: 4,
         trace_capacity: 16,
@@ -410,18 +443,19 @@ fn shard_is_queue_full_returns_false_when_below_capacity() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.is_queue_full(), false);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.is_queue_full(), false);
     let cancel_cmd = ShardCommand::Cancel {
         run: super::RunId::new(7002),
         reason: None,
     };
-    assert_eq!(shard.enqueue(cancel_cmd), Ok(()));
-    assert_eq!(shard.is_queue_full(), false);
+    proptest::prop_assert_eq!(shard.enqueue(cancel_cmd), Ok(()));
+    proptest::prop_assert_eq!(shard.is_queue_full(), false);
+    Ok(())
 }
 
 #[test]
-fn shard_max_active_runs_rejects_excess_submissions() {
+fn shard_max_active_runs_rejects_excess_submissions() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 16,
@@ -430,14 +464,16 @@ fn shard_max_active_runs_rejects_excess_submissions() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run_a = super::RunId::new(7003);
     let run_b = super::RunId::new(7004);
     let run_c = super::RunId::new(7005);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_a,
             workflow: workflow.clone(),
@@ -447,8 +483,8 @@ fn shard_max_active_runs_rejects_excess_submissions() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_b,
             workflow: workflow.clone(),
@@ -458,9 +494,9 @@ fn shard_max_active_runs_rejects_excess_submissions() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 2);
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 2);
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_c,
             workflow,
@@ -470,15 +506,17 @@ fn shard_max_active_runs_rejects_excess_submissions() {
         }),
         Ok(())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.tick(),
         Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 2 })
     );
-    assert_eq!(shard.active_run_count(), 2);
+    proptest::prop_assert_eq!(shard.active_run_count(), 2);
+    Ok(())
 }
 
 #[test]
-fn shard_command_queue_capacity_match_is_exact_after_construction() {
+fn shard_command_queue_capacity_match_is_exact_after_construction()
+-> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 512,
         trace_capacity: 16,
@@ -487,15 +525,17 @@ fn shard_command_queue_capacity_match_is_exact_after_construction() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
+    let shard = Shard::new(config)?;
     let status = shard.status();
-    assert_eq!(status.command_queue_capacity, 512);
-    assert_eq!(status.command_queue_depth, 0);
-    assert_eq!(shard.remaining_capacity(), 512);
+    proptest::prop_assert_eq!(status.command_queue_capacity, 512);
+    proptest::prop_assert_eq!(status.command_queue_depth, 0);
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 512);
+    Ok(())
 }
 
 #[test]
-fn shard_queue_is_empty_and_full_are_mutually_consistent() {
+fn shard_queue_is_empty_and_full_are_mutually_consistent() -> proptest::test_runner::TestCaseResult
+{
     let config = ShardConfig {
         command_queue_capacity: 1,
         trace_capacity: 16,
@@ -504,31 +544,34 @@ fn shard_queue_is_empty_and_full_are_mutually_consistent() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.command_queue_len(), 0);
-    assert_eq!(shard.remaining_capacity(), 1);
-    assert_eq!(shard.is_queue_full(), false);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.command_queue_len(), 0);
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 1);
+    proptest::prop_assert_eq!(shard.is_queue_full(), false);
     let cancel_cmd = ShardCommand::Cancel {
         run: super::RunId::new(7006),
         reason: None,
     };
-    assert_eq!(shard.enqueue(cancel_cmd), Ok(()));
-    assert_eq!(shard.command_queue_len(), 1);
-    assert_eq!(shard.remaining_capacity(), 0);
-    assert_eq!(shard.is_queue_full(), true);
+    proptest::prop_assert_eq!(shard.enqueue(cancel_cmd), Ok(()));
+    proptest::prop_assert_eq!(shard.command_queue_len(), 1);
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 0);
+    proptest::prop_assert_eq!(shard.is_queue_full(), true);
+    Ok(())
 }
 
-
 #[test]
-fn shard_multiple_runs_different_states_preserve_isolation() {
+fn shard_multiple_runs_different_states_preserve_isolation() -> proptest::test_runner::TestCaseResult
+{
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run_a = super::RunId::new(8001);
     let run_b = super::RunId::new(8002);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_a,
             workflow: workflow.clone(),
@@ -538,8 +581,8 @@ fn shard_multiple_runs_different_states_preserve_isolation() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             run_a,
@@ -552,7 +595,7 @@ fn shard_multiple_runs_different_states_preserve_isolation() {
         ),
         Ok(None)
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_b,
             workflow,
@@ -562,8 +605,8 @@ fn shard_multiple_runs_different_states_preserve_isolation() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             run_b,
@@ -576,38 +619,47 @@ fn shard_multiple_runs_different_states_preserve_isolation() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.active_run_count(), 2);
+    proptest::prop_assert_eq!(shard.active_run_count(), 2);
     let Some(_) = shard.timer_entry(run_a) else {
-        panic!("run_a should have a timer entry");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "run_a should have a timer entry",
+        ));
     };
     let Some(_) = shard.timer_entry(run_b) else {
-        panic!("run_b should have a timer entry");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "run_b should have a timer entry",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: run_a,
             reason: None,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
-    assert_eq!(shard.timer_entry(run_b).is_some(), true);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.timer_entry(run_b).is_some(), true);
+    Ok(())
 }
 
 #[test]
-fn shard_sequential_ticks_process_all_queued_commands() {
+fn shard_sequential_ticks_process_all_queued_commands() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow_a) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(workflow_b) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run_a = super::RunId::new(8003);
     let run_b = super::RunId::new(8004);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_a,
             workflow: workflow_a,
@@ -617,8 +669,8 @@ fn shard_sequential_ticks_process_all_queued_commands() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run_b,
             workflow: workflow_b,
@@ -628,20 +680,23 @@ fn shard_sequential_ticks_process_all_queued_commands() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 2);
-    assert_eq!(shard.command_queue_len(), 0);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 2);
+    proptest::prop_assert_eq!(shard.command_queue_len(), 0);
+    Ok(())
 }
 
 #[test]
-fn shard_cancel_command_removes_run_and_frees_resources() {
+fn shard_cancel_command_removes_run_and_frees_resources() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(8005);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -651,25 +706,26 @@ fn shard_cancel_command_removes_run_and_frees_resources() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run,
             reason: Some(String::from("test cancellation")),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(shard.pending_timer_count(), 0);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    Ok(())
 }
 
-
 #[test]
-fn shard_remains_operational_after_tick_returns_error_for_bad_command() {
+fn shard_remains_operational_after_tick_returns_error_for_bad_command()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let invalid_ticket = vb_core::action::ActionTicket {
         run: super::RunId::new(9999),
         step: vb_core::ids::StepIdx::ZERO,
@@ -687,16 +743,21 @@ fn shard_remains_operational_after_tick_returns_error_for_bad_command() {
         taint: vb_core::value::Taint::Clean,
         encoded_len: 0,
     };
-    assert_eq!(
-        shard.enqueue(ShardCommand::ActionCompleted { ticket: invalid_ticket, output }),
+    proptest::prop_assert_eq!(
+        shard.enqueue(ShardCommand::ActionCompleted {
+            ticket: invalid_ticket,
+            output
+        }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let recovery_run = super::RunId::new(9006);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: recovery_run,
             workflow,
@@ -706,19 +767,23 @@ fn shard_remains_operational_after_tick_returns_error_for_bad_command() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    Ok(())
 }
 
 #[test]
-fn shard_after_cancel_run_can_accept_new_run_with_same_id() {
+fn shard_after_cancel_run_can_accept_new_run_with_same_id() -> proptest::test_runner::TestCaseResult
+{
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(9007);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: workflow.clone(),
@@ -728,17 +793,14 @@ fn shard_after_cancel_run_can_accept_new_run_with_same_id() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
-        shard.enqueue(ShardCommand::Cancel {
-            run,
-            reason: None,
-        }),
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
+        shard.enqueue(ShardCommand::Cancel { run, reason: None }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -748,20 +810,23 @@ fn shard_after_cancel_run_can_accept_new_run_with_same_id() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    Ok(())
 }
 
 #[test]
-fn shard_enqueue_rejects_submit_after_shutdown() {
+fn shard_enqueue_rejects_submit_after_shutdown() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.tick(), Ok(false));
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Submit {
             run: super::RunId::new(9008),
             workflow,
@@ -769,20 +834,24 @@ fn shard_enqueue_rejects_submit_after_shutdown() {
         }),
         Err(RuntimeError::ShutdownInProgress)
     );
-    assert_eq!(shard.tick(), Ok(false));
-    assert_eq!(shard.counters().snapshot().runs_submitted, 0);
-    assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 0);
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    Ok(())
 }
 
 #[test]
-fn shard_submit_rejects_duplicate_run_id_with_exact_error() {
+fn shard_submit_rejects_duplicate_run_id_with_exact_error() -> proptest::test_runner::TestCaseResult
+{
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(9009);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: workflow.clone(),
@@ -792,8 +861,8 @@ fn shard_submit_rejects_duplicate_run_id_with_exact_error() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -803,18 +872,19 @@ fn shard_submit_rejects_duplicate_run_id_with_exact_error() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    Ok(())
 }
 
 #[test]
-fn shard_timer_entry_returns_none_for_unknown_run() {
+fn shard_timer_entry_returns_none_for_unknown_run() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let shard = Shard::new(config).expect("valid test configuration");
+    let shard = Shard::new(config)?;
     let entry = shard.timer_entry(super::RunId::new(9010));
-    assert_eq!(entry, None);
+    proptest::prop_assert_eq!(entry, None);
+    Ok(())
 }
-
 
 #[cfg(kani)]
 mod kani_proofs {
@@ -852,7 +922,8 @@ mod kani_proofs {
             max_active_runs: 4,
             max_open_gates: 1024,
             policy: vb_core::policy::RuntimePolicy::Relaxed,
-        }).expect("valid test configuration");
+        })
+        .expect("valid test configuration");
         let rem = shard.remaining_capacity();
         assert!(rem <= capacity);
     }
@@ -869,7 +940,8 @@ mod kani_proofs {
             max_active_runs: 4,
             max_open_gates: 1024,
             policy: vb_core::policy::RuntimePolicy::Relaxed,
-        }).expect("valid test configuration");
+        })
+        .expect("valid test configuration");
         let len = shard.command_queue_len();
         let is_full = shard.is_queue_full();
         assert_eq!(is_full, len == capacity);
@@ -961,14 +1033,11 @@ mod kani_proofs {
             2 => vb_core::policy::RuntimePolicy::Journaled,
             _ => vb_core::policy::RuntimePolicy::Strict,
         };
-        let result = ShardConfig::new(0, 4096, 1000, 1, 1,
- pol);
-        assert!(
-            matches!(
-                result,
-                Err(crate::error::RuntimeError::CommandQueueCapacityExceeded { .. })
-            )
-        );
+        let result = ShardConfig::new(0, 4096, 1000, 1, 1, pol);
+        assert!(matches!(
+            result,
+            Err(crate::error::RuntimeError::CommandQueueCapacityExceeded { .. })
+        ));
     }
 
     #[kani::proof]

@@ -24,7 +24,7 @@ fn test_digest() -> PolicyDigest {
 }
 
 #[test]
-fn unconfigured_deny() -> RuntimeResult<()> {
+fn unconfigured_deny() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let ticket = test_ticket(0);
     let record = policy.evaluate(
@@ -33,9 +33,9 @@ fn unconfigured_deny() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.outcome, DecisionCode::Denied);
-    assert_eq!(record.layer, PolicyLayer::Live);
-    assert!(
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
+    proptest::prop_assert_eq!(record.layer, PolicyLayer::Live);
+    proptest::prop_assert!(
         matches!(record.current_live, CurrentPolicyIdentity::Unconfigured),
         "expected unconfigured live identity"
     );
@@ -43,7 +43,7 @@ fn unconfigured_deny() -> RuntimeResult<()> {
 }
 
 #[test]
-fn explicit_permit() -> RuntimeResult<()> {
+fn explicit_permit() -> proptest::test_runner::TestCaseResult {
     let mut policy = LivePolicy::new();
     policy.configure(
         test_digest(),
@@ -60,13 +60,13 @@ fn explicit_permit() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.outcome, DecisionCode::Allowed);
-    assert_eq!(record.layer, PolicyLayer::Live);
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Allowed);
+    proptest::prop_assert_eq!(record.layer, PolicyLayer::Live);
     Ok(())
 }
 
 #[test]
-fn explicit_deny() -> RuntimeResult<()> {
+fn explicit_deny() -> proptest::test_runner::TestCaseResult {
     let mut policy = LivePolicy::new();
     policy.configure(
         test_digest(),
@@ -83,13 +83,13 @@ fn explicit_deny() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.outcome, DecisionCode::Denied);
-    assert_eq!(record.layer, PolicyLayer::Live);
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
+    proptest::prop_assert_eq!(record.layer, PolicyLayer::Live);
     Ok(())
 }
 
 #[test]
-fn explicit_suspend() -> RuntimeResult<()> {
+fn explicit_suspend() -> proptest::test_runner::TestCaseResult {
     let mut policy = LivePolicy::new();
     policy.configure(
         test_digest(),
@@ -106,13 +106,13 @@ fn explicit_suspend() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.outcome, DecisionCode::Suspended);
-    assert_eq!(record.layer, PolicyLayer::Live);
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Suspended);
+    proptest::prop_assert_eq!(record.layer, PolicyLayer::Live);
     Ok(())
 }
 
 #[test]
-fn unknown_action_deny() -> RuntimeResult<()> {
+fn unknown_action_deny() -> proptest::test_runner::TestCaseResult {
     let mut policy = LivePolicy::new();
     policy.configure(
         test_digest(),
@@ -129,12 +129,12 @@ fn unknown_action_deny() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.outcome, DecisionCode::Denied);
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
     Ok(())
 }
 
 #[test]
-fn emergency_overlay_denies_all() -> RuntimeResult<()> {
+fn emergency_overlay_denies_all() -> proptest::test_runner::TestCaseResult {
     let mut policy = LivePolicy::new();
     policy.configure(
         test_digest(),
@@ -152,14 +152,14 @@ fn emergency_overlay_denies_all() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.outcome, DecisionCode::Denied);
-    assert_eq!(record.layer, PolicyLayer::Emergency);
-    assert_eq!(record.emergency_influence, InfluenceState::Active);
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
+    proptest::prop_assert_eq!(record.layer, PolicyLayer::Emergency);
+    proptest::prop_assert_eq!(record.emergency_influence, InfluenceState::Active);
     Ok(())
 }
 
 #[test]
-fn overlay_remains_restrictive_after_configure() -> RuntimeResult<()> {
+fn overlay_remains_restrictive_after_configure() -> proptest::test_runner::TestCaseResult {
     let mut policy = LivePolicy::new();
     policy.activate_emergency_deny();
 
@@ -178,13 +178,13 @@ fn overlay_remains_restrictive_after_configure() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.outcome, DecisionCode::Denied);
-    assert_eq!(record.layer, PolicyLayer::Emergency);
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
+    proptest::prop_assert_eq!(record.layer, PolicyLayer::Emergency);
     Ok(())
 }
 
 #[test]
-fn decision_record_preserves_ticket_identity() -> RuntimeResult<()> {
+fn decision_record_preserves_ticket_identity() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let expected_ticket = ActionTicket {
         run: RunId::new(1),
@@ -203,12 +203,12 @@ fn decision_record_preserves_ticket_identity() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.ticket, expected_ticket);
+    proptest::prop_assert_eq!(record.ticket, expected_ticket);
     Ok(())
 }
 
 #[test]
-fn decision_record_preserves_policy_identities() -> RuntimeResult<()> {
+fn decision_record_preserves_policy_identities() -> proptest::test_runner::TestCaseResult {
     let admission_digest = PolicyDigest::from_bytes([
         0x11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0x12,
@@ -230,11 +230,11 @@ fn decision_record_preserves_policy_identities() -> RuntimeResult<()> {
     let ticket = test_ticket(0);
     let record = policy.evaluate(ticket, admission, b"input", Taint::Clean)?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         record.admission,
         PinnedAdmissionPolicy::Artifact(admission_digest)
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(record.current_live, CurrentPolicyIdentity::Configured { digest } if digest == live_digest),
         "expected configured live identity with live_digest"
     );
@@ -242,7 +242,7 @@ fn decision_record_preserves_policy_identities() -> RuntimeResult<()> {
 }
 
 #[test]
-fn changing_ticket_field_changes_digest() -> RuntimeResult<()> {
+fn changing_ticket_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
 
     let t1 = test_ticket(0);
@@ -261,14 +261,14 @@ fn changing_ticket_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(r1.input_digest, r2.input_digest);
-    assert_eq!(r1.ticket.action, ActionId::new(0));
-    assert_eq!(r2.ticket.action, ActionId::new(1));
+    proptest::prop_assert_ne!(r1.input_digest, r2.input_digest);
+    proptest::prop_assert_eq!(r1.ticket.action, ActionId::new(0));
+    proptest::prop_assert_eq!(r2.ticket.action, ActionId::new(1));
     Ok(())
 }
 
 #[test]
-fn changing_taint_changes_digest() -> RuntimeResult<()> {
+fn changing_taint_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let ticket = test_ticket(0);
 
@@ -285,14 +285,14 @@ fn changing_taint_changes_digest() -> RuntimeResult<()> {
         Taint::Secret,
     )?;
 
-    assert_ne!(r1.input_digest, r2.input_digest);
-    assert_eq!(r1.taint, Taint::Clean);
-    assert_eq!(r2.taint, Taint::Secret);
+    proptest::prop_assert_ne!(r1.input_digest, r2.input_digest);
+    proptest::prop_assert_eq!(r1.taint, Taint::Clean);
+    proptest::prop_assert_eq!(r2.taint, Taint::Secret);
     Ok(())
 }
 
 #[test]
-fn missing_admission_distinguishable_from_artifact() -> RuntimeResult<()> {
+fn missing_admission_distinguishable_from_artifact() -> proptest::test_runner::TestCaseResult {
     let p1 = LivePolicy::new();
     let r1 = p1.evaluate(
         test_ticket(0),
@@ -300,7 +300,7 @@ fn missing_admission_distinguishable_from_artifact() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert!(matches!(r1.admission, PinnedAdmissionPolicy::Unverified));
+    proptest::prop_assert!(matches!(r1.admission, PinnedAdmissionPolicy::Unverified));
 
     let p2 = LivePolicy::new();
     let r2 = p2.evaluate(
@@ -309,6 +309,6 @@ fn missing_admission_distinguishable_from_artifact() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert!(matches!(r2.admission, PinnedAdmissionPolicy::Artifact(_)));
+    proptest::prop_assert!(matches!(r2.admission, PinnedAdmissionPolicy::Artifact(_)));
     Ok(())
 }

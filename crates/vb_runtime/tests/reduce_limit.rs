@@ -8,8 +8,6 @@ use vb_core::{
 };
 use vb_runtime::primitives::reduce::reduce_start;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-
 fn plan() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
     CompiledWorkflow::try_from_parts(WorkflowParts {
         name: "reduce-limit".into(),
@@ -30,7 +28,8 @@ fn plan() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
 }
 
 #[test]
-fn oversized_reduce_input_rejects_before_frame_or_store_mutation() -> TestResult {
+fn oversized_reduce_input_rejects_before_frame_or_store_mutation()
+-> proptest::test_runner::TestCaseResult {
     let plan = plan()?;
     for (limit, values) in [
         (0, vec![SlotValue::I64(1)]),
@@ -52,7 +51,7 @@ fn oversized_reduce_input_rejects_before_frame_or_store_mutation() -> TestResult
             run.write_slot_with_taint(SlotIdx::new(2), SlotValue::I64(17), Taint::Secret)?;
             let before_run = run.clone();
             let before_store = store.clone();
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 reduce_start(
                     &plan,
                     &mut run,
@@ -69,15 +68,15 @@ fn oversized_reduce_input_rejects_before_frame_or_store_mutation() -> TestResult
                     resource: "reduce_limit"
                 })
             );
-            assert_eq!(run, before_run);
-            assert_eq!(store, before_store);
+            proptest::prop_assert_eq!(run, before_run);
+            proptest::prop_assert_eq!(store, before_store);
         }
     }
     Ok(())
 }
 
 #[test]
-fn reduce_accepts_exact_limit_and_empty_zero_limit() -> TestResult {
+fn reduce_accepts_exact_limit_and_empty_zero_limit() -> proptest::test_runner::TestCaseResult {
     let plan = plan()?;
     for (values, limit, target) in [
         (vec![], 0, StepIdx::new(2)),
@@ -91,7 +90,7 @@ fn reduce_accepts_exact_limit_and_empty_zero_limit() -> TestResult {
         let mut store = ValueStore::new();
         let list = store.insert_list(values.into_boxed_slice())?;
         run.write_slot(SlotIdx::new(0), SlotValue::List(list))?;
-        assert_eq!(
+        proptest::prop_assert_eq!(
             reduce_start(
                 &plan,
                 &mut run,
@@ -106,14 +105,15 @@ fn reduce_accepts_exact_limit_and_empty_zero_limit() -> TestResult {
             ),
             Ok(EngineSignal::Continue)
         );
-        assert_eq!(run.pc(), target);
-        assert_eq!(*run.read_slot(SlotIdx::new(1))?, SlotValue::I64(42));
+        proptest::prop_assert_eq!(run.pc(), target);
+        proptest::prop_assert_eq!(*run.read_slot(SlotIdx::new(1))?, SlotValue::I64(42));
     }
     Ok(())
 }
 
 #[test]
-fn reduce_start_retains_secret_list_taint_on_clean_first_item() -> TestResult {
+fn reduce_start_retains_secret_list_taint_on_clean_first_item()
+-> proptest::test_runner::TestCaseResult {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 4)?;
     let mut store = ValueStore::new();
     let first = SlotValue::I64(7);
@@ -132,8 +132,8 @@ fn reduce_start_retains_secret_list_taint_on_clean_first_item() -> TestResult {
         StepIdx::new(2),
         Some(SlotIdx::new(2)),
     )?;
-    assert_eq!(signal, EngineSignal::Continue);
-    assert_eq!(*run.read_slot(input)?, first);
-    assert_eq!(run.read_taint(input)?, Taint::Secret);
+    proptest::prop_assert_eq!(signal, EngineSignal::Continue);
+    proptest::prop_assert_eq!(*run.read_slot(input)?, first);
+    proptest::prop_assert_eq!(run.read_taint(input)?, Taint::Secret);
     Ok(())
 }

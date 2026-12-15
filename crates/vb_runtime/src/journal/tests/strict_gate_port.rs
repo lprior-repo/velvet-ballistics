@@ -18,14 +18,15 @@ fn digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
 }
 
-fn fixture_gate(run: RunId) -> ManualGate {
-    ManualGate {
+fn fixture_gate(run: RunId) -> Result<ManualGate, proptest::test_runner::TestCaseError> {
+    Ok(ManualGate {
         id: GateId::new(7),
         run,
         action: ActionId::new(9),
         risk: RiskClass::High,
         compensatable: false,
-        required_role: ApproverRole::new("deploy-approver".to_string()).unwrap(),
+        required_role: ApproverRole::new("deploy-approver".to_string())
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?,
         separation_of_duties: SeparationOfDuties::DistinctFromRequester,
         evidence_bundle_digest: digest(1),
         prompt_digest: digest(2),
@@ -33,16 +34,19 @@ fn fixture_gate(run: RunId) -> ManualGate {
         escalation_policy_digest: digest(3),
         break_glass_allowed: true,
         approval_reason_required: true,
-    }
+    })
 }
 
-fn fixture_record(run: RunId) -> GateOutcomeRecord {
+fn fixture_record(run: RunId) -> Result<GateOutcomeRecord, proptest::test_runner::TestCaseError> {
     let input = GateDecisionInput {
         gate: GateId::new(7),
         decision: GateDecision::Approve,
-        approver: ApproverId::new("alice".to_string()).unwrap(),
-        approver_role: ApproverRole::new("deploy-approver".to_string()).unwrap(),
-        requester: ApproverId::new("bob".to_string()).unwrap(),
+        approver: ApproverId::new("alice".to_string())
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?,
+        approver_role: ApproverRole::new("deploy-approver".to_string())
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?,
+        requester: ApproverId::new("bob".to_string())
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?,
         reason: Some("checked the rollout plan".to_string()),
         evidence_shown: true,
         evidence_bundle_digest: digest(1),
@@ -50,8 +54,14 @@ fn fixture_record(run: RunId) -> GateOutcomeRecord {
         break_glass_justification: None,
         decided_at_ms: 500,
     };
-    let requester = ApproverId::new("bob".to_string()).unwrap();
-    evaluate_decision(&fixture_gate(run), 0, &requester, &input).unwrap()
+    let requester = ApproverId::new("bob".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
+    Ok(evaluate_decision(
+        &fixture_gate(run)?,
+        0,
+        &requester,
+        &input,
+    )?)
 }
 
 fn setup_queued_test() -> Result<
@@ -75,7 +85,7 @@ fn assert_run_a_prefix_flushed(
     run_a: RunId,
     workflow: WorkflowDigest,
     record: &GateOutcomeRecord,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> proptest::test_runner::TestCaseResult {
     let initial_a = journal.events_for_run(run_a)?;
     let expected = vec![
         JournalEvent::RunAccepted {
@@ -89,8 +99,9 @@ fn assert_run_a_prefix_flushed(
             record: Box::new(record.clone()),
         },
     ];
-    assert_eq!(
-        initial_a, expected,
+    proptest::prop_assert_eq!(
+        initial_a,
+        expected,
         "run_a prefix flushed before strict gate decision"
     );
     Ok(())
@@ -100,7 +111,7 @@ fn append_drain_assert_run_b(
     adapter: &QueuedStorageRuntimeJournal,
     journal: &FjallJournal,
     run_b: RunId,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> proptest::test_runner::TestCaseResult {
     adapter.append_sequenced(
         RuntimeJournalEvent::RunFinished {
             run: run_b,
@@ -117,20 +128,21 @@ fn append_drain_assert_run_b(
         result: SlotIdx::new(1),
         attempt: 1,
     }];
-    assert_eq!(
-        actual_b, expected_b,
+    proptest::prop_assert_eq!(
+        actual_b,
+        expected_b,
         "run_b event persisted after strict decision"
     );
     Ok(())
 }
 
 #[test]
-fn storage_adapter_persists_full_gate_decision_event() -> Result<(), Box<dyn std::error::Error>> {
+fn storage_adapter_persists_full_gate_decision_event() -> proptest::test_runner::TestCaseResult {
     let temp = tempfile::tempdir()?;
     let journal = Arc::new(FjallJournal::open(temp.path(), None)?);
     let adapter = StorageRuntimeJournal::shared_journaled(journal.clone());
     let run = RunId::new(1001);
-    let record = fixture_record(run);
+    let record = fixture_record(run)?;
 
     adapter.append_gate_decision_strict(record.clone(), EventSeq::new(0))?;
 
@@ -144,13 +156,14 @@ fn storage_adapter_persists_full_gate_decision_event() -> Result<(), Box<dyn std
         seq: EventSeq::new(0),
         record: Box::new(record.clone()),
     }];
-    assert_eq!(actual, expected, "full durable GateDecisionEvent roundtrip");
+    proptest::prop_assert_eq!(actual, expected, "full durable GateDecisionEvent roundtrip");
     Ok(())
 }
 
 #[test]
-fn queued_adapter_drains_prefix_before_strict_decision() -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal, _queue, adapter) = setup_queued_test()?;
+fn queued_adapter_drains_prefix_before_strict_decision() -> proptest::test_runner::TestCaseResult {
+    let (_temp, journal, _queue, adapter) = setup_queued_test()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let run_a = RunId::new(2001);
     let run_b = RunId::new(2002);
     let workflow = WorkflowDigest::from_bytes([17; 32]);
@@ -163,7 +176,7 @@ fn queued_adapter_drains_prefix_before_strict_decision() -> Result<(), Box<dyn s
         EventSeq::new(0),
     )?;
 
-    let record = fixture_record(run_a);
+    let record = fixture_record(run_a)?;
     adapter.append_gate_decision_strict(record.clone(), EventSeq::new(1))?;
 
     assert_run_a_prefix_flushed(&journal, run_a, workflow, &record)?;
@@ -174,13 +187,14 @@ fn queued_adapter_drains_prefix_before_strict_decision() -> Result<(), Box<dyn s
 }
 
 #[test]
-fn storage_adapter_persists_full_gate_opened_event() -> Result<(), Box<dyn std::error::Error>> {
+fn storage_adapter_persists_full_gate_opened_event() -> proptest::test_runner::TestCaseResult {
     let temp = tempfile::tempdir()?;
     let journal = Arc::new(FjallJournal::open(temp.path(), None)?);
     let adapter = StorageRuntimeJournal::shared_journaled(journal.clone());
     let run = RunId::new(1002);
-    let gate = fixture_gate(run);
-    let requester = ApproverId::new("bob".to_string()).unwrap();
+    let gate = fixture_gate(run)?;
+    let requester = ApproverId::new("bob".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
 
     adapter.append_gate_opened_strict(gate.clone(), 100, requester.clone(), EventSeq::new(0))?;
 
@@ -196,13 +210,14 @@ fn storage_adapter_persists_full_gate_opened_event() -> Result<(), Box<dyn std::
         opened_at_ms: 100,
         requester,
     }];
-    assert_eq!(actual, expected, "full durable GateOpenedEvent roundtrip");
+    proptest::prop_assert_eq!(actual, expected, "full durable GateOpenedEvent roundtrip");
     Ok(())
 }
 
 #[test]
-fn queued_adapter_drains_prefix_before_strict_open() -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal, _queue, adapter) = setup_queued_test()?;
+fn queued_adapter_drains_prefix_before_strict_open() -> proptest::test_runner::TestCaseResult {
+    let (_temp, journal, _queue, adapter) = setup_queued_test()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let run_a = RunId::new(2003);
     let run_b = RunId::new(2004);
     let workflow = WorkflowDigest::from_bytes([17; 32]);
@@ -215,8 +230,9 @@ fn queued_adapter_drains_prefix_before_strict_open() -> Result<(), Box<dyn std::
         EventSeq::new(0),
     )?;
 
-    let gate = fixture_gate(run_a);
-    let requester = ApproverId::new("bob".to_string()).unwrap();
+    let gate = fixture_gate(run_a)?;
+    let requester = ApproverId::new("bob".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
     adapter.append_gate_opened_strict(gate.clone(), 100, requester.clone(), EventSeq::new(1))?;
 
     let actual_a = journal.events_for_run(run_a)?;
@@ -234,8 +250,9 @@ fn queued_adapter_drains_prefix_before_strict_open() -> Result<(), Box<dyn std::
             requester,
         },
     ];
-    assert_eq!(
-        actual_a, expected_a,
+    proptest::prop_assert_eq!(
+        actual_a,
+        expected_a,
         "run_a prefix flushed before strict gate opening"
     );
 
@@ -245,11 +262,11 @@ fn queued_adapter_drains_prefix_before_strict_open() -> Result<(), Box<dyn std::
 }
 
 #[test]
-fn noop_and_volatile_adapters_fail_closed() {
+fn noop_and_volatile_adapters_fail_closed() -> proptest::test_runner::TestCaseResult {
     let noop = crate::journal::NoopRuntimeJournal::shared();
     let run = RunId::new(3001);
-    let result = noop.append_gate_decision_strict(fixture_record(run), EventSeq::new(0));
-    assert!(
+    let result = noop.append_gate_decision_strict(fixture_record(run)?, EventSeq::new(0));
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeError::UnsupportedOperation {
@@ -260,8 +277,8 @@ fn noop_and_volatile_adapters_fail_closed() {
     );
 
     let volatile = VolatileRuntimeJournal::shared();
-    let result = volatile.append_gate_decision_strict(fixture_record(run), EventSeq::new(0));
-    assert!(
+    let result = volatile.append_gate_decision_strict(fixture_record(run)?, EventSeq::new(0));
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeError::UnsupportedOperation {
@@ -272,11 +289,12 @@ fn noop_and_volatile_adapters_fail_closed() {
     );
 
     let noop = crate::journal::NoopRuntimeJournal::shared();
-    let gate = fixture_gate(run);
-    let requester = ApproverId::new("bob".to_string()).unwrap();
+    let gate = fixture_gate(run)?;
+    let requester = ApproverId::new("bob".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
     let result =
         noop.append_gate_opened_strict(gate.clone(), 100, requester.clone(), EventSeq::new(0));
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeError::UnsupportedOperation {
@@ -288,7 +306,7 @@ fn noop_and_volatile_adapters_fail_closed() {
 
     let volatile = VolatileRuntimeJournal::shared();
     let result = volatile.append_gate_opened_strict(gate, 100, requester, EventSeq::new(0));
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeError::UnsupportedOperation {
@@ -297,4 +315,5 @@ fn noop_and_volatile_adapters_fail_closed() {
         ),
         "volatile adapter must return exact UnsupportedOperation for gate opening"
     );
+    Ok(())
 }

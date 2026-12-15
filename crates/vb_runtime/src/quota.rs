@@ -180,80 +180,112 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shares_with_distinguishes_cloned_and_distinct_ledgers() -> RuntimeResult<()> {
+    fn shares_with_distinguishes_cloned_and_distinct_ledgers()
+    -> proptest::test_runner::TestCaseResult {
         let ledger = SharedQuotaLedger::new();
         let shared = ledger.clone();
         let independent = SharedQuotaLedger::new();
         ledger.reserve(None, 10)?;
-        assert!(ledger.shares_with(&shared));
-        assert_eq!(shared.global_usage(), 10);
-        assert!(!ledger.shares_with(&independent));
-        assert_eq!(independent.global_usage(), 0);
+        proptest::prop_assert!(ledger.shares_with(&shared));
+        proptest::prop_assert_eq!(shared.global_usage(), 10);
+        proptest::prop_assert!(!ledger.shares_with(&independent));
+        proptest::prop_assert_eq!(independent.global_usage(), 0);
         Ok(())
     }
 
     #[test]
-    fn untenant_release_cannot_drain_tenanted_global_usage() -> RuntimeResult<()> {
+    fn untenant_release_cannot_drain_tenanted_global_usage() -> proptest::test_runner::TestCaseResult
+    {
         let ledger = SharedQuotaLedger::new();
         let tenant = TenantId::new(7);
         ledger.reserve(Some(tenant), 10)?;
 
         let err = ledger.release(None, 5);
-        assert!(matches!(
-            err,
-            Err(RuntimeError::ResourceAccountingUnderflow {
-                resource: "global_quota_cost_units"
-            })
-        ));
-        assert_eq!(ledger.global_usage(), 10);
-        assert_eq!(ledger.usage().tenants().tenant_cost_usage(tenant), Ok(10));
+        proptest::prop_assert!(
+            matches!(
+                err,
+                Err(RuntimeError::ResourceAccountingUnderflow {
+                    resource: "global_quota_cost_units"
+                })
+            ),
+            "assertion failed: {}",
+            stringify!(matches!(
+                err,
+                Err(RuntimeError::ResourceAccountingUnderflow {
+                    resource: "global_quota_cost_units"
+                })
+            ))
+        );
+        proptest::prop_assert_eq!(ledger.global_usage(), 10);
+        proptest::prop_assert_eq!(ledger.usage().tenants().tenant_cost_usage(tenant), Ok(10));
 
         ledger.release(Some(tenant), 10)?;
-        assert_eq!(ledger.global_usage(), 0);
-        assert_eq!(ledger.usage().tenants().tenant_cost_usage(tenant), Ok(0));
+        proptest::prop_assert_eq!(ledger.global_usage(), 0);
+        proptest::prop_assert_eq!(ledger.usage().tenants().tenant_cost_usage(tenant), Ok(0));
         Ok(())
     }
 
     #[test]
-    fn mixed_tenanted_and_untenanted_releases_stay_isolated() -> RuntimeResult<()> {
+    fn mixed_tenanted_and_untenanted_releases_stay_isolated()
+    -> proptest::test_runner::TestCaseResult {
         let ledger = SharedQuotaLedger::new();
         let tenant = TenantId::new(9);
         ledger.reserve(Some(tenant), 12)?;
         ledger.reserve(None, 8)?;
-        assert_eq!(ledger.global_usage(), 20);
+        proptest::prop_assert_eq!(ledger.global_usage(), 20);
 
         let err = ledger.release(None, 9);
-        assert!(matches!(
-            err,
-            Err(RuntimeError::ResourceAccountingUnderflow {
-                resource: "global_quota_cost_units"
-            })
-        ));
-        assert_eq!(ledger.global_usage(), 20);
+        proptest::prop_assert!(
+            matches!(
+                err,
+                Err(RuntimeError::ResourceAccountingUnderflow {
+                    resource: "global_quota_cost_units"
+                })
+            ),
+            "assertion failed: {}",
+            stringify!(matches!(
+                err,
+                Err(RuntimeError::ResourceAccountingUnderflow {
+                    resource: "global_quota_cost_units"
+                })
+            ))
+        );
+        proptest::prop_assert_eq!(ledger.global_usage(), 20);
 
         ledger.release(None, 8)?;
-        assert_eq!(ledger.global_usage(), 12);
+        proptest::prop_assert_eq!(ledger.global_usage(), 12);
         ledger.release(Some(tenant), 12)?;
-        assert_eq!(ledger.global_usage(), 0);
+        proptest::prop_assert_eq!(ledger.global_usage(), 0);
         Ok(())
     }
 
     #[test]
-    fn reserve_overflow_leaves_both_dimensions_unchanged() -> RuntimeResult<()> {
+    fn reserve_overflow_leaves_both_dimensions_unchanged() -> proptest::test_runner::TestCaseResult
+    {
         let ledger = SharedQuotaLedger::new();
         let tenant = TenantId::new(3);
         ledger.reserve(Some(tenant), u64::MAX)?;
 
         let err = ledger.reserve(Some(tenant), 1);
-        assert!(matches!(
-            err,
-            Err(RuntimeError::ResourceQuotaExceeded {
-                resource: "global_quota_cost_units",
-                ..
-            })
-        ));
-        assert_eq!(ledger.global_usage(), u64::MAX);
-        assert_eq!(
+        proptest::prop_assert!(
+            matches!(
+                err,
+                Err(RuntimeError::ResourceQuotaExceeded {
+                    resource: "global_quota_cost_units",
+                    ..
+                })
+            ),
+            "assertion failed: {}",
+            stringify!(matches!(
+                err,
+                Err(RuntimeError::ResourceQuotaExceeded {
+                    resource: "global_quota_cost_units",
+                    ..
+                })
+            ))
+        );
+        proptest::prop_assert_eq!(ledger.global_usage(), u64::MAX);
+        proptest::prop_assert_eq!(
             ledger.usage().tenants().tenant_cost_usage(tenant),
             Ok(u64::MAX)
         );

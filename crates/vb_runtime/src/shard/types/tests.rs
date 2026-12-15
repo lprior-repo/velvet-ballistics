@@ -4,7 +4,6 @@ mod tests {
     use crate::RuntimeError;
     use std::time::Instant;
 
-
     #[test]
     fn pending_timer_constructor_sets_fields_correctly() {
         let deadline = Instant::now();
@@ -68,14 +67,12 @@ mod tests {
         assert_eq!(t1.kind, t2.kind);
     }
 
-
     #[test]
     fn pending_timer_kind_wait_and_ask_are_distinct() {
         assert_ne!(PendingTimerKind::Wait, PendingTimerKind::Ask);
         assert_eq!(PendingTimerKind::Wait, PendingTimerKind::Wait);
         assert_eq!(PendingTimerKind::Ask, PendingTimerKind::Ask);
     }
-
 
     #[test]
     fn is_valid_capacity_accepts_one() {
@@ -99,124 +96,147 @@ mod tests {
         ));
     }
 
-
     #[test]
-    fn command_queue_new_accepts_valid_capacity() {
+    fn command_queue_new_accepts_valid_capacity() -> proptest::test_runner::TestCaseResult {
         let result = ShardCommandQueue::new(64);
         match result {
             Ok(q) => {
-                assert_eq!(q.capacity(), 64);
-                assert!(q.is_empty());
-                assert!(!q.is_full());
+                proptest::prop_assert_eq!(q.capacity(), 64);
+                proptest::prop_assert!(q.is_empty());
+                proptest::prop_assert!(!q.is_full());
             }
-            Err(_e) => panic!("unexpected error constructing queue"),
+            Err(_e) => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "unexpected error constructing queue",
+                ));
+            }
         }
+        Ok(())
     }
 
     #[test]
-    fn command_queue_new_rejects_zero_capacity() {
+    fn command_queue_new_rejects_zero_capacity() -> proptest::test_runner::TestCaseResult {
         let result = ShardCommandQueue::new(0);
         match result {
             Err(RuntimeError::CommandQueueCapacityExceeded { capacity, max }) => {
-                assert_eq!(capacity, 0);
-                assert_eq!(max, MAX_COMMAND_QUEUE_CAPACITY);
+                proptest::prop_assert_eq!(capacity, 0);
+                proptest::prop_assert_eq!(max, MAX_COMMAND_QUEUE_CAPACITY);
             }
-            _other => panic!("unexpected result constructing queue"),
+            _other => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "unexpected result constructing queue",
+                ));
+            }
         }
+        Ok(())
     }
 
     #[test]
-    fn command_queue_new_rejects_exceeding_max() {
+    fn command_queue_new_rejects_exceeding_max() -> proptest::test_runner::TestCaseResult {
         let result = ShardCommandQueue::new(MAX_COMMAND_QUEUE_CAPACITY + 1);
-        assert!(result.is_err());
+        proptest::prop_assert!(result.is_err());
         match result {
             Err(RuntimeError::CommandQueueCapacityExceeded { .. }) => {}
-            _other => panic!("unexpected result constructing queue"),
+            _other => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "unexpected result constructing queue",
+                ));
+            }
         }
+        Ok(())
     }
 
     #[test]
-    fn command_queue_remaining_capacity_decreases_after_enqueue() {
-        let q = ShardCommandQueue::new(2).unwrap();
-        assert_eq!(q.remaining_capacity(), 2);
+    fn command_queue_remaining_capacity_decreases_after_enqueue()
+    -> proptest::test_runner::TestCaseResult {
+        let q = ShardCommandQueue::new(2)?;
+        proptest::prop_assert_eq!(q.remaining_capacity(), 2);
         let cmd = ShardCommand::Shutdown;
-        assert_eq!(q.enqueue(cmd), Ok(()));
-        assert_eq!(q.remaining_capacity(), 1);
+        proptest::prop_assert_eq!(q.enqueue(cmd), Ok(()));
+        proptest::prop_assert_eq!(q.remaining_capacity(), 1);
+        Ok(())
     }
 
     #[test]
-    fn command_queue_is_full_after_filling_to_capacity() {
-        let q = ShardCommandQueue::new(1).unwrap();
-        assert!(!q.is_full());
-        assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
-        assert!(q.is_full());
+    fn command_queue_is_full_after_filling_to_capacity() -> proptest::test_runner::TestCaseResult {
+        let q = ShardCommandQueue::new(1)?;
+        proptest::prop_assert!(!q.is_full());
+        proptest::prop_assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
+        proptest::prop_assert!(q.is_full());
+        Ok(())
     }
 
     #[test]
-    fn command_queue_enqueue_rejects_when_full() {
-        let q = ShardCommandQueue::new(1).unwrap();
-        assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
+    fn command_queue_enqueue_rejects_when_full() -> proptest::test_runner::TestCaseResult {
+        let q = ShardCommandQueue::new(1)?;
+        proptest::prop_assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
         let result = q.enqueue(ShardCommand::Shutdown);
-        assert_eq!(result, Err(RuntimeError::QueueFull));
+        proptest::prop_assert_eq!(result, Err(RuntimeError::QueueFull));
+        Ok(())
     }
 
     #[test]
-    fn command_queue_pop_returns_fifo_order() {
-        let q = ShardCommandQueue::new(2).unwrap();
+    fn command_queue_pop_returns_fifo_order() -> proptest::test_runner::TestCaseResult {
+        let q = ShardCommandQueue::new(2)?;
         let cmd1 = ShardCommand::Shutdown;
         let cmd2 = ShardCommand::Cancel {
             run: vb_core::ids::RunId::new(1),
             reason: None,
         };
-        assert_eq!(q.enqueue(cmd1.clone()), Ok(()));
-        assert_eq!(q.enqueue(cmd2.clone()), Ok(()));
-        assert_eq!(q.pop(), Some(cmd1));
-        assert_eq!(q.pop(), Some(cmd2));
-        assert!(q.is_empty());
+        proptest::prop_assert_eq!(q.enqueue(cmd1.clone()), Ok(()));
+        proptest::prop_assert_eq!(q.enqueue(cmd2.clone()), Ok(()));
+        proptest::prop_assert_eq!(q.pop(), Some(cmd1));
+        proptest::prop_assert_eq!(q.pop(), Some(cmd2));
+        proptest::prop_assert!(q.is_empty());
+        Ok(())
     }
 
     #[test]
-    fn command_queue_len_accurately_reports_count() {
-        let q = ShardCommandQueue::new(8).unwrap();
-        assert_eq!(q.len(), 0);
-        assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
-        assert_eq!(q.len(), 1);
-        assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
-        assert_eq!(q.len(), 2);
+    fn command_queue_len_accurately_reports_count() -> proptest::test_runner::TestCaseResult {
+        let q = ShardCommandQueue::new(8)?;
+        proptest::prop_assert_eq!(q.len(), 0);
+        proptest::prop_assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
+        proptest::prop_assert_eq!(q.len(), 1);
+        proptest::prop_assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
+        proptest::prop_assert_eq!(q.len(), 2);
         q.pop();
-        assert_eq!(q.len(), 1);
+        proptest::prop_assert_eq!(q.len(), 1);
+        Ok(())
     }
 
     #[test]
-    fn command_queue_tracks_pending_per_run_and_decrements_on_pop() {
-        let q = ShardCommandQueue::new(8).unwrap();
+    fn command_queue_tracks_pending_per_run_and_decrements_on_pop()
+    -> proptest::test_runner::TestCaseResult {
+        let q = ShardCommandQueue::new(8)?;
         let run = vb_core::ids::RunId::new(7);
         let other = vb_core::ids::RunId::new(8);
         let cancel = |run| ShardCommand::Cancel { run, reason: None };
-        assert_eq!(q.enqueue(cancel(run)), Ok(()));
-        assert_eq!(q.enqueue(cancel(run)), Ok(()));
-        assert_eq!(q.enqueue(cancel(other)), Ok(()));
-        assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
-        assert_eq!(q.pending_for(run), 2);
-        assert_eq!(q.pending_for(other), 1);
-        assert_eq!(q.pop(), Some(cancel(run)));
-        assert_eq!(q.pending_for(run), 1);
-        assert_eq!(q.pop(), Some(cancel(run)));
-        assert_eq!(q.pending_for(run), 0);
-        assert_eq!(q.pop(), Some(cancel(other)));
-        assert_eq!(q.pending_for(other), 0);
-        assert_eq!(q.pop(), Some(ShardCommand::Shutdown));
-        assert_eq!(q.len(), 0);
+        proptest::prop_assert_eq!(q.enqueue(cancel(run)), Ok(()));
+        proptest::prop_assert_eq!(q.enqueue(cancel(run)), Ok(()));
+        proptest::prop_assert_eq!(q.enqueue(cancel(other)), Ok(()));
+        proptest::prop_assert_eq!(q.enqueue(ShardCommand::Shutdown), Ok(()));
+        proptest::prop_assert_eq!(q.pending_for(run), 2);
+        proptest::prop_assert_eq!(q.pending_for(other), 1);
+        proptest::prop_assert_eq!(q.pop(), Some(cancel(run)));
+        proptest::prop_assert_eq!(q.pending_for(run), 1);
+        proptest::prop_assert_eq!(q.pop(), Some(cancel(run)));
+        proptest::prop_assert_eq!(q.pending_for(run), 0);
+        proptest::prop_assert_eq!(q.pop(), Some(cancel(other)));
+        proptest::prop_assert_eq!(q.pending_for(other), 0);
+        proptest::prop_assert_eq!(q.pop(), Some(ShardCommand::Shutdown));
+        proptest::prop_assert_eq!(q.len(), 0);
+        Ok(())
     }
 
     #[test]
-    fn command_queue_enforce_per_run_limit_and_frees_slot_on_pop() {
-        let q = ShardCommandQueue::new(8).unwrap();
+    fn command_queue_enforce_per_run_limit_and_frees_slot_on_pop()
+    -> proptest::test_runner::TestCaseResult {
+        let q = ShardCommandQueue::new(8)?;
         let run = vb_core::ids::RunId::new(7);
         let other = vb_core::ids::RunId::new(8);
         let cancel = |run| ShardCommand::Cancel { run, reason: None };
-        assert_eq!(q.enqueue_with_limit(cancel(run), Some(1)), Ok(()));
-        assert_eq!(
+        proptest::prop_assert_eq!(q.enqueue_with_limit(cancel(run), Some(1)), Ok(()));
+        proptest::prop_assert_eq!(
             q.enqueue_with_limit(cancel(run), Some(1)),
             Err(RuntimeError::PerRunQueueDepthExceeded {
                 run,
@@ -224,20 +244,22 @@ mod tests {
                 limit: 1,
             })
         );
-        assert_eq!(q.pending_for(run), 1);
-        assert_eq!(q.len(), 1);
-        assert_eq!(q.enqueue_with_limit(cancel(other), Some(1)), Ok(()));
-        assert_eq!(q.pop(), Some(cancel(run)));
-        assert_eq!(q.enqueue_with_limit(cancel(run), Some(1)), Ok(()));
+        proptest::prop_assert_eq!(q.pending_for(run), 1);
+        proptest::prop_assert_eq!(q.len(), 1);
+        proptest::prop_assert_eq!(q.enqueue_with_limit(cancel(other), Some(1)), Ok(()));
+        proptest::prop_assert_eq!(q.pop(), Some(cancel(run)));
+        proptest::prop_assert_eq!(q.enqueue_with_limit(cancel(run), Some(1)), Ok(()));
+        Ok(())
     }
 
     #[test]
-    fn command_queue_retains_bound_from_any_pending_command_until_drain() {
-        let q = ShardCommandQueue::new(8).unwrap();
+    fn command_queue_retains_bound_from_any_pending_command_until_drain()
+    -> proptest::test_runner::TestCaseResult {
+        let q = ShardCommandQueue::new(8)?;
         let run = vb_core::ids::RunId::new(9);
         let cancel = || ShardCommand::Cancel { run, reason: None };
-        assert_eq!(q.enqueue_with_limit(cancel(), Some(1)), Ok(()));
-        assert_eq!(
+        proptest::prop_assert_eq!(q.enqueue_with_limit(cancel(), Some(1)), Ok(()));
+        proptest::prop_assert_eq!(
             q.enqueue(cancel()),
             Err(RuntimeError::PerRunQueueDepthExceeded {
                 run,
@@ -245,17 +267,19 @@ mod tests {
                 limit: 1,
             })
         );
-        assert_eq!(q.pending_for(run), 1);
-        assert_eq!(q.len(), 1);
-        assert_eq!(q.pop(), Some(cancel()));
-        assert_eq!(q.enqueue(cancel()), Ok(()));
+        proptest::prop_assert_eq!(q.pending_for(run), 1);
+        proptest::prop_assert_eq!(q.len(), 1);
+        proptest::prop_assert_eq!(q.pop(), Some(cancel()));
+        proptest::prop_assert_eq!(q.enqueue(cancel()), Ok(()));
+        Ok(())
     }
 
     #[test]
-    fn command_queue_zero_limit_rejects_first_run_command() {
-        let q = ShardCommandQueue::new(8).unwrap();
+    fn command_queue_zero_limit_rejects_first_run_command() -> proptest::test_runner::TestCaseResult
+    {
+        let q = ShardCommandQueue::new(8)?;
         let run = vb_core::ids::RunId::new(7);
-        assert_eq!(
+        proptest::prop_assert_eq!(
             q.enqueue_with_limit(ShardCommand::Cancel { run, reason: None }, Some(0)),
             Err(RuntimeError::PerRunQueueDepthExceeded {
                 run,
@@ -263,8 +287,9 @@ mod tests {
                 limit: 0,
             })
         );
-        assert_eq!(q.pending_for(run), 0);
-        assert_eq!(q.len(), 0);
+        proptest::prop_assert_eq!(q.pending_for(run), 0);
+        proptest::prop_assert_eq!(q.len(), 0);
+        Ok(())
     }
 
     #[test]
@@ -288,7 +313,6 @@ mod tests {
         assert_eq!(ShardCommand::Shutdown.run_id(), None);
     }
 
-
     #[test]
     fn shard_config_default_has_valid_capacity() {
         let config = ShardConfig::default();
@@ -297,7 +321,6 @@ mod tests {
             config.command_queue_capacity
         ));
     }
-
 
     #[test]
     fn runtime_state_resumable_is_resumable() {
@@ -319,7 +342,6 @@ mod tests {
         assert!(!RuntimeState::Initial.is_resumable());
     }
 
-
     #[test]
     fn runtime_event_await_action_is_resumable() {
         assert!(RuntimeEvent::AwaitAction.is_resumable());
@@ -339,7 +361,6 @@ mod tests {
     fn runtime_event_drive_finished_is_terminal() {
         assert!(RuntimeEvent::DriveFinished.is_terminal());
     }
-
 
     #[test]
     fn timer_tick_new_returns_expected_value() {
@@ -468,13 +489,18 @@ mod tests {
     }
 
     #[test]
-    fn timer_kind_delayed_action_preserves_action_id() {
+    fn timer_kind_delayed_action_preserves_action_id() -> proptest::test_runner::TestCaseResult {
         let action = ActionId::new(42);
         let kind = TimerKind::DelayedAction(action);
         match kind {
-            TimerKind::DelayedAction(aid) => assert_eq!(aid, ActionId::new(42)),
-            _ => panic!("expected DelayedAction variant"),
+            TimerKind::DelayedAction(aid) => proptest::prop_assert_eq!(aid, ActionId::new(42)),
+            _ => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "expected DelayedAction variant",
+                ));
+            }
         }
+        Ok(())
     }
 
     #[test]
@@ -497,7 +523,6 @@ mod tests {
         let dl2 = dl1;
         assert_eq!(dl1, dl2);
     }
-
 
     #[test]
     fn timer_tick_zero_get_returns_zero() {
@@ -705,7 +730,6 @@ mod tests {
         assert_eq!(h1.finish(), h2.finish());
     }
 
-
     #[test]
     fn timer_kind_retry_equals_retry() {
         assert_eq!(TimerKind::Retry, TimerKind::Retry);
@@ -733,7 +757,6 @@ mod tests {
         let k2 = k1;
         assert_eq!(k1, k2);
     }
-
 
     #[test]
     fn timer_tick_debug_format() {
@@ -767,7 +790,6 @@ mod tests {
         assert!(s2.contains("42"));
     }
 
-
     fn registry_with_next_epoch(next_epoch: u64) -> IntrospectionRegistry {
         IntrospectionRegistry {
             inner: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
@@ -776,7 +798,8 @@ mod tests {
     }
 
     #[test]
-    fn introspection_register_returns_typed_error_when_next_epoch_is_max() {
+    fn introspection_register_returns_typed_error_when_next_epoch_is_max()
+    -> proptest::test_runner::TestCaseResult {
         let mut registry = registry_with_next_epoch(u64::MAX);
         let run = vb_core::ids::RunId::new(9101);
 
@@ -784,24 +807,32 @@ mod tests {
 
         match result {
             Err(RuntimeError::IntrospectionEpochExhausted) => {}
-            Err(other) => panic!("expected IntrospectionEpochExhausted, got {other:?}"),
-            Ok(handle) => panic!(
-                "expected IntrospectionEpochExhausted, got Ok handle with epoch {}",
-                handle.epoch()
-            ),
+            Err(other) => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected IntrospectionEpochExhausted, got {other:?}"
+                )));
+            }
+            Ok(handle) => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected IntrospectionEpochExhausted, got Ok handle with epoch {}",
+                    handle.epoch()
+                )));
+            }
         }
 
         let again = registry.register(vb_core::ids::RunId::new(9102));
-        assert!(
+        proptest::prop_assert!(
             matches!(again, Err(RuntimeError::IntrospectionEpochExhausted)),
             "post-exhaustion registers must also return IntrospectionEpochExhausted, got {again:?}"
         );
 
-        assert!(!registry.is_visible(run));
+        proptest::prop_assert!(!registry.is_visible(run));
+        Ok(())
     }
 
     #[test]
-    fn introspection_register_with_overlap_policy_returns_typed_error_on_saturation() {
+    fn introspection_register_with_overlap_policy_returns_typed_error_on_saturation()
+    -> proptest::test_runner::TestCaseResult {
         let mut registry = registry_with_next_epoch(u64::MAX);
         let run = vb_core::ids::RunId::new(9201);
 
@@ -809,34 +840,48 @@ mod tests {
 
         match result {
             Err(RuntimeError::IntrospectionEpochExhausted) => {}
-            Err(other) => panic!("expected IntrospectionEpochExhausted, got {other:?}"),
-            Ok(_) => panic!("expected IntrospectionEpochExhausted, got Ok(_) at saturation"),
+            Err(other) => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected IntrospectionEpochExhausted, got {other:?}"
+                )));
+            }
+            Ok(_) => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "expected IntrospectionEpochExhausted, got Ok(_) at saturation",
+                ));
+            }
         }
 
-        assert!(!registry.is_visible(run));
+        proptest::prop_assert!(!registry.is_visible(run));
+        Ok(())
     }
 
     #[test]
     fn introspection_register_with_overlap_policy_overlap_branch_returns_typed_error_on_saturation()
-    {
+    -> proptest::test_runner::TestCaseResult {
         let mut registry = registry_with_next_epoch(u64::MAX - 1);
         let run = vb_core::ids::RunId::new(9301);
 
-        let _first = registry
-            .register(run)
-            .expect("first register at u64::MAX - 1 must succeed");
-        assert_eq!(registry.next_epoch_for_test(), u64::MAX);
+        let _first = registry.register(run)?;
+        proptest::prop_assert_eq!(registry.next_epoch_for_test(), u64::MAX);
 
         let result = registry.register_with_overlap_policy(run);
         match result {
             Err(RuntimeError::IntrospectionEpochExhausted) => {}
             Err(other) => {
-                panic!("expected IntrospectionEpochExhausted on overlap branch, got {other:?}")
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected IntrospectionEpochExhausted on overlap branch, got {other:?}"
+                )));
             }
-            Ok(_) => panic!("expected IntrospectionEpochExhausted on overlap branch, got Ok(_)"),
+            Ok(_) => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "expected IntrospectionEpochExhausted on overlap branch, got Ok(_)",
+                ));
+            }
         }
 
-        assert_eq!(_first.epoch(), u64::MAX - 1);
+        proptest::prop_assert_eq!(_first.epoch(), u64::MAX - 1);
+        Ok(())
     }
 
     impl IntrospectionRegistry {
@@ -847,7 +892,7 @@ mod tests {
     }
 
     #[test]
-    fn terminal_remove_preserves_fifo_eviction_order() -> Result<(), Box<dyn std::error::Error>> {
+    fn terminal_remove_preserves_fifo_eviction_order() -> proptest::test_runner::TestCaseResult {
         let mut agg = RunAggregate::try_with_timer_capacity(4)?;
         let runs: IndexMap<RunId, RunState> = IndexMap::new();
         let r1 = RunId::new(9401);
@@ -866,10 +911,10 @@ mod tests {
         agg.checked_out_insert(r5, 3)?;
         let _inserted = agg.terminal_insert(&runs, r5, 3)?;
 
-        assert!(!agg.terminal_contains(r2));
-        assert!(agg.terminal_contains(r3));
-        assert!(agg.terminal_contains(r4));
-        assert!(agg.terminal_contains(r5));
+        proptest::prop_assert!(!agg.terminal_contains(r2));
+        proptest::prop_assert!(agg.terminal_contains(r3));
+        proptest::prop_assert!(agg.terminal_contains(r4));
+        proptest::prop_assert!(agg.terminal_contains(r5));
         Ok(())
     }
 }

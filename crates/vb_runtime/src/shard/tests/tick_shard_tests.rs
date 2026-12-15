@@ -1,4 +1,3 @@
-
 use vb_core::action::{
     ActionContract, ActionName, ActionOutputReady, Idempotency, RetryPolicy, RetrySafety,
     SideEffect,
@@ -11,10 +10,24 @@ use vb_core::value::Taint;
 use crate::runtime::Runtime;
 use crate::shard::ShardDirective;
 
-
 fn action_then_finish_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let do_node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Do { action: ActionId::new(7), input: SlotIdx::new(0), }, Some(SlotIdx::new(1)), Some(StepIdx::new(1)));
-    let finish = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(1), }, None, None);
+    let do_node = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::Do {
+            action: ActionId::new(7),
+            input: SlotIdx::new(0),
+        },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let finish = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(1),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -136,7 +149,6 @@ fn submit_action_then_finish(
         action_contracts_through(action, 1, 1),
     )
 }
-
 
 #[test]
 fn shard_directive_continue_equals_continue() {
@@ -261,87 +273,93 @@ fn shard_directive_debug_format_shutdown() {
     assert!(debug.contains("Shutdown"));
 }
 
-
 #[test]
-fn runtime_tick_shard_continue_processes_all_pending_commands() {
+fn runtime_tick_shard_continue_processes_all_pending_commands()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf1) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(wf2) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
 
     let run1 = RunId::new(1);
     let run2 = RunId::new(2);
 
-    assert_eq!(submit_suspended(&runtime, run1, wf1), Ok(()));
-    assert_eq!(submit_suspended(&runtime, run2, wf2), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run1, wf1), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run2, wf2), Ok(()));
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(
-        runtime.tick_shard(1, ShardDirective::Continue),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.tick_shard(1, ShardDirective::Continue), Ok(true));
 
     let metrics = runtime.collect_metrics();
-    assert_eq!(metrics.shards[0].command_queue_depth, 0);
-    assert_eq!(metrics.shards[1].command_queue_depth, 0);
+    proptest::prop_assert_eq!(metrics.shards[0].command_queue_depth, 0);
+    proptest::prop_assert_eq!(metrics.shards[1].command_queue_depth, 0);
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 2);
+    proptest::prop_assert_eq!(snap.runs_submitted, 2);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_continue_returns_ok_true_with_empty_queue() {
+fn runtime_tick_shard_continue_returns_ok_true_with_empty_queue()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let initial_snap = runtime.counters_snapshot();
-    assert_eq!(initial_snap.runs_submitted, 0);
-    assert_eq!(initial_snap.runs_completed, 0);
-    assert_eq!(initial_snap.steps_executed, 0);
+    proptest::prop_assert_eq!(initial_snap.runs_submitted, 0);
+    proptest::prop_assert_eq!(initial_snap.runs_completed, 0);
+    proptest::prop_assert_eq!(initial_snap.steps_executed, 0);
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 0);
-    assert_eq!(snap.runs_completed, 0);
-    assert_eq!(snap.steps_executed, 0);
+    proptest::prop_assert_eq!(snap.runs_submitted, 0);
+    proptest::prop_assert_eq!(snap.runs_completed, 0);
+    proptest::prop_assert_eq!(snap.steps_executed, 0);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_continue_processes_action_then_finish_workflow() {
+fn runtime_tick_shard_continue_processes_action_then_finish_workflow()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = action_then_finish_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(10);
 
-    assert_eq!(submit_action_then_finish(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(submit_action_then_finish(&runtime, run, wf), Ok(()));
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
 
     let Some(ticket) = runtime.lookup_pending_action_ticket(run, 0) else {
-        panic!("expected a pending action ticket for the submitted run");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected a pending action ticket for the submitted run",
+        ));
     };
     let output_value = SlotValue::I64(99);
     let output = ActionOutputReady {
@@ -350,179 +368,179 @@ fn runtime_tick_shard_continue_processes_action_then_finish_workflow() {
         taint: Taint::Clean,
         encoded_len: encoded_len(&output_value),
     };
-    assert_eq!(runtime.complete_action_with_output(ticket, output), Ok(()));
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.complete_action_with_output(ticket, output), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 1);
-    assert_eq!(snap.runs_completed, 1);
-    assert_eq!(snap.steps_executed, 2);
+    proptest::prop_assert_eq!(snap.runs_submitted, 1);
+    proptest::prop_assert_eq!(snap.runs_completed, 1);
+    proptest::prop_assert_eq!(snap.steps_executed, 2);
+    Ok(())
 }
 
-
 #[test]
-fn runtime_tick_shard_suspend_skips_all_command_processing() {
+fn runtime_tick_shard_suspend_skips_all_command_processing() -> proptest::test_runner::TestCaseResult
+{
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(20);
 
-    assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
 
     let before_snap = runtime.counters_snapshot();
     let runs_before = before_snap.runs_submitted;
 
     let Some(wf2) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run2 = RunId::new(21);
-    assert_eq!(submit_suspended(&runtime, run2, wf2), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run2, wf2), Ok(()));
     let depth_before = runtime.collect_metrics().shards[0].command_queue_depth;
-    assert_eq!(depth_before, 1);
+    proptest::prop_assert_eq!(depth_before, 1);
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Suspend),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true));
 
     let after_snap = runtime.counters_snapshot();
-    assert_eq!(after_snap.runs_submitted, runs_before);
-    assert_eq!(
+    proptest::prop_assert_eq!(after_snap.runs_submitted, runs_before);
+    proptest::prop_assert_eq!(
         runtime.collect_metrics().shards[0].command_queue_depth,
         depth_before
     );
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(
-        runtime.counters_snapshot().runs_submitted,
-        runs_before + 1
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, runs_before + 1);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_suspend_preserves_command_queue_depth() {
+fn runtime_tick_shard_suspend_preserves_command_queue_depth()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(30);
 
-    assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
     let depth_before = runtime.collect_metrics().shards[0].command_queue_depth;
-    assert_eq!(depth_before, 1);
+    proptest::prop_assert_eq!(depth_before, 1);
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Suspend),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true));
 
     let depth_after = runtime.collect_metrics().shards[0].command_queue_depth;
-    assert_eq!(depth_before, depth_after);
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
+    proptest::prop_assert_eq!(depth_before, depth_after);
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 0);
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 0);
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_suspend_idempotent_on_idle_shard() {
+fn runtime_tick_shard_suspend_idempotent_on_idle_shard() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Suspend),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true));
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 0);
-    assert_eq!(snap.steps_executed, 0);
-    assert_eq!(snap.runs_completed, 0);
-    assert_eq!(snap.runs_failed, 0);
+    proptest::prop_assert_eq!(snap.runs_submitted, 0);
+    proptest::prop_assert_eq!(snap.steps_executed, 0);
+    proptest::prop_assert_eq!(snap.runs_completed, 0);
+    proptest::prop_assert_eq!(snap.runs_failed, 0);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_suspend_does_not_advance_resumed_run() {
+fn runtime_tick_shard_suspend_does_not_advance_resumed_run() -> proptest::test_runner::TestCaseResult
+{
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(40);
 
-    assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
 
     let steps_before = runtime.counters_snapshot().steps_executed;
     let snap_before = runtime.snapshot_run(run, 1);
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         snap_before,
         Ok(crate::shard::InspectResponse::Found(_))
     ));
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Suspend),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true));
 
-    assert_eq!(
-        runtime.counters_snapshot().steps_executed,
-        steps_before
-    );
+    proptest::prop_assert_eq!(runtime.counters_snapshot().steps_executed, steps_before);
     let snap_after = runtime.snapshot_run(run, 2);
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         snap_after,
         Ok(crate::shard::InspectResponse::Found(_))
     ));
+    Ok(())
 }
 
-
 #[test]
-fn runtime_tick_shard_migrate_transfers_actions_to_target_shard() {
+fn runtime_tick_shard_migrate_transfers_actions_to_target_shard()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(50);
 
-    assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
 
     let metrics_before = runtime.collect_metrics();
     let shard0_depth_before = metrics_before.shards[0].command_queue_depth;
     let shard1_depth_before = metrics_before.shards[1].command_queue_depth;
-    assert_eq!(shard0_depth_before, 1);
-    assert_eq!(shard1_depth_before, 0);
+    proptest::prop_assert_eq!(shard0_depth_before, 1);
+    proptest::prop_assert_eq!(shard1_depth_before, 0);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 1 }),
         Ok(false)
     );
@@ -531,67 +549,76 @@ fn runtime_tick_shard_migrate_transfers_actions_to_target_shard() {
     let shard0_depth_after = metrics_after.shards[0].command_queue_depth;
     let shard1_depth_after = metrics_after.shards[1].command_queue_depth;
 
-    assert_eq!(shard0_depth_after, 0);
-    assert!(shard1_depth_after > shard1_depth_before);
+    proptest::prop_assert_eq!(shard0_depth_after, 0);
+    proptest::prop_assert!(shard1_depth_after > shard1_depth_before);
 
-    assert_eq!(
-        runtime.tick_shard(1, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
+    proptest::prop_assert_eq!(runtime.tick_shard(1, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_migrate_rejects_self_migrate() {
+fn runtime_tick_shard_migrate_rejects_self_migrate() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(60);
 
-    assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 0 }),
         Err(RuntimeError::MigrateSelf)
     );
 
     let metrics = runtime.collect_metrics();
     let depth = metrics.shards[0].command_queue_depth;
-    assert_eq!(depth, 1);
+    proptest::prop_assert_eq!(depth, 1);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_migrate_rejects_invalid_target() {
+fn runtime_tick_shard_migrate_rejects_invalid_target() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 99 }),
         Err(RuntimeError::ShardNotFound { shard: 99 })
     );
 
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_migrate_idempotent_on_empty_source() {
+fn runtime_tick_shard_migrate_idempotent_on_empty_source() -> proptest::test_runner::TestCaseResult
+{
     let Some(shard_count) = std::num::NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let metrics_before = runtime.collect_metrics();
     let shard0_before = metrics_before.shards[0].command_queue_depth;
     let shard1_before = metrics_before.shards[1].command_queue_depth;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 1 }),
         Ok(false)
     );
@@ -600,37 +627,40 @@ fn runtime_tick_shard_migrate_idempotent_on_empty_source() {
     let shard0_after = metrics_after.shards[0].command_queue_depth;
     let shard1_after = metrics_after.shards[1].command_queue_depth;
 
-    assert_eq!(shard0_before, shard0_after);
-    assert_eq!(shard1_before, shard1_after);
+    proptest::prop_assert_eq!(shard0_before, shard0_after);
+    proptest::prop_assert_eq!(shard1_before, shard1_after);
+    Ok(())
 }
 
-
 #[test]
-fn runtime_tick_shard_shutdown_drains_remaining_actions() {
+fn runtime_tick_shard_shutdown_drains_remaining_actions() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = action_then_finish_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(70);
 
-    assert_eq!(submit_action_then_finish(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(submit_action_then_finish(&runtime, run, wf), Ok(()));
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Shutdown),
-        Ok(false)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Shutdown), Ok(false));
 
-    assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 0);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 0);
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 1);
-    assert_eq!(snap.runs_completed, 0);
+    proptest::prop_assert_eq!(snap.runs_submitted, 1);
+    proptest::prop_assert_eq!(snap.runs_completed, 0);
 
     let Some(ticket) = runtime.lookup_pending_action_ticket(run, 0) else {
-        panic!("expected a pending action ticket for the drained run");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected a pending action ticket for the drained run",
+        ));
     };
     let output_value = SlotValue::I64(99);
     let output = ActionOutputReady {
@@ -639,101 +669,115 @@ fn runtime_tick_shard_shutdown_drains_remaining_actions() {
         taint: Taint::Clean,
         encoded_len: encoded_len(&output_value),
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.complete_action_with_output(ticket, output),
         Err(RuntimeError::ShutdownInProgress)
     );
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_shutdown_idempotent() {
+fn runtime_tick_shard_shutdown_idempotent() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(80);
 
-    assert_eq!(runtime.submit_direct(run, wf), Ok(()));
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(false));
+    proptest::prop_assert_eq!(runtime.submit_direct(run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(false));
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Shutdown),
-        Ok(false)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Shutdown), Ok(false));
 
     let result = runtime.tick_all();
-    assert_eq!(result, Ok(false));
+    proptest::prop_assert_eq!(result, Ok(false));
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_shutdown_returns_false_on_dead_shard_continue_rejected() {
+fn runtime_tick_shard_shutdown_returns_false_on_dead_shard_continue_rejected()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(90);
 
-    assert_eq!(runtime.submit_direct(run, wf), Ok(()));
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(false));
+    proptest::prop_assert_eq!(runtime.submit_direct(run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(false));
 
     let result = runtime.tick_shard(0, ShardDirective::Continue);
 
-    assert_eq!(result, Ok(false));
-    assert_ne!(result, Ok(true));
+    proptest::prop_assert_eq!(&result, &Ok(false));
+    proptest::prop_assert_ne!(result, Ok(true));
+    Ok(())
 }
 
-
 #[test]
-fn runtime_tick_shard_invalid_shard_index_returns_error() {
+fn runtime_tick_shard_invalid_shard_index_returns_error() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(5, ShardDirective::Continue),
         Err(RuntimeError::ShardNotFound { shard: 5 })
     );
-
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_with_zero_shard_count_returns_ok_on_valid_index() {
+fn runtime_tick_shard_with_zero_shard_count_returns_ok_on_valid_index()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 0);
-    assert_eq!(snap.steps_executed, 0);
+    proptest::prop_assert_eq!(snap.runs_submitted, 0);
+    proptest::prop_assert_eq!(snap.steps_executed, 0);
+    Ok(())
 }
 
-
 #[test]
-fn runtime_tick_shard_all_directives_via_public_api_e2e() {
+fn runtime_tick_shard_all_directives_via_public_api_e2e() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(4) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
 
     let run0 = RunId::new(100);
@@ -741,224 +785,201 @@ fn runtime_tick_shard_all_directives_via_public_api_e2e() {
     let run2 = RunId::new(102);
     let run3 = RunId::new(103);
 
-    assert_eq!(submit_suspended(&runtime, run0, wf.clone()), Ok(()));
-    assert_eq!(submit_suspended(&runtime, run1, wf.clone()), Ok(()));
-    assert_eq!(submit_suspended(&runtime, run2, wf.clone()), Ok(()));
-    assert_eq!(submit_suspended(&runtime, run3, wf.clone()), Ok(()));
-    assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 1);
-    assert_eq!(runtime.collect_metrics().shards[1].command_queue_depth, 1);
-    assert_eq!(runtime.collect_metrics().shards[2].command_queue_depth, 1);
-    assert_eq!(runtime.collect_metrics().shards[3].command_queue_depth, 1);
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run0, wf.clone()), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run1, wf.clone()), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run2, wf.clone()), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run3, wf.clone()), Ok(()));
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 1);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[1].command_queue_depth, 1);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[2].command_queue_depth, 1);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[3].command_queue_depth, 1);
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(
         runtime.tick_shard(1, ShardDirective::Migrate { target: 2 }),
         Ok(false)
     );
-    assert_eq!(
-        runtime.tick_shard(3, ShardDirective::Suspend),
-        Ok(true)
-    );
-    assert_eq!(
-        runtime.tick_shard(2, ShardDirective::Shutdown),
-        Ok(false)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(3, ShardDirective::Suspend), Ok(true));
+    proptest::prop_assert_eq!(runtime.tick_shard(2, ShardDirective::Shutdown), Ok(false));
 
     let metrics = runtime.collect_metrics();
-    assert_eq!(metrics.shards[0].command_queue_depth, 0);
-    assert_eq!(metrics.shards[1].command_queue_depth, 0);
-    assert_eq!(metrics.shards[2].command_queue_depth, 0);
-    assert_eq!(metrics.shards[3].command_queue_depth, 1);
+    proptest::prop_assert_eq!(metrics.shards[0].command_queue_depth, 0);
+    proptest::prop_assert_eq!(metrics.shards[1].command_queue_depth, 0);
+    proptest::prop_assert_eq!(metrics.shards[2].command_queue_depth, 0);
+    proptest::prop_assert_eq!(metrics.shards[3].command_queue_depth, 1);
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 3);
-    assert_eq!(snap.runs_completed, 0);
+    proptest::prop_assert_eq!(snap.runs_submitted, 3);
+    proptest::prop_assert_eq!(snap.runs_completed, 0);
 
-    assert_eq!(
-        runtime.tick_shard(3, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 4);
-    assert_eq!(runtime.collect_metrics().shards[3].command_queue_depth, 0);
+    proptest::prop_assert_eq!(runtime.tick_shard(3, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, 4);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[3].command_queue_depth, 0);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_concurrent_migrate_and_continue_e2e() {
+fn runtime_tick_shard_concurrent_migrate_and_continue_e2e() -> proptest::test_runner::TestCaseResult
+{
     let Some(shard_count) = std::num::NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run0 = RunId::new(200);
     let run1 = RunId::new(202);
 
-    assert_eq!(submit_suspended(&runtime, run0, wf.clone()), Ok(()));
-    assert_eq!(submit_suspended(&runtime, run1, wf.clone()), Ok(()));
-    assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 2);
-    assert_eq!(runtime.collect_metrics().shards[1].command_queue_depth, 0);
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run0, wf.clone()), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run1, wf.clone()), Ok(()));
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 2);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[1].command_queue_depth, 0);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 1 }),
         Ok(false)
     );
-    assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 0);
-    assert_eq!(runtime.collect_metrics().shards[1].command_queue_depth, 2);
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
-    assert_eq!(
-        runtime.tick_shard(1, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
-    assert_eq!(
-        runtime.tick_shard(1, ShardDirective::Continue),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 0);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[1].command_queue_depth, 2);
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
+    proptest::prop_assert_eq!(runtime.tick_shard(1, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
+    proptest::prop_assert_eq!(runtime.tick_shard(1, ShardDirective::Continue), Ok(true));
 
     let metrics = runtime.collect_metrics();
-    assert_eq!(metrics.shards[0].command_queue_depth, 0);
-    assert_eq!(metrics.shards[1].command_queue_depth, 0);
+    proptest::prop_assert_eq!(metrics.shards[0].command_queue_depth, 0);
+    proptest::prop_assert_eq!(metrics.shards[1].command_queue_depth, 0);
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 2);
+    proptest::prop_assert_eq!(snap.runs_submitted, 2);
+    Ok(())
 }
 
-
 #[test]
-fn runtime_tick_shard_random_directive_does_not_panic() {
-
+fn runtime_tick_shard_random_directive_does_not_panic() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(4) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
-    assert_eq!(
-        runtime.tick_shard(0, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(
-        runtime.tick_shard(1, ShardDirective::Suspend),
-        Ok(true)
-    );
-    assert_eq!(
+    proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.tick_shard(1, ShardDirective::Suspend), Ok(true));
+    proptest::prop_assert_eq!(
         runtime.tick_shard(2, ShardDirective::Cancel),
         Err(RuntimeError::UnsupportedOperation {
             operation: "tick_shard_cancel"
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(2, ShardDirective::Barrier),
         Err(RuntimeError::UnsupportedOperation {
             operation: "tick_shard_barrier"
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(2, ShardDirective::Migrate { target: 3 }),
         Ok(false)
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(2, ShardDirective::Migrate { target: 2 }),
         Err(RuntimeError::MigrateSelf)
     );
-    assert_eq!(
-        runtime.tick_shard(3, ShardDirective::Shutdown),
-        Ok(false)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(3, ShardDirective::Shutdown), Ok(false));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(4, ShardDirective::Continue),
         Err(RuntimeError::ShardNotFound { shard: 4 })
     );
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 0);
+    proptest::prop_assert_eq!(snap.runs_submitted, 0);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_migrate_preserves_run_identity() {
+fn runtime_tick_shard_migrate_preserves_run_identity() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run1 = RunId::new(300);
     let run2 = RunId::new(302);
 
-    assert_eq!(submit_suspended(&runtime, run1, wf.clone()), Ok(()));
-    assert_eq!(submit_suspended(&runtime, run2, wf.clone()), Ok(()));
-    assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 2);
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run1, wf.clone()), Ok(()));
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run2, wf.clone()), Ok(()));
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 2);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 1 }),
         Ok(false)
     );
-    assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 0);
-    assert_eq!(runtime.collect_metrics().shards[1].command_queue_depth, 2);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[0].command_queue_depth, 0);
+    proptest::prop_assert_eq!(runtime.collect_metrics().shards[1].command_queue_depth, 2);
 
-    assert_eq!(
-        runtime.tick_shard(1, ShardDirective::Continue),
-        Ok(true)
-    );
-    assert_eq!(
-        runtime.tick_shard(1, ShardDirective::Continue),
-        Ok(true)
-    );
+    proptest::prop_assert_eq!(runtime.tick_shard(1, ShardDirective::Continue), Ok(true));
+    proptest::prop_assert_eq!(runtime.tick_shard(1, ShardDirective::Continue), Ok(true));
 
     let active = runtime.list_active_runs(10, None);
     let run_ids: Vec<_> = active.iter().map(|s| s.run_id).collect();
-    assert!(run_ids.contains(&run1));
-    assert!(run_ids.contains(&run2));
-    assert_eq!(run_ids.len(), 2);
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 2);
+    proptest::prop_assert!(run_ids.contains(&run1));
+    proptest::prop_assert!(run_ids.contains(&run2));
+    proptest::prop_assert_eq!(run_ids.len(), 2);
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_submitted, 2);
+    Ok(())
 }
 
 #[test]
-fn runtime_tick_shard_shutdown_is_stable_idempotent() {
+fn runtime_tick_shard_shutdown_is_stable_idempotent() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(400);
 
-    assert_eq!(runtime.submit_direct(run, wf), Ok(()));
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(false));
+    proptest::prop_assert_eq!(runtime.submit_direct(run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(false));
 
     let snap1 = runtime.counters_snapshot();
     let metrics1 = runtime.collect_metrics();
 
     for _ in 0..5 {
-        assert_eq!(
-            runtime.tick_shard(0, ShardDirective::Shutdown),
-            Ok(false)
-        );
+        proptest::prop_assert_eq!(runtime.tick_shard(0, ShardDirective::Shutdown), Ok(false));
     }
 
     let snap2 = runtime.counters_snapshot();
-    assert_eq!(snap1.runs_completed, snap2.runs_completed);
-    assert_eq!(snap1.runs_submitted, snap2.runs_submitted);
+    proptest::prop_assert_eq!(snap1.runs_completed, snap2.runs_completed);
+    proptest::prop_assert_eq!(snap1.runs_submitted, snap2.runs_submitted);
     let metrics2 = runtime.collect_metrics();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         metrics1.shards[0].command_queue_depth,
         metrics2.shards[0].command_queue_depth
     );
-
+    Ok(())
 }
-
 
 #[test]
 fn tick_shard_error_shard_not_found_debug() {

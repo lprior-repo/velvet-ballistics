@@ -97,22 +97,24 @@ fn digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
 }
 
-fn role() -> ApproverRole {
-    ApproverRole::new("deploy-approver".to_string()).unwrap()
+fn role() -> Result<ApproverRole, proptest::test_runner::TestCaseError> {
+    Ok(ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
 }
 
-fn person(value: &str) -> ApproverId {
-    ApproverId::new(value.to_string()).unwrap()
+fn person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseError> {
+    Ok(ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
 }
 
-fn test_gate(run: RunId) -> ManualGate {
-    ManualGate {
+fn test_gate(run: RunId) -> Result<ManualGate, proptest::test_runner::TestCaseError> {
+    Ok(ManualGate {
         id: GateId::new(7),
         run,
         action: ActionId::new(9),
         risk: RiskClass::High,
         compensatable: false,
-        required_role: role(),
+        required_role: role()?,
         separation_of_duties: SeparationOfDuties::DistinctFromRequester,
         evidence_bundle_digest: digest(1),
         prompt_digest: digest(2),
@@ -120,39 +122,55 @@ fn test_gate(run: RunId) -> ManualGate {
         escalation_policy_digest: digest(3),
         break_glass_allowed: true,
         approval_reason_required: true,
-    }
+    })
 }
 
-fn test_input(decision: GateDecision) -> GateDecisionInput {
-    GateDecisionInput {
+fn test_input(
+    decision: GateDecision,
+) -> Result<GateDecisionInput, proptest::test_runner::TestCaseError> {
+    Ok(GateDecisionInput {
         gate: GateId::new(7),
         decision,
-        approver: person("alice"),
-        approver_role: role(),
-        requester: person("bob"),
+        approver: person("alice")?,
+        approver_role: role()?,
+        requester: person("bob")?,
         reason: Some("checked the rollout plan".to_string()),
         evidence_shown: true,
         evidence_bundle_digest: digest(1),
         delegated_to: None,
         break_glass_justification: None,
         decided_at_ms: 500,
-    }
+    })
 }
 
-fn test_record(run: RunId, decision: GateDecision) -> GateOutcomeRecord {
-    evaluate_decision(&test_gate(run), 0, &person("bob"), &test_input(decision)).unwrap()
+fn test_record(
+    run: RunId,
+    decision: GateDecision,
+) -> Result<GateOutcomeRecord, proptest::test_runner::TestCaseError> {
+    Ok(evaluate_decision(
+        &test_gate(run)?,
+        0,
+        &person("bob")?,
+        &test_input(decision)?,
+    )?)
 }
 
-fn test_escalation(run: RunId) -> GateOutcomeRecord {
-    evaluate_timeout(&test_gate(run), &person("bob"), 0, 2_000).unwrap()
+fn test_escalation(run: RunId) -> Result<GateOutcomeRecord, proptest::test_runner::TestCaseError> {
+    Ok(evaluate_timeout(
+        &test_gate(run)?,
+        &person("bob")?,
+        0,
+        2_000,
+    )?)
 }
 
 fn make_shard_with_journal(
     run: RunId,
-) -> Result<(Shard, Arc<RecordingJournal>), Box<dyn std::error::Error>> {
+) -> Result<(Shard, Arc<RecordingJournal>), proptest::test_runner::TestCaseError> {
     let journal = RecordingJournal::shared();
-    let mut shard = Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
-    let workflow = require_workflow("suspended", suspended_workflow())?;
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
+    let workflow = require_workflow("suspended", suspended_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
         run,
@@ -190,33 +208,33 @@ fn assert_seq_unchanged(
     shard: &Shard,
     run: RunId,
     expected_seq: vb_storage::EventSeq,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> proptest::test_runner::TestCaseResult {
     let seq_after = shard.journal_sequence_for(run);
-    assert_eq!(seq_after, expected_seq, "sequence must remain unchanged");
+    proptest::prop_assert_eq!(seq_after, expected_seq, "sequence must remain unchanged");
     Ok(())
 }
 
 #[test]
-fn successful_strict_gate_port() -> Result<(), Box<dyn std::error::Error>> {
+fn successful_strict_gate_port() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91001);
     let (mut shard, journal) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
     let seq_before = shard.journal_sequence_for(run);
-    assert_eq!(seq_before.get(), 5, "sequence must be seeded at 5");
+    proptest::prop_assert_eq!(seq_before.get(), 5, "sequence must be seeded at 5");
 
-    let record = test_record(run, GateDecision::Approve);
+    let record = test_record(run, GateDecision::Approve)?;
     shard.append_gate_decision_strict(record.clone())?;
 
     let seq_after = shard.journal_sequence_for(run);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         seq_after.get(),
         6,
         "internal sequence must advance from 5 to 6"
     );
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls,
         vec![(record, vb_storage::EventSeq::new(5))],
         "journal must record exact decision at seq 5"
@@ -227,40 +245,47 @@ fn successful_strict_gate_port() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn typed_strict_gate_port_failure() -> Result<(), Box<dyn std::error::Error>> {
+fn typed_strict_gate_port_failure() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91002);
     let (mut shard, journal) = make_shard_with_journal(run)?;
 
     let seq_before = shard.journal_sequence_for(run);
-    let bytes_before = journal_bytes_written(&shard, run)?;
+    let bytes_before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
 
     journal.set_strict_error(RuntimeError::UnsupportedOperation {
         operation: "test_gate_port_failure",
     })?;
 
-    let result = shard.append_gate_decision_strict(test_record(run, GateDecision::Approve));
-    let err = result
-        .err()
-        .ok_or("expected shard to propagate journal error")?;
+    let result = shard.append_gate_decision_strict(test_record(run, GateDecision::Approve)?);
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected shard to propagate journal error")
+    })?;
     match err {
         RuntimeError::UnsupportedOperation { operation } => {
-            assert_eq!(
-                operation, "test_gate_port_failure",
+            proptest::prop_assert_eq!(
+                operation,
+                "test_gate_port_failure",
                 "exact error message must propagate"
             );
         }
-        _ => return Err("wrong typed error propagated".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "wrong typed error propagated",
+            ));
+        }
     }
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls,
-        vec![(test_record(run, GateDecision::Approve), seq_before)],
+        vec![(test_record(run, GateDecision::Approve)?, seq_before)],
         "journal must record exact decision at seq before"
     );
 
-    assert_eq!(
-        journal_bytes_written(&shard, run)?,
+    proptest::prop_assert_eq!(
+        journal_bytes_written(&shard, run)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
         bytes_before,
         "counter must not advance when the journal fails"
     );
@@ -269,26 +294,29 @@ fn typed_strict_gate_port_failure() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn gate_decision_charges_journal_bytes() -> Result<(), Box<dyn std::error::Error>> {
+fn gate_decision_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91003);
     let (mut shard, journal) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
-    let before = journal_bytes_written(&shard, run)?;
-    let record = test_record(run, GateDecision::Approve);
+    let before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let record = test_record(run, GateDecision::Approve)?;
 
     shard.append_gate_decision_strict(record.clone())?;
 
-    let after = journal_bytes_written(&shard, run)?;
-    let expected = gate_decision_bytes(&record, vb_storage::EventSeq::new(5))?;
-    assert_eq!(
+    let after = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let expected = gate_decision_bytes(&record, vb_storage::EventSeq::new(5))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         after,
         before + expected,
         "counter must grow by exactly the stored decision event bytes"
     );
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls,
         vec![(record, vb_storage::EventSeq::new(5))],
         "journal must record exact decision at seq 5"
@@ -297,19 +325,22 @@ fn gate_decision_charges_journal_bytes() -> Result<(), Box<dyn std::error::Error
 }
 
 #[test]
-fn gate_decision_denied_outcome_charges_journal_bytes() -> Result<(), Box<dyn std::error::Error>> {
+fn gate_decision_denied_outcome_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91004);
     let (mut shard, _journal) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
-    let before = journal_bytes_written(&shard, run)?;
-    let record = test_record(run, GateDecision::Deny);
+    let before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let record = test_record(run, GateDecision::Deny)?;
 
     shard.append_gate_decision_strict(record.clone())?;
 
-    let after = journal_bytes_written(&shard, run)?;
-    let expected = gate_decision_bytes(&record, vb_storage::EventSeq::new(5))?;
-    assert_eq!(
+    let after = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let expected = gate_decision_bytes(&record, vb_storage::EventSeq::new(5))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         after,
         before + expected,
         "denied decisions must charge journal bytes exactly like approvals"
@@ -318,28 +349,31 @@ fn gate_decision_denied_outcome_charges_journal_bytes() -> Result<(), Box<dyn st
 }
 
 #[test]
-fn gate_decision_escalation_charges_journal_bytes() -> Result<(), Box<dyn std::error::Error>> {
+fn gate_decision_escalation_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91005);
     let (mut shard, journal) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
-    let before = journal_bytes_written(&shard, run)?;
-    let record = test_escalation(run);
-    assert_eq!(record.outcome, GateOutcome::Escalated);
-    assert_eq!(record.decision, None);
+    let before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let record = test_escalation(run)?;
+    proptest::prop_assert_eq!(record.outcome, GateOutcome::Escalated);
+    proptest::prop_assert_eq!(record.decision, None);
 
     shard.append_gate_decision_strict(record.clone())?;
 
-    let after = journal_bytes_written(&shard, run)?;
-    let expected = gate_decision_bytes(&record, vb_storage::EventSeq::new(5))?;
-    assert_eq!(
+    let after = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let expected = gate_decision_bytes(&record, vb_storage::EventSeq::new(5))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         after,
         before + expected,
         "escalations must charge journal bytes exactly like operator decisions"
     );
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls,
         vec![(record, vb_storage::EventSeq::new(5))],
         "journal must record exact escalation at seq 5"
@@ -348,22 +382,26 @@ fn gate_decision_escalation_charges_journal_bytes() -> Result<(), Box<dyn std::e
 }
 
 #[test]
-fn gate_decision_charges_accumulate() -> Result<(), Box<dyn std::error::Error>> {
+fn gate_decision_charges_accumulate() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91006);
     let (mut shard, _journal) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
-    let before = journal_bytes_written(&shard, run)?;
-    let first = test_record(run, GateDecision::Approve);
-    let second = test_record(run, GateDecision::Deny);
+    let before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let first = test_record(run, GateDecision::Approve)?;
+    let second = test_record(run, GateDecision::Deny)?;
 
     shard.append_gate_decision_strict(first.clone())?;
     shard.append_gate_decision_strict(second.clone())?;
 
-    let after = journal_bytes_written(&shard, run)?;
-    let expected = gate_decision_bytes(&first, vb_storage::EventSeq::new(5))?
-        + gate_decision_bytes(&second, vb_storage::EventSeq::new(6))?;
-    assert_eq!(
+    let after = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let expected = gate_decision_bytes(&first, vb_storage::EventSeq::new(5))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?
+        + gate_decision_bytes(&second, vb_storage::EventSeq::new(6))
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         after,
         before + expected,
         "two decisions must charge the sum of their stored event bytes"
@@ -372,7 +410,7 @@ fn gate_decision_charges_accumulate() -> Result<(), Box<dyn std::error::Error>> 
 }
 
 #[test]
-fn gate_decision_counter_overflow_fails_before_append() -> Result<(), Box<dyn std::error::Error>> {
+fn gate_decision_counter_overflow_fails_before_append() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91007);
     let (mut shard, journal) = make_shard_with_journal(run)?;
 
@@ -380,20 +418,24 @@ fn gate_decision_counter_overflow_fails_before_append() -> Result<(), Box<dyn st
     let seq_before = shard.journal_sequence_for(run);
     shard
         .run_state_get_mut(run)
-        .ok_or("run state must exist")?
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state must exist"))?
         .journal_bytes_written = u64::MAX;
 
-    let result = shard.append_gate_decision_strict(test_record(run, GateDecision::Approve));
-    let err = result
-        .err()
-        .ok_or("expected shard to reject counter overflow")?;
+    let result = shard.append_gate_decision_strict(test_record(run, GateDecision::Approve)?);
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected shard to reject counter overflow")
+    })?;
     match err {
         RuntimeError::EncodeFailed => {}
-        _ => return Err("wrong typed counter overflow error".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "wrong typed counter overflow error",
+            ));
+        }
     }
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls.len(),
         0,
         "journal must not be called when the counter overflows"
@@ -404,66 +446,76 @@ fn gate_decision_counter_overflow_fails_before_append() -> Result<(), Box<dyn st
 }
 
 #[test]
-fn gate_decision_sequence_overflow_fails_before_append() -> Result<(), Box<dyn std::error::Error>> {
+fn gate_decision_sequence_overflow_fails_before_append() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91008);
     let (mut shard, journal) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX))?;
     let seq_max = shard.journal_sequence_for(run);
-    assert_eq!(seq_max.get(), u64::MAX, "sequence must be at u64::MAX");
+    proptest::prop_assert_eq!(seq_max.get(), u64::MAX, "sequence must be at u64::MAX");
 
-    let result = shard.append_gate_decision_strict(test_record(run, GateDecision::Approve));
-    let err = result
-        .err()
-        .ok_or("expected shard to detect sequence overflow")?;
+    let result = shard.append_gate_decision_strict(test_record(run, GateDecision::Approve)?);
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected shard to detect sequence overflow")
+    })?;
     match err {
         RuntimeError::StorageJournalAppend { source } => {
-            assert!(
+            proptest::prop_assert!(
                 matches!(source.as_ref(), vb_storage::JournalError::SequenceOverflow),
                 "source must be JournalError::SequenceOverflow"
             );
         }
-        _ => return Err("wrong typed overflow error".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "wrong typed overflow error",
+            ));
+        }
     }
 
     let calls = journal.strict_calls()?;
-    assert_eq!(calls.len(), 0, "journal must not be called on overflow");
+    proptest::prop_assert_eq!(calls.len(), 0, "journal must not be called on overflow");
 
     assert_seq_unchanged(&shard, run, seq_max)?;
     Ok(())
 }
 
 #[test]
-fn structurally_invalid_record_rejected_before_append() -> Result<(), Box<dyn std::error::Error>> {
+fn structurally_invalid_record_rejected_before_append() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(91009);
     let (mut shard, journal) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
     let seq_before = shard.journal_sequence_for(run);
-    let bytes_before = journal_bytes_written(&shard, run)?;
+    let bytes_before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
 
-    let mut invalid = test_record(run, GateDecision::Approve);
+    let mut invalid = test_record(run, GateDecision::Approve)?;
     invalid.receipt = None;
-    assert!(!invalid.is_structurally_valid());
+    proptest::prop_assert!(!invalid.is_structurally_valid());
 
     let result = shard.append_gate_decision_strict(invalid);
-    let err = result
-        .err()
-        .ok_or("expected shard to reject an invalid record")?;
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected shard to reject an invalid record")
+    })?;
     match err {
         RuntimeError::InvalidGateDecisionRecord => {}
-        _ => return Err("wrong typed invalid record error".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "wrong typed invalid record error",
+            ));
+        }
     }
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls.len(),
         0,
         "journal must not be called for an invalid record"
     );
 
-    assert_eq!(
-        journal_bytes_written(&shard, run)?,
+    proptest::prop_assert_eq!(
+        journal_bytes_written(&shard, run)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
         bytes_before,
         "counter must not advance for an invalid record"
     );

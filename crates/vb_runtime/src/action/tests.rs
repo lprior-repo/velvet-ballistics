@@ -2,10 +2,10 @@ use super::*;
 use vb_core::action::{ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::{RunId, SeqNo, SlotIdx, StepIdx};
 
-fn contract_fixture(id: u16) -> ActionContract {
-    ActionContract {
+fn contract_fixture(id: u16) -> Result<ActionContract, proptest::test_runner::TestCaseError> {
+    Ok(ActionContract {
         id: ActionId::new(id),
-        name: ActionName::new(format!("test-action-{id}")).unwrap(),
+        name: ActionName::new(format!("test-action-{id}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -15,7 +15,7 @@ fn contract_fixture(id: u16) -> ActionContract {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
-    }
+    })
 }
 
 fn ticket_fixture(action: u16) -> ActionTicket {
@@ -40,9 +40,14 @@ fn payload_fixture(encoded_len: u32) -> ActionResult<Vec<u8>> {
     Ok(vec![0u8; len])
 }
 
-fn input_fixture(action: u16) -> ActionResult<ActionInput> {
-    let contract = contract_fixture(action);
-    input_fixture_with_contract(action, 1, &contract, ticket_fixture(action))
+fn input_fixture(action: u16) -> Result<ActionInput, proptest::test_runner::TestCaseError> {
+    let contract = contract_fixture(action)?;
+    Ok(input_fixture_with_contract(
+        action,
+        1,
+        &contract,
+        ticket_fixture(action),
+    )?)
 }
 
 fn input_fixture_with_contract(
@@ -64,12 +69,13 @@ fn input_fixture_with_contract(
 }
 
 #[test]
-fn register_and_resolve_action() {
+fn register_and_resolve_action() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    let contract = contract_fixture(10);
-    assert_eq!(registry.register(contract), Ok(()));
+    let contract = contract_fixture(10)?;
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
     let resolved = registry.resolve_compile_time(ActionId::new(10));
-    assert_eq!(resolved.map(|c| c.id), Ok(ActionId::new(10)));
+    proptest::prop_assert_eq!(resolved.map(|c| c.id), Ok(ActionId::new(10)));
+    Ok(())
 }
 
 #[test]
@@ -85,21 +91,21 @@ fn resolve_unknown_action_returns_error() {
 }
 
 #[test]
-fn dispatch_produces_suspended_outcome() -> ActionResult<()> {
+fn dispatch_produces_suspended_outcome() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    let contract = contract_fixture(5);
-    assert_eq!(registry.register(contract), Ok(()));
+    let contract = contract_fixture(5)?;
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
     let input = input_fixture(5)?;
     let resolved = registry.resolve_compile_time(ActionId::new(5));
-    assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(5)));
+    proptest::prop_assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(5)));
     let contract = resolved?;
-    assert_eq!(contract.id, ActionId::new(5));
+    proptest::prop_assert_eq!(contract.id, ActionId::new(5));
     let result = registry.dispatch(&input, contract);
     match result {
         Ok(ActionOutcome::Suspended(ticket)) => {
-            assert_eq!(ticket.action, ActionId::new(5));
+            proptest::prop_assert_eq!(ticket.action, ActionId::new(5));
         }
-        other => assert_eq!(
+        other => proptest::prop_assert_eq!(
             other,
             Ok(ActionOutcome::Suspended(ActionTicket {
                 run: RunId::new(1),
@@ -118,33 +124,35 @@ fn dispatch_produces_suspended_outcome() -> ActionResult<()> {
 }
 
 #[test]
-fn register_duplicate_returns_error() {
+fn register_duplicate_returns_error() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    let contract = contract_fixture(3);
-    assert_eq!(registry.register(contract), Ok(()));
-    let duplicate = contract_fixture(3);
-    assert_eq!(
+    let contract = contract_fixture(3)?;
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
+    let duplicate = contract_fixture(3)?;
+    proptest::prop_assert_eq!(
         registry.register(duplicate),
         Err(ActionError::DispatchFailed)
     );
+    Ok(())
 }
 
 #[test]
-fn register_duplicate_name_returns_unknown_action() {
+fn register_duplicate_name_returns_unknown_action() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(3)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(3)?), Ok(()));
 
     let duplicate_name = ActionContract {
         id: ActionId::new(4),
-        ..contract_fixture(3)
+        ..contract_fixture(3)?
     };
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         registry.register(duplicate_name),
         Err(ActionError::UnknownAction {
             action: ActionId::new(4)
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -160,20 +168,22 @@ fn len_returns_zero_for_new_registry() {
 }
 
 #[test]
-fn len_increases_after_register() {
+fn len_increases_after_register() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.len(), 0);
-    assert_eq!(registry.register(contract_fixture(1)), Ok(()));
-    assert_eq!(registry.register(contract_fixture(5)), Ok(()));
-    assert_eq!(registry.len(), 2);
+    proptest::prop_assert_eq!(registry.len(), 0);
+    proptest::prop_assert_eq!(registry.register(contract_fixture(1)?), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(5)?), Ok(()));
+    proptest::prop_assert_eq!(registry.len(), 2);
+    Ok(())
 }
 
 #[test]
-fn validate_input_bytes_rejects_when_max_input_bytes_is_zero() -> ActionResult<()> {
+fn validate_input_bytes_rejects_when_max_input_bytes_is_zero()
+-> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -184,14 +194,14 @@ fn validate_input_bytes_rejects_when_max_input_bytes_is_zero() -> ActionResult<(
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    assert_eq!(registry.register(contract), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
     let input = input_fixture(1)?;
     let resolved = registry.resolve_compile_time(ActionId::new(1));
-    assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(1)));
+    proptest::prop_assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(1)));
     let contract = resolved?;
-    assert_eq!(contract.id, ActionId::new(1));
+    proptest::prop_assert_eq!(contract.id, ActionId::new(1));
     let result = registry.dispatch(&input, contract);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(ActionError::PayloadTooLarge {
             max_bytes: 0,
@@ -202,36 +212,37 @@ fn validate_input_bytes_rejects_when_max_input_bytes_is_zero() -> ActionResult<(
 }
 
 #[test]
-fn action_registry_resolve_returns_correct_contract() -> ActionResult<()> {
+fn action_registry_resolve_returns_correct_contract() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    let contract = contract_fixture(5);
-    assert_eq!(registry.register(contract), Ok(()));
+    let contract = contract_fixture(5)?;
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
     let result = registry.resolve_compile_time(ActionId::new(5))?;
-    assert_eq!(result.id, ActionId::new(5));
-    assert_eq!(result.input_slot_count, 1);
-    assert_eq!(result.output_slot_count, 1);
-    assert_eq!(result.max_input_bytes, 1024);
-    assert_eq!(result.max_output_bytes, 1024);
+    proptest::prop_assert_eq!(result.id, ActionId::new(5));
+    proptest::prop_assert_eq!(result.input_slot_count, 1);
+    proptest::prop_assert_eq!(result.output_slot_count, 1);
+    proptest::prop_assert_eq!(result.max_input_bytes, 1024);
+    proptest::prop_assert_eq!(result.max_output_bytes, 1024);
     Ok(())
 }
 
 #[test]
-fn action_registry_register_fills_gaps() {
+fn action_registry_register_fills_gaps() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(10)), Ok(()));
-    assert_eq!(registry.len(), 1);
+    proptest::prop_assert_eq!(registry.register(contract_fixture(10)?), Ok(()));
+    proptest::prop_assert_eq!(registry.len(), 1);
     let resolved = registry.resolve_compile_time(ActionId::new(10));
-    assert_eq!(resolved.map(|c| c.id), Ok(ActionId::new(10)));
+    proptest::prop_assert_eq!(resolved.map(|c| c.id), Ok(ActionId::new(10)));
+    Ok(())
 }
 
 #[test]
-fn action_registry_dispatch_rejects_mismatched_contract() -> ActionResult<()> {
+fn action_registry_dispatch_rejects_mismatched_contract() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(5)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(5)?), Ok(()));
     let input = input_fixture(5)?;
     let wrong_contract = ActionContract {
         id: ActionId::new(3),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -243,7 +254,7 @@ fn action_registry_dispatch_rejects_mismatched_contract() -> ActionResult<()> {
         required_capabilities: Box::new([]),
     };
     let result = registry.dispatch(&input, &wrong_contract);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(ActionError::UnknownAction {
             action: ActionId::new(5)
@@ -253,10 +264,11 @@ fn action_registry_dispatch_rejects_mismatched_contract() -> ActionResult<()> {
 }
 
 #[test]
-fn action_registry_is_not_empty_after_register() {
+fn action_registry_is_not_empty_after_register() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(1)), Ok(()));
-    assert_eq!(registry.is_empty(), false);
+    proptest::prop_assert_eq!(registry.register(contract_fixture(1)?), Ok(()));
+    proptest::prop_assert_eq!(registry.is_empty(), false);
+    Ok(())
 }
 
 #[test]
@@ -270,58 +282,61 @@ fn action_registry_new_default_matches_new() {
 }
 
 #[test]
-fn action_registry_register_multiple_actions() {
+fn action_registry_register_multiple_actions() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(0)), Ok(()));
-    assert_eq!(registry.register(contract_fixture(1)), Ok(()));
-    assert_eq!(registry.register(contract_fixture(2)), Ok(()));
-    assert_eq!(
+    proptest::prop_assert_eq!(registry.register(contract_fixture(0)?), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(1)?), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(2)?), Ok(()));
+    proptest::prop_assert_eq!(
         registry
             .resolve_compile_time(ActionId::new(0))
             .map(|c| c.id),
         Ok(ActionId::new(0))
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         registry
             .resolve_compile_time(ActionId::new(1))
             .map(|c| c.id),
         Ok(ActionId::new(1))
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         registry
             .resolve_compile_time(ActionId::new(2))
             .map(|c| c.id),
         Ok(ActionId::new(2))
     );
-    assert_eq!(registry.len(), 3);
+    proptest::prop_assert_eq!(registry.len(), 3);
+    Ok(())
 }
 
 #[test]
-fn action_registry_resolve_unregistered_action_fails() {
+fn action_registry_resolve_unregistered_action_fails() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(0)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(0)?), Ok(()));
     let result = registry.resolve_compile_time(ActionId::new(5));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(ActionError::UnknownAction {
             action: ActionId::new(5)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn action_registry_dispatch_with_correct_contract_succeeds() -> ActionResult<()> {
+fn action_registry_dispatch_with_correct_contract_succeeds() -> proptest::test_runner::TestCaseResult
+{
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(0)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(0)?), Ok(()));
     let input = input_fixture(0)?;
-    let contract = contract_fixture(0);
+    let contract = contract_fixture(0)?;
     let result = registry.dispatch(&input, &contract);
     match result {
         Ok(ActionOutcome::Suspended(ticket)) => {
-            assert_eq!(ticket.action, ActionId::new(0));
+            proptest::prop_assert_eq!(ticket.action, ActionId::new(0));
         }
         other => {
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 other,
                 Ok(ActionOutcome::Suspended(ActionTicket {
                     run: RunId::new(1),
@@ -341,10 +356,10 @@ fn action_registry_dispatch_with_correct_contract_succeeds() -> ActionResult<()>
 }
 
 #[test]
-fn action_contract_fields_are_preserved() -> ActionResult<()> {
+fn action_contract_fields_are_preserved() -> proptest::test_runner::TestCaseResult {
     let contract = ActionContract {
         id: ActionId::new(42),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 3,
         output_slot_count: 2,
         max_input_bytes: 2048,
@@ -356,58 +371,63 @@ fn action_contract_fields_are_preserved() -> ActionResult<()> {
         required_capabilities: Box::new([]),
     };
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
     let resolved = registry.resolve_compile_time(ActionId::new(42))?;
-    assert_eq!(resolved.id, ActionId::new(42));
-    assert_eq!(resolved.input_slot_count, 3);
-    assert_eq!(resolved.output_slot_count, 2);
-    assert_eq!(resolved.max_input_bytes, 2048);
-    assert_eq!(resolved.max_output_bytes, 4096);
-    assert_eq!(resolved.timeout_ms, 10000);
-    assert_eq!(resolved.idempotency, Idempotency::IdempotentExternal);
+    proptest::prop_assert_eq!(resolved.id, ActionId::new(42));
+    proptest::prop_assert_eq!(resolved.input_slot_count, 3);
+    proptest::prop_assert_eq!(resolved.output_slot_count, 2);
+    proptest::prop_assert_eq!(resolved.max_input_bytes, 2048);
+    proptest::prop_assert_eq!(resolved.max_output_bytes, 4096);
+    proptest::prop_assert_eq!(resolved.timeout_ms, 10000);
+    proptest::prop_assert_eq!(resolved.idempotency, Idempotency::IdempotentExternal);
     Ok(())
 }
 
 #[test]
-fn action_registry_len_increases_with_gap() {
+fn action_registry_len_increases_with_gap() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(5)), Ok(()));
-    assert_eq!(registry.len(), 1);
+    proptest::prop_assert_eq!(registry.register(contract_fixture(5)?), Ok(()));
+    proptest::prop_assert_eq!(registry.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn action_registry_gap_slot_rejects_default_placeholder_id() {
+fn action_registry_gap_slot_rejects_default_placeholder_id() -> proptest::test_runner::TestCaseResult
+{
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(5)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(5)?), Ok(()));
     let result = registry.resolve_compile_time(ActionId::new(0));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(ActionError::UnknownAction {
             action: ActionId::new(0)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn action_registry_gap_slot_nondefault_id_fails() {
+fn action_registry_gap_slot_nondefault_id_fails() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(5)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(5)?), Ok(()));
     let result = registry.resolve_compile_time(ActionId::new(3));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(ActionError::UnknownAction {
             action: ActionId::new(3)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn action_registry_dispatch_unknown_action_returns_exact_error_variant() -> ActionResult<()> {
+fn action_registry_dispatch_unknown_action_returns_exact_error_variant()
+-> proptest::test_runner::TestCaseResult {
     let registry = ActionRegistry::new();
     let input = input_fixture(99)?;
-    let contract = contract_fixture(99);
+    let contract = contract_fixture(99)?;
     let result = registry.dispatch(&input, &contract);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(ActionError::UnknownAction {
             action: ActionId::new(99)
@@ -417,19 +437,22 @@ fn action_registry_dispatch_unknown_action_returns_exact_error_variant() -> Acti
 }
 
 #[test]
-fn action_registry_register_then_reregister_same_id_returns_dispatch_failed() {
+fn action_registry_register_then_reregister_same_id_returns_dispatch_failed()
+-> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(1)), Ok(()));
-    let result = registry.register(contract_fixture(1));
-    assert_eq!(result, Err(ActionError::DispatchFailed));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(1)?), Ok(()));
+    let result = registry.register(contract_fixture(1)?);
+    proptest::prop_assert_eq!(result, Err(ActionError::DispatchFailed));
+    Ok(())
 }
 
 #[test]
-fn action_registry_register_max_action_id_does_not_overflow() {
+fn action_registry_register_max_action_id_does_not_overflow()
+-> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
     let contract = ActionContract {
         id: ActionId::new(65534),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -441,16 +464,18 @@ fn action_registry_register_max_action_id_does_not_overflow() {
         required_capabilities: Box::new([]),
     };
     let result = registry.register(contract);
-    assert_eq!(result, Ok(()));
-    assert_eq!(registry.len(), 1);
+    proptest::prop_assert_eq!(result, Ok(()));
+    proptest::prop_assert_eq!(registry.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn action_registry_validate_input_bytes_rejects_zero_with_slots() -> ActionResult<()> {
+fn action_registry_validate_input_bytes_rejects_zero_with_slots()
+-> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -461,13 +486,13 @@ fn action_registry_validate_input_bytes_rejects_zero_with_slots() -> ActionResul
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    assert_eq!(registry.register(contract), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
     let input = input_fixture(1)?;
     let resolved = registry.resolve_compile_time(ActionId::new(1));
-    assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(1)));
+    proptest::prop_assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(1)));
     let contract = resolved?;
     let result = registry.dispatch(&input, contract);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(ActionError::PayloadTooLarge {
             max_bytes: 0,
@@ -478,11 +503,12 @@ fn action_registry_validate_input_bytes_rejects_zero_with_slots() -> ActionResul
 }
 
 #[test]
-fn action_registry_dispatch_with_contract_zero_bytes_and_zero_slots_succeeds() -> ActionResult<()> {
+fn action_registry_dispatch_with_contract_zero_bytes_and_zero_slots_succeeds()
+-> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
     let contract = ActionContract {
         id: ActionId::new(2),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 0,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -493,16 +519,16 @@ fn action_registry_dispatch_with_contract_zero_bytes_and_zero_slots_succeeds() -
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    assert_eq!(registry.register(contract), Ok(()));
-    let input = input_fixture_with_contract(2, 0, &contract_fixture(2), ticket_fixture(2))?;
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
+    let input = input_fixture_with_contract(2, 0, &contract_fixture(2)?, ticket_fixture(2))?;
     let resolved = registry.resolve_compile_time(ActionId::new(2));
-    assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(2)));
+    proptest::prop_assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(2)));
     let contract = resolved?;
     let result = registry.dispatch(&input, contract);
     match result {
         Ok(ActionOutcome::Suspended(_)) => {}
         other => {
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 other,
                 Ok(ActionOutcome::Suspended(ActionTicket {
                     run: RunId::new(1),
@@ -522,24 +548,26 @@ fn action_registry_dispatch_with_contract_zero_bytes_and_zero_slots_succeeds() -
 }
 
 #[test]
-fn action_registry_resolve_after_many_registrations_finds_correct_action() -> ActionResult<()> {
+fn action_registry_resolve_after_many_registrations_finds_correct_action()
+-> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(0)), Ok(()));
-    assert_eq!(registry.register(contract_fixture(5)), Ok(()));
-    assert_eq!(registry.register(contract_fixture(10)), Ok(()));
-    assert_eq!(registry.register(contract_fixture(20)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(0)?), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(5)?), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(10)?), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(20)?), Ok(()));
     let result = registry.resolve_compile_time(ActionId::new(10))?;
-    assert_eq!(result.id, ActionId::new(10));
-    assert_eq!(result.input_slot_count, 1);
+    proptest::prop_assert_eq!(result.id, ActionId::new(10));
+    proptest::prop_assert_eq!(result.input_slot_count, 1);
     Ok(())
 }
 
 #[test]
-fn registered_contracts_returns_only_real_contracts_sorted_by_action_id() {
+fn registered_contracts_returns_only_real_contracts_sorted_by_action_id()
+-> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(10)), Ok(()));
-    assert_eq!(registry.register(contract_fixture(2)), Ok(()));
-    assert_eq!(registry.register(contract_fixture(5)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(10)?), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(2)?), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(5)?), Ok(()));
 
     let listed: Vec<ActionId> = registry
         .registered_contracts()
@@ -547,17 +575,19 @@ fn registered_contracts_returns_only_real_contracts_sorted_by_action_id() {
         .map(|contract| contract.id)
         .collect();
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         listed,
         vec![ActionId::new(2), ActionId::new(5), ActionId::new(10)]
     );
-    assert_eq!(registry.len(), 3);
+    proptest::prop_assert_eq!(registry.len(), 3);
+    Ok(())
 }
 
 #[test]
-fn action_registry_dispatch_returns_ticket_with_correct_action_from_input() -> ActionResult<()> {
+fn action_registry_dispatch_returns_ticket_with_correct_action_from_input()
+-> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(3)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(3)?), Ok(()));
     let ticket = ActionTicket {
         run: RunId::new(77),
         step: StepIdx::new(5),
@@ -569,22 +599,22 @@ fn action_registry_dispatch_returns_ticket_with_correct_action_from_input() -> A
         capacity: 1,
         fencing_token: 0,
     };
-    let input = input_fixture_with_contract(3, 1, &contract_fixture(3), ticket)?;
+    let input = input_fixture_with_contract(3, 1, &contract_fixture(3)?, ticket)?;
     let resolved = registry.resolve_compile_time(ActionId::new(3));
-    assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(3)));
+    proptest::prop_assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(3)));
     let contract = resolved?;
     let result = registry.dispatch(&input, contract);
     match result {
         Ok(ActionOutcome::Suspended(ticket)) => {
-            assert_eq!(ticket.action, ActionId::new(3));
-            assert_eq!(ticket.run, RunId::new(77));
-            assert_eq!(ticket.step, StepIdx::new(5));
-            assert_eq!(ticket.seq, SeqNo::new(10));
-            assert_eq!(ticket.attempt, 2);
-            assert_eq!(ticket.idempotency_key, 99);
+            proptest::prop_assert_eq!(ticket.action, ActionId::new(3));
+            proptest::prop_assert_eq!(ticket.run, RunId::new(77));
+            proptest::prop_assert_eq!(ticket.step, StepIdx::new(5));
+            proptest::prop_assert_eq!(ticket.seq, SeqNo::new(10));
+            proptest::prop_assert_eq!(ticket.attempt, 2);
+            proptest::prop_assert_eq!(ticket.idempotency_key, 99);
         }
         other => {
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 other,
                 Ok(ActionOutcome::Suspended(ActionTicket {
                     run: RunId::new(0),
@@ -708,14 +738,14 @@ fn idempotency_tracker_default_matches_new() {
 }
 
 #[test]
-fn action_input_new_rejects_oversized_actual_payload() {
+fn action_input_new_rejects_oversized_actual_payload() -> proptest::test_runner::TestCaseResult {
     let contract = ActionContract {
         max_input_bytes: 4,
-        ..contract_fixture(7)
+        ..contract_fixture(7)?
     };
     let payload = [0u8, 1, 2, 3, 4];
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         ActionInput::new(
             RunId::new(1),
             StepIdx::new(0),
@@ -730,11 +760,13 @@ fn action_input_new_rejects_oversized_actual_payload() {
             actual_bytes: 5,
         })
     );
+    Ok(())
 }
 
 #[test]
-fn action_input_new_rejects_contract_for_different_action() {
-    let contract = contract_fixture(8);
+fn action_input_new_rejects_contract_for_different_action() -> proptest::test_runner::TestCaseResult
+{
+    let contract = contract_fixture(8)?;
     let payload = [0u8];
     let result = ActionInput::new(
         RunId::new(1),
@@ -746,28 +778,29 @@ fn action_input_new_rejects_contract_for_different_action() {
         ticket_fixture(9),
     );
 
-    assert_eq!(result, Err(ActionError::InvalidTicket));
+    proptest::prop_assert_eq!(result, Err(ActionError::InvalidTicket));
+    Ok(())
 }
 
 #[test]
-fn validate_input_bytes_rejects_positive_limit_overflow() -> ActionResult<()> {
+fn validate_input_bytes_rejects_positive_limit_overflow() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
     let contract = ActionContract {
         max_input_bytes: 4,
-        ..contract_fixture(6)
+        ..contract_fixture(6)?
     };
-    assert_eq!(registry.register(contract), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract), Ok(()));
     let loose_contract = ActionContract {
         max_input_bytes: 5,
-        ..contract_fixture(6)
+        ..contract_fixture(6)?
     };
     let input = input_fixture_with_contract(6, 5, &loose_contract, ticket_fixture(6))?;
     let resolved = registry.resolve_compile_time(ActionId::new(6));
-    assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(6)));
+    proptest::prop_assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(6)));
     let contract = resolved?;
-    assert_eq!(contract.id, ActionId::new(6));
+    proptest::prop_assert_eq!(contract.id, ActionId::new(6));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         registry.dispatch(&input, contract),
         Err(ActionError::PayloadTooLarge {
             max_bytes: 4,
@@ -778,18 +811,20 @@ fn validate_input_bytes_rejects_positive_limit_overflow() -> ActionResult<()> {
 }
 
 #[test]
-fn len_counts_registered_actions_not_sparse_slots_vb_atmh2() {
+fn len_counts_registered_actions_not_sparse_slots_vb_atmh2() -> proptest::test_runner::TestCaseResult
+{
     let mut registry = ActionRegistry::new();
     let high_id: u16 = 1000;
-    assert_eq!(registry.register(contract_fixture(high_id)), Ok(()));
-    assert_eq!(registry.len(), 1);
+    proptest::prop_assert_eq!(registry.register(contract_fixture(high_id)?), Ok(()));
+    proptest::prop_assert_eq!(registry.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn dispatch_preserves_ticket_capacity_and_fencing_token() -> ActionResult<()> {
+fn dispatch_preserves_ticket_capacity_and_fencing_token() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    let contract = contract_fixture(12);
-    assert_eq!(registry.register(contract.clone()), Ok(()));
+    let contract = contract_fixture(12)?;
+    proptest::prop_assert_eq!(registry.register(contract.clone()), Ok(()));
     let ticket = ActionTicket {
         run: RunId::new(42),
         step: StepIdx::new(2),
@@ -803,26 +838,27 @@ fn dispatch_preserves_ticket_capacity_and_fencing_token() -> ActionResult<()> {
     };
     let input = input_fixture_with_contract(12, 1, &contract, ticket)?;
     let outcome = registry.dispatch(&input, &contract)?;
-    assert_eq!(outcome, ActionOutcome::Suspended(ticket));
+    proptest::prop_assert_eq!(outcome, ActionOutcome::Suspended(ticket));
     Ok(())
 }
 
 #[test]
-fn rejected_duplicate_name_does_not_grow_slot_table() {
+fn rejected_duplicate_name_does_not_grow_slot_table() -> proptest::test_runner::TestCaseResult {
     let mut registry = ActionRegistry::new();
-    assert_eq!(registry.register(contract_fixture(1)), Ok(()));
+    proptest::prop_assert_eq!(registry.register(contract_fixture(1)?), Ok(()));
     let slots_before = registry.slots.len();
 
     let duplicate_name = ActionContract {
         id: ActionId::new(10_000),
-        ..contract_fixture(1)
+        ..contract_fixture(1)?
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         registry.register(duplicate_name),
         Err(ActionError::UnknownAction {
             action: ActionId::new(10_000)
         })
     );
-    assert_eq!(registry.slots.len(), slots_before);
-    assert_eq!(registry.len(), 1);
+    proptest::prop_assert_eq!(registry.slots.len(), slots_before);
+    proptest::prop_assert_eq!(registry.len(), 1);
+    Ok(())
 }

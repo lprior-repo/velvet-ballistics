@@ -139,7 +139,7 @@ fn current_recovery_header_accounting(
 
 #[test]
 fn recover_restores_action_contracts_schedules_completes_and_finishes()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let run_id = vb_core::ids::RunId::new(1);
 
     let do_node = vb_core::workflow::node(
@@ -180,23 +180,28 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         }]),
     };
 
-    let contract = action_recovery_test_contract()?;
+    let contract = action_recovery_test_contract()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let workflow =
-        honest_digest_workflow(vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?)?;
+        honest_digest_workflow(vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
     let workflow_digest = workflow.digest();
-    let (artifact_digest, store) = action_recovery_contract_store(&workflow, &contract)?;
-    assert_ne!(artifact_digest, workflow_digest);
+    let (artifact_digest, store) = action_recovery_contract_store(&workflow, &contract)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_ne!(artifact_digest, workflow_digest);
     let accepted_artifact = store.load_accepted_artifact(artifact_digest)?;
     let admission = action_recovery_current_admission(
         run_id,
         &workflow,
         &accepted_artifact,
         vb_core::policy::RuntimePolicy::Relaxed,
-    )?;
-    let started_millis =
-        crate::shard::helpers::wall_clock_millis_since_epoch().ok_or("clock unavailable")?;
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let started_millis = crate::shard::helpers::wall_clock_millis_since_epoch()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("clock unavailable"))?;
     let (next_seq, action_attempts, journal_bytes) =
-        current_recovery_header_accounting(run_id, &workflow, &admission, started_millis)?;
+        current_recovery_header_accounting(run_id, &workflow, &admission, started_millis)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
 
     let config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
@@ -212,7 +217,7 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         config,
         shared_journal,
         store.clone(),
-    ).expect("valid test configuration");
+    )?;
 
     let mut frame = vb_core::frame::RunFrame::new(run_id, vb_core::ids::StepIdx::ZERO, 2, 2)?;
     frame.write_slot(
@@ -238,40 +243,44 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
 
     shard.handle_recover(command)?;
 
-    let state = shard
-        .run_state_get(run_id)
-        .ok_or("run state not found after recovery; recovery failed")?;
+    let state = shard.run_state_get(run_id).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "run state not found after recovery; recovery failed",
+        )
+    })?;
     let expected_artifact = store.load_accepted_artifact(artifact_digest)?;
-    assert_eq!(
-        state.action_contracts, expected_artifact.action_contracts,
+    proptest::prop_assert_eq!(
+        &state.action_contracts,
+        &expected_artifact.action_contracts,
         "recovered run action_contracts must exactly match artifact"
     );
 
-    let admission = state
-        .admission
-        .as_ref()
-        .ok_or("recovery must preserve current historical admission")?;
-    assert_eq!(
+    let admission = state.admission.as_ref().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "recovery must preserve current historical admission",
+        )
+    })?;
+    proptest::prop_assert_eq!(
         admission.run_id(),
         run_id,
         "recovered admission must carry the correct run identity"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         admission.artifact_digest(),
         artifact_digest,
         "recovered admission must carry the correct artifact digest"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         admission.policy_pin(),
         vb_storage::RunPolicyPin::Pinned(accepted_artifact.policy_digest),
         "recovery must preserve the pinned accepted artifact policy"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         admission.policy(),
         vb_core::policy::RuntimePolicy::Relaxed,
         "recovered admission must carry the current shard policy"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         admission.granted_capabilities(),
         &vb_core::CapabilitySet::from_grants(expected_artifact.required_capabilities.clone()),
         "recovered admission must grant exactly the artifact's required capabilities"
@@ -286,13 +295,15 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         &accepted_artifact,
     )?;
 
-    let ticket = shard
-        .pending_action_get(run_id)
-        .ok_or("pending action not found after recovery; Do action was not scheduled")?;
-    assert_eq!(ticket.run, run_id);
-    assert_eq!(ticket.step, vb_core::ids::StepIdx::ZERO);
-    assert_eq!(ticket.action, vb_core::ids::ActionId::new(0));
-    assert_eq!(ticket.attempt, 1);
+    let ticket = shard.pending_action_get(run_id).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "pending action not found after recovery; Do action was not scheduled",
+        )
+    })?;
+    proptest::prop_assert_eq!(ticket.run, run_id);
+    proptest::prop_assert_eq!(ticket.step, vb_core::ids::StepIdx::ZERO);
+    proptest::prop_assert_eq!(ticket.action, vb_core::ids::ActionId::new(0));
+    proptest::prop_assert_eq!(ticket.attempt, 1);
 
     let output = vb_core::action::ActionOutputReady {
         output_slot: vb_core::ids::SlotIdx::new(1),
@@ -303,16 +314,16 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
     shard.enqueue(crate::shard::ShardCommand::ActionCompleted { ticket, output })?;
 
     let ticked = shard.tick()?;
-    assert!(
+    proptest::prop_assert!(
         ticked,
         "tick should return true after processing the action completion"
     );
 
-    assert!(
+    proptest::prop_assert!(
         shard.terminal_runs_contains(run_id),
         "run should be in terminal state after action completion and finish"
     );
-    assert!(
+    proptest::prop_assert!(
         !shard.run_state_contains(run_id),
         "run state should be removed after terminal completion"
     );
@@ -329,8 +340,9 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
             )
         })
         .count();
-    assert_eq!(
-        action_completed_count, 1,
+    proptest::prop_assert_eq!(
+        action_completed_count,
+        1,
         "exactly one action completion journal event expected (Completed or Envelope)"
     );
 
@@ -338,14 +350,20 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         .iter()
         .filter(|e| matches!(e, crate::journal::RuntimeJournalEvent::RunFinished { .. }))
         .collect();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         run_finished_events.len(),
         1,
         "exactly one RunFinished journal event expected"
     );
-    assert!(matches!(run_finished_events.first(),
+    proptest::prop_assert!(
+        matches!(run_finished_events.first(),
             Some(crate::journal::RuntimeJournalEvent::RunFinished { run, result, attempt: 1})
-                if *run == run_id && *result == vb_core::ids::SlotIdx::new(1)));
+                if *run == run_id && *result == vb_core::ids::SlotIdx::new(1)),
+        "assertion failed: {}",
+        stringify!(matches!(run_finished_events.first(),
+            Some(crate::journal::RuntimeJournalEvent::RunFinished { run, result, attempt: 1})
+                if *run == run_id && *result == vb_core::ids::SlotIdx::new(1)))
+    );
     let completed: Vec<_> = events
         .iter()
         .filter_map(|event| match event {
@@ -358,7 +376,7 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
             _ => None,
         })
         .collect();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         completed,
         vec![(
             ticket,
@@ -377,19 +395,21 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         },
     })?;
     let tick_result = shard.tick();
-    assert_eq!(tick_result, Err(crate::RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(tick_result, Err(crate::RuntimeError::RunNotFound));
 
     let events2 = journal.snapshot()?;
-    assert_eq!(
-        events2, events,
+    proptest::prop_assert_eq!(
+        &events2,
+        &events,
         "duplicate completion must preserve the entire journal"
     );
     let run_finished_count_after_dup = events2
         .iter()
         .filter(|e| matches!(e, crate::journal::RuntimeJournalEvent::RunFinished { .. }))
         .count();
-    assert_eq!(
-        run_finished_count_after_dup, 1,
+    proptest::prop_assert_eq!(
+        run_finished_count_after_dup,
+        1,
         "duplicate completion must not add second RunFinished"
     );
 
@@ -402,7 +422,7 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     journal: &VolatileRuntimeJournal,
     artifact_digest: vb_core::ids::WorkflowDigest,
     accepted_artifact: &vb_storage::admission::AcceptedArtifact,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> proptest::test_runner::TestCaseResult {
     let run_id = original.frame.run_id();
 
     let original_pending = shard.pending_boundary_snapshot(0, 8);
@@ -412,7 +432,7 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     failed.frame.mark_failed(vb_core::ids::StepIdx::ZERO)?;
 
     let wrong_pin = vb_core::ids::WorkflowDigest::from_bytes([44u8; 32]);
-    assert_ne!(
+    proptest::prop_assert_ne!(
         wrong_pin,
         vb_storage::admission::compute_policy_digest(&original.workflow)?,
         "forged pin must differ from the workflow's actual policy digest"
@@ -420,7 +440,11 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     let forged_admission = failed
         .admission
         .as_ref()
-        .ok_or("failed fixture must carry an admission record")?
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "failed fixture must carry an admission record",
+            )
+        })?
         .clone()
         .with_policy_pin(vb_storage::RunPolicyPin::Pinned(wrong_pin));
     failed.admission = Some(forged_admission);
@@ -428,32 +452,39 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     let checkpoint = crate::run_checkpoint::RunCheckpointV1::capture(
         run_id,
         artifact_digest,
-        core::num::NonZeroU16::new(2).ok_or("invalid checkpoint attempt number")?,
+        core::num::NonZeroU16::new(2).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("invalid checkpoint attempt number")
+        })?,
         vb_core::ids::StepIdx::ZERO,
         1,
         &failed,
     )?;
 
     let retry_frame = vb_core::frame::RunFrame::from_checkpoint_v1(checkpoint.frame.clone())
-        .map_err(|error| format!("retry frame fixture failed: {error:?}"))?;
+        .map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "retry frame fixture failed: {error:?}"
+            ))
+        })?;
 
     let command = RecoverRunCommand::new(
         run_id,
         retry_frame,
         artifact_digest,
         original.workflow.digest(),
-        shard
-            .journal_seq_get(run_id)
-            .ok_or("recovered run must retain its next journal sequence")?,
+        shard.journal_seq_get(run_id).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "recovered run must retain its next journal sequence",
+            )
+        })?,
         crate::primitives::collect::CollectStates::new(),
         crate::recovery::RecoveredRunBoundary::none(),
     )
-    .with_validated_admission(
-        failed
-            .admission
-            .clone()
-            .ok_or("failed checkpoint must retain current admission")?,
-    )
+    .with_validated_admission(failed.admission.clone().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "failed checkpoint must retain current admission",
+        )
+    })?)
     .with_recovered_accounting(
         original.run_started_millis,
         Some(original.action_attempts.clone()),
@@ -462,25 +493,25 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     .with_retry_checkpoint(checkpoint);
 
     let result = shard.handle_recover(command.clone());
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(crate::RuntimeError::RunAlreadyExists),
         "occupied shard must reject duplicate recovery before authority validation"
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.run_state_get(run_id),
         Some(&original),
         "shard run state must be unchanged after rejected checkpoint probe"
     );
-    assert_eq!(
-        shard.pending_boundary_snapshot(0, 8),
-        original_pending,
+    proptest::prop_assert_eq!(
+        &shard.pending_boundary_snapshot(0, 8),
+        &original_pending,
         "pending boundaries must be unchanged after rejected checkpoint probe"
     );
-    assert_eq!(
-        journal.snapshot()?,
-        original_journal,
+    proptest::prop_assert_eq!(
+        &journal.snapshot()?,
+        &original_journal,
         "journal must be unchanged after rejected checkpoint probe"
     );
 
@@ -500,16 +531,16 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     )?;
     let pin_pending = pin_shard.pending_boundary_snapshot(0, 8);
     let pin_journal_before = pin_journal.snapshot()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         pin_shard.handle_recover(command),
         Err(crate::RuntimeError::RecoveryCannotResume {
             reason: "admission_policy_pin_mismatch".to_string()
         }),
         "fresh shard must reject retry checkpoint with mismatched policy pin"
     );
-    assert_eq!(pin_shard.run_state_get(run_id), None);
-    assert_eq!(pin_shard.pending_boundary_snapshot(0, 8), pin_pending);
-    assert_eq!(pin_journal.snapshot()?, pin_journal_before);
+    proptest::prop_assert_eq!(pin_shard.run_state_get(run_id), None);
+    proptest::prop_assert_eq!(pin_shard.pending_boundary_snapshot(0, 8), pin_pending);
+    proptest::prop_assert_eq!(pin_journal.snapshot()?, pin_journal_before);
 
     let mut failed_policy = original.clone();
     failed_policy
@@ -521,39 +552,48 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         &original.workflow,
         &accepted_artifact,
         vb_core::policy::RuntimePolicy::Strict,
-    )?;
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     failed_policy.admission = Some(strict_admission);
 
     let policy_checkpoint = crate::run_checkpoint::RunCheckpointV1::capture(
         run_id,
         artifact_digest,
-        core::num::NonZeroU16::new(2).ok_or("invalid checkpoint attempt number")?,
+        core::num::NonZeroU16::new(2).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("invalid checkpoint attempt number")
+        })?,
         vb_core::ids::StepIdx::ZERO,
         1,
         &failed_policy,
     )?;
 
-    let policy_retry_frame =
-        vb_core::frame::RunFrame::from_checkpoint_v1(policy_checkpoint.frame.clone())
-            .map_err(|error| format!("policy retry frame fixture failed: {error:?}"))?;
+    let policy_retry_frame = vb_core::frame::RunFrame::from_checkpoint_v1(
+        policy_checkpoint.frame.clone(),
+    )
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!(
+            "policy retry frame fixture failed: {error:?}"
+        ))
+    })?;
 
     let policy_command = RecoverRunCommand::new(
         run_id,
         policy_retry_frame,
         artifact_digest,
         original.workflow.digest(),
-        shard
-            .journal_seq_get(run_id)
-            .ok_or("recovered run must retain its next journal sequence")?,
+        shard.journal_seq_get(run_id).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "recovered run must retain its next journal sequence",
+            )
+        })?,
         crate::primitives::collect::CollectStates::new(),
         crate::recovery::RecoveredRunBoundary::none(),
     )
-    .with_validated_admission(
-        failed_policy
-            .admission
-            .clone()
-            .ok_or("policy checkpoint must retain current admission")?,
-    )
+    .with_validated_admission(failed_policy.admission.clone().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "policy checkpoint must retain current admission",
+        )
+    })?)
     .with_recovered_accounting(
         original.run_started_millis,
         Some(original.action_attempts.clone()),
@@ -574,13 +614,13 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         fresh_config,
         fresh_journal.clone(),
         shard.artifact_store.clone(),
-    ).expect("valid test configuration");
+    )?;
 
     let fresh_pending = fresh_shard.pending_boundary_snapshot(0, 8);
     let fresh_journal_snapshot = fresh_journal.snapshot()?;
 
     let policy_result = fresh_shard.handle_recover(policy_command);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         policy_result,
         Err(crate::RuntimeError::RecoveryCannotResume {
             reason: "admission_policy_mismatch".to_string()
@@ -588,35 +628,35 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         "fresh shard must reject retry checkpoint with admission policy mismatch"
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         fresh_shard.run_state_get(run_id),
         None,
         "fresh shard run state must be empty after rejected policy mismatch probe"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         fresh_shard.pending_boundary_snapshot(0, 8),
         fresh_pending,
         "fresh shard pending boundaries must be unchanged after rejected policy mismatch probe"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         fresh_journal.snapshot()?,
         fresh_journal_snapshot,
         "fresh shard journal must be unchanged after rejected policy mismatch probe"
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.run_state_get(run_id),
         Some(&original),
         "original shard run state must be unchanged after both checkpoint probes"
     );
-    assert_eq!(
-        shard.pending_boundary_snapshot(0, 8),
-        original_pending,
+    proptest::prop_assert_eq!(
+        &shard.pending_boundary_snapshot(0, 8),
+        &original_pending,
         "original shard pending boundaries must be unchanged after both checkpoint probes"
     );
-    assert_eq!(
-        journal.snapshot()?,
-        original_journal,
+    proptest::prop_assert_eq!(
+        &journal.snapshot()?,
+        &original_journal,
         "original shard journal must be unchanged after both checkpoint probes"
     );
 
@@ -627,29 +667,38 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     let valid_admission = valid_failed
         .admission
         .clone()
-        .ok_or("positive control admission")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("positive control admission"))?;
 
     let valid_checkpoint = crate::run_checkpoint::RunCheckpointV1::capture(
         run_id,
         artifact_digest,
-        core::num::NonZeroU16::new(2).ok_or("invalid valid checkpoint attempt number")?,
+        core::num::NonZeroU16::new(2).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("invalid valid checkpoint attempt number")
+        })?,
         vb_core::ids::StepIdx::ZERO,
         1,
         &valid_failed,
     )?;
 
-    let valid_retry_frame =
-        vb_core::frame::RunFrame::from_checkpoint_v1(valid_checkpoint.frame.clone())
-            .map_err(|error| format!("valid retry frame fixture failed: {error:?}"))?;
+    let valid_retry_frame = vb_core::frame::RunFrame::from_checkpoint_v1(
+        valid_checkpoint.frame.clone(),
+    )
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!(
+            "valid retry frame fixture failed: {error:?}"
+        ))
+    })?;
 
     let valid_command = RecoverRunCommand::new(
         run_id,
         valid_retry_frame,
         artifact_digest,
         original.workflow.digest(),
-        shard
-            .journal_seq_get(run_id)
-            .ok_or("recovered run must retain its next journal sequence")?,
+        shard.journal_seq_get(run_id).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "recovered run must retain its next journal sequence",
+            )
+        })?,
         crate::primitives::collect::CollectStates::new(),
         crate::recovery::RecoveredRunBoundary::none(),
     )
@@ -674,54 +723,59 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         positive_config,
         positive_journal.clone(),
         shard.artifact_store.clone(),
-    ).expect("valid test configuration");
+    )?;
 
     let valid_result = positive_shard.handle_recover(valid_command);
-    assert!(
+    proptest::prop_assert!(
         valid_result.is_ok(),
         "valid checkpoint with matching provenance must recover successfully"
     );
 
-    let restored = positive_shard
-        .run_state_get(run_id)
-        .ok_or("positive control run state not found after recovery")?;
+    let restored = positive_shard.run_state_get(run_id).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "positive control run state not found after recovery",
+        )
+    })?;
 
-    assert_eq!(
-        restored.admission, valid_failed.admission,
+    proptest::prop_assert_eq!(
+        &restored.admission,
+        &valid_failed.admission,
         "positive control: admission must match the valid budgeted checkpoint"
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         restored.workflow.digest(),
         original.workflow.digest(),
         "positive control: workflow digest must match original"
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         restored.registered_execution,
         crate::shard::types::RegisteredExecutionMode::Live,
         "positive control: failed-step retry recovery must restore Live execution"
     );
 
-    let restored_ticket = positive_shard
-        .pending_action_get(run_id)
-        .ok_or("positive control: pending action not found after recovery")?;
-    assert_eq!(restored_ticket.run, run_id);
-    assert_eq!(restored_ticket.step, vb_core::ids::StepIdx::ZERO);
-    assert_eq!(restored_ticket.action, vb_core::ids::ActionId::new(0));
-    assert_eq!(restored_ticket.attempt, 1);
+    let restored_ticket = positive_shard.pending_action_get(run_id).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "positive control: pending action not found after recovery",
+        )
+    })?;
+    proptest::prop_assert_eq!(restored_ticket.run, run_id);
+    proptest::prop_assert_eq!(restored_ticket.step, vb_core::ids::StepIdx::ZERO);
+    proptest::prop_assert_eq!(restored_ticket.action, vb_core::ids::ActionId::new(0));
+    proptest::prop_assert_eq!(restored_ticket.attempt, 1);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.run_state_get(run_id),
         Some(&original),
         "original shard run state must be unchanged after positive control"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.pending_boundary_snapshot(0, 8),
         original_pending,
         "original shard pending boundaries must be unchanged after positive control"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         journal.snapshot()?,
         original_journal,
         "original shard journal must be unchanged after positive control"
@@ -734,22 +788,32 @@ fn recovery_gate_digest(byte: u8) -> vb_core::manual_gate::GateDigest {
     vb_core::manual_gate::GateDigest::from_bytes([byte; 32])
 }
 
-fn recovery_gate_role() -> vb_core::manual_gate::ApproverRole {
-    vb_core::manual_gate::ApproverRole::new("deploy-approver".to_string()).unwrap()
+fn recovery_gate_role()
+-> Result<vb_core::manual_gate::ApproverRole, proptest::test_runner::TestCaseError> {
+    Ok(
+        vb_core::manual_gate::ApproverRole::new("deploy-approver".to_string())
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?,
+    )
 }
 
-fn recovery_gate_person(value: &str) -> vb_core::manual_gate::ApproverId {
-    vb_core::manual_gate::ApproverId::new(value.to_string()).unwrap()
+fn recovery_gate_person(
+    value: &str,
+) -> Result<vb_core::manual_gate::ApproverId, proptest::test_runner::TestCaseError> {
+    Ok(vb_core::manual_gate::ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
 }
 
-fn recovery_test_gate(run: vb_core::ids::RunId, id: u64) -> vb_core::manual_gate::ManualGate {
-    vb_core::manual_gate::ManualGate {
+fn recovery_test_gate(
+    run: vb_core::ids::RunId,
+    id: u64,
+) -> Result<vb_core::manual_gate::ManualGate, proptest::test_runner::TestCaseError> {
+    Ok(vb_core::manual_gate::ManualGate {
         id: vb_core::manual_gate::GateId::new(id),
         run,
         action: vb_core::ids::ActionId::new(9),
         risk: vb_core::manual_gate::RiskClass::High,
         compensatable: false,
-        required_role: recovery_gate_role(),
+        required_role: recovery_gate_role()?,
         separation_of_duties: vb_core::manual_gate::SeparationOfDuties::DistinctFromRequester,
         evidence_bundle_digest: recovery_gate_digest(1),
         prompt_digest: recovery_gate_digest(2),
@@ -757,32 +821,37 @@ fn recovery_test_gate(run: vb_core::ids::RunId, id: u64) -> vb_core::manual_gate
         escalation_policy_digest: recovery_gate_digest(3),
         break_glass_allowed: true,
         approval_reason_required: true,
-    }
+    })
 }
 
-fn recovery_test_open_gate(run: vb_core::ids::RunId, id: u64) -> crate::shard::types::OpenGate {
-    crate::shard::types::OpenGate {
-        gate: recovery_test_gate(run, id),
+fn recovery_test_open_gate(
+    run: vb_core::ids::RunId,
+    id: u64,
+) -> Result<crate::shard::types::OpenGate, proptest::test_runner::TestCaseError> {
+    Ok(crate::shard::types::OpenGate {
+        gate: recovery_test_gate(run, id)?,
         opened_at_ms: 0,
-        requester: recovery_gate_person("bob"),
+        requester: recovery_gate_person("bob")?,
         delegated_to: None,
-    }
+    })
 }
 
-fn recovery_approve_input(id: u64) -> vb_core::manual_gate::GateDecisionInput {
-    vb_core::manual_gate::GateDecisionInput {
+fn recovery_approve_input(
+    id: u64,
+) -> Result<vb_core::manual_gate::GateDecisionInput, proptest::test_runner::TestCaseError> {
+    Ok(vb_core::manual_gate::GateDecisionInput {
         gate: vb_core::manual_gate::GateId::new(id),
         decision: vb_core::manual_gate::GateDecision::Approve,
-        approver: recovery_gate_person("alice"),
-        approver_role: recovery_gate_role(),
-        requester: recovery_gate_person("bob"),
+        approver: recovery_gate_person("alice")?,
+        approver_role: recovery_gate_role()?,
+        requester: recovery_gate_person("bob")?,
         reason: Some("checked the rollout plan".to_string()),
         evidence_shown: true,
         evidence_bundle_digest: recovery_gate_digest(1),
         delegated_to: None,
         break_glass_justification: None,
         decided_at_ms: 500,
-    }
+    })
 }
 
 #[derive(Debug, Default)]
@@ -868,7 +937,7 @@ fn recovery_gate_shard() -> Result<
         Box<[u16]>,
         u64,
     ),
-    Box<dyn std::error::Error>,
+    proptest::test_runner::TestCaseError,
 > {
     let run_id = vb_core::ids::RunId::new(1);
     let do_node = vb_core::workflow::node(
@@ -908,22 +977,27 @@ fn recovery_gate_shard() -> Result<
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    let contract = action_recovery_test_contract()?;
+    let contract = action_recovery_test_contract()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let workflow =
-        honest_digest_workflow(vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?)?;
+        honest_digest_workflow(vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
     let workflow_digest = workflow.digest();
-    let (artifact_digest, store) = action_recovery_contract_store(&workflow, &contract)?;
+    let (artifact_digest, store) = action_recovery_contract_store(&workflow, &contract)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let artifact = store.load_accepted_artifact(artifact_digest)?;
     let admission = action_recovery_current_admission(
         run_id,
         &workflow,
         &artifact,
         vb_core::policy::RuntimePolicy::Relaxed,
-    )?;
-    let started_millis =
-        crate::shard::helpers::wall_clock_millis_since_epoch().ok_or("clock unavailable")?;
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let started_millis = crate::shard::helpers::wall_clock_millis_since_epoch()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("clock unavailable"))?;
     let (next_seq, action_attempts, journal_bytes) =
-        current_recovery_header_accounting(run_id, &workflow, &admission, started_millis)?;
+        current_recovery_header_accounting(run_id, &workflow, &admission, started_millis)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 64,
@@ -934,7 +1008,7 @@ fn recovery_gate_shard() -> Result<
     };
     let journal = RecoveryGateJournal::shared();
     let shard =
-        crate::shard::Shard::new_with_journal_and_artifact_store(config, journal.clone(), store).expect("valid test configuration");
+        crate::shard::Shard::new_with_journal_and_artifact_store(config, journal.clone(), store)?;
     Ok((
         shard,
         journal,
@@ -960,7 +1034,7 @@ fn recovery_gate_frame(
     Ok(frame)
 }
 
-fn recovery_gate_command(
+struct GateRecoveryState {
     run_id: vb_core::ids::RunId,
     artifact_digest: vb_core::ids::WorkflowDigest,
     workflow_digest: vb_core::ids::WorkflowDigest,
@@ -969,9 +1043,23 @@ fn recovery_gate_command(
     started_millis: u64,
     action_attempts: Box<[u16]>,
     journal_bytes: u64,
+}
+
+fn recovery_gate_command(
+    state: GateRecoveryState,
     boundary: RecoveredRunBoundary,
     open_gates: Vec<crate::shard::types::OpenGate>,
 ) -> Result<RecoverRunCommand, Box<dyn std::error::Error>> {
+    let GateRecoveryState {
+        run_id,
+        artifact_digest,
+        workflow_digest,
+        admission,
+        next_seq,
+        started_millis,
+        action_attempts,
+        journal_bytes,
+    } = state;
     Ok(RecoverRunCommand::new(
         run_id,
         recovery_gate_frame(run_id)?,
@@ -992,7 +1080,7 @@ fn recovery_gate_command(
 
 #[test]
 fn recover_restores_open_gate_suspends_run_and_approves_to_drive()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let (
         mut shard,
         journal,
@@ -1005,35 +1093,38 @@ fn recover_restores_open_gate_suspends_run_and_approves_to_drive()
         action_attempts,
         journal_bytes,
     ) = recovery_gate_shard()?;
-    let gate = recovery_test_gate(run_id, 7);
+    let gate = recovery_test_gate(run_id, 7)?;
     let command = recovery_gate_command(
-        run_id,
-        artifact_digest,
-        workflow_digest,
-        admission,
-        next_seq,
-        started_millis,
-        action_attempts,
-        journal_bytes,
+        GateRecoveryState {
+            run_id,
+            artifact_digest,
+            workflow_digest,
+            admission,
+            next_seq,
+            started_millis,
+            action_attempts,
+            journal_bytes,
+        },
         RecoveredRunBoundary::none(),
-        vec![recovery_test_open_gate(run_id, 7)],
-    )?;
+        vec![recovery_test_open_gate(run_id, 7)?],
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.handle_recover(command)?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.open_gate_for(run_id),
         Some(gate.id),
         "recovered gate must be registered in the shard registry"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.runtime_state_get(run_id),
         Some(crate::shard::types::RuntimeState::Resumable),
         "recovered gated run must stay suspended, not running"
     );
-    assert!(
+    proptest::prop_assert!(
         shard.pending_action_get(run_id).is_none(),
         "gated run must not be driven: no action may be scheduled"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.handle_resume(run_id),
         Err(crate::shard::types::ResumeError::GateOpen {
             run_id,
@@ -1041,39 +1132,42 @@ fn recover_restores_open_gate_suspends_run_and_approves_to_drive()
         }),
         "resume must stay blocked while the recovered gate is open"
     );
-    let record = shard.submit_gate_decision(run_id, recovery_approve_input(7))?;
-    assert_eq!(
+    let record = shard.submit_gate_decision(run_id, recovery_approve_input(7)?)?;
+    proptest::prop_assert_eq!(
         record.outcome,
         vb_core::manual_gate::GateOutcome::Approved,
         "approval of the recovered gate must succeed"
     );
     let journaled = journal.decisions()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         journaled.len(),
         1,
         "exactly one gate decision must reach the strict journal port"
     );
-    assert_eq!(
-        journaled[0], record,
+    proptest::prop_assert_eq!(
+        &journaled[0],
+        &record,
         "journaled decision must match the returned record"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.open_gate_for(run_id),
         None,
         "approved gate must be removed from the registry"
     );
-    let ticket = shard
-        .pending_action_get(run_id)
-        .ok_or("approved run must drive and schedule its action")?;
-    assert_eq!(ticket.run, run_id);
-    assert_eq!(ticket.step, vb_core::ids::StepIdx::ZERO);
-    assert_eq!(ticket.action, vb_core::ids::ActionId::new(0));
-    assert_eq!(ticket.attempt, 1);
+    let ticket = shard.pending_action_get(run_id).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "approved run must drive and schedule its action",
+        )
+    })?;
+    proptest::prop_assert_eq!(ticket.run, run_id);
+    proptest::prop_assert_eq!(ticket.step, vb_core::ids::StepIdx::ZERO);
+    proptest::prop_assert_eq!(ticket.action, vb_core::ids::ActionId::new(0));
+    proptest::prop_assert_eq!(ticket.attempt, 1);
     Ok(())
 }
 
 #[test]
-fn recover_rejects_open_gate_with_suspended_boundary() -> Result<(), Box<dyn std::error::Error>> {
+fn recover_rejects_open_gate_with_suspended_boundary() -> proptest::test_runner::TestCaseResult {
     let (
         mut shard,
         _journal,
@@ -1091,25 +1185,28 @@ fn recover_rejects_open_gate_with_suspended_boundary() -> Result<(), Box<dyn std
         vb_storage::EventSeq::new(1),
     );
     let command = recovery_gate_command(
-        run_id,
-        artifact_digest,
-        workflow_digest,
-        admission,
-        next_seq,
-        started_millis,
-        action_attempts,
-        journal_bytes,
+        GateRecoveryState {
+            run_id,
+            artifact_digest,
+            workflow_digest,
+            admission,
+            next_seq,
+            started_millis,
+            action_attempts,
+            journal_bytes,
+        },
         RecoveredRunBoundary::from_open_ask(ask),
-        vec![recovery_test_open_gate(run_id, 7)],
-    )?;
-    assert_eq!(
+        vec![recovery_test_open_gate(run_id, 7)?],
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         shard.handle_recover(command),
         Err(crate::RuntimeError::Recovery {
             error: "recovered run has both an open gate and a suspended boundary".to_string(),
         }),
         "gate plus boundary is inconsistent evidence and must fail recovery"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.open_gate_for(run_id),
         None,
         "rejected recovery must not register the gate"
@@ -1118,7 +1215,7 @@ fn recover_rejects_open_gate_with_suspended_boundary() -> Result<(), Box<dyn std
 }
 
 #[test]
-fn restore_open_gates_rejects_foreign_run_gate() -> Result<(), Box<dyn std::error::Error>> {
+fn restore_open_gates_rejects_foreign_run_gate() -> proptest::test_runner::TestCaseResult {
     let config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 64,
@@ -1127,17 +1224,17 @@ fn restore_open_gates_rejects_foreign_run_gate() -> Result<(), Box<dyn std::erro
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = crate::shard::Shard::new(config).expect("valid test configuration");
+    let mut shard = crate::shard::Shard::new(config)?;
     let run_id = vb_core::ids::RunId::new(1);
-    let foreign = recovery_test_open_gate(vb_core::ids::RunId::new(99), 7);
-    assert_eq!(
+    let foreign = recovery_test_open_gate(vb_core::ids::RunId::new(99), 7)?;
+    proptest::prop_assert_eq!(
         shard.restore_open_gates(run_id, std::slice::from_ref(&foreign)),
         Err(crate::RuntimeError::Recovery {
             error: "recovered open gate 7 belongs to a different run".to_string(),
         }),
         "a gate for another run must fail restore"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.open_gate_for(run_id),
         None,
         "rejected restore must not register the gate"
@@ -1146,7 +1243,7 @@ fn restore_open_gates_rejects_foreign_run_gate() -> Result<(), Box<dyn std::erro
 }
 
 #[test]
-fn restore_open_gates_rejects_duplicate_gate_id() -> Result<(), Box<dyn std::error::Error>> {
+fn restore_open_gates_rejects_duplicate_gate_id() -> proptest::test_runner::TestCaseResult {
     let config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 64,
@@ -1155,18 +1252,18 @@ fn restore_open_gates_rejects_duplicate_gate_id() -> Result<(), Box<dyn std::err
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = crate::shard::Shard::new(config).expect("valid test configuration");
+    let mut shard = crate::shard::Shard::new(config)?;
     let run_id = vb_core::ids::RunId::new(1);
-    let open = recovery_test_open_gate(run_id, 7);
+    let open = recovery_test_open_gate(run_id, 7)?;
     shard.restore_open_gates(run_id, std::slice::from_ref(&open))?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.restore_open_gates(run_id, std::slice::from_ref(&open)),
         Err(crate::RuntimeError::GateAlreadyOpen {
             gate: vb_core::manual_gate::GateId::new(7),
         }),
         "restoring the same gate id twice must fail"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.open_gate_for(run_id),
         Some(vb_core::manual_gate::GateId::new(7)),
         "the first restored gate must remain registered"
@@ -1175,7 +1272,7 @@ fn restore_open_gates_rejects_duplicate_gate_id() -> Result<(), Box<dyn std::err
 }
 
 #[test]
-fn restore_open_gates_enforces_registry_cap() -> Result<(), Box<dyn std::error::Error>> {
+fn restore_open_gates_enforces_registry_cap() -> proptest::test_runner::TestCaseResult {
     let config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 64,
@@ -1184,18 +1281,18 @@ fn restore_open_gates_enforces_registry_cap() -> Result<(), Box<dyn std::error::
         max_open_gates: 2,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = crate::shard::Shard::new(config).expect("valid test configuration");
+    let mut shard = crate::shard::Shard::new(config)?;
     let run_id = vb_core::ids::RunId::new(1);
-    let first = recovery_test_open_gate(run_id, 7);
-    let second = recovery_test_open_gate(run_id, 8);
-    let third = recovery_test_open_gate(run_id, 9);
+    let first = recovery_test_open_gate(run_id, 7)?;
+    let second = recovery_test_open_gate(run_id, 8)?;
+    let third = recovery_test_open_gate(run_id, 9)?;
     shard.restore_open_gates(run_id, &[first, second])?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.restore_open_gates(run_id, std::slice::from_ref(&third)),
         Err(crate::RuntimeError::OpenGateCapacityExceeded { capacity: 2 }),
         "restoring past the registry cap must fail"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.open_gate_for(run_id),
         Some(vb_core::manual_gate::GateId::new(7)),
         "cap failure must not drop the gates already restored"

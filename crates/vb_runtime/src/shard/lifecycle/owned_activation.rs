@@ -164,9 +164,10 @@ mod drive_failure_cleanup_tests {
 
     #[test]
     fn owned_activation_drive_failure_retains_checked_out_and_runtime_owned_accounting()
-    -> TestResult {
+    -> proptest::test_runner::TestCaseResult {
         for runtime_only in [false, true] {
-            let mut shard = test_shard()?;
+            let mut shard = test_shard()
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
             let run = RunId::new(72_201);
             shard.checked_out_run_insert(run)?;
             if runtime_only {
@@ -177,21 +178,23 @@ mod drive_failure_cleanup_tests {
             shard.charge_admission_quota(run, tenant, 5)?;
             shard.seed_journal_sequence(run, EventSeq::new(50))?;
             shard.release_unowned_owned_activation_after_drive_failure(run)?;
-            assert_eq!(shard.global_cost_usage(), 5);
-            assert_eq!(shard.journal_seq_get(run), Some(EventSeq::new(50)));
+            proptest::prop_assert_eq!(shard.global_cost_usage(), 5);
+            proptest::prop_assert_eq!(shard.journal_seq_get(run), Some(EventSeq::new(50)));
         }
         Ok(())
     }
 
     #[test]
-    fn owned_activation_drive_failure_releases_unowned_accounting() -> TestResult {
-        let mut shard = test_shard()?;
+    fn owned_activation_drive_failure_releases_unowned_accounting()
+    -> proptest::test_runner::TestCaseResult {
+        let mut shard = test_shard()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let run = RunId::new(72_202);
         shard.charge_admission_quota(run, Some(vb_core::ids::TenantId::new(94)), 5)?;
         shard.seed_journal_sequence(run, EventSeq::new(50))?;
         shard.release_unowned_owned_activation_after_drive_failure(run)?;
-        assert_eq!(shard.global_cost_usage(), 0);
-        assert_eq!(shard.journal_seq_get(run), None);
+        proptest::prop_assert_eq!(shard.global_cost_usage(), 0);
+        proptest::prop_assert_eq!(shard.journal_seq_get(run), None);
         Ok(())
     }
 }

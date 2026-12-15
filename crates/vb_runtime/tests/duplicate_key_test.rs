@@ -16,20 +16,22 @@ fn run(id: u64) -> RunId {
 }
 
 #[test]
-fn identical_duplicate_replaces_existing_timer_with_new_deadline() -> Result<(), String> {
+fn identical_duplicate_replaces_existing_timer_with_new_deadline()
+-> proptest::test_runner::TestCaseResult {
     let mut wheel = TimerWheel::new();
     let early = Instant::now() + Duration::from_millis(100);
     let later = Instant::now() + Duration::from_millis(500);
 
-    assert_eq!(wheel.insert(run(1), early, PendingTimerKind::Wait), Ok(()));
-    assert_eq!(wheel.insert(run(1), later, PendingTimerKind::Wait), Ok(()));
+    proptest::prop_assert_eq!(wheel.insert(run(1), early, PendingTimerKind::Wait), Ok(()));
+    proptest::prop_assert_eq!(wheel.insert(run(1), later, PendingTimerKind::Wait), Ok(()));
 
-    assert_eq!(wheel.len(), 1);
+    proptest::prop_assert_eq!(wheel.len(), 1);
     let entry = wheel
         .get_entry(run(1))
-        .ok_or_else(|| "entry should exist".to_owned())?;
-    assert_eq!(entry.deadline, later);
-    assert_eq!(entry.kind, PendingTimerKind::Wait);
+        .ok_or_else(|| "entry should exist".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(entry.deadline, later);
+    proptest::prop_assert_eq!(entry.kind, PendingTimerKind::Wait);
     Ok(())
 }
 
@@ -47,21 +49,23 @@ fn identical_duplicate_increments_generation() {
 }
 
 #[test]
-fn identical_duplicate_preserves_single_entry_with_latest_metadata() -> Result<(), String> {
+fn identical_duplicate_preserves_single_entry_with_latest_metadata()
+-> proptest::test_runner::TestCaseResult {
     let mut wheel = TimerWheel::new();
     let d1 = Instant::now() + Duration::from_millis(200);
     let d2 = Instant::now() + Duration::from_millis(400);
 
-    assert_eq!(wheel.insert(run(1), d1, PendingTimerKind::Wait), Ok(()));
-    assert_eq!(wheel.insert(run(1), d2, PendingTimerKind::Ask), Ok(()));
+    proptest::prop_assert_eq!(wheel.insert(run(1), d1, PendingTimerKind::Wait), Ok(()));
+    proptest::prop_assert_eq!(wheel.insert(run(1), d2, PendingTimerKind::Ask), Ok(()));
 
     let entry = wheel
         .get_entry(run(1))
-        .ok_or_else(|| "entry should exist".to_owned())?;
-    assert_eq!(entry.kind, PendingTimerKind::Ask);
-    assert_eq!(entry.deadline, d2);
-    assert_eq!(entry.generation, 2);
-    assert_eq!(wheel.len(), 1);
+        .ok_or_else(|| "entry should exist".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(entry.kind, PendingTimerKind::Ask);
+    proptest::prop_assert_eq!(entry.deadline, d2);
+    proptest::prop_assert_eq!(entry.generation, 2);
+    proptest::prop_assert_eq!(wheel.len(), 1);
     Ok(())
 }
 

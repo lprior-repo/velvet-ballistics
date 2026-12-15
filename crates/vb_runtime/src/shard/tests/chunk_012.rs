@@ -1,5 +1,5 @@
 #[test]
-fn shard_remaining_capacity_decrements_on_enqueue() {
+fn shard_remaining_capacity_decrements_on_enqueue() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 4,
         trace_capacity: 4,
@@ -8,16 +8,17 @@ fn shard_remaining_capacity_decrements_on_enqueue() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.remaining_capacity(), 4);
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.remaining_capacity(), 3);
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.remaining_capacity(), 2);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 4);
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 3);
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 2);
+    Ok(())
 }
 
 #[test]
-fn shard_remaining_capacity_is_zero_when_full() {
+fn shard_remaining_capacity_is_zero_when_full() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 2,
         trace_capacity: 4,
@@ -26,21 +27,23 @@ fn shard_remaining_capacity_is_zero_when_full() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.remaining_capacity(), 0);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 0);
+    Ok(())
 }
 
 #[test]
-fn shard_is_queue_full_returns_false_initially() {
+fn shard_is_queue_full_returns_false_initially() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.is_queue_full(), false);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.is_queue_full(), false);
+    Ok(())
 }
 
 #[test]
-fn shard_is_queue_full_returns_true_when_at_capacity() {
+fn shard_is_queue_full_returns_true_when_at_capacity() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 2,
         trace_capacity: 4,
@@ -49,14 +52,16 @@ fn shard_is_queue_full_returns_true_when_at_capacity() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.is_queue_full(), true);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.is_queue_full(), true);
+    Ok(())
 }
 
 #[test]
-fn shard_command_queue_capacity_returns_configured_value() {
+fn shard_command_queue_capacity_returns_configured_value() -> proptest::test_runner::TestCaseResult
+{
     let config = ShardConfig {
         command_queue_capacity: 512,
         trace_capacity: 16,
@@ -65,12 +70,13 @@ fn shard_command_queue_capacity_returns_configured_value() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.command_queue_capacity(), 512);
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.command_queue_capacity(), 512);
+    Ok(())
 }
 
 #[test]
-fn shard_remaining_capacity_after_pop() {
+fn shard_remaining_capacity_after_pop() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 4,
         trace_capacity: 4,
@@ -79,15 +85,16 @@ fn shard_remaining_capacity_after_pop() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.remaining_capacity(), 2);
-    assert_eq!(shard.tick(), Ok(false));
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.remaining_capacity(), 2);
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
+    Ok(())
 }
 
 #[test]
-fn shard_queue_len_decrements_after_tick() {
+fn shard_queue_len_decrements_after_tick() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 4,
         trace_capacity: 4,
@@ -96,23 +103,23 @@ fn shard_queue_len_decrements_after_tick() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: super::RunId::new(999),
             reason: None
         }),
         Ok(())
     );
-    assert_eq!(shard.command_queue_len(), 1);
-    assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
-    assert_eq!(shard.command_queue_len(), 0);
+    proptest::prop_assert_eq!(shard.command_queue_len(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(shard.command_queue_len(), 0);
+    Ok(())
 }
 
 #[test]
 fn shard_config_new_rejects_zero_command_queue_capacity() {
-    let result = ShardConfig::new(0, 16, 4, 4, 1,
- vb_core::policy::RuntimePolicy::Relaxed);
+    let result = ShardConfig::new(0, 16, 4, 4, 1, vb_core::policy::RuntimePolicy::Relaxed);
     assert_eq!(
         result,
         Err(RuntimeError::CommandQueueCapacityExceeded {
@@ -130,8 +137,8 @@ fn shard_config_new_rejects_excessive_command_queue_capacity() {
         4,
         4,
         1,
-
-        vb_core::policy::RuntimePolicy::Relaxed);
+        vb_core::policy::RuntimePolicy::Relaxed,
+    );
     assert_eq!(
         result,
         Err(RuntimeError::CommandQueueCapacityExceeded {
@@ -163,15 +170,13 @@ fn command_queue_capacity_predicate_matches_config_boundary() {
 
 #[test]
 fn shard_config_new_rejects_zero_max_active_runs() {
-    let result = ShardConfig::new(16, 16, 4, 0, 1,
- vb_core::policy::RuntimePolicy::Relaxed);
+    let result = ShardConfig::new(16, 16, 4, 0, 1, vb_core::policy::RuntimePolicy::Relaxed);
     assert_eq!(result, Err(RuntimeError::ActiveRunCapacityZero));
 }
 
 #[test]
 fn shard_config_new_rejects_zero_trace_capacity() {
-    let result = ShardConfig::new(16, 0, 4, 4, 1,
- vb_core::policy::RuntimePolicy::Relaxed);
+    let result = ShardConfig::new(16, 0, 4, 4, 1, vb_core::policy::RuntimePolicy::Relaxed);
     assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
@@ -182,8 +187,7 @@ fn shard_config_new_rejects_zero_trace_capacity() {
 
 #[test]
 fn shard_config_new_rejects_zero_step_budget_per_tick() {
-    let result = ShardConfig::new(16, 16, 0, 4, 1,
- vb_core::policy::RuntimePolicy::Relaxed);
+    let result = ShardConfig::new(16, 16, 0, 4, 1, vb_core::policy::RuntimePolicy::Relaxed);
     assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
@@ -200,8 +204,8 @@ fn shard_config_new_accepts_valid_parameters() {
         1000,
         512,
         256,
-
-        vb_core::policy::RuntimePolicy::Relaxed);
+        vb_core::policy::RuntimePolicy::Relaxed,
+    );
     assert_eq!(
         result,
         Ok(ShardConfig {
@@ -236,12 +240,42 @@ fn runtime_error_active_run_capacity_zero_has_diagnostic_code() {
     );
 }
 
-
 fn do_with_retry_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let set_policy = vb_core::workflow::node(vb_core::ids::StepIdx::ZERO, CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(1)), Some(vb_core::ids::StepIdx::new(1)));
-    let action = vb_core::workflow::node(vb_core::ids::StepIdx::new(1), CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::new(0), }, Some(SlotIdx::new(0)), Some(vb_core::ids::StepIdx::new(2)));
-    let retry_check = vb_core::workflow::node(vb_core::ids::StepIdx::new(2), CompiledNodeKind::RetryCheck { policy_slot: SlotIdx::new(1), body: vb_core::ids::StepIdx::new(1), exhausted: vb_core::ids::StepIdx::new(3), }, None, None);
-    let finish = vb_core::workflow::node(vb_core::ids::StepIdx::new(3), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);
+    let set_policy = vb_core::workflow::node(
+        vb_core::ids::StepIdx::ZERO,
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(1)),
+        Some(vb_core::ids::StepIdx::new(1)),
+    );
+    let action = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(1),
+        CompiledNodeKind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(vb_core::ids::StepIdx::new(2)),
+    );
+    let retry_check = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(2),
+        CompiledNodeKind::RetryCheck {
+            policy_slot: SlotIdx::new(1),
+            body: vb_core::ids::StepIdx::new(1),
+            exhausted: vb_core::ids::StepIdx::new(3),
+        },
+        None,
+        None,
+    );
+    let finish = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(3),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(0),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,

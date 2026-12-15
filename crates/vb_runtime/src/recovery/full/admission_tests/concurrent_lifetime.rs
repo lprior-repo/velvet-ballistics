@@ -106,9 +106,10 @@ fn admission_with(
 }
 
 #[test]
-fn concurrent_recovery_respects_a_shorter_recorded_lifetime_and_rejects_larger_caps() -> TestResult
-{
-    let workflow = concurrent_workflow()?;
+fn concurrent_recovery_respects_a_shorter_recorded_lifetime_and_rejects_larger_caps()
+-> proptest::test_runner::TestCaseResult {
+    let workflow = concurrent_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let profile_cap = vb_core::BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds;
     let required = AggregateResourceBudget::from_workflow(&workflow)?;
 
@@ -118,16 +119,16 @@ fn concurrent_recovery_respects_a_shorter_recorded_lifetime_and_rejects_larger_c
     validate_recorded_budget_limits(&required, &required)?;
 
     let mut larger = required;
-    larger.max_run_time_seconds = profile_cap
-        .checked_add(1)
-        .ok_or("profile lifetime cap overflow")?;
-    assert_eq!(
+    larger.max_run_time_seconds = profile_cap.checked_add(1).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("profile lifetime cap overflow")
+    })?;
+    proptest::prop_assert_eq!(
         validate_recorded_budget_limits(&larger, &required),
         Err(cannot_resume_error("admission_budget_lifetime_invalid"))
     );
     let mut zero = required;
     zero.max_run_time_seconds = 0;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         validate_recorded_budget_limits(&zero, &required),
         Err(cannot_resume_error("admission_budget_lifetime_invalid"))
     );
@@ -135,7 +136,8 @@ fn concurrent_recovery_respects_a_shorter_recorded_lifetime_and_rejects_larger_c
     let artifact =
         vb_storage::admission::prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
     let run = RunId::new(210);
-    let shorter_admission = admission_with(&artifact, run, shorter)?;
+    let shorter_admission = admission_with(&artifact, run, shorter)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let wire_before = postcard::to_allocvec(&shorter_admission)?;
     validate_recovered_admission_evidence(evidence_for(
         &workflow,
@@ -143,21 +145,22 @@ fn concurrent_recovery_respects_a_shorter_recorded_lifetime_and_rejects_larger_c
         &shorter_admission,
         &artifact,
     ))?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shorter_admission
             .budget()
             .map_or(0, |budget| budget.max_run_time_seconds),
         3,
         "recovery must preserve the recorded shorter lifetime as the effective cap"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         postcard::to_allocvec(&shorter_admission)?,
         wire_before,
         "recovery must not rewrite the admission"
     );
 
-    let larger_admission = admission_with(&artifact, run, larger)?;
-    assert_eq!(
+    let larger_admission = admission_with(&artifact, run, larger)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         validate_recovered_admission_evidence(evidence_for(
             &workflow,
             run,
@@ -167,12 +170,14 @@ fn concurrent_recovery_respects_a_shorter_recorded_lifetime_and_rejects_larger_c
         Err(cannot_resume_error("admission_budget_lifetime_invalid"))
     );
 
-    assert_eq!(
-        required.max_run_time_seconds, profile_cap,
+    proptest::prop_assert_eq!(
+        required.max_run_time_seconds,
+        profile_cap,
         "concurrent recovery must bind the default profile lifetime cap"
     );
-    assert_ne!(
-        required.max_run_time_seconds, required.max_trace_events,
+    proptest::prop_assert_ne!(
+        required.max_run_time_seconds,
+        required.max_trace_events,
         "the concurrent lifetime must never degrade to the traversed step count"
     );
     Ok(())

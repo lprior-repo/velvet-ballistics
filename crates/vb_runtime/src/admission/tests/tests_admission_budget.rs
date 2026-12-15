@@ -1,4 +1,3 @@
-
 #[test]
 fn admit_run_with_budget_returns_resource_capacity_exceeded() {
     struct AlwaysPresentStore;
@@ -333,17 +332,21 @@ fn admission_with_policy_pin_builder_sets_actual_pin() {
 }
 
 #[test]
-fn admission_strict_journaled_admit_artifact_run_sets_pinned_policy_pin() -> Result<(), String> {
+fn admission_strict_journaled_admit_artifact_run_sets_pinned_policy_pin()
+-> proptest::test_runner::TestCaseResult {
     use vb_storage::admission::compute_policy_digest;
     let action = ActionId::new(1);
     let required = Capability::new("network".into(), action);
     let caps = CapabilitySet::from_grants(Box::new([required]));
     let required_for_artifact = Capability::new("network".into(), action);
     let artifact_caps = Box::new([required_for_artifact]);
-    let mut artifact = accepted_artifact_with_caps(artifact_caps)?;
-    let workflow_parts = build_workflow_with_single_action()?;
-    let computed_policy = compute_policy_digest(&workflow_parts)
-        .map_err(|e| format!("compute_policy_digest failed: {e}"))?;
+    let mut artifact = accepted_artifact_with_caps(artifact_caps)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let workflow_parts =
+        build_workflow_with_single_action().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let computed_policy = compute_policy_digest(&workflow_parts).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("compute_policy_digest failed: {e}"))
+    })?;
     artifact.policy_digest = computed_policy;
     let store = FixedAcceptedStore { artifact };
     let run_id = RunId::new(1);
@@ -355,13 +358,15 @@ fn admission_strict_journaled_admit_artifact_run_sets_pinned_policy_pin() -> Res
         artifact_digest,
         caps,
     );
-    let admission = result.map_err(|e| format!("admit_artifact_run failed: {e}"))?;
-    assert_eq!(admission.policy(), RuntimePolicy::Strict);
-    assert_eq!(
+    let admission = result.map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("admit_artifact_run failed: {e}"))
+    })?;
+    proptest::prop_assert_eq!(admission.policy(), RuntimePolicy::Strict);
+    proptest::prop_assert_eq!(
         admission.policy_pin(),
         RunPolicyPin::Pinned(computed_policy)
     );
-    assert_ne!(admission.policy_pin(), RunPolicyPin::Unverified);
+    proptest::prop_assert_ne!(admission.policy_pin(), RunPolicyPin::Unverified);
     Ok(())
 }
 
@@ -389,7 +394,8 @@ fn admission_relaxed_admit_run_keeps_unverified_pin() {
 }
 
 #[test]
-fn admission_record_preserves_policy_pin_through_roundtrip() -> Result<(), String> {
+fn admission_record_preserves_policy_pin_through_roundtrip() -> proptest::test_runner::TestCaseResult
+{
     let run_id = RunId::new(1);
     let digest = test_digest();
     let policy_digest = WorkflowDigest::from_bytes([0xDD; 32]);
@@ -400,9 +406,9 @@ fn admission_record_preserves_policy_pin_through_roundtrip() -> Result<(), Strin
         RuntimePolicy::Strict,
     )
     .with_policy_pin(RunPolicyPin::Pinned(policy_digest));
-    let bytes = postcard::to_allocvec(&admission).map_err(|e| e.to_string())?;
-    let restored: RunAdmission = postcard::from_bytes(&bytes).map_err(|e| e.to_string())?;
-    assert_eq!(restored.policy_pin(), RunPolicyPin::Pinned(policy_digest));
+    let bytes = postcard::to_allocvec(&admission)?;
+    let restored: RunAdmission = postcard::from_bytes(&bytes)?;
+    proptest::prop_assert_eq!(restored.policy_pin(), RunPolicyPin::Pinned(policy_digest));
     Ok(())
 }
 
@@ -532,7 +538,8 @@ fn admit_run_with_budget_and_tenant_quota_rejects_over_quota() {
 }
 
 #[test]
-fn admit_run_with_budget_and_tenant_quota_admits_at_quota_and_exposes_remaining() {
+fn admit_run_with_budget_and_tenant_quota_admits_at_quota_and_exposes_remaining()
+-> proptest::test_runner::TestCaseResult {
     struct AlwaysPresentStore;
     impl ArtifactStore for AlwaysPresentStore {
         fn compiled_ir_exists(&self, _digest: WorkflowDigest) -> bool {
@@ -552,19 +559,21 @@ fn admit_run_with_budget_and_tenant_quota_admits_at_quota_and_exposes_remaining(
         },
         0,
         10,
-    )
-    .expect("at-quota admission must succeed");
-    let mut remaining = admission
-        .remaining_budget()
-        .expect("budget admission carries remaining counters");
-    assert_eq!(remaining.remaining_open_gates(), 2);
-    assert!(remaining.try_open_gate().is_ok());
-    assert_eq!(remaining.remaining_open_gates(), 1);
-    assert_eq!(remaining.remaining_cost_units(), 10);
+    )?;
+    let mut remaining = admission.remaining_budget().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("budget admission carries remaining counters")
+    })?;
+    proptest::prop_assert_eq!(remaining.remaining_open_gates(), 2);
+    proptest::prop_assert!(remaining.try_open_gate().is_ok());
+    proptest::prop_assert_eq!(remaining.remaining_open_gates(), 1);
+    proptest::prop_assert_eq!(remaining.remaining_cost_units(), 10);
+
+    Ok(())
 }
 
 #[test]
-fn admit_run_with_budget_and_tenant_quota_from_snapshot_rejects_over_quota() {
+fn admit_run_with_budget_and_tenant_quota_from_snapshot_rejects_over_quota()
+-> proptest::test_runner::TestCaseResult {
     struct AlwaysPresentStore;
     impl ArtifactStore for AlwaysPresentStore {
         fn compiled_ir_exists(&self, _digest: WorkflowDigest) -> bool {
@@ -572,9 +581,7 @@ fn admit_run_with_budget_and_tenant_quota_from_snapshot_rejects_over_quota() {
         }
     }
     let mut usage = ShardUsageSnapshot::default();
-    usage
-        .record_tenant_cost(TenantId::new(7), 5)
-        .expect("snapshot record fits");
+    usage.record_tenant_cost(TenantId::new(7), 5)?;
     let result = admit_run_with_budget_and_tenant_quota_from_snapshot(
         &AlwaysPresentStore,
         RuntimePolicy::Strict,
@@ -590,7 +597,7 @@ fn admit_run_with_budget_and_tenant_quota_from_snapshot_rejects_over_quota() {
         &usage,
         10,
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ResourceCapacityExceeded {
             resource: "tenant_quota_cost_units",
@@ -598,10 +605,13 @@ fn admit_run_with_budget_and_tenant_quota_from_snapshot_rejects_over_quota() {
             available: 10,
         })
     );
+
+    Ok(())
 }
 
 #[test]
-fn admit_run_with_budget_and_tenant_quota_from_snapshot_records_tenant() {
+fn admit_run_with_budget_and_tenant_quota_from_snapshot_records_tenant()
+-> proptest::test_runner::TestCaseResult {
     struct AlwaysPresentStore;
     impl ArtifactStore for AlwaysPresentStore {
         fn compiled_ir_exists(&self, _digest: WorkflowDigest) -> bool {
@@ -609,9 +619,7 @@ fn admit_run_with_budget_and_tenant_quota_from_snapshot_records_tenant() {
         }
     }
     let mut usage = ShardUsageSnapshot::default();
-    usage
-        .record_tenant_cost(TenantId::new(8), 100)
-        .expect("other tenant record fits");
+    usage.record_tenant_cost(TenantId::new(8), 100)?;
     let admission = admit_run_with_budget_and_tenant_quota_from_snapshot(
         &AlwaysPresentStore,
         RuntimePolicy::Strict,
@@ -626,9 +634,8 @@ fn admit_run_with_budget_and_tenant_quota_from_snapshot_records_tenant() {
         TenantId::new(7),
         &usage,
         10,
-    )
-    .expect("other tenant usage must not count against this tenant");
-    assert_eq!(admission.tenant(), Some(TenantId::new(7)));
+    )?;
+    proptest::prop_assert_eq!(admission.tenant(), Some(TenantId::new(7)));
     let legacy = admit_run_with_budget_and_tenant_quota(
         &AlwaysPresentStore,
         RuntimePolicy::Strict,
@@ -642,9 +649,10 @@ fn admit_run_with_budget_and_tenant_quota_from_snapshot_records_tenant() {
         },
         0,
         10,
-    )
-    .expect("explicit-sum path still admits");
-    assert_eq!(legacy.tenant(), None);
+    )?;
+    proptest::prop_assert_eq!(legacy.tenant(), None);
+
+    Ok(())
 }
 
 #[test]
@@ -709,7 +717,8 @@ fn admit_run_with_budget_and_global_quota_rejects_summed_over_quota() {
 }
 
 #[test]
-fn admit_run_with_budget_and_global_quota_admits_at_quota_and_exposes_remaining() {
+fn admit_run_with_budget_and_global_quota_admits_at_quota_and_exposes_remaining()
+-> proptest::test_runner::TestCaseResult {
     struct AlwaysPresentStore;
     impl ArtifactStore for AlwaysPresentStore {
         fn compiled_ir_exists(&self, _digest: WorkflowDigest) -> bool {
@@ -729,13 +738,14 @@ fn admit_run_with_budget_and_global_quota_admits_at_quota_and_exposes_remaining(
         },
         0,
         10,
-    )
-    .expect("at-quota admission must succeed");
-    let mut remaining = admission
-        .remaining_budget()
-        .expect("budget admission carries remaining counters");
-    assert_eq!(remaining.remaining_open_gates(), 2);
-    assert!(remaining.try_open_gate().is_ok());
-    assert_eq!(remaining.remaining_open_gates(), 1);
-    assert_eq!(remaining.remaining_cost_units(), 10);
+    )?;
+    let mut remaining = admission.remaining_budget().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("budget admission carries remaining counters")
+    })?;
+    proptest::prop_assert_eq!(remaining.remaining_open_gates(), 2);
+    proptest::prop_assert!(remaining.try_open_gate().is_ok());
+    proptest::prop_assert_eq!(remaining.remaining_open_gates(), 1);
+    proptest::prop_assert_eq!(remaining.remaining_cost_units(), 10);
+
+    Ok(())
 }

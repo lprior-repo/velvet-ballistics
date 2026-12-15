@@ -15,74 +15,67 @@ fn evidence_collector_default_is_empty() {
 }
 
 #[test]
-fn evidence_collector_push_step_started_increments_len() {
+fn evidence_collector_push_step_started_increments_len() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::new(0))
-        .expect("default capacity must accept the push");
-    assert!(!collector.is_empty());
-    assert_eq!(collector.len(), 1);
+    collector.push_step_started(StepIdx::new(0))?;
+    proptest::prop_assert!(!collector.is_empty());
+    proptest::prop_assert_eq!(collector.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_push_step_succeeded_increments_len() {
+fn evidence_collector_push_step_succeeded_increments_len() -> proptest::test_runner::TestCaseResult
+{
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(1)))
-        .expect("default capacity must accept the push");
-    assert_eq!(collector.len(), 1);
+    collector.push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(1)))?;
+    proptest::prop_assert_eq!(collector.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_push_step_succeeded_with_no_output() {
+fn evidence_collector_push_step_succeeded_with_no_output() -> proptest::test_runner::TestCaseResult
+{
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_succeeded(StepIdx::new(5), None)
-        .expect("default capacity must accept the push");
-    assert_eq!(collector.len(), 1);
+    collector.push_step_succeeded(StepIdx::new(5), None)?;
+    proptest::prop_assert_eq!(collector.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_drain_returns_all_events() {
+fn evidence_collector_drain_returns_all_events() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::new(0))
-        .expect("default capacity must accept the push");
-    collector
-        .push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(1)))
-        .expect("default capacity must accept the push");
-    collector
-        .push_step_started(StepIdx::new(1))
-        .expect("default capacity must accept the push");
-    assert_eq!(collector.len(), 3);
+    collector.push_step_started(StepIdx::new(0))?;
+    collector.push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(1)))?;
+    collector.push_step_started(StepIdx::new(1))?;
+    proptest::prop_assert_eq!(collector.len(), 3);
 
     let events = collector.drain();
-    assert_eq!(events.len(), 3);
-    assert!(collector.is_empty());
+    proptest::prop_assert_eq!(events.len(), 3);
+    proptest::prop_assert!(collector.is_empty());
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_drain_leaves_empty() {
+fn evidence_collector_drain_leaves_empty() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::new(0))
-        .expect("default capacity must accept the push");
+    collector.push_step_started(StepIdx::new(0))?;
     let drained = collector.drain();
-    assert_eq!(drained.len(), 1);
-    assert_eq!(collector.len(), 0);
-    assert!(collector.is_empty());
+    proptest::prop_assert_eq!(drained.len(), 1);
+    proptest::prop_assert_eq!(collector.len(), 0);
+    proptest::prop_assert!(collector.is_empty());
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_double_drain_second_returns_nothing() {
+fn evidence_collector_double_drain_second_returns_nothing() -> proptest::test_runner::TestCaseResult
+{
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::new(0))
-        .expect("default capacity must accept the push");
+    collector.push_step_started(StepIdx::new(0))?;
     let first = collector.drain();
-    assert_eq!(first.len(), 1);
+    proptest::prop_assert_eq!(first.len(), 1);
     let second = collector.drain();
-    assert!(second.is_empty());
+    proptest::prop_assert!(second.is_empty());
+    Ok(())
 }
 
 #[test]
@@ -93,79 +86,72 @@ fn evidence_collector_drain_empty_returns_nothing() {
 }
 
 #[test]
-fn evidence_collector_events_preserve_step_index() {
+fn evidence_collector_events_preserve_step_index() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::new(42))
-        .expect("default capacity must accept the push");
+    collector.push_step_started(StepIdx::new(42))?;
     let events = collector.drain();
     match events.first() {
-        Some(EvidenceEvent::StepStarted { step }) => assert_eq!(*step, StepIdx::new(42)),
+        Some(EvidenceEvent::StepStarted { step }) => {
+            proptest::prop_assert_eq!(*step, StepIdx::new(42))
+        }
         other => {
             let msg = format!("expected StepStarted, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_step_succeeded_preserves_output_slot() {
+fn evidence_collector_step_succeeded_preserves_output_slot() -> proptest::test_runner::TestCaseResult
+{
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_succeeded(StepIdx::new(3), Some(SlotIdx::new(7)))
-        .expect("default capacity must accept the push");
+    collector.push_step_succeeded(StepIdx::new(3), Some(SlotIdx::new(7)))?;
     let events = collector.drain();
     match events.first() {
         Some(EvidenceEvent::StepSucceeded { step, output }) => {
-            assert_eq!(*step, StepIdx::new(3));
-            assert_eq!(*output, Some(SlotIdx::new(7)));
+            proptest::prop_assert_eq!(*step, StepIdx::new(3));
+            proptest::prop_assert_eq!(*output, Some(SlotIdx::new(7)));
         }
         other => {
             let msg = format!("expected StepSucceeded, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_step_succeeded_none_output_for_boundary_nodes() {
+fn evidence_collector_step_succeeded_none_output_for_boundary_nodes()
+-> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_succeeded(StepIdx::new(1), None)
-        .expect("default capacity must accept the push");
+    collector.push_step_succeeded(StepIdx::new(1), None)?;
     let events = collector.drain();
     match events.first() {
         Some(EvidenceEvent::StepSucceeded { step, output }) => {
-            assert_eq!(*step, StepIdx::new(1));
-            assert_eq!(*output, None);
+            proptest::prop_assert_eq!(*step, StepIdx::new(1));
+            proptest::prop_assert_eq!(*output, None);
         }
         other => {
             let msg = format!("expected StepSucceeded, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_events_maintain_insertion_order() {
+fn evidence_collector_events_maintain_insertion_order() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::new(0))
-        .expect("default capacity must accept the push");
-    collector
-        .push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(0)))
-        .expect("default capacity must accept the push");
-    collector
-        .push_step_started(StepIdx::new(1))
-        .expect("default capacity must accept the push");
-    collector
-        .push_step_succeeded(StepIdx::new(1), None)
-        .expect("default capacity must accept the push");
+    collector.push_step_started(StepIdx::new(0))?;
+    collector.push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(0)))?;
+    collector.push_step_started(StepIdx::new(1))?;
+    collector.push_step_succeeded(StepIdx::new(1), None)?;
 
     let events = collector.drain();
-    assert_eq!(events.len(), 4);
+    proptest::prop_assert_eq!(events.len(), 4);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events.as_slice(),
         &[
             EvidenceEvent::StepStarted {
@@ -184,24 +170,20 @@ fn evidence_collector_events_maintain_insertion_order() {
             }
         ]
     );
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_accepts_events_after_drain() {
+fn evidence_collector_accepts_events_after_drain() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::new(0))
-        .expect("default capacity must accept the push");
+    collector.push_step_started(StepIdx::new(0))?;
     let drained = collector.drain();
-    assert_eq!(drained.len(), 1);
+    proptest::prop_assert_eq!(drained.len(), 1);
 
-    collector
-        .push_step_started(StepIdx::new(1))
-        .expect("default capacity must accept the push");
-    collector
-        .push_step_succeeded(StepIdx::new(1), Some(SlotIdx::new(2)))
-        .expect("default capacity must accept the push");
-    assert_eq!(collector.len(), 2);
+    collector.push_step_started(StepIdx::new(1))?;
+    collector.push_step_succeeded(StepIdx::new(1), Some(SlotIdx::new(2)))?;
+    proptest::prop_assert_eq!(collector.len(), 2);
+    Ok(())
 }
 
 #[test]
@@ -308,21 +290,26 @@ fn evidence_collector_with_capacity_sets_custom_capacity() {
 }
 
 #[test]
-fn evidence_collector_returns_typed_error_at_capacity() {
+fn evidence_collector_returns_typed_error_at_capacity() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::with_capacity(2);
-    assert!(
+    proptest::prop_assert!(
         collector.push_step_started(StepIdx::new(0)).is_ok(),
         "first push must succeed",
     );
-    assert!(
+    proptest::prop_assert!(
         collector.push_step_started(StepIdx::new(1)).is_ok(),
         "second push must succeed at boundary",
     );
-    assert_eq!(collector.len(), 2);
+    proptest::prop_assert_eq!(collector.len(), 2);
     let err = collector
         .push_step_started(StepIdx::new(2))
-        .expect_err("third push at capacity must surface as typed error");
-    assert_eq!(
+        .err()
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "third push at capacity must surface as typed error",
+            )
+        })?;
+    proptest::prop_assert_eq!(
         err,
         EngineError::EvidenceCapacityExceeded {
             step: StepIdx::new(2),
@@ -332,17 +319,24 @@ fn evidence_collector_returns_typed_error_at_capacity() {
             required: REQUIRED_STEP_STARTED,
         },
     );
-    assert_eq!(collector.len(), 2, "capacity should be respected");
+    proptest::prop_assert_eq!(collector.len(), 2, "capacity should be respected");
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_slot_written_typed_error_at_capacity() {
+fn evidence_collector_slot_written_typed_error_at_capacity() -> proptest::test_runner::TestCaseResult
+{
     let mut collector = EvidenceCollector::with_capacity(1);
-    assert!(collector.push_step_started(StepIdx::new(0)).is_ok());
+    proptest::prop_assert!(collector.push_step_started(StepIdx::new(0)).is_ok());
     let err = collector
         .push_slot_written(SlotIdx::new(0), SlotValue::I64(1))
-        .expect_err("slot_written at capacity must surface as typed error");
-    assert_eq!(
+        .err()
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "slot_written at capacity must surface as typed error",
+            )
+        })?;
+    proptest::prop_assert_eq!(
         err,
         EngineError::EvidenceCapacityExceeded {
             step: StepIdx::ZERO,
@@ -352,16 +346,23 @@ fn evidence_collector_slot_written_typed_error_at_capacity() {
             required: REQUIRED_SLOT_WRITTEN,
         },
     );
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_step_succeeded_typed_error_at_capacity() {
+fn evidence_collector_step_succeeded_typed_error_at_capacity()
+-> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::with_capacity(1);
-    assert!(collector.push_step_started(StepIdx::new(0)).is_ok());
+    proptest::prop_assert!(collector.push_step_started(StepIdx::new(0)).is_ok());
     let err = collector
         .push_step_succeeded(StepIdx::new(0), None)
-        .expect_err("step_succeeded at capacity must surface as typed error");
-    assert_eq!(
+        .err()
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "step_succeeded at capacity must surface as typed error",
+            )
+        })?;
+    proptest::prop_assert_eq!(
         err,
         EngineError::EvidenceCapacityExceeded {
             step: StepIdx::new(0),
@@ -371,6 +372,7 @@ fn evidence_collector_step_succeeded_typed_error_at_capacity() {
             required: REQUIRED_STEP_SUCCEEDED,
         },
     );
+    Ok(())
 }
 
 #[test]
@@ -571,71 +573,74 @@ fn runtime_engine_error_debug_contains_variant_name() {
 }
 
 #[test]
-fn evidence_collector_slot_written_preserves_slot_and_value() {
+fn evidence_collector_slot_written_preserves_slot_and_value()
+-> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_slot_written(SlotIdx::new(3), SlotValue::I64(99))
-        .expect("default capacity must accept the push");
+    collector.push_slot_written(SlotIdx::new(3), SlotValue::I64(99))?;
     let events = collector.drain();
     match events.first() {
         Some(EvidenceEvent::SlotWritten { slot, value, .. }) => {
-            assert_eq!(*slot, SlotIdx::new(3));
-            assert_eq!(*value, SlotValue::I64(99));
+            proptest::prop_assert_eq!(*slot, SlotIdx::new(3));
+            proptest::prop_assert_eq!(*value, SlotValue::I64(99));
         }
         other => {
             let msg = format!("expected SlotWritten, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_slot_written_bool_value() {
+fn evidence_collector_slot_written_bool_value() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_slot_written(SlotIdx::new(0), SlotValue::Bool(true))
-        .expect("default capacity must accept the push");
+    collector.push_slot_written(SlotIdx::new(0), SlotValue::Bool(true))?;
     let events = collector.drain();
     match events.first() {
         Some(EvidenceEvent::SlotWritten { value, .. }) => {
-            assert_eq!(*value, SlotValue::Bool(true))
+            proptest::prop_assert_eq!(*value, SlotValue::Bool(true))
         }
         other => {
             let msg = format!("expected SlotWritten, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 #[test]
-fn evidence_collector_mixed_events_in_order() {
+fn evidence_collector_mixed_events_in_order() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::new(0))
-        .expect("push_step_started must succeed under default capacity");
-    collector
-        .push_slot_written(SlotIdx::new(0), SlotValue::I64(1))
-        .expect("push_slot_written must succeed under default capacity");
-    collector
-        .push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(0)))
-        .expect("push_step_succeeded must succeed under default capacity");
-    collector
-        .push_step_started(StepIdx::new(1))
-        .expect("push_step_started must succeed under default capacity");
-    collector
-        .push_step_succeeded(StepIdx::new(1), None)
-        .expect("push_step_succeeded must succeed under default capacity");
+    collector.push_step_started(StepIdx::new(0))?;
+    collector.push_slot_written(SlotIdx::new(0), SlotValue::I64(1))?;
+    collector.push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(0)))?;
+    collector.push_step_started(StepIdx::new(1))?;
+    collector.push_step_succeeded(StepIdx::new(1), None)?;
     let events = collector.drain();
-    assert_eq!(events.len(), 5);
-    assert!(matches!(
-        events.as_slice(),
-        [
-            EvidenceEvent::StepStarted { .. },
-            EvidenceEvent::SlotWritten { .. },
-            EvidenceEvent::StepSucceeded { .. },
-            EvidenceEvent::StepStarted { .. },
-            EvidenceEvent::StepSucceeded { .. }
-        ]
-    ));
+    proptest::prop_assert_eq!(events.len(), 5);
+    proptest::prop_assert!(
+        matches!(
+            events.as_slice(),
+            [
+                EvidenceEvent::StepStarted { .. },
+                EvidenceEvent::SlotWritten { .. },
+                EvidenceEvent::StepSucceeded { .. },
+                EvidenceEvent::StepStarted { .. },
+                EvidenceEvent::StepSucceeded { .. }
+            ]
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            events.as_slice(),
+            [
+                EvidenceEvent::StepStarted { .. },
+                EvidenceEvent::SlotWritten { .. },
+                EvidenceEvent::StepSucceeded { .. },
+                EvidenceEvent::StepStarted { .. },
+                EvidenceEvent::StepSucceeded { .. }
+            ]
+        ))
+    );
+    Ok(())
 }
 
 #[test]
@@ -779,7 +784,8 @@ fn runtime_signal_clone_preserves_value() {
 }
 
 #[test]
-fn collect_slot_extra_capacity_full_returns_capacity_error_not_silent_drop() {
+fn collect_slot_extra_capacity_full_returns_capacity_error_not_silent_drop()
+-> proptest::test_runner::TestCaseResult {
     let run_id = vb_core::ids::RunId::new(4101);
     let collector = SlotIdx::new(1);
     let page = vb_core::ids::ListId::new(7);
@@ -796,12 +802,8 @@ fn collect_slot_extra_capacity_full_returns_capacity_error_not_silent_drop() {
         start_millis: 10,
     };
     let mut evidence = EvidenceCollector::with_capacity(2);
-    evidence
-        .push_step_started(StepIdx::ZERO)
-        .expect("push_step_started must succeed under capacity 2");
-    evidence
-        .push_step_succeeded(StepIdx::ZERO, None)
-        .expect("push_step_succeeded must succeed under capacity 2");
+    evidence.push_step_started(StepIdx::ZERO)?;
+    evidence.push_step_succeeded(StepIdx::ZERO, None)?;
 
     let result = evidence.push_slot_written_with_extra(
         collector,
@@ -812,7 +814,7 @@ fn collect_slot_extra_capacity_full_returns_capacity_error_not_silent_drop() {
         )),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::CollectEvidenceCapacityExceeded {
             run_id,
@@ -822,7 +824,7 @@ fn collect_slot_extra_capacity_full_returns_capacity_error_not_silent_drop() {
             required: "collect SlotWritten extra",
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         evidence.drain(),
         vec![
             EvidenceEvent::StepStarted {
@@ -834,6 +836,7 @@ fn collect_slot_extra_capacity_full_returns_capacity_error_not_silent_drop() {
             },
         ]
     );
+    Ok(())
 }
 
 #[test]
@@ -878,7 +881,8 @@ fn collect_slot_extra_capacity_zero_returns_capacity_error_before_success() {
 }
 
 #[test]
-fn collect_slot_extra_capacity_one_returns_capacity_error_and_preserves_existing_evidence() {
+fn collect_slot_extra_capacity_one_returns_capacity_error_and_preserves_existing_evidence()
+-> proptest::test_runner::TestCaseResult {
     let run_id = vb_core::ids::RunId::new(4103);
     let collector = SlotIdx::new(1);
     let page = vb_core::ids::ListId::new(9);
@@ -895,9 +899,7 @@ fn collect_slot_extra_capacity_one_returns_capacity_error_and_preserves_existing
         start_millis: 10,
     };
     let mut evidence = EvidenceCollector::with_capacity(1);
-    evidence
-        .push_step_started(StepIdx::ZERO)
-        .expect("push_step_started must succeed under capacity 1");
+    evidence.push_step_started(StepIdx::ZERO)?;
 
     let result = evidence.push_slot_written_with_extra(
         collector,
@@ -908,7 +910,7 @@ fn collect_slot_extra_capacity_one_returns_capacity_error_and_preserves_existing
         )),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::CollectEvidenceCapacityExceeded {
             run_id,
@@ -918,10 +920,11 @@ fn collect_slot_extra_capacity_one_returns_capacity_error_and_preserves_existing
             required: "collect SlotWritten extra",
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         evidence.drain(),
         vec![EvidenceEvent::StepStarted {
             step: StepIdx::ZERO,
         }]
     );
+    Ok(())
 }

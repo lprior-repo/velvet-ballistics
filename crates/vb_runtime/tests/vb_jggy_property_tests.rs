@@ -319,74 +319,79 @@ proptest! {
 }
 
 #[test]
-fn record_scheduled_attempt_zero_attempt_is_noop() -> Result<(), String> {
-    let mut state = make_run_state(3, &[5, 5, 5])?;
+fn record_scheduled_attempt_zero_attempt_is_noop() -> proptest::test_runner::TestCaseResult {
+    let mut state =
+        make_run_state(3, &[5, 5, 5]).map_err(proptest::test_runner::TestCaseError::fail)?;
     let ticket = make_ticket(StepIdx::ZERO, 0, 10);
 
     record_scheduled_attempt(&mut state, ticket);
 
-    assert_eq!(state.action_attempts.get(0).copied(), Some(5));
-    assert_eq!(state.action_attempts.get(1).copied(), Some(5));
-    assert_eq!(state.action_attempts.get(2).copied(), Some(5));
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(5));
+    proptest::prop_assert_eq!(state.action_attempts.get(1).copied(), Some(5));
+    proptest::prop_assert_eq!(state.action_attempts.get(2).copied(), Some(5));
     Ok(())
 }
 
 #[test]
-fn record_scheduled_attempt_ignores_lower_attempt() -> Result<(), String> {
-    let mut state = make_run_state(1, &[5])?;
+fn record_scheduled_attempt_ignores_lower_attempt() -> proptest::test_runner::TestCaseResult {
+    let mut state = make_run_state(1, &[5]).map_err(proptest::test_runner::TestCaseError::fail)?;
     let ticket = make_ticket(StepIdx::ZERO, 3, 10);
 
     record_scheduled_attempt(&mut state, ticket);
 
-    assert_eq!(state.action_attempts.get(0).copied(), Some(5));
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(5));
     Ok(())
 }
 
 #[test]
-fn record_scheduled_attempt_updates_to_higher_attempt() -> Result<(), String> {
-    let mut state = make_run_state(1, &[2])?;
+fn record_scheduled_attempt_updates_to_higher_attempt() -> proptest::test_runner::TestCaseResult {
+    let mut state = make_run_state(1, &[2]).map_err(proptest::test_runner::TestCaseError::fail)?;
     let ticket = make_ticket(StepIdx::ZERO, 7, 10);
 
     record_scheduled_attempt(&mut state, ticket);
 
-    assert_eq!(state.action_attempts.get(0).copied(), Some(7));
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(7));
     Ok(())
 }
 
 #[test]
-fn record_scheduled_attempt_oob_step_is_noop() -> Result<(), String> {
-    let mut state = make_run_state(2, &[0, 0])?;
+fn record_scheduled_attempt_oob_step_is_noop() -> proptest::test_runner::TestCaseResult {
+    let mut state =
+        make_run_state(2, &[0, 0]).map_err(proptest::test_runner::TestCaseError::fail)?;
     let ticket = make_ticket(StepIdx::new(99), 1, 10);
 
     record_scheduled_attempt(&mut state, ticket);
 
-    assert_eq!(state.action_attempts.get(0).copied(), Some(0));
-    assert_eq!(state.action_attempts.get(1).copied(), Some(0));
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(0));
+    proptest::prop_assert_eq!(state.action_attempts.get(1).copied(), Some(0));
     Ok(())
 }
 
 #[test]
-fn normalize_scheduled_ticket_first_attempt_becomes_one() -> Result<(), String> {
-    let state = make_run_state(1, &[0])?;
+fn normalize_scheduled_ticket_first_attempt_becomes_one() -> proptest::test_runner::TestCaseResult {
+    let state = make_run_state(1, &[0]).map_err(proptest::test_runner::TestCaseError::fail)?;
     let ticket = make_ticket(StepIdx::ZERO, 0, 3);
 
-    let result =
-        normalize_scheduled_ticket(&state, ticket).map_err(|e| format!("should succeed: {e:?}"))?;
+    let result = normalize_scheduled_ticket(&state, ticket).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("should succeed: {e:?}"))
+    })?;
 
-    assert_eq!(result.attempt, 1, "first attempt should normalize to 1");
+    proptest::prop_assert_eq!(result.attempt, 1, "first attempt should normalize to 1");
     Ok(())
 }
 
 #[test]
-fn normalize_scheduled_ticket_preserves_higher_attempt() -> Result<(), String> {
-    let state = make_run_state(1, &[2])?;
+fn normalize_scheduled_ticket_preserves_higher_attempt() -> proptest::test_runner::TestCaseResult {
+    let state = make_run_state(1, &[2]).map_err(proptest::test_runner::TestCaseError::fail)?;
     let ticket = make_ticket(StepIdx::ZERO, 1, 5);
 
-    let result =
-        normalize_scheduled_ticket(&state, ticket).map_err(|e| format!("should succeed: {e:?}"))?;
+    let result = normalize_scheduled_ticket(&state, ticket).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("should succeed: {e:?}"))
+    })?;
 
-    assert_eq!(
-        result.attempt, 2,
+    proptest::prop_assert_eq!(
+        result.attempt,
+        2,
         "should preserve max(current, ticket.attempt)"
     );
     Ok(())

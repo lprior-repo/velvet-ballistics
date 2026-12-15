@@ -179,10 +179,10 @@ fn error_handler_routes_to_handler_on_unknown_retryable() {
     assert_eq!(target, StepIdx::new(8));
 }
 
-fn make_contract(id: u16) -> ActionContract {
-    ActionContract {
+fn make_contract(id: u16) -> Result<ActionContract, proptest::test_runner::TestCaseError> {
+    Ok(ActionContract {
         id: ActionId::new(id),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 0,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -192,7 +192,7 @@ fn make_contract(id: u16) -> ActionContract {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
-    }
+    })
 }
 
 #[test]
@@ -208,55 +208,65 @@ fn resolve_contract_returns_unknown_for_empty_registry() {
 }
 
 #[test]
-fn resolve_contract_finds_matching_contract_by_index_and_id() {
-    let contracts = vec![make_contract(0), make_contract(1), make_contract(2)];
+fn resolve_contract_finds_matching_contract_by_index_and_id()
+-> proptest::test_runner::TestCaseResult {
+    let contracts = vec![make_contract(0)?, make_contract(1)?, make_contract(2)?];
     let result = resolve_contract(ActionId::new(1), &contracts);
     match result {
-        Ok(contract) => assert_eq!(contract.id, ActionId::new(1)),
+        Ok(contract) => proptest::prop_assert_eq!(contract.id, ActionId::new(1)),
         Err(e) => {
             let msg = format!("expected Ok, got {e:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn resolve_contract_rejects_id_mismatch() {
-    let contracts = vec![make_contract(0)];
+fn resolve_contract_rejects_id_mismatch() -> proptest::test_runner::TestCaseResult {
+    let contracts = vec![make_contract(0)?];
     let result = resolve_contract(ActionId::new(99), &contracts);
-    assert!(result.is_err());
+    proptest::prop_assert!(result.is_err());
+    Ok(())
 }
 
 #[test]
-fn resolve_contract_rejects_when_index_matches_but_id_differs() {
-    let mut c = make_contract(5);
+fn resolve_contract_rejects_when_index_matches_but_id_differs()
+-> proptest::test_runner::TestCaseResult {
+    let mut c = make_contract(5)?;
     c.id = ActionId::new(5);
     let contracts = vec![c];
     let result = resolve_contract(ActionId::new(0), &contracts);
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "expected error when id at index does not match requested action"
     );
+    Ok(())
 }
 
 #[test]
-fn resolve_contract_returns_first_contract() {
-    let contracts = vec![make_contract(0)];
+fn resolve_contract_returns_first_contract() -> proptest::test_runner::TestCaseResult {
+    let contracts = vec![make_contract(0)?];
     let result = resolve_contract(ActionId::new(0), &contracts);
-    assert!(result.is_ok());
+    proptest::prop_assert!(result.is_ok());
+    Ok(())
 }
 
 #[test]
-fn resolve_contract_returns_last_contract() {
-    let contracts = vec![make_contract(0), make_contract(1), make_contract(2)];
+fn resolve_contract_returns_last_contract() -> proptest::test_runner::TestCaseResult {
+    let contracts = vec![make_contract(0)?, make_contract(1)?, make_contract(2)?];
     let result = resolve_contract(ActionId::new(2), &contracts);
-    assert!(result.is_ok());
+    proptest::prop_assert!(result.is_ok());
+    Ok(())
 }
 
-fn make_contract_with_capability(action_id: ActionId, cap: Capability) -> ActionContract {
-    ActionContract {
+fn make_contract_with_capability(
+    action_id: ActionId,
+    cap: Capability,
+) -> Result<ActionContract, proptest::test_runner::TestCaseError> {
+    Ok(ActionContract {
         id: action_id,
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -266,19 +276,20 @@ fn make_contract_with_capability(action_id: ActionId, cap: Capability) -> Action
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([cap]),
-    }
+    })
 }
 
 #[test]
-fn execute_do_returns_capability_denied_when_required_capability_not_granted() {
-    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2).unwrap();
-    assert_eq!(
+fn execute_do_returns_capability_denied_when_required_capability_not_granted()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2)?;
+    proptest::prop_assert_eq!(
         run.write_slot(SlotIdx::new(0), vb_core::value::SlotValue::I64(0)),
         Ok(())
     );
     let action = ActionId::new(0);
     let required_cap = Capability::new("secrets".into(), action);
-    let contract = make_contract_with_capability(action, required_cap);
+    let contract = make_contract_with_capability(action, required_cap)?;
     let granted = CapabilitySet::empty();
 
     let result = execute_do(
@@ -294,24 +305,35 @@ fn execute_do_returns_capability_denied_when_required_capability_not_granted() {
         1,
     );
 
-    assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert!(matches!(
-        err,
-        RuntimeEngineError::Core(vb_core::errors::EngineError::CapabilityDenied { .. })
-    ));
+    proptest::prop_assert!(result.is_err());
+    let err = result
+        .err()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
+    proptest::prop_assert!(
+        matches!(
+            err,
+            RuntimeEngineError::Core(vb_core::errors::EngineError::CapabilityDenied { .. })
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            err,
+            RuntimeEngineError::Core(vb_core::errors::EngineError::CapabilityDenied { .. })
+        ))
+    );
+    Ok(())
 }
 
 #[test]
-fn execute_do_succeeds_when_required_capability_is_granted() {
-    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2).unwrap();
-    assert_eq!(
+fn execute_do_succeeds_when_required_capability_is_granted() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2)?;
+    proptest::prop_assert_eq!(
         run.write_slot(SlotIdx::new(0), vb_core::value::SlotValue::I64(0)),
         Ok(())
     );
     let action = ActionId::new(0);
     let required_cap = Capability::new("secrets".into(), action);
-    let contract = make_contract_with_capability(action, required_cap);
+    let contract = make_contract_with_capability(action, required_cap)?;
     let granted = CapabilitySet::from_grants(Box::new([Capability::new("secrets".into(), action)]));
 
     let result = execute_do(
@@ -327,12 +349,13 @@ fn execute_do_succeeds_when_required_capability_is_granted() {
         1,
     );
 
-    assert!(result.is_ok());
-    assert!(matches!(result.unwrap(), RuntimeSignal::AwaitingAction(_)));
+    proptest::prop_assert!(result.is_ok());
+    proptest::prop_assert!(matches!(result?, RuntimeSignal::AwaitingAction(_)));
+    Ok(())
 }
 
 #[test]
-fn resume_retries_when_attempt_below_capacity() {
+fn resume_retries_when_attempt_below_capacity() -> proptest::test_runner::TestCaseResult {
     let ticket = ActionTicket {
         run: RunId::new(1),
         step: StepIdx::new(0),
@@ -352,21 +375,22 @@ fn resume_retries_when_attempt_below_capacity() {
         encoded_len: 0,
     };
     let outcome = ActionOutcome::Failed(failure);
-    let result = resume_action_outcome(&ticket, outcome, &make_contract(ticket.action.get()));
+    let result = resume_action_outcome(&ticket, outcome, &make_contract(ticket.action.get())?);
     match result {
         Ok(RuntimeSignal::AwaitingAction(retry)) => {
-            assert_eq!(retry.attempt, 2);
-            assert_eq!(retry.capacity, 3);
+            proptest::prop_assert_eq!(retry.attempt, 2);
+            proptest::prop_assert_eq!(retry.capacity, 3);
         }
         other => {
             let msg = format!("expected AwaitingAction, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn resume_returns_retry_exhausted_when_capacity_reached() {
+fn resume_returns_retry_exhausted_when_capacity_reached() -> proptest::test_runner::TestCaseResult {
     let ticket = ActionTicket {
         run: RunId::new(1),
         step: StepIdx::new(0),
@@ -386,21 +410,22 @@ fn resume_returns_retry_exhausted_when_capacity_reached() {
         encoded_len: 0,
     };
     let outcome = ActionOutcome::Failed(failure);
-    let result = resume_action_outcome(&ticket, outcome, &make_contract(ticket.action.get()));
+    let result = resume_action_outcome(&ticket, outcome, &make_contract(ticket.action.get())?);
     match result {
         Err(RuntimeEngineError::RetryExhausted { action, attempts }) => {
-            assert_eq!(action, ActionId::new(5));
-            assert_eq!(attempts, 3);
+            proptest::prop_assert_eq!(action, ActionId::new(5));
+            proptest::prop_assert_eq!(attempts, 3);
         }
         other => {
             let msg = format!("expected RetryExhausted, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn resume_capacity_one_never_retries() {
+fn resume_capacity_one_never_retries() -> proptest::test_runner::TestCaseResult {
     let ticket = ActionTicket {
         run: RunId::new(1),
         step: StepIdx::new(0),
@@ -420,22 +445,23 @@ fn resume_capacity_one_never_retries() {
         encoded_len: 0,
     };
     let outcome = ActionOutcome::Failed(failure);
-    let result = resume_action_outcome(&ticket, outcome, &make_contract(ticket.action.get()));
-    assert!(
+    let result = resume_action_outcome(&ticket, outcome, &make_contract(ticket.action.get())?);
+    proptest::prop_assert!(
         matches!(result, Err(RuntimeEngineError::RetryExhausted { .. })),
         "capacity=1 must reject retry: {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn execute_do_denies_when_only_subset_of_required_capabilities_granted() -> RuntimeEngineResult<()>
-{
+fn execute_do_denies_when_only_subset_of_required_capabilities_granted()
+-> proptest::test_runner::TestCaseResult {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2)?;
     run.write_slot(SlotIdx::new(0), vb_core::value::SlotValue::I64(0))?;
     let action = ActionId::new(0);
     let cap_a = Capability::new("net:read".into(), action);
     let cap_b = Capability::new("net:write".into(), action);
-    let mut contract = make_contract_with_capability(action, cap_a.clone());
+    let mut contract = make_contract_with_capability(action, cap_a.clone())?;
     contract.required_capabilities = Box::new([cap_a.clone(), cap_b.clone()]);
     let partial_grants = CapabilitySet::from_grants(Box::new([cap_a]));
 
@@ -451,15 +477,28 @@ fn execute_do_denies_when_only_subset_of_required_capabilities_granted() -> Runt
         RetryPolicy::NEVER,
         1,
     );
-    assert!(matches!(
-        result,
-        Err(RuntimeEngineError::Core(
-            EngineError::CapabilityDenied {
-                action: denied_action,
-                required,
-                ..
-            }
-        )) if denied_action == action && required == cap_b
-    ));
+    proptest::prop_assert!(
+        matches!(
+            result,
+            Err(RuntimeEngineError::Core(
+                EngineError::CapabilityDenied {
+                    action: denied_action,
+                    required,
+                    ..
+                }
+            )) if denied_action == action && required == cap_b
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            result,
+            Err(RuntimeEngineError::Core(
+                EngineError::CapabilityDenied {
+                    action: denied_action,
+                    required,
+                    ..
+                }
+            )) if denied_action == action && required == cap_b
+        ))
+    );
     Ok(())
 }

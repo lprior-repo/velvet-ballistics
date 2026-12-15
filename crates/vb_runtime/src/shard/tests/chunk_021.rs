@@ -1,13 +1,15 @@
 #[test]
-fn shard_submit_finish_then_inspect_counters() {
+fn shard_submit_finish_then_inspect_counters() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(wf) = finished_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(1030);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Submit {
             run,
             workflow: wf,
@@ -15,26 +17,26 @@ fn shard_submit_finish_then_inspect_counters() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
             correlation: 5,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.take_inspect_response(),
         Some(InspectResponse::NotFound {
             run,
             correlation: 5
         })
     );
+    Ok(())
 }
-
 
 #[test]
 fn shard_config_default_uses_strict_policy() {
@@ -81,8 +83,7 @@ fn shard_config_debug_format_contains_field_names() {
 
 #[test]
 fn shard_config_new_rejects_zero_trace_capacity_in_lifecycle_chunk() {
-    let result = ShardConfig::new(1, 0, 1, 1, 1,
- vb_core::policy::RuntimePolicy::Relaxed);
+    let result = ShardConfig::new(1, 0, 1, 1, 1, vb_core::policy::RuntimePolicy::Relaxed);
     assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
@@ -93,8 +94,7 @@ fn shard_config_new_rejects_zero_trace_capacity_in_lifecycle_chunk() {
 
 #[test]
 fn shard_config_new_rejects_zero_step_budget_in_lifecycle_chunk() {
-    let result = ShardConfig::new(1, 1, 0, 1, 1,
- vb_core::policy::RuntimePolicy::Relaxed);
+    let result = ShardConfig::new(1, 1, 0, 1, 1, vb_core::policy::RuntimePolicy::Relaxed);
     assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
@@ -105,8 +105,14 @@ fn shard_config_new_rejects_zero_step_budget_in_lifecycle_chunk() {
 
 #[test]
 fn shard_config_new_accepts_max_step_budget() {
-    let result = ShardConfig::new(1, 1, u64::MAX, 1, 1,
- vb_core::policy::RuntimePolicy::Relaxed);
+    let result = ShardConfig::new(
+        1,
+        1,
+        u64::MAX,
+        1,
+        1,
+        vb_core::policy::RuntimePolicy::Relaxed,
+    );
     assert_eq!(
         result,
         Ok(ShardConfig {

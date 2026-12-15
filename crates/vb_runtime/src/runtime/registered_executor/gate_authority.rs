@@ -145,6 +145,7 @@ pub(super) fn unique_durable_approval(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::test_runner::{TestCaseError, TestCaseResult};
     use vb_core::{
         ActionId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest,
         manual_gate::{
@@ -155,11 +156,11 @@ mod tests {
     };
     use vb_storage::{EventSeq, FjallJournal};
 
-    fn person(value: &str) -> Result<ApproverId, Box<dyn std::error::Error>> {
-        ApproverId::new(value.to_owned()).ok_or_else(|| "invalid approver".into())
+    fn person(value: &str) -> Result<ApproverId, TestCaseError> {
+        ApproverId::new(value.to_owned()).ok_or_else(|| TestCaseError::fail("invalid approver"))
     }
 
-    fn gate() -> Result<BoundManualGate, Box<dyn std::error::Error>> {
+    fn gate() -> Result<BoundManualGate, TestCaseError> {
         let digest = |byte| GateDigest::from_bytes([byte; 32]);
         Ok(BoundManualGate {
             gate: ManualGate {
@@ -168,7 +169,8 @@ mod tests {
                 action: ActionId::new(9),
                 risk: RiskClass::High,
                 compensatable: false,
-                required_role: ApproverRole::new("deploy".to_owned()).ok_or("invalid role")?,
+                required_role: ApproverRole::new("deploy".to_owned())
+                    .ok_or_else(|| TestCaseError::fail("invalid role"))?,
                 separation_of_duties: SeparationOfDuties::DistinctFromRequester,
                 evidence_bundle_digest: digest(1),
                 prompt_digest: digest(2),
@@ -189,7 +191,7 @@ mod tests {
     fn valid_events(
         opener_requester: ApproverId,
         opener_time: u64,
-    ) -> Result<(Vec<JournalEvent>, BoundApprovalReceipt), Box<dyn std::error::Error>> {
+    ) -> Result<(Vec<JournalEvent>, BoundApprovalReceipt), TestCaseError> {
         let gate = gate()?;
         let requester = person("requester")?;
         let decision = GateDecisionInput {
@@ -213,7 +215,10 @@ mod tests {
             OperatorTrust::InProcessCaller,
             &decision,
         )?;
-        let approval = record.bound_receipt.clone().ok_or("receipt missing")?;
+        let approval = record
+            .bound_receipt
+            .clone()
+            .ok_or_else(|| TestCaseError::fail("receipt missing"))?;
         let ticket = ActionTicket {
             run: gate.gate.run,
             step: StepIdx::new(4),
@@ -253,8 +258,8 @@ mod tests {
     }
 
     #[test]
-    fn strict_malformed_opening_metadata_is_unauthorized_without_journal_mutation()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn strict_malformed_opening_metadata_is_unauthorized_without_journal_mutation() -> TestCaseResult
+    {
         for (requester, opened_at_ms) in [(person("other")?, 100), (person("requester")?, 101)] {
             let dir = tempfile::tempdir()?;
             let journal = FjallJournal::open(dir.path(), None)?;
@@ -268,16 +273,18 @@ mod tests {
                 .collect::<Result<Vec<_>, _>>()?;
             let ticket = match &stored[0] {
                 JournalEvent::ActionScheduledTicket { ticket, .. } => *ticket,
-                _ => return Err("scheduled ticket missing".into()),
+                _ => {
+                    return Err(TestCaseError::fail("scheduled ticket missing"));
+                }
             };
-            assert!(matches!(
+            proptest::prop_assert!(matches!(
                 verify_durable_pair(&stored, &approval, ticket),
                 Err(RegisteredExecutionError::Executor(
                     ExecutorError::Unauthorized
                 )),
             ));
-            assert_eq!(journal.events_for_run_full(RunId::new(3))?, stored);
-            assert_eq!(
+            proptest::prop_assert_eq!(journal.events_for_run_full(RunId::new(3))?, stored);
+            proptest::prop_assert_eq!(
                 (0..3)
                     .map(|seq| journal.get_event_bytes(RunId::new(3), EventSeq::new(seq)))
                     .collect::<Result<Vec<_>, _>>()?,

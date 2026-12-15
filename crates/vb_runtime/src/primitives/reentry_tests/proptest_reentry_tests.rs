@@ -14,11 +14,13 @@ mod proptest_reentry {
     use crate::primitives::repeat::{repeat_check, repeat_start};
     use crate::test_harness::list_in_slot;
 
-    fn fresh_frame() -> RunFrame {
-        crate::test_harness::fresh_frame(8, 12)
+    fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
+        Ok(crate::test_harness::fresh_frame(8, 12)?)
     }
 
-    fn minimal_workflow_with_const(cv: i64) -> vb_core::workflow::CompiledWorkflow {
+    fn minimal_workflow_with_const(
+        cv: i64,
+    ) -> Result<vb_core::workflow::CompiledWorkflow, proptest::test_runner::TestCaseError> {
         use vb_core::value::ConstValue;
         use vb_core::workflow::{
             CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
@@ -40,7 +42,7 @@ mod proptest_reentry {
             resource_contract: ResourceContract::DEFAULT,
             input_slots: Box::from([]),
         };
-        CompiledWorkflow::try_from_parts(parts).unwrap()
+        Ok(CompiledWorkflow::try_from_parts(parts)?)
     }
 
     fn arb_step_state() -> impl Strategy<Value = StepState> {
@@ -59,36 +61,35 @@ mod proptest_reentry {
         prop::collection::vec(any::<i64>().prop_map(SlotValue::I64), 0..=20usize)
     }
 
-
     proptest! {
         #[test]
         fn prop1_jump_to_body_never_errors(state in arb_step_state()) {
-            let mut run = fresh_frame();
+            let mut run = fresh_frame()?;
             let body = StepIdx::new(1);
 
             match state {
                 StepState::Pending => {
-                    run.mark_pending(body).map_err(|e| format!("mark_pending: {e:?}")).unwrap();
+                    run.mark_pending(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_pending: {e:?}")))?;
                 }
                 StepState::Running => {
-                    run.mark_running(body).map_err(|e| format!("mark_running: {e:?}")).unwrap();
+                    run.mark_running(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_running: {e:?}")))?;
                 }
                 StepState::Succeeded => {
-                    run.mark_succeeded(body).map_err(|e| format!("mark_succeeded: {e:?}")).unwrap();
+                    run.mark_succeeded(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_succeeded: {e:?}")))?;
                 }
                 StepState::Failed => {
-                    run.mark_failed(body).map_err(|e| format!("mark_failed: {e:?}")).unwrap();
+                    run.mark_failed(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_failed: {e:?}")))?;
                 }
                 StepState::Waiting => {
-                    run.mark_running(body).map_err(|e| format!("mark_running: {e:?}")).unwrap();
-                    run.mark_waiting(body).map_err(|e| format!("mark_waiting: {e:?}")).unwrap();
+                    run.mark_running(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_running: {e:?}")))?;
+                    run.mark_waiting(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_waiting: {e:?}")))?;
                 }
                 StepState::Asking => {
-                    run.mark_running(body).map_err(|e| format!("mark_running: {e:?}")).unwrap();
-                    run.mark_asking(body).map_err(|e| format!("mark_asking: {e:?}")).unwrap();
+                    run.mark_running(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_running: {e:?}")))?;
+                    run.mark_asking(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_asking: {e:?}")))?;
                 }
                 StepState::Cancelled => {
-                    run.mark_cancelled(body).map_err(|e| format!("mark_cancelled: {e:?}")).unwrap();
+                    run.mark_cancelled(body).map_err(|e| proptest::test_runner::TestCaseError::fail(format!("mark_cancelled: {e:?}")))?;
                 }
                 _ => {}
             }
@@ -96,12 +97,12 @@ mod proptest_reentry {
             let result = jump_to_body(&mut run, body);
             prop_assert!(result.is_ok(), "jump_to_body must never error; state={state:?}, err={:?}", result.err());
 
-            let signal = result.unwrap();
+            let signal = result?;
             prop_assert_eq!(signal, vb_core::EngineSignal::Continue);
 
             prop_assert_eq!(run.pc(), body);
 
-            let step_state_after = run.step_state(body).unwrap();
+            let step_state_after = run.step_state(body)?;
             if state == StepState::Succeeded {
                 prop_assert!(step_state_after == StepState::Pending,
                     "Succeeded must transition to Pending; got {step_state_after:?}");
@@ -109,11 +110,10 @@ mod proptest_reentry {
         }
     }
 
-
     proptest! {
         #[test]
         fn prop2_for_each_n_items_all_reentry(items in arb_i64_list()) {
-            let mut run = fresh_frame();
+            let mut run = fresh_frame()?;
             let mut store = ValueStore::new();
 
             let input = SlotIdx::new(0);
@@ -122,7 +122,7 @@ mod proptest_reentry {
             let body = StepIdx::new(1);
             let done = StepIdx::new(2);
 
-            list_in_slot(&mut run, &mut store, input, items.clone());
+            list_in_slot(&mut run, &mut store, input, items.clone())?;
 
             let start = for_each_start(
                 &mut run,
@@ -143,15 +143,15 @@ mod proptest_reentry {
 
             prop_assert_eq!(run.pc(), body);
             prop_assert_eq!(
-                *run.read_slot(item_slot).unwrap(),
+                *run.read_slot(item_slot)?,
                 items[0],
                 "first item must be bound"
             );
 
             let body_step = StepIdx::new(1);
             for (i, _expected_item) in items.iter().enumerate() {
-                run.mark_running(body_step).unwrap();
-                run.mark_succeeded(body_step).unwrap();
+                run.mark_running(body_step)?;
+                run.mark_succeeded(body_step)?;
 
                 if i + 1 < items.len() {
                     let next = for_each_next(
@@ -167,7 +167,7 @@ mod proptest_reentry {
                     prop_assert!(pc == body, "PC must be body for item {next_idx}, got {pc:?}",
                         next_idx = i + 1);
                     prop_assert_eq!(
-                        *run.read_slot(item_slot).unwrap(),
+                        *run.read_slot(item_slot)?,
                         items[i + 1],
                         "item {} must be bound",
                         i + 1
@@ -188,11 +188,10 @@ mod proptest_reentry {
         }
     }
 
-
     proptest! {
         #[test]
         fn prop3_reduce_accumulation_reentry(items in arb_i64_list()) {
-            let mut run = fresh_frame();
+            let mut run = fresh_frame()?;
             let mut store = ValueStore::new();
 
             let input = SlotIdx::new(0);
@@ -201,9 +200,9 @@ mod proptest_reentry {
             let body = StepIdx::new(1);
             let done = StepIdx::new(2);
 
-            list_in_slot(&mut run, &mut store, input, items.clone());
+            list_in_slot(&mut run, &mut store, input, items.clone())?;
 
-            let plan = minimal_workflow_with_const(0i64);
+            let plan = minimal_workflow_with_const(0i64)?;
             let start = reduce_start(
                 &plan,
                 &mut run,
@@ -229,8 +228,8 @@ mod proptest_reentry {
             let item_count = items.len();
 
             for i in 0..item_count {
-                run.mark_running(body_step).unwrap();
-                run.mark_succeeded(body_step).unwrap();
+                run.mark_running(body_step)?;
+                run.mark_succeeded(body_step)?;
 
                 if i + 1 < item_count {
                     let next = reduce_next(
@@ -261,14 +260,13 @@ mod proptest_reentry {
         }
     }
 
-
     proptest! {
         #[test]
         fn prop4_collect_pagination_reentry(
             items in arb_i64_list(),
             page_size in 1u32..=10u32,
         ) {
-            let mut run = fresh_frame();
+            let mut run = fresh_frame()?;
             let mut store = ValueStore::new();
             let mut states = CollectStates::new();
 
@@ -277,7 +275,7 @@ mod proptest_reentry {
             let body = StepIdx::new(1);
             let done = StepIdx::new(2);
 
-            list_in_slot(&mut run, &mut store, source, items.clone());
+            list_in_slot(&mut run, &mut store, source, items.clone())?;
 
             let start = collect_start(
                 &mut run,
@@ -302,11 +300,11 @@ mod proptest_reentry {
             prop_assert_eq!(run.pc(), body);
 
             let body_step = StepIdx::new(1);
-            let total_pages = (items.len() + ps - 1) / ps;
+            let total_pages = items.len().div_ceil(ps);
 
             for page_num in 0..total_pages {
-                run.mark_running(body_step).unwrap();
-                run.mark_succeeded(body_step).unwrap();
+                run.mark_running(body_step)?;
+                run.mark_succeeded(body_step)?;
 
                 if page_num + 1 < total_pages {
                     let next = collect_next(
@@ -340,11 +338,10 @@ mod proptest_reentry {
         }
     }
 
-
     proptest! {
         #[test]
         fn prop5_repeat_attempt_reentry(max_attempts in 1u16..=10u16) {
-            let mut run = fresh_frame();
+            let mut run = fresh_frame()?;
 
             let attempt_slot = SlotIdx::new(0);
             let body = StepIdx::new(1);
@@ -357,8 +354,8 @@ mod proptest_reentry {
             let body_step = StepIdx::new(1);
 
             for attempt_num in 0..max_attempts {
-                run.mark_running(body_step).unwrap();
-                run.mark_succeeded(body_step).unwrap();
+                run.mark_running(body_step)?;
+                run.mark_succeeded(body_step)?;
 
                 let rc = repeat_check(
                     &mut run,
@@ -383,7 +380,6 @@ mod proptest_reentry {
         }
     }
 
-
     proptest! {
         #[test]
         fn prop6_repeat_check_loops_back_when_attempts_remain(
@@ -392,18 +388,18 @@ mod proptest_reentry {
         ) {
             prop_assume!((current_attempt + 1) < max_attempts);
 
-            let mut run = fresh_frame();
+            let mut run = fresh_frame()?;
 
             let attempt_slot = SlotIdx::new(0);
             let done = StepIdx::new(2);
             let next_body = StepIdx::new(1);
 
             let packed: i64 = (i64::from(max_attempts) << 32) | i64::from(current_attempt);
-            run.write_slot(attempt_slot, SlotValue::I64(packed)).unwrap();
+            run.write_slot(attempt_slot, SlotValue::I64(packed))?;
 
             let body_step = StepIdx::new(1);
-            run.mark_running(body_step).unwrap();
-            run.mark_succeeded(body_step).unwrap();
+            run.mark_running(body_step)?;
+            run.mark_succeeded(body_step)?;
 
             let rc = repeat_check(&mut run, attempt_slot, done, Some(next_body), StepIdx::ZERO);
             prop_assert!(rc.is_ok(),
@@ -411,9 +407,9 @@ mod proptest_reentry {
             prop_assert_eq!(run.pc(), next_body,
                 "PC must be body_entry when attempts remain");
 
-            let updated = match *run.read_slot(attempt_slot).unwrap() {
+            let updated = match *run.read_slot(attempt_slot)? {
                 SlotValue::I64(v) => v,
-                other => panic!("expected I64, got {other:?}"),
+                other => return Err(proptest::test_runner::TestCaseError::fail(format!("expected I64, got {other:?}"))),
             };
             let (decoded_max, decoded_current) = {
                 let max = (updated >> 32) as u16;

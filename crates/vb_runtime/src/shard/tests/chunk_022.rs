@@ -1,4 +1,3 @@
-
 #[test]
 fn shard_command_submit_inequality_different_run_id() {
     let Some(wf) = suspended_workflow() else {
@@ -70,7 +69,8 @@ fn shard_command_action_failed_equality() {
         attempt: 1,
         idempotency_key: 0,
         capacity: 1,
-     fencing_token: 0, };
+        fencing_token: 0,
+    };
     let failure = vb_core::action::ActionFailure {
         code: ActionFailureCode::Timeout,
         retry_policy: VbRetryPolicy::NonRetryable,
@@ -295,23 +295,26 @@ fn ask_answer_debug_format() {
 }
 
 #[test]
-fn shard_submit_with_run_id_zero_accepted() {
+fn shard_submit_with_run_id_zero_accepted() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = finished_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(0);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_submitted, 1);
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    Ok(())
 }

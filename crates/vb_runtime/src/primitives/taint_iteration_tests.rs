@@ -26,8 +26,9 @@ fn constants() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
         input_slots: Box::from([]),
     })?)
 }
-fn iteration_contract(reduce: bool) -> TestResult {
-    let plan = constants()?;
+fn iteration_contract(reduce: bool) -> proptest::test_runner::TestCaseResult {
+    let plan = constants()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let variants = [
         Taint::Clean,
         Taint::DerivedFromSecret,
@@ -73,7 +74,9 @@ fn iteration_contract(reduce: bool) -> TestResult {
                     vb_core::workflow::node(StepIdx::ZERO, kind, Some(SlotIdx::new(2)), None);
                 if replay {
                     vb_core::replay::step::replay_step(&start, &mut run, &mut store, &plan)
-                        .map_err(|e| format!("{e:?}"))?;
+                        .map_err(|e| {
+                            proptest::test_runner::TestCaseError::fail(format!("{e:?}"))
+                        })?;
                 } else if reduce {
                     super::reduce::reduce_start(
                         &plan,
@@ -104,12 +107,12 @@ fn iteration_contract(reduce: bool) -> TestResult {
                 } else {
                     SlotIdx::new(1)
                 };
-                assert_eq!(*run.read_slot(item)?, SlotValue::I64(7));
-                assert_eq!(
+                proptest::prop_assert_eq!(*run.read_slot(item)?, SlotValue::I64(7));
+                proptest::prop_assert_eq!(
                     run.read_taint(item)?,
                     vb_core::value::join_taint(root, selected)
                 );
-                assert_eq!(run.read_taint(SlotIdx::new(2))?, root);
+                proptest::prop_assert_eq!(run.read_taint(SlotIdx::new(2))?, root);
                 let next_kind = if reduce {
                     CompiledNodeKind::ReduceNext {
                         iterator_slot: SlotIdx::new(2),
@@ -127,7 +130,9 @@ fn iteration_contract(reduce: bool) -> TestResult {
                 let next = vb_core::workflow::node(StepIdx::new(2), next_kind, Some(item), None);
                 if replay {
                     vb_core::replay::step::replay_step(&next, &mut run, &mut store, &plan)
-                        .map_err(|e| format!("{e:?}"))?;
+                        .map_err(|e| {
+                            proptest::test_runner::TestCaseError::fail(format!("{e:?}"))
+                        })?;
                 } else if reduce {
                     super::reduce::reduce_next(
                         &mut run,
@@ -148,14 +153,14 @@ fn iteration_contract(reduce: bool) -> TestResult {
                         Some(item),
                     )?;
                 }
-                assert_eq!(*run.read_slot(item)?, SlotValue::I64(9));
-                assert_eq!(run.read_taint(item)?, root);
-                assert_eq!(run.read_taint(SlotIdx::new(2))?, root);
-                assert_eq!(
+                proptest::prop_assert_eq!(*run.read_slot(item)?, SlotValue::I64(9));
+                proptest::prop_assert_eq!(run.read_taint(item)?, root);
+                proptest::prop_assert_eq!(run.read_taint(SlotIdx::new(2))?, root);
+                proptest::prop_assert_eq!(
                     store.list_item_with_taint(source, 0)?,
                     (SlotValue::I64(7), selected)
                 );
-                assert_eq!(
+                proptest::prop_assert_eq!(
                     store.list_item_with_taint(source, 1)?,
                     (SlotValue::I64(9), Taint::Clean)
                 );
@@ -165,15 +170,17 @@ fn iteration_contract(reduce: bool) -> TestResult {
     Ok(())
 }
 #[test]
-fn for_each_selected_item_preserves_taint_without_cursor_contamination() -> TestResult {
+fn for_each_selected_item_preserves_taint_without_cursor_contamination()
+-> proptest::test_runner::TestCaseResult {
     iteration_contract(false)
 }
 #[test]
-fn reduce_selected_item_preserves_taint_without_cursor_contamination() -> TestResult {
+fn reduce_selected_item_preserves_taint_without_cursor_contamination()
+-> proptest::test_runner::TestCaseResult {
     iteration_contract(true)
 }
 
-fn collect_contract(replay: bool) -> TestResult {
+fn collect_contract(replay: bool) -> proptest::test_runner::TestCaseResult {
     let variants = [
         Taint::Clean,
         Taint::DerivedFromSecret,
@@ -183,7 +190,8 @@ fn collect_contract(replay: bool) -> TestResult {
     ];
     for root_taint in variants {
         for selected_taint in variants {
-            let plan = constants()?;
+            let plan = constants()
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
             let mut store = ValueStore::new();
             let source = store.insert_list_with_taint(
                 Box::from([SlotValue::I64(7), SlotValue::I64(9)]),
@@ -223,7 +231,7 @@ fn collect_contract(replay: bool) -> TestResult {
                     &plan,
                     &mut replay_states,
                 )
-                .map_err(|e| format!("{e:?}"))?;
+                .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
             } else {
                 super::collect::collect_start(
                     &mut run,
@@ -240,13 +248,13 @@ fn collect_contract(replay: bool) -> TestResult {
             }
             for (item, expected_taint) in [(7, selected_taint), (9, Taint::Clean)] {
                 let SlotValue::List(page) = *run.read_slot(SlotIdx::new(2))? else {
-                    return Err("page".into());
+                    return Err(proptest::test_runner::TestCaseError::fail("page"));
                 };
-                assert_eq!(
+                proptest::prop_assert_eq!(
                     store.list_item_with_taint(page, 0)?,
                     (SlotValue::I64(item), expected_taint)
                 );
-                assert_eq!(run.read_taint(SlotIdx::new(2))?, root_taint);
+                proptest::prop_assert_eq!(run.read_taint(SlotIdx::new(2))?, root_taint);
                 if item == 7 {
                     if replay {
                         vb_core::replay::step::replay_step_with_collect(
@@ -256,7 +264,9 @@ fn collect_contract(replay: bool) -> TestResult {
                             &plan,
                             &mut replay_states,
                         )
-                        .map_err(|e| format!("{e:?}"))?;
+                        .map_err(|e| {
+                            proptest::test_runner::TestCaseError::fail(format!("{e:?}"))
+                        })?;
                     } else {
                         super::collect::collect_next(
                             &mut run,
@@ -269,7 +279,7 @@ fn collect_contract(replay: bool) -> TestResult {
                     }
                 }
             }
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 store.list_item_with_taint(source, 0)?,
                 (SlotValue::I64(7), selected_taint)
             );
@@ -278,10 +288,10 @@ fn collect_contract(replay: bool) -> TestResult {
     Ok(())
 }
 #[test]
-fn live_collect_page_preserves_item_taints() -> TestResult {
+fn live_collect_page_preserves_item_taints() -> proptest::test_runner::TestCaseResult {
     collect_contract(false)
 }
 #[test]
-fn replay_collect_page_preserves_item_taints() -> TestResult {
+fn replay_collect_page_preserves_item_taints() -> proptest::test_runner::TestCaseResult {
     collect_contract(true)
 }

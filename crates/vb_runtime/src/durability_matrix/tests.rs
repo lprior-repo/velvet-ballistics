@@ -41,56 +41,61 @@ fn full_matrix_verification_passes() {
 }
 
 #[test]
-fn set_row_exists_and_is_correct() {
+fn set_row_exists_and_is_correct() -> proptest::test_runner::TestCaseResult {
     let row = DURABILITY_MATRIX
         .iter()
         .find(|r| r.primitive == "set")
-        .unwrap();
-    assert_eq!(row.compiled_node_kind, "SetConst");
-    assert!(row.journal_events.contains(&RecordKind::StepStarted));
-    assert!(row.journal_events.contains(&RecordKind::SlotWritten));
-    assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
+    proptest::prop_assert_eq!(row.compiled_node_kind, "SetConst");
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::StepStarted));
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::SlotWritten));
+    proptest::prop_assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+    Ok(())
 }
 
 #[test]
-fn do_row_exists_and_is_correct() {
+fn do_row_exists_and_is_correct() -> proptest::test_runner::TestCaseResult {
     let row = DURABILITY_MATRIX
         .iter()
         .find(|r| r.primitive == "do")
-        .unwrap();
-    assert_eq!(row.compiled_node_kind, "Do");
-    assert!(row.journal_events.contains(&RecordKind::ActionScheduled));
-    assert!(row.journal_events.contains(&RecordKind::ActionCompleted));
-    assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
+    proptest::prop_assert_eq!(row.compiled_node_kind, "Do");
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::ActionScheduled));
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::ActionCompleted));
+    proptest::prop_assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+    Ok(())
 }
 
 #[test]
-fn wait_row_names_wait_scheduled_and_wait_resolved() {
+fn wait_row_names_wait_scheduled_and_wait_resolved() -> proptest::test_runner::TestCaseResult {
     let row = DURABILITY_MATRIX
         .iter()
         .find(|r| r.primitive == "wait")
-        .unwrap();
-    assert!(row.journal_events.contains(&RecordKind::WaitScheduled));
-    assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::WaitScheduled));
+    proptest::prop_assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+    Ok(())
 }
 
 #[test]
-fn ask_row_names_ask_scheduled_and_ask_answered() {
+fn ask_row_names_ask_scheduled_and_ask_answered() -> proptest::test_runner::TestCaseResult {
     let row = DURABILITY_MATRIX
         .iter()
         .find(|r| r.primitive == "ask")
-        .unwrap();
-    assert!(row.journal_events.contains(&RecordKind::AskScheduled));
-    assert!(row.journal_events.contains(&RecordKind::AskAnswered));
-    assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::AskScheduled));
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::AskAnswered));
+    proptest::prop_assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+    Ok(())
 }
 
 #[test]
-fn finish_row_names_run_finished() {
+fn finish_row_names_run_finished() -> proptest::test_runner::TestCaseResult {
     let row = DURABILITY_MATRIX
         .iter()
         .find(|r| r.primitive == "finish")
-        .unwrap();
-    assert!(row.journal_events.contains(&RecordKind::RunFinished));
-    assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::RunFinished));
+    proptest::prop_assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+    Ok(())
 }

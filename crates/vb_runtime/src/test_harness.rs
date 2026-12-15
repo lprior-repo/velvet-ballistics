@@ -6,10 +6,16 @@ use vb_core::ids::{RunId, SlotIdx, StepIdx};
 use vb_core::value::SlotValue;
 use vb_core::value_store::ValueStore;
 
-pub(crate) fn fresh_frame(step_count: u16, slot_count: u16) -> RunFrame {
-    RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, slot_count)
-        .ok()
-        .unwrap_or_else(|| panic!("fresh_frame({step_count}, {slot_count})"))
+pub(crate) fn fresh_frame(
+    step_count: u16,
+    slot_count: u16,
+) -> Result<RunFrame, proptest::test_runner::TestCaseError> {
+    Ok(RunFrame::new(
+        RunId::new(1),
+        StepIdx::ZERO,
+        step_count,
+        slot_count,
+    )?)
 }
 
 pub(crate) fn list_in_slot(
@@ -17,14 +23,10 @@ pub(crate) fn list_in_slot(
     store: &mut ValueStore,
     slot: SlotIdx,
     items: Vec<SlotValue>,
-) {
-    let id = store
-        .insert_list(items.into_boxed_slice())
-        .ok()
-        .unwrap_or_else(|| panic!("insert_list"));
-    run.write_slot(slot, SlotValue::List(id))
-        .ok()
-        .unwrap_or_else(|| panic!("write_slot list"));
+) -> proptest::test_runner::TestCaseResult {
+    let id = store.insert_list(items.into_boxed_slice())?;
+    run.write_slot(slot, SlotValue::List(id))?;
+    Ok(())
 }
 
 pub(crate) fn iterator_state_in_slot(
@@ -33,23 +35,15 @@ pub(crate) fn iterator_state_in_slot(
     slot: SlotIdx,
     items: Vec<SlotValue>,
     cursor: usize,
-) -> vb_core::ids::ListId {
-    let source_id = store
-        .insert_list(items.into_boxed_slice())
-        .ok()
-        .unwrap_or_else(|| panic!("iterator_state_in_slot: insert_list source"));
-    let state_id = store
-        .insert_list(
-            vec![
-                SlotValue::I64(source_id.get() as i64),
-                SlotValue::I64(cursor as i64),
-            ]
-            .into_boxed_slice(),
-        )
-        .ok()
-        .unwrap_or_else(|| panic!("iterator_state_in_slot: insert_list state"));
-    run.write_slot(slot, SlotValue::List(state_id))
-        .ok()
-        .unwrap_or_else(|| panic!("iterator_state_in_slot: write_slot"));
-    source_id
+) -> Result<vb_core::ids::ListId, proptest::test_runner::TestCaseError> {
+    let source_id = store.insert_list(items.into_boxed_slice())?;
+    let state_id = store.insert_list(
+        vec![
+            SlotValue::I64(source_id.get() as i64),
+            SlotValue::I64(cursor as i64),
+        ]
+        .into_boxed_slice(),
+    )?;
+    run.write_slot(slot, SlotValue::List(state_id))?;
+    Ok(source_id)
 }

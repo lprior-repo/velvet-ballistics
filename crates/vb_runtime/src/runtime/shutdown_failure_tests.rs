@@ -67,8 +67,10 @@ impl RuntimeJournal for FailShutdownPortOnce {
 }
 
 #[test]
-fn journal_port_failure_preserves_timer_then_retry_drains_actual_fjall_queue() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn journal_port_failure_preserves_timer_then_retry_drains_actual_fjall_queue()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let port = Arc::new(FailShutdownPortOnce {
         inner: QueuedStorageRuntimeJournal::journaled(journal.clone(), queue.clone()),
         fail: AtomicBool::new(true),
@@ -77,57 +79,73 @@ fn journal_port_failure_preserves_timer_then_retry_drains_actual_fjall_queue() -
         policy: vb_core::policy::RuntimePolicy::Journaled,
         ..Default::default()
     };
-    let mut runtime =
-        Runtime::new(NonZeroUsize::MIN, config, port).expect("valid test configuration");
+    let mut runtime = Runtime::new(NonZeroUsize::MIN, config, port)?;
     let run = RunId::new(740);
-    let workflow = waiting_workflow()?;
-    accept_workflow(&journal, &workflow, &[])?;
+    let workflow = waiting_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    accept_workflow(&journal, &workflow, &[])
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     runtime.submit_direct(run, workflow)?;
-    assert!(runtime.tick_all()?);
+    proptest::prop_assert!(runtime.tick_all()?);
     let before = runtime.pending_boundary_snapshot(64);
     let queued = queue.pending_profile_counts()?.journaled;
-    assert!(queued > 0);
+    proptest::prop_assert!(queued > 0);
     let failure = match runtime.shutdown_graceful() {
         Err(failure) => failure,
-        Ok(_) => return Err("expected injected journal port failure".into()),
+        Ok(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected injected journal port failure",
+            ));
+        }
     };
-    assert_eq!(failure.phase(), ShutdownPhase::JournalDrain);
-    assert_eq!(
+    proptest::prop_assert_eq!(failure.phase(), ShutdownPhase::JournalDrain);
+    proptest::prop_assert_eq!(
         failure.cause(),
         &RuntimeError::from(vb_storage::JournalError::StrictDurabilityFailed)
     );
-    assert_eq!(failure.remaining(), &before);
-    assert_eq!(runtime.pending_boundary_snapshot(64), before);
-    assert_eq!(queue.pending_profile_counts()?.journaled, queued);
-    assert_eq!(
+    proptest::prop_assert_eq!(failure.remaining(), &before);
+    proptest::prop_assert_eq!(&runtime.pending_boundary_snapshot(64), &before);
+    proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, queued);
+    proptest::prop_assert_eq!(
         runtime.inspect_run(run, 1),
         Err(RuntimeError::ShutdownInProgress)
     );
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(report.remaining(), &before);
-    assert_eq!(report.timers_released(), 1);
-    assert_eq!(report.journal().drained, queued);
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+    proptest::prop_assert_eq!(report.remaining(), &before);
+    proptest::prop_assert_eq!(report.timers_released(), 1);
+    proptest::prop_assert_eq!(report.journal().drained, queued);
+    proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 0);
     let events = journal.events_for_run(run)?;
-    assert_eq!(events.len(), queued);
-    assert!(!events.iter().any(|event| matches!(
-        event,
-        JournalEvent::RunCancelled { .. } | JournalEvent::RunFinished { .. }
-    )));
-    assert_eq!(runtime.shutdown_graceful()?.journal().drained, 0);
-    assert_eq!(journal.events_for_run(run)?, events);
+    proptest::prop_assert_eq!(events.len(), queued);
+    proptest::prop_assert!(
+        !events.iter().any(|event| matches!(
+            event,
+            JournalEvent::RunCancelled { .. } | JournalEvent::RunFinished { .. }
+        )),
+        "assertion failed: {}",
+        stringify!(!events.iter().any(|event| matches!(
+            event,
+            JournalEvent::RunCancelled { .. } | JournalEvent::RunFinished { .. }
+        )))
+    );
+    proptest::prop_assert_eq!(runtime.shutdown_graceful()?.journal().drained, 0);
+    proptest::prop_assert_eq!(journal.events_for_run(run)?, events);
     Ok(())
 }
 
 #[test]
-fn full_journal_queue_is_durably_drained_after_nonwriting_command() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn full_journal_queue_is_durably_drained_after_nonwriting_command()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut runtime = runtime(&journal, &queue)?;
     let run = RunId::new(750);
-    let workflow = waiting_workflow()?;
-    accept_workflow(&journal, &workflow, &[])?;
+    let workflow = waiting_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    accept_workflow(&journal, &workflow, &[])
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     runtime.submit_direct(run, workflow)?;
-    assert!(runtime.tick_all()?);
+    proptest::prop_assert!(runtime.tick_all()?);
     for seq in 0..128 {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(751),
@@ -140,15 +158,15 @@ fn full_journal_queue_is_durably_drained_after_nonwriting_command() -> TestResul
             Err(error) => return Err(error.into()),
         }
     }
-    assert_eq!(queue.pending_profile_counts()?.journaled, 128);
+    proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 128);
     runtime.inspect_run(run, 75)?;
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(report.commands_drained(), 1);
-    assert_eq!(report.journal().drained, 128);
-    assert_eq!(report.remaining().active_run_count(), 1);
-    assert_eq!(report.remaining().pending_timer_count(), 1);
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(
+    proptest::prop_assert_eq!(report.commands_drained(), 1);
+    proptest::prop_assert_eq!(report.journal().drained, 128);
+    proptest::prop_assert_eq!(report.remaining().active_run_count(), 1);
+    proptest::prop_assert_eq!(report.remaining().pending_timer_count(), 1);
+    proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+    proptest::prop_assert_eq!(
         journal
             .events_for_run(run)?
             .len()
@@ -159,48 +177,63 @@ fn full_journal_queue_is_durably_drained_after_nonwriting_command() -> TestResul
 }
 
 #[test]
-fn shard_failure_reports_completed_prefix_and_keeps_other_timer_authorities() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn shard_failure_reports_completed_prefix_and_keeps_other_timer_authorities()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let config = crate::shard::ShardConfig {
         policy: vb_core::policy::RuntimePolicy::Journaled,
         ..Default::default()
     };
     let mut runtime = Runtime::new(
-        NonZeroUsize::new(2).ok_or("invalid shard count")?,
+        NonZeroUsize::new(2)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid shard count"))?,
         config,
         Arc::new(QueuedStorageRuntimeJournal::journaled(
             journal.clone(),
             queue.clone(),
         )),
-    )
-    .expect("valid test configuration");
-    let workflow = waiting_workflow()?;
-    accept_workflow(&journal, &workflow, &[])?;
+    )?;
+    let workflow = waiting_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    accept_workflow(&journal, &workflow, &[])
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     runtime.submit_direct(RunId::new(760), workflow)?;
-    assert!(runtime.tick_all()?);
+    proptest::prop_assert!(runtime.tick_all()?);
     runtime.resume_run(RunId::new(761))?;
     let failure = match runtime.shutdown_graceful() {
         Err(failure) => failure,
-        Ok(_) => return Err("missing run must fail shard drain".into()),
+        Ok(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing run must fail shard drain",
+            ));
+        }
     };
-    assert_eq!(failure.phase(), ShutdownPhase::ShardDrain { shard: 1 });
-    assert_eq!(failure.completed_shards(), 1);
-    assert_eq!(failure.cause(), &RuntimeError::RunNotFound);
-    assert_eq!(failure.remaining().active_run_count(), 1);
-    assert_eq!(failure.remaining().pending_timer_count(), 1);
-    assert_eq!(failure.remaining().command_queue_depth(), 0);
-    assert_eq!(runtime.pending_boundary_snapshot(64), *failure.remaining());
-    assert!(queue.pending_profile_counts()?.journaled > 0);
+    proptest::prop_assert_eq!(failure.phase(), ShutdownPhase::ShardDrain { shard: 1 });
+    proptest::prop_assert_eq!(failure.completed_shards(), 1);
+    proptest::prop_assert_eq!(failure.cause(), &RuntimeError::RunNotFound);
+    proptest::prop_assert_eq!(failure.remaining().active_run_count(), 1);
+    proptest::prop_assert_eq!(failure.remaining().pending_timer_count(), 1);
+    proptest::prop_assert_eq!(failure.remaining().command_queue_depth(), 0);
+    proptest::prop_assert_eq!(
+        &runtime.pending_boundary_snapshot(64),
+        &*failure.remaining()
+    );
+    proptest::prop_assert!(queue.pending_profile_counts()?.journaled > 0);
     Ok(())
 }
 
 #[test]
-fn quota_release_failure_preserves_pending_timer_authority() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn quota_release_failure_preserves_pending_timer_authority() -> proptest::test_runner::TestCaseResult
+{
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut runtime = runtime(&journal, &queue)?;
     runtime.set_resource_quotas(1_000_000, 1_000_000)?;
     let run = RunId::new(770);
-    let mut parts = waiting_workflow()?.to_parts();
+    let mut parts = waiting_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?
+        .to_parts();
     parts.nodes = Box::from([
         vb_core::workflow::node(
             vb_core::ids::StepIdx::ZERO,
@@ -242,8 +275,7 @@ fn quota_release_failure_preserves_pending_timer_authority() -> TestResult {
     let workflow = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
     let contract = vb_core::action::ActionContract {
         id: vb_core::ids::ActionId::new(0),
-        name: vb_core::action::ActionName::new("shutdown-cost-action")
-            .map_err(|error| error.to_string())?,
+        name: vb_core::action::ActionName::new("shutdown-cost-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -254,32 +286,37 @@ fn quota_release_failure_preserves_pending_timer_authority() -> TestResult {
         retry_safety: vb_core::action::RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    accept_workflow(&journal, &workflow, std::slice::from_ref(&contract))?;
+    accept_workflow(&journal, &workflow, std::slice::from_ref(&contract))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     runtime.submit_direct_with_grants_and_contracts(
         run,
         workflow,
         vb_core::capability::CapabilitySet::empty(),
         Box::from([contract]),
     )?;
-    assert!(runtime.tick_all()?);
+    proptest::prop_assert!(runtime.tick_all()?);
     let before = runtime.pending_boundary_snapshot(64);
-    assert_eq!(before.active_run_count(), 1);
-    assert_eq!(before.pending_timer_count(), 1);
+    proptest::prop_assert_eq!(before.active_run_count(), 1);
+    proptest::prop_assert_eq!(before.pending_timer_count(), 1);
     let charged = runtime.global_cost_usage();
-    assert!(charged > 0);
+    proptest::prop_assert!(charged > 0);
     runtime.quota.release(None, charged)?;
     let failure = match runtime.shutdown_graceful() {
         Err(failure) => failure,
-        Ok(_) => return Err("underflowed quota must fail shutdown".into()),
+        Ok(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "underflowed quota must fail shutdown",
+            ));
+        }
     };
-    assert_eq!(failure.phase(), ShutdownPhase::QuotaRelease);
-    assert_eq!(
+    proptest::prop_assert_eq!(failure.phase(), ShutdownPhase::QuotaRelease);
+    proptest::prop_assert_eq!(
         failure.cause(),
         &RuntimeError::ResourceAccountingUnderflow {
             resource: "global_quota_cost_units",
         }
     );
-    assert_eq!(failure.remaining(), &before);
-    assert_eq!(runtime.pending_boundary_snapshot(64), before);
+    proptest::prop_assert_eq!(failure.remaining(), &before);
+    proptest::prop_assert_eq!(runtime.pending_boundary_snapshot(64), before);
     Ok(())
 }

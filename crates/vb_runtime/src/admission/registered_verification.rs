@@ -64,16 +64,16 @@ mod tests {
     }
 
     #[test]
-    fn malformed_ir_preserves_decoder_error_only_for_recovery() -> Result<(), String> {
-        let mut artifact = artifact()?;
+    fn malformed_ir_preserves_decoder_error_only_for_recovery()
+    -> proptest::test_runner::TestCaseResult {
+        let mut artifact = artifact().map_err(proptest::test_runner::TestCaseError::fail)?;
         artifact.ir.clear();
-        artifact.digest = vb_storage::admission::accepted_artifact_digest(&artifact)
-            .map_err(|error| error.to_string())?;
+        artifact.digest = vb_storage::admission::accepted_artifact_digest(&artifact)?;
         artifact.verification.digest = artifact.digest;
         let store = MissingAcceptedArtifactStore;
         let detailed =
             verify_stored_artifact_detailed(&store, &artifact, Some(RuntimePolicy::Strict));
-        assert_eq!(
+        proptest::prop_assert_eq!(
             detailed.as_ref().err().map(|error| error.to_string()),
             Some(
                 vb_storage::JournalError::PostcardDecodeFailed(
@@ -82,7 +82,7 @@ mod tests {
                 .to_string()
             )
         );
-        assert!(matches!(
+        proptest::prop_assert!(matches!(
             detailed,
             Err(StoredArtifactVerificationError::Storage(
                 vb_storage::JournalError::PostcardDecodeFailed(
@@ -90,7 +90,7 @@ mod tests {
                 )
             ))
         ));
-        assert_eq!(
+        proptest::prop_assert_eq!(
             verify_stored_artifact(&store, &artifact, Some(RuntimePolicy::Strict)).map(|_| ()),
             Err(ArtifactEnvelopeError::ArtifactEvidenceInvalid)
         );
@@ -98,17 +98,18 @@ mod tests {
     }
 
     #[test]
-    fn checksum_failure_keeps_storage_cause_and_public_classification() -> Result<(), String> {
-        let mut artifact = artifact()?;
+    fn checksum_failure_keeps_storage_cause_and_public_classification()
+    -> proptest::test_runner::TestCaseResult {
+        let mut artifact = artifact().map_err(proptest::test_runner::TestCaseError::fail)?;
         artifact.ir.push(0);
         let store = MissingAcceptedArtifactStore;
-        assert!(matches!(
+        proptest::prop_assert!(matches!(
             verify_stored_artifact_detailed(&store, &artifact, Some(RuntimePolicy::Strict)),
             Err(StoredArtifactVerificationError::Storage(
                 vb_storage::JournalError::ArtifactChecksumMismatch
             ))
         ));
-        assert_eq!(
+        proptest::prop_assert_eq!(
             verify_stored_artifact(&store, &artifact, Some(RuntimePolicy::Strict)).map(|_| ()),
             Err(ArtifactEnvelopeError::ArtifactEvidenceInvalid)
         );
@@ -116,16 +117,17 @@ mod tests {
     }
 
     #[test]
-    fn policy_failure_keeps_storage_cause_and_public_classification() -> Result<(), String> {
-        let artifact = artifact()?;
+    fn policy_failure_keeps_storage_cause_and_public_classification()
+    -> proptest::test_runner::TestCaseResult {
+        let artifact = artifact().map_err(proptest::test_runner::TestCaseError::fail)?;
         let store = MissingAcceptedArtifactStore;
-        assert!(matches!(
+        proptest::prop_assert!(matches!(
             verify_stored_artifact_detailed(&store, &artifact, Some(RuntimePolicy::Journaled)),
             Err(StoredArtifactVerificationError::Storage(
                 vb_storage::JournalError::ArtifactMalformed
             ))
         ));
-        assert_eq!(
+        proptest::prop_assert_eq!(
             verify_stored_artifact(&store, &artifact, Some(RuntimePolicy::Journaled)).map(|_| ()),
             Err(ArtifactEnvelopeError::ArtifactEvidenceInvalid)
         );
@@ -133,10 +135,12 @@ mod tests {
     }
 
     #[test]
-    fn packed_evidence_without_catalog_remains_rejected() -> Result<(), String> {
-        let mut artifact = artifact()?;
+    fn packed_evidence_without_catalog_remains_rejected() -> proptest::test_runner::TestCaseResult {
+        let mut artifact = artifact().map_err(proptest::test_runner::TestCaseError::fail)?;
         let ArtifactEvidence::Verified(base) = artifact.verification.evidence.clone() else {
-            return Err(String::from("expected verified fixture evidence"));
+            return Err(proptest::test_runner::TestCaseError::fail(String::from(
+                "expected verified fixture evidence",
+            )));
         };
         artifact.verification.evidence =
             ArtifactEvidence::Packed(Box::new(PackedArtifactEvidence {
@@ -144,13 +148,13 @@ mod tests {
                 packs: Box::new([]),
             }));
         let store = MissingAcceptedArtifactStore;
-        assert!(matches!(
+        proptest::prop_assert!(matches!(
             verify_stored_artifact_detailed(&store, &artifact, Some(RuntimePolicy::Strict)),
             Err(StoredArtifactVerificationError::Envelope(
                 ArtifactEnvelopeError::ArtifactEvidenceInvalid
             ))
         ));
-        assert_eq!(
+        proptest::prop_assert_eq!(
             verify_stored_artifact(&store, &artifact, Some(RuntimePolicy::Strict)).map(|_| ()),
             Err(ArtifactEnvelopeError::ArtifactEvidenceInvalid)
         );
@@ -158,10 +162,13 @@ mod tests {
     }
 
     #[test]
-    fn missing_catalog_recovery_string_uses_established_text() -> Result<(), String> {
-        let mut artifact = artifact()?;
+    fn missing_catalog_recovery_string_uses_established_text()
+    -> proptest::test_runner::TestCaseResult {
+        let mut artifact = artifact().map_err(proptest::test_runner::TestCaseError::fail)?;
         let ArtifactEvidence::Verified(base) = artifact.verification.evidence.clone() else {
-            return Err(String::from("expected verified fixture evidence"));
+            return Err(proptest::test_runner::TestCaseError::fail(String::from(
+                "expected verified fixture evidence",
+            )));
         };
         artifact.verification.evidence =
             ArtifactEvidence::Packed(Box::new(PackedArtifactEvidence {
@@ -171,25 +178,25 @@ mod tests {
         let store = MissingAcceptedArtifactStore;
         let detailed =
             verify_stored_artifact_detailed(&store, &artifact, Some(RuntimePolicy::Strict));
-        let error = detailed
-            .err()
-            .ok_or("expected detailed error for missing catalog")?;
+        let error = detailed.err().ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "expected detailed error for missing catalog",
+            )
+        })?;
         let recovery_string = error.to_string();
-        assert_eq!(recovery_string, "artifact evidence verification failed");
+        proptest::prop_assert_eq!(recovery_string, "artifact evidence verification failed");
         Ok(())
     }
 
     #[test]
-    fn valid_verified_artifact_keeps_both_success_paths() -> Result<(), String> {
-        let artifact = artifact()?;
+    fn valid_verified_artifact_keeps_both_success_paths() -> proptest::test_runner::TestCaseResult {
+        let artifact = artifact().map_err(proptest::test_runner::TestCaseError::fail)?;
         let store = MissingAcceptedArtifactStore;
         let detailed =
-            verify_stored_artifact_detailed(&store, &artifact, Some(RuntimePolicy::Strict))
-                .map_err(|error| error.to_string())?;
-        let public = verify_stored_artifact(&store, &artifact, Some(RuntimePolicy::Strict))
-            .map_err(|error| error.to_string())?;
-        assert_eq!(detailed.digest(), artifact.source_digest);
-        assert_eq!(public, detailed);
+            verify_stored_artifact_detailed(&store, &artifact, Some(RuntimePolicy::Strict))?;
+        let public = verify_stored_artifact(&store, &artifact, Some(RuntimePolicy::Strict))?;
+        proptest::prop_assert_eq!(detailed.digest(), artifact.source_digest);
+        proptest::prop_assert_eq!(public, detailed);
         Ok(())
     }
 

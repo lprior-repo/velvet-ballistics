@@ -2,12 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 
 use vb_core::ids::{ActionId, StepIdx};
@@ -63,13 +59,18 @@ fn timer_kind_retry_and_delayed_action_are_distinct() {
 }
 
 #[test]
-fn timer_kind_delayed_action_preserves_action_id() {
+fn timer_kind_delayed_action_preserves_action_id() -> proptest::test_runner::TestCaseResult {
     let action_id = ActionId::new(42);
     let kind = TimerKind::DelayedAction(action_id);
     match kind {
-        TimerKind::DelayedAction(aid) => assert_eq!(aid, ActionId::new(42)),
-        _ => panic!("expected DelayedAction variant"),
+        TimerKind::DelayedAction(aid) => proptest::prop_assert_eq!(aid, ActionId::new(42)),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected DelayedAction variant",
+            ));
+        }
     }
+    Ok(())
 }
 
 #[test]

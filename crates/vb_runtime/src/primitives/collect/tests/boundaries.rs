@@ -1,6 +1,6 @@
 #[test]
-fn collect_start_items_at_exact_limit_boundary() {
-    let mut run = fresh_frame();
+fn collect_start_items_at_exact_limit_boundary() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -11,7 +11,7 @@ fn collect_start_items_at_exact_limit_boundary() {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -24,13 +24,14 @@ fn collect_start_items_at_exact_limit_boundary() {
         Some(output),
         None,
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn collect_start_items_exceeding_limit_by_one() {
-    let mut run = fresh_frame();
+fn collect_start_items_exceeding_limit_by_one() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -44,7 +45,7 @@ fn collect_start_items_exceeding_limit_by_one() {
             SlotValue::I64(3),
             SlotValue::I64(4),
         ],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -60,14 +61,15 @@ fn collect_start_items_exceeding_limit_by_one() {
     match result {
         Err(EngineError::CollectItemLimitExceeded) => {}
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn collect_start_first_page_smaller_than_total() {
-    let mut run = fresh_frame();
+fn collect_start_first_page_smaller_than_total() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -83,7 +85,7 @@ fn collect_start_first_page_smaller_than_total() {
             SlotValue::I64(4),
             SlotValue::I64(5),
         ],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -96,23 +98,25 @@ fn collect_start_first_page_smaller_than_total() {
         Some(output),
         None,
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    match *run.read_slot(output).expect("must read") {
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    match *run.read_slot(output)? {
         SlotValue::List(id) => {
-            let items = store.list(id).expect("must read");
-            assert_eq!(items.len(), 2);
-            assert_eq!(items.get(0), Some(&SlotValue::I64(1)));
-            assert_eq!(items.get(1), Some(&SlotValue::I64(2)));
+            let items = store.list(id)?;
+            proptest::prop_assert_eq!(items.len(), 2);
+            proptest::prop_assert_eq!(items.get(0), Some(&SlotValue::I64(1)));
+            proptest::prop_assert_eq!(items.get(1), Some(&SlotValue::I64(2)));
         }
         other => {
-            assert_eq!(other, SlotValue::I64(0));
+            proptest::prop_assert_eq!(other, SlotValue::I64(0));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn collect_start_page_size_larger_than_items_clamps_to_item_count() {
-    let mut run = fresh_frame();
+fn collect_start_page_size_larger_than_items_clamps_to_item_count()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -122,7 +126,7 @@ fn collect_start_page_size_larger_than_items_clamps_to_item_count() {
         &mut store,
         source,
         vec![SlotValue::I64(42), SlotValue::I64(99)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -135,21 +139,22 @@ fn collect_start_page_size_larger_than_items_clamps_to_item_count() {
         Some(output),
         None,
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    match *run.read_slot(output).expect("must read") {
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    match *run.read_slot(output)? {
         SlotValue::List(id) => {
-            let items = store.list(id).expect("must read");
-            assert_eq!(items.len(), 2);
+            let items = store.list(id)?;
+            proptest::prop_assert_eq!(items.len(), 2);
         }
         other => {
-            assert_eq!(other, SlotValue::I64(0));
+            proptest::prop_assert_eq!(other, SlotValue::I64(0));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn collect_next_progresses_pages_then_jumps_done() {
-    let mut run = fresh_frame();
+fn collect_next_progresses_pages_then_jumps_done() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -161,7 +166,7 @@ fn collect_next_progresses_pages_then_jumps_done() {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
     let start = collect_start(
         &mut run,
         &mut store,
@@ -174,35 +179,36 @@ fn collect_next_progresses_pages_then_jumps_done() {
         Some(collector),
         None,
     );
-    assert_eq!(start, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(start, Ok(vb_core::EngineSignal::Continue));
     assert_slot_list_items(
         &run,
         &store,
         collector,
         &[SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     let next = collect_next(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(next, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(3)]);
+    proptest::prop_assert_eq!(next, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(3)])?;
     let finished = collect_next(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(finished, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(finished, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
     assert_slot_list_items(
         &run,
         &store,
         collector,
         &[SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
+    Ok(())
 }
 
 #[test]
-fn collect_start_null_source_returns_type_mismatch() {
-    let mut run = fresh_frame();
+fn collect_start_null_source_returns_type_mismatch() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
-    run.write_slot(source, SlotValue::Null).expect("write");
+    run.write_slot(source, SlotValue::Null)?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -217,18 +223,19 @@ fn collect_start_null_source_returns_type_mismatch() {
     );
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
-            assert_eq!(expected, "list");
-            assert_eq!(found, "null");
+            proptest::prop_assert_eq!(expected, "list");
+            proptest::prop_assert_eq!(found, "null");
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn collect_start_page_size_one_single_item_per_page() {
-    let mut run = fresh_frame();
+fn collect_start_page_size_one_single_item_per_page() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -238,7 +245,7 @@ fn collect_start_page_size_one_single_item_per_page() {
         &mut store,
         source,
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -251,22 +258,23 @@ fn collect_start_page_size_one_single_item_per_page() {
         Some(output),
         None,
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    match *run.read_slot(output).expect("must read") {
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    match *run.read_slot(output)? {
         SlotValue::List(id) => {
-            let items = store.list(id).expect("must read");
-            assert_eq!(items.len(), 1);
-            assert_eq!(items.get(0), Some(&SlotValue::I64(10)));
+            let items = store.list(id)?;
+            proptest::prop_assert_eq!(items.len(), 1);
+            proptest::prop_assert_eq!(items.get(0), Some(&SlotValue::I64(10)));
         }
         other => {
-            assert_eq!(other, SlotValue::I64(0));
+            proptest::prop_assert_eq!(other, SlotValue::I64(0));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn collect_start_rejects_page_size_above_limit() {
-    let mut run = fresh_frame();
+fn collect_start_rejects_page_size_above_limit() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -275,7 +283,7 @@ fn collect_start_rejects_page_size_above_limit() {
         &mut store,
         source,
         vec![SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -288,17 +296,18 @@ fn collect_start_rejects_page_size_above_limit() {
         Some(SlotIdx::new(1)),
         None,
     );
-    assert_eq!(result, Err(EngineError::CollectPageLimitExceeded));
-    assert_eq!(run.pc(), StepIdx::ZERO);
+    proptest::prop_assert_eq!(result, Err(EngineError::CollectPageLimitExceeded));
+    proptest::prop_assert_eq!(run.pc(), StepIdx::ZERO);
+    Ok(())
 }
 
 #[test]
-fn collect_start_page_size_u32_max_returns_error() {
-    let mut run = fresh_frame();
+fn collect_start_page_size_u32_max_returns_error() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
-    list_in_slot(&mut run, &mut store, source, vec![SlotValue::I64(1)]);
+    list_in_slot(&mut run, &mut store, source, vec![SlotValue::I64(1)])?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -311,12 +320,13 @@ fn collect_start_page_size_u32_max_returns_error() {
         Some(SlotIdx::new(1)),
         None,
     );
-    assert_eq!(result, Err(EngineError::CollectPageLimitExceeded));
+    proptest::prop_assert_eq!(result, Err(EngineError::CollectPageLimitExceeded));
+    Ok(())
 }
 
 #[test]
-fn collect_start_page_size_at_limit_boundary() {
-    let mut run = fresh_frame();
+fn collect_start_page_size_at_limit_boundary() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -326,7 +336,7 @@ fn collect_start_page_size_at_limit_boundary() {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -339,13 +349,14 @@ fn collect_start_page_size_at_limit_boundary() {
         Some(output),
         None,
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
+    Ok(())
 }
 
 #[test]
-fn collect_start_page_size_exactly_one_over_limit() {
-    let mut run = fresh_frame();
+fn collect_start_page_size_exactly_one_over_limit() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -354,7 +365,7 @@ fn collect_start_page_size_exactly_one_over_limit() {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -367,12 +378,13 @@ fn collect_start_page_size_exactly_one_over_limit() {
         Some(SlotIdx::new(1)),
         None,
     );
-    assert_eq!(result, Err(EngineError::CollectPageLimitExceeded));
+    proptest::prop_assert_eq!(result, Err(EngineError::CollectPageLimitExceeded));
+    Ok(())
 }
 
 #[test]
-fn collect_start_with_time_limit_stores_limit_in_state() {
-    let mut run = fresh_frame();
+fn collect_start_with_time_limit_stores_limit_in_state() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -384,7 +396,7 @@ fn collect_start_with_time_limit_stores_limit_in_state() {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -397,15 +409,21 @@ fn collect_start_with_time_limit_stores_limit_in_state() {
         Some(collector),
         Some(60000),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     let state = states.entries.values().next();
-    assert!(state.is_some());
-    assert_eq!(state.unwrap().time_limit_ms, Some(60000));
+    proptest::prop_assert!(state.is_some());
+    proptest::prop_assert_eq!(
+        state
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?
+            .time_limit_ms,
+        Some(60000)
+    );
+    Ok(())
 }
 
 #[test]
-fn collect_start_without_time_limit_stores_none() {
-    let mut run = fresh_frame();
+fn collect_start_without_time_limit_stores_none() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -417,7 +435,7 @@ fn collect_start_without_time_limit_stores_none() {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -430,13 +448,14 @@ fn collect_start_without_time_limit_stores_none() {
         Some(collector),
         None,
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(
         states
             .capture_state(run.run_id(), collector)
             .map(|state| state.time_limit_ms),
         Some(None),
     );
+    Ok(())
 }
 
 #[test]
@@ -460,7 +479,7 @@ fn check_time_limit_returns_error_when_exceeded() {
 }
 
 #[test]
-fn check_time_limit_ok_when_not_exceeded() -> Result<(), EngineError> {
+fn check_time_limit_ok_when_not_exceeded() -> proptest::test_runner::TestCaseResult {
     let now = millis_since_epoch()?;
     let state = CollectPaginationState {
         run_id: RunId::new(1),
@@ -474,7 +493,7 @@ fn check_time_limit_ok_when_not_exceeded() -> Result<(), EngineError> {
         time_limit_ms: Some(60000),
         start_millis: now,
     };
-    assert_eq!(check_time_limit(&state), Ok(()));
+    proptest::prop_assert_eq!(check_time_limit(&state), Ok(()));
     Ok(())
 }
 
@@ -494,7 +513,6 @@ fn check_time_limit_ok_when_no_limit_set() {
     };
     assert_eq!(check_time_limit(&state), Ok(()));
 }
-
 
 fn ensure(condition: bool, message: impl Into<String>) -> Result<(), String> {
     if condition {

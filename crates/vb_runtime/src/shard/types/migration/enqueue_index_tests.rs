@@ -45,9 +45,12 @@ mod enqueue_index_update_tests {
     }
 
     #[test]
-    fn occupied_updates_preserve_every_key_order_and_unrelated_value() -> TestResult {
+    fn occupied_updates_preserve_every_key_order_and_unrelated_value()
+    -> proptest::test_runner::TestCaseResult {
         let fixture = Fixture::new()?;
-        let mut indexes = fixture.indexes()?;
+        let mut indexes = fixture
+            .indexes()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         for key in 0_u32..7 {
             let run = RunId::new(u64::from(key));
             let _old = indexes.pending.insert(run, key);
@@ -59,16 +62,19 @@ mod enqueue_index_update_tests {
             admitted_depth: Some((RunId::new(3), 31)),
             submission: Some((RunId::new(4), 41)),
         });
-        assert_eq!(contents(&indexes.pending), expected(2, 21));
-        assert_eq!(contents(&indexes.admitted), expected(3, 31));
-        assert_eq!(contents(&indexes.submissions), expected(4, 41));
+        proptest::prop_assert_eq!(contents(&indexes.pending), expected(2, 21));
+        proptest::prop_assert_eq!(contents(&indexes.admitted), expected(3, 31));
+        proptest::prop_assert_eq!(contents(&indexes.submissions), expected(4, 41));
         Ok(())
     }
 
     #[test]
-    fn missing_updates_append_and_none_fields_preserve_other_indexes() -> TestResult {
+    fn missing_updates_append_and_none_fields_preserve_other_indexes()
+    -> proptest::test_runner::TestCaseResult {
         let fixture = Fixture::new()?;
-        let mut indexes = fixture.indexes()?;
+        let mut indexes = fixture
+            .indexes()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         indexes.update(PendingIndexUpdate {
             pending: Some((RunId::new(10), 1)),
             admitted_depth: Some((RunId::new(10), 9)),
@@ -79,15 +85,15 @@ mod enqueue_index_update_tests {
             admitted_depth: Some((RunId::new(20), 7)),
             submission: Some((RunId::new(20), 2)),
         });
-        assert_eq!(
+        proptest::prop_assert_eq!(
             contents(&indexes.pending),
             vec![(RunId::new(10), 1), (RunId::new(20), 2)]
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             contents(&indexes.admitted),
             vec![(RunId::new(10), 9), (RunId::new(20), 7)]
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             contents(&indexes.submissions),
             vec![(RunId::new(10), 1), (RunId::new(20), 2)]
         );
@@ -98,21 +104,21 @@ mod enqueue_index_update_tests {
             admitted_depth: None,
             submission: None,
         });
-        assert_eq!(
+        proptest::prop_assert_eq!(
             contents(&indexes.pending),
             vec![(RunId::new(10), 3), (RunId::new(20), 2)]
         );
-        assert_eq!(contents(&indexes.admitted), admitted);
-        assert_eq!(contents(&indexes.submissions), submissions);
+        proptest::prop_assert_eq!(&contents(&indexes.admitted), &admitted);
+        proptest::prop_assert_eq!(&contents(&indexes.submissions), &submissions);
         let pending = contents(&indexes.pending);
         indexes.update(PendingIndexUpdate {
             pending: None,
             admitted_depth: None,
             submission: None,
         });
-        assert_eq!(contents(&indexes.pending), pending);
-        assert_eq!(contents(&indexes.admitted), admitted);
-        assert_eq!(contents(&indexes.submissions), submissions);
+        proptest::prop_assert_eq!(contents(&indexes.pending), pending);
+        proptest::prop_assert_eq!(contents(&indexes.admitted), admitted);
+        proptest::prop_assert_eq!(contents(&indexes.submissions), submissions);
         Ok(())
     }
 }

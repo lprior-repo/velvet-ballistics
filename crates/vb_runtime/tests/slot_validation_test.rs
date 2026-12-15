@@ -76,7 +76,7 @@ fn make_wf_with_kind(
 }
 
 #[test]
-fn wait_until_node_requires_timer_registration() -> Result<(), String> {
+fn wait_until_node_requires_timer_registration() -> proptest::test_runner::TestCaseResult {
     let wf = make_wf_with_kind(
         CompiledNodeKind::WaitUntil {
             deadline_slot: SlotIdx::ZERO,
@@ -84,14 +84,14 @@ fn wait_until_node_requires_timer_registration() -> Result<(), String> {
         1,
         &[0],
     )
-    .ok_or("WaitUntil workflow")?;
-    let state = make_run_state(wf)?;
-    assert!(timer_registration_required(&state, StepIdx::ZERO));
+    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("WaitUntil workflow"))?;
+    let state = make_run_state(wf).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(timer_registration_required(&state, StepIdx::ZERO));
     Ok(())
 }
 
 #[test]
-fn wait_event_with_timeout_requires_timer_registration() -> Result<(), String> {
+fn wait_event_with_timeout_requires_timer_registration() -> proptest::test_runner::TestCaseResult {
     let wf = make_wf_with_kind(
         CompiledNodeKind::WaitEvent {
             event: SlotIdx::ZERO,
@@ -100,14 +100,15 @@ fn wait_event_with_timeout_requires_timer_registration() -> Result<(), String> {
         2,
         &[0, 1],
     )
-    .ok_or("WaitEvent+timeout workflow")?;
-    let state = make_run_state(wf)?;
-    assert!(timer_registration_required(&state, StepIdx::ZERO));
+    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("WaitEvent+timeout workflow"))?;
+    let state = make_run_state(wf).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(timer_registration_required(&state, StepIdx::ZERO));
     Ok(())
 }
 
 #[test]
-fn wait_event_without_timeout_does_not_require_timer_registration() -> Result<(), String> {
+fn wait_event_without_timeout_does_not_require_timer_registration()
+-> proptest::test_runner::TestCaseResult {
     let wf = make_wf_with_kind(
         CompiledNodeKind::WaitEvent {
             event: SlotIdx::ZERO,
@@ -116,14 +117,14 @@ fn wait_event_without_timeout_does_not_require_timer_registration() -> Result<()
         1,
         &[0],
     )
-    .ok_or("WaitEvent no-timeout workflow")?;
-    let state = make_run_state(wf)?;
-    assert!(!timer_registration_required(&state, StepIdx::ZERO));
+    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("WaitEvent no-timeout workflow"))?;
+    let state = make_run_state(wf).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(!timer_registration_required(&state, StepIdx::ZERO));
     Ok(())
 }
 
 #[test]
-fn ask_with_timeout_requires_timer_registration() -> Result<(), String> {
+fn ask_with_timeout_requires_timer_registration() -> proptest::test_runner::TestCaseResult {
     let wf = make_wf_with_kind(
         CompiledNodeKind::Ask {
             prompt: SlotIdx::ZERO,
@@ -132,14 +133,15 @@ fn ask_with_timeout_requires_timer_registration() -> Result<(), String> {
         2,
         &[0, 1],
     )
-    .ok_or("Ask+timeout workflow")?;
-    let state = make_run_state(wf)?;
-    assert!(timer_registration_required(&state, StepIdx::ZERO));
+    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("Ask+timeout workflow"))?;
+    let state = make_run_state(wf).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(timer_registration_required(&state, StepIdx::ZERO));
     Ok(())
 }
 
 #[test]
-fn ask_without_timeout_does_not_require_timer_registration() -> Result<(), String> {
+fn ask_without_timeout_does_not_require_timer_registration() -> proptest::test_runner::TestCaseResult
+{
     let wf = make_wf_with_kind(
         CompiledNodeKind::Ask {
             prompt: SlotIdx::ZERO,
@@ -148,14 +150,14 @@ fn ask_without_timeout_does_not_require_timer_registration() -> Result<(), Strin
         1,
         &[0],
     )
-    .ok_or("Ask no-timeout workflow")?;
-    let state = make_run_state(wf)?;
-    assert!(!timer_registration_required(&state, StepIdx::ZERO));
+    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("Ask no-timeout workflow"))?;
+    let state = make_run_state(wf).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(!timer_registration_required(&state, StepIdx::ZERO));
     Ok(())
 }
 
 #[test]
-fn do_node_does_not_require_timer_registration() -> Result<(), String> {
+fn do_node_does_not_require_timer_registration() -> proptest::test_runner::TestCaseResult {
     let wf = make_wf_with_kind(
         CompiledNodeKind::Do {
             action: ActionId::new(0),
@@ -164,14 +166,14 @@ fn do_node_does_not_require_timer_registration() -> Result<(), String> {
         1,
         &[0],
     )
-    .ok_or("Do workflow")?;
-    let state = make_run_state(wf)?;
-    assert!(!timer_registration_required(&state, StepIdx::ZERO));
+    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("Do workflow"))?;
+    let state = make_run_state(wf).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(!timer_registration_required(&state, StepIdx::ZERO));
     Ok(())
 }
 
 #[test]
-fn finish_node_does_not_require_timer_registration() -> Result<(), String> {
+fn finish_node_does_not_require_timer_registration() -> proptest::test_runner::TestCaseResult {
     let wf = make_wf_with_kind(
         CompiledNodeKind::Finish {
             result: SlotIdx::ZERO,
@@ -179,14 +181,15 @@ fn finish_node_does_not_require_timer_registration() -> Result<(), String> {
         1,
         &[0],
     )
-    .ok_or("Finish workflow")?;
-    let state = make_run_state(wf)?;
-    assert!(!timer_registration_required(&state, StepIdx::ZERO));
+    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("Finish workflow"))?;
+    let state = make_run_state(wf).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(!timer_registration_required(&state, StepIdx::ZERO));
     Ok(())
 }
 
 #[test]
-fn timer_registration_required_returns_false_for_out_of_bounds_step() -> Result<(), String> {
+fn timer_registration_required_returns_false_for_out_of_bounds_step()
+-> proptest::test_runner::TestCaseResult {
     let wf = make_wf_with_kind(
         CompiledNodeKind::WaitUntil {
             deadline_slot: SlotIdx::ZERO,
@@ -194,8 +197,8 @@ fn timer_registration_required_returns_false_for_out_of_bounds_step() -> Result<
         1,
         &[0],
     )
-    .ok_or("WaitUntil workflow")?;
-    let state = make_run_state(wf)?;
-    assert!(!timer_registration_required(&state, StepIdx::new(99)));
+    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("WaitUntil workflow"))?;
+    let state = make_run_state(wf).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(!timer_registration_required(&state, StepIdx::new(99)));
     Ok(())
 }

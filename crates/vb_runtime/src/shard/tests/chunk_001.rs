@@ -3,7 +3,7 @@ use vb_core::ActionFailureCode;
 use vb_core::SlotValue;
 use vb_core::action::RetryPolicy as VbRetryPolicy;
 use vb_core::ids::{ActionId, ConstIdx, SlotIdx, WorkflowDigest};
-use vb_core::workflow::{ CompiledNodeKind, ResourceContract, WorkflowParts};
+use vb_core::workflow::{CompiledNodeKind, ResourceContract, WorkflowParts};
 
 use crate::RuntimeError;
 use crate::counters::ShardCounters;
@@ -19,7 +19,11 @@ use crate::shard::types::{PendingTimer, PendingTimerKind};
 
 fn timer_command(shard: &Shard, run: super::RunId) -> Option<ShardCommand> {
     let entry = shard.timer_entry(run)?;
-    std::thread::sleep(entry.deadline.saturating_duration_since(std::time::Instant::now()));
+    std::thread::sleep(
+        entry
+            .deadline
+            .saturating_duration_since(std::time::Instant::now()),
+    );
     Some(ShardCommand::TimerFired {
         run: entry.run,
         generation: entry.generation,
@@ -49,7 +53,15 @@ fn insert_pending_timer_for_live_run(
 }
 
 fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let node = vb_core::workflow::node(vb_core::ids::StepIdx::ZERO, CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::new(0), }, Some(SlotIdx::ZERO), None);
+    let node = vb_core::workflow::node(
+        vb_core::ids::StepIdx::ZERO,
+        CompiledNodeKind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::new(0),
+        },
+        Some(SlotIdx::ZERO),
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -74,10 +86,41 @@ fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 }
 
 fn action_with_error_handler_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let guard = vb_core::workflow::node(vb_core::ids::StepIdx::ZERO, CompiledNodeKind::ErrorHandler { body: vb_core::ids::StepIdx::new(1), handler: vb_core::ids::StepIdx::new(2), error_slot: None.into(), }, None, None);
-    let action = vb_core::workflow::node(vb_core::ids::StepIdx::new(1), CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::new(0), }, Some(SlotIdx::new(0)), Some(vb_core::ids::StepIdx::new(3)));
-    let handler = vb_core::workflow::node(vb_core::ids::StepIdx::new(2), CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(0)), Some(vb_core::ids::StepIdx::new(3)));
-    let finish = vb_core::workflow::node(vb_core::ids::StepIdx::new(3), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);
+    let guard = vb_core::workflow::node(
+        vb_core::ids::StepIdx::ZERO,
+        CompiledNodeKind::ErrorHandler {
+            body: vb_core::ids::StepIdx::new(1),
+            handler: vb_core::ids::StepIdx::new(2),
+            error_slot: None.into(),
+        },
+        None,
+        None,
+    );
+    let action = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(1),
+        CompiledNodeKind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(vb_core::ids::StepIdx::new(3)),
+    );
+    let handler = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(2),
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(vb_core::ids::StepIdx::new(3)),
+    );
+    let finish = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(3),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(0),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -113,7 +156,8 @@ fn action_ticket(run: super::RunId, step: vb_core::ids::StepIdx) -> vb_core::act
         attempt: 1,
         idempotency_key: vb_core::action::compute_action_idempotency_key(run, 1, seq, action),
         capacity: 1,
-     fencing_token: 0, }
+        fencing_token: 0,
+    }
 }
 
 fn pending_action_ticket(
@@ -181,7 +225,8 @@ fn retry_attempt_counter_increments_until_policy_exhaustion() {
         attempt: 1,
         idempotency_key: 0,
         capacity: 1,
-     fencing_token: 0, };
+        fencing_token: 0,
+    };
     let policy = crate::engine::RetryPolicy {
         max_attempts: 2,
         base_delay_ms: 0,
@@ -199,27 +244,29 @@ fn retry_attempt_counter_increments_until_policy_exhaustion() {
 }
 
 #[test]
-fn action_failed_routes_to_nearby_error_handler() {
+fn action_failed_routes_to_nearby_error_handler() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(workflow) = action_with_error_handler_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = super::RunId::new(301);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
             inputs: Box::from([(SlotIdx::ZERO, SlotValue::I64(0))])
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let ticket = pending_action_ticket(&shard, run, vb_core::ids::StepIdx::new(1), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket,
             failure: timeout_failure(),
@@ -227,19 +274,21 @@ fn action_failed_routes_to_nearby_error_handler() {
         Ok(())
     );
 
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
-    assert_eq!(shard.counters().snapshot().runs_failed, 0);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 0);
+    Ok(())
 }
 
 #[test]
-fn action_failed_without_error_handler_fails_run() -> Result<(), Box<dyn Error>> {
+fn action_failed_without_error_handler_fails_run() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = suspended_workflow().ok_or("no workflow")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("no workflow"))?;
     let run = super::RunId::new(302);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -249,9 +298,11 @@ fn action_failed_without_error_handler_fails_run() -> Result<(), Box<dyn Error>>
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    let ticket = shard.pending_action_get(run).ok_or("missing ticket")?;
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    let ticket = shard
+        .pending_action_get(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing ticket"))?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket,
             failure: timeout_failure(),
@@ -259,19 +310,20 @@ fn action_failed_without_error_handler_fails_run() -> Result<(), Box<dyn Error>>
         Ok(())
     );
 
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_failed, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
     Ok(())
 }
 
 #[test]
-fn submit_rejects_duplicate_run_id() -> Result<(), Box<dyn Error>> {
+fn submit_rejects_duplicate_run_id() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = suspended_workflow().ok_or("no workflow")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("no workflow"))?;
     let run = super::RunId::new(451);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: workflow.clone(),
@@ -281,8 +333,8 @@ fn submit_rejects_duplicate_run_id() -> Result<(), Box<dyn Error>> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -293,7 +345,7 @@ fn submit_rejects_duplicate_run_id() -> Result<(), Box<dyn Error>> {
         Ok(())
     );
 
-    assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
     Ok(())
 }

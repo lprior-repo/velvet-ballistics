@@ -1,5 +1,3 @@
-
-
 #[test]
 fn runtime_journal_event_run_submitted_has_correct_run_id() {
     let run = vb_core::ids::RunId::new(1);
@@ -13,14 +11,16 @@ fn runtime_journal_event_run_finished_has_correct_run_id() {
     let run = vb_core::ids::RunId::new(2);
     let event = super::RuntimeJournalEvent::RunFinished {
         run,
-        result: vb_core::ids::SlotIdx::new(0), attempt: 1};
+        result: vb_core::ids::SlotIdx::new(0),
+        attempt: 1,
+    };
     assert_eq!(event.run_id(), run);
 }
 
 #[test]
 fn runtime_journal_event_run_failed_has_correct_run_id() {
     let run = vb_core::ids::RunId::new(3);
-    let event = super::RuntimeJournalEvent::RunFailed { run, attempt: 1};
+    let event = super::RuntimeJournalEvent::RunFailed { run, attempt: 1 };
     assert_eq!(event.run_id(), run);
 }
 
@@ -29,7 +29,9 @@ fn runtime_journal_event_run_cancelled_has_correct_run_id_and_reason() {
     let run = vb_core::ids::RunId::new(4);
     let event = super::RuntimeJournalEvent::RunCancelled {
         run,
-        reason: Some("timeout".into()), attempt: 1};
+        reason: Some("timeout".into()),
+        attempt: 1,
+    };
     assert_eq!(event.run_id(), run);
 }
 
@@ -120,7 +122,11 @@ fn runtime_journal_event_slot_written_preserves_value_and_taint() {
 fn runtime_journal_event_step_started_has_correct_run_id() {
     let run = vb_core::ids::RunId::new(13);
     let step = vb_core::ids::StepIdx::new(0);
-    let event = super::RuntimeJournalEvent::StepStarted { run, step, attempt: 1};
+    let event = super::RuntimeJournalEvent::StepStarted {
+        run,
+        step,
+        attempt: 1,
+    };
     assert_eq!(event.run_id(), run);
 }
 
@@ -147,58 +153,74 @@ fn runtime_journal_event_resumed_has_correct_timestamp() {
     assert_eq!(event.run_id(), run);
 }
 
-
 #[test]
-fn volatile_journal_appends_and_reads_back_events() {
+fn volatile_journal_appends_and_reads_back_events() -> proptest::test_runner::TestCaseResult {
     let journal = super::VolatileRuntimeJournal::new();
     let run = vb_core::ids::RunId::new(100);
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([42; 32]);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         journal.append(super::RuntimeJournalEvent::RunSubmitted { run, workflow }),
         Ok(())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         journal.append(super::RuntimeJournalEvent::RunFinished {
             run,
-            result: vb_core::ids::SlotIdx::new(0), attempt: 1}),
+            result: vb_core::ids::SlotIdx::new(0),
+            attempt: 1
+        }),
         Ok(())
     );
 
-    let snapshot = journal.snapshot().expect("snapshot must succeed");
-    assert_eq!(snapshot.len(), 2);
-    assert_eq!(snapshot[0].run_id(), run);
-    assert_eq!(snapshot[1].run_id(), run);
+    let snapshot = journal.snapshot()?;
+    proptest::prop_assert_eq!(snapshot.len(), 2);
+    proptest::prop_assert_eq!(snapshot[0].run_id(), run);
+    proptest::prop_assert_eq!(snapshot[1].run_id(), run);
+    Ok(())
 }
 
 #[test]
-fn volatile_journal_preserves_event_ordering_on_read_back() {
+fn volatile_journal_preserves_event_ordering_on_read_back() -> proptest::test_runner::TestCaseResult
+{
     let journal = super::VolatileRuntimeJournal::new();
     let run = vb_core::ids::RunId::new(101);
 
-    journal
-        .append(super::RuntimeJournalEvent::StepStarted {
-            run,
-            step: vb_core::ids::StepIdx::new(0), attempt: 1})
-        .expect("append must succeed");
-    journal
-        .append(super::RuntimeJournalEvent::StepSucceeded {
-            run,
-            step: vb_core::ids::StepIdx::new(0),
-            output: vb_core::ids::SlotIdx::new(0),
-            attempt: 1,
-        })
-        .expect("append must succeed");
-    journal
-        .append(super::RuntimeJournalEvent::RunFinished {
-            run,
-            result: vb_core::ids::SlotIdx::new(0), attempt: 1})
-        .expect("append must succeed");
+    journal.append(super::RuntimeJournalEvent::StepStarted {
+        run,
+        step: vb_core::ids::StepIdx::new(0),
+        attempt: 1,
+    })?;
+    journal.append(super::RuntimeJournalEvent::StepSucceeded {
+        run,
+        step: vb_core::ids::StepIdx::new(0),
+        output: vb_core::ids::SlotIdx::new(0),
+        attempt: 1,
+    })?;
+    journal.append(super::RuntimeJournalEvent::RunFinished {
+        run,
+        result: vb_core::ids::SlotIdx::new(0),
+        attempt: 1,
+    })?;
 
-    let snapshot = journal.snapshot().expect("snapshot must succeed");
-    assert_eq!(snapshot.len(), 3);
-    assert!(matches!(snapshot[0], super::RuntimeJournalEvent::StepStarted { .. }));
-    assert!(matches!(snapshot[2], super::RuntimeJournalEvent::RunFinished { .. }));
+    let snapshot = journal.snapshot()?;
+    proptest::prop_assert_eq!(snapshot.len(), 3);
+    proptest::prop_assert!(
+        matches!(snapshot[0], super::RuntimeJournalEvent::StepStarted { .. }),
+        "assertion failed: {}",
+        stringify!(matches!(
+            snapshot[0],
+            super::RuntimeJournalEvent::StepStarted { .. }
+        ))
+    );
+    proptest::prop_assert!(
+        matches!(snapshot[2], super::RuntimeJournalEvent::RunFinished { .. }),
+        "assertion failed: {}",
+        stringify!(matches!(
+            snapshot[2],
+            super::RuntimeJournalEvent::RunFinished { .. }
+        ))
+    );
+    Ok(())
 }
 
 #[test]
@@ -207,7 +229,7 @@ fn noop_journal_always_succeeds_and_returns_no_storage() {
     let run = vb_core::ids::RunId::new(102);
 
     assert_eq!(
-        journal.append(super::RuntimeJournalEvent::RunFailed { run, attempt: 1}),
+        journal.append(super::RuntimeJournalEvent::RunFailed { run, attempt: 1 }),
         Ok(())
     );
     assert_eq!(journal.probe(), Ok(()));
@@ -220,26 +242,30 @@ fn volatile_journal_probe_returns_ok_when_mutex_is_healthy() {
     assert_eq!(journal.probe(), Ok(()));
 }
 
-
-fn step_idx_i(idx: u64) -> vb_core::ids::StepIdx {
-    vb_core::ids::StepIdx::new(u16::try_from(idx).expect("step index fits in u16"))
+fn step_idx_i(idx: u64) -> Result<vb_core::ids::StepIdx, proptest::test_runner::TestCaseError> {
+    Ok(vb_core::ids::StepIdx::new(u16::try_from(idx)?))
 }
 
 #[test]
-fn storage_journal_replays_events_for_run_in_sequence_order() {
+fn storage_journal_replays_events_for_run_in_sequence_order()
+-> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(200);
 
     let event_count: u64 = 5;
     for i in 0..event_count {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             adapter.append_sequenced(
                 super::RuntimeJournalEvent::StepStarted {
                     run,
-                    step: step_idx_i(i), attempt: 1},
+                    step: step_idx_i(i)?,
+                    attempt: 1
+                },
                 vb_storage::EventSeq::new(i),
             ),
             Ok(())
@@ -249,33 +275,40 @@ fn storage_journal_replays_events_for_run_in_sequence_order() {
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
-        .expect("replay must succeed");
-    assert_eq!(events.len(), 5);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(events.len(), 5);
 
     for (idx, event) in events.iter().enumerate() {
-        let expected_seq = vb_storage::EventSeq::new(u64::try_from(idx).expect("idx fits in u64"));
-        assert_eq!(
+        let expected_seq = vb_storage::EventSeq::new(u64::try_from(idx)?);
+        proptest::prop_assert_eq!(
             event.seq(),
             expected_seq,
-            "event at index {idx} has wrong sequence"
+            "{}",
+            format_args!("event at index {idx} has wrong sequence")
         );
     }
+    Ok(())
 }
 
 #[test]
-fn storage_journal_events_for_run_bounded_enforces_limit() {
+fn storage_journal_events_for_run_bounded_enforces_limit() -> proptest::test_runner::TestCaseResult
+{
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(201);
 
     for i in 0..10u64 {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             adapter.append_sequenced(
                 super::RuntimeJournalEvent::StepStarted {
                     run,
-                    step: step_idx_i(i), attempt: 1},
+                    step: step_idx_i(i)?,
+                    attempt: 1
+                },
                 vb_storage::EventSeq::new(i),
             ),
             Ok(())
@@ -283,30 +316,38 @@ fn storage_journal_events_for_run_bounded_enforces_limit() {
     }
 
     let Some(limit) = vb_storage::EventReplayLimit::new(3) else {
-        assert!(false, "limit of 3 must be Some");
-        return;
+        proptest::prop_assert!(false, "limit of 3 must be Some");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let result = journal.events_for_run_bounded(run, limit);
     let is_too_many = matches!(
         &result,
         Err(vb_storage::JournalError::TooManyEvents { limit: l, .. }) if *l == 3
     );
-    assert!(is_too_many, "expected TooManyEvents with limit 3, got {result:?}");
+    proptest::prop_assert!(
+        is_too_many,
+        "expected TooManyEvents with limit 3, got {result:?}"
+    );
+    Ok(())
 }
 
 #[test]
-fn storage_journal_returns_empty_events_for_unknown_run() {
+fn storage_journal_returns_empty_events_for_unknown_run() -> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = vb_core::ids::RunId::new(202);
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
-        .expect("replay must succeed for unknown run");
-    assert!(events.is_empty());
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(events.is_empty());
+    Ok(())
 }
-
 
 #[test]
 fn trim_events_for_run_requires_durable_snapshot() {
@@ -339,19 +380,24 @@ fn trim_events_for_run_requires_durable_snapshot() {
 }
 
 #[test]
-fn trim_events_for_run_succeeds_after_snapshot_is_written() {
+fn trim_events_for_run_succeeds_after_snapshot_is_written() -> proptest::test_runner::TestCaseResult
+{
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(301);
 
     for i in 0..5u64 {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             adapter.append_sequenced(
                 super::RuntimeJournalEvent::StepStarted {
                     run,
-                    step: step_idx_i(i), attempt: 1},
+                    step: step_idx_i(i)?,
+                    attempt: 1
+                },
                 vb_storage::EventSeq::new(i),
             ),
             Ok(())
@@ -368,7 +414,7 @@ fn trim_events_for_run_succeeds_after_snapshot_is_written() {
     journal
         .put_snapshot(&snapshot)
         .map_err(|error| error.to_string())
-        .expect("snapshot write must succeed");
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let policy = vb_storage::TrimPolicy {
         skip_noop_runs: false,
@@ -377,24 +423,28 @@ fn trim_events_for_run_succeeds_after_snapshot_is_written() {
     let result = journal
         .trim_events_for_run(run, policy)
         .map_err(|error| error.to_string())
-        .expect("trim must succeed");
-    assert_eq!(result.deleted_count, 4);
-    assert_eq!(result.cutoff_seq, vb_storage::EventSeq::new(4));
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(result.deleted_count, 4);
+    proptest::prop_assert_eq!(result.cutoff_seq, vb_storage::EventSeq::new(4));
 
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
-        .expect("replay after trim must succeed");
-    assert!(
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(
         events.is_empty(),
         "replay after snapshot at seq 4 should be empty (tail starts at seq 5)"
     );
+    Ok(())
 }
 
 #[test]
-fn trim_eligibility_diagnostic_reports_no_runs_when_empty() {
+fn trim_eligibility_diagnostic_reports_no_runs_when_empty() -> proptest::test_runner::TestCaseResult
+{
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let policy = vb_storage::TrimPolicy {
         skip_noop_runs: false,
@@ -403,12 +453,12 @@ fn trim_eligibility_diagnostic_reports_no_runs_when_empty() {
     let diagnostic = journal
         .trim_eligibility_diagnostic(policy)
         .map_err(|error| error.to_string())
-        .expect("diagnostic must succeed");
-    assert_eq!(diagnostic.total_runs, 0);
-    assert_eq!(diagnostic.eligible_runs, 0);
-    assert_eq!(diagnostic.blocked_runs, 0);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(diagnostic.total_runs, 0);
+    proptest::prop_assert_eq!(diagnostic.eligible_runs, 0);
+    proptest::prop_assert_eq!(diagnostic.blocked_runs, 0);
+    Ok(())
 }
-
 
 #[test]
 fn persist_strict_commits_to_fjall() {
@@ -422,29 +472,31 @@ fn persist_strict_commits_to_fjall() {
 }
 
 #[test]
-fn close_persists_and_frees_journal() {
+fn close_persists_and_frees_journal() -> proptest::test_runner::TestCaseResult {
     let mut journal = {
         let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target");
         let _ = std::fs::create_dir_all(&base);
         let dir = tempfile::Builder::new()
             .prefix("vb-runtime-journal-close-")
-            .tempdir_in(base)
-            .expect("tempdir creation must succeed");
-        vb_storage::FjallJournal::open(dir.path(), None).expect("journal open must succeed")
+            .tempdir_in(base)?;
+        vb_storage::FjallJournal::open(dir.path(), None)?
     };
-    assert_eq!(journal.close().map_err(|error| error.to_string()), Ok(()));
+    proptest::prop_assert_eq!(journal.close().map_err(|error| error.to_string()), Ok(()));
+    Ok(())
 }
 
 #[test]
-fn persist_strict_after_journaled_append_does_not_error() {
+fn persist_strict_after_journaled_append_does_not_error() -> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(402);
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([40; 32]);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunSubmitted { run, workflow },
             vb_storage::EventSeq::new(0),
@@ -453,7 +505,7 @@ fn persist_strict_after_journaled_append_does_not_error() {
     );
 
     let result = journal.persist_strict();
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "persist_strict after journaled append should succeed, got {result:?}"
     );
@@ -461,10 +513,10 @@ fn persist_strict_after_journaled_append_does_not_error() {
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
-        .expect("events must be readable after persist");
-    assert_eq!(events.len(), 1);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(events.len(), 1);
+    Ok(())
 }
-
 
 #[test]
 fn verify_digests_detects_compiled_ir_mismatch() {
@@ -489,9 +541,7 @@ fn verify_digests_detects_compiled_ir_mismatch() {
         &journal,
         run,
         vb_storage::recovery::DigestVerificationRequest::workflow_and_ir(
-            workflow,
-            ir_digest,
-            wrong_ir,
+            workflow, ir_digest, wrong_ir,
         ),
     );
     assert!(
@@ -531,11 +581,13 @@ fn check_workflow_source_digest_detects_mismatch() {
     );
 }
 
-
 #[test]
-fn events_for_run_returns_events_in_monotonic_sequence_order() {
+fn events_for_run_returns_events_in_monotonic_sequence_order()
+-> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(500);
@@ -550,11 +602,13 @@ fn events_for_run_returns_events_in_monotonic_sequence_order() {
     ];
 
     for (seq_val, _kind) in event_specs {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             adapter.append_sequenced(
                 super::RuntimeJournalEvent::StepStarted {
                     run,
-                    step: step_idx_i(*seq_val), attempt: 1},
+                    step: step_idx_i(*seq_val)?,
+                    attempt: 1
+                },
                 vb_storage::EventSeq::new(*seq_val),
             ),
             Ok(())
@@ -564,31 +618,38 @@ fn events_for_run_returns_events_in_monotonic_sequence_order() {
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
-        .expect("replay must succeed");
-    assert_eq!(events.len(), 6);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(events.len(), 6);
     for (idx, event) in events.iter().enumerate() {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             event.seq().get(),
-            u64::try_from(idx).expect("idx fits in u64"),
-            "event at position {idx} has unexpected sequence"
+            u64::try_from(idx)?,
+            "{}",
+            format_args!("event at position {idx} has unexpected sequence")
         );
     }
+    Ok(())
 }
 
 #[test]
-fn journal_sequences_are_contiguous_after_sequential_appends() {
+fn journal_sequences_are_contiguous_after_sequential_appends()
+-> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(501);
 
     for i in 0..7u64 {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             adapter.append_sequenced(
                 super::RuntimeJournalEvent::StepStarted {
                     run,
-                    step: step_idx_i(i), attempt: 1},
+                    step: step_idx_i(i)?,
+                    attempt: 1
+                },
                 vb_storage::EventSeq::new(i),
             ),
             Ok(())
@@ -598,14 +659,14 @@ fn journal_sequences_are_contiguous_after_sequential_appends() {
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
-        .expect("replay must succeed");
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(events.len(), 7);
+    proptest::prop_assert_eq!(events.len(), 7);
     for (idx, event) in events.iter().enumerate() {
-        assert_eq!(event.seq().get(), u64::try_from(idx).expect("idx fits in u64"));
+        proptest::prop_assert_eq!(event.seq().get(), u64::try_from(idx)?);
     }
+    Ok(())
 }
-
 
 #[test]
 fn queued_journal_rejects_writes_when_queue_is_full() {
@@ -622,13 +683,15 @@ fn queued_journal_rejects_writes_when_queue_is_full() {
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunCancelled {
                 run,
-                reason: Some("test".into()), attempt: 1},
+                reason: Some("test".into()),
+                attempt: 1
+            },
             vb_storage::EventSeq::new(0),
         ),
         Ok(())
     );
     let result = adapter.append_sequenced(
-        super::RuntimeJournalEvent::RunFailed { run, attempt: 1},
+        super::RuntimeJournalEvent::RunFailed { run, attempt: 1 },
         vb_storage::EventSeq::new(1),
     );
     let is_queue_full = matches!(
@@ -648,14 +711,16 @@ fn event_replay_limit_of_zero_is_rejected() {
 }
 
 #[test]
-fn event_replay_limit_enforces_upper_bound() {
-    let limit = vb_storage::EventReplayLimit::new(100).expect("limit of 100 must be Some");
-    assert_eq!(limit.max_events(), 100);
+fn event_replay_limit_enforces_upper_bound() -> proptest::test_runner::TestCaseResult {
+    let limit = vb_storage::EventReplayLimit::new(100)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("limit of 100 must be Some"))?;
+    proptest::prop_assert_eq!(limit.max_events(), 100);
+    Ok(())
 }
 
-
 #[test]
-fn volatile_journal_withstands_concurrent_appends_from_multiple_threads() {
+fn volatile_journal_withstands_concurrent_appends_from_multiple_threads()
+-> proptest::test_runner::TestCaseResult {
     use std::sync::Arc;
     let journal = Arc::new(super::VolatileRuntimeJournal::new());
 
@@ -665,33 +730,38 @@ fn volatile_journal_withstands_concurrent_appends_from_multiple_threads() {
 
     for t in 0..thread_count {
         let journal = Arc::clone(&journal);
-        let handle = std::thread::spawn(move || {
+        let handle = std::thread::spawn(move || -> proptest::test_runner::TestCaseResult {
             for i in 0..events_per_thread {
                 let run_id = (t * events_per_thread + i) as u64;
                 let event = super::RuntimeJournalEvent::RunFailed {
-                    run: vb_core::ids::RunId::new(run_id), attempt: 1};
-                journal
-                    .append(event)
-                    .expect("concurrent append must not fail");
+                    run: vb_core::ids::RunId::new(run_id),
+                    attempt: 1,
+                };
+                journal.append(event)?;
             }
+            Ok(())
         });
         handles.push(handle);
     }
 
     for handle in handles {
-        handle.join().expect("thread must not panic");
+        handle
+            .join()
+            .map_err(|_| proptest::test_runner::TestCaseError::fail("journal writer panicked"))??;
     }
 
-    let snapshot = journal.snapshot().expect("snapshot must succeed");
-    assert_eq!(
+    let snapshot = journal.snapshot()?;
+    proptest::prop_assert_eq!(
         snapshot.len(),
         thread_count * events_per_thread,
         "all events must be present"
     );
+    Ok(())
 }
 
 #[test]
-fn concurrent_journal_writers_preserve_all_written_events() {
+fn concurrent_journal_writers_preserve_all_written_events() -> proptest::test_runner::TestCaseResult
+{
     use std::sync::Arc;
     let journal = Arc::new(super::VolatileRuntimeJournal::new());
 
@@ -700,25 +770,28 @@ fn concurrent_journal_writers_preserve_all_written_events() {
 
     for writer_id in 0..writer_count {
         let journal = Arc::clone(&journal);
-        let handle = std::thread::spawn(move || {
+        let handle = std::thread::spawn(move || -> proptest::test_runner::TestCaseResult {
             for seq in 0..5u64 {
                 let run_base = (writer_id as u64) * 1000;
-                journal
-                    .append(super::RuntimeJournalEvent::StepStarted {
-                        run: vb_core::ids::RunId::new(run_base + seq),
-                        step: step_idx_i(seq), attempt: 1})
-                    .expect("append must succeed");
+                journal.append(super::RuntimeJournalEvent::StepStarted {
+                    run: vb_core::ids::RunId::new(run_base + seq),
+                    step: step_idx_i(seq)?,
+                    attempt: 1,
+                })?;
             }
+            Ok(())
         });
         handles.push(handle);
     }
 
     for handle in handles {
-        handle.join().expect("thread must not panic");
+        handle
+            .join()
+            .map_err(|_| proptest::test_runner::TestCaseError::fail("journal writer panicked"))??;
     }
 
-    let snapshot = journal.snapshot().expect("snapshot must succeed");
-    assert_eq!(
+    let snapshot = journal.snapshot()?;
+    proptest::prop_assert_eq!(
         snapshot.len(),
         writer_count * 5,
         "all concurrent writes must be present"
@@ -729,37 +802,41 @@ fn concurrent_journal_writers_preserve_all_written_events() {
     let expected_count = (writer_count * 5) as u64;
     let expected: Vec<u64> = (0..expected_count)
         .flat_map(|idx| {
-            let writer_id = (idx / 5) as u64;
+            let writer_id = idx / 5;
             let seq = idx % 5;
             let run = writer_id * 1000 + seq;
             std::iter::once(run)
         })
         .collect();
-    assert_eq!(run_ids.len(), expected.len());
+    proptest::prop_assert_eq!(run_ids.len(), expected.len());
+    Ok(())
 }
 
-
 #[test]
-fn recover_runtime_summary_yields_summary_for_known_run() {
+fn recover_runtime_summary_yields_summary_for_known_run() -> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(700);
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([70; 32]);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunSubmitted { run, workflow },
             vb_storage::EventSeq::new(0),
         ),
         Ok(())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunFinished {
                 run,
-                result: vb_core::ids::SlotIdx::new(0), attempt: 1},
+                result: vb_core::ids::SlotIdx::new(0),
+                attempt: 1
+            },
             vb_storage::EventSeq::new(1),
         ),
         Ok(())
@@ -767,13 +844,21 @@ fn recover_runtime_summary_yields_summary_for_known_run() {
 
     let hydration = vb_storage::recovery::recover_runtime_summary(&journal, run)
         .map_err(|error| error.to_string())
-        .expect("recovery must succeed");
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let summary = hydration.summary();
-    assert_eq!(summary.run, run);
-    assert!(matches!(
-        summary.terminal,
-        Some(vb_storage::recovery::RecoveryTerminalState::Finished { .. })
-    ));
+    proptest::prop_assert_eq!(summary.run, run);
+    proptest::prop_assert!(
+        matches!(
+            summary.terminal,
+            Some(vb_storage::recovery::RecoveryTerminalState::Finished { .. })
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            summary.terminal,
+            Some(vb_storage::recovery::RecoveryTerminalState::Finished { .. })
+        ))
+    );
+    Ok(())
 }
 
 #[test]
@@ -793,15 +878,18 @@ fn recover_runtime_summary_rejects_unknown_run() {
 }
 
 #[test]
-fn recover_runtime_frame_seed_recovers_from_durable_events() {
+fn recover_runtime_frame_seed_recovers_from_durable_events() -> proptest::test_runner::TestCaseResult
+{
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(702);
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([72; 32]);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunSubmitted { run, workflow },
             vb_storage::EventSeq::new(0),
@@ -815,7 +903,7 @@ fn recover_runtime_frame_seed_recovers_from_durable_events() {
         vb_core::capability::CapabilitySet::empty(),
         vb_core::policy::RuntimePolicy::Relaxed,
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunAdmission { admission },
             vb_storage::EventSeq::new(1),
@@ -825,8 +913,9 @@ fn recover_runtime_frame_seed_recovers_from_durable_events() {
 
     let seed = vb_storage::recovery::recover_runtime_frame_seed(&journal, run)
         .map_err(|error| error.to_string())
-        .expect("frame seed recovery must succeed");
-    assert_eq!(seed.summary.run, run);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(seed.summary.run, run);
+    Ok(())
 }
 
 #[test]
@@ -855,22 +944,28 @@ fn check_workflow_source_digest_passes_when_digests_match() {
 }
 
 #[test]
-fn queued_journal_flush_batch_drains_in_bounded_chunks() {
+fn queued_journal_flush_batch_drains_in_bounded_chunks() -> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(queue) = require_ok(journal_queue(8, 3), "journal queue opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::QueuedStorageRuntimeJournal::journaled(journal.clone(), queue.clone());
     let run = vb_core::ids::RunId::new(800);
 
     for i in 0..5u64 {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             adapter.append_sequenced(
                 super::RuntimeJournalEvent::StepStarted {
                     run,
-                    step: step_idx_i(i), attempt: 1},
+                    step: step_idx_i(i)?,
+                    attempt: 1
+                },
                 vb_storage::EventSeq::new(i),
             ),
             Ok(())
@@ -880,23 +975,24 @@ fn queued_journal_flush_batch_drains_in_bounded_chunks() {
     let first_flush = adapter
         .flush_batch()
         .map_err(|error| error.to_string())
-        .expect("first flush");
-    assert_eq!(first_flush.drained, 3);
-    assert_eq!(first_flush.written, 3);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(first_flush.drained, 3);
+    proptest::prop_assert_eq!(first_flush.written, 3);
 
     let second_flush = adapter
         .flush_batch()
         .map_err(|error| error.to_string())
-        .expect("second flush");
-    assert_eq!(second_flush.drained, 2);
-    assert_eq!(second_flush.written, 2);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(second_flush.drained, 2);
+    proptest::prop_assert_eq!(second_flush.written, 2);
 
     let third_flush = adapter
         .flush_batch()
         .map_err(|error| error.to_string())
-        .expect("third flush");
-    assert_eq!(third_flush.drained, 0);
-    assert_eq!(third_flush.written, 0);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(third_flush.drained, 0);
+    proptest::prop_assert_eq!(third_flush.written, 0);
+    Ok(())
 }
 
 #[test]
@@ -966,11 +1062,15 @@ fn all_runtime_journal_event_variants_have_consistent_run_id_accessors() {
         },
         super::RuntimeJournalEvent::RunFinished {
             run,
-            result: vb_core::ids::SlotIdx::new(0), attempt: 1},
-        super::RuntimeJournalEvent::RunFailed { run, attempt: 1},
+            result: vb_core::ids::SlotIdx::new(0),
+            attempt: 1,
+        },
+        super::RuntimeJournalEvent::RunFailed { run, attempt: 1 },
         super::RuntimeJournalEvent::RunCancelled {
             run,
-            reason: None, attempt: 1},
+            reason: None,
+            attempt: 1,
+        },
         super::RuntimeJournalEvent::ActionScheduled {
             run,
             step: vb_core::ids::StepIdx::new(0),
@@ -1013,7 +1113,9 @@ fn all_runtime_journal_event_variants_have_consistent_run_id_accessors() {
         },
         super::RuntimeJournalEvent::StepStarted {
             run,
-            step: vb_core::ids::StepIdx::new(0), attempt: 1},
+            step: vb_core::ids::StepIdx::new(0),
+            attempt: 1,
+        },
         super::RuntimeJournalEvent::StepSucceeded {
             run,
             step: vb_core::ids::StepIdx::new(0),
@@ -1037,22 +1139,27 @@ fn all_runtime_journal_event_variants_have_consistent_run_id_accessors() {
 }
 
 #[test]
-fn drained_volatile_journal_snapshot_is_empty_after_no_appends() {
+fn drained_volatile_journal_snapshot_is_empty_after_no_appends()
+-> proptest::test_runner::TestCaseResult {
     let journal = super::VolatileRuntimeJournal::new();
-    let snapshot = journal.snapshot().expect("snapshot on empty journal must succeed");
-    assert!(snapshot.is_empty());
+    let snapshot = journal.snapshot()?;
+    proptest::prop_assert!(snapshot.is_empty());
+    Ok(())
 }
 
 #[test]
-fn storage_journal_strict_profile_persists_on_each_append() {
+fn storage_journal_strict_profile_persists_on_each_append() -> proptest::test_runner::TestCaseResult
+{
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::strict(journal.clone());
     let run = vb_core::ids::RunId::new(1000);
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([100; 32]);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunSubmitted { run, workflow },
             vb_storage::EventSeq::new(0),
@@ -1063,42 +1170,50 @@ fn storage_journal_strict_profile_persists_on_each_append() {
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
-        .expect("replay after strict append must succeed");
-    assert_eq!(events.len(), 1);
-    assert_eq!(
-        events[0],
-        vb_storage::JournalEvent::RunAccepted {
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(events.len(), 1);
+    proptest::prop_assert_eq!(
+        &events[0],
+        &vb_storage::JournalEvent::RunAccepted {
             run,
             seq: vb_storage::EventSeq::new(0),
             workflow,
         }
     );
+    Ok(())
 }
 
 #[test]
-fn queued_journal_drain_for_shutdown_empties_all_pending_writes() {
+fn queued_journal_drain_for_shutdown_empties_all_pending_writes()
+-> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(queue) = require_ok(journal_queue(8, 2), "journal queue opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::QueuedStorageRuntimeJournal::journaled(journal.clone(), queue.clone());
     let run = vb_core::ids::RunId::new(1001);
 
     for i in 0..4u64 {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             adapter.append_sequenced(
                 super::RuntimeJournalEvent::StepStarted {
                     run,
-                    step: step_idx_i(i), attempt: 1},
+                    step: step_idx_i(i)?,
+                    attempt: 1
+                },
                 vb_storage::EventSeq::new(i),
             ),
             Ok(())
         );
     }
 
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 4 && counts.strict == 0
     ));
@@ -1106,20 +1221,24 @@ fn queued_journal_drain_for_shutdown_empties_all_pending_writes() {
     let report = adapter
         .drain_for_shutdown()
         .map_err(|error| error.to_string())
-        .expect("drain for shutdown must succeed");
-    assert_eq!(report.drained, 4);
-    assert_eq!(report.written, 4);
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(report.drained, 4);
+    proptest::prop_assert_eq!(report.written, 4);
 
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 0 && counts.strict == 0
     ));
+    Ok(())
 }
 
 #[test]
-fn storage_journal_run_admission_event_maps_to_journal_event_correctly() {
+fn storage_journal_run_admission_event_maps_to_journal_event_correctly()
+-> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(1002);
@@ -1131,7 +1250,7 @@ fn storage_journal_run_admission_event_maps_to_journal_event_correctly() {
         vb_core::policy::RuntimePolicy::Relaxed,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunAdmission { admission },
             vb_storage::EventSeq::new(0),
@@ -1142,10 +1261,15 @@ fn storage_journal_run_admission_event_maps_to_journal_event_correctly() {
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
-        .expect("replay must succeed");
-    assert_eq!(events.len(), 1);
-    assert!(matches!(
-        events[0],
-        vb_storage::JournalEvent::RunAdmission { .. }
-    ));
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(events.len(), 1);
+    proptest::prop_assert!(
+        matches!(events[0], vb_storage::JournalEvent::RunAdmission { .. }),
+        "assertion failed: {}",
+        stringify!(matches!(
+            events[0],
+            vb_storage::JournalEvent::RunAdmission { .. }
+        ))
+    );
+    Ok(())
 }

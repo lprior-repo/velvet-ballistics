@@ -23,7 +23,7 @@ fn admission_artifact_not_found_error_equality() {
 }
 
 #[test]
-fn admission_capability_denied_error_fields() -> Result<(), String> {
+fn admission_capability_denied_error_fields() -> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(5);
     let required = Capability::new("secrets".into(), ActionId::new(5));
     let granted = CapabilitySet::empty();
@@ -38,12 +38,12 @@ fn admission_capability_denied_error_fields() -> Result<(), String> {
             required: r,
             granted: g,
         } => {
-            assert_eq!(a, action);
-            assert_eq!(r, required);
-            assert_eq!(g, granted);
+            proptest::prop_assert_eq!(a, action);
+            proptest::prop_assert_eq!(r, required);
+            proptest::prop_assert_eq!(g, granted);
         }
         other => {
-            assert!(false, "expected CapabilityDenied, got {other:?}");
+            proptest::prop_assert!(false, "expected CapabilityDenied, got {other:?}");
         }
     }
     Ok(())
@@ -110,12 +110,13 @@ fn admission_check_capability_rejects_partial_prefix_grant() {
 }
 
 #[test]
-fn admit_artifact_run_rejects_capability_superset() -> Result<(), String> {
+fn admit_artifact_run_rejects_capability_superset() -> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let extra = Capability::new("storage".into(), ActionId::new(8));
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([required]))?,
+        artifact: accepted_artifact_with_caps(Box::new([required]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted =
         CapabilitySet::from_grants(Box::new([Capability::new("network".into(), action), extra]));
@@ -128,7 +129,7 @@ fn admit_artifact_run_rejects_capability_superset() -> Result<(), String> {
         granted,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityCountMismatch {
             required_count: 1,
@@ -139,11 +140,12 @@ fn admit_artifact_run_rejects_capability_superset() -> Result<(), String> {
 }
 
 #[test]
-fn admit_artifact_run_rejects_capability_duplicate() -> Result<(), String> {
+fn admit_artifact_run_rejects_capability_duplicate() -> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))?,
+        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([required.clone(), required.clone()]));
 
@@ -155,7 +157,7 @@ fn admit_artifact_run_rejects_capability_duplicate() -> Result<(), String> {
         granted,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityCountMismatch {
             required_count: 1,
@@ -167,12 +169,13 @@ fn admit_artifact_run_rejects_capability_duplicate() -> Result<(), String> {
 
 #[test]
 fn admit_artifact_run_count_mismatch_returns_typed_error_not_capability_denied()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let extra = Capability::new("storage".into(), ActionId::new(8));
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))?,
+        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([required.clone(), extra]));
 
@@ -184,7 +187,7 @@ fn admit_artifact_run_count_mismatch_returns_typed_error_not_capability_denied()
         granted,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityCountMismatch {
             required_count: 1,
@@ -196,12 +199,13 @@ fn admit_artifact_run_count_mismatch_returns_typed_error_not_capability_denied()
 
 #[test]
 fn admit_artifact_run_count_mismatch_under_grant_returns_typed_error_not_per_cap_denial()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let network = Capability::new("network.github".into(), ActionId::new(7));
     let filesystem = Capability::new("filesystem.read".into(), ActionId::new(8));
     let extra = Capability::new("storage.write".into(), ActionId::new(9));
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([network.clone(), filesystem.clone()]))?,
+        artifact: accepted_artifact_with_caps(Box::new([network.clone(), filesystem.clone()]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([network, filesystem, extra]));
 
@@ -213,7 +217,7 @@ fn admit_artifact_run_count_mismatch_under_grant_returns_typed_error_not_per_cap
         granted,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityCountMismatch {
             required_count: 2,
@@ -225,7 +229,7 @@ fn admit_artifact_run_count_mismatch_under_grant_returns_typed_error_not_per_cap
 
 #[test]
 fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_denied()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let network = Capability::new("network.github".into(), ActionId::new(7));
     let filesystem = Capability::new("filesystem.read".into(), ActionId::new(8));
     let kv = Capability::new("kv.write".into(), ActionId::new(9));
@@ -235,7 +239,8 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
             network.clone(),
             filesystem.clone(),
             kv.clone(),
-        ]))?,
+        ]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([network, filesystem, kv, extra]));
 
@@ -247,7 +252,7 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
         granted,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityCountMismatch {
             required_count: 3,
@@ -260,7 +265,8 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
             Capability::new("a".into(), ActionId::new(1)),
             Capability::new("b".into(), ActionId::new(2)),
             Capability::new("c".into(), ActionId::new(3)),
-        ]))?,
+        ]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted2 = CapabilitySet::from_grants(Box::new([
         Capability::new("a".into(), ActionId::new(1)),
@@ -275,9 +281,9 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
         store2.artifact.digest,
         granted2,
     );
-    assert_eq!(
-        result2,
-        Err(AdmissionError::CapabilityCountMismatch {
+    proptest::prop_assert_eq!(
+        &result2,
+        &Err(AdmissionError::CapabilityCountMismatch {
             required_count: 3,
             granted_count: 4,
         })
@@ -291,9 +297,13 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
             required_count: *required_count,
             granted_count: *granted_count,
         },
-        other => return Err(format!("expected count mismatch, got {other:?}")),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected count mismatch, got {other:?}"
+            )));
+        }
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         mapped,
         RuntimeError::AdmissionCapabilityCountMismatch {
             required_count: 3,
@@ -305,12 +315,13 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
 
 #[test]
 fn admit_artifact_run_count_match_with_missing_capability_still_returns_capability_denied()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let network = Capability::new("network.github".into(), ActionId::new(7));
     let filesystem = Capability::new("filesystem.read".into(), ActionId::new(8));
     let wrong = Capability::new("network.other".into(), ActionId::new(11));
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([network.clone(), filesystem.clone()]))?,
+        artifact: accepted_artifact_with_caps(Box::new([network.clone(), filesystem.clone()]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([network, wrong]));
 
@@ -322,7 +333,7 @@ fn admit_artifact_run_count_match_with_missing_capability_still_returns_capabili
         granted.clone(),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityDenied {
             action: filesystem.action_id(),
@@ -334,11 +345,12 @@ fn admit_artifact_run_count_match_with_missing_capability_still_returns_capabili
 }
 
 #[test]
-fn admit_artifact_run_accepts_capability_exact_match() -> Result<(), String> {
+fn admit_artifact_run_accepts_capability_exact_match() -> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))?,
+        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([required.clone()]));
 
@@ -350,17 +362,23 @@ fn admit_artifact_run_accepts_capability_exact_match() -> Result<(), String> {
         granted.clone(),
     );
 
-    let admitted = result.map_err(|e| format!("exact-match capability set must admit: {e:?}"))?;
-    assert_eq!(admitted.granted_capabilities(), &granted);
+    let admitted = result.map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!(
+            "exact-match capability set must admit: {e:?}"
+        ))
+    })?;
+    proptest::prop_assert_eq!(admitted.granted_capabilities(), &granted);
     Ok(())
 }
 
 #[test]
-fn admit_artifact_run_rejects_missing_grants_without_allocation() -> Result<(), String> {
+fn admit_artifact_run_rejects_missing_grants_without_allocation()
+-> proptest::test_runner::TestCaseResult {
     let network = Capability::new("network.github".into(), ActionId::new(7));
     let filesystem = Capability::new("filesystem.read".into(), ActionId::new(8));
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([network.clone(), filesystem.clone()]))?,
+        artifact: accepted_artifact_with_caps(Box::new([network.clone(), filesystem.clone()]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([network.clone()]));
 
@@ -372,7 +390,7 @@ fn admit_artifact_run_rejects_missing_grants_without_allocation() -> Result<(), 
         granted.clone(),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityDenied {
             action: filesystem.action_id(),
@@ -384,11 +402,13 @@ fn admit_artifact_run_rejects_missing_grants_without_allocation() -> Result<(), 
 }
 
 #[test]
-fn admit_artifact_run_rejects_non_exact_grant_without_allocation() -> Result<(), String> {
+fn admit_artifact_run_rejects_non_exact_grant_without_allocation()
+-> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(7);
     let required = Capability::new("network.github".into(), action);
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))?,
+        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([Capability::new("network".into(), action)]));
 
@@ -400,7 +420,7 @@ fn admit_artifact_run_rejects_non_exact_grant_without_allocation() -> Result<(),
         granted.clone(),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityDenied {
             action,
@@ -412,11 +432,13 @@ fn admit_artifact_run_rejects_non_exact_grant_without_allocation() -> Result<(),
 }
 
 #[test]
-fn admit_artifact_run_preserves_non_empty_required_capabilities() -> Result<(), String> {
+fn admit_artifact_run_preserves_non_empty_required_capabilities()
+-> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))?,
+        artifact: accepted_artifact_with_caps(Box::new([required.clone()]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let granted = CapabilitySet::from_grants(Box::new([required]));
 
@@ -428,13 +450,14 @@ fn admit_artifact_run_preserves_non_empty_required_capabilities() -> Result<(), 
         granted.clone(),
     );
 
-    assert!(matches!(admission, Ok(run) if run.granted_capabilities() == &granted));
+    proptest::prop_assert!(matches!(admission, Ok(run) if run.granted_capabilities() == &granted));
     Ok(())
 }
 
 #[test]
-fn admit_artifact_run_rejects_missing_idempotency_gate() -> Result<(), String> {
-    let mut artifact = accepted_artifact_with_caps(Box::new([]))?;
+fn admit_artifact_run_rejects_missing_idempotency_gate() -> proptest::test_runner::TestCaseResult {
+    let mut artifact = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     artifact.verification.idempotency_verified_claimed = false;
     let store = FixedAcceptedStore { artifact };
 
@@ -446,7 +469,7 @@ fn admit_artifact_run_rejects_missing_idempotency_gate() -> Result<(), String> {
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -454,9 +477,11 @@ fn admit_artifact_run_rejects_missing_idempotency_gate() -> Result<(), String> {
 }
 
 #[test]
-fn admit_artifact_run_rejects_keyed_action_without_attestation() -> Result<(), String> {
+fn admit_artifact_run_rejects_keyed_action_without_attestation()
+-> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(9);
-    let mut artifact = accepted_artifact_with_caps(Box::new([]))?;
+    let mut artifact = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     artifact.verification.idempotency_keyed = Box::new([action]);
     artifact.verification.idempotency_attested = Box::new([]);
     let store = FixedAcceptedStore { artifact };
@@ -469,7 +494,7 @@ fn admit_artifact_run_rejects_keyed_action_without_attestation() -> Result<(), S
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -477,8 +502,10 @@ fn admit_artifact_run_rejects_keyed_action_without_attestation() -> Result<(), S
 }
 
 #[test]
-fn admit_artifact_run_does_not_invent_executor_attestation() -> Result<(), String> {
-    let artifact = accepted_artifact_with_caps(Box::new([]))?;
+fn admit_artifact_run_does_not_invent_executor_attestation() -> proptest::test_runner::TestCaseResult
+{
+    let artifact = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let store = FixedAcceptedStore { artifact };
 
     let admission = admit_artifact_run(
@@ -489,7 +516,7 @@ fn admit_artifact_run_does_not_invent_executor_attestation() -> Result<(), Strin
         CapabilitySet::empty(),
     );
 
-    assert!(matches!(admission, Ok(run) if run.idempotency_attested().is_empty()));
+    proptest::prop_assert!(matches!(admission, Ok(run) if run.idempotency_attested().is_empty()));
     Ok(())
 }
 
@@ -522,9 +549,10 @@ fn admission_clone_is_equal() {
 }
 
 #[test]
-fn admission_admit_run_strict_with_present_artifact() -> Result<(), String> {
+fn admission_admit_run_strict_with_present_artifact() -> proptest::test_runner::TestCaseResult {
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([]))?,
+        artifact: accepted_artifact_with_caps(Box::new([]))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let digest = store.artifact.digest;
     let run_id = RunId::new(1);
@@ -537,19 +565,19 @@ fn admission_admit_run_strict_with_present_artifact() -> Result<(), String> {
     );
     let admission = RunAdmission::new(digest, run_id, caps, RuntimePolicy::Strict)
         .with_ir_compat_decision(expected_decision);
-    assert_eq!(result, Ok(admission.clone()));
-    assert_eq!(admission.artifact_digest(), digest);
-    assert_eq!(admission.run_id(), run_id);
-    assert_eq!(admission.policy(), RuntimePolicy::Strict);
+    proptest::prop_assert_eq!(result, Ok(admission.clone()));
+    proptest::prop_assert_eq!(admission.artifact_digest(), digest);
+    proptest::prop_assert_eq!(admission.run_id(), run_id);
+    proptest::prop_assert_eq!(admission.policy(), RuntimePolicy::Strict);
     Ok(())
 }
 
 #[test]
-fn admit_artifact_run_rejects_future_major_ir_version() -> Result<(), String> {
-    let mut artifact = accepted_artifact_with_caps(Box::new([]))?;
+fn admit_artifact_run_rejects_future_major_ir_version() -> proptest::test_runner::TestCaseResult {
+    let mut artifact = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     artifact.artifact_version = vb_storage::compat::SchemaVersion::new(3, 0, 0);
-    let digest =
-        vb_storage::admission::accepted_artifact_digest(&artifact).map_err(|e| e.to_string())?;
+    let digest = vb_storage::admission::accepted_artifact_digest(&artifact)?;
     artifact.digest = digest;
     artifact.verification.digest = digest;
     let store = FixedAcceptedStore { artifact };
@@ -560,7 +588,7 @@ fn admit_artifact_run_rejects_future_major_ir_version() -> Result<(), String> {
         digest,
         CapabilitySet::empty(),
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(AdmissionError::ArtifactVersionIncompatible { code: 300, .. })
@@ -571,11 +599,12 @@ fn admit_artifact_run_rejects_future_major_ir_version() -> Result<(), String> {
 }
 
 #[test]
-fn admit_artifact_run_accepts_same_major_newer_minor_ir_version() -> Result<(), String> {
-    let mut artifact = accepted_artifact_with_caps(Box::new([]))?;
+fn admit_artifact_run_accepts_same_major_newer_minor_ir_version()
+-> proptest::test_runner::TestCaseResult {
+    let mut artifact = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     artifact.artifact_version = vb_storage::compat::SchemaVersion::new(2, 2, 0);
-    let digest =
-        vb_storage::admission::accepted_artifact_digest(&artifact).map_err(|e| e.to_string())?;
+    let digest = vb_storage::admission::accepted_artifact_digest(&artifact)?;
     artifact.digest = digest;
     artifact.verification.digest = digest;
     let store = FixedAcceptedStore { artifact };
@@ -586,7 +615,7 @@ fn admit_artifact_run_accepts_same_major_newer_minor_ir_version() -> Result<(), 
         digest,
         CapabilitySet::empty(),
     );
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "same-major newer-minor IR version is forward compatible and must admit, got {result:?}"
     );
@@ -594,28 +623,30 @@ fn admit_artifact_run_accepts_same_major_newer_minor_ir_version() -> Result<(), 
 }
 
 #[test]
-fn check_artifact_ir_version_allows_only_live_effect_classes() -> Result<(), String> {
-    let mut artifact = accepted_artifact_with_caps(Box::new([]))?;
-    let decision = check_artifact_ir_version(&artifact).map_err(|error| error.to_string())?;
-    assert_eq!(
+fn check_artifact_ir_version_allows_only_live_effect_classes()
+-> proptest::test_runner::TestCaseResult {
+    let mut artifact = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let decision = check_artifact_ir_version(&artifact)?;
+    proptest::prop_assert_eq!(
         decision.boundary,
         vb_storage::compat::CompatBoundary::IrVersion
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         decision.class,
         vb_storage::compat::CompatibilityClass::Identical
     );
-    assert_eq!(decision.decision_code.code(), 100);
-    assert_eq!(
+    proptest::prop_assert_eq!(decision.decision_code.code(), 100);
+    proptest::prop_assert_eq!(
         decision.old_schema_digest,
         vb_storage::compat::schema_version_digest(vb_storage::compat::CURRENT_IR_VERSION)
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         decision.new_schema_digest,
         vb_storage::compat::schema_version_digest(vb_storage::compat::CURRENT_IR_VERSION)
     );
     artifact.artifact_version = vb_storage::compat::SchemaVersion::new(3, 0, 0);
-    assert!(
+    proptest::prop_assert!(
         matches!(
             check_artifact_ir_version(&artifact),
             Err(AdmissionError::ArtifactVersionIncompatible { code: 300, .. })
@@ -626,10 +657,10 @@ fn check_artifact_ir_version_allows_only_live_effect_classes() -> Result<(), Str
 }
 
 #[test]
-fn admit_artifact_run_carries_ir_compat_decision() -> Result<(), String> {
-    let mut artifact = accepted_artifact_with_caps(Box::new([]))?;
-    let digest =
-        vb_storage::admission::accepted_artifact_digest(&artifact).map_err(|e| e.to_string())?;
+fn admit_artifact_run_carries_ir_compat_decision() -> proptest::test_runner::TestCaseResult {
+    let mut artifact = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let digest = vb_storage::admission::accepted_artifact_digest(&artifact)?;
     artifact.digest = digest;
     artifact.verification.digest = digest;
     let store = FixedAcceptedStore { artifact };
@@ -639,25 +670,26 @@ fn admit_artifact_run_carries_ir_compat_decision() -> Result<(), String> {
         RunId::new(1),
         digest,
         CapabilitySet::empty(),
-    )
-    .map_err(|error| error.to_string())?;
-    let decision = admission
-        .ir_compat_decision()
-        .ok_or("strict admission must carry the IR compat decision")?;
-    assert_eq!(
+    )?;
+    let decision = admission.ir_compat_decision().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "strict admission must carry the IR compat decision",
+        )
+    })?;
+    proptest::prop_assert_eq!(
         decision.class,
         vb_storage::compat::CompatibilityClass::Identical
     );
-    assert_eq!(decision.decision_code.code(), 100);
+    proptest::prop_assert_eq!(decision.decision_code.code(), 100);
     Ok(())
 }
 
 #[test]
-fn admit_artifact_run_carries_forward_compat_decision() -> Result<(), String> {
-    let mut artifact = accepted_artifact_with_caps(Box::new([]))?;
+fn admit_artifact_run_carries_forward_compat_decision() -> proptest::test_runner::TestCaseResult {
+    let mut artifact = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     artifact.artifact_version = vb_storage::compat::SchemaVersion::new(2, 2, 0);
-    let digest =
-        vb_storage::admission::accepted_artifact_digest(&artifact).map_err(|e| e.to_string())?;
+    let digest = vb_storage::admission::accepted_artifact_digest(&artifact)?;
     artifact.digest = digest;
     artifact.verification.digest = digest;
     let store = FixedAcceptedStore { artifact };
@@ -667,37 +699,40 @@ fn admit_artifact_run_carries_forward_compat_decision() -> Result<(), String> {
         RunId::new(1),
         digest,
         CapabilitySet::empty(),
-    )
-    .map_err(|error| error.to_string())?;
-    let decision = admission
-        .ir_compat_decision()
-        .ok_or("strict admission must carry the IR compat decision")?;
-    assert_eq!(
+    )?;
+    let decision = admission.ir_compat_decision().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "strict admission must carry the IR compat decision",
+        )
+    })?;
+    proptest::prop_assert_eq!(
         decision.class,
         vb_storage::compat::CompatibilityClass::ForwardCompatible
     );
-    assert_eq!(decision.decision_code.code(), 102);
+    proptest::prop_assert_eq!(decision.decision_code.code(), 102);
     Ok(())
 }
 
 #[test]
-fn admit_artifact_run_relaxed_carries_no_ir_compat_decision() -> Result<(), String> {
+fn admit_artifact_run_relaxed_carries_no_ir_compat_decision()
+-> proptest::test_runner::TestCaseResult {
     let admission = admit_artifact_run(
         &FixedAcceptedStore {
-            artifact: accepted_artifact_with_caps(Box::new([]))?,
+            artifact: accepted_artifact_with_caps(Box::new([]))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
         },
         RuntimePolicy::Relaxed,
         RunId::new(1),
         test_digest(),
         CapabilitySet::empty(),
-    )
-    .map_err(|error| error.to_string())?;
-    assert_eq!(admission.ir_compat_decision(), None);
+    )?;
+    proptest::prop_assert_eq!(admission.ir_compat_decision(), None);
     Ok(())
 }
 
 #[test]
-fn admission_admit_run_strict_rejects_loaded_digest_mismatch() -> Result<(), String> {
+fn admission_admit_run_strict_rejects_loaded_digest_mismatch()
+-> proptest::test_runner::TestCaseResult {
     struct MismatchedAcceptedStore;
     impl AcceptedArtifactStore for MismatchedAcceptedStore {
         fn load_accepted_artifact(
@@ -723,7 +758,7 @@ fn admission_admit_run_strict_rejects_loaded_digest_mismatch() -> Result<(), Str
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -731,7 +766,8 @@ fn admission_admit_run_strict_rejects_loaded_digest_mismatch() -> Result<(), Str
 }
 
 #[test]
-fn admission_admit_run_strict_rejects_loaded_proof_digest_mismatch() -> Result<(), String> {
+fn admission_admit_run_strict_rejects_loaded_proof_digest_mismatch()
+-> proptest::test_runner::TestCaseResult {
     struct MismatchedProofStore;
     impl AcceptedArtifactStore for MismatchedProofStore {
         fn load_accepted_artifact(
@@ -744,7 +780,9 @@ fn admission_admit_run_strict_rejects_loaded_proof_digest_mismatch() -> Result<(
             Ok(artifact)
         }
     }
-    let requested = accepted_artifact_with_caps(Box::new([]))?.digest;
+    let requested = accepted_artifact_with_caps(Box::new([]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?
+        .digest;
 
     let result = admit_run(
         &MismatchedProofStore,
@@ -754,7 +792,7 @@ fn admission_admit_run_strict_rejects_loaded_proof_digest_mismatch() -> Result<(
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactDigestMismatch {
             requested,
@@ -831,7 +869,6 @@ fn admission_admit_run_journaled_without_artifact_rejected() {
     assert_eq!(result, Err(AdmissionError::ArtifactNotFound { digest }));
 }
 
-
 #[test]
 fn load_accepted_artifact_returns_postcard_decode_failed() {
     struct PostcardFailingStore;
@@ -874,7 +911,7 @@ fn load_accepted_artifact_returns_invalid_gate_count() {
 }
 
 #[test]
-fn admit_artifact_run_rejects_missing_bounded_flag() -> Result<(), String> {
+fn admit_artifact_run_rejects_missing_bounded_flag() -> proptest::test_runner::TestCaseResult {
     struct BoundedFalseStore;
     impl AcceptedArtifactStore for BoundedFalseStore {
         fn load_accepted_artifact(
@@ -895,7 +932,7 @@ fn admit_artifact_run_rejects_missing_bounded_flag() -> Result<(), String> {
         test_digest(),
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -903,7 +940,7 @@ fn admit_artifact_run_rejects_missing_bounded_flag() -> Result<(), String> {
 }
 
 #[test]
-fn admit_artifact_run_rejects_forged_taint_safe_claim() -> Result<(), String> {
+fn admit_artifact_run_rejects_forged_taint_safe_claim() -> proptest::test_runner::TestCaseResult {
     struct TaintSafeFalseStore;
     impl AcceptedArtifactStore for TaintSafeFalseStore {
         fn load_accepted_artifact(
@@ -924,7 +961,7 @@ fn admit_artifact_run_rejects_forged_taint_safe_claim() -> Result<(), String> {
         test_digest(),
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -932,7 +969,7 @@ fn admit_artifact_run_rejects_forged_taint_safe_claim() -> Result<(), String> {
 }
 
 #[test]
-fn admit_artifact_run_rejects_forged_retry_safe_claim() -> Result<(), String> {
+fn admit_artifact_run_rejects_forged_retry_safe_claim() -> proptest::test_runner::TestCaseResult {
     struct RetrySafeFalseStore;
     impl AcceptedArtifactStore for RetrySafeFalseStore {
         fn load_accepted_artifact(
@@ -953,7 +990,7 @@ fn admit_artifact_run_rejects_forged_retry_safe_claim() -> Result<(), String> {
         test_digest(),
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -961,7 +998,7 @@ fn admit_artifact_run_rejects_forged_retry_safe_claim() -> Result<(), String> {
 }
 
 #[test]
-fn admit_artifact_run_rejects_forged_durable_claim() -> Result<(), String> {
+fn admit_artifact_run_rejects_forged_durable_claim() -> proptest::test_runner::TestCaseResult {
     struct DurableFalseStore;
     impl AcceptedArtifactStore for DurableFalseStore {
         fn load_accepted_artifact(
@@ -982,7 +1019,7 @@ fn admit_artifact_run_rejects_forged_durable_claim() -> Result<(), String> {
         test_digest(),
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -990,7 +1027,7 @@ fn admit_artifact_run_rejects_forged_durable_claim() -> Result<(), String> {
 }
 
 #[test]
-fn admit_artifact_run_rejects_forged_replayable_claim() -> Result<(), String> {
+fn admit_artifact_run_rejects_forged_replayable_claim() -> proptest::test_runner::TestCaseResult {
     struct ReplayableFalseStore;
     impl AcceptedArtifactStore for ReplayableFalseStore {
         fn load_accepted_artifact(
@@ -1011,7 +1048,7 @@ fn admit_artifact_run_rejects_forged_replayable_claim() -> Result<(), String> {
         test_digest(),
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -1019,7 +1056,8 @@ fn admit_artifact_run_rejects_forged_replayable_claim() -> Result<(), String> {
 }
 
 #[test]
-fn admit_artifact_run_rejects_missing_idempotency_verified_flag() -> Result<(), String> {
+fn admit_artifact_run_rejects_missing_idempotency_verified_flag()
+-> proptest::test_runner::TestCaseResult {
     struct IdempotencyVerifiedFalseStore;
     impl AcceptedArtifactStore for IdempotencyVerifiedFalseStore {
         fn load_accepted_artifact(
@@ -1040,7 +1078,7 @@ fn admit_artifact_run_rejects_missing_idempotency_verified_flag() -> Result<(), 
         test_digest(),
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -1048,7 +1086,8 @@ fn admit_artifact_run_rejects_missing_idempotency_verified_flag() -> Result<(), 
 }
 
 #[test]
-fn admit_artifact_run_rejects_missing_idempotency_attestation() -> Result<(), String> {
+fn admit_artifact_run_rejects_missing_idempotency_attestation()
+-> proptest::test_runner::TestCaseResult {
     struct MissingAttestationStore {
         action: ActionId,
     }
@@ -1074,16 +1113,15 @@ fn admit_artifact_run_rejects_missing_idempotency_attestation() -> Result<(), St
         test_digest(),
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
     Ok(())
 }
 
-
 #[test]
-fn admit_artifact_run_returns_digest_mismatch() -> Result<(), String> {
+fn admit_artifact_run_returns_digest_mismatch() -> proptest::test_runner::TestCaseResult {
     struct MismatchedDigestStore;
     impl AcceptedArtifactStore for MismatchedDigestStore {
         fn load_accepted_artifact(
@@ -1108,7 +1146,7 @@ fn admit_artifact_run_returns_digest_mismatch() -> Result<(), String> {
         requested,
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
     );
@@ -1117,17 +1155,18 @@ fn admit_artifact_run_returns_digest_mismatch() -> Result<(), String> {
 
 #[test]
 fn admit_artifact_run_rejects_extra_cap_when_required_capabilities_has_duplicates()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let extra = Capability::new("storage".into(), ActionId::new(8));
-    let mut artifact = accepted_artifact_with_caps(Box::new([required.clone()]))?;
+    let mut artifact = accepted_artifact_with_caps(Box::new([required.clone()]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     artifact.required_capabilities = Box::new([required.clone(), required.clone()]);
     let granted = CapabilitySet::from_grants(Box::new([required, extra]));
 
     let result = super::verify_admission_capabilities(&artifact, &granted);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(AdmissionError::CapabilityCountMismatch {
             required_count: 1,
@@ -1139,15 +1178,19 @@ fn admit_artifact_run_rejects_extra_cap_when_required_capabilities_has_duplicate
 
 #[test]
 fn admit_artifact_run_accepts_distinct_cap_when_required_capabilities_has_duplicates()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
-    let mut artifact = accepted_artifact_with_caps(Box::new([required.clone()]))?;
+    let mut artifact = accepted_artifact_with_caps(Box::new([required.clone()]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     artifact.required_capabilities = Box::new([required.clone(), required.clone()]);
     let granted = CapabilitySet::from_grants(Box::new([required]));
 
     let result = super::verify_admission_capabilities(&artifact, &granted);
 
-    assert!(result.is_ok(), "expected exact distinct capability set to admit, got {result:?}");
+    proptest::prop_assert!(
+        result.is_ok(),
+        "expected exact distinct capability set to admit, got {result:?}"
+    );
     Ok(())
 }

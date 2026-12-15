@@ -1,10 +1,10 @@
-
 #[test]
-fn submit_suspended_workflow_suspends_on_action() -> Result<(), String> {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    let wf = require_workflow("suspended", suspended_workflow())?;
+fn submit_suspended_workflow_suspends_on_action() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    let wf = require_workflow("suspended", suspended_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(2);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -16,18 +16,19 @@ fn submit_suspended_workflow_suspends_on_action() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
-    assert_eq!(shard.counters().snapshot().runs_submitted, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 1);
     Ok(())
 }
 
 #[test]
-fn submit_duplicate_run_returns_run_already_exists() -> Result<(), String> {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    let wf = require_workflow("suspended", suspended_workflow())?;
+fn submit_duplicate_run_returns_run_already_exists() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    let wf = require_workflow("suspended", suspended_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(10);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf.clone(),
@@ -39,8 +40,8 @@ fn submit_duplicate_run_returns_run_already_exists() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -52,22 +53,23 @@ fn submit_duplicate_run_returns_run_already_exists() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
     Ok(())
 }
 
 #[test]
-fn submit_rejects_duplicate_run_id() -> Result<(), String> {
+fn submit_rejects_duplicate_run_id() -> proptest::test_runner::TestCaseResult {
     submit_duplicate_run_returns_run_already_exists()
 }
 
 #[test]
-fn admission_rejection_does_not_insert_run_state() -> Result<(), String> {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    let workflow = require_workflow("suspended", suspended_workflow())?;
+fn admission_rejection_does_not_insert_run_state() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    let workflow = require_workflow("suspended", suspended_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(53);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -80,14 +82,15 @@ fn admission_rejection_does_not_insert_run_state() -> Result<(), String> {
         Ok(())
     );
 
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
-    assert_eq!(shard.counters().snapshot().runs_submitted, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 1);
     Ok(())
 }
 
 #[test]
-fn submit_at_capacity_returns_active_run_capacity_exceeded() {
+fn submit_at_capacity_returns_active_run_capacity_exceeded() -> proptest::test_runner::TestCaseResult
+{
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 16,
@@ -96,11 +99,13 @@ fn submit_at_capacity_returns_active_run_capacity_exceeded() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let Some(wf1) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: RunId::new(1),
             workflow: wf1,
@@ -114,11 +119,13 @@ fn submit_at_capacity_returns_active_run_capacity_exceeded() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let Some(wf2) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: RunId::new(2),
             workflow: wf2,
@@ -132,18 +139,20 @@ fn submit_at_capacity_returns_active_run_capacity_exceeded() {
         }),
         Ok(())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.tick(),
         Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 1 })
     );
+    Ok(())
 }
 
 #[test]
-fn submit_with_inputs_seeds_slots_before_driving() -> Result<(), String> {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    let wf = require_workflow("suspended", suspended_workflow())?;
+fn submit_with_inputs_seeds_slots_before_driving() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    let wf = require_workflow("suspended", suspended_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(20);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -157,17 +166,18 @@ fn submit_with_inputs_seeds_slots_before_driving() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
     Ok(())
 }
 
 #[test]
-fn submit_with_inputs_rejects_duplicate() -> Result<(), String> {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    let wf = require_workflow("suspended", suspended_workflow())?;
+fn submit_with_inputs_rejects_duplicate() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    let wf = require_workflow("suspended", suspended_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(21);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf.clone(),
@@ -179,8 +189,8 @@ fn submit_with_inputs_rejects_duplicate() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -194,18 +204,20 @@ fn submit_with_inputs_rejects_duplicate() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
     Ok(())
 }
 
 #[test]
-fn resume_on_suspended_run_re_drives() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
+fn resume_on_suspended_run_re_drives() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(30);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -217,32 +229,36 @@ fn resume_on_suspended_run_re_drives() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
+    Ok(())
 }
 
 #[test]
-fn resume_unknown_run_returns_run_not_found() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    assert_eq!(
+fn resume_unknown_run_returns_run_not_found() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Resume {
             run: RunId::new(9999),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
+    Ok(())
 }
 
 #[test]
-fn action_completed_typed_writes_slot_and_advances() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
+fn action_completed_typed_writes_slot_and_advances() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(40);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             inputs: Box::from([(SlotIdx::new(0), SlotValue::I64(0))]),
             run,
@@ -254,19 +270,19 @@ fn action_completed_typed_writes_slot_and_advances() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    let ticket = pending_ticket(&shard, run, StepIdx::ZERO, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    let ticket = pending_ticket(&shard, run, StepIdx::ZERO, 1)?;
     let output = ActionOutputReady {
         output_slot: SlotIdx::new(0),
         value: SlotValue::I64(42),
         taint: Taint::Clean,
         encoded_len: 2,
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let events = shard.trace_ring_mut().drain();
     let found = events.iter().any(|e| {
         *e == TraceEvent::ActionCompleted {
@@ -274,12 +290,13 @@ fn action_completed_typed_writes_slot_and_advances() {
             step: StepIdx::ZERO,
         }
     });
-    assert_eq!(found, true);
+    proptest::prop_assert_eq!(found, true);
+    Ok(())
 }
 
 #[test]
-fn action_completed_unknown_run_returns_run_not_found() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
+fn action_completed_unknown_run_returns_run_not_found() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
     let ticket = make_ticket(RunId::new(9999), StepIdx::ZERO, 1);
     let output = ActionOutputReady {
         output_slot: SlotIdx::new(0),
@@ -287,9 +304,10 @@ fn action_completed_unknown_run_returns_run_not_found() {
         taint: Taint::Clean,
         encoded_len: 0,
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
+    Ok(())
 }

@@ -28,22 +28,19 @@ impl RuntimeJournal for LegacyDurableAdapter {
 
 #[test]
 fn durable_default_port_fails_closed_and_volatile_default_remains_nonpersistent()
--> Result<(), String> {
-    let (_dir, journal) = temp_journal()?;
-    let workflow = single_finish_workflow(WorkflowDigest::from_bytes([0; 32]))?;
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let workflow = single_finish_workflow(WorkflowDigest::from_bytes([0; 32]))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut workflow_parts = workflow.to_parts();
-    workflow_parts.digest = WorkflowDigest::from_bytes(
-        blake3::hash(&postcard::to_allocvec(&workflow_parts).map_err(|error| error.to_string())?)
-            .into(),
-    );
-    let workflow = vb_core::CompiledWorkflow::try_from_parts(workflow_parts)
-        .map_err(|error| error.to_string())?;
+    workflow_parts.digest =
+        WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&workflow_parts)?).into());
+    let workflow = vb_core::CompiledWorkflow::try_from_parts(workflow_parts)?;
     let artifact = vb_storage::admission::prepare_compiled_artifact(
         &workflow,
         vb_core::RuntimePolicy::Strict,
         &[],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let run = RunId::new(702);
     let inputs = vb_storage::RunInputsRecord::new(
         run,
@@ -51,8 +48,7 @@ fn durable_default_port_fails_closed_and_volatile_default_remains_nonpersistent(
         workflow.digest(),
         &workflow,
         Box::from([(SlotIdx::new(0), vb_core::SlotValue::I64(11))]),
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let admission = crate::admission::RunAdmission::new(
         artifact.digest,
         run,
@@ -70,7 +66,7 @@ fn durable_default_port_fails_closed_and_volatile_default_remains_nonpersistent(
 
     let durable = LegacyDurableAdapter(StorageRuntimeJournal::strict(journal.clone()));
     let result = durable.append_admission_batch(&events, EventSeq::new(0), inputs.clone());
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(crate::RuntimeError::UnsupportedOperation {
@@ -79,29 +75,11 @@ fn durable_default_port_fails_closed_and_volatile_default_remains_nonpersistent(
         ),
         "{result:?}"
     );
-    assert!(
-        journal
-            .events_for_run(run)
-            .map_err(|error| error.to_string())?
-            .is_empty()
-    );
-    assert!(
-        journal
-            .run_inputs(run)
-            .map_err(|error| error.to_string())?
-            .is_none()
-    );
+    proptest::prop_assert!(journal.events_for_run(run)?.is_empty());
+    proptest::prop_assert!(journal.run_inputs(run)?.is_none());
 
     let volatile = VolatileRuntimeJournal::new();
-    volatile
-        .append_admission_batch(&events, EventSeq::new(0), inputs)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(
-        volatile
-            .snapshot()
-            .map_err(|error| error.to_string())?
-            .len(),
-        2
-    );
+    volatile.append_admission_batch(&events, EventSeq::new(0), inputs)?;
+    proptest::prop_assert_eq!(volatile.snapshot()?.len(), 2);
     Ok(())
 }

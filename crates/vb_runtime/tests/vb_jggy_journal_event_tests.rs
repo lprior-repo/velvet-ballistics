@@ -10,7 +10,7 @@ use vb_core::ids::{ActionId, RunId, SlotIdx, StepIdx};
 use vb_runtime::journal::{RuntimeJournal, RuntimeJournalEvent, VolatileRuntimeJournal};
 
 #[test]
-fn step_succeeded_carries_attempt_and_round_trips() -> Result<(), String> {
+fn step_succeeded_carries_attempt_and_round_trips() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(1);
     let step = StepIdx::new(2);
     let output = SlotIdx::new(3);
@@ -30,18 +30,25 @@ fn step_succeeded_carries_attempt_and_round_trips() -> Result<(), String> {
             output: o,
             attempt: a,
         } => {
-            assert_eq!(*r, run);
-            assert_eq!(*s, step);
-            assert_eq!(*o, output);
-            assert_eq!(*a, 7);
+            proptest::prop_assert_eq!(*r, run);
+            proptest::prop_assert_eq!(*s, step);
+            proptest::prop_assert_eq!(*o, output);
+            proptest::prop_assert_eq!(*a, 7);
         }
-        other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "Expected StepSucceeded, got {:?}",
+                other
+            )));
+        }
     }
 
-    let encoded =
-        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
-    let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
+    let encoded = postcard::to_allocvec(&event).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("encoding should succeed: {e:?}"))
+    })?;
+    let decoded: RuntimeJournalEvent = postcard::from_bytes(&encoded).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("decoding should succeed: {e:?}"))
+    })?;
 
     match decoded {
         RuntimeJournalEvent::StepSucceeded {
@@ -50,23 +57,23 @@ fn step_succeeded_carries_attempt_and_round_trips() -> Result<(), String> {
             output: o,
             attempt: a,
         } => {
-            assert_eq!(r, run);
-            assert_eq!(s, step);
-            assert_eq!(o, output);
-            assert_eq!(a, 7, "attempt should round-trip correctly");
+            proptest::prop_assert_eq!(r, run);
+            proptest::prop_assert_eq!(s, step);
+            proptest::prop_assert_eq!(o, output);
+            proptest::prop_assert_eq!(a, 7, "attempt should round-trip correctly");
         }
         other => {
-            return Err(format!(
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
                 "Expected StepSucceeded after round-trip, got {:?}",
                 other
-            ));
+            )));
         }
     }
     Ok(())
 }
 
 #[test]
-fn action_failed_carries_attempt_and_round_trips() -> Result<(), String> {
+fn action_failed_carries_attempt_and_round_trips() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(42);
     let step = StepIdx::new(5);
     let action = ActionId::new(99);
@@ -86,18 +93,25 @@ fn action_failed_carries_attempt_and_round_trips() -> Result<(), String> {
             action: a,
             attempt: att,
         } => {
-            assert_eq!(*r, run);
-            assert_eq!(*s, step);
-            assert_eq!(*a, action);
-            assert_eq!(*att, 13);
+            proptest::prop_assert_eq!(*r, run);
+            proptest::prop_assert_eq!(*s, step);
+            proptest::prop_assert_eq!(*a, action);
+            proptest::prop_assert_eq!(*att, 13);
         }
-        other => return Err(format!("Expected ActionFailed, got {:?}", other)),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "Expected ActionFailed, got {:?}",
+                other
+            )));
+        }
     }
 
-    let encoded =
-        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
-    let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
+    let encoded = postcard::to_allocvec(&event).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("encoding should succeed: {e:?}"))
+    })?;
+    let decoded: RuntimeJournalEvent = postcard::from_bytes(&encoded).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("decoding should succeed: {e:?}"))
+    })?;
 
     match decoded {
         RuntimeJournalEvent::ActionFailed {
@@ -106,23 +120,23 @@ fn action_failed_carries_attempt_and_round_trips() -> Result<(), String> {
             action: a,
             attempt: att,
         } => {
-            assert_eq!(r, run);
-            assert_eq!(s, step);
-            assert_eq!(a, action);
-            assert_eq!(att, 13, "attempt should round-trip correctly");
+            proptest::prop_assert_eq!(r, run);
+            proptest::prop_assert_eq!(s, step);
+            proptest::prop_assert_eq!(a, action);
+            proptest::prop_assert_eq!(att, 13, "attempt should round-trip correctly");
         }
         other => {
-            return Err(format!(
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
                 "Expected ActionFailed after round-trip, got {:?}",
                 other
-            ));
+            )));
         }
     }
     Ok(())
 }
 
 #[test]
-fn step_succeeded_attempt_one_round_trips() -> Result<(), String> {
+fn step_succeeded_attempt_one_round_trips() -> proptest::test_runner::TestCaseResult {
     let event = RuntimeJournalEvent::StepSucceeded {
         run: RunId::new(1),
         step: StepIdx::ZERO,
@@ -130,22 +144,29 @@ fn step_succeeded_attempt_one_round_trips() -> Result<(), String> {
         attempt: 1,
     };
 
-    let encoded =
-        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
-    let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
+    let encoded = postcard::to_allocvec(&event).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("encoding should succeed: {e:?}"))
+    })?;
+    let decoded: RuntimeJournalEvent = postcard::from_bytes(&encoded).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("decoding should succeed: {e:?}"))
+    })?;
 
     match decoded {
         RuntimeJournalEvent::StepSucceeded { attempt: a, .. } => {
-            assert_eq!(a, 1);
+            proptest::prop_assert_eq!(a, 1);
         }
-        other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "Expected StepSucceeded, got {:?}",
+                other
+            )));
+        }
     }
     Ok(())
 }
 
 #[test]
-fn action_failed_max_attempt_round_trips() -> Result<(), String> {
+fn action_failed_max_attempt_round_trips() -> proptest::test_runner::TestCaseResult {
     let event = RuntimeJournalEvent::ActionFailed {
         run: RunId::new(1),
         step: StepIdx::ZERO,
@@ -153,22 +174,29 @@ fn action_failed_max_attempt_round_trips() -> Result<(), String> {
         attempt: u16::MAX,
     };
 
-    let encoded =
-        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
-    let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
+    let encoded = postcard::to_allocvec(&event).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("encoding should succeed: {e:?}"))
+    })?;
+    let decoded: RuntimeJournalEvent = postcard::from_bytes(&encoded).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("decoding should succeed: {e:?}"))
+    })?;
 
     match decoded {
         RuntimeJournalEvent::ActionFailed { attempt: a, .. } => {
-            assert_eq!(a, u16::MAX);
+            proptest::prop_assert_eq!(a, u16::MAX);
         }
-        other => return Err(format!("Expected ActionFailed, got {:?}", other)),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "Expected ActionFailed, got {:?}",
+                other
+            )));
+        }
     }
     Ok(())
 }
 
 #[test]
-fn step_succeeded_attempt_zero_serializes() -> Result<(), String> {
+fn step_succeeded_attempt_zero_serializes() -> proptest::test_runner::TestCaseResult {
     let event = RuntimeJournalEvent::StepSucceeded {
         run: RunId::new(1),
         step: StepIdx::ZERO,
@@ -176,22 +204,29 @@ fn step_succeeded_attempt_zero_serializes() -> Result<(), String> {
         attempt: 0,
     };
 
-    let encoded =
-        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
-    let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
+    let encoded = postcard::to_allocvec(&event).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("encoding should succeed: {e:?}"))
+    })?;
+    let decoded: RuntimeJournalEvent = postcard::from_bytes(&encoded).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("decoding should succeed: {e:?}"))
+    })?;
 
     match decoded {
         RuntimeJournalEvent::StepSucceeded { attempt: a, .. } => {
-            assert_eq!(a, 0);
+            proptest::prop_assert_eq!(a, 0);
         }
-        other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "Expected StepSucceeded, got {:?}",
+                other
+            )));
+        }
     }
     Ok(())
 }
 
 #[test]
-fn volatile_journal_preserves_step_succeeded_attempt() -> Result<(), String> {
+fn volatile_journal_preserves_step_succeeded_attempt() -> proptest::test_runner::TestCaseResult {
     let journal = VolatileRuntimeJournal::new();
     let run = RunId::new(99);
     let step = StepIdx::new(7);
@@ -205,14 +240,14 @@ fn volatile_journal_preserves_step_succeeded_attempt() -> Result<(), String> {
         attempt,
     };
 
-    journal
-        .append(event)
-        .map_err(|e| format!("append should succeed: {e:?}"))?;
+    journal.append(event).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("append should succeed: {e:?}"))
+    })?;
 
-    let events = journal
-        .snapshot()
-        .map_err(|e| format!("snapshot should succeed: {e:?}"))?;
-    assert!(!events.is_empty(), "journal should have events");
+    let events = journal.snapshot().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("snapshot should succeed: {e:?}"))
+    })?;
+    proptest::prop_assert!(!events.is_empty(), "journal should have events");
 
     match &events[0] {
         RuntimeJournalEvent::StepSucceeded {
@@ -221,18 +256,23 @@ fn volatile_journal_preserves_step_succeeded_attempt() -> Result<(), String> {
             output: o,
             attempt: a,
         } => {
-            assert_eq!(*r, run);
-            assert_eq!(*s, step);
-            assert_eq!(*o, output);
-            assert_eq!(*a, attempt);
+            proptest::prop_assert_eq!(*r, run);
+            proptest::prop_assert_eq!(*s, step);
+            proptest::prop_assert_eq!(*o, output);
+            proptest::prop_assert_eq!(*a, attempt);
         }
-        other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "Expected StepSucceeded, got {:?}",
+                other
+            )));
+        }
     }
     Ok(())
 }
 
 #[test]
-fn volatile_journal_preserves_action_failed_attempt() -> Result<(), String> {
+fn volatile_journal_preserves_action_failed_attempt() -> proptest::test_runner::TestCaseResult {
     let journal = VolatileRuntimeJournal::new();
     let run = RunId::new(77);
     let step = StepIdx::new(3);
@@ -246,14 +286,14 @@ fn volatile_journal_preserves_action_failed_attempt() -> Result<(), String> {
         attempt,
     };
 
-    journal
-        .append(event)
-        .map_err(|e| format!("append should succeed: {e:?}"))?;
+    journal.append(event).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("append should succeed: {e:?}"))
+    })?;
 
-    let events = journal
-        .snapshot()
-        .map_err(|e| format!("snapshot should succeed: {e:?}"))?;
-    assert!(!events.is_empty(), "journal should have events");
+    let events = journal.snapshot().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("snapshot should succeed: {e:?}"))
+    })?;
+    proptest::prop_assert!(!events.is_empty(), "journal should have events");
 
     match &events[0] {
         RuntimeJournalEvent::ActionFailed {
@@ -262,44 +302,49 @@ fn volatile_journal_preserves_action_failed_attempt() -> Result<(), String> {
             action: a,
             attempt: att,
         } => {
-            assert_eq!(*r, run);
-            assert_eq!(*s, step);
-            assert_eq!(*a, action);
-            assert_eq!(*att, attempt);
+            proptest::prop_assert_eq!(*r, run);
+            proptest::prop_assert_eq!(*s, step);
+            proptest::prop_assert_eq!(*a, action);
+            proptest::prop_assert_eq!(*att, attempt);
         }
-        other => return Err(format!("Expected ActionFailed, got {:?}", other)),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "Expected ActionFailed, got {:?}",
+                other
+            )));
+        }
     }
     Ok(())
 }
 
 #[test]
-fn other_journal_variants_still_work() -> Result<(), String> {
+fn other_journal_variants_still_work() -> proptest::test_runner::TestCaseResult {
     let journal = VolatileRuntimeJournal::new();
 
     let submitted = RuntimeJournalEvent::RunSubmitted {
         run: RunId::new(1),
         workflow: vb_core::ids::WorkflowDigest::from_bytes([1; 32]),
     };
-    assert_eq!(journal.append(submitted), Ok(()));
+    proptest::prop_assert_eq!(journal.append(submitted), Ok(()));
 
     let finished = RuntimeJournalEvent::RunFinished {
         run: RunId::new(1),
         result: SlotIdx::ZERO,
         attempt: 1,
     };
-    assert_eq!(journal.append(finished), Ok(()));
+    proptest::prop_assert_eq!(journal.append(finished), Ok(()));
 
     let scheduled = RuntimeJournalEvent::ActionScheduled {
         run: RunId::new(1),
         step: StepIdx::ZERO,
         action: ActionId::new(0),
     };
-    assert_eq!(journal.append(scheduled), Ok(()));
+    proptest::prop_assert_eq!(journal.append(scheduled), Ok(()));
 
-    let events = journal
-        .snapshot()
-        .map_err(|e| format!("snapshot should succeed: {e:?}"))?;
-    assert_eq!(events.len(), 3);
+    let events = journal.snapshot().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("snapshot should succeed: {e:?}"))
+    })?;
+    proptest::prop_assert_eq!(events.len(), 3);
     Ok(())
 }
 

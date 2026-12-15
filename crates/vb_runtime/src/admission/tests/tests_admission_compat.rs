@@ -53,43 +53,47 @@ fn real_ir_compat_decision() -> vb_storage::compat::CompatDecision {
 }
 
 #[test]
-fn current_bound_admission_roundtrips_all_ten_fields() -> Result<(), String> {
-    let admission = full_admission(5001)?;
-    let bytes = postcard::to_allocvec(&admission).map_err(|e| format!("serialize failed: {e}"))?;
-    let decoded: RunAdmission =
-        postcard::from_bytes(&bytes).map_err(|e| format!("deserialize failed: {e}"))?;
+fn current_bound_admission_roundtrips_all_ten_fields() -> proptest::test_runner::TestCaseResult {
+    let admission = full_admission(5001).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let bytes = postcard::to_allocvec(&admission).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("serialize failed: {e}"))
+    })?;
+    let decoded: RunAdmission = postcard::from_bytes(&bytes).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("deserialize failed: {e}"))
+    })?;
 
-    assert_eq!(decoded, admission);
-    assert_eq!(
+    proptest::prop_assert_eq!(&decoded, &admission);
+    proptest::prop_assert_eq!(
         decoded.input_digest(),
         RunInputBinding::Digest(test_workflow_digest())
     );
-    assert_eq!(decoded.budget(), admission.budget());
-    assert!(decoded.budget().is_some());
-    assert_eq!(decoded.policy_pin(), admission.policy_pin());
-    assert!(matches!(
+    proptest::prop_assert_eq!(decoded.budget(), admission.budget());
+    proptest::prop_assert!(decoded.budget().is_some());
+    proptest::prop_assert_eq!(decoded.policy_pin(), admission.policy_pin());
+    proptest::prop_assert!(matches!(
         decoded.policy_pin(),
         vb_storage::RunPolicyPin::Pinned(_)
     ));
-    assert_eq!(decoded.tenant(), Some(test_tenant()));
-    assert_eq!(
-        decoded.idempotency_attested(),
-        test_idempotency_ids().as_ref()
-    );
-    assert_eq!(decoded.ir_compat_decision(), admission.ir_compat_decision());
+    proptest::prop_assert_eq!(decoded.tenant(), Some(test_tenant()));
+    let expected_ids = test_idempotency_ids();
+    proptest::prop_assert_eq!(decoded.idempotency_attested(), expected_ids.as_ref());
+    proptest::prop_assert_eq!(decoded.ir_compat_decision(), admission.ir_compat_decision());
     Ok(())
 }
 
 #[test]
-fn current_bound_admission_with_budget_roundtrips() -> Result<(), String> {
-    let admission = full_admission(5002)?;
-    let bytes = postcard::to_allocvec(&admission).map_err(|e| format!("serialize failed: {e}"))?;
-    let decoded: RunAdmission =
-        postcard::from_bytes(&bytes).map_err(|e| format!("deserialize failed: {e}"))?;
+fn current_bound_admission_with_budget_roundtrips() -> proptest::test_runner::TestCaseResult {
+    let admission = full_admission(5002).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let bytes = postcard::to_allocvec(&admission).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("serialize failed: {e}"))
+    })?;
+    let decoded: RunAdmission = postcard::from_bytes(&bytes).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("deserialize failed: {e}"))
+    })?;
 
-    assert_eq!(decoded, admission);
-    assert_eq!(decoded.budget(), admission.budget());
-    assert!(decoded.budget().is_some());
+    proptest::prop_assert_eq!(&decoded, &admission);
+    proptest::prop_assert_eq!(decoded.budget(), admission.budget());
+    proptest::prop_assert!(decoded.budget().is_some());
     Ok(())
 }
 
@@ -109,15 +113,18 @@ fn obsolete_nine_position_admission_is_rejected() {
 }
 
 #[test]
-fn truncated_current_admission_is_rejected() -> Result<(), String> {
-    let admission = full_admission(5003)?;
-    let bytes = postcard::to_allocvec(&admission).map_err(|e| format!("serialize failed: {e}"))?;
+fn truncated_current_admission_is_rejected() -> proptest::test_runner::TestCaseResult {
+    let admission = full_admission(5003).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let bytes = postcard::to_allocvec(&admission).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("serialize failed: {e}"))
+    })?;
     let truncated = bytes
         .get(..bytes.len().saturating_sub(1))
-        .ok_or_else(|| String::from("truncated record slice unavailable"))?;
+        .ok_or_else(|| String::from("truncated record slice unavailable"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let decoded: Result<RunAdmission, _> = postcard::from_bytes(truncated);
-    assert!(
+    proptest::prop_assert!(
         decoded.is_err(),
         "truncated ten-field record must fail to decode"
     );
@@ -125,15 +132,17 @@ fn truncated_current_admission_is_rejected() -> Result<(), String> {
 }
 
 #[test]
-fn streaming_decode_leaves_the_following_owner_bytes() -> Result<(), String> {
-    let admission = full_admission(5004)?;
-    let mut bytes =
-        postcard::to_allocvec(&admission).map_err(|e| format!("serialize failed: {e}"))?;
+fn streaming_decode_leaves_the_following_owner_bytes() -> proptest::test_runner::TestCaseResult {
+    let admission = full_admission(5004).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let mut bytes = postcard::to_allocvec(&admission).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("serialize failed: {e}"))
+    })?;
     bytes.extend_from_slice(&[0xAA, 0xBB]);
 
-    let (decoded, remaining) = postcard::take_from_bytes::<RunAdmission>(&bytes)
-        .map_err(|e| format!("take_from_bytes failed: {e}"))?;
-    assert_eq!(decoded, admission);
-    assert_eq!(remaining, &[0xAA, 0xBB]);
+    let (decoded, remaining) = postcard::take_from_bytes::<RunAdmission>(&bytes).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("take_from_bytes failed: {e}"))
+    })?;
+    proptest::prop_assert_eq!(decoded, admission);
+    proptest::prop_assert_eq!(remaining, &[0xAA, 0xBB]);
     Ok(())
 }

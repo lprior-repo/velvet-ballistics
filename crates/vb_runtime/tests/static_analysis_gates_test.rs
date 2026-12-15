@@ -2,12 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 
 use std::mem::size_of;
@@ -43,7 +39,7 @@ fn pending_timer_kind_discriminants_are_distinct() {
 }
 
 #[test]
-fn shard_command_timer_fired_variant_is_constructable() {
+fn shard_command_timer_fired_variant_is_constructable() -> proptest::test_runner::TestCaseResult {
     let cmd = ShardCommand::TimerFired {
         run: vb_core::ids::RunId::new(1),
         generation: 1,
@@ -57,12 +53,17 @@ fn shard_command_timer_fired_variant_is_constructable() {
             kind,
             ..
         } => {
-            assert_eq!(run, vb_core::ids::RunId::new(1));
-            assert_eq!(generation, 1);
-            assert_eq!(kind, PendingTimerKind::Wait);
+            proptest::prop_assert_eq!(run, vb_core::ids::RunId::new(1));
+            proptest::prop_assert_eq!(generation, 1);
+            proptest::prop_assert_eq!(kind, PendingTimerKind::Wait);
         }
-        _ => panic!("expected TimerFired variant"),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected TimerFired variant",
+            ));
+        }
     }
+    Ok(())
 }
 
 #[test]
@@ -118,7 +119,7 @@ const _MAX_CAPACITY_CHECK: () = {
 
 #[test]
 fn max_command_queue_capacity_is_positive() {
-    assert!(MAX_COMMAND_QUEUE_CAPACITY > 0);
+    assert!(std::num::NonZeroUsize::new(MAX_COMMAND_QUEUE_CAPACITY).is_some());
 }
 
 #[test]

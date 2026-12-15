@@ -16,7 +16,7 @@ pub(super) fn verify(
     source: ListId,
     collect: &CollectStates,
     events: &[EvidenceEvent],
-) -> Result<(), String> {
+) -> proptest::test_runner::TestCaseResult {
     let writes = match family {
         Family::ForEach => for_each_writes(productive, run, store, source)?,
         Family::Reduce => reduce_writes(productive, run, store, source)?,
@@ -36,27 +36,48 @@ pub(super) fn verify(
         step: StepIdx::new(3),
         output,
     });
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events,
         expected.as_slice(),
-        "{family:?}, productive={productive}"
+        "{}",
+        format_args!("{family:?}, productive={productive}")
     );
     Ok(())
 }
 
-fn assert_slot(run: &RunFrame, raw: u16, value: SlotValue, taint: Taint) -> Result<(), String> {
+fn assert_slot(
+    run: &RunFrame,
+    raw: u16,
+    value: SlotValue,
+    taint: Taint,
+) -> proptest::test_runner::TestCaseResult {
     let slot = SlotIdx::new(raw);
-    assert_eq!(*checked(run.read_slot(slot))?, value, "value of slot {raw}");
-    assert_eq!(checked(run.read_taint(slot))?, taint, "taint of slot {raw}");
+    proptest::prop_assert_eq!(
+        *checked(run.read_slot(slot)).map_err(proptest::test_runner::TestCaseError::fail)?,
+        value,
+        "{}",
+        format_args!("value of slot {raw}")
+    );
+    proptest::prop_assert_eq!(
+        checked(run.read_taint(slot)).map_err(proptest::test_runner::TestCaseError::fail)?,
+        taint,
+        "{}",
+        format_args!("taint of slot {raw}")
+    );
     Ok(())
 }
 
-fn list_slot(run: &RunFrame, raw: u16) -> Result<ListId, String> {
+fn list_slot(run: &RunFrame, raw: u16) -> Result<ListId, proptest::test_runner::TestCaseError> {
     let slot = SlotIdx::new(raw);
-    assert_eq!(checked(run.read_taint(slot))?, Taint::Secret);
-    match checked(run.read_slot(slot))? {
+    proptest::prop_assert_eq!(
+        checked(run.read_taint(slot)).map_err(proptest::test_runner::TestCaseError::fail)?,
+        Taint::Secret
+    );
+    match checked(run.read_slot(slot)).map_err(proptest::test_runner::TestCaseError::fail)? {
         SlotValue::List(id) => Ok(*id),
-        other => Err(format!("slot {raw} is not a list: {other:?}")),
+        other => Err(proptest::test_runner::TestCaseError::fail(format!(
+            "slot {raw} is not a list: {other:?}"
+        ))),
     }
 }
 
@@ -66,11 +87,11 @@ fn iterator(
     store: &ValueStore,
     source: ListId,
     slot: u16,
-) -> Result<ListId, String> {
+) -> Result<ListId, proptest::test_runner::TestCaseError> {
     let id = list_slot(run, slot)?;
     let cursor = if productive { 2 } else { 1 };
-    assert_eq!(
-        checked(store.list(id))?,
+    proptest::prop_assert_eq!(
+        checked(store.list(id)).map_err(proptest::test_runner::TestCaseError::fail)?,
         &[
             SlotValue::I64(i64::from(source.get())),
             SlotValue::I64(cursor),
@@ -93,7 +114,7 @@ fn for_each_writes(
     run: &RunFrame,
     store: &ValueStore,
     source: ListId,
-) -> Result<Vec<EvidenceEvent>, String> {
+) -> Result<Vec<EvidenceEvent>, proptest::test_runner::TestCaseError> {
     assert_slot(run, 0, SlotValue::List(source), Taint::Secret)?;
     let item = SlotValue::I64(if productive { 9 } else { 7 });
     assert_slot(run, 1, item, Taint::Secret)?;
@@ -113,7 +134,7 @@ fn reduce_writes(
     run: &RunFrame,
     store: &ValueStore,
     source: ListId,
-) -> Result<Vec<EvidenceEvent>, String> {
+) -> Result<Vec<EvidenceEvent>, proptest::test_runner::TestCaseError> {
     let item = SlotValue::I64(if productive { 9 } else { 7 });
     assert_slot(run, 0, item, Taint::Secret)?;
     assert_slot(run, 1, SlotValue::I64(42), Taint::Clean)?;
@@ -134,22 +155,30 @@ fn collect_writes(
     store: &ValueStore,
     source: ListId,
     collect: &CollectStates,
-) -> Result<Vec<EvidenceEvent>, String> {
+) -> Result<Vec<EvidenceEvent>, proptest::test_runner::TestCaseError> {
     assert_slot(run, 0, SlotValue::List(source), Taint::Secret)?;
     let page = list_slot(run, 1)?;
     let state = collect.capture_state(run.run_id(), SlotIdx::new(1));
     if productive {
-        assert_eq!(checked(store.list(page))?, &[SlotValue::I64(9)]);
+        proptest::prop_assert_eq!(
+            checked(store.list(page)).map_err(proptest::test_runner::TestCaseError::fail)?,
+            &[SlotValue::I64(9)]
+        );
         assert_collect_state(
-            state.ok_or("missing productive collect state")?,
+            state.ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("missing productive collect state")
+            })?,
             run,
             source,
             page,
         );
     } else {
-        assert_eq!(page, source);
-        assert_eq!(checked(store.list(page))?, &[SlotValue::I64(7)]);
-        assert_eq!(state, None);
+        proptest::prop_assert_eq!(page, source);
+        proptest::prop_assert_eq!(
+            checked(store.list(page)).map_err(proptest::test_runner::TestCaseError::fail)?,
+            &[SlotValue::I64(7)]
+        );
+        proptest::prop_assert_eq!(state, None);
     }
     Ok(vec![EvidenceEvent::SlotWritten {
         slot: SlotIdx::new(1),
@@ -176,7 +205,10 @@ fn assert_collect_state(
     assert_eq!(state.time_limit_ms, None);
 }
 
-fn repeat_writes(productive: bool, run: &RunFrame) -> Result<Vec<EvidenceEvent>, String> {
+fn repeat_writes(
+    productive: bool,
+    run: &RunFrame,
+) -> Result<Vec<EvidenceEvent>, proptest::test_runner::TestCaseError> {
     let value = SlotValue::I64(if productive {
         8_589_934_593
     } else {

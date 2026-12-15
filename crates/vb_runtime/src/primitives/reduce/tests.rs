@@ -6,11 +6,13 @@ use vb_core::workflow::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
 };
 
-fn fresh_frame() -> RunFrame {
-    crate::test_harness::fresh_frame(4, 8)
+fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
+    Ok(crate::test_harness::fresh_frame(4, 8)?)
 }
 
-fn minimal_workflow_with_constant(cv: ConstValue) -> CompiledWorkflow {
+fn minimal_workflow_with_constant(
+    cv: ConstValue,
+) -> Result<CompiledWorkflow, proptest::test_runner::TestCaseError> {
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -27,16 +29,14 @@ fn minimal_workflow_with_constant(cv: ConstValue) -> CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         input_slots: Box::from([]),
     };
-    CompiledWorkflow::try_from_parts(parts)
-        .ok()
-        .unwrap_or_else(|| panic!("workflow must compile"))
+    Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
 
 #[test]
-fn reduce_start_writes_initial_accumulator() {
-    let mut run = fresh_frame();
+fn reduce_start_writes_initial_accumulator() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(100));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(100))?;
     let input = SlotIdx::new(0);
     let accumulator = SlotIdx::new(1);
     let output = SlotIdx::new(2);
@@ -48,7 +48,7 @@ fn reduce_start_writes_initial_accumulator() {
         &mut store,
         input,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
 
     let result = reduce_start(
         &plan,
@@ -63,19 +63,15 @@ fn reduce_start_writes_initial_accumulator() {
         Some(output),
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(accumulator)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(100)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(accumulator)?, SlotValue::I64(100));
+    Ok(())
 }
 
 #[test]
-fn reduce_next_applies_item_to_accumulator() {
-    let mut run = fresh_frame();
+fn reduce_next_applies_item_to_accumulator() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     let accumulator = SlotIdx::new(1);
@@ -88,7 +84,7 @@ fn reduce_next_applies_item_to_accumulator() {
         iterator_slot,
         vec![SlotValue::I64(5), SlotValue::I64(6)],
         0,
-    );
+    )?;
 
     let result = reduce_next(
         &mut run,
@@ -100,25 +96,19 @@ fn reduce_next_applies_item_to_accumulator() {
         Some(output),
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        *run.read_slot(output)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(5)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(output)?, SlotValue::I64(5));
+    Ok(())
 }
 
 #[test]
-fn reduce_finish_writes_final_accumulator_to_output() {
-    let mut run = fresh_frame();
+fn reduce_finish_writes_final_accumulator_to_output() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     let next_step = StepIdx::new(3);
-    run.write_slot(accumulator, SlotValue::I64(42))
-        .ok()
-        .unwrap_or_else(|| panic!("slot write must succeed"));
+    run.write_slot(accumulator, SlotValue::I64(42))?;
 
     let result = reduce_finish(
         &mut run,
@@ -128,24 +118,18 @@ fn reduce_finish_writes_final_accumulator_to_output() {
         StepIdx::ZERO,
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), next_step);
-    assert_eq!(
-        *run.read_slot(output)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(42)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), next_step);
+    proptest::prop_assert_eq!(*run.read_slot(output)?, SlotValue::I64(42));
+    Ok(())
 }
 
 #[test]
-fn reduce_start_returns_error_when_input_is_not_list() {
-    let mut run = fresh_frame();
+fn reduce_start_returns_error_when_input_is_not_list() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(0));
-    run.write_slot(SlotIdx::new(0), SlotValue::Bool(true))
-        .ok()
-        .unwrap_or_else(|| panic!("write must succeed"));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(0))?;
+    run.write_slot(SlotIdx::new(0), SlotValue::Bool(true))?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -160,26 +144,27 @@ fn reduce_start_returns_error_when_input_is_not_list() {
     );
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
-            assert_eq!(expected, "list");
-            assert_eq!(found, "boolean");
+            proptest::prop_assert_eq!(expected, "list");
+            proptest::prop_assert_eq!(found, "boolean");
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_start_returns_error_when_output_missing() {
-    let mut run = fresh_frame();
+fn reduce_start_returns_error_when_output_missing() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(0));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(0))?;
     list_in_slot(
         &mut run,
         &mut store,
         SlotIdx::new(0),
         vec![SlotValue::I64(1)],
-    );
+    )?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -194,21 +179,22 @@ fn reduce_start_returns_error_when_output_missing() {
     );
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
-            assert_eq!(step, StepIdx::ZERO);
+            proptest::prop_assert_eq!(step, StepIdx::ZERO);
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_start_jumps_to_done_when_list_empty() {
-    let mut run = fresh_frame();
+fn reduce_start_jumps_to_done_when_list_empty() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(100));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(100))?;
     let done = StepIdx::new(3);
-    list_in_slot(&mut run, &mut store, SlotIdx::new(0), vec![]);
+    list_in_slot(&mut run, &mut store, SlotIdx::new(0), vec![])?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -221,21 +207,22 @@ fn reduce_start_jumps_to_done_when_list_empty() {
         done,
         Some(SlotIdx::new(2)),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    Ok(())
 }
 
 #[test]
-fn reduce_start_returns_error_when_constant_missing() {
-    let mut run = fresh_frame();
+fn reduce_start_returns_error_when_constant_missing() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(0));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(0))?;
     list_in_slot(
         &mut run,
         &mut store,
         SlotIdx::new(0),
         vec![SlotValue::I64(1)],
-    );
+    )?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -250,17 +237,18 @@ fn reduce_start_returns_error_when_constant_missing() {
     );
     match result {
         Err(EngineError::ConstOutOfBounds { index }) => {
-            assert_eq!(index, ConstIdx::new(99));
+            proptest::prop_assert_eq!(index, ConstIdx::new(99));
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_next_binds_first_remaining_item() {
-    let mut run = fresh_frame();
+fn reduce_next_binds_first_remaining_item() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     let output = SlotIdx::new(2);
@@ -271,7 +259,7 @@ fn reduce_next_binds_first_remaining_item() {
         iterator_slot,
         vec![SlotValue::I64(42), SlotValue::I64(99)],
         0,
-    );
+    )?;
     let result = reduce_next(
         &mut run,
         &mut store,
@@ -281,22 +269,18 @@ fn reduce_next_binds_first_remaining_item() {
         StepIdx::new(2),
         Some(output),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        *run.read_slot(output)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(42)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(*run.read_slot(output)?, SlotValue::I64(42));
+    Ok(())
 }
 
 #[test]
-fn reduce_next_rejects_empty_iterator_state() {
-    let mut run = fresh_frame();
+fn reduce_next_rejects_empty_iterator_state() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     let done = StepIdx::new(3);
-    list_in_slot(&mut run, &mut store, iterator_slot, vec![]);
+    list_in_slot(&mut run, &mut store, iterator_slot, vec![])?;
     let before = run.pc();
     let result = reduce_next(
         &mut run,
@@ -307,21 +291,20 @@ fn reduce_next_rejects_empty_iterator_state() {
         done,
         Some(SlotIdx::new(2)),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::InternalInvariantViolation {
             reason: "iterator state must be a 2-element list".into()
         })
     );
-    assert_eq!(run.pc(), before);
+    proptest::prop_assert_eq!(run.pc(), before);
+    Ok(())
 }
 
 #[test]
-fn reduce_finish_returns_error_when_output_missing() {
-    let mut run = fresh_frame();
-    run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
-        .ok()
-        .unwrap_or_else(|| panic!("write must succeed"));
+fn reduce_finish_returns_error_when_output_missing() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
+    run.write_slot(SlotIdx::new(0), SlotValue::I64(42))?;
     let result = reduce_finish(
         &mut run,
         SlotIdx::new(0),
@@ -331,20 +314,19 @@ fn reduce_finish_returns_error_when_output_missing() {
     );
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
-            assert_eq!(step, StepIdx::ZERO);
+            proptest::prop_assert_eq!(step, StepIdx::ZERO);
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_finish_returns_error_when_next_missing() {
-    let mut run = fresh_frame();
-    run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
-        .ok()
-        .unwrap_or_else(|| panic!("write must succeed"));
+fn reduce_finish_returns_error_when_next_missing() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
+    run.write_slot(SlotIdx::new(0), SlotValue::I64(42))?;
     let result = reduce_finish(
         &mut run,
         SlotIdx::new(0),
@@ -354,26 +336,28 @@ fn reduce_finish_returns_error_when_next_missing() {
     );
     match result {
         Err(EngineError::MissingNextStep { step }) => {
-            assert_eq!(step, StepIdx::ZERO);
+            proptest::prop_assert_eq!(step, StepIdx::ZERO);
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_start_writes_initial_accumulator_from_constant() {
-    let mut run = fresh_frame();
+fn reduce_start_writes_initial_accumulator_from_constant() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(100));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(100))?;
     let accumulator = SlotIdx::new(1);
     list_in_slot(
         &mut run,
         &mut store,
         SlotIdx::new(0),
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -386,18 +370,14 @@ fn reduce_start_writes_initial_accumulator_from_constant() {
         StepIdx::new(2),
         Some(SlotIdx::new(2)),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        *run.read_slot(accumulator)
-            .ok()
-            .unwrap_or_else(|| panic!("read must succeed")),
-        SlotValue::I64(100)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(*run.read_slot(accumulator)?, SlotValue::I64(100));
+    Ok(())
 }
 
 #[test]
-fn reduce_next_returns_error_when_output_missing() {
-    let mut run = fresh_frame();
+fn reduce_next_returns_error_when_output_missing() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     iterator_state_in_slot(
@@ -406,7 +386,7 @@ fn reduce_next_returns_error_when_output_missing() {
         iterator_slot,
         vec![SlotValue::I64(1)],
         0,
-    );
+    )?;
     let result = reduce_next(
         &mut run,
         &mut store,
@@ -418,25 +398,26 @@ fn reduce_next_returns_error_when_output_missing() {
     );
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
-            assert_eq!(step, StepIdx::ZERO);
+            proptest::prop_assert_eq!(step, StepIdx::ZERO);
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_start_increments_executed_counter() {
-    let mut run = fresh_frame();
+fn reduce_start_increments_executed_counter() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(0));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(0))?;
     list_in_slot(
         &mut run,
         &mut store,
         SlotIdx::new(0),
         vec![SlotValue::I64(1)],
-    );
+    )?;
     let before = run.executed();
     let result = reduce_start(
         &plan,
@@ -450,13 +431,14 @@ fn reduce_start_increments_executed_counter() {
         StepIdx::new(2),
         Some(SlotIdx::new(2)),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.executed(), before + 1);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.executed(), before + 1);
+    Ok(())
 }
 
 #[test]
-fn reduce_next_increments_executed_counter() {
-    let mut run = fresh_frame();
+fn reduce_next_increments_executed_counter() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     iterator_state_in_slot(
@@ -465,7 +447,7 @@ fn reduce_next_increments_executed_counter() {
         iterator_slot,
         vec![SlotValue::I64(1)],
         0,
-    );
+    )?;
     let before = run.executed();
     let result = reduce_next(
         &mut run,
@@ -476,16 +458,15 @@ fn reduce_next_increments_executed_counter() {
         StepIdx::new(2),
         Some(SlotIdx::new(2)),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.executed(), before + 1);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.executed(), before + 1);
+    Ok(())
 }
 
 #[test]
-fn reduce_finish_increments_executed_counter() {
-    let mut run = fresh_frame();
-    run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
-        .ok()
-        .unwrap_or_else(|| panic!("write must succeed"));
+fn reduce_finish_increments_executed_counter() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
+    run.write_slot(SlotIdx::new(0), SlotValue::I64(42))?;
     let before = run.executed();
     let result = reduce_finish(
         &mut run,
@@ -494,18 +475,17 @@ fn reduce_finish_increments_executed_counter() {
         Some(StepIdx::new(3)),
         StepIdx::ZERO,
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.executed(), before + 1);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.executed(), before + 1);
+    Ok(())
 }
 
 #[test]
-fn reduce_next_returns_error_when_not_list() {
-    let mut run = fresh_frame();
+fn reduce_next_returns_error_when_not_list() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
-    run.write_slot(iterator_slot, SlotValue::Bool(true))
-        .ok()
-        .unwrap_or_else(|| panic!("write must succeed"));
+    run.write_slot(iterator_slot, SlotValue::Bool(true))?;
     let result = reduce_next(
         &mut run,
         &mut store,
@@ -517,27 +497,28 @@ fn reduce_next_returns_error_when_not_list() {
     );
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
-            assert_eq!(expected, "list");
-            assert_eq!(found, "boolean");
+            proptest::prop_assert_eq!(expected, "list");
+            proptest::prop_assert_eq!(found, "boolean");
         }
         other => {
-            assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
+            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_start_writes_cursor_state_to_iterator_slot() {
-    let mut run = fresh_frame();
+fn reduce_start_writes_cursor_state_to_iterator_slot() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(0));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(0))?;
     let output = SlotIdx::new(2);
     list_in_slot(
         &mut run,
         &mut store,
         SlotIdx::new(0),
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
-    );
+    )?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -550,29 +531,23 @@ fn reduce_start_writes_cursor_state_to_iterator_slot() {
         StepIdx::new(2),
         Some(output),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    match *run
-        .read_slot(output)
-        .ok()
-        .unwrap_or_else(|| panic!("read must succeed"))
-    {
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    match *run.read_slot(output)? {
         SlotValue::List(state_id) => {
-            let state = store
-                .list(state_id)
-                .ok()
-                .unwrap_or_else(|| panic!("list read must succeed"));
-            assert_eq!(state.len(), 2, "cursor state must be 2 elements");
-            assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
+            let state = store.list(state_id)?;
+            proptest::prop_assert_eq!(state.len(), 2, "cursor state must be 2 elements");
+            proptest::prop_assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
         }
         other => {
-            assert_eq!(other, SlotValue::I64(0));
+            proptest::prop_assert_eq!(other, SlotValue::I64(0));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_next_writes_cursor_state_to_iterator_slot() {
-    let mut run = fresh_frame();
+fn reduce_next_writes_cursor_state_to_iterator_slot() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     let output = SlotIdx::new(2);
@@ -582,7 +557,7 @@ fn reduce_next_writes_cursor_state_to_iterator_slot() {
         iterator_slot,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
         0,
-    );
+    )?;
     let result = reduce_next(
         &mut run,
         &mut store,
@@ -592,34 +567,29 @@ fn reduce_next_writes_cursor_state_to_iterator_slot() {
         StepIdx::new(2),
         Some(output),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    match *run
-        .read_slot(iterator_slot)
-        .ok()
-        .unwrap_or_else(|| panic!("read must succeed"))
-    {
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    match *run.read_slot(iterator_slot)? {
         SlotValue::List(state_id) => {
-            let state = store
-                .list(state_id)
-                .ok()
-                .unwrap_or_else(|| panic!("list read must succeed"));
-            assert_eq!(state.len(), 2, "cursor state must be 2 elements");
-            assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
+            let state = store.list(state_id)?;
+            proptest::prop_assert_eq!(state.len(), 2, "cursor state must be 2 elements");
+            proptest::prop_assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
         }
         other => {
-            assert_eq!(other, SlotValue::I64(0));
+            proptest::prop_assert_eq!(other, SlotValue::I64(0));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_start_empty_list_with_initial_value_jumps_to_done() {
-    let mut run = fresh_frame();
+fn reduce_start_empty_list_with_initial_value_jumps_to_done()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(100));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(100))?;
     let accumulator = SlotIdx::new(1);
     let done = StepIdx::new(3);
-    list_in_slot(&mut run, &mut store, SlotIdx::new(0), vec![]);
+    list_in_slot(&mut run, &mut store, SlotIdx::new(0), vec![])?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -632,21 +602,18 @@ fn reduce_start_empty_list_with_initial_value_jumps_to_done() {
         done,
         Some(SlotIdx::new(2)),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
-    assert_eq!(
-        *run.read_slot(accumulator)
-            .ok()
-            .unwrap_or_else(|| panic!("must read")),
-        SlotValue::I64(100)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(*run.read_slot(accumulator)?, SlotValue::I64(100));
+    Ok(())
 }
 
 #[test]
-fn reduce_start_single_item_list_writes_cursor_state_and_jumps_to_body() {
-    let mut run = fresh_frame();
+fn reduce_start_single_item_list_writes_cursor_state_and_jumps_to_body()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(0));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(0))?;
     let body = StepIdx::new(1);
     let output = SlotIdx::new(2);
     list_in_slot(
@@ -654,7 +621,7 @@ fn reduce_start_single_item_list_writes_cursor_state_and_jumps_to_body() {
         &mut store,
         SlotIdx::new(0),
         vec![SlotValue::I64(42)],
-    );
+    )?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -667,32 +634,27 @@ fn reduce_start_single_item_list_writes_cursor_state_and_jumps_to_body() {
         StepIdx::new(2),
         Some(output),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    match *run
-        .read_slot(output)
-        .ok()
-        .unwrap_or_else(|| panic!("must read"))
-    {
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    match *run.read_slot(output)? {
         SlotValue::List(state_id) => {
-            let state = store
-                .list(state_id)
-                .ok()
-                .unwrap_or_else(|| panic!("must read"));
-            assert_eq!(state.len(), 2, "cursor state must be 2 elements");
-            assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
+            let state = store.list(state_id)?;
+            proptest::prop_assert_eq!(state.len(), 2, "cursor state must be 2 elements");
+            proptest::prop_assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
         }
         other => {
-            assert_eq!(other, SlotValue::I64(0));
+            proptest::prop_assert_eq!(other, SlotValue::I64(0));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_start_first_item_in_input_cursor_state_in_output() {
-    let mut run = fresh_frame();
+fn reduce_start_first_item_in_input_cursor_state_in_output() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::I64(0));
+    let plan = minimal_workflow_with_constant(ConstValue::I64(0))?;
     let input = SlotIdx::new(0);
     let output = SlotIdx::new(2);
     list_in_slot(
@@ -700,7 +662,7 @@ fn reduce_start_first_item_in_input_cursor_state_in_output() {
         &mut store,
         input,
         vec![SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -713,44 +675,33 @@ fn reduce_start_first_item_in_input_cursor_state_in_output() {
         StepIdx::new(2),
         Some(output),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        *run.read_slot(input)
-            .ok()
-            .unwrap_or_else(|| panic!("must read")),
-        SlotValue::I64(10)
-    );
-    match *run
-        .read_slot(output)
-        .ok()
-        .unwrap_or_else(|| panic!("must read"))
-    {
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(*run.read_slot(input)?, SlotValue::I64(10));
+    match *run.read_slot(output)? {
         SlotValue::List(state_id) => {
-            let state = store
-                .list(state_id)
-                .ok()
-                .unwrap_or_else(|| panic!("must read"));
-            assert_eq!(state.len(), 2, "cursor state must be 2 elements");
-            assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
+            let state = store.list(state_id)?;
+            proptest::prop_assert_eq!(state.len(), 2, "cursor state must be 2 elements");
+            proptest::prop_assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
         }
         other => {
-            assert_eq!(other, SlotValue::I64(0));
+            proptest::prop_assert_eq!(other, SlotValue::I64(0));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_start_null_initial_constant_succeeds() {
-    let mut run = fresh_frame();
+fn reduce_start_null_initial_constant_succeeds() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::Null);
+    let plan = minimal_workflow_with_constant(ConstValue::Null)?;
     let accumulator = SlotIdx::new(1);
     list_in_slot(
         &mut run,
         &mut store,
         SlotIdx::new(0),
         vec![SlotValue::I64(1)],
-    );
+    )?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -763,27 +714,23 @@ fn reduce_start_null_initial_constant_succeeds() {
         StepIdx::new(2),
         Some(SlotIdx::new(2)),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        *run.read_slot(accumulator)
-            .ok()
-            .unwrap_or_else(|| panic!("must read")),
-        SlotValue::Null
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(*run.read_slot(accumulator)?, SlotValue::Null);
+    Ok(())
 }
 
 #[test]
-fn reduce_start_bool_initial_constant_succeeds() {
-    let mut run = fresh_frame();
+fn reduce_start_bool_initial_constant_succeeds() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
-    let plan = minimal_workflow_with_constant(ConstValue::Bool(true));
+    let plan = minimal_workflow_with_constant(ConstValue::Bool(true))?;
     let accumulator = SlotIdx::new(1);
     list_in_slot(
         &mut run,
         &mut store,
         SlotIdx::new(0),
         vec![SlotValue::I64(1)],
-    );
+    )?;
     let result = reduce_start(
         &plan,
         &mut run,
@@ -796,18 +743,15 @@ fn reduce_start_bool_initial_constant_succeeds() {
         StepIdx::new(2),
         Some(SlotIdx::new(2)),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        *run.read_slot(accumulator)
-            .ok()
-            .unwrap_or_else(|| panic!("must read")),
-        SlotValue::Bool(true)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(*run.read_slot(accumulator)?, SlotValue::Bool(true));
+    Ok(())
 }
 
 #[test]
-fn reduce_next_single_remaining_item_produces_exhausted_cursor() {
-    let mut run = fresh_frame();
+fn reduce_next_single_remaining_item_produces_exhausted_cursor()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     let output = SlotIdx::new(2);
@@ -817,7 +761,7 @@ fn reduce_next_single_remaining_item_produces_exhausted_cursor() {
         iterator_slot,
         vec![SlotValue::I64(42)],
         0,
-    );
+    )?;
     let result = reduce_next(
         &mut run,
         &mut store,
@@ -827,41 +771,28 @@ fn reduce_next_single_remaining_item_produces_exhausted_cursor() {
         StepIdx::new(2),
         Some(output),
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        *run.read_slot(output)
-            .ok()
-            .unwrap_or_else(|| panic!("must read")),
-        SlotValue::I64(42)
-    );
-    match *run
-        .read_slot(iterator_slot)
-        .ok()
-        .unwrap_or_else(|| panic!("must read"))
-    {
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(*run.read_slot(output)?, SlotValue::I64(42));
+    match *run.read_slot(iterator_slot)? {
         SlotValue::List(state_id) => {
-            let state = store
-                .list(state_id)
-                .ok()
-                .unwrap_or_else(|| panic!("must read"));
-            assert_eq!(state.len(), 2, "cursor state must be 2 elements");
-            assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
+            let state = store.list(state_id)?;
+            proptest::prop_assert_eq!(state.len(), 2, "cursor state must be 2 elements");
+            proptest::prop_assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
         }
         other => {
-            assert_eq!(other, SlotValue::I64(0));
+            proptest::prop_assert_eq!(other, SlotValue::I64(0));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn reduce_finish_copies_accumulator_to_output_verbatim() {
-    let mut run = fresh_frame();
+fn reduce_finish_copies_accumulator_to_output_verbatim() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     let next_step = StepIdx::new(3);
-    run.write_slot(accumulator, SlotValue::Bool(false))
-        .ok()
-        .unwrap_or_else(|| panic!("write"));
+    run.write_slot(accumulator, SlotValue::Bool(false))?;
     let result = reduce_finish(
         &mut run,
         accumulator,
@@ -869,31 +800,27 @@ fn reduce_finish_copies_accumulator_to_output_verbatim() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        *run.read_slot(output)
-            .ok()
-            .unwrap_or_else(|| panic!("must read")),
-        SlotValue::Bool(false)
-    );
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(*run.read_slot(output)?, SlotValue::Bool(false));
+    Ok(())
 }
 
 #[test]
-fn reduce_finish_missing_next_does_not_mutate_output() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn reduce_finish_missing_next_does_not_mutate_output() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let acc = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     run.write_slot(acc, SlotValue::I64(42))
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
     let result = reduce_finish(&mut run, acc, Some(output), None, StepIdx::ZERO);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::MissingNextStep {
             step: StepIdx::ZERO
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         run.read_slot(output),
         Err(EngineError::SlotUninitialized { slot: output })
     );

@@ -1,4 +1,3 @@
-
 #[test]
 fn bh_idempotency_key_overflow_fallback_is_deterministic() {
     let key1 = compute_idempotency_key(
@@ -59,7 +58,6 @@ fn bh_idempotency_key_overflow_does_not_produce_zero_for_nonzero_run() {
     let key = compute_idempotency_key(RunId::new(1), 1, SeqNo::new(u64::MAX), ActionId::new(65535));
     assert_ne!(key, 0, "non-zero run must not collapse to zero key");
 }
-
 
 #[test]
 fn bh_retry_check_never_routes_to_body_at_attempt_zero() {
@@ -122,7 +120,6 @@ fn bh_retry_check_custom_policy_boundary() {
     let t6 = execute_retry_check(6, policy, body, exhausted);
     assert_eq!(t6, exhausted);
 }
-
 
 #[test]
 fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() {
@@ -330,9 +327,9 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
     );
 }
 
-
 #[test]
-fn bh_resume_action_outcome_ready_preserves_secret_taint() {
+fn bh_resume_action_outcome_ready_preserves_secret_taint() -> proptest::test_runner::TestCaseResult
+{
     let ready = vb_core::action::ActionOutputReady {
         output_slot: SlotIdx::new(0),
         value: SlotValue::I64(42),
@@ -351,12 +348,14 @@ fn bh_resume_action_outcome_ready_preserves_secret_taint() {
         capacity: 1,
         fencing_token: 0,
     };
-    let result = resume_action_outcome(&ticket, outcome, &dummy_contract());
-    assert_eq!(result, Ok(RuntimeSignal::Continue));
+    let result = resume_action_outcome(&ticket, outcome, &dummy_contract()?);
+    proptest::prop_assert_eq!(result, Ok(RuntimeSignal::Continue));
+    Ok(())
 }
 
 #[test]
-fn bh_resume_action_outcome_ready_preserves_derived_taint() {
+fn bh_resume_action_outcome_ready_preserves_derived_taint() -> proptest::test_runner::TestCaseResult
+{
     let ready = vb_core::action::ActionOutputReady {
         output_slot: SlotIdx::new(0),
         value: SlotValue::I64(99),
@@ -375,12 +374,13 @@ fn bh_resume_action_outcome_ready_preserves_derived_taint() {
         capacity: 1,
         fencing_token: 0,
     };
-    let result = resume_action_outcome(&ticket, outcome, &dummy_contract());
-    assert_eq!(result, Ok(RuntimeSignal::Continue));
+    let result = resume_action_outcome(&ticket, outcome, &dummy_contract()?);
+    proptest::prop_assert_eq!(result, Ok(RuntimeSignal::Continue));
+    Ok(())
 }
 
 #[test]
-fn bh_resume_action_outcome_ready_clean_taint_preserved() {
+fn bh_resume_action_outcome_ready_clean_taint_preserved() -> proptest::test_runner::TestCaseResult {
     let ready = vb_core::action::ActionOutputReady {
         output_slot: SlotIdx::new(0),
         value: SlotValue::I64(1),
@@ -399,12 +399,14 @@ fn bh_resume_action_outcome_ready_clean_taint_preserved() {
         capacity: 1,
         fencing_token: 0,
     };
-    let result = resume_action_outcome(&ticket, outcome, &dummy_contract());
-    assert_eq!(result, Ok(RuntimeSignal::Continue));
+    let result = resume_action_outcome(&ticket, outcome, &dummy_contract()?);
+    proptest::prop_assert_eq!(result, Ok(RuntimeSignal::Continue));
+    Ok(())
 }
 
 #[test]
-fn bh_resume_action_outcome_suspended_preserves_ticket_fields() {
+fn bh_resume_action_outcome_suspended_preserves_ticket_fields()
+-> proptest::test_runner::TestCaseResult {
     let original_ticket = ActionTicket {
         run: RunId::new(7),
         step: StepIdx::new(3),
@@ -417,28 +419,34 @@ fn bh_resume_action_outcome_suspended_preserves_ticket_fields() {
         fencing_token: 0,
     };
     let outcome = ActionOutcome::Suspended(original_ticket);
-    let result = resume_action_outcome(&make_original_ticket(), outcome, &dummy_contract());
+    let result = resume_action_outcome(&make_original_ticket(), outcome, &dummy_contract()?);
     match result {
         Ok(RuntimeSignal::AwaitingAction(returned_ticket)) => {
-            assert_eq!(returned_ticket.run, RunId::new(7));
-            assert_eq!(returned_ticket.step, StepIdx::new(3));
-            assert_eq!(returned_ticket.seq, SeqNo::new(11));
-            assert_eq!(returned_ticket.action, ActionId::new(5));
-            assert_eq!(returned_ticket.attempt, 3);
-            assert_eq!(returned_ticket.idempotency_key, 12345);
+            proptest::prop_assert_eq!(returned_ticket.run, RunId::new(7));
+            proptest::prop_assert_eq!(returned_ticket.step, StepIdx::new(3));
+            proptest::prop_assert_eq!(returned_ticket.seq, SeqNo::new(11));
+            proptest::prop_assert_eq!(returned_ticket.action, ActionId::new(5));
+            proptest::prop_assert_eq!(returned_ticket.attempt, 3);
+            proptest::prop_assert_eq!(returned_ticket.idempotency_key, 12345);
         }
         other => {
             let msg = format!("expected AwaitingAction, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn bh_resume_action_outcome_failed_retryable_preserves_signal_structure() {
+fn bh_resume_action_outcome_failed_retryable_preserves_signal_structure()
+-> proptest::test_runner::TestCaseResult {
     let _run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let failure = ActionFailure {
         code: ActionFailureCode::Timeout,
@@ -459,49 +467,56 @@ fn bh_resume_action_outcome_failed_retryable_preserves_signal_structure() {
         capacity: 4,
         fencing_token: 0,
     };
-    let result = resume_action_outcome(&original, outcome, &dummy_contract());
+    let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
     match result {
         Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-            assert_eq!(ticket.run, RunId::new(1));
-            assert_eq!(
+            proptest::prop_assert_eq!(ticket.run, RunId::new(1));
+            proptest::prop_assert_eq!(
                 ticket.step,
                 StepIdx::new(2),
                 "step must come from original ticket"
             );
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 ticket.seq,
                 SeqNo::new(6),
                 "seq must be incremented from original"
             );
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 ticket.action,
                 ActionId::new(3),
                 "action must come from original"
             );
-            assert_eq!(
-                ticket.attempt, 3,
+            proptest::prop_assert_eq!(
+                ticket.attempt,
+                3,
                 "attempt must be incremented from original"
             );
         }
         other => {
             let msg = format!("expected AwaitingAction for retryable failure, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn bh_execute_do_propagates_taint_through_ticket_for_at_least_once() {
+fn bh_execute_do_propagates_taint_through_ticket_for_at_least_once()
+-> proptest::test_runner::TestCaseResult {
     let mut run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let write_result = run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret);
-    assert_eq!(write_result.map(|_| ()), Ok(()));
+    proptest::prop_assert_eq!(write_result.map(|_| ()), Ok(()));
 
     let contract = vb_core::action::ActionContract {
         id: ActionId::new(0),
-        name: vb_core::action::ActionName::new("test-action").unwrap(),
+        name: vb_core::action::ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -515,7 +530,11 @@ fn bh_execute_do_propagates_taint_through_ticket_for_at_least_once() {
     let registry = vec![contract];
     let contract_ref = match registry.get(0) {
         Some(c) => c,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_do(
         &run,
@@ -531,47 +550,44 @@ fn bh_execute_do_propagates_taint_through_ticket_for_at_least_once() {
     );
     match result {
         Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-            assert_eq!(ticket.action, ActionId::new(0));
-            assert_eq!(ticket.run, RunId::new(1));
-            assert_eq!(ticket.seq, SeqNo::new(1));
-            assert_eq!(ticket.attempt, 1);
-            assert_ne!(ticket.idempotency_key, 0);
+            proptest::prop_assert_eq!(ticket.action, ActionId::new(0));
+            proptest::prop_assert_eq!(ticket.run, RunId::new(1));
+            proptest::prop_assert_eq!(ticket.seq, SeqNo::new(1));
+            proptest::prop_assert_eq!(ticket.attempt, 1);
+            proptest::prop_assert_ne!(ticket.idempotency_key, 0);
         }
         other => {
             let msg = format!("expected AwaitingAction, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
 
-
 #[test]
-fn bh_evidence_events_always_alternate_started_succeeded() {
+fn bh_evidence_events_always_alternate_started_succeeded() -> proptest::test_runner::TestCaseResult
+{
     let mut collector = EvidenceCollector::new();
-    collector.push_step_started(StepIdx::new(0)).expect("ok");
-    collector
-        .push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(1)))
-        .expect("ok");
-    collector.push_step_started(StepIdx::new(1)).expect("ok");
-    collector
-        .push_step_succeeded(StepIdx::new(1), None)
-        .expect("ok");
+    collector.push_step_started(StepIdx::new(0))?;
+    collector.push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(1)))?;
+    collector.push_step_started(StepIdx::new(1))?;
+    collector.push_step_succeeded(StepIdx::new(1), None)?;
 
     let events = collector.drain();
-    assert_eq!(events.len(), 4);
+    proptest::prop_assert_eq!(events.len(), 4);
 
     for (i, event) in events.iter().enumerate() {
         if i % 2 == 0 {
-            assert!(
+            proptest::prop_assert!(
                 matches!(event, EvidenceEvent::StepStarted { .. }),
                 "event at index {i} should be StepStarted, got {event:?}"
             );
         } else {
-            assert!(
+            proptest::prop_assert!(
                 matches!(event, EvidenceEvent::StepSucceeded { .. }),
                 "event at index {i} should be StepSucceeded, got {event:?}"
             );
         }
     }
+    Ok(())
 }
-

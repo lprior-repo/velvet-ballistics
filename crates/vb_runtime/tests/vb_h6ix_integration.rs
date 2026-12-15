@@ -26,8 +26,10 @@ fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) -> Resul
 }
 
 #[test]
-fn recover_full_journal_filters_to_latest_attempt() -> Result<(), String> {
-    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
+fn recover_full_journal_filters_to_latest_attempt() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("temp dir should be created: {e}"))
+    })?;
     let run = RunId::new(1001);
     let digest = test_digest(0xA1);
 
@@ -74,32 +76,33 @@ fn recover_full_journal_filters_to_latest_attempt() -> Result<(), String> {
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
+        write_events_strict(&journal, &events)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(replayed) = result else {
-        return Err(format!(
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
             "recover_full_journal should succeed, got {:?}",
             result
-        ));
+        )));
     };
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         replayed.len(),
         events.len(),
         "all events should be returned including stale"
     );
 
-    assert!(
+    proptest::prop_assert!(
         tracker.is_resolved(ActionId::new(2), StepIdx::ZERO),
         "action 2 should be resolved"
     );
-    assert!(
+    proptest::prop_assert!(
         tracker.is_resolved(ActionId::new(1), StepIdx::ZERO),
         "action 1 should also be resolved (no attempt fields in events)"
     );
@@ -107,8 +110,10 @@ fn recover_full_journal_filters_to_latest_attempt() -> Result<(), String> {
 }
 
 #[test]
-fn stale_terminal_does_not_win_over_failed() -> Result<(), String> {
-    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
+fn stale_terminal_does_not_win_over_failed() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("temp dir should be created: {e}"))
+    })?;
     let run = RunId::new(1002);
     let digest = test_digest(0xA2);
 
@@ -132,69 +137,83 @@ fn stale_terminal_does_not_win_over_failed() -> Result<(), String> {
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
+        write_events_strict(&journal, &events)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(replayed) = result else {
-        return Err(format!("recover_full_journal should succeed"));
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "recover_full_journal should succeed",
+        ));
     };
 
     let terminal = extract_terminal(&replayed);
 
-    assert!(
+    proptest::prop_assert!(
         terminal.is_some(),
         "extract_terminal should find a terminal"
     );
     match terminal {
         Some(JournalEvent::RunFailedEvent { .. }) => {}
         Some(other) => {
-            return Err(format!(
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
                 "expected RunFailedEvent from attempt 2, got {:?}",
                 other
-            ));
+            )));
         }
         None => {
-            return Err(format!("extract_terminal should not return None"));
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "extract_terminal should not return None",
+            ));
         }
     }
     Ok(())
 }
 
 #[test]
-fn full_journal_recovery_with_no_data_fails() -> Result<(), String> {
-    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
+fn full_journal_recovery_with_no_data_fails() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("temp dir should be created: {e}"))
+    })?;
 
     {
-        let _journal = open_journal(&dir)?;
+        let _journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, RunId::new(9999), &mut tracker, &[], &[]);
 
     let Err(err) = result else {
-        return Err(format!("empty journal should produce NoRecoveryData"));
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "empty journal should produce NoRecoveryData",
+        ));
     };
 
     match err {
         RecoveryError::NoRecoveryData { run } => {
-            assert_eq!(run, RunId::new(9999));
+            proptest::prop_assert_eq!(run, RunId::new(9999));
         }
         other => {
-            return Err(format!("expected NoRecoveryData, got {:?}", other));
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected NoRecoveryData, got {:?}",
+                other
+            )));
         }
     }
     Ok(())
 }
 
 #[test]
-fn all_events_returned_including_stale_integration() -> Result<(), String> {
-    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
+fn all_events_returned_including_stale_integration() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("temp dir should be created: {e}"))
+    })?;
     let run = RunId::new(1003);
     let digest = test_digest(0xA3);
 
@@ -257,19 +276,22 @@ fn all_events_returned_including_stale_integration() -> Result<(), String> {
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
+        write_events_strict(&journal, &events)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(replayed) = result else {
-        return Err(format!("recover_full_journal should succeed"));
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "recover_full_journal should succeed",
+        ));
     };
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         replayed.len(),
         events.len(),
         "all {} events should be returned including stale",
@@ -279,8 +301,10 @@ fn all_events_returned_including_stale_integration() -> Result<(), String> {
 }
 
 #[test]
-fn tracker_only_records_from_max_attempt() -> Result<(), String> {
-    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
+fn tracker_only_records_from_max_attempt() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("temp dir should be created: {e}"))
+    })?;
     let run = RunId::new(1004);
     let digest = test_digest(0xA4);
 
@@ -349,31 +373,34 @@ fn tracker_only_records_from_max_attempt() -> Result<(), String> {
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
+        write_events_strict(&journal, &events)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(_) = result else {
-        return Err(format!("recover_full_journal should succeed"));
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "recover_full_journal should succeed",
+        ));
     };
 
-    assert!(
+    proptest::prop_assert!(
         tracker.is_resolved(ActionId::new(2), StepIdx::ZERO),
         "action 2 should be resolved"
     );
-    assert!(
+    proptest::prop_assert!(
         tracker.is_resolved(ActionId::new(4), StepIdx::new(1)),
         "action 4 should be resolved"
     );
-    assert!(
+    proptest::prop_assert!(
         tracker.is_resolved(ActionId::new(1), StepIdx::ZERO),
         "action 1 should also be resolved (no attempt fields in events)"
     );
-    assert!(
+    proptest::prop_assert!(
         tracker.is_resolved(ActionId::new(3), StepIdx::new(1)),
         "action 3 should also be resolved (no attempt fields in events)"
     );
@@ -381,8 +408,10 @@ fn tracker_only_records_from_max_attempt() -> Result<(), String> {
 }
 
 #[test]
-fn stale_pending_actions_excluded_integration() -> Result<(), String> {
-    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
+fn stale_pending_actions_excluded_integration() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("temp dir should be created: {e}"))
+    })?;
     let run = RunId::new(1005);
     let digest = test_digest(0xA5);
 
@@ -413,26 +442,31 @@ fn stale_pending_actions_excluded_integration() -> Result<(), String> {
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
+        write_events_strict(&journal, &events)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(replayed) = result else {
-        return Err(format!("recover_full_journal should succeed"));
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "recover_full_journal should succeed",
+        ));
     };
 
-    assert_eq!(replayed.len(), events.len());
+    proptest::prop_assert_eq!(replayed.len(), events.len());
 
     Ok(())
 }
 
 #[test]
-fn replay_determinism_integration() -> Result<(), String> {
-    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
+fn replay_determinism_integration() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new().map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("temp dir should be created: {e}"))
+    })?;
     let run = RunId::new(1006);
     let digest = test_digest(0xA6);
 
@@ -473,32 +507,37 @@ fn replay_determinism_integration() -> Result<(), String> {
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
+        write_events_strict(&journal, &events)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut tracker_a = ActionReplayTracker::new();
     let result_a = recover_full_journal(&journal, run, &mut tracker_a, &[], &[]);
     let Ok(replayed_a) = result_a else {
-        return Err(format!("first recovery should succeed"));
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "first recovery should succeed",
+        ));
     };
 
     drop(journal);
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut tracker_b = ActionReplayTracker::new();
     let result_b = recover_full_journal(&journal, run, &mut tracker_b, &[], &[]);
     let Ok(replayed_b) = result_b else {
-        return Err(format!("second recovery should succeed"));
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "second recovery should succeed",
+        ));
     };
 
-    assert_eq!(replayed_a.len(), replayed_b.len());
+    proptest::prop_assert_eq!(replayed_a.len(), replayed_b.len());
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         tracker_a.is_resolved(ActionId::new(2), StepIdx::ZERO),
         tracker_b.is_resolved(ActionId::new(2), StepIdx::ZERO)
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         tracker_a.is_resolved(ActionId::new(1), StepIdx::ZERO),
         tracker_b.is_resolved(ActionId::new(1), StepIdx::ZERO)
     );

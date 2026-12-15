@@ -351,9 +351,9 @@ fn checked_add_usize_fails_on_overflow() -> Result<(), String> {
 }
 
 #[test]
-fn collect_start_uses_source_as_collector_when_output_is_none_for_non_empty() -> Result<(), String>
-{
-    let mut run = fresh_frame();
+fn collect_start_uses_source_as_collector_when_output_is_none_for_non_empty()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -364,7 +364,7 @@ fn collect_start_uses_source_as_collector_when_output_is_none_for_non_empty() ->
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     let result = collect_start(
         &mut run,
         &mut store,
@@ -377,43 +377,49 @@ fn collect_start_uses_source_as_collector_when_output_is_none_for_non_empty() ->
         None,
         None,
     );
-    let signal = result.map_err(|e| format!("collect_start failed: {e:?}"))?;
+    let signal = result.map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("collect_start failed: {e:?}"))
+    })?;
     ensure(
         signal == vb_core::EngineSignal::Continue,
         "expected Continue",
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     ensure(
         run.pc() == body,
         format!("expected pc={body:?}, got {:?}", run.pc()),
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     assert_slot_list_items(
         &run,
         &store,
         source,
         &[SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     let next_result = collect_next(&mut run, &mut store, &mut states, source, body, done);
     ensure(
         next_result == Ok(vb_core::EngineSignal::Continue),
         "collect_next should succeed",
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     ensure(
         run.pc() == done,
         format!("expected pc={done:?}, got {:?}", run.pc()),
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     assert_slot_list_items(
         &run,
         &store,
         source,
         &[SlotValue::I64(1), SlotValue::I64(2)],
-    );
-    assert_eq!(states.capture_state(run.run_id(), source), None);
+    )?;
+    proptest::prop_assert_eq!(states.capture_state(run.run_id(), source), None);
     Ok(())
 }
 
 #[test]
-fn collect_next_validates_state_consistency() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_next_validates_state_consistency() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -431,7 +437,7 @@ fn collect_next_validates_state_consistency() -> Result<(), String> {
             SlotValue::I64(4),
             SlotValue::I64(5),
         ],
-    );
+    )?;
     collect_start(
         &mut run,
         &mut store,
@@ -444,42 +450,54 @@ fn collect_next_validates_state_consistency() -> Result<(), String> {
         Some(collector),
         None,
     )
-    .map_err(|e| format!("collect_start failed: {e:?}"))?;
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("collect_start failed: {e:?}"))
+    })?;
     let new_items: Vec<SlotValue> = (0..10).map(SlotValue::I64).collect();
     let new_id = store
         .insert_list(new_items.into_boxed_slice())
-        .map_err(|e| format!("{e:?}"))?;
-    let current_page = match *run.read_slot(collector).map_err(|e| format!("{e:?}"))? {
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    let current_page = match *run
+        .read_slot(collector)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?
+    {
         SlotValue::List(id) => id,
-        other => return Err(format!("expected List, got {other:?}")),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected List, got {other:?}"
+            )));
+        }
     };
     let state = states
         .find(run.run_id(), collector, current_page)
-        .ok_or("state not found")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("state not found"))?;
     let mut modified_state = state;
     modified_state.source = new_id;
     states
         .upsert(modified_state)
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     let result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
     match result {
         Err(EngineError::InvalidCompiledWorkflow { reason }) => ensure(
             reason == "collect source length changed",
             format!("unexpected: {reason}"),
-        ),
-        other => Err(format!("expected InvalidCompiledWorkflow, got {other:?}")),
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail),
+        other => Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected InvalidCompiledWorkflow, got {other:?}"
+        ))),
     }
 }
 
 #[test]
-fn collect_finish_removes_state_after_writing_output() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_finish_removes_state_after_writing_output() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     let next = StepIdx::new(3);
     run.write_slot(collector, SlotValue::I64(77))
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     let state = CollectPaginationState {
         run_id: run.run_id(),
         collector_slot: collector,
@@ -492,7 +510,9 @@ fn collect_finish_removes_state_after_writing_output() -> Result<(), String> {
         time_limit_ms: None,
         start_millis: 0,
     };
-    states.upsert(state).map_err(|e| format!("{e:?}"))?;
+    states
+        .upsert(state)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     collect_finish(
         &mut run,
         &mut states,
@@ -501,13 +521,16 @@ fn collect_finish_removes_state_after_writing_output() -> Result<(), String> {
         Some(next),
         StepIdx::ZERO,
     )
-    .map_err(|e| format!("collect_finish failed: {e:?}"))?;
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("collect_finish failed: {e:?}"))
+    })?;
     ensure(
         states
             .find(run.run_id(), collector, ListId::new(0))
             .is_none(),
         "state should be removed after collect_finish",
     )
+    .map_err(proptest::test_runner::TestCaseError::fail)
 }
 
 #[test]
@@ -622,13 +645,14 @@ fn validate_collect_state_rejects_zero_page_size() {
 }
 
 #[test]
-fn collect_finish_missing_next_preserves_output_and_state() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_finish_missing_next_preserves_output_and_state() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     run.write_slot(collector, SlotValue::I64(77))
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     let state = CollectPaginationState {
         run_id: run.run_id(),
         collector_slot: collector,
@@ -641,7 +665,9 @@ fn collect_finish_missing_next_preserves_output_and_state() -> Result<(), String
         time_limit_ms: None,
         start_millis: 0,
     };
-    states.upsert(state).map_err(|e| format!("{e:?}"))?;
+    states
+        .upsert(state)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
     let result = collect_finish(
         &mut run,
@@ -651,12 +677,17 @@ fn collect_finish_missing_next_preserves_output_and_state() -> Result<(), String
         None,
         StepIdx::ZERO,
     );
-    assert_eq!(result, Err(EngineError::MissingNextStep { step: StepIdx::ZERO }));
-    assert_eq!(
+    proptest::prop_assert_eq!(
+        result,
+        Err(EngineError::MissingNextStep {
+            step: StepIdx::ZERO
+        })
+    );
+    proptest::prop_assert_eq!(
         run.read_slot(output),
         Err(EngineError::SlotUninitialized { slot: output })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         states.find(run.run_id(), collector, ListId::new(0)),
         Some(state)
     );

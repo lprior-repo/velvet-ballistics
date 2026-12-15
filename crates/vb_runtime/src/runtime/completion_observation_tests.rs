@@ -75,7 +75,7 @@ fn state(
 }
 
 #[test]
-fn capture_discloses_only_clean_owned_scalars() -> Result<(), vb_core::WorkflowError> {
+fn capture_discloses_only_clean_owned_scalars() -> proptest::test_runner::TestCaseResult {
     let cases = [
         (SlotValue::Null, Taint::Clean, Available(Scalar::Null)),
         (
@@ -112,7 +112,7 @@ fn capture_discloses_only_clean_owned_scalars() -> Result<(), vb_core::WorkflowE
             ..Default::default()
         };
         capture.capture_terminal(RunId::new(7), &state(RunId::new(7), Some(value), taint)?);
-        assert_eq!(
+        proptest::prop_assert_eq!(
             capture.slot,
             CompletionObservationSlot {
                 first: Some(CompletionObservation {
@@ -130,7 +130,7 @@ fn capture_discloses_only_clean_owned_scalars() -> Result<(), vb_core::WorkflowE
         ..Default::default()
     };
     capture.capture_terminal(RunId::new(7), &uninitialized);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         capture.slot.first.map(|receipt| receipt.result),
         Some(Unavailable),
     );
@@ -139,7 +139,7 @@ fn capture_discloses_only_clean_owned_scalars() -> Result<(), vb_core::WorkflowE
     capture.reset();
     capture.enabled = true;
     capture.capture_terminal(RunId::new(7), &non_finish);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         capture.slot.first.map(|receipt| receipt.result),
         Some(Unavailable),
     );
@@ -147,13 +147,16 @@ fn capture_discloses_only_clean_owned_scalars() -> Result<(), vb_core::WorkflowE
 }
 
 #[test]
-fn capture_preserves_first_and_conflicts_even_for_same_identity() -> Result<(), String> {
-    let mut first_state = state(RunId::new(7), Some(SlotValue::I64(99)), Taint::Clean)
-        .map_err(|error| format!("fixture failed: {error:?}"))?;
+fn capture_preserves_first_and_conflicts_even_for_same_identity()
+-> proptest::test_runner::TestCaseResult {
+    let mut first_state =
+        state(RunId::new(7), Some(SlotValue::I64(99)), Taint::Clean).map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!("fixture failed: {error:?}"))
+        })?;
     let mut capture = CompletionCapture::default();
     capture.capture_terminal(RunId::new(7), &first_state);
-    assert!(!capture.enabled);
-    assert_eq!(capture.slot, CompletionObservationSlot::default());
+    proptest::prop_assert!(!capture.enabled);
+    proptest::prop_assert_eq!(capture.slot, CompletionObservationSlot::default());
     capture.enabled = true;
     capture.capture_terminal(RunId::new(7), &first_state);
     let first = Some(CompletionObservation {
@@ -161,7 +164,7 @@ fn capture_preserves_first_and_conflicts_even_for_same_identity() -> Result<(), 
         attempt: NonZeroU16::MIN,
         result: Available(Scalar::I64(99)),
     });
-    assert_eq!(
+    proptest::prop_assert_eq!(
         capture.slot,
         CompletionObservationSlot {
             first,
@@ -171,20 +174,25 @@ fn capture_preserves_first_and_conflicts_even_for_same_identity() -> Result<(), 
     first_state
         .frame
         .write_slot(SlotIdx::ZERO, SlotValue::I64(42))
-        .map_err(|error| format!("write failed: {error:?}"))?;
+        .map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!("write failed: {error:?}"))
+        })?;
     capture.capture_terminal(RunId::new(7), &first_state);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         capture.slot,
         CompletionObservationSlot {
             first,
             conflict: true,
         },
     );
-    let mut second_state = state(RunId::new(8), Some(SlotValue::I64(42)), Taint::Clean)
-        .map_err(|error| format!("second fixture failed: {error:?}"))?;
-    second_state.run_attempt = NonZeroU16::new(2).ok_or("invalid literal attempt")?;
+    let mut second_state =
+        state(RunId::new(8), Some(SlotValue::I64(42)), Taint::Clean).map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!("second fixture failed: {error:?}"))
+        })?;
+    second_state.run_attempt = NonZeroU16::new(2)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid literal attempt"))?;
     capture.capture_terminal(RunId::new(8), &second_state);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         capture.slot,
         CompletionObservationSlot {
             first,
@@ -192,15 +200,17 @@ fn capture_preserves_first_and_conflicts_even_for_same_identity() -> Result<(), 
         },
     );
     capture.reset();
-    assert!(!capture.enabled);
-    assert_eq!(capture.slot, CompletionObservationSlot::default());
+    proptest::prop_assert!(!capture.enabled);
+    proptest::prop_assert_eq!(capture.slot, CompletionObservationSlot::default());
     capture.enabled = true;
     capture.capture_terminal(RunId::new(8), &second_state);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         capture.slot.first,
         Some(CompletionObservation {
             run: RunId::new(8),
-            attempt: NonZeroU16::new(2).ok_or("invalid literal attempt")?,
+            attempt: NonZeroU16::new(2).ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("invalid literal attempt")
+            })?,
             result: Available(Scalar::I64(42)),
         }),
     );
@@ -208,45 +218,53 @@ fn capture_preserves_first_and_conflicts_even_for_same_identity() -> Result<(), 
 }
 
 #[test]
-fn observed_shard_resets_after_real_resume_error_and_finish() -> Result<(), String> {
+fn observed_shard_resets_after_real_resume_error_and_finish()
+-> proptest::test_runner::TestCaseResult {
     use crate::shard::{Shard, ShardCommand, ShardConfig};
     let mut shard = Shard::new(ShardConfig {
         policy: vb_core::RuntimePolicy::Relaxed,
         max_active_runs: 1,
         ..ShardConfig::default()
-    })
-    .expect("valid test configuration");
+    })?;
     let enqueue_result = shard.enqueue(ShardCommand::Resume { run: RunId::new(7) });
-    enqueue_result.map_err(|error| format!("resume enqueue failed: {error:?}"))?;
-    assert_eq!(
+    enqueue_result.map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("resume enqueue failed: {error:?}"))
+    })?;
+    proptest::prop_assert_eq!(
         shard.tick_observed(),
         (
             Err(crate::RuntimeError::RunNotFound),
             CompletionObservationSlot::default(),
         ),
     );
-    assert!(!shard.control.completion_capture.enabled);
-    assert_eq!(
+    proptest::prop_assert!(!shard.control.completion_capture.enabled);
+    proptest::prop_assert_eq!(
         shard.control.completion_capture.slot,
         CompletionObservationSlot::default(),
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert!(!shard.control.completion_capture.enabled);
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert!(!shard.control.completion_capture.enabled);
+    proptest::prop_assert_eq!(
         shard.control.completion_capture.slot,
         CompletionObservationSlot::default(),
     );
     let fixture = state(RunId::new(7), None, Taint::Clean);
     let workflow = fixture
-        .map_err(|error| format!("fixture failed: {error:?}"))?
+        .map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!("fixture failed: {error:?}"))
+        })?
         .workflow;
     let enqueue_result = shard.enqueue(ShardCommand::Submit {
         run: RunId::new(7),
         workflow: workflow.clone(),
         caps: vb_core::CapabilitySet::empty(),
     });
-    enqueue_result.map_err(|error| format!("observed submit enqueue failed: {error:?}"))?;
-    assert_eq!(
+    enqueue_result.map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!(
+            "observed submit enqueue failed: {error:?}"
+        ))
+    })?;
+    proptest::prop_assert_eq!(
         shard.tick_observed(),
         (
             Ok(true),
@@ -260,8 +278,8 @@ fn observed_shard_resets_after_real_resume_error_and_finish() -> Result<(), Stri
             },
         ),
     );
-    assert!(!shard.control.completion_capture.enabled);
-    assert_eq!(
+    proptest::prop_assert!(!shard.control.completion_capture.enabled);
+    proptest::prop_assert_eq!(
         shard.control.completion_capture.slot,
         CompletionObservationSlot::default(),
     );
@@ -270,10 +288,14 @@ fn observed_shard_resets_after_real_resume_error_and_finish() -> Result<(), Stri
         workflow,
         caps: vb_core::CapabilitySet::empty(),
     });
-    enqueue_result.map_err(|error| format!("ordinary submit enqueue failed: {error:?}"))?;
-    assert_eq!(shard.tick(), Ok(true));
-    assert!(!shard.control.completion_capture.enabled);
-    assert_eq!(
+    enqueue_result.map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!(
+            "ordinary submit enqueue failed: {error:?}"
+        ))
+    })?;
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert!(!shard.control.completion_capture.enabled);
+    proptest::prop_assert_eq!(
         shard.control.completion_capture.slot,
         CompletionObservationSlot::default(),
     );

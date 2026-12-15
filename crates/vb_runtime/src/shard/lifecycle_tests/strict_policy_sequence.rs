@@ -1,4 +1,3 @@
-
 use std::sync::{Arc, Mutex};
 
 use vb_core::action::ActionTicket;
@@ -113,15 +112,16 @@ fn assert_ticket_and_seq_unchanged(
     shard: &Shard,
     expected_ticket: ActionTicket,
     expected_seq: vb_storage::EventSeq,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> proptest::test_runner::TestCaseResult {
     let run = expected_ticket.run;
     let seq_after = shard.journal_sequence_for(run);
-    assert_eq!(seq_after, expected_seq, "sequence must remain unchanged");
-    let ticket_after = shard
-        .pending_action_get(run)
-        .ok_or("pending action ticket must still exist")?;
-    assert_eq!(
-        ticket_after, expected_ticket,
+    proptest::prop_assert_eq!(seq_after, expected_seq, "sequence must remain unchanged");
+    let ticket_after = shard.pending_action_get(run).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("pending action ticket must still exist")
+    })?;
+    proptest::prop_assert_eq!(
+        ticket_after,
+        expected_ticket,
         "pending ticket must remain unchanged"
     );
     Ok(())
@@ -129,10 +129,11 @@ fn assert_ticket_and_seq_unchanged(
 
 fn make_shard_with_journal(
     run: RunId,
-) -> Result<(Shard, Arc<RecordingJournal>, ActionTicket), Box<dyn std::error::Error>> {
+) -> Result<(Shard, Arc<RecordingJournal>, ActionTicket), proptest::test_runner::TestCaseError> {
     let journal = RecordingJournal::shared();
-    let mut shard = Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
-    let workflow = require_workflow("suspended", suspended_workflow())?;
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
+    let workflow = require_workflow("suspended", suspended_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
         run,
@@ -150,18 +151,18 @@ fn make_shard_with_journal(
 }
 
 #[test]
-fn successful_strict_policy_port() -> Result<(), Box<dyn std::error::Error>> {
+fn successful_strict_policy_port() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(90001);
     let (mut shard, journal, ticket) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
     let seq_before = shard.journal_sequence_for(run);
-    assert_eq!(seq_before.get(), 5, "sequence must be seeded at 5");
+    proptest::prop_assert_eq!(seq_before.get(), 5, "sequence must be seeded at 5");
 
     shard.append_policy_decision_strict(test_decision_record(ticket))?;
 
     let seq_after = shard.journal_sequence_for(run);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         seq_after.get(),
         6,
         "internal sequence must advance from 5 to 6"
@@ -169,7 +170,7 @@ fn successful_strict_policy_port() -> Result<(), Box<dyn std::error::Error>> {
 
     let expected = test_decision_record(ticket);
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls,
         vec![(expected, vb_storage::EventSeq::new(5))],
         "journal must record exact decision at seq 5"
@@ -180,7 +181,7 @@ fn successful_strict_policy_port() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn typed_strict_policy_port_failure() -> Result<(), Box<dyn std::error::Error>> {
+fn typed_strict_policy_port_failure() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(90002);
     let (mut shard, journal, ticket) = make_shard_with_journal(run)?;
 
@@ -191,21 +192,26 @@ fn typed_strict_policy_port_failure() -> Result<(), Box<dyn std::error::Error>> 
     })?;
 
     let result = shard.append_policy_decision_strict(test_decision_record(ticket));
-    let err = result
-        .err()
-        .ok_or("expected shard to propagate journal error")?;
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected shard to propagate journal error")
+    })?;
     match err {
         RuntimeError::UnsupportedOperation { operation } => {
-            assert_eq!(
-                operation, "test_policy_port_failure",
+            proptest::prop_assert_eq!(
+                operation,
+                "test_policy_port_failure",
                 "exact error message must propagate"
             );
         }
-        _ => return Err("wrong typed error propagated".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "wrong typed error propagated",
+            ));
+        }
     }
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls,
         vec![(test_decision_record(ticket), seq_before)],
         "journal must record exact decision at seq before"
@@ -236,26 +242,29 @@ fn policy_decision_bytes(
 }
 
 #[test]
-fn policy_decision_charges_journal_bytes() -> Result<(), Box<dyn std::error::Error>> {
+fn policy_decision_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(90005);
     let (mut shard, journal, ticket) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
-    let before = journal_bytes_written(&shard, run)?;
+    let before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let decision = test_decision_record(ticket);
 
     shard.append_policy_decision_strict(decision.clone())?;
 
-    let after = journal_bytes_written(&shard, run)?;
-    let expected = policy_decision_bytes(&decision, vb_storage::EventSeq::new(5))?;
-    assert_eq!(
+    let after = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let expected = policy_decision_bytes(&decision, vb_storage::EventSeq::new(5))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         after,
         before + expected,
         "counter must grow by exactly the stored decision event bytes"
     );
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls,
         vec![(decision, vb_storage::EventSeq::new(5))],
         "journal must record exact decision at seq 5"
@@ -264,13 +273,13 @@ fn policy_decision_charges_journal_bytes() -> Result<(), Box<dyn std::error::Err
 }
 
 #[test]
-fn policy_decision_denied_outcome_charges_journal_bytes() -> Result<(), Box<dyn std::error::Error>>
-{
+fn policy_decision_denied_outcome_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(90006);
     let (mut shard, _journal, ticket) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
-    let before = journal_bytes_written(&shard, run)?;
+    let before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let decision = DecisionRecord {
         outcome: DecisionCode::Denied,
         ..test_decision_record(ticket)
@@ -278,9 +287,11 @@ fn policy_decision_denied_outcome_charges_journal_bytes() -> Result<(), Box<dyn 
 
     shard.append_policy_decision_strict(decision.clone())?;
 
-    let after = journal_bytes_written(&shard, run)?;
-    let expected = policy_decision_bytes(&decision, vb_storage::EventSeq::new(5))?;
-    assert_eq!(
+    let after = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let expected = policy_decision_bytes(&decision, vb_storage::EventSeq::new(5))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         after,
         before + expected,
         "denied decisions must charge journal bytes exactly like allowed ones"
@@ -289,22 +300,26 @@ fn policy_decision_denied_outcome_charges_journal_bytes() -> Result<(), Box<dyn 
 }
 
 #[test]
-fn policy_decision_charges_accumulate() -> Result<(), Box<dyn std::error::Error>> {
+fn policy_decision_charges_accumulate() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(90007);
     let (mut shard, _journal, ticket) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(5))?;
-    let before = journal_bytes_written(&shard, run)?;
+    let before = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let first = test_decision_record(ticket);
     let second = test_decision_record(ticket);
 
     shard.append_policy_decision_strict(first.clone())?;
     shard.append_policy_decision_strict(second.clone())?;
 
-    let after = journal_bytes_written(&shard, run)?;
-    let expected = policy_decision_bytes(&first, vb_storage::EventSeq::new(5))?
-        + policy_decision_bytes(&second, vb_storage::EventSeq::new(6))?;
-    assert_eq!(
+    let after = journal_bytes_written(&shard, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let expected = policy_decision_bytes(&first, vb_storage::EventSeq::new(5))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?
+        + policy_decision_bytes(&second, vb_storage::EventSeq::new(6))
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         after,
         before + expected,
         "two decisions must charge the sum of their stored event bytes"
@@ -313,8 +328,7 @@ fn policy_decision_charges_accumulate() -> Result<(), Box<dyn std::error::Error>
 }
 
 #[test]
-fn policy_decision_counter_overflow_fails_before_append() -> Result<(), Box<dyn std::error::Error>>
-{
+fn policy_decision_counter_overflow_fails_before_append() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(90008);
     let (mut shard, journal, ticket) = make_shard_with_journal(run)?;
 
@@ -322,20 +336,24 @@ fn policy_decision_counter_overflow_fails_before_append() -> Result<(), Box<dyn 
     let seq_before = shard.journal_sequence_for(run);
     shard
         .run_state_get_mut(run)
-        .ok_or("run state must exist")?
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state must exist"))?
         .journal_bytes_written = u64::MAX;
 
     let result = shard.append_policy_decision_strict(test_decision_record(ticket));
-    let err = result
-        .err()
-        .ok_or("expected shard to reject counter overflow")?;
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected shard to reject counter overflow")
+    })?;
     match err {
         RuntimeError::EncodeFailed => {}
-        _ => return Err("wrong typed counter overflow error".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "wrong typed counter overflow error",
+            ));
+        }
     }
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls.len(),
         0,
         "journal must not be called when the counter overflows"
@@ -346,37 +364,41 @@ fn policy_decision_counter_overflow_fails_before_append() -> Result<(), Box<dyn 
 }
 
 #[test]
-fn overflow_at_u64_max() -> Result<(), Box<dyn std::error::Error>> {
+fn overflow_at_u64_max() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(90003);
     let (mut shard, journal, ticket) = make_shard_with_journal(run)?;
 
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX))?;
     let seq_max = shard.journal_sequence_for(run);
-    assert_eq!(seq_max.get(), u64::MAX, "sequence must be at u64::MAX");
+    proptest::prop_assert_eq!(seq_max.get(), u64::MAX, "sequence must be at u64::MAX");
 
     let result = shard.append_policy_decision_strict(test_decision_record(ticket));
-    let err = result
-        .err()
-        .ok_or("expected shard to detect sequence overflow")?;
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected shard to detect sequence overflow")
+    })?;
     match err {
         RuntimeError::StorageJournalAppend { source } => {
-            assert!(
+            proptest::prop_assert!(
                 matches!(source.as_ref(), vb_storage::JournalError::SequenceOverflow),
                 "source must be JournalError::SequenceOverflow"
             );
         }
-        _ => return Err("wrong typed overflow error".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "wrong typed overflow error",
+            ));
+        }
     }
 
     let calls = journal.strict_calls()?;
-    assert_eq!(calls.len(), 0, "journal must not be called on overflow");
+    proptest::prop_assert_eq!(calls.len(), 0, "journal must not be called on overflow");
 
     assert_ticket_and_seq_unchanged(&shard, ticket, seq_max)?;
     Ok(())
 }
 
 #[test]
-fn wrong_ticket_rejected() -> Result<(), Box<dyn std::error::Error>> {
+fn wrong_ticket_rejected() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(90004);
     let (mut shard, journal, ticket) = make_shard_with_journal(run)?;
 
@@ -388,16 +410,20 @@ fn wrong_ticket_rejected() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let result = shard.append_policy_decision_strict(test_decision_record(wrong_ticket));
-    let err = result
-        .err()
-        .ok_or("expected shard to reject wrong ticket")?;
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected shard to reject wrong ticket")
+    })?;
     match err {
         RuntimeError::InvalidActionCompletion => {}
-        _ => return Err("wrong typed wrong-ticket error".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "wrong typed wrong-ticket error",
+            ));
+        }
     }
 
     let calls = journal.strict_calls()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         calls.len(),
         0,
         "journal must not be called for wrong ticket"
@@ -408,7 +434,8 @@ fn wrong_ticket_rejected() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn stale_run_attempt_policy_decision_rejected_without_effects() -> Result<(), String> {
+fn stale_run_attempt_policy_decision_rejected_without_effects()
+-> proptest::test_runner::TestCaseResult {
     let (mut shard, journal, old, current) = super::stale_run_fixture()?;
     super::assert_stale_route_rejected_without_effects(
         &mut shard,

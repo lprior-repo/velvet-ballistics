@@ -1,4 +1,3 @@
-
 mod recovery_verifier_contract_tests {
     use super::*;
     use crate::admission::StorageArtifactStore;
@@ -89,23 +88,26 @@ mod recovery_verifier_contract_tests {
 
     #[test]
     fn strict_runtime_rejects_journaled_artifact_at_detailed_verifier()
-    -> Result<(), Box<dyn std::error::Error>> {
+    -> proptest::test_runner::TestCaseResult {
         let tmp = tempfile::tempdir()?;
         let journal = Arc::new(vb_storage::FjallJournal::open(
             tmp.path(),
             Some(vb_storage::FjallConfig::default()),
         )?);
 
-        let artifact = build_honest_journaled_artifact(&journal)?;
+        let artifact = build_honest_journaled_artifact(&journal)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
 
-        let pre_stored = journal
-            .compiled_ir(artifact.digest)?
-            .ok_or("artifact not found in journal before runtime load")?;
-        assert_eq!(pre_stored.digest, artifact.digest);
+        let pre_stored = journal.compiled_ir(artifact.digest)?.ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "artifact not found in journal before runtime load",
+            )
+        })?;
+        proptest::prop_assert_eq!(pre_stored.digest, artifact.digest);
 
         let unused_run = RunId::new(999999);
         let pre_events = journal.events_for_run_full(unused_run)?;
-        assert!(
+        proptest::prop_assert!(
             pre_events.is_empty(),
             "unused RunId should have no events before load"
         );
@@ -121,7 +123,7 @@ mod recovery_verifier_contract_tests {
                 policy: RuntimePolicy::Strict,
             },
             StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
-        ).expect("valid test configuration");
+        )?;
 
         let pre_counters = runtime.counters_snapshot();
         let pre_pending = runtime.pending_boundary_snapshot(8);
@@ -129,33 +131,45 @@ mod recovery_verifier_contract_tests {
         let result =
             runtime.load_recovery_artifact_and_workflow(Arc::clone(&journal), artifact.digest);
 
-        assert!(matches!(
-            result,
-            Err(RuntimeError::Recovery { error })
-                if error == vb_storage::JournalError::ArtifactMalformed.to_string()
-        ));
+        proptest::prop_assert!(
+            matches!(
+                result,
+                Err(RuntimeError::Recovery { error })
+                    if error == vb_storage::JournalError::ArtifactMalformed.to_string()
+            ),
+            "assertion failed: {}",
+            stringify!(matches!(
+                result,
+                Err(RuntimeError::Recovery { error })
+                    if error == vb_storage::JournalError::ArtifactMalformed.to_string()
+            ))
+        );
 
         let post_counters = runtime.counters_snapshot();
         let post_pending = runtime.pending_boundary_snapshot(8);
-        assert_eq!(pre_counters.runs_submitted, post_counters.runs_submitted);
-        assert_eq!(pre_counters.runs_completed, post_counters.runs_completed);
-        assert_eq!(pre_counters.runs_failed, post_counters.runs_failed);
-        assert_eq!(pre_counters.steps_executed, post_counters.steps_executed);
-        assert_eq!(pre_pending, post_pending);
+        proptest::prop_assert_eq!(pre_counters.runs_submitted, post_counters.runs_submitted);
+        proptest::prop_assert_eq!(pre_counters.runs_completed, post_counters.runs_completed);
+        proptest::prop_assert_eq!(pre_counters.runs_failed, post_counters.runs_failed);
+        proptest::prop_assert_eq!(pre_counters.steps_executed, post_counters.steps_executed);
+        proptest::prop_assert_eq!(pre_pending, post_pending);
 
-        let post_stored = journal
-            .compiled_ir(artifact.digest)?
-            .ok_or("artifact missing from journal after failed load")?;
-        assert_eq!(
-            pre_stored, post_stored,
+        let post_stored = journal.compiled_ir(artifact.digest)?.ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "artifact missing from journal after failed load",
+            )
+        })?;
+        proptest::prop_assert_eq!(
+            pre_stored,
+            post_stored,
             "journal compiled_ir record must be unchanged by failed load"
         );
         let post_events = journal.events_for_run_full(unused_run)?;
-        assert_eq!(
-            pre_events, post_events,
+        proptest::prop_assert_eq!(
+            pre_events,
+            post_events,
             "unused RunId event list must be unchanged by failed load"
         );
-        assert!(matches!(
+        proptest::prop_assert!(matches!(
             runtime.inspect_run_state(unused_run),
             Err(crate::RuntimeError::RunNotFound)
         ));
@@ -164,23 +178,26 @@ mod recovery_verifier_contract_tests {
 
     #[test]
     fn journaled_runtime_loads_journaled_artifact_at_detailed_verifier()
-    -> Result<(), Box<dyn std::error::Error>> {
+    -> proptest::test_runner::TestCaseResult {
         let tmp = tempfile::tempdir()?;
         let journal = Arc::new(vb_storage::FjallJournal::open(
             tmp.path(),
             Some(vb_storage::FjallConfig::default()),
         )?);
 
-        let artifact = build_honest_journaled_artifact(&journal)?;
+        let artifact = build_honest_journaled_artifact(&journal)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
 
-        let pre_stored = journal
-            .compiled_ir(artifact.digest)?
-            .ok_or("artifact not found in journal before runtime load")?;
-        assert_eq!(pre_stored.digest, artifact.digest);
+        let pre_stored = journal.compiled_ir(artifact.digest)?.ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "artifact not found in journal before runtime load",
+            )
+        })?;
+        proptest::prop_assert_eq!(pre_stored.digest, artifact.digest);
 
         let unused_run = RunId::new(999998);
         let pre_events = journal.events_for_run_full(unused_run)?;
-        assert!(
+        proptest::prop_assert!(
             pre_events.is_empty(),
             "unused RunId should have no events before load"
         );
@@ -198,7 +215,7 @@ mod recovery_verifier_contract_tests {
                 policy: RuntimePolicy::Journaled,
             },
             StorageRuntimeJournal::shared_journaled(Arc::clone(&journal)),
-        ).expect("valid test configuration");
+        )?;
 
         let pre_counters = runtime.counters_snapshot();
         let pre_pending = runtime.pending_boundary_snapshot(8);
@@ -209,35 +226,41 @@ mod recovery_verifier_contract_tests {
             artifact: loaded_artifact,
             workflow: loaded_workflow,
         } = result?;
-        assert_eq!(
-            loaded_artifact, artifact,
+        proptest::prop_assert_eq!(
+            &loaded_artifact,
+            &artifact,
             "loaded artifact must match submitted artifact"
         );
-        assert_eq!(
-            loaded_workflow, expected_workflow,
+        proptest::prop_assert_eq!(
+            loaded_workflow,
+            expected_workflow,
             "loaded workflow must match independently verified expected workflow"
         );
         let post_counters = runtime.counters_snapshot();
         let post_pending = runtime.pending_boundary_snapshot(8);
-        assert_eq!(pre_counters.runs_submitted, post_counters.runs_submitted);
-        assert_eq!(pre_counters.runs_completed, post_counters.runs_completed);
-        assert_eq!(pre_counters.runs_failed, post_counters.runs_failed);
-        assert_eq!(pre_counters.steps_executed, post_counters.steps_executed);
-        assert_eq!(pre_pending, post_pending);
+        proptest::prop_assert_eq!(pre_counters.runs_submitted, post_counters.runs_submitted);
+        proptest::prop_assert_eq!(pre_counters.runs_completed, post_counters.runs_completed);
+        proptest::prop_assert_eq!(pre_counters.runs_failed, post_counters.runs_failed);
+        proptest::prop_assert_eq!(pre_counters.steps_executed, post_counters.steps_executed);
+        proptest::prop_assert_eq!(pre_pending, post_pending);
 
-        let post_stored = journal
-            .compiled_ir(artifact.digest)?
-            .ok_or("artifact missing from journal after successful load")?;
-        assert_eq!(
-            pre_stored, post_stored,
+        let post_stored = journal.compiled_ir(artifact.digest)?.ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "artifact missing from journal after successful load",
+            )
+        })?;
+        proptest::prop_assert_eq!(
+            pre_stored,
+            post_stored,
             "journal compiled_ir record must be unchanged by load"
         );
         let post_events = journal.events_for_run_full(unused_run)?;
-        assert_eq!(
-            pre_events, post_events,
+        proptest::prop_assert_eq!(
+            pre_events,
+            post_events,
             "unused RunId event list must be unchanged by load"
         );
-        assert!(matches!(
+        proptest::prop_assert!(matches!(
             runtime.inspect_run_state(unused_run),
             Err(crate::RuntimeError::RunNotFound)
         ));
@@ -246,7 +269,7 @@ mod recovery_verifier_contract_tests {
 
     #[test]
     fn present_catalog_valid_packed_artifact_passes_detailed_verifier()
-    -> Result<(), Box<dyn std::error::Error>> {
+    -> proptest::test_runner::TestCaseResult {
         let tmp = tempfile::tempdir()?;
         let journal = Arc::new(vb_storage::FjallJournal::open(
             tmp.path(),
@@ -254,7 +277,8 @@ mod recovery_verifier_contract_tests {
         )?);
 
         let catalog = vb_storage::executor::ExecutorCatalog::run_registered_conformance()?;
-        let artifact = build_honest_strict_artifact(&journal, &catalog)?;
+        let artifact = build_honest_strict_artifact(&journal, &catalog)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let store =
             StorageArtifactStore::with_catalog(Arc::clone(&journal), Some(Arc::new(catalog)));
 
@@ -263,16 +287,17 @@ mod recovery_verifier_contract_tests {
             verify_stored_artifact_detailed(&store, &artifact, Some(RuntimePolicy::Strict));
         let public_workflow = public?;
         let detailed_workflow = detailed?;
-        assert_eq!(
-            public_workflow, detailed_workflow,
+        proptest::prop_assert_eq!(
+            &public_workflow,
+            &detailed_workflow,
             "coarse and detailed verification must yield identical workflows"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             public_workflow.digest(),
             artifact.source_digest,
             "coarse verification digest must match artifact source_digest"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             detailed_workflow.digest(),
             artifact.source_digest,
             "detailed verification digest must match artifact source_digest"

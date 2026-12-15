@@ -190,17 +190,19 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
 }
 
 #[test]
-fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Result<(), String> {
+fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error()
+-> proptest::test_runner::TestCaseResult {
     let required_a = cap("mqa.network.read", 1);
     let required_b = cap("mqa.kv.write", 2);
     let required_c = cap("mqa.fs.append", 3);
 
     let store = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([
+        artifact: accepted_artifact_with_caps(&[
             required_a.clone(),
             required_b.clone(),
             required_c.clone(),
-        ]))?,
+        ])
+        .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
 
     let granted_two =
@@ -220,7 +222,7 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
             granted_count: 2,
         }) => {}
         other => {
-            assert!(
+            proptest::prop_assert!(
                 matches!(
                     other,
                     Err(AdmissionError::CapabilityDenied { .. })
@@ -255,17 +257,19 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
             required_count,
             granted_count,
         }) => {
-            assert_eq!(
-                required_count, 3,
+            proptest::prop_assert_eq!(
+                required_count,
+                3,
                 "required_count must be exactly 3 (artifact declares 3 required capabilities)"
             );
-            assert_eq!(
-                granted_count, 4,
+            proptest::prop_assert_eq!(
+                granted_count,
+                4,
                 "granted_count must be exactly 4 (caller supplied 4 capabilities)"
             );
         }
         other => {
-            assert!(
+            proptest::prop_assert!(
                 matches!(
                     other,
                     Err(AdmissionError::CapabilityCountMismatch {
@@ -282,7 +286,8 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
     let req_a = cap("mqa.role.alpha", 10);
     let req_b = cap("mqa.role.beta", 11);
     let store_small_req = FixedAcceptedStore {
-        artifact: accepted_artifact_with_caps(Box::new([req_a.clone(), req_b.clone()]))?,
+        artifact: accepted_artifact_with_caps(&[req_a.clone(), req_b.clone()])
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
     };
     let extra_c = cap("mqa.role.gamma", 12);
     let granted_three =
@@ -301,7 +306,7 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
             granted_count: 3,
         }) => {}
         other => {
-            assert!(
+            proptest::prop_assert!(
                 matches!(
                     other,
                     Err(AdmissionError::CapabilityCountMismatch {

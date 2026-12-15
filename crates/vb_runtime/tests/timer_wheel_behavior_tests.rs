@@ -582,22 +582,23 @@ fn default_constructor_creates_empty_wheel() {
 }
 
 #[test]
-fn get_entry_returns_correct_timer_metadata() -> Result<(), String> {
+fn get_entry_returns_correct_timer_metadata() -> proptest::test_runner::TestCaseResult {
     let mut wheel = TimerWheel::new();
     let deadline = deadline_at(500);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         wheel.insert(run(1), deadline, PendingTimerKind::Ask),
         Ok(())
     );
 
     let entry = wheel
         .get_entry(run(1))
-        .ok_or_else(|| "entry should exist".to_owned())?;
-    assert_eq!(entry.run, run(1));
-    assert_eq!(entry.deadline, deadline);
-    assert_eq!(entry.kind, PendingTimerKind::Ask);
-    assert_eq!(entry.generation, 1);
+        .ok_or_else(|| "entry should exist".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(entry.run, run(1));
+    proptest::prop_assert_eq!(entry.deadline, deadline);
+    proptest::prop_assert_eq!(entry.kind, PendingTimerKind::Ask);
+    proptest::prop_assert_eq!(entry.generation, 1);
     Ok(())
 }
 

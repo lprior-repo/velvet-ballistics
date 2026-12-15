@@ -5,9 +5,7 @@ use vb_core::{
 };
 use vb_storage::admission::{AcceptedArtifact, prepare_compiled_artifact};
 
-pub(super) fn accepted_artifact_with_caps(
-    caps: Box<[Capability]>,
-) -> Result<AcceptedArtifact, String> {
+pub(super) fn accepted_artifact_with_caps(caps: &[Capability]) -> Result<AcceptedArtifact, String> {
     let mut parts = minimal_workflow()?.to_parts();
     let first = parts.nodes.first().ok_or("missing fixture node")?.clone();
     let mut nodes = vec![first];

@@ -68,12 +68,14 @@ impl Drop for RestoreWallClock {
 }
 
 #[test]
-fn requested_lifetime_cap_is_durable_and_recovers_unchanged() -> TestResult {
+fn requested_lifetime_cap_is_durable_and_recovers_unchanged()
+-> proptest::test_runner::TestCaseResult {
     crate::shard::helpers::timer::install_wall_clock_millis_for_test(100_000);
     let _restore_clock = RestoreWallClock;
     let directory = tempfile::tempdir()?;
     let journal = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
-    let workflow = waiting_workflow()?;
+    let workflow = waiting_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     vb_storage::submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Journaled, &[])?;
     let mut runtime = Runtime::new(
         NonZeroUsize::MIN,
@@ -82,17 +84,18 @@ fn requested_lifetime_cap_is_durable_and_recovers_unchanged() -> TestResult {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
-    )
-    .expect("valid test configuration");
+    )?;
     let run = RunId::new(71_001);
-    let requested = NonZeroU64::new(3).ok_or("three-second cap must be nonzero")?;
+    let requested = NonZeroU64::new(3).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("three-second cap must be nonzero")
+    })?;
     runtime.submit_direct_with_lifetime_cap(
         run,
         workflow.clone(),
         vb_core::CapabilitySet::empty(),
         requested,
     )?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
 
     let before = journal.events_for_run_full(run)?;
     let started_millis = before
@@ -103,16 +106,20 @@ fn requested_lifetime_cap_is_durable_and_recovers_unchanged() -> TestResult {
             }
             _ => None,
         })
-        .ok_or("durable run lifetime origin missing")?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("durable run lifetime origin missing")
+        })?;
     let recorded = before
         .iter()
         .find_map(|event| match event {
             vb_storage::JournalEvent::RunAdmissionBudget { budget, .. } => Some(*budget),
             _ => None,
         })
-        .ok_or("durable admission budget missing")?;
-    assert_eq!(recorded.max_run_time_seconds, requested.get());
-    assert_eq!(
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("durable admission budget missing")
+        })?;
+    proptest::prop_assert_eq!(recorded.max_run_time_seconds, requested.get());
+    proptest::prop_assert_eq!(
         before
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunBudgetOriginEvent { .. }))
@@ -124,18 +131,24 @@ fn requested_lifetime_cap_is_durable_and_recovers_unchanged() -> TestResult {
         .iter()
         .find(|event| matches!(event, vb_storage::JournalEvent::RunAdmissionBudget { .. }))
         .map(vb_storage::JournalEvent::seq)
-        .ok_or("durable admission sequence missing")?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("durable admission sequence missing")
+        })?;
     let origin_seq = before
         .iter()
         .find(|event| matches!(event, vb_storage::JournalEvent::RunBudgetOriginEvent { .. }))
         .map(vb_storage::JournalEvent::seq)
-        .ok_or("durable origin sequence missing")?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("durable origin sequence missing")
+        })?;
     let admission_bytes = journal
         .get_event_bytes(run, admission_seq)?
-        .ok_or("raw admission record missing")?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("raw admission record missing")
+        })?;
     let origin_bytes = journal
         .get_event_bytes(run, origin_seq)?
-        .ok_or("raw origin record missing")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("raw origin record missing"))?;
     drop(runtime);
     drop(journal);
 
@@ -147,123 +160,189 @@ fn requested_lifetime_cap_is_durable_and_recovers_unchanged() -> TestResult {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(Arc::clone(&reopened)),
-    )
-    .expect("valid test configuration");
+    )?;
     crate::shard::helpers::timer::install_wall_clock_millis_for_test(100_001);
     let product = match runtime.recover_product(run)? {
         crate::recovery::RuntimeRecoveryProduct::Resumable(product) => product,
-        other => return Err(format!("expected resumable recovery product, got {other:?}").into()),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected resumable recovery product, got {other:?}"
+            )));
+        }
     };
     let command = product.into_recover_command();
-    assert_eq!(command.run_started_millis, Some(started_millis));
+    proptest::prop_assert_eq!(command.run_started_millis, Some(started_millis));
     let admission = match &command.admission {
         crate::shard::types::RecoveredAdmissionKind::Historical(admission) => admission,
-        _ => return Err("cold recovery lost historical admission".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "cold recovery lost historical admission",
+            ));
+        }
     };
-    assert_eq!(admission.budget(), Some(recorded));
-    assert_eq!(
+    proptest::prop_assert_eq!(admission.budget(), Some(recorded));
+    proptest::prop_assert_eq!(
         admission.budget().map(|budget| budget.max_run_time_seconds),
         Some(3)
     );
-    assert_eq!(reopened.events_for_run_full(run)?, before);
-    assert_eq!(
-        reopened.get_event_bytes(run, admission_seq)?.as_deref(),
+    proptest::prop_assert_eq!(&reopened.events_for_run_full(run)?, &before);
+    let actual_admission = reopened.get_event_bytes(run, admission_seq)?;
+    proptest::prop_assert_eq!(
+        actual_admission.as_deref(),
         Some(admission_bytes.as_slice())
     );
-    assert_eq!(
-        reopened.get_event_bytes(run, origin_seq)?.as_deref(),
-        Some(origin_bytes.as_slice())
-    );
+    let actual_origin = reopened.get_event_bytes(run, origin_seq)?;
+    proptest::prop_assert_eq!(actual_origin.as_deref(), Some(origin_bytes.as_slice()));
     let pending_before_unavailable = runtime.pending_boundary_snapshot(8);
     let usage_before_unavailable = runtime.usage_snapshot().global_cost_usage();
-    assert!(matches!(
-        runtime.snapshot_run(run, 1)?,
-        crate::shard::InspectResponse::NotFound { .. }
-    ));
+    proptest::prop_assert!(
+        matches!(
+            runtime.snapshot_run(run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.snapshot_run(run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ))
+    );
     crate::shard::helpers::timer::install_wall_clock_unavailable_for_test();
-    assert!(matches!(
-        runtime.recover_product(run),
-        Err(RuntimeError::RecoveryCannotResume { ref reason })
-            if reason == "wall_clock_unavailable"
-    ));
+    proptest::prop_assert!(
+        matches!(
+            runtime.recover_product(run),
+            Err(RuntimeError::RecoveryCannotResume { ref reason })
+                if reason == "wall_clock_unavailable"
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.recover_product(run),
+            Err(RuntimeError::RecoveryCannotResume { ref reason })
+                if reason == "wall_clock_unavailable"
+        ))
+    );
     crate::shard::helpers::timer::install_wall_clock_millis_for_test(100_001);
-    assert!(matches!(
-        runtime.snapshot_run(run, 1)?,
-        crate::shard::InspectResponse::NotFound { .. }
-    ));
-    assert_eq!(reopened.events_for_run_full(run)?, before);
-    assert_eq!(
+    proptest::prop_assert!(
+        matches!(
+            runtime.snapshot_run(run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.snapshot_run(run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ))
+    );
+    proptest::prop_assert_eq!(&reopened.events_for_run_full(run)?, &before);
+    proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(8),
         pending_before_unavailable
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.usage_snapshot().global_cost_usage(),
         usage_before_unavailable
     );
     let pending_before_expiry = runtime.pending_boundary_snapshot(8);
     let global_usage_before_expiry = runtime.usage_snapshot().global_cost_usage();
     crate::shard::helpers::timer::install_wall_clock_millis_for_test(103_001);
-    assert!(matches!(
-        runtime.snapshot_run(run, 1)?,
-        crate::shard::InspectResponse::NotFound { .. }
-    ));
-    assert!(matches!(
-        runtime.recover_product(run),
-        Err(RuntimeError::RecoveryCannotResume { ref reason })
-            if reason == "run_lifetime_expired"
-    ));
-    assert_eq!(reopened.events_for_run_full(run)?, before);
-    assert_eq!(
-        reopened.get_event_bytes(run, origin_seq)?.as_deref(),
-        Some(origin_bytes.as_slice())
+    proptest::prop_assert!(
+        matches!(
+            runtime.snapshot_run(run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.snapshot_run(run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ))
     );
-    assert_eq!(runtime.pending_boundary_snapshot(8), pending_before_expiry);
-    assert_eq!(
+    proptest::prop_assert!(
+        matches!(
+            runtime.recover_product(run),
+            Err(RuntimeError::RecoveryCannotResume { ref reason })
+                if reason == "run_lifetime_expired"
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.recover_product(run),
+            Err(RuntimeError::RecoveryCannotResume { ref reason })
+                if reason == "run_lifetime_expired"
+        ))
+    );
+    proptest::prop_assert_eq!(&reopened.events_for_run_full(run)?, &before);
+    let actual_origin = reopened.get_event_bytes(run, origin_seq)?;
+    proptest::prop_assert_eq!(actual_origin.as_deref(), Some(origin_bytes.as_slice()));
+    proptest::prop_assert_eq!(
+        &runtime.pending_boundary_snapshot(8),
+        &pending_before_expiry
+    );
+    proptest::prop_assert_eq!(
         runtime.usage_snapshot().global_cost_usage(),
         global_usage_before_expiry
     );
-    assert!(matches!(
-        runtime.recover_product(run),
-        Err(RuntimeError::RecoveryCannotResume { ref reason })
-            if reason == "run_lifetime_expired"
-    ));
-    assert!(matches!(
-        runtime.snapshot_run(run, 1)?,
-        crate::shard::InspectResponse::NotFound { .. }
-    ));
-    assert_eq!(reopened.events_for_run_full(run)?, before);
-    assert_eq!(runtime.pending_boundary_snapshot(8), pending_before_expiry);
-    assert_eq!(
+    proptest::prop_assert!(
+        matches!(
+            runtime.recover_product(run),
+            Err(RuntimeError::RecoveryCannotResume { ref reason })
+                if reason == "run_lifetime_expired"
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.recover_product(run),
+            Err(RuntimeError::RecoveryCannotResume { ref reason })
+                if reason == "run_lifetime_expired"
+        ))
+    );
+    proptest::prop_assert!(
+        matches!(
+            runtime.snapshot_run(run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.snapshot_run(run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ))
+    );
+    proptest::prop_assert_eq!(reopened.events_for_run_full(run)?, before);
+    proptest::prop_assert_eq!(runtime.pending_boundary_snapshot(8), pending_before_expiry);
+    proptest::prop_assert_eq!(
         runtime.usage_snapshot().global_cost_usage(),
         global_usage_before_expiry
     );
 
-    assert_eq!(
-        reopened.get_event_bytes(run, admission_seq)?.as_deref(),
+    let actual_admission = reopened.get_event_bytes(run, admission_seq)?;
+    proptest::prop_assert_eq!(
+        actual_admission.as_deref(),
         Some(admission_bytes.as_slice())
     );
-    assert_eq!(
-        reopened.get_event_bytes(run, origin_seq)?.as_deref(),
-        Some(origin_bytes.as_slice())
-    );
+    let actual_origin = reopened.get_event_bytes(run, origin_seq)?;
+    proptest::prop_assert_eq!(actual_origin.as_deref(), Some(origin_bytes.as_slice()));
     let profile_cap = vb_core::BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds;
     let profile_run = RunId::new(71_002);
     runtime.submit_direct_with_lifetime_cap(
         profile_run,
         workflow.clone(),
         vb_core::CapabilitySet::empty(),
-        NonZeroU64::new(profile_cap).ok_or("profile cap must be nonzero")?,
+        NonZeroU64::new(profile_cap).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("profile cap must be nonzero")
+        })?,
     )?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
     let profile_events = reopened.events_for_run_full(profile_run)?;
-    assert!(profile_events.iter().any(|event| matches!(event,
+    proptest::prop_assert!(
+        profile_events.iter().any(|event| matches!(event,
         vb_storage::JournalEvent::RunAdmissionBudget { budget, .. }
-            if budget.max_run_time_seconds == profile_cap)));
+            if budget.max_run_time_seconds == profile_cap)),
+        "assertion failed: {}",
+        stringify!(profile_events.iter().any(|event| matches!(event,
+        vb_storage::JournalEvent::RunAdmissionBudget { budget, .. }
+            if budget.max_run_time_seconds == profile_cap)))
+    );
 
     let legacy_run = RunId::new(71_004);
     runtime.submit_direct(legacy_run, workflow.clone())?;
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert!(
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert!(
         reopened
             .events_for_run_full(legacy_run)?
             .iter()
@@ -271,20 +350,52 @@ fn requested_lifetime_cap_is_durable_and_recovers_unchanged() -> TestResult {
                 event,
                 vb_storage::JournalEvent::RunAdmissionBudget { budget, .. }
                     if budget.max_run_time_seconds == profile_cap
-            ))
+            )),
+        "assertion failed: {}",
+        stringify!(
+            reopened
+                .events_for_run_full(legacy_run)?
+                .iter()
+                .any(|event| matches!(
+                    event,
+                    vb_storage::JournalEvent::RunAdmissionBudget { budget, .. }
+                        if budget.max_run_time_seconds == profile_cap
+                ))
+        )
     );
 
     let over_cap_run = RunId::new(71_003);
-    assert!(matches!(
-        runtime.submit_direct_with_lifetime_cap(
-            over_cap_run,
-            workflow,
-            vb_core::CapabilitySet::empty(),
-            NonZeroU64::new(profile_cap.checked_add(1).ok_or("profile cap overflow")?)
-                .ok_or("over-profile cap must be nonzero")?,
+    proptest::prop_assert!(
+        matches!(
+            runtime.submit_direct_with_lifetime_cap(
+                over_cap_run,
+                workflow,
+                vb_core::CapabilitySet::empty(),
+                NonZeroU64::new(profile_cap.checked_add(1).ok_or_else(|| {
+                    proptest::test_runner::TestCaseError::fail("profile cap overflow")
+                })?)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail(
+                    "over-profile cap must be nonzero"
+                ))?,
+            ),
+            Err(RuntimeError::AdmissionArtifactInvalid { .. })
         ),
-        Err(RuntimeError::AdmissionArtifactInvalid { .. })
-    ));
-    assert!(reopened.events_for_run_full(over_cap_run)?.is_empty());
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.submit_direct_with_lifetime_cap(
+                over_cap_run,
+                workflow,
+                vb_core::CapabilitySet::empty(),
+                NonZeroU64::new(profile_cap.checked_add(1).ok_or_else(|| {
+                    proptest::test_runner::TestCaseError::fail("profile cap overflow")
+                })?)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail(
+                    "over-profile cap must be nonzero"
+                ))?,
+            ),
+            Err(RuntimeError::AdmissionArtifactInvalid { .. })
+        ))
+    );
+    proptest::prop_assert!(reopened.events_for_run_full(over_cap_run)?.is_empty());
     Ok(())
 }

@@ -56,7 +56,7 @@ fn submit_suspended(
 }
 
 #[test]
-fn resume_pre001_run_id_not_found_returns_error() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_pre001_run_id_not_found_returns_error() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
@@ -64,11 +64,13 @@ fn resume_pre001_run_id_not_found_returns_error() -> Result<(), Box<dyn std::err
 
     let result = shard.handle_resume(run_id);
 
-    assert!(result.is_err(), "resume of non-existent run_id must fail");
+    proptest::prop_assert!(result.is_err(), "resume of non-existent run_id must fail");
     let Err(err) = result else {
-        return Err("expected resume error".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected resume error",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(err, vb_runtime::shard::ResumeError::RunIdNotFound { run_id: found } if found == run_id),
         "error must be RunIdNotFound, got: {:?}",
         err
@@ -77,7 +79,7 @@ fn resume_pre001_run_id_not_found_returns_error() -> Result<(), Box<dyn std::err
 }
 
 #[test]
-fn resume_pre002_nonexistent_run_returns_run_id_not_found() -> Result<(), Box<dyn std::error::Error>>
+fn resume_pre002_nonexistent_run_returns_run_id_not_found() -> proptest::test_runner::TestCaseResult
 {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
@@ -85,11 +87,13 @@ fn resume_pre002_nonexistent_run_returns_run_id_not_found() -> Result<(), Box<dy
     let run_id = RunId::new(101);
 
     let result = shard.handle_resume(run_id);
-    assert!(result.is_err(), "resume of non-existent run_id must fail");
+    proptest::prop_assert!(result.is_err(), "resume of non-existent run_id must fail");
     let Err(err) = result else {
-        return Err("expected resume error".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected resume error",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(err, vb_runtime::shard::ResumeError::RunIdNotFound { run_id: found } if found == run_id),
         "error for non-existent run must be RunIdNotFound, got: {:?}",
         err
@@ -99,61 +103,67 @@ fn resume_pre002_nonexistent_run_returns_run_id_not_found() -> Result<(), Box<dy
 
 #[test]
 fn resume_pre002_resumable_after_action_wait_returns_resumed()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(102);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result1 = shard.handle_resume(run_id);
-    assert!(
+    proptest::prop_assert!(
         result1.is_ok(),
         "first resume must succeed, got: {:?}",
         result1
     );
-    let result1 = result1.map_err(|e| format!("{e:?}"))?;
-    assert!(
+    let result1 =
+        result1.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert!(
         matches!(result1.status, ResumeStatus::Resumed),
         "first resume must be Resumed"
     );
 
     let result2 = shard.handle_resume(run_id);
-    assert!(
+    proptest::prop_assert!(
         result2.is_ok(),
         "second resume must return Ok, got: {:?}",
         result2
     );
-    let result2 = result2.map_err(|e| format!("{e:?}"))?;
-    assert!(
+    let result2 =
+        result2.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert!(
         matches!(result2.status, ResumeStatus::Resumed),
         "PRE-002: re-resume after AwaitingAction must return Resumed, got: {:?}",
         result2.status
     );
-    assert_eq!(result2.run_id, run_id, "run_id must be preserved");
-    assert!(result2.timestamp > 0, "timestamp must be populated");
+    proptest::prop_assert_eq!(result2.run_id, run_id, "run_id must be preserved");
+    proptest::prop_assert!(result2.timestamp > 0, "timestamp must be populated");
     Ok(())
 }
 
 #[test]
-fn resume_pre002_from_failed_fails_not_resumable() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_pre002_from_failed_fails_not_resumable() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(103);
 
     let result = shard.handle_resume(run_id);
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "resume of non-existent run_id must fail (PRE-001/PRE-002 gate)"
     );
     let Err(err) = result else {
-        return Err("expected resume error".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected resume error",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(err, vb_runtime::shard::ResumeError::RunIdNotFound { run_id: found } if found == run_id),
         "error for non-existent run must be RunIdNotFound, got: {:?}",
         err
@@ -163,119 +173,131 @@ fn resume_pre002_from_failed_fails_not_resumable() -> Result<(), Box<dyn std::er
 
 #[test]
 fn resume_pre002_second_resume_after_action_wait_returns_resumed()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(104);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result1 = shard.handle_resume(run_id);
-    assert!(
+    proptest::prop_assert!(
         result1.is_ok(),
         "first resume must succeed, got: {:?}",
         result1
     );
-    let result1 = result1.map_err(|e| format!("{e:?}"))?;
-    assert!(
+    let result1 =
+        result1.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert!(
         matches!(result1.status, ResumeStatus::Resumed),
         "first resume must be Resumed"
     );
-    assert_eq!(result1.run_id, run_id, "run_id must be preserved");
+    proptest::prop_assert_eq!(result1.run_id, run_id, "run_id must be preserved");
 
     let result2 = shard.handle_resume(run_id);
-    assert!(
+    proptest::prop_assert!(
         result2.is_ok(),
         "second resume must return Ok, got: {:?}",
         result2
     );
-    let result2 = result2.map_err(|e| format!("{e:?}"))?;
-    assert!(
+    let result2 =
+        result2.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert!(
         matches!(result2.status, ResumeStatus::Resumed),
         "second resume after AwaitingAction must be Resumed, got: {:?}",
         result2.status
     );
-    assert_eq!(result2.run_id, run_id, "run_id must be preserved");
+    proptest::prop_assert_eq!(result2.run_id, run_id, "run_id must be preserved");
     Ok(())
 }
 
 #[test]
-fn resume_pre002_from_resumable_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_pre002_from_resumable_succeeds() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(105);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "resume from Resumable state must succeed, got: {:?}",
         result
     );
-    let result = result.map_err(|e| format!("{e:?}"))?;
-    assert_eq!(result.run_id, run_id, "run_id must be preserved");
-    assert!(
+    let result =
+        result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(result.run_id, run_id, "run_id must be preserved");
+    proptest::prop_assert!(
         matches!(result.status, ResumeStatus::Resumed),
         "status must be Resumed"
     );
-    assert!(result.timestamp > 0, "timestamp must be populated");
+    proptest::prop_assert!(result.timestamp > 0, "timestamp must be populated");
     Ok(())
 }
 
 #[test]
-fn resume_pre003_incomplete_hydration_fails() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_pre003_incomplete_hydration_fails() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(201);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "resume must succeed for submitted run (hydration complete)"
     );
-    let result = result.map_err(|e| format!("{e:?}"))?;
-    assert_eq!(result.run_id, run_id, "run_id must be preserved");
-    assert!(
+    let result =
+        result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(result.run_id, run_id, "run_id must be preserved");
+    proptest::prop_assert!(
         matches!(result.status, ResumeStatus::Resumed),
         "status must be Resumed"
     );
-    assert!(result.timestamp > 0, "timestamp must be populated");
+    proptest::prop_assert!(result.timestamp > 0, "timestamp must be populated");
     Ok(())
 }
 
 #[test]
-fn resume_post001_journal_appended_before_success() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_post001_journal_appended_before_success() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(301);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let events_before = journal.snapshot()?;
     let len_before = events_before.len();
 
     let result = shard.handle_resume(run_id);
-    assert!(result.is_ok(), "resume must succeed");
+    proptest::prop_assert!(result.is_ok(), "resume must succeed");
 
     let events_after = journal.snapshot()?;
     let len_after = events_after.len();
 
-    assert!(
+    proptest::prop_assert!(
         len_after > len_before,
         "journal must grow after successful resume"
     );
@@ -283,7 +305,7 @@ fn resume_post001_journal_appended_before_success() -> Result<(), Box<dyn std::e
     let resumed_in_journal = events_after
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::Resumed { run, .. } if *run == run_id));
-    assert!(
+    proptest::prop_assert!(
         resumed_in_journal,
         "Resumed event must be in journal after successful resume"
     );
@@ -291,18 +313,20 @@ fn resume_post001_journal_appended_before_success() -> Result<(), Box<dyn std::e
 }
 
 #[test]
-fn resume_post001_journal_append_failure_returns_error() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_post001_journal_append_failure_returns_error() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(302);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "resume must succeed with VolatileRuntimeJournal"
     );
@@ -310,29 +334,33 @@ fn resume_post001_journal_append_failure_returns_error() -> Result<(), Box<dyn s
 }
 
 #[test]
-fn resume_post002_result_contains_required_fields() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_post002_result_contains_required_fields() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(401);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    assert!(result.is_ok(), "resume must succeed");
+    proptest::prop_assert!(result.is_ok(), "resume must succeed");
 
-    let result = result.map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
-        result.run_id, run_id,
+    let result =
+        result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(
+        result.run_id,
+        run_id,
         "POST-002: run_id must be in structured output"
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(result.status, ResumeStatus::Resumed),
         "POST-002: status must be Resumed (not Running or AlreadyRunning)"
     );
-    assert!(
+    proptest::prop_assert!(
         result.timestamp > 0,
         "POST-002: timestamp must be populated"
     );
@@ -340,22 +368,24 @@ fn resume_post002_result_contains_required_fields() -> Result<(), Box<dyn std::e
 }
 
 #[test]
-fn resume_post003_error_returns_error_for_invalid_run() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_post003_error_returns_error_for_invalid_run() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(501);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result = shard.handle_resume(RunId::new(9999));
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "resume of non-existent run_id must return error"
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(vb_runtime::shard::ResumeError::RunIdNotFound { run_id: _ })
@@ -366,58 +396,60 @@ fn resume_post003_error_returns_error_for_invalid_run() -> Result<(), Box<dyn st
 }
 
 #[test]
-fn resume_post004_resumed_event_is_durable() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_post004_resumed_event_is_durable() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(601);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    assert!(result.is_ok(), "resume must succeed");
+    proptest::prop_assert!(result.is_ok(), "resume must succeed");
 
     let events = journal.snapshot()?;
     let has_resumed = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::Resumed { run, .. } if *run == run_id));
-    assert!(has_resumed, "Resumed event must be durable in journal");
+    proptest::prop_assert!(has_resumed, "Resumed event must be durable in journal");
     Ok(())
 }
 
 #[test]
-fn resume_inv001_only_resumable_permits_resume() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_inv001_only_resumable_permits_resume() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
 
     let result = shard.handle_resume(RunId::new(9999));
-    assert!(result.is_err(), "non-existent run resume must fail");
+    proptest::prop_assert!(result.is_err(), "non-existent run resume must fail");
 
     Ok(())
 }
 
 #[test]
-fn resume_inv001_no_invalid_transitions() -> Result<(), Box<dyn std::error::Error>> {
-    assert!(
+fn resume_inv001_no_invalid_transitions() -> proptest::test_runner::TestCaseResult {
+    proptest::prop_assert!(
         !RuntimeState::Initial.is_resumable(),
         "Initial is not Resumable per INV-001"
     );
-    assert!(
+    proptest::prop_assert!(
         !RuntimeState::Failed.is_resumable(),
         "Failed is not Resumable per INV-001"
     );
-    assert!(
+    proptest::prop_assert!(
         !RuntimeState::Resuming.is_resumable(),
         "Resuming is not Resumable per INV-001"
     );
-    assert!(
+    proptest::prop_assert!(
         RuntimeState::Resumable.is_resumable(),
         "Resumable is Resumable per INV-001"
     );
-    assert!(
+    proptest::prop_assert!(
         !RuntimeState::Running.is_resumable(),
         "Running is not Resumable (AlreadyRunning path) per INV-001"
     );
@@ -427,11 +459,13 @@ fn resume_inv001_no_invalid_transitions() -> Result<(), Box<dyn std::error::Erro
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
 
     let result = shard.handle_resume(RunId::new(9999));
-    assert!(result.is_err(), "non-existent run must fail");
+    proptest::prop_assert!(result.is_err(), "non-existent run must fail");
     let Err(err) = result else {
-        return Err("expected resume error".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected resume error",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(
             err,
             vb_runtime::shard::ResumeError::RunIdNotFound { run_id: _ }
@@ -443,26 +477,30 @@ fn resume_inv001_no_invalid_transitions() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[test]
-fn resume_inv002_journal_append_is_immutable() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_inv002_journal_append_is_immutable() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(701);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let events_before = journal.snapshot()?;
 
-    shard.handle_resume(run_id).map_err(|e| format!("{e:?}"))?;
+    shard
+        .handle_resume(run_id)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
     let events_after = journal.snapshot()?;
-    assert!(
+    proptest::prop_assert!(
         events_after.starts_with(&events_before),
         "existing journal events must not be modified"
     );
-    assert!(
+    proptest::prop_assert!(
         events_after.len() >= events_before.len(),
         "journal can only grow"
     );
@@ -470,29 +508,33 @@ fn resume_inv002_journal_append_is_immutable() -> Result<(), Box<dyn std::error:
 }
 
 #[test]
-fn resume_inv003_result_fields_are_present() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_inv003_result_fields_are_present() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(801);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    assert!(result.is_ok(), "resume must succeed");
+    proptest::prop_assert!(result.is_ok(), "resume must succeed");
 
-    let result = result.map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
-        result.run_id, run_id,
+    let result =
+        result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(
+        result.run_id,
+        run_id,
         "run_id must be preserved in ResumeResult"
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(result.status, ResumeStatus::Resumed),
         "status must be Resumed for successful resume"
     );
-    assert!(
+    proptest::prop_assert!(
         result.timestamp > 0,
         "timestamp must be populated (monotonic counter)"
     );
@@ -500,21 +542,24 @@ fn resume_inv003_result_fields_are_present() -> Result<(), Box<dyn std::error::E
 }
 
 #[test]
-fn resume_inv004_failed_run_not_resumable() -> Result<(), Box<dyn std::error::Error>> {
+fn resume_inv004_failed_run_not_resumable() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(901);
 
-    let wf = suspended_workflow().ok_or("suspended workflow")?;
-    submit_suspended(&shard, run_id, wf)?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("suspended workflow"))?;
+    submit_suspended(&shard, run_id, wf)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    assert!(result.is_ok(), "Resumable run must be resumed successfully");
-    let result = result.map_err(|e| format!("{e:?}"))?;
-    assert_eq!(result.run_id, run_id, "run_id must be preserved");
-    assert!(
+    proptest::prop_assert!(result.is_ok(), "Resumable run must be resumed successfully");
+    let result =
+        result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(result.run_id, run_id, "run_id must be preserved");
+    proptest::prop_assert!(
         matches!(result.status, ResumeStatus::Resumed),
         "status must be Resumed"
     );

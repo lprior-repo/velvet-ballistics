@@ -1,7 +1,6 @@
-
 #[test]
-fn collect_full_lifecycle_single_item_pages() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_full_lifecycle_single_item_pages() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -19,7 +18,7 @@ fn collect_full_lifecycle_single_item_pages() -> Result<(), String> {
             SlotValue::I64(30),
             SlotValue::I64(40),
         ],
-    );
+    )?;
 
     collect_start(
         &mut run,
@@ -33,34 +32,43 @@ fn collect_full_lifecycle_single_item_pages() -> Result<(), String> {
         Some(collector),
         None,
     )
-    .map_err(|e| format!("collect_start: {e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
     ensure(
         run.pc() == body,
         format!("expected pc={body:?}, got {:?}", run.pc()),
-    )?;
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(10)]);
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(10)])?;
 
-    collect_next(&mut run, &mut store, &mut states, collector, body, done)
-        .map_err(|e| format!("collect_next 1: {e:?}"))?;
-    ensure(run.pc() == body, "expected pc at body after next 1")?;
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(20)]);
+    collect_next(&mut run, &mut store, &mut states, collector, body, done).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("collect_next 1: {e:?}"))
+    })?;
+    ensure(run.pc() == body, "expected pc at body after next 1")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(20)])?;
 
-    collect_next(&mut run, &mut store, &mut states, collector, body, done)
-        .map_err(|e| format!("collect_next 2: {e:?}"))?;
-    ensure(run.pc() == body, "expected pc at body after next 2")?;
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(30)]);
+    collect_next(&mut run, &mut store, &mut states, collector, body, done).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("collect_next 2: {e:?}"))
+    })?;
+    ensure(run.pc() == body, "expected pc at body after next 2")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(30)])?;
 
-    collect_next(&mut run, &mut store, &mut states, collector, body, done)
-        .map_err(|e| format!("collect_next 3: {e:?}"))?;
-    ensure(run.pc() == body, "expected pc at body after next 3")?;
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(40)]);
+    collect_next(&mut run, &mut store, &mut states, collector, body, done).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("collect_next 3: {e:?}"))
+    })?;
+    ensure(run.pc() == body, "expected pc at body after next 3")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(40)])?;
 
-    collect_next(&mut run, &mut store, &mut states, collector, body, done)
-        .map_err(|e| format!("collect_next 4: {e:?}"))?;
+    collect_next(&mut run, &mut store, &mut states, collector, body, done).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("collect_next 4: {e:?}"))
+    })?;
     ensure(
         run.pc() == done,
         format!("expected pc={done:?} after exhaustion, got {:?}", run.pc()),
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     assert_slot_list_items(
         &run,
         &store,
@@ -71,13 +79,13 @@ fn collect_full_lifecycle_single_item_pages() -> Result<(), String> {
             SlotValue::I64(30),
             SlotValue::I64(40),
         ],
-    );
+    )?;
     Ok(())
 }
 
 #[test]
-fn collect_pagination_extra_round_trips_for_recovery() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_pagination_extra_round_trips_for_recovery() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -90,7 +98,7 @@ fn collect_pagination_extra_round_trips_for_recovery() -> Result<(), String> {
         &mut store,
         source,
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
-    );
+    )?;
     collect_start(
         &mut run,
         &mut store,
@@ -103,20 +111,20 @@ fn collect_pagination_extra_round_trips_for_recovery() -> Result<(), String> {
         Some(collector),
         None,
     )
-    .map_err(|e| format!("collect_start: {e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
 
     let extra = states
         .capture_extra(run.run_id(), collector)
-        .map_err(|e| format!("capture: {e:?}"))?
-        .ok_or("expected pagination extra")?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("capture: {e:?}")))?
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected pagination extra"))?;
     let mut recovered = fresh_states();
     recovered
         .hydrate_extra(run.run_id(), collector, &extra)
-        .map_err(|e| format!("hydrate: {e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("hydrate: {e:?}")))?;
 
     collect_next(&mut run, &mut store, &mut recovered, collector, body, done)
-        .map_err(|e| format!("collect_next: {e:?}"))?;
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(20)]);
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_next: {e:?}")))?;
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(20)])?;
     Ok(())
 }
 
@@ -158,12 +166,15 @@ fn collect_pagination_extra_recovered_journal_rejects_corrupt_bytes() -> Result<
 
 #[test]
 fn collect_pagination_extra_recovered_journal_round_trips_and_resumes_next_page()
--> Result<(), String> {
-    let dir = disk_backed_temp_dir("collect-round-trip-")?;
+-> proptest::test_runner::TestCaseResult {
+    let dir = disk_backed_temp_dir("collect-round-trip-")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let journal =
         vb_storage::FjallJournal::open(dir.path(), Some(vb_storage::FjallConfig::default()))
-            .map_err(|e| format!("journal open: {e:?}"))?;
-    let mut run = fresh_frame();
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("journal open: {e:?}"))
+            })?;
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -176,7 +187,7 @@ fn collect_pagination_extra_recovered_journal_round_trips_and_resumes_next_page(
         &mut store,
         source,
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
-    );
+    )?;
     collect_start(
         &mut run,
         &mut store,
@@ -189,43 +200,47 @@ fn collect_pagination_extra_recovered_journal_round_trips_and_resumes_next_page(
         Some(collector),
         None,
     )
-    .map_err(|e| format!("collect_start: {e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
     let extra = states
         .capture_extra(run.run_id(), collector)
-        .map_err(|e| format!("capture: {e:?}"))?
-        .ok_or("expected pagination extra")?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("capture: {e:?}")))?
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected pagination extra"))?;
     journal
         .append_strict(&slot_written_extra(run.run_id(), collector, extra))
-        .map_err(|e| format!("append: {e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("append: {e:?}")))?;
 
     let mut tracker = ActionReplayTracker::new();
     let recovered = recover_full_journal(&journal, run.run_id(), &mut tracker, &[], &[])
-        .map_err(|e| format!("recover: {e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("recover: {e:?}")))?;
     let mut hydrated = hydrate_collect_states_from_recovered_journal(&recovered)
-        .map_err(|e| format!("hydrate: {e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("hydrate: {e:?}")))?;
     let hydrated_state = hydrated
         .capture_state(run.run_id(), collector)
-        .ok_or("expected hydrated pagination state")?;
-    assert_eq!(hydrated_state.cursor, 1);
-    assert_eq!(hydrated_state.page_size, 1);
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(10)]);
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("expected hydrated pagination state")
+        })?;
+    proptest::prop_assert_eq!(hydrated_state.cursor, 1);
+    proptest::prop_assert_eq!(hydrated_state.page_size, 1);
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(10)])?;
 
     collect_next(&mut run, &mut store, &mut hydrated, collector, body, done)
-        .map_err(|e| format!("collect_next: {e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_next: {e:?}")))?;
 
-    assert_eq!(run.pc(), body);
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(20)]);
+    proptest::prop_assert_eq!(run.pc(), body);
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(20)])?;
     let resumed_state = hydrated
         .capture_state(run.run_id(), collector)
-        .ok_or("expected resumed pagination state")?;
-    assert_eq!(resumed_state.cursor, 2);
-    assert_eq!(resumed_state.page_size, 1);
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("expected resumed pagination state")
+        })?;
+    proptest::prop_assert_eq!(resumed_state.cursor, 2);
+    proptest::prop_assert_eq!(resumed_state.page_size, 1);
     Ok(())
 }
 
 #[test]
-fn collect_pagination_extra_rejects_identity_mismatch() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_pagination_extra_rejects_identity_mismatch() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let collector = SlotIdx::new(1);
     let extra = captured_collect_extra(&mut run, collector)?;
     let mut recovered = fresh_states();
@@ -235,8 +250,8 @@ fn collect_pagination_extra_rejects_identity_mismatch() -> Result<(), String> {
 }
 
 #[test]
-fn collect_journal_extra_rejects_identity_mismatch() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_journal_extra_rejects_identity_mismatch() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let collector = SlotIdx::new(1);
     let extra = captured_collect_extra(&mut run, collector)?;
     let event = slot_written_extra(RunId::new(2), collector, extra);
@@ -247,22 +262,26 @@ fn collect_journal_extra_rejects_identity_mismatch() -> Result<(), String> {
 }
 
 #[test]
-fn collect_pagination_extra_recovered_journal_rejects_identity_mismatch() -> Result<(), String> {
-    let dir = disk_backed_temp_dir("collect-identity-")?;
+fn collect_pagination_extra_recovered_journal_rejects_identity_mismatch()
+-> proptest::test_runner::TestCaseResult {
+    let dir = disk_backed_temp_dir("collect-identity-")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let journal =
         vb_storage::FjallJournal::open(dir.path(), Some(vb_storage::FjallConfig::default()))
-            .map_err(|e| format!("journal open: {e:?}"))?;
-    let mut run = fresh_frame();
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("journal open: {e:?}"))
+            })?;
+    let mut run = fresh_frame()?;
     let collector = SlotIdx::new(1);
     let extra = captured_collect_extra(&mut run, collector)?;
     let durable_run = RunId::new(2);
     journal
         .append_strict(&slot_written_extra(durable_run, collector, extra))
-        .map_err(|e| format!("append: {e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("append: {e:?}")))?;
 
     let mut tracker = ActionReplayTracker::new();
     let recovered = recover_full_journal(&journal, durable_run, &mut tracker, &[], &[])
-        .map_err(|e| format!("recover: {e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("recover: {e:?}")))?;
     let result = hydrate_collect_states_from_recovered_journal(&recovered);
     assert_invalid_workflow_reason(
         result.map(|_| ()),
@@ -272,8 +291,8 @@ fn collect_pagination_extra_recovered_journal_rejects_identity_mismatch() -> Res
 }
 
 #[test]
-fn collect_finish_propagates_list_to_output() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_finish_propagates_list_to_output() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
@@ -281,9 +300,11 @@ fn collect_finish_propagates_list_to_output() -> Result<(), String> {
     let next = StepIdx::new(3);
 
     let items: Box<[SlotValue]> = vec![SlotValue::I64(7), SlotValue::I64(8)].into_boxed_slice();
-    let list_id = store.insert_list(items).map_err(|e| format!("{e:?}"))?;
+    let list_id = store
+        .insert_list(items)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     run.write_slot(collector, SlotValue::List(list_id))
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
     collect_finish(
         &mut run,
@@ -293,27 +314,38 @@ fn collect_finish_propagates_list_to_output() -> Result<(), String> {
         Some(next),
         StepIdx::ZERO,
     )
-    .map_err(|e| format!("collect_finish: {e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_finish: {e:?}")))?;
 
-    match *run.read_slot(output).map_err(|e| format!("{e:?}"))? {
+    match *run
+        .read_slot(output)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?
+    {
         SlotValue::List(id) => {
-            ensure(id == list_id, "output list id should match collector")?;
+            ensure(id == list_id, "output list id should match collector")
+                .map_err(proptest::test_runner::TestCaseError::fail)?;
         }
-        other => return Err(format!("expected List, got {other:?}")),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected List, got {other:?}"
+            )));
+        }
     }
     ensure(
         run.pc() == next,
         format!("expected pc={next:?}, got {:?}", run.pc()),
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     ensure(
         states.find(run.run_id(), collector, list_id).is_none(),
         "state should be removed after finish",
     )
+    .map_err(proptest::test_runner::TestCaseError::fail)
 }
 
 #[test]
-fn collect_page_with_nonempty_collector_advances_to_body() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_page_with_nonempty_collector_advances_to_body() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
@@ -324,7 +356,7 @@ fn collect_page_with_nonempty_collector_advances_to_body() -> Result<(), String>
         &mut store,
         collector,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
 
     let result = collect_page(
         &mut run,
@@ -334,20 +366,23 @@ fn collect_page_with_nonempty_collector_advances_to_body() -> Result<(), String>
         body,
         StepIdx::new(6),
     );
-    let signal = result.map_err(|e| format!("{e:?}"))?;
+    let signal =
+        result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     ensure(
         signal == vb_core::EngineSignal::Continue,
         "expected Continue",
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     ensure(
         run.pc() == body,
         format!("expected pc={body:?}, got {:?}", run.pc()),
     )
+    .map_err(proptest::test_runner::TestCaseError::fail)
 }
 
 #[test]
-fn collect_start_limit_boundary_exact_vs_one_over() -> Result<(), String> {
-    let mut run1 = fresh_frame();
+fn collect_start_limit_boundary_exact_vs_one_over() -> proptest::test_runner::TestCaseResult {
+    let mut run1 = fresh_frame()?;
     let mut store1 = ValueStore::new();
     let mut states1 = fresh_states();
     let source = SlotIdx::new(0);
@@ -363,7 +398,7 @@ fn collect_start_limit_boundary_exact_vs_one_over() -> Result<(), String> {
             SlotValue::I64(4),
             SlotValue::I64(5),
         ],
-    );
+    )?;
     let r1 = collect_start(
         &mut run1,
         &mut store1,
@@ -376,9 +411,10 @@ fn collect_start_limit_boundary_exact_vs_one_over() -> Result<(), String> {
         Some(output),
         None,
     );
-    ensure(r1.is_ok(), format!("exact limit should succeed: {r1:?}"))?;
+    ensure(r1.is_ok(), format!("exact limit should succeed: {r1:?}"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let mut run2 = fresh_frame();
+    let mut run2 = fresh_frame()?;
     let mut store2 = ValueStore::new();
     let mut states2 = fresh_states();
     list_in_slot(
@@ -392,7 +428,7 @@ fn collect_start_limit_boundary_exact_vs_one_over() -> Result<(), String> {
             SlotValue::I64(4),
             SlotValue::I64(5),
         ],
-    );
+    )?;
     let r2 = collect_start(
         &mut run2,
         &mut store2,
@@ -407,13 +443,15 @@ fn collect_start_limit_boundary_exact_vs_one_over() -> Result<(), String> {
     );
     match r2 {
         Err(EngineError::CollectItemLimitExceeded) => Ok(()),
-        other => Err(format!("expected CollectItemLimitExceeded, got {other:?}")),
+        other => Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected CollectItemLimitExceeded, got {other:?}"
+        ))),
     }
 }
 
 #[test]
-fn collect_next_time_limit_exceeded_returns_error() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_next_time_limit_exceeded_returns_error() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -426,7 +464,7 @@ fn collect_next_time_limit_exceeded_returns_error() -> Result<(), String> {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     collect_start(
         &mut run,
         &mut store,
@@ -439,26 +477,35 @@ fn collect_next_time_limit_exceeded_returns_error() -> Result<(), String> {
         Some(collector),
         Some(1),
     )
-    .map_err(|e| format!("collect_start: {e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
 
-    let current_page = match *run.read_slot(collector).map_err(|e| format!("{e:?}"))? {
+    let current_page = match *run
+        .read_slot(collector)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?
+    {
         SlotValue::List(id) => id,
-        other => return Err(format!("expected List, got {other:?}")),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected List, got {other:?}"
+            )));
+        }
     };
     let state = states
         .find(run.run_id(), collector, current_page)
-        .ok_or("state not found")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("state not found"))?;
     states
         .upsert(CollectPaginationState {
             start_millis: 0,
             ..state
         })
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
     let result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
     match result {
         Err(EngineError::CollectTimeLimitExceeded) => Ok(()),
-        other => Err(format!("expected CollectTimeLimitExceeded, got {other:?}")),
+        other => Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected CollectTimeLimitExceeded, got {other:?}"
+        ))),
     }
 }
 
@@ -550,15 +597,15 @@ fn copy_prefix_empty_items_returns_empty() -> Result<(), String> {
 }
 
 #[test]
-fn collect_finish_propagates_taint() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_finish_propagates_taint() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     let next = StepIdx::new(3);
 
     run.write_slot_with_taint(collector, SlotValue::I64(42), Taint::Secret)
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     collect_finish(
         &mut run,
         &mut states,
@@ -567,18 +614,21 @@ fn collect_finish_propagates_taint() -> Result<(), String> {
         Some(next),
         StepIdx::ZERO,
     )
-    .map_err(|e| format!("{e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
-    let taint = run.read_taint(output).map_err(|e| format!("{e:?}"))?;
+    let taint = run
+        .read_taint(output)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     ensure(
         taint == Taint::Secret,
         format!("expected Secret, got {taint:?}"),
     )
+    .map_err(proptest::test_runner::TestCaseError::fail)
 }
 
 #[test]
-fn collect_next_cursor_at_item_count_goes_to_done() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_next_cursor_at_item_count_goes_to_done() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -591,7 +641,7 @@ fn collect_next_cursor_at_item_count_goes_to_done() -> Result<(), String> {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     collect_start(
         &mut run,
         &mut store,
@@ -604,18 +654,18 @@ fn collect_next_cursor_at_item_count_goes_to_done() -> Result<(), String> {
         Some(collector),
         None,
     )
-    .map_err(|e| format!("{e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(run.pc(), body);
     let next_result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
-    assert_eq!(states.capture_state(run.run_id(), collector), None);
+    proptest::prop_assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(states.capture_state(run.run_id(), collector), None);
     assert_slot_list_items(
         &run,
         &store,
         collector,
         &[SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
     Ok(())
 }

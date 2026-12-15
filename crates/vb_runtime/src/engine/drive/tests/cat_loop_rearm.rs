@@ -61,14 +61,15 @@ fn expect_core_reason(r: Result<(), RuntimeEngineError>, reason: &str) -> Result
 }
 
 #[test]
-fn test_full_succeeded_loop_rearms() -> Result<(), String> {
-    let wf = checked(fixture())?;
-    let mut run = checked(mkr(5, 4))?;
-    checked(run.set_pc(StepIdx::new(1)))?;
-    checked(run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))?;
+fn test_full_succeeded_loop_rearms() -> proptest::test_runner::TestCaseResult {
+    let wf = checked(fixture()).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let mut run = checked(mkr(5, 4)).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.set_pc(StepIdx::new(1))).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     for id in [0u16, 1, 2, 3, 4] {
-        succeed(&mut run, id)?;
+        succeed(&mut run, id).map_err(proptest::test_runner::TestCaseError::fail)?;
     }
 
     checked(loop_body_rearm(
@@ -76,40 +77,51 @@ fn test_full_succeeded_loop_rearms() -> Result<(), String> {
         &mut run,
         StepIdx::new(3),
         StepIdx::new(1),
-    ))?;
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(1)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(1)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(2)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(2)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(3)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(3)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(0)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Succeeded
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(4)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(4)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Succeeded
     );
-    assert_eq!(
-        checked(run.read_slot(SlotIdx::new(0)))?,
+    proptest::prop_assert_eq!(
+        checked(run.read_slot(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         &SlotValue::I64(99)
     );
-    assert_eq!(checked(run.read_taint(SlotIdx::new(0)))?, Taint::Secret);
-    assert_eq!(run.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(
+        checked(run.read_taint(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        Taint::Secret
+    );
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
     Ok(())
 }
 
 #[test]
-fn test_bad_states_reject_rearm() -> Result<(), String> {
-    let wf = checked(fixture())?;
+fn test_bad_states_reject_rearm() -> proptest::test_runner::TestCaseResult {
+    let wf = checked(fixture()).map_err(proptest::test_runner::TestCaseError::fail)?;
     let bad_states = [
         StepState::Running,
         StepState::Waiting,
@@ -120,38 +132,49 @@ fn test_bad_states_reject_rearm() -> Result<(), String> {
     ];
 
     for state in bad_states {
-        let mut run = checked(mkr(5, 4))?;
-        checked(run.set_pc(StepIdx::new(1)))?;
-        checked(run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))?;
-        succeed(&mut run, 1)?;
+        let mut run = checked(mkr(5, 4)).map_err(proptest::test_runner::TestCaseError::fail)?;
+        checked(run.set_pc(StepIdx::new(1))).map_err(proptest::test_runner::TestCaseError::fail)?;
+        checked(run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        succeed(&mut run, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
 
         match state {
             StepState::Running => {
-                checked(run.mark_running(StepIdx::new(2)))?;
+                checked(run.mark_running(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
             }
             StepState::Waiting => {
-                checked(run.mark_running(StepIdx::new(2)))?;
-                checked(run.mark_waiting(StepIdx::new(2)))?;
+                checked(run.mark_running(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
+                checked(run.mark_waiting(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
             }
             StepState::Asking => {
-                checked(run.mark_running(StepIdx::new(2)))?;
-                checked(run.mark_asking(StepIdx::new(2)))?;
+                checked(run.mark_running(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
+                checked(run.mark_asking(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
             }
             StepState::Failed => {
-                checked(run.mark_running(StepIdx::new(2)))?;
-                checked(run.mark_failed(StepIdx::new(2)))?;
+                checked(run.mark_running(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
+                checked(run.mark_failed(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
             }
             StepState::Cancelled => {
-                checked(run.mark_running(StepIdx::new(2)))?;
-                checked(run.mark_cancelled(StepIdx::new(2)))?;
+                checked(run.mark_running(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
+                checked(run.mark_cancelled(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
             }
             StepState::Skipped => {
-                checked(run.mark_skipped(StepIdx::new(2)))?;
+                checked(run.mark_skipped(StepIdx::new(2)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?;
             }
             _ => {}
         }
 
-        succeed(&mut run, 3)?;
+        succeed(&mut run, 3).map_err(proptest::test_runner::TestCaseError::fail)?;
 
         let before = run.clone();
         let source_before = wf.to_parts();
@@ -159,132 +182,176 @@ fn test_bad_states_reject_rearm() -> Result<(), String> {
         expect_core_reason(
             loop_body_rearm(&wf, &mut run, StepIdx::new(3), StepIdx::new(1)),
             "loop body step not in rearmable state",
-        )?;
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-        assert_eq!(run, before);
-        assert_eq!(wf.to_parts(), source_before);
+        proptest::prop_assert_eq!(&run, &before);
+        proptest::prop_assert_eq!(wf.to_parts(), source_before);
 
-        assert_eq!(
-            checked(run.step_state(StepIdx::new(1)))?,
+        proptest::prop_assert_eq!(
+            checked(run.step_state(StepIdx::new(1)))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             StepState::Succeeded
         );
-        assert_eq!(checked(run.step_state(StepIdx::new(2)))?, state);
-        assert_eq!(
-            checked(run.step_state(StepIdx::new(3)))?,
+        proptest::prop_assert_eq!(
+            checked(run.step_state(StepIdx::new(2)))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
+            state
+        );
+        proptest::prop_assert_eq!(
+            checked(run.step_state(StepIdx::new(3)))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             StepState::Succeeded
         );
-        assert_eq!(
-            checked(run.step_state(StepIdx::new(0)))?,
+        proptest::prop_assert_eq!(
+            checked(run.step_state(StepIdx::new(0)))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             StepState::Pending
         );
-        assert_eq!(
-            checked(run.step_state(StepIdx::new(4)))?,
+        proptest::prop_assert_eq!(
+            checked(run.step_state(StepIdx::new(4)))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             StepState::Pending
         );
-        assert_eq!(
-            checked(run.read_slot(SlotIdx::new(0)))?,
+        proptest::prop_assert_eq!(
+            checked(run.read_slot(SlotIdx::new(0)))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             &SlotValue::I64(99)
         );
-        assert_eq!(checked(run.read_taint(SlotIdx::new(0)))?, Taint::Secret);
+        proptest::prop_assert_eq!(
+            checked(run.read_taint(SlotIdx::new(0)))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
+            Taint::Secret
+        );
     }
 
     Ok(())
 }
 
 #[test]
-fn test_pc_and_latch_requirements() -> Result<(), String> {
-    let wf = checked(fixture())?;
+fn test_pc_and_latch_requirements() -> proptest::test_runner::TestCaseResult {
+    let wf = checked(fixture()).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let mut run = checked(mkr(5, 4))?;
-    checked(run.set_pc(StepIdx::new(4)))?;
-    checked(run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))?;
-    succeed(&mut run, 3)?;
+    let mut run = checked(mkr(5, 4)).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.set_pc(StepIdx::new(4))).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    succeed(&mut run, 3).map_err(proptest::test_runner::TestCaseError::fail)?;
     expect_core_reason(
         loop_body_rearm(&wf, &mut run, StepIdx::new(3), StepIdx::new(1)),
         "loop rearm requires successful owned backedge",
-    )?;
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(1)))?,
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(1)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(3)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(3)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Succeeded
     );
-    assert_eq!(
-        checked(run.read_slot(SlotIdx::new(0)))?,
+    proptest::prop_assert_eq!(
+        checked(run.read_slot(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         &SlotValue::I64(99)
     );
-    assert_eq!(checked(run.read_taint(SlotIdx::new(0)))?, Taint::Secret);
+    proptest::prop_assert_eq!(
+        checked(run.read_taint(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        Taint::Secret
+    );
 
-    let mut run2 = checked(mkr(5, 4))?;
-    checked(run2.set_pc(StepIdx::new(1)))?;
-    checked(run2.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))?;
-    succeed(&mut run2, 1)?;
+    let mut run2 = checked(mkr(5, 4)).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run2.set_pc(StepIdx::new(1))).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run2.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    succeed(&mut run2, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
     expect_core_reason(
         loop_body_rearm(&wf, &mut run2, StepIdx::new(3), StepIdx::new(1)),
         "loop rearm requires successful owned backedge",
-    )?;
-    assert_eq!(
-        checked(run2.step_state(StepIdx::new(1)))?,
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
+        checked(run2.step_state(StepIdx::new(1)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Succeeded
     );
-    assert_eq!(
-        checked(run2.step_state(StepIdx::new(3)))?,
+    proptest::prop_assert_eq!(
+        checked(run2.step_state(StepIdx::new(3)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run2.read_slot(SlotIdx::new(0)))?,
+    proptest::prop_assert_eq!(
+        checked(run2.read_slot(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         &SlotValue::I64(99)
     );
-    assert_eq!(checked(run2.read_taint(SlotIdx::new(0)))?, Taint::Secret);
+    proptest::prop_assert_eq!(
+        checked(run2.read_taint(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        Taint::Secret
+    );
 
     Ok(())
 }
 
 #[test]
-fn test_pending_body_preserved() -> Result<(), String> {
-    let wf = checked(fixture())?;
-    let mut run = checked(mkr(5, 4))?;
-    checked(run.set_pc(StepIdx::new(1)))?;
-    checked(run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))?;
+fn test_pending_body_preserved() -> proptest::test_runner::TestCaseResult {
+    let wf = checked(fixture()).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let mut run = checked(mkr(5, 4)).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.set_pc(StepIdx::new(1))).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    succeed(&mut run, 1)?;
-    succeed(&mut run, 3)?;
+    succeed(&mut run, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+    succeed(&mut run, 3).map_err(proptest::test_runner::TestCaseError::fail)?;
 
     checked(loop_body_rearm(
         &wf,
         &mut run,
         StepIdx::new(3),
         StepIdx::new(1),
-    ))?;
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(1)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(1)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(2)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(2)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(3)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(3)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(0)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.step_state(StepIdx::new(4)))?,
+    proptest::prop_assert_eq!(
+        checked(run.step_state(StepIdx::new(4)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         StepState::Pending
     );
-    assert_eq!(
-        checked(run.read_slot(SlotIdx::new(0)))?,
+    proptest::prop_assert_eq!(
+        checked(run.read_slot(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         &SlotValue::I64(99)
     );
-    assert_eq!(checked(run.read_taint(SlotIdx::new(0)))?, Taint::Secret);
-    assert_eq!(run.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(
+        checked(run.read_taint(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        Taint::Secret
+    );
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
 
     Ok(())
 }

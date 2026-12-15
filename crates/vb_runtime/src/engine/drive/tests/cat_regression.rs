@@ -101,9 +101,10 @@ mod tests {
             .step_state(StepIdx::new(0))
             .map_err(|e| format!("{e}"))?;
         match step_state {
-            StepState::Succeeded => Err(format!(
+            StepState::Succeeded => Err(
                 "RE-011: step 0 marked Succeeded despite capacity overflow (half-committed state)"
-            )),
+                    .to_owned(),
+            ),
             StepState::Running => Ok(()),
             other => Err(format!(
                 "RE-011: step 0 in unexpected state {other:?}; expected Running (pre-success, fail-closed)"
@@ -314,37 +315,25 @@ mod tests {
     }
 
     #[test]
-    fn drive_state_take_evidence_gaps_report_returns_count_and_last_slot() {
+    fn drive_state_take_evidence_gaps_report_returns_count_and_last_slot()
+    -> proptest::test_runner::TestCaseResult {
         let mut state = DriveState::new();
 
         state.record_evidence_gap(SlotIdx::new(0));
         let report = state.take_evidence_gaps_report();
-        if report.count != 1 {
-            panic!("expected count=1 after first gap; got {}", report.count);
-        }
-        if report.last_slot != Some(SlotIdx::new(0)) {
-            panic!(
-                "expected last_slot=Some(0) after first gap; got {:?}",
-                report.last_slot
-            );
-        }
+        proptest::prop_assert_eq!(report.count, 1);
+        proptest::prop_assert_eq!(report.last_slot, Some(SlotIdx::new(0)));
 
         state.record_evidence_gap(SlotIdx::new(2));
         state.record_evidence_gap(SlotIdx::new(2));
         let report = state.take_evidence_gaps_report();
-        if report.count != 2 {
-            panic!("expected count=2 after two more gaps; got {}", report.count);
-        }
-        if report.last_slot != Some(SlotIdx::new(2)) {
-            panic!(
-                "expected last_slot=Some(2) after two more gaps; got {:?}",
-                report.last_slot
-            );
-        }
+        proptest::prop_assert_eq!(report.count, 2);
+        proptest::prop_assert_eq!(report.last_slot, Some(SlotIdx::new(2)));
 
         let report = state.take_evidence_gaps_report();
-        assert_eq!(report.count, 0);
-        assert_eq!(report.last_slot, None);
+        proptest::prop_assert_eq!(report.count, 0);
+        proptest::prop_assert_eq!(report.last_slot, None);
+        Ok(())
     }
 
     #[test]

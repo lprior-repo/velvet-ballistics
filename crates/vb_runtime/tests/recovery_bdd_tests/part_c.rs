@@ -1,15 +1,18 @@
-
 #[test]
-fn hydrate_run_frame_from_empty_events_returns_no_recovery_data() {
+fn hydrate_run_frame_from_empty_events_returns_no_recovery_data()
+-> proptest::test_runner::TestCaseResult {
     let result = hydrate_run_frame_from_events(&[], RunId::new(9001));
     let Err(RecoveryError::NoRecoveryData { .. }) = result else {
-        panic!("expected NoRecoveryData for empty events, got: {result:?}");
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected NoRecoveryData for empty events, got: {result:?}"
+        )));
     };
+    Ok(())
 }
 
 #[test]
-fn hydrate_run_frame_validates_snapshot_run_id_match() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn hydrate_run_frame_validates_snapshot_run_id_match() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9002);
     let wrong_run = RunId::new(9999);
     let digest = test_digest(0xA1);
@@ -30,15 +33,17 @@ fn hydrate_run_frame_validates_snapshot_run_id_match() {
     }];
 
     let result = hydrate_run_frame(&snapshot, &tail, wrong_run);
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "should fail when snapshot.run != requested run_id"
     );
+    Ok(())
 }
 
 #[test]
-fn hydrate_run_frame_rejects_tail_events_with_wrong_run_id() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn hydrate_run_frame_rejects_tail_events_with_wrong_run_id() -> proptest::test_runner::TestCaseResult
+{
+    let _dir = TempDir::new()?;
     let run = RunId::new(9003);
     let wrong_run = RunId::new(9998);
     let digest = test_digest(0xA1);
@@ -59,15 +64,20 @@ fn hydrate_run_frame_rejects_tail_events_with_wrong_run_id() {
     }];
 
     let result = hydrate_run_frame(&snapshot, &tail, run);
-    assert!(matches!(
-        result,
-        Err(RecoveryError::ReplayDivergence { .. })
-    ));
+    proptest::prop_assert!(
+        matches!(result, Err(RecoveryError::ReplayDivergence { .. })),
+        "assertion failed: {}",
+        stringify!(matches!(
+            result,
+            Err(RecoveryError::ReplayDivergence { .. })
+        ))
+    );
+    Ok(())
 }
 
 #[test]
-fn hydrate_run_frame_rejects_tail_seq_before_snapshot() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn hydrate_run_frame_rejects_tail_seq_before_snapshot() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9004);
     let digest = test_digest(0xA1);
 
@@ -87,30 +97,37 @@ fn hydrate_run_frame_rejects_tail_seq_before_snapshot() {
     }];
 
     let result = hydrate_run_frame(&snapshot, &tail, run);
-    assert!(matches!(
-        result,
-        Err(RecoveryError::ReplayDivergence { .. })
-    ));
+    proptest::prop_assert!(
+        matches!(result, Err(RecoveryError::ReplayDivergence { .. })),
+        "assertion failed: {}",
+        stringify!(matches!(
+            result,
+            Err(RecoveryError::ReplayDivergence { .. })
+        ))
+    );
+    Ok(())
 }
 
 #[test]
-fn recover_runtime_summary_handles_empty_journal() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recover_runtime_summary_handles_empty_journal() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9005);
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let result = recover_runtime_summary(&journal, run);
-    assert!(result.is_err(), "empty journal should return error");
+    proptest::prop_assert!(result.is_err(), "empty journal should return error");
+    Ok(())
 }
 
 #[test]
-fn recover_runtime_frame_seed_from_events_with_multiple_attempts() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recover_runtime_frame_seed_from_events_with_multiple_attempts()
+-> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9006);
     let digest = test_digest(0xA1);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[
@@ -152,17 +169,18 @@ fn recover_runtime_frame_seed_from_events_with_multiple_attempts() {
                     output: SlotIdx::new(0),
                 },
             ],
-        );
+        )?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let result = recover_runtime_frame_seed(&journal, run);
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "should recover frame seed with multiple attempts"
     );
-    let seed = result.unwrap();
-    assert_eq!(seed.step_count, 1, "should have 1 step");
+    let seed = result?;
+    proptest::prop_assert_eq!(seed.step_count, 1, "should have 1 step");
+    Ok(())
 }
 
 #[test]
@@ -171,13 +189,13 @@ fn action_replay_tracker_mark_completed_preserves_resolution() {
     let action = ActionId::new(77);
     let step = StepIdx::new(1);
 
-    tracker.mark_completed(action.clone(), step);
+    tracker.mark_completed(action, step);
     assert!(
-        tracker.is_resolved(action.clone(), step),
+        tracker.is_resolved(action, step),
         "action should be resolved after mark_completed"
     );
 
-    tracker.mark_failed(action.clone(), step);
+    tracker.mark_failed(action, step);
     assert!(
         tracker.is_resolved(action, step),
         "action should remain resolved after mark_failed"
@@ -213,13 +231,13 @@ fn digest_check_variants_exist() {
 }
 
 #[test]
-fn recover_all_incomplete_runs_excludes_finished_runs() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recover_all_incomplete_runs_excludes_finished_runs() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9007);
     let digest = test_digest(0xA1);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[
@@ -241,22 +259,23 @@ fn recover_all_incomplete_runs_excludes_finished_runs() {
                     output: SlotIdx::new(0),
                 },
             ],
-        );
+        )?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let result = recover_runtime_summary(&journal, run);
-    assert!(result.is_ok(), "finished run should be recoverable");
+    proptest::prop_assert!(result.is_ok(), "finished run should be recoverable");
+    Ok(())
 }
 
 #[test]
-fn slot_written_none_value_reconstructed_correctly() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn slot_written_none_value_reconstructed_correctly() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9008);
     let digest = test_digest(0xA1);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[
@@ -274,10 +293,10 @@ fn slot_written_none_value_reconstructed_correctly() {
                     attempt: 1,
                 },
             ],
-        );
+        )?;
     }
 
-    let _journal = open_journal(&dir);
+    let _journal = open_journal(&dir)?;
     let result = hydrate_run_frame_from_events(
         &[
             JournalEvent::RunAccepted {
@@ -302,12 +321,13 @@ fn slot_written_none_value_reconstructed_correctly() {
         ],
         run,
     );
-    assert_unsupported_frame_seed(result, run, "slot_values");
+    assert_unsupported_frame_seed(result, run, "slot_values")?;
+    Ok(())
 }
 
 #[test]
-fn multiple_slots_different_indices_reconstructed() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn multiple_slots_different_indices_reconstructed() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9009);
     let digest = test_digest(0xA1);
 
@@ -350,12 +370,13 @@ fn multiple_slots_different_indices_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "slot_values");
+    assert_unsupported_frame_seed(result, run, "slot_values")?;
+    Ok(())
 }
 
 #[test]
-fn step_started_event_advances_pc() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn step_started_event_advances_pc() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9010);
     let digest = test_digest(0xA1);
 
@@ -374,12 +395,13 @@ fn step_started_event_advances_pc() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "workflow_missing");
+    assert_unsupported_frame_seed(result, run, "workflow_missing")?;
+    Ok(())
 }
 
 #[test]
-fn action_scheduled_then_completed_reconstructed() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn action_scheduled_then_completed_reconstructed() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9011);
     let digest = test_digest(0xA1);
     let action = ActionId::new(78);
@@ -399,7 +421,7 @@ fn action_scheduled_then_completed_reconstructed() {
         JournalEvent::ActionScheduled {
             run,
             seq: EventSeq::new(2),
-            action: action.clone(),
+            action,
             step: StepIdx::new(1),
             attempt: 1,
         },
@@ -413,12 +435,13 @@ fn action_scheduled_then_completed_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "workflow_missing");
+    assert_unsupported_frame_seed(result, run, "workflow_missing")?;
+    Ok(())
 }
 
 #[test]
-fn action_scheduled_then_failed_reconstructed() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn action_scheduled_then_failed_reconstructed() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9012);
     let digest = test_digest(0xA1);
     let action = ActionId::new(79);
@@ -438,7 +461,7 @@ fn action_scheduled_then_failed_reconstructed() {
         JournalEvent::ActionScheduled {
             run,
             seq: EventSeq::new(2),
-            action: action.clone(),
+            action,
             step: StepIdx::new(1),
             attempt: 1,
         },
@@ -452,12 +475,13 @@ fn action_scheduled_then_failed_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "workflow_missing");
+    assert_unsupported_frame_seed(result, run, "workflow_missing")?;
+    Ok(())
 }
 
 #[test]
-fn retry_scheduled_event_reconstructed() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn retry_scheduled_event_reconstructed() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9013);
     let digest = test_digest(0xA1);
 
@@ -482,11 +506,12 @@ fn retry_scheduled_event_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "workflow_missing");
+    assert_unsupported_frame_seed(result, run, "workflow_missing")?;
+    Ok(())
 }
 
 #[test]
-fn ask_scheduled_and_answered_events_reconstructed() {
+fn ask_scheduled_and_answered_events_reconstructed() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(9014);
     let digest = test_digest(0xA1);
 
@@ -511,12 +536,13 @@ fn ask_scheduled_and_answered_events_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "workflow_missing");
+    assert_unsupported_frame_seed(result, run, "workflow_missing")?;
+    Ok(())
 }
 
 #[test]
-fn run_failed_event_sets_terminal_state() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn run_failed_event_sets_terminal_state() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9015);
     let digest = test_digest(0xA1);
 
@@ -540,17 +566,18 @@ fn run_failed_event_sets_terminal_state() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let result = recover_runtime_summary(&open_journal(&dir), run);
-    assert!(result.is_ok(), "run failed event should be recoverable");
+    let result = recover_runtime_summary(&open_journal(&dir)?, run);
+    proptest::prop_assert!(result.is_ok(), "run failed event should be recoverable");
+    Ok(())
 }
 
 #[test]
-fn run_finished_event_sets_terminal_state_with_result() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn run_finished_event_sets_terminal_state_with_result() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9016);
     let digest = test_digest(0xA1);
 
@@ -575,25 +602,26 @@ fn run_finished_event_sets_terminal_state_with_result() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let result = recover_runtime_summary(&open_journal(&dir), run);
-    assert!(result.is_ok(), "run finished should be recoverable");
-    let summary = result.unwrap().summary();
-    assert!(summary.terminal.is_some(), "terminal should be present");
+    let result = recover_runtime_summary(&open_journal(&dir)?, run);
+    proptest::prop_assert!(result.is_ok(), "run finished should be recoverable");
+    let summary = result?.summary();
+    proptest::prop_assert!(summary.terminal.is_some(), "terminal should be present");
     if let Some(terminal) = summary.terminal {
-        assert!(
+        proptest::prop_assert!(
             matches!(terminal, RecoveryTerminalState::Finished { .. }),
             "terminal should be Finished"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn run_cancelled_event_sets_terminal_state() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn run_cancelled_event_sets_terminal_state() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9017);
     let digest = test_digest(0xA1);
 
@@ -612,25 +640,26 @@ fn run_cancelled_event_sets_terminal_state() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let result = recover_runtime_summary(&open_journal(&dir), run);
-    assert!(result.is_ok(), "run cancelled should be recoverable");
-    let summary = result.unwrap().summary();
-    assert!(summary.terminal.is_some(), "terminal should be present");
+    let result = recover_runtime_summary(&open_journal(&dir)?, run);
+    proptest::prop_assert!(result.is_ok(), "run cancelled should be recoverable");
+    let summary = result?.summary();
+    proptest::prop_assert!(summary.terminal.is_some(), "terminal should be present");
     if let Some(terminal) = summary.terminal {
-        assert!(
+        proptest::prop_assert!(
             matches!(terminal, RecoveryTerminalState::Cancelled),
             "terminal should be Cancelled"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn watermark_preserves_snapshot_data_beyond_tail() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn watermark_preserves_snapshot_data_beyond_tail() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9018);
     let digest = test_digest(0xA1);
 
@@ -660,12 +689,13 @@ fn watermark_preserves_snapshot_data_beyond_tail() {
     ];
 
     let result = hydrate_run_frame(&snapshot, &tail, run);
-    assert_unsupported_frame_seed(result, run, "slot_values");
+    assert_unsupported_frame_seed(result, run, "slot_values")?;
+    Ok(())
 }
 
 #[test]
-fn identical_tail_on_same_snapshot_is_idempotent() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn identical_tail_on_same_snapshot_is_idempotent() -> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9019);
     let digest = test_digest(0xA1);
 
@@ -695,20 +725,21 @@ fn identical_tail_on_same_snapshot_is_idempotent() {
     let result1 = hydrate_run_frame(&snapshot, &tail, run);
     let result2 = hydrate_run_frame(&snapshot, &tail, run);
 
-    assert!(
+    proptest::prop_assert!(
         result1.is_ok() && result2.is_ok(),
         "idempotent on same input"
     );
+    Ok(())
 }
 
 #[test]
-fn check_workflow_source_digest_accepts_matching_digest() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn check_workflow_source_digest_accepts_matching_digest() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9020);
     let digest = test_digest(0xA1);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[JournalEvent::RunAccepted {
@@ -716,26 +747,27 @@ fn check_workflow_source_digest_accepts_matching_digest() {
                 seq: EventSeq::new(0),
                 workflow: digest,
             }],
-        );
+        )?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let result = check_workflow_source_digest(&journal, run, digest);
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "matching workflow digest should be accepted"
     );
+    Ok(())
 }
 
 #[test]
-fn check_workflow_source_digest_rejects_mismatch() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn check_workflow_source_digest_rejects_mismatch() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9021);
     let stored_digest = test_digest(0xA1);
     let wrong_digest = test_digest(0xFF);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[JournalEvent::RunAccepted {
@@ -743,26 +775,27 @@ fn check_workflow_source_digest_rejects_mismatch() {
                 seq: EventSeq::new(0),
                 workflow: stored_digest,
             }],
-        );
+        )?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let result = check_workflow_source_digest(&journal, run, wrong_digest);
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "mismatched workflow digest should be rejected"
     );
+    Ok(())
 }
 
 #[test]
-fn check_compiled_ir_digest_accepts_matching_digest() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn check_compiled_ir_digest_accepts_matching_digest() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9022);
     let source_digest = test_digest(0xA1);
     let _ir_digest = test_digest(0xB2);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[JournalEvent::RunAccepted {
@@ -770,12 +803,13 @@ fn check_compiled_ir_digest_accepts_matching_digest() {
                 seq: EventSeq::new(0),
                 workflow: source_digest,
             }],
-        );
+        )?;
     }
 
     let digest = test_digest(0xD1);
     let result = check_compiled_ir_digest(digest, digest);
-    assert!(result.is_ok(), "matching digests should succeed");
+    proptest::prop_assert!(result.is_ok(), "matching digests should succeed");
+    Ok(())
 }
 
 #[test]
@@ -788,13 +822,13 @@ fn check_compiled_ir_digest_rejects_mismatch() {
 }
 
 #[test]
-fn recover_runtime_summary_returns_recovery_hydration() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recover_runtime_summary_returns_recovery_hydration() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9023);
     let digest = test_digest(0xA1);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[
@@ -810,17 +844,19 @@ fn recover_runtime_summary_returns_recovery_hydration() {
                     attempt: 1,
                 },
             ],
-        );
+        )?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let result = recover_runtime_summary(&journal, run);
-    assert!(result.is_ok(), "should return RecoveryHydration");
+    proptest::prop_assert!(result.is_ok(), "should return RecoveryHydration");
+    Ok(())
 }
 
 #[test]
-fn snapshot_plus_tail_with_empty_taint_preserves_empty_taint() {
-    let _dir = TempDir::new().expect("temp dir should be created");
+fn snapshot_plus_tail_with_empty_taint_preserves_empty_taint()
+-> proptest::test_runner::TestCaseResult {
+    let _dir = TempDir::new()?;
     let run = RunId::new(9024);
     let digest = test_digest(0xA1);
 
@@ -848,16 +884,17 @@ fn snapshot_plus_tail_with_empty_taint_preserves_empty_taint() {
     ];
 
     let result = hydrate_run_frame(&snapshot, &tail, run);
-    assert!(result.is_ok(), "empty taint should remain empty");
+    proptest::prop_assert!(result.is_ok(), "empty taint should remain empty");
+    Ok(())
 }
 
 #[test]
-fn verify_digests_at_workflow_source_only_level() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn verify_digests_at_workflow_source_only_level() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9025);
     let source_digest = test_digest(0xA1);
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[JournalEvent::RunAccepted {
@@ -865,29 +902,30 @@ fn verify_digests_at_workflow_source_only_level() {
                 seq: EventSeq::new(0),
                 workflow: source_digest,
             }],
-        );
+        )?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let result = verify_digests(
         &journal,
         run,
         DigestVerificationRequest::workflow_source_only(source_digest),
     );
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "WorkflowSourceOnly should only check workflow digest"
     );
+    Ok(())
 }
 
 #[test]
-fn recover_runtime_frame_seed_with_no_slot_events() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recover_runtime_frame_seed_with_no_slot_events() -> proptest::test_runner::TestCaseResult {
+    let dir = TempDir::new()?;
     let run = RunId::new(9026);
     let digest = test_digest(0xA1);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         write_events_strict(
             &journal,
             &[
@@ -903,16 +941,16 @@ fn recover_runtime_frame_seed_with_no_slot_events() {
                     attempt: 1,
                 },
             ],
-        );
+        )?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let result = recover_runtime_frame_seed(&journal, run);
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "should recover frame seed without slot events"
     );
-    let seed = result.unwrap();
-    assert_eq!(seed.slot_count, 0, "no slots should result in slot_count 0");
+    let seed = result?;
+    proptest::prop_assert_eq!(seed.slot_count, 0, "no slots should result in slot_count 0");
+    Ok(())
 }
-

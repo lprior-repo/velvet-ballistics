@@ -90,8 +90,10 @@ mod secret_authority {
     }
 
     #[test]
-    fn raw_recovery_requires_existing_immutable_secret_root() -> TestResult {
-        let workflow = workflow()?;
+    fn raw_recovery_requires_existing_immutable_secret_root()
+    -> proptest::test_runner::TestCaseResult {
+        let workflow = workflow()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let artifact = vb_storage::admission::prepare_compiled_artifact(
             &workflow,
             vb_core::RuntimePolicy::Relaxed,
@@ -110,7 +112,7 @@ mod secret_authority {
             config,
             source_journal.clone(),
             store.clone(),
-        ).expect("valid test configuration");
+        )?;
         source.set_available_secret_names(Arc::from([Box::<str>::from("TOKEN")]));
         source.enqueue(ShardCommand::Submit {
             run,
@@ -121,12 +123,22 @@ mod secret_authority {
         let source_admission = source
             .run_state_get(run)
             .and_then(|state| state.admission.clone())
-            .ok_or("source run must retain current admission evidence")?;
+            .ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail(
+                    "source run must retain current admission evidence",
+                )
+            })?;
         let run_started_millis = source
             .run_state_get(run)
             .and_then(|state| state.run_started_millis)
-            .ok_or("source run must retain its budget origin")?;
-        let source_state = source.run_state_get(run).ok_or("source run state")?;
+            .ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail(
+                    "source run must retain its budget origin",
+                )
+            })?;
+        let source_state = source
+            .run_state_get(run)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("source run state"))?;
         let action_attempts = source_state.action_attempts.clone();
         let journal_bytes = source_state.journal_bytes_written;
         let accepted_artifact = store.load_accepted_artifact(digest)?;
@@ -143,35 +155,52 @@ mod secret_authority {
         ));
         let frame = source
             .run_state_get(run)
-            .ok_or("live source")?
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("live source"))?
             .frame
             .checkpoint_v1();
-        assert_eq!(frame.pc, StepIdx::new(1));
+        proptest::prop_assert_eq!(frame.pc, StepIdx::new(1));
         let next_seq = vb_storage::EventSeq::new(u64::try_from(source_journal.snapshot()?.len())?);
         for change in 0..4 {
             let mut frame = frame.clone();
             match change {
                 0 => {}
                 1 => {
-                    *frame.slots.get_mut(0).ok_or("slot")? = None;
-                    *frame.taint.get_mut(0).ok_or("taint")? = Taint::Clean;
+                    *frame
+                        .slots
+                        .get_mut(0)
+                        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("slot"))? = None;
+                    *frame
+                        .taint
+                        .get_mut(0)
+                        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("taint"))? =
+                        Taint::Clean;
                 }
-                2 => *frame.taint.get_mut(0).ok_or("taint")? = Taint::Clean,
+                2 => {
+                    *frame
+                        .taint
+                        .get_mut(0)
+                        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("taint"))? =
+                        Taint::Clean
+                }
                 _ => {
-                    *frame.slots.get_mut(0).ok_or("slot")? =
+                    *frame
+                        .slots
+                        .get_mut(0)
+                        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("slot"))? =
                         Some(SlotValue::Symbol(vb_core::SymbolId::new(0)))
                 }
             }
             let journal = Arc::new(VolatileRuntimeJournal::new());
             let mut target =
-                Shard::new_with_journal_and_artifact_store(config, journal.clone(), store.clone()).expect("valid test configuration");
+                Shard::new_with_journal_and_artifact_store(config, journal.clone(), store.clone())?;
             target.set_available_secret_names(Arc::from([Box::<str>::from("TOKEN")]));
             target.enqueue(ShardCommand::Recover {
                 command: Box::new(
                     RecoverRunCommand::new(
                         run,
-                        RunFrame::from_checkpoint_v1(frame)
-                            .map_err(|error| format!("{error:?}"))?,
+                        RunFrame::from_checkpoint_v1(frame).map_err(|error| {
+                            proptest::test_runner::TestCaseError::fail(format!("{error:?}"))
+                        })?,
                         digest,
                         workflow.digest(),
                         next_seq,
@@ -187,8 +216,8 @@ mod secret_authority {
                 ),
             })?;
             if change == 0 {
-                assert_eq!(target.tick(), Ok(true));
-                assert_eq!(
+                proptest::prop_assert_eq!(target.tick(), Ok(true));
+                proptest::prop_assert_eq!(
                     journal
                         .snapshot()?
                         .iter()
@@ -200,7 +229,7 @@ mod secret_authority {
                     1
                 );
             } else {
-                assert_eq!(
+                proptest::prop_assert_eq!(
                     target.tick(),
                     Err(RuntimeError::Core {
                         source: Box::new(vb_core::CoreError::InternalInvariantViolation {
@@ -208,8 +237,8 @@ mod secret_authority {
                         })
                     })
                 );
-                assert_eq!(target.active_run_count(), 0);
-                assert_eq!(journal.snapshot()?, Vec::new());
+                proptest::prop_assert_eq!(target.active_run_count(), 0);
+                proptest::prop_assert_eq!(journal.snapshot()?, Vec::new());
             }
         }
         Ok(())
@@ -224,9 +253,14 @@ mod secret_authority {
         _directory: tempfile::TempDir,
     }
 
-    fn checkpoint_fixture() -> TestResult<CheckpointFixture> {
-        let mut parts = workflow()?.to_parts();
-        let finish = parts.nodes.get_mut(1).ok_or("finish")?;
+    fn checkpoint_fixture() -> Result<CheckpointFixture, proptest::test_runner::TestCaseError> {
+        let mut parts = workflow()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?
+            .to_parts();
+        let finish = parts
+            .nodes
+            .get_mut(1)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("finish"))?;
         finish.kind = K::Nop;
         finish.routing.next = Some(StepIdx::new(2)).into();
         let mut nodes = parts.nodes.into_vec();
@@ -252,7 +286,7 @@ mod secret_authority {
             vb_core::RuntimePolicy::Strict,
             &[],
         )?;
-        assert_eq!(
+        proptest::prop_assert_eq!(
             vb_storage::admission::verify_accepted_artifact_for_policy(
                 &artifact,
                 vb_core::RuntimePolicy::Strict
@@ -269,28 +303,31 @@ mod secret_authority {
         let mut source = Shard::new_with_journal(
             config,
             crate::journal::StorageRuntimeJournal::shared_strict(journal.clone()),
-        ).expect("valid test configuration");
+        )?;
         source.set_available_secret_names(Arc::from([Box::<str>::from("TOKEN")]));
         source.enqueue(ShardCommand::Submit {
             run,
             workflow: workflow.clone(),
             caps: vb_core::CapabilitySet::empty(),
         })?;
-        assert_eq!(source.tick(), Ok(true));
+        proptest::prop_assert_eq!(source.tick(), Ok(true));
         let next_seq = *source
             .journal_sequences
             .get(&run)
-            .ok_or("source sequence")?;
-        let mut failed = source.run_state_get(run).ok_or("source state")?.clone();
-        assert_eq!(
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("source sequence"))?;
+        let mut failed = source
+            .run_state_get(run)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("source state"))?
+            .clone();
+        proptest::prop_assert_eq!(
             failed
                 .admission
                 .as_ref()
-                .ok_or("admission")?
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("admission"))?
                 .artifact_digest(),
             artifact.digest
         );
-        assert_eq!(failed.frame.pc(), StepIdx::new(1));
+        proptest::prop_assert_eq!(failed.frame.pc(), StepIdx::new(1));
         failed.frame.mark_running(StepIdx::new(1))?;
         failed.frame.mark_failed(StepIdx::new(1))?;
         let retired = failed.store.insert_symbol("retained checkpoint payload")?;
@@ -301,9 +338,13 @@ mod secret_authority {
         let checkpoint = crate::run_checkpoint::RunCheckpointV1::capture(
             run,
             artifact.digest,
-            core::num::NonZeroU16::new(2).ok_or("attempt")?,
+            core::num::NonZeroU16::new(2)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("attempt"))?,
             StepIdx::new(1),
-            next_seq.get().checked_sub(1).ok_or("prior sequence")?,
+            next_seq
+                .get()
+                .checked_sub(1)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("prior sequence"))?,
             &failed,
         )?;
         Ok(CheckpointFixture {
@@ -317,8 +358,8 @@ mod secret_authority {
     }
 
     #[test]
-    fn full_checkpoint_restores_exact_secret_roots_and_arenas_instead_of_loose_frame() -> TestResult
-    {
+    fn full_checkpoint_restores_exact_secret_roots_and_arenas_instead_of_loose_frame()
+    -> proptest::test_runner::TestCaseResult {
         let fixture = checkpoint_fixture()?;
         let checkpoint = &fixture.checkpoint;
         let (restored, _, _, _) = checkpoint.clone().restore(
@@ -326,40 +367,47 @@ mod secret_authority {
             checkpoint.artifact_digest,
             &[],
         )?;
-        assert_eq!(restored.frame.checkpoint_v1(), checkpoint.frame);
-        assert_eq!(restored.store.checkpoint_v1(), checkpoint.value_store);
+        proptest::prop_assert_eq!(&restored.frame.checkpoint_v1(), &checkpoint.frame);
+        proptest::prop_assert_eq!(&restored.store.checkpoint_v1(), &checkpoint.value_store);
 
         let mut command = RecoverRunCommand::for_retry(checkpoint.clone(), fixture.next_seq)?;
         let mut loose = command.frame.checkpoint_v1();
-        *loose.slots.first_mut().ok_or("loose slot")? = None;
-        *loose.taint.first_mut().ok_or("loose taint")? = Taint::Clean;
-        command.frame =
-            RunFrame::from_checkpoint_v1(loose).map_err(|error| format!("{error:?}"))?;
+        *loose
+            .slots
+            .first_mut()
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("loose slot"))? = None;
+        *loose
+            .taint
+            .first_mut()
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("loose taint"))? =
+            Taint::Clean;
+        command.frame = RunFrame::from_checkpoint_v1(loose)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         let mut target = Shard::new_with_journal(
             fixture.config,
             crate::journal::StorageRuntimeJournal::shared_strict(fixture.journal.clone()),
-        ).expect("valid test configuration");
+        )?;
         target.set_available_secret_names(Arc::from([Box::<str>::from("TOKEN")]));
         target.enqueue(ShardCommand::Recover {
             command: Box::new(command),
         })?;
-        assert_eq!(target.tick(), Ok(true));
+        proptest::prop_assert_eq!(target.tick(), Ok(true));
         let recovered = target
             .run_state_get(checkpoint.run_id)
-            .ok_or("recovered state")?;
-        assert_eq!(recovered.frame.pc(), StepIdx::new(2));
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("recovered state"))?;
+        proptest::prop_assert_eq!(recovered.frame.pc(), StepIdx::new(2));
         let frame = recovered.frame.checkpoint_v1();
-        assert_eq!(frame.slots, checkpoint.frame.slots);
-        assert_eq!(frame.taint, checkpoint.frame.taint);
-        assert_eq!(recovered.store.checkpoint_v1(), checkpoint.value_store);
-        assert_eq!(
+        proptest::prop_assert_eq!(&frame.slots, &checkpoint.frame.slots);
+        proptest::prop_assert_eq!(&frame.taint, &checkpoint.frame.taint);
+        proptest::prop_assert_eq!(&recovered.store.checkpoint_v1(), &checkpoint.value_store);
+        proptest::prop_assert_eq!(
             recovered.frame.read_slot(SlotIdx::ZERO)?,
             &SlotValue::Symbol(vb_core::SymbolId::new(1))
         );
-        assert_eq!(recovered.frame.read_taint(SlotIdx::ZERO)?, Taint::Secret);
-        assert_eq!(recovered.run_attempt.get(), 2);
-        assert_eq!(target.tick(), Ok(true));
-        assert_eq!(
+        proptest::prop_assert_eq!(recovered.frame.read_taint(SlotIdx::ZERO)?, Taint::Secret);
+        proptest::prop_assert_eq!(recovered.run_attempt.get(), 2);
+        proptest::prop_assert_eq!(target.tick(), Ok(true));
+        proptest::prop_assert_eq!(
             fixture
                 .journal
                 .events_for_run_full(checkpoint.run_id)?
@@ -372,15 +420,16 @@ mod secret_authority {
     }
 
     #[test]
-    fn retry_recovery_restores_tenant_charge() -> TestResult {
+    fn retry_recovery_restores_tenant_charge() -> proptest::test_runner::TestCaseResult {
         let mut fixture = checkpoint_fixture()?;
         let tenant = vb_core::ids::TenantId::new(77);
-        let admission = fixture
-            .checkpoint
-            .admission
-            .clone()
-            .ok_or("checkpoint admission")?;
-        let mut budget = admission.budget().ok_or("checkpoint budget")?;
+        let admission =
+            fixture.checkpoint.admission.clone().ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("checkpoint admission")
+            })?;
+        let mut budget = admission
+            .budget()
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("checkpoint budget"))?;
         budget.max_cost_units = 5;
         let cost = budget.max_cost_units;
         fixture.checkpoint.admission =
@@ -389,20 +438,21 @@ mod secret_authority {
         let mut target = Shard::new_with_journal(
             fixture.config,
             crate::journal::StorageRuntimeJournal::shared_strict(fixture.journal.clone()),
-        ).expect("valid test configuration");
+        )?;
         target.set_available_secret_names(Arc::from([Box::<str>::from("TOKEN")]));
         target.set_resource_quotas(cost, cost);
         target.enqueue(ShardCommand::Recover {
             command: Box::new(command),
         })?;
-        assert_eq!(target.tick(), Ok(true));
-        assert_eq!(target.usage_snapshot().tenant_cost_usage(tenant), Ok(cost));
-        assert_eq!(target.global_cost_usage(), cost);
+        proptest::prop_assert_eq!(target.tick(), Ok(true));
+        proptest::prop_assert_eq!(target.usage_snapshot().tenant_cost_usage(tenant), Ok(cost));
+        proptest::prop_assert_eq!(target.global_cost_usage(), cost);
         Ok(())
     }
 
     #[test]
-    fn full_checkpoint_missing_wrong_taint_or_wrong_handle_rejects_without_repair() -> TestResult {
+    fn full_checkpoint_missing_wrong_taint_or_wrong_handle_rejects_without_repair()
+    -> proptest::test_runner::TestCaseResult {
         let fixture = checkpoint_fixture()?;
         let checkpoint = &fixture.checkpoint;
         let before = fixture.journal.events_for_run_full(checkpoint.run_id)?;
@@ -410,16 +460,36 @@ mod secret_authority {
             let mut tampered = checkpoint.clone();
             match change {
                 0 => {
-                    *tampered.frame.slots.first_mut().ok_or("slot")? = None;
-                    *tampered.frame.taint.first_mut().ok_or("taint")? = Taint::Clean;
+                    *tampered
+                        .frame
+                        .slots
+                        .first_mut()
+                        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("slot"))? = None;
+                    *tampered
+                        .frame
+                        .taint
+                        .first_mut()
+                        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("taint"))? =
+                        Taint::Clean;
                 }
-                1 => *tampered.frame.taint.first_mut().ok_or("taint")? = Taint::Clean,
+                1 => {
+                    *tampered
+                        .frame
+                        .taint
+                        .first_mut()
+                        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("taint"))? =
+                        Taint::Clean
+                }
                 _ => {
-                    *tampered.frame.slots.first_mut().ok_or("slot")? =
+                    *tampered
+                        .frame
+                        .slots
+                        .first_mut()
+                        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("slot"))? =
                         Some(SlotValue::Symbol(vb_core::SymbolId::new(0)))
                 }
             }
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 tampered.validate_against(&fixture.workflow, checkpoint.artifact_digest, &[]),
                 Err(crate::run_checkpoint::RunCheckpointV1Error::InvalidNestedState)
             );
@@ -428,13 +498,13 @@ mod secret_authority {
             let mut target = Shard::new_with_journal(
                 fixture.config,
                 crate::journal::StorageRuntimeJournal::shared_strict(fixture.journal.clone()),
-            ).expect("valid test configuration");
+            )?;
             target.set_available_secret_names(Arc::from([Box::<str>::from("TOKEN")]));
             let pending = target.pending_boundary_snapshot(0, 8);
             target.enqueue(ShardCommand::Recover {
                 command: Box::new(command),
             })?;
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 target.tick(),
                 Err(RuntimeError::Recovery {
                     error:
@@ -442,12 +512,12 @@ mod secret_authority {
                             .into()
                 })
             );
-            assert_eq!(target.active_run_count(), 0);
-            assert_eq!(target.journal_sequences.get(&checkpoint.run_id), None);
-            assert_eq!(target.pending_boundary_snapshot(0, 8), pending);
-            assert_eq!(
-                fixture.journal.events_for_run_full(checkpoint.run_id)?,
-                before
+            proptest::prop_assert_eq!(target.active_run_count(), 0);
+            proptest::prop_assert_eq!(target.journal_sequences.get(&checkpoint.run_id), None);
+            proptest::prop_assert_eq!(target.pending_boundary_snapshot(0, 8), pending);
+            proptest::prop_assert_eq!(
+                &fixture.journal.events_for_run_full(checkpoint.run_id)?,
+                &before
             );
         }
         Ok(())

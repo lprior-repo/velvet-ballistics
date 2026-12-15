@@ -64,18 +64,25 @@ mod default_binding {
         }
     }
 
-    fn assert_frame_input(shard: &Shard, run: RunId, expected: Option<SlotValue>) -> TestResult {
-        let state = shard.run_state_get(run).ok_or("run frame missing")?;
+    fn assert_frame_input(
+        shard: &Shard,
+        run: RunId,
+        expected: Option<SlotValue>,
+    ) -> proptest::test_runner::TestCaseResult {
+        let state = shard
+            .run_state_get(run)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run frame missing"))?;
         match expected {
-            Some(value) => assert_eq!(state.frame.read_slot(SlotIdx::ZERO)?, &value),
-            None => assert!(state.frame.read_slot(SlotIdx::ZERO).is_err()),
+            Some(value) => proptest::prop_assert_eq!(state.frame.read_slot(SlotIdx::ZERO)?, &value),
+            None => proptest::prop_assert!(state.frame.read_slot(SlotIdx::ZERO).is_err()),
         }
-        assert!(state.journal_bytes_written > 0);
+        proptest::prop_assert!(state.journal_bytes_written > 0);
         Ok(())
     }
 
     #[test]
-    fn scalar_default_input_binding_matches_frame_and_retained_record() -> TestResult {
+    fn scalar_default_input_binding_matches_frame_and_retained_record()
+    -> proptest::test_runner::TestCaseResult {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("target/runtime-default-binding-tests");
         std::fs::create_dir_all(&root)?;
@@ -83,8 +90,10 @@ mod default_binding {
             .prefix("scalar-default-")
             .tempdir_in(&root)?;
         let journal = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
-        let default_workflow = input_workflow(Some(SlotValue::I64(7)))?;
-        let missing_workflow = input_workflow(None)?;
+        let default_workflow = input_workflow(Some(SlotValue::I64(7)))
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        let missing_workflow = input_workflow(None)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         for workflow in [&default_workflow, &missing_workflow] {
             vb_storage::submit_artifact_with_contracts(
                 journal.as_ref(),
@@ -100,7 +109,7 @@ mod default_binding {
         let mut shard = Shard::new_with_journal(
             config,
             StorageRuntimeJournal::shared_journaled(journal.clone()),
-        ).expect("valid test configuration");
+        )?;
         let cases = [
             (
                 RunId::new(741),
@@ -124,18 +133,21 @@ mod default_binding {
                 .map(|value| (SlotIdx::ZERO, value))
                 .collect();
             let expected_digest = vb_storage::inputs::compute_input_digest(&expected_mapping)?;
-            let state = shard.run_state_get(run).ok_or("run state missing")?;
-            let admission = state
-                .admission
-                .as_ref()
-                .ok_or("runtime admission missing")?;
-            assert_eq!(
+            let state = shard
+                .run_state_get(run)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state missing"))?;
+            let admission = state.admission.as_ref().ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("runtime admission missing")
+            })?;
+            proptest::prop_assert_eq!(
                 admission.input_digest(),
                 vb_storage::RunInputBinding::Digest(expected_digest)
             );
-            let retained = journal.run_inputs(run)?.ok_or("retained inputs missing")?;
-            assert_eq!(retained.inputs(), expected_mapping.as_slice());
-            assert_eq!(retained.input_digest(), expected_digest);
+            let retained = journal.run_inputs(run)?.ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("retained inputs missing")
+            })?;
+            proptest::prop_assert_eq!(retained.inputs(), expected_mapping.as_slice());
+            proptest::prop_assert_eq!(retained.input_digest(), expected_digest);
             let events = journal.events_for_run(run)?;
             let event = events
                 .iter()
@@ -147,41 +159,55 @@ mod default_binding {
                             if *event_run == run
                     )
                 })
-                .ok_or("stored admission missing")?;
-            assert!(matches!(
-                event,
-                vb_storage::JournalEvent::RunAdmission { input_digest, .. }
-                    | vb_storage::JournalEvent::RunAdmissionBudget { input_digest, .. }
-                    if *input_digest == vb_storage::RunInputBinding::Digest(expected_digest)
-            ));
+                .ok_or_else(|| {
+                    proptest::test_runner::TestCaseError::fail("stored admission missing")
+                })?;
+            proptest::prop_assert!(
+                matches!(
+                    event,
+                    vb_storage::JournalEvent::RunAdmission { input_digest, .. }
+                        | vb_storage::JournalEvent::RunAdmissionBudget { input_digest, .. }
+                        if *input_digest == vb_storage::RunInputBinding::Digest(expected_digest)
+                ),
+                "assertion failed: {}",
+                stringify!(matches!(
+                    event,
+                    vb_storage::JournalEvent::RunAdmission { input_digest, .. }
+                        | vb_storage::JournalEvent::RunAdmissionBudget { input_digest, .. }
+                        if *input_digest == vb_storage::RunInputBinding::Digest(expected_digest)
+                ))
+            );
             retained.validate_admission(event)?;
         }
         Ok(())
     }
 
     #[test]
-    fn scalar_default_input_binding_matches_volatile_frame_and_admission() -> TestResult {
+    fn scalar_default_input_binding_matches_volatile_frame_and_admission()
+    -> proptest::test_runner::TestCaseResult {
         let journal = Arc::new(VolatileRuntimeJournal::new());
-        let mut shard = Shard::new_with_journal(one_step_config(), journal.clone()).expect("valid test configuration");
+        let mut shard = Shard::new_with_journal(one_step_config(), journal.clone())?;
         let run = RunId::ZERO;
-        let workflow = input_workflow(Some(SlotValue::I64(7)))?;
+        let workflow = input_workflow(Some(SlotValue::I64(7)))
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let digest = workflow.digest();
         shard.handle_submit(run, workflow, CapabilitySet::empty())?;
         assert_frame_input(&shard, run, Some(SlotValue::I64(7)))?;
         let expected_mapping = [(SlotIdx::ZERO, SlotValue::I64(7))];
         let expected_digest =
             vb_storage::inputs::compute_input_digest(expected_mapping.as_slice())?;
-        let state = shard.run_state_get(run).ok_or("volatile run missing")?;
-        let admission = state
-            .admission
-            .as_ref()
-            .ok_or("volatile admission missing")?;
-        assert_eq!(
+        let state = shard
+            .run_state_get(run)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("volatile run missing"))?;
+        let admission = state.admission.as_ref().ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("volatile admission missing")
+        })?;
+        proptest::prop_assert_eq!(
             admission.input_digest(),
             vb_storage::RunInputBinding::Digest(expected_digest)
         );
         let frame_slot = state.frame.read_slot(SlotIdx::ZERO)?;
-        assert_eq!(*frame_slot, SlotValue::I64(7));
+        proptest::prop_assert_eq!(*frame_slot, SlotValue::I64(7));
         let events = journal.snapshot()?;
         let stored_admission = match events.as_slice() {
             [
@@ -217,30 +243,34 @@ mod default_binding {
                 && *output == SlotIdx::ZERO
                 && *e_attempt2 == 1 =>
             {
-                assert_eq!(stored.run_id(), run);
-                assert_eq!(
-                    stored, admission,
+                proptest::prop_assert_eq!(stored.run_id(), run);
+                proptest::prop_assert_eq!(
+                    stored,
+                    admission,
                     "stored admission must equal in-memory admission exactly"
                 );
                 stored
             }
             other => {
-                return Err(format!(
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
                     "expected exactly five ordered events including step execution, got {:?}",
                     other
-                )
-                .into());
+                )));
             }
         };
-        assert_eq!(stored_admission.artifact_digest(), digest);
-        let observed_bytes: u64 = events.iter().try_fold(0_u64, |acc, event| {
-            let encoded = postcard::to_allocvec(event).map_err(|_| "postcard encode failed")?;
-            let event_bytes =
-                u64::try_from(encoded.len()).map_err(|_| "encoded len out of range")?;
-            acc.checked_add(event_bytes).ok_or("byte sum overflow")
-        })?;
-        assert_eq!(
-            state.journal_bytes_written, observed_bytes,
+        proptest::prop_assert_eq!(stored_admission.artifact_digest(), digest);
+        let observed_bytes: u64 = events
+            .iter()
+            .try_fold(0_u64, |acc, event| {
+                let encoded = postcard::to_allocvec(event).map_err(|_| "postcard encode failed")?;
+                let event_bytes =
+                    u64::try_from(encoded.len()).map_err(|_| "encoded len out of range")?;
+                acc.checked_add(event_bytes).ok_or("byte sum overflow")
+            })
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        proptest::prop_assert_eq!(
+            state.journal_bytes_written,
+            observed_bytes,
             "journal_bytes_written must equal exact serialized complete header accounting"
         );
         Ok(())
@@ -309,7 +339,8 @@ mod default_binding {
     }
 
     #[test]
-    fn run_id_zero_rejected_for_unknown_durability_profile() -> TestResult {
+    fn run_id_zero_rejected_for_unknown_durability_profile() -> proptest::test_runner::TestCaseResult
+    {
         let inner = Arc::new(VolatileRuntimeJournal::new());
         let journal = UnknownProfileJournal(inner.clone());
         let shared: SharedRuntimeJournal = Arc::new(journal);
@@ -317,8 +348,9 @@ mod default_binding {
             step_budget_per_tick: 1,
             ..super::small_config()
         };
-        let mut shard = Shard::new_with_journal(config, shared).expect("valid test configuration");
-        let workflow = input_workflow(Some(SlotValue::I64(7)))?;
+        let mut shard = Shard::new_with_journal(config, shared)?;
+        let workflow = input_workflow(Some(SlotValue::I64(7)))
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let result = shard.handle_submit(RunId::ZERO, workflow, CapabilitySet::empty());
         let is_expected = match &result {
             Err(crate::RuntimeError::StorageJournalAppend { source }) => match source.as_ref() {
@@ -327,24 +359,24 @@ mod default_binding {
             },
             _ => false,
         };
-        assert!(
+        proptest::prop_assert!(
             is_expected,
             "expected StorageJournalAppend wrapping InvalidRunId ZERO, got {:?}",
             result
         );
-        assert_eq!(shard.active_run_count(), 0);
-        assert_eq!(shard.run_state_get(RunId::ZERO), None);
-        assert_eq!(
+        proptest::prop_assert_eq!(shard.active_run_count(), 0);
+        proptest::prop_assert_eq!(shard.run_state_get(RunId::ZERO), None);
+        proptest::prop_assert_eq!(
             inner.snapshot()?.len(),
             0,
             "no journal events after rejection"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             shard.counters().snapshot().runs_submitted,
             0,
             "no submitted counter after rejection"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             shard.global_cost_usage(),
             0,
             "no cost usage after rejection"
@@ -353,7 +385,7 @@ mod default_binding {
     }
 
     #[test]
-    fn run_id_zero_rejected_for_volatile_with_storage() -> TestResult {
+    fn run_id_zero_rejected_for_volatile_with_storage() -> proptest::test_runner::TestCaseResult {
         let directory = tempfile::tempdir()?;
         let storage = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
         let inner = Arc::new(VolatileRuntimeJournal::new());
@@ -366,8 +398,9 @@ mod default_binding {
             step_budget_per_tick: 1,
             ..super::small_config()
         };
-        let mut shard = Shard::new_with_journal(config, shared).expect("valid test configuration");
-        let workflow = input_workflow(Some(SlotValue::I64(7)))?;
+        let mut shard = Shard::new_with_journal(config, shared)?;
+        let workflow = input_workflow(Some(SlotValue::I64(7)))
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let result = shard.handle_submit(RunId::ZERO, workflow, CapabilitySet::empty());
         let is_expected = match &result {
             Err(crate::RuntimeError::StorageJournalAppend { source }) => match source.as_ref() {
@@ -376,24 +409,24 @@ mod default_binding {
             },
             _ => false,
         };
-        assert!(
+        proptest::prop_assert!(
             is_expected,
             "expected StorageJournalAppend wrapping InvalidRunId ZERO, got {:?}",
             result
         );
-        assert_eq!(shard.active_run_count(), 0);
-        assert_eq!(shard.run_state_get(RunId::ZERO), None);
-        assert_eq!(
+        proptest::prop_assert_eq!(shard.active_run_count(), 0);
+        proptest::prop_assert_eq!(shard.run_state_get(RunId::ZERO), None);
+        proptest::prop_assert_eq!(
             inner.snapshot()?.len(),
             0,
             "no journal events after rejection"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             shard.counters().snapshot().runs_submitted,
             0,
             "no submitted counter after rejection"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             shard.global_cost_usage(),
             0,
             "no cost usage after rejection"
@@ -403,7 +436,7 @@ mod default_binding {
             Err(vb_storage::JournalError::InvalidRunId { run }) => run == RunId::ZERO,
             _ => false,
         };
-        assert!(
+        proptest::prop_assert!(
             is_invalid_run_id,
             "storage.run_inputs(ZERO) must return InvalidRunId for ZERO, not Ok(None)"
         );

@@ -1,4 +1,3 @@
-
 use proptest::prelude::*;
 
 const VARIANT_COUNT: u8 = 24;
@@ -163,13 +162,15 @@ fn event_for_tag(tag: u8) -> Option<RuntimeJournalEvent> {
     }
 }
 
-fn assert_variant_maps_without_fabrication(tag: u8) {
-    let event = event_for_tag(tag).expect("tag maps to a fixture");
-    assert_eq!(event.kind(), EXPECTED_KINDS[usize::from(tag)]);
+fn assert_variant_maps_without_fabrication(tag: u8) -> proptest::test_runner::TestCaseResult {
+    let event = event_for_tag(tag)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("tag maps to a fixture"))?;
+    proptest::prop_assert_eq!(event.kind(), EXPECTED_KINDS[usize::from(tag)]);
     let seq = EventSeq::new(7);
-    let mapped = StorageRuntimeJournal::storage_event(event, seq).expect("storage mapping succeeds");
+    let mapped = StorageRuntimeJournal::storage_event(event, seq)?;
     let is_run_failed = matches!(mapped, JournalEvent::RunFailedEvent { .. });
-    assert_eq!(is_run_failed, tag == RUN_FAILED_TAG);
+    proptest::prop_assert_eq!(is_run_failed, tag == RUN_FAILED_TAG);
+    Ok(())
 }
 
 proptest! {
@@ -180,8 +181,9 @@ proptest! {
 }
 
 #[test]
-fn every_variant_maps_without_fabrication() {
+fn every_variant_maps_without_fabrication() -> proptest::test_runner::TestCaseResult {
     for tag in 0..VARIANT_COUNT {
-        assert_variant_maps_without_fabrication(tag);
+        assert_variant_maps_without_fabrication(tag)?;
     }
+    Ok(())
 }

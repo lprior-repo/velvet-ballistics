@@ -9,47 +9,53 @@ fn digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
 }
 
-fn role() -> ApproverRole {
-    ApproverRole::new("deploy-approver".to_string()).unwrap()
+fn role() -> Result<ApproverRole, proptest::test_runner::TestCaseError> {
+    Ok(ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
 }
 
-fn person(value: &str) -> ApproverId {
-    ApproverId::new(value.to_string()).unwrap()
+fn person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseError> {
+    Ok(ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
 }
 
 const OPENED_AT_MS: u64 = 0;
 const OPENING_SEQ: u64 = 1;
 
-fn opened_journal(gate: &BoundManualGate) -> Vec<vb_storage::JournalEvent> {
-    vec![bound_gate_opened_event(
+fn opened_journal(
+    gate: &BoundManualGate,
+) -> Result<Vec<vb_storage::JournalEvent>, proptest::test_runner::TestCaseError> {
+    Ok(vec![bound_gate_opened_event(
         gate.clone(),
         0,
-        person("bob"),
+        person("bob")?,
         vb_storage::EventSeq::new(1),
-    )]
+    )])
 }
 
 fn assert_opening_still_pending(
     journal: &[vb_storage::JournalEvent],
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> proptest::test_runner::TestCaseResult {
     let open = reconstruct_bound_open_gates(journal)?;
-    assert_eq!(open.len(), 1, "opened gate must stay pending");
-    let pending = open.first().ok_or("pending gate missing")?;
-    assert_eq!(pending.gate.gate.id.get(), 7);
-    assert_eq!(pending.opened_at_ms, 0);
-    assert_eq!(pending.opening_seq, 1);
-    assert_eq!(pending.delegated_to, None);
+    proptest::prop_assert_eq!(open.len(), 1, "opened gate must stay pending");
+    let pending = open
+        .first()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("pending gate missing"))?;
+    proptest::prop_assert_eq!(pending.gate.gate.id.get(), 7);
+    proptest::prop_assert_eq!(pending.opened_at_ms, 0);
+    proptest::prop_assert_eq!(pending.opening_seq, 1);
+    proptest::prop_assert_eq!(&pending.delegated_to, &None);
     Ok(())
 }
 
-fn gate() -> ManualGate {
-    ManualGate {
+fn gate() -> Result<ManualGate, proptest::test_runner::TestCaseError> {
+    Ok(ManualGate {
         id: GateId::new(7),
         run: RunId::new(3),
         action: ActionId::new(9),
         risk: RiskClass::High,
         compensatable: false,
-        required_role: role(),
+        required_role: role()?,
         separation_of_duties: SeparationOfDuties::DistinctFromRequester,
         evidence_bundle_digest: digest(1),
         prompt_digest: digest(2),
@@ -57,35 +63,37 @@ fn gate() -> ManualGate {
         escalation_policy_digest: digest(3),
         break_glass_allowed: true,
         approval_reason_required: true,
-    }
+    })
 }
 
-fn bound_gate() -> BoundManualGate {
-    BoundManualGate {
-        gate: gate(),
+fn bound_gate() -> Result<BoundManualGate, proptest::test_runner::TestCaseError> {
+    Ok(BoundManualGate {
+        gate: gate()?,
         binding: GateBinding {
             artifact_digest: digest(4),
             policy_digest: digest(5),
             input_digest: digest(6),
             attempt: 1,
         },
-    }
+    })
 }
 
-fn input(decision: GateDecision) -> GateDecisionInput {
-    GateDecisionInput {
+fn input(
+    decision: GateDecision,
+) -> Result<GateDecisionInput, proptest::test_runner::TestCaseError> {
+    Ok(GateDecisionInput {
         gate: GateId::new(7),
         decision,
-        approver: person("alice"),
-        approver_role: role(),
-        requester: person("bob"),
+        approver: person("alice")?,
+        approver_role: role()?,
+        requester: person("bob")?,
         reason: Some("checked the rollout plan".to_string()),
         evidence_shown: true,
         evidence_bundle_digest: digest(1),
         delegated_to: None,
         break_glass_justification: None,
         decided_at_ms: 500,
-    }
+    })
 }
 
 mod legacy_decisions {

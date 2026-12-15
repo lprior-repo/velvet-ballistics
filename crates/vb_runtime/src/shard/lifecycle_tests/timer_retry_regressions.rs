@@ -52,13 +52,14 @@ impl crate::journal::RuntimeJournal for TimerResolutionFailsOnce {
 }
 
 #[test]
-fn due_wait_append_refusal_preserves_both_runs_then_retries_exactly_once() -> Result<(), String> {
+fn due_wait_append_refusal_preserves_both_runs_then_retries_exactly_once()
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let wrapper = std::sync::Arc::new(TimerResolutionFailsOnce {
         inner: journal.clone(),
         armed: std::sync::atomic::AtomicBool::new(false),
     });
-    let mut shard = Shard::new_with_journal(small_config(), wrapper.clone()).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), wrapper.clone())?;
     let runs = [RunId::new(84_020), RunId::new(84_021)];
     let due = std::time::Instant::now();
     runs.iter().try_for_each(|run| {
@@ -69,62 +70,64 @@ fn due_wait_append_refusal_preserves_both_runs_then_retries_exactly_once() -> Re
         .iter()
         .map(|run| {
             Ok((
-                shard.run_state_get(*run).ok_or("waiting state")?.clone(),
+                shard
+                    .run_state_get(*run)
+                    .ok_or_else(|| proptest::test_runner::TestCaseError::fail("waiting state"))?
+                    .clone(),
                 shard.pending_timer_get(*run),
                 shard.journal_seq_get(*run),
                 shard.runtime_state_get(*run),
             ))
         })
-        .collect::<Result<Vec<_>, String>>()?;
+        .collect::<Result<Vec<_>, proptest::test_runner::TestCaseError>>()?;
     let counters = shard.counters().snapshot();
-    let events = journal.snapshot().map_err(|error| error.to_string())?;
+    let events = journal.snapshot()?;
     wrapper
         .armed
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    assert!(
+    proptest::prop_assert!(
         matches!(shard.tick(), Err(RuntimeError::StorageJournalAppend { source })
+        if matches!(source.as_ref(), vb_storage::JournalError::WriteLockPoisoned)),
+        "assertion failed: {}",
+        stringify!(
+            matches!(shard.tick(), Err(RuntimeError::StorageJournalAppend { source })
         if matches!(source.as_ref(), vb_storage::JournalError::WriteLockPoisoned))
+        )
     );
     for (run, (state, timer, seq, status)) in runs.iter().zip(before.iter()) {
-        assert_eq!(shard.run_state_get(*run), Some(state));
-        assert_eq!(shard.pending_timer_get(*run), *timer);
-        assert_eq!(shard.journal_seq_get(*run), *seq);
-        assert_eq!(shard.runtime_state_get(*run), *status);
-        assert!(!shard.terminal_runs_contains(*run));
+        proptest::prop_assert_eq!(shard.run_state_get(*run), Some(state));
+        proptest::prop_assert_eq!(shard.pending_timer_get(*run), *timer);
+        proptest::prop_assert_eq!(shard.journal_seq_get(*run), *seq);
+        proptest::prop_assert_eq!(shard.runtime_state_get(*run), *status);
+        proptest::prop_assert!(!shard.terminal_runs_contains(*run));
     }
-    assert_eq!(shard.pending_timer_count(), 2);
-    assert_eq!(shard.counters().snapshot(), counters);
-    assert_eq!(
-        journal.snapshot().map_err(|error| error.to_string())?,
-        events
-    );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.pending_timer_count(), 1);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 2);
+    proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
+    proptest::prop_assert_eq!(journal.snapshot()?, events);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
     for (run, (state, timer, seq, status)) in runs.iter().zip(before.iter()) {
         if let Some(survivor) = shard.run_state_get(*run) {
-            assert_eq!(survivor, state);
-            assert_eq!(shard.pending_timer_get(*run), *timer);
-            assert_eq!(shard.journal_seq_get(*run), *seq);
-            assert_eq!(shard.runtime_state_get(*run), *status);
-            assert!(!shard.terminal_runs_contains(*run));
+            proptest::prop_assert_eq!(survivor, state);
+            proptest::prop_assert_eq!(shard.pending_timer_get(*run), *timer);
+            proptest::prop_assert_eq!(shard.journal_seq_get(*run), *seq);
+            proptest::prop_assert_eq!(shard.runtime_state_get(*run), *status);
+            proptest::prop_assert!(!shard.terminal_runs_contains(*run));
         }
     }
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.pending_timer_count(), 0);
-    let resolved = journal.snapshot().map_err(|error| error.to_string())?;
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    let resolved = journal.snapshot()?;
     for run in runs {
-        assert!(shard.terminal_runs_contains(run));
-        assert_eq!(shard.run_state_get(run), None);
-        assert_eq!(resolved.iter().filter(|event| matches!(event,
+        proptest::prop_assert!(shard.terminal_runs_contains(run));
+        proptest::prop_assert_eq!(shard.run_state_get(run), None);
+        proptest::prop_assert_eq!(resolved.iter().filter(|event| matches!(event,
             RuntimeJournalEvent::WaitResolved { run: found, step } if *found == run && *step == StepIdx::new(1))).count(), 1);
     }
     let counters = shard.counters().snapshot();
-    assert_eq!(counters.runs_completed, 2);
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
-        journal.snapshot().map_err(|error| error.to_string())?,
-        resolved
-    );
-    assert_eq!(shard.counters().snapshot(), counters);
+    proptest::prop_assert_eq!(counters.runs_completed, 2);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(journal.snapshot()?, resolved);
+    proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
     Ok(())
 }

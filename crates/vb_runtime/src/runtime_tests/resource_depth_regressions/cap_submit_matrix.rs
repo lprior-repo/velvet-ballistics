@@ -62,9 +62,9 @@ fn review_command_shapes(
 }
 
 #[test]
-fn review_all_submit_and_control_shapes_keep_active_cap() -> Result<(), Box<dyn std::error::Error>>
-{
-    let low = review_low_wait_workflow(1)?;
+fn review_all_submit_and_control_shapes_keep_active_cap() -> proptest::test_runner::TestCaseResult {
+    let low = review_low_wait_workflow(1)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut high_parts = low.to_parts();
     high_parts.resource_contract.max_queue_depth = ResourceContract::DEFAULT.max_queue_depth;
     high_parts.digest = WorkflowDigest::from_bytes([0; 32]);
@@ -74,22 +74,22 @@ fn review_all_submit_and_control_shapes_keep_active_cap() -> Result<(), Box<dyn 
     let run = RunId::new(963);
     for command in review_command_shapes(run, high) {
         let journal = Arc::new(VolatileRuntimeJournal::new());
-        let mut shard = crate::shard::Shard::new_with_journal(runtime_config(), journal.clone()).expect("valid test configuration");
+        let mut shard = crate::shard::Shard::new_with_journal(runtime_config(), journal.clone())?;
         shard.enqueue(crate::shard::ShardCommand::Submit {
             run,
             workflow: low.clone(),
             caps: CapabilitySet::empty(),
         })?;
-        assert_eq!(shard.tick(), Ok(true));
+        proptest::prop_assert_eq!(shard.tick(), Ok(true));
         let before = journal.snapshot()?;
         let frame = shard
             .run_state_get(run)
-            .ok_or("active run")?
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("active run"))?
             .frame
             .checkpoint_v1();
         let quota = shard.global_cost_usage();
         shard.enqueue(command.clone())?;
-        assert_eq!(
+        proptest::prop_assert_eq!(
             shard.enqueue(command),
             Err(RuntimeError::PerRunQueueDepthExceeded {
                 run,
@@ -97,18 +97,18 @@ fn review_all_submit_and_control_shapes_keep_active_cap() -> Result<(), Box<dyn 
                 limit: 1
             })
         );
-        assert_eq!(shard.command_queue_pending_for(run), 1);
-        assert_eq!(shard.command_queue_len(), 1);
-        assert_eq!(shard.global_cost_usage(), quota);
-        assert_eq!(
+        proptest::prop_assert_eq!(shard.command_queue_pending_for(run), 1);
+        proptest::prop_assert_eq!(shard.command_queue_len(), 1);
+        proptest::prop_assert_eq!(shard.global_cost_usage(), quota);
+        proptest::prop_assert_eq!(
             shard
                 .run_state_get(run)
-                .ok_or("active run")?
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("active run"))?
                 .frame
                 .checkpoint_v1(),
             frame
         );
-        assert_eq!(journal.snapshot()?, before);
+        proptest::prop_assert_eq!(journal.snapshot()?, before);
     }
     Ok(())
 }

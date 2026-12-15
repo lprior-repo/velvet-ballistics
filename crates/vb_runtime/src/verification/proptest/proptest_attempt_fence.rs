@@ -70,7 +70,7 @@ fn arb_hostile_ticket() -> impl Strategy<Value = ActionTicket> {
         )
 }
 
-fn make_do_run_state(step_count: u16) -> RunState {
+fn make_do_run_state(step_count: u16) -> Result<RunState, proptest::test_runner::TestCaseError> {
     let do_node = node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
@@ -100,11 +100,10 @@ fn make_do_run_state(step_count: u16) -> RunState {
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    let workflow = CompiledWorkflow::try_from_parts(parts).expect("proptest: valid workflow parts");
-    let frame =
-        RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, 1).expect("proptest: valid frame");
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
+    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, 1)?;
 
-    RunState {
+    Ok(RunState {
         run_attempt: core::num::NonZeroU16::MIN,
         registered_execution: crate::shard::types::RegisteredExecutionMode::Live,
         frame,
@@ -116,7 +115,7 @@ fn make_do_run_state(step_count: u16) -> RunState {
         collect_states: CollectStates::new(),
         journal_bytes_written: 0,
         action_contracts: Box::new([]),
-    }
+    })
 }
 
 proptest! {
@@ -125,7 +124,7 @@ proptest! {
         current in 2u16..100,
     ) {
         let capacity = current;
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
@@ -143,7 +142,7 @@ proptest! {
 
         let result = normalize_scheduled_ticket(&state, ticket);
         prop_assert!(result.is_ok(), "normalize_scheduled_ticket must succeed for stale (it promotes)");
-        let norm = result.unwrap();
+        let norm = result?;
         prop_assert!(norm.attempt >= current, "normalized attempt must be >= current (stale promoted)");
     }
 }
@@ -154,7 +153,7 @@ proptest! {
         current in 2u16..100,
     ) {
         let capacity = current;
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
@@ -188,7 +187,7 @@ proptest! {
         prop_assume!(incoming <= capacity);
         prop_assume!(capacity > 0);
 
-        let state = make_do_run_state(1);
+        let state = make_do_run_state(1)?;
         let ticket = ActionTicket {
             run: RunId::new(1),
             step: StepIdx::new(0),
@@ -203,7 +202,7 @@ proptest! {
         let result = normalize_scheduled_ticket(&state, ticket);
         prop_assert!(result.is_ok(),
             "future attempt within capacity must normalize OK (current behavior)");
-        let norm = result.unwrap();
+        let norm = result?;
         prop_assert!(norm.attempt >= incoming,
             "normalized attempt {} must be >= incoming {}", norm.attempt, incoming);
     }
@@ -215,7 +214,7 @@ proptest! {
         let incoming = capacity.saturating_add(1);
         prop_assume!(incoming > capacity);
 
-        let state = make_do_run_state(1);
+        let state = make_do_run_state(1)?;
         let ticket = ActionTicket {
             run: RunId::new(1),
             step: StepIdx::new(0),
@@ -251,7 +250,7 @@ proptest! {
             capacity: max_attempts,
          fencing_token: 0, };
 
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = initial;
         }
@@ -285,7 +284,7 @@ proptest! {
     fn prop_scheduled_attempt_monotonic(
         attempts in proptest::collection::vec(1u16..50, 1..20),
     ) {
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         let mut max_so_far: u16 = 0;
 
         for attempt in &attempts {
@@ -327,7 +326,7 @@ proptest! {
             capacity,
          fencing_token: 0, };
 
-        let state = make_do_run_state(1);
+        let state = make_do_run_state(1)?;
         let attempts_before = state.action_attempts.get(0).copied().unwrap_or(0);
 
         let result = validate_action_completion(&state, ticket);
@@ -360,16 +359,11 @@ proptest! {
             capacity,
          fencing_token: 0, };
 
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         let _ = state.frame.mark_running(StepIdx::ZERO);
 
         let result = validate_action_completion(&state, ticket);
-        match result {
-            Ok(()) => {
-            }
-            Err(_) => {
-            }
-        }
+        prop_assert_eq!(result, validate_action_completion(&state, ticket));
     }
 }
 
@@ -400,7 +394,7 @@ proptest! {
         attempt in proptest::prelude::any::<u16>(),
         capacity in proptest::prelude::any::<u16>(),
     ) {
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
@@ -425,7 +419,7 @@ proptest! {
     fn prop_zero_policy_rejects_all(
         (current, ticket_attempt) in (0u16..255, 0u16..255),
     ) {
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
@@ -458,8 +452,8 @@ proptest! {
     fn prop_ticket_fields_in_u16_range(
         ticket in arb_ticket(),
     ) {
-        prop_assert!(ticket.attempt <= u16::MAX, "attempt must fit in u16");
-        prop_assert!(ticket.capacity <= u16::MAX, "capacity must fit in u16");
+        prop_assert!(ticket.attempt < 255, "attempt must respect the generator upper bound");
+        prop_assert!(ticket.capacity < 255, "capacity must respect the generator upper bound");
         prop_assert!(ticket.attempt > 0, "attempt must be positive after valid construction");
         prop_assert!(ticket.capacity > 0, "capacity must be positive after valid construction");
     }

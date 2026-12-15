@@ -43,14 +43,20 @@ fn evidence_collector_zero_capacity_returns_typed_error_for_every_push() {
 }
 
 #[test]
-fn evidence_collector_capacity_one_first_succeeds_second_is_typed_error() {
+fn evidence_collector_capacity_one_first_succeeds_second_is_typed_error()
+-> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::with_capacity(1);
-    assert!(collector.push_step_started(StepIdx::ZERO).is_ok());
-    assert_eq!(collector.len(), 1);
+    proptest::prop_assert!(collector.push_step_started(StepIdx::ZERO).is_ok());
+    proptest::prop_assert_eq!(collector.len(), 1);
     let err = collector
         .push_step_started(StepIdx::new(1))
-        .expect_err("second push at capacity must surface as typed error");
-    assert_eq!(
+        .err()
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "second push at capacity must surface as typed error",
+            )
+        })?;
+    proptest::prop_assert_eq!(
         err,
         vb_core::EngineError::EvidenceCapacityExceeded {
             step: StepIdx::new(1),
@@ -60,31 +66,31 @@ fn evidence_collector_capacity_one_first_succeeds_second_is_typed_error() {
             required: "evidence StepStarted event",
         }
     );
+    Ok(())
 }
 #[test]
-fn evidence_collector_double_drain_returns_empty_second_time() {
+fn evidence_collector_double_drain_returns_empty_second_time()
+-> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector
-        .push_step_started(StepIdx::ZERO)
-        .expect("default capacity must accept the push");
+    collector.push_step_started(StepIdx::ZERO)?;
     let first = collector.drain();
-    assert_eq!(first.len(), 1);
+    proptest::prop_assert_eq!(first.len(), 1);
     let second = collector.drain();
-    assert_eq!(second.len(), 0);
+    proptest::prop_assert_eq!(second.len(), 0);
+    Ok(())
 }
 
 #[test]
-fn evidence_collector_slot_written_with_taint_preserves_values() {
+fn evidence_collector_slot_written_with_taint_preserves_values()
+-> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
     let slot = SlotIdx::new(5);
     let val = SlotValue::I64(123);
     let taint = Taint::Secret;
 
-    collector
-        .push_slot_written_with_taint(slot, val, taint)
-        .expect("default capacity must accept the push");
+    collector.push_slot_written_with_taint(slot, val, taint)?;
     let events = collector.drain();
-    assert_eq!(events.len(), 1);
+    proptest::prop_assert_eq!(events.len(), 1);
 
     match &events[0] {
         EvidenceEvent::SlotWritten {
@@ -93,12 +99,18 @@ fn evidence_collector_slot_written_with_taint_preserves_values() {
             taint: t,
             ..
         } => {
-            assert_eq!(*s, slot);
-            assert_eq!(*v, val);
-            assert_eq!(*t, taint);
+            proptest::prop_assert_eq!(*s, slot);
+            proptest::prop_assert_eq!(*v, val);
+            proptest::prop_assert_eq!(*t, taint);
         }
-        other => panic!("expected SlotWritten event, got {:?}", other),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected SlotWritten event, got {:?}",
+                other
+            )));
+        }
     }
+    Ok(())
 }
 
 #[test]
@@ -202,21 +214,27 @@ fn runtime_signal_awaiting_ask_is_not_finished() {
 }
 
 #[test]
-fn evidence_event_step_started_step_preserved() {
+fn evidence_event_step_started_step_preserved() -> proptest::test_runner::TestCaseResult {
     let event = EvidenceEvent::StepStarted {
         step: StepIdx::new(99),
     };
 
     match event {
         EvidenceEvent::StepStarted { step: s } => {
-            assert_eq!(s, StepIdx::new(99));
+            proptest::prop_assert_eq!(s, StepIdx::new(99));
         }
-        other => panic!("expected StepStarted, got {:?}", other),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected StepStarted, got {:?}",
+                other
+            )));
+        }
     }
+    Ok(())
 }
 
 #[test]
-fn evidence_event_step_succeeded_output_preserved() {
+fn evidence_event_step_succeeded_output_preserved() -> proptest::test_runner::TestCaseResult {
     let event = EvidenceEvent::StepSucceeded {
         step: StepIdx::new(3),
         output: Some(SlotIdx::new(7)),
@@ -224,15 +242,21 @@ fn evidence_event_step_succeeded_output_preserved() {
 
     match &event {
         EvidenceEvent::StepSucceeded { step: s, output: o } => {
-            assert_eq!(*s, StepIdx::new(3));
-            assert_eq!(*o, Some(SlotIdx::new(7)));
+            proptest::prop_assert_eq!(*s, StepIdx::new(3));
+            proptest::prop_assert_eq!(*o, Some(SlotIdx::new(7)));
         }
-        other => panic!("expected StepSucceeded, got {:?}", other),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected StepSucceeded, got {:?}",
+                other
+            )));
+        }
     }
+    Ok(())
 }
 
 #[test]
-fn evidence_event_slot_written_all_fields_preserved() {
+fn evidence_event_slot_written_all_fields_preserved() -> proptest::test_runner::TestCaseResult {
     let event = EvidenceEvent::SlotWritten {
         slot: SlotIdx::new(2),
         value: SlotValue::I64(999),
@@ -247,10 +271,16 @@ fn evidence_event_slot_written_all_fields_preserved() {
             taint: t,
             ..
         } => {
-            assert_eq!(*s, SlotIdx::new(2));
-            assert_eq!(*v, SlotValue::I64(999));
-            assert_eq!(*t, Taint::DerivedFromSecret);
+            proptest::prop_assert_eq!(*s, SlotIdx::new(2));
+            proptest::prop_assert_eq!(*v, SlotValue::I64(999));
+            proptest::prop_assert_eq!(*t, Taint::DerivedFromSecret);
         }
-        other => panic!("expected SlotWritten, got {:?}", other),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected SlotWritten, got {:?}",
+                other
+            )));
+        }
     }
+    Ok(())
 }

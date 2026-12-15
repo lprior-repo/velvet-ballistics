@@ -114,17 +114,18 @@ mod tests {
     }
 
     #[test]
-    fn prepared_token_keeps_old_authority_until_publication() -> crate::RuntimeResult<()> {
+    fn prepared_token_keeps_old_authority_until_publication()
+    -> proptest::test_runner::TestCaseResult {
         let mut tokens = FencingTokens::new();
         let old = tokens.mint(RUN);
         let staged = tokens.prepare_mint(RUN)?;
-        assert_eq!(Some(staged), old.checked_add(1));
-        assert!(tokens.accepts(RUN, old));
-        assert!(!tokens.accepts(RUN, staged));
-        assert_eq!(tokens.next, old);
+        proptest::prop_assert_eq!(Some(staged), old.checked_add(1));
+        proptest::prop_assert!(tokens.accepts(RUN, old));
+        proptest::prop_assert!(!tokens.accepts(RUN, staged));
+        proptest::prop_assert_eq!(tokens.next, old);
         tokens.restore(RUN, staged);
-        assert!(!tokens.accepts(RUN, old));
-        assert!(tokens.accepts(RUN, staged));
+        proptest::prop_assert!(!tokens.accepts(RUN, old));
+        proptest::prop_assert!(tokens.accepts(RUN, staged));
         Ok(())
     }
 

@@ -50,44 +50,50 @@ mod dequeue_count_replacement_tests {
     }
 
     #[test]
-    fn pending_decrement_preserves_missing_zero_last_and_large_counts() -> TestResult {
+    fn pending_decrement_preserves_missing_zero_last_and_large_counts()
+    -> proptest::test_runner::TestCaseResult {
         for count in [None, Some(0), Some(1), Some(2), Some(u32::MAX)] {
             let fixture = Fixture::new()?;
-            let mut indexes = fixture.indexes()?;
+            let mut indexes = fixture
+                .indexes()
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
             populate(&mut indexes.pending, count);
             populate(&mut indexes.admitted, Some(12));
             populate(&mut indexes.submissions, Some(7));
             let admitted = contents(&indexes.admitted);
             let submissions = contents(&indexes.submissions);
             indexes.remove_pending(RunId::new(20));
-            assert_eq!(contents(&indexes.pending), expected(count));
+            proptest::prop_assert_eq!(contents(&indexes.pending), expected(count));
             if count == Some(1) {
-                assert_eq!(
+                proptest::prop_assert_eq!(
                     contents(&indexes.admitted),
                     vec![(RunId::new(10), 8), (RunId::new(30), 9)]
                 );
             } else {
-                assert_eq!(contents(&indexes.admitted), admitted);
+                proptest::prop_assert_eq!(contents(&indexes.admitted), admitted);
             }
-            assert_eq!(contents(&indexes.submissions), submissions);
+            proptest::prop_assert_eq!(contents(&indexes.submissions), submissions);
         }
         Ok(())
     }
 
     #[test]
-    fn submission_decrement_preserves_other_indexes_and_order() -> TestResult {
+    fn submission_decrement_preserves_other_indexes_and_order()
+    -> proptest::test_runner::TestCaseResult {
         for count in [None, Some(0), Some(1), Some(2), Some(u32::MAX)] {
             let fixture = Fixture::new()?;
-            let mut indexes = fixture.indexes()?;
+            let mut indexes = fixture
+                .indexes()
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
             populate(&mut indexes.pending, Some(11));
             populate(&mut indexes.admitted, Some(12));
             populate(&mut indexes.submissions, count);
             let pending = contents(&indexes.pending);
             let admitted = contents(&indexes.admitted);
             indexes.remove_submission(RunId::new(20));
-            assert_eq!(contents(&indexes.submissions), expected(count));
-            assert_eq!(contents(&indexes.pending), pending);
-            assert_eq!(contents(&indexes.admitted), admitted);
+            proptest::prop_assert_eq!(contents(&indexes.submissions), expected(count));
+            proptest::prop_assert_eq!(contents(&indexes.pending), pending);
+            proptest::prop_assert_eq!(contents(&indexes.admitted), admitted);
         }
         Ok(())
     }

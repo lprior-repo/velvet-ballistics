@@ -134,8 +134,7 @@ mod proptest_idempotency {
             let mut tracker = IdempotencyTracker::new(capacity);
 
             let mut unique_tickets: Vec<ActionTicket> = Vec::new();
-            let mut key_counter: u128 = 1;
-            for base in &tickets {
+            for (key_counter, base) in (1u128..).zip(&tickets) {
                 let ticket = ActionTicket {
                     run: base.run,
                     step: base.step,
@@ -146,7 +145,6 @@ mod proptest_idempotency {
                     idempotency_key: key_counter,
                     capacity: base.capacity,
                  fencing_token: 0, };
-                key_counter += 1;
                 unique_tickets.push(ticket);
             }
 
@@ -162,9 +160,9 @@ mod proptest_idempotency {
                 );
 
                 let recent_start = unique_tickets.len() - capacity;
-                for i in recent_start..unique_tickets.len() {
+                for (i, ticket) in unique_tickets.iter().enumerate().skip(recent_start) {
                     assert!(
-                        tracker.is_completed(&unique_tickets[i]),
+                        tracker.is_completed(ticket),
                         "recent ticket {} should be present",
                         i
                     );
@@ -180,8 +178,7 @@ mod proptest_idempotency {
             let mut tracker = IdempotencyTracker::new(capacity);
 
             let mut unique_tickets: Vec<ActionTicket> = Vec::new();
-            let mut key_counter: u128 = 1;
-            for base in &tickets {
+            for (key_counter, base) in (1u128..).zip(&tickets) {
                 let ticket = ActionTicket {
                     run: base.run,
                     step: base.step,
@@ -192,7 +189,6 @@ mod proptest_idempotency {
                     idempotency_key: key_counter,
                     capacity: base.capacity,
                  fencing_token: 0, };
-                key_counter += 1;
                 unique_tickets.push(ticket);
             }
 

@@ -151,9 +151,11 @@ fn contract_required_capability(action: ActionId) -> Capability {
 }
 
 fn action_contract(action: ActionId, input_slots: u16, output_slots: u16) -> ActionContract {
+    let name = ActionName::from_static_infallible("test-action");
+    assert_eq!(ActionName::new("test-action"), Ok(name.clone()));
     ActionContract {
         id: action,
-        name: ActionName::new("test-action").unwrap(),
+        name,
         input_slot_count: input_slots,
         output_slot_count: output_slots,
         max_input_bytes: 1024,
@@ -196,10 +198,7 @@ fn action_grants(action: ActionId) -> CapabilitySet {
 
 fn encoded_len(value: &SlotValue) -> u32 {
     match postcard::to_allocvec(value) {
-        Ok(bytes) => match u32::try_from(bytes.len()) {
-            Ok(len) => len,
-            Err(_) => u32::MAX,
-        },
+        Ok(bytes) => u32::try_from(bytes.len()).unwrap_or(u32::MAX),
         Err(_) => u32::MAX,
     }
 }
@@ -492,10 +491,12 @@ fn runtime_product_without_ask_schedule(
 }
 
 #[test]
-fn runtime_recovery_without_ask_schedule_is_not_resumable() -> Result<(), String> {
+fn runtime_recovery_without_ask_schedule_is_not_resumable() -> proptest::test_runner::TestCaseResult
+{
     let run = RunId::new(26_001);
-    let product = runtime_product_without_ask_schedule(run)?;
-    assert_eq!(product.cannot_resume_reason(), Some("pending_asks"));
+    let product = runtime_product_without_ask_schedule(run)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(product.cannot_resume_reason(), Some("pending_asks"));
     Ok(())
 }
 
@@ -523,25 +524,31 @@ fn submit_action_then_finish(
 }
 
 #[test]
-fn snapshot_run_reports_missing_run_without_command_queue() {
+fn snapshot_run_reports_missing_run_without_command_queue() -> proptest::test_runner::TestCaseResult
+{
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, ShardConfig::default()).expect("valid test configuration");
+    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, ShardConfig::default())?;
     let result = runtime.snapshot_run(vb_core::ids::RunId::new(1), 7);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Ok(InspectResponse::NotFound {
             run: vb_core::ids::RunId::new(1),
             correlation: 7,
         })
     );
+    Ok(())
 }
 
 #[test]
-fn list_events_is_non_destructive() {
+fn list_events_is_non_destructive() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let config = ShardConfig {
         command_queue_capacity: 4,
@@ -551,9 +558,10 @@ fn list_events_is_non_destructive() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config).expect("valid test configuration");
+    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config)?;
     let first = runtime.list_events(vb_core::ids::RunId::new(1));
     let second = runtime.list_events(vb_core::ids::RunId::new(1));
-    assert_eq!(first, Err(RuntimeError::RunNotFound));
-    assert_eq!(second, Err(RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(first, Err(RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(second, Err(RuntimeError::RunNotFound));
+    Ok(())
 }

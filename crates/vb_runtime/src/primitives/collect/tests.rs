@@ -11,8 +11,8 @@ use vb_core::value_store::ValueStore;
 use vb_storage::recovery::{ActionReplayTracker, recover_full_journal};
 use vb_storage::{EventSeq, JournalEvent};
 
-fn fresh_frame() -> RunFrame {
-    crate::test_harness::fresh_frame(8, 8)
+fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
+    Ok(crate::test_harness::fresh_frame(8, 8)?)
 }
 
 fn fresh_states() -> CollectStates {
@@ -52,7 +52,10 @@ fn assert_invalid_workflow_reason(result: Result<(), EngineError>, expected: &'s
     }
 }
 
-fn captured_collect_extra(run: &mut RunFrame, collector: SlotIdx) -> Result<Vec<u8>, String> {
+fn captured_collect_extra(
+    run: &mut RunFrame,
+    collector: SlotIdx,
+) -> Result<Vec<u8>, proptest::test_runner::TestCaseError> {
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -61,7 +64,7 @@ fn captured_collect_extra(run: &mut RunFrame, collector: SlotIdx) -> Result<Vec<
         &mut store,
         source,
         vec![SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
     collect_start(
         run,
         &mut store,
@@ -74,11 +77,13 @@ fn captured_collect_extra(run: &mut RunFrame, collector: SlotIdx) -> Result<Vec<
         Some(collector),
         None,
     )
-    .map_err(|e| format!("collect_start: {e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
     states
         .capture_extra(run.run_id(), collector)
-        .map_err(|e| format!("capture: {e:?}"))?
-        .ok_or("expected pagination extra".to_owned())
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("capture: {e:?}")))?
+        .ok_or(proptest::test_runner::TestCaseError::fail(
+            "expected pagination extra".to_owned(),
+        ))
 }
 
 fn slot_written_extra(run: RunId, slot: SlotIdx, extra: Vec<u8>) -> JournalEvent {
@@ -97,19 +102,20 @@ fn assert_slot_list_items(
     store: &ValueStore,
     slot: SlotIdx,
     expected: &[SlotValue],
-) {
-    match *run.read_slot(slot).expect("read must succeed") {
+) -> proptest::test_runner::TestCaseResult {
+    match *run.read_slot(slot)? {
         SlotValue::List(id) => {
-            let items = store.list(id).expect("list read must succeed");
-            assert_eq!(items, expected);
+            let items = store.list(id)?;
+            proptest::prop_assert_eq!(items, expected);
         }
         other => {
-            assert!(
+            proptest::prop_assert!(
                 matches!(other, SlotValue::List(_)),
                 "expected List, got {other:?}"
             );
         }
     }
+    Ok(())
 }
 
 fn slot_list_id(run: &RunFrame, slot: SlotIdx) -> Result<ListId, String> {
@@ -140,8 +146,12 @@ struct CollectScenario {
 }
 
 impl CollectScenario {
-    fn start(items: Vec<SlotValue>, limit: u32, page_size: u32) -> Result<Self, String> {
-        let mut run = fresh_frame();
+    fn start(
+        items: Vec<SlotValue>,
+        limit: u32,
+        page_size: u32,
+    ) -> Result<Self, proptest::test_runner::TestCaseError> {
+        let mut run = fresh_frame()?;
         let mut store = ValueStore::new();
         let mut states = fresh_states();
         let source = SlotIdx::new(0);
@@ -149,7 +159,7 @@ impl CollectScenario {
         let body = StepIdx::new(1);
         let done = StepIdx::new(2);
 
-        list_in_slot(&mut run, &mut store, source, items);
+        list_in_slot(&mut run, &mut store, source, items)?;
         collect_start(
             &mut run,
             &mut store,
@@ -162,7 +172,7 @@ impl CollectScenario {
             Some(collector),
             None,
         )
-        .map_err(|e| format!("collect_start: {e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
 
         Ok(Self {
             run,
@@ -190,32 +200,42 @@ impl CollectScenario {
         slot_list_id(&self.run, self.collector)
     }
 
-    fn assert_current_cursor(&self, expected: usize) -> Result<(), String> {
-        assert_eq!(
-            collect_state_for_current_page(&self.states, &self.run, self.collector)?.cursor,
-            expected
-        );
-        Ok(())
-    }
-
-    fn assert_live_cursor(&self, page: ListId, expected: usize) -> Result<(), String> {
-        assert_eq!(
-            self.states
-                .find(self.run.run_id(), self.collector, page)
-                .ok_or("live state missing after stale rejection".to_owned())?
+    fn assert_current_cursor(&self, expected: usize) -> proptest::test_runner::TestCaseResult {
+        proptest::prop_assert_eq!(
+            collect_state_for_current_page(&self.states, &self.run, self.collector)
+                .map_err(proptest::test_runner::TestCaseError::fail)?
                 .cursor,
             expected
         );
         Ok(())
     }
 
-    fn assert_collector_items(&self, expected: &[SlotValue]) -> Result<(), String> {
-        let id = slot_list_id(&self.run, self.collector)?;
-        let items = self
-            .store
-            .list(id)
-            .map_err(|e| format!("collector list read: {e:?}"))?;
-        assert_eq!(items, expected);
+    fn assert_live_cursor(
+        &self,
+        page: ListId,
+        expected: usize,
+    ) -> proptest::test_runner::TestCaseResult {
+        proptest::prop_assert_eq!(
+            self.states
+                .find(self.run.run_id(), self.collector, page)
+                .ok_or("live state missing after stale rejection".to_owned())
+                .map_err(proptest::test_runner::TestCaseError::fail)?
+                .cursor,
+            expected
+        );
+        Ok(())
+    }
+
+    fn assert_collector_items(
+        &self,
+        expected: &[SlotValue],
+    ) -> proptest::test_runner::TestCaseResult {
+        let id = slot_list_id(&self.run, self.collector)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let items = self.store.list(id).map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("collector list read: {e:?}"))
+        })?;
+        proptest::prop_assert_eq!(items, expected);
         Ok(())
     }
 
@@ -243,7 +263,8 @@ impl CollectScenario {
     }
 }
 
-fn non_monotonic_collect_scenario() -> Result<CollectScenario, String> {
+fn non_monotonic_collect_scenario() -> Result<CollectScenario, proptest::test_runner::TestCaseError>
+{
     CollectScenario::start(
         vec![
             SlotValue::I64(30),
@@ -257,7 +278,8 @@ fn non_monotonic_collect_scenario() -> Result<CollectScenario, String> {
     )
 }
 
-fn duplicate_page_rejection_scenario() -> Result<(CollectScenario, ListId), String> {
+fn duplicate_page_rejection_scenario()
+-> Result<(CollectScenario, ListId), proptest::test_runner::TestCaseError> {
     let mut scenario = CollectScenario::start(
         vec![
             SlotValue::I64(1),
@@ -268,25 +290,42 @@ fn duplicate_page_rejection_scenario() -> Result<(CollectScenario, ListId), Stri
         4,
         2,
     )?;
-    let duplicate_page = scenario.current_page()?;
-    scenario.next()?;
-    let advanced_page = scenario.current_page()?;
+    let duplicate_page = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let advanced_page = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     scenario.assert_current_cursor(4)?;
-    scenario.write_collector_page(duplicate_page)?;
+    scenario
+        .write_collector_page(duplicate_page)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     scenario.reject_next();
     Ok((scenario, advanced_page))
 }
 
-fn stale_page_rejection_scenario() -> Result<(CollectScenario, ListId), String> {
+fn stale_page_rejection_scenario()
+-> Result<(CollectScenario, ListId), proptest::test_runner::TestCaseError> {
     let mut scenario = CollectScenario::start(
         vec![SlotValue::I64(7), SlotValue::I64(8), SlotValue::I64(9)],
         3,
         1,
     )?;
-    let stale_page = scenario.current_page()?;
-    scenario.next()?;
-    let live_page = scenario.current_page()?;
-    scenario.write_collector_page(stale_page)?;
+    let stale_page = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let live_page = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    scenario
+        .write_collector_page(stale_page)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     scenario.reject_next();
     Ok((scenario, live_page))
 }

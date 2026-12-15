@@ -263,25 +263,26 @@ mod audit_tests {
     use super::*;
 
     #[test]
-    fn for_each_join_missing_next_does_not_mutate_output() -> Result<(), String> {
-        let mut run = crate::test_harness::fresh_frame(4, 8);
+    fn for_each_join_missing_next_does_not_mutate_output() -> proptest::test_runner::TestCaseResult
+    {
+        let mut run = crate::test_harness::fresh_frame(4, 8)?;
         let mut store = ValueStore::new();
         let materialized = SlotIdx::new(0);
         let output = SlotIdx::new(1);
         let list_id = store
             .insert_list(vec![SlotValue::I64(10)].into_boxed_slice())
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         run.write_slot(materialized, SlotValue::List(list_id))
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         let result = for_each_join(&mut run, materialized, Some(output), None, StepIdx::ZERO);
-        assert_eq!(
+        proptest::prop_assert_eq!(
             result,
             Err(EngineError::MissingNextStep {
                 step: StepIdx::ZERO
             })
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             run.read_slot(output),
             Err(EngineError::SlotUninitialized { slot: output })
         );

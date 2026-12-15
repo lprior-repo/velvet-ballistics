@@ -136,18 +136,19 @@ mod audit_tests {
     use super::*;
 
     #[test]
-    fn together_branch_invalid_entry_does_not_mutate_accumulator() -> Result<(), String> {
-        let mut run = crate::test_harness::fresh_frame(4, 8);
+    fn together_branch_invalid_entry_does_not_mutate_accumulator()
+    -> proptest::test_runner::TestCaseResult {
+        let mut run = crate::test_harness::fresh_frame(4, 8)?;
         let mut store = ValueStore::new();
         let acc = SlotIdx::new(0);
         let out = SlotIdx::new(1);
         let initial_id = store
             .insert_list(Vec::<SlotValue>::new().into_boxed_slice())
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         run.write_slot(acc, SlotValue::List(initial_id))
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         run.write_slot(out, SlotValue::I64(42))
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         let oob_entry = StepIdx::new(99);
         let result = together_branch(
@@ -159,33 +160,37 @@ mod audit_tests {
             acc,
             Some(out),
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             result,
             Err(EngineError::InvalidProgramCounter { step: oob_entry })
         );
-        let acc_after = *run.read_slot(acc).map_err(|e| format!("{e:?}"))?;
-        assert_eq!(acc_after, SlotValue::List(initial_id));
+        let acc_after = *run
+            .read_slot(acc)
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+        proptest::prop_assert_eq!(acc_after, SlotValue::List(initial_id));
         Ok(())
     }
 
     #[test]
-    fn together_join_step_counter_overflow_preserves_state() -> Result<(), String> {
-        let mut base = crate::test_harness::fresh_frame(4, 8);
+    fn together_join_step_counter_overflow_preserves_state() -> proptest::test_runner::TestCaseResult
+    {
+        let mut base = crate::test_harness::fresh_frame(4, 8)?;
         let mut store = ValueStore::new();
         let acc = SlotIdx::new(0);
         let out = SlotIdx::new(1);
         let acc_id = store
             .insert_list(vec![SlotValue::I64(1)].into_boxed_slice())
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         base.write_slot(acc, SlotValue::List(acc_id))
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         base.write_slot(out, SlotValue::I64(2))
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         base.add_parallel_in_flight(2)
-            .map_err(|e| format!("{e:?}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         let mut cp = base.checkpoint_v1();
         cp.executed = u64::MAX;
-        let mut run = RunFrame::from_checkpoint_v1(cp).map_err(|e| format!("{e:?}"))?;
+        let mut run = RunFrame::from_checkpoint_v1(cp)
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         let result = together_join(
             &mut run,
@@ -196,14 +201,16 @@ mod audit_tests {
             Some(StepIdx::new(2)),
             StepIdx::ZERO,
         );
-        assert_eq!(result, Err(EngineError::StepCounterOverflow));
-        assert_eq!(run.parallel_in_flight(), 2);
-        assert_eq!(
-            *run.read_slot(acc).map_err(|e| format!("{e:?}"))?,
+        proptest::prop_assert_eq!(result, Err(EngineError::StepCounterOverflow));
+        proptest::prop_assert_eq!(run.parallel_in_flight(), 2);
+        proptest::prop_assert_eq!(
+            *run.read_slot(acc)
+                .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
             SlotValue::List(acc_id)
         );
-        assert_eq!(
-            *run.read_slot(out).map_err(|e| format!("{e:?}"))?,
+        proptest::prop_assert_eq!(
+            *run.read_slot(out)
+                .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
             SlotValue::I64(2)
         );
         Ok(())

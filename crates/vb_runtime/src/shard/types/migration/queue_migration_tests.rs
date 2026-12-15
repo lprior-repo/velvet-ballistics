@@ -18,29 +18,31 @@ fn pop_correlation(queue: &ShardCommandQueue) -> Option<u64> {
 }
 
 #[test]
-fn staged_queue_fences_access_and_restores_fifo_and_indices() -> TestResult {
+fn staged_queue_fences_access_and_restores_fifo_and_indices()
+-> proptest::test_runner::TestCaseResult {
     let mut queue = ShardCommandQueue::new(3)?;
     queue.enqueue_with_limit(inspect(91, 11), Some(2))?;
     queue.enqueue_with_limit(inspect(91, 22), Some(2))?;
     queue.stage_migration_source()?;
-    assert_eq!(queue.len(), 2);
-    assert_eq!(queue.pending_for(RunId::new(91)), 2);
-    assert!(queue.pop_queued().is_none());
-    assert_eq!(
+    proptest::prop_assert_eq!(queue.len(), 2);
+    proptest::prop_assert_eq!(queue.pending_for(RunId::new(91)), 2);
+    proptest::prop_assert!(queue.pop_queued().is_none());
+    proptest::prop_assert_eq!(
         queue.enqueue(inspect(92, 33)),
         Err(RuntimeError::UnsupportedOperation {
             operation: "migration_queue_fenced",
         })
     );
     queue.restore_migration_source()?;
-    assert_eq!(pop_correlation(&queue), Some(11));
-    assert_eq!(pop_correlation(&queue), Some(22));
-    assert_eq!(queue.pending_for(RunId::new(91)), 0);
+    proptest::prop_assert_eq!(pop_correlation(&queue), Some(11));
+    proptest::prop_assert_eq!(pop_correlation(&queue), Some(22));
+    proptest::prop_assert_eq!(queue.pending_for(RunId::new(91)), 0);
     Ok(())
 }
 
 #[test]
-fn index_commit_keeps_destination_prefix_and_source_depth_history() -> TestResult {
+fn index_commit_keeps_destination_prefix_and_source_depth_history()
+-> proptest::test_runner::TestCaseResult {
     let mut source = ShardCommandQueue::new(3)?;
     let mut target = ShardCommandQueue::new(3)?;
     target.enqueue(inspect(92, 10))?;
@@ -49,10 +51,10 @@ fn index_commit_keeps_destination_prefix_and_source_depth_history() -> TestResul
     source.stage_migration_source()?;
     target.prepare_migration_target(&source)?;
     target.transfer_staged_migration(&mut source)?;
-    assert!(source.is_empty());
-    assert_eq!(source.pending_for(RunId::new(91)), 0);
-    assert_eq!(target.pending_for(RunId::new(91)), 2);
-    assert_eq!(
+    proptest::prop_assert!(source.is_empty());
+    proptest::prop_assert_eq!(source.pending_for(RunId::new(91)), 0);
+    proptest::prop_assert_eq!(target.pending_for(RunId::new(91)), 2);
+    proptest::prop_assert_eq!(
         target.enqueue(inspect(91, 33)),
         Err(RuntimeError::PerRunQueueDepthExceeded {
             run: RunId::new(91),
@@ -60,14 +62,15 @@ fn index_commit_keeps_destination_prefix_and_source_depth_history() -> TestResul
             limit: 2,
         })
     );
-    assert_eq!(pop_correlation(&target), Some(10));
-    assert_eq!(pop_correlation(&target), Some(11));
-    assert_eq!(pop_correlation(&target), Some(22));
+    proptest::prop_assert_eq!(pop_correlation(&target), Some(10));
+    proptest::prop_assert_eq!(pop_correlation(&target), Some(11));
+    proptest::prop_assert_eq!(pop_correlation(&target), Some(22));
     Ok(())
 }
 
 #[test]
-fn rollback_of_partial_transfer_restores_both_fifos_and_indices() -> TestResult {
+fn rollback_of_partial_transfer_restores_both_fifos_and_indices()
+-> proptest::test_runner::TestCaseResult {
     let mut source = ShardCommandQueue::new(3)?;
     let mut target = ShardCommandQueue::new(3)?;
     target.enqueue(inspect(92, 10))?;
@@ -75,7 +78,7 @@ fn rollback_of_partial_transfer_restores_both_fifos_and_indices() -> TestResult 
     source.enqueue(inspect(91, 22))?;
     source.stage_migration_source()?;
     target.prepare_migration_target(&source)?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         source
             .migration
             .stage
@@ -83,17 +86,18 @@ fn rollback_of_partial_transfer_restores_both_fifos_and_indices() -> TestResult 
         TransferProgress::Accepted
     );
     target.rollback_migration_pair(&mut source)?;
-    assert_eq!(source.pending_for(RunId::new(91)), 2);
-    assert_eq!(target.pending_for(RunId::new(92)), 1);
-    assert_eq!(target.pending_for(RunId::new(91)), 0);
-    assert_eq!(pop_correlation(&target), Some(10));
-    assert_eq!(pop_correlation(&source), Some(11));
-    assert_eq!(pop_correlation(&source), Some(22));
+    proptest::prop_assert_eq!(source.pending_for(RunId::new(91)), 2);
+    proptest::prop_assert_eq!(target.pending_for(RunId::new(92)), 1);
+    proptest::prop_assert_eq!(target.pending_for(RunId::new(91)), 0);
+    proptest::prop_assert_eq!(pop_correlation(&target), Some(10));
+    proptest::prop_assert_eq!(pop_correlation(&source), Some(11));
+    proptest::prop_assert_eq!(pop_correlation(&source), Some(22));
     Ok(())
 }
 
 #[test]
-fn full_destination_refuses_transfer_then_delivers_exactly_once_in_order() -> TestResult {
+fn full_destination_refuses_transfer_then_delivers_exactly_once_in_order()
+-> proptest::test_runner::TestCaseResult {
     let mut source = ShardCommandQueue::new(3)?;
     let target = ShardCommandQueue::new(1)?;
     target.enqueue(inspect(92, 10))?;
@@ -101,34 +105,34 @@ fn full_destination_refuses_transfer_then_delivers_exactly_once_in_order() -> Te
     source.enqueue(inspect(91, 22))?;
     source.stage_migration_source()?;
     for _ in 0..2 {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             source
                 .migration
                 .stage
                 .transfer_front(QueuePush(&target.inner)),
             TransferProgress::Refused
         );
-        assert_eq!(source.migration.stage.len(), 2);
-        assert_eq!(target.len(), 1);
+        proptest::prop_assert_eq!(source.migration.stage.len(), 2);
+        proptest::prop_assert_eq!(target.len(), 1);
     }
-    assert_eq!(pop_correlation(&target), Some(10));
-    assert_eq!(
+    proptest::prop_assert_eq!(pop_correlation(&target), Some(10));
+    proptest::prop_assert_eq!(
         source
             .migration
             .stage
             .transfer_front(QueuePush(&target.inner)),
         TransferProgress::Accepted
     );
-    assert_eq!(pop_correlation(&target), Some(11));
-    assert_eq!(
+    proptest::prop_assert_eq!(pop_correlation(&target), Some(11));
+    proptest::prop_assert_eq!(
         source
             .migration
             .stage
             .transfer_front(QueuePush(&target.inner)),
         TransferProgress::Accepted
     );
-    assert_eq!(pop_correlation(&target), Some(22));
-    assert_eq!(
+    proptest::prop_assert_eq!(pop_correlation(&target), Some(22));
+    proptest::prop_assert_eq!(
         source
             .migration
             .stage
@@ -139,25 +143,26 @@ fn full_destination_refuses_transfer_then_delivers_exactly_once_in_order() -> Te
 }
 
 #[test]
-fn partially_staged_source_stays_fenced_instead_of_reordering() -> TestResult {
+fn partially_staged_source_stays_fenced_instead_of_reordering()
+-> proptest::test_runner::TestCaseResult {
     let mut queue = ShardCommandQueue::new(3)?;
     queue.enqueue(inspect(91, 11))?;
     queue.enqueue(inspect(91, 22))?;
     queue.fence_migration()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         queue.migration.stage.fill_one(|| queue.inner.pop()),
         TransferProgress::Accepted
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         queue.restore_migration_source(),
         Err(RuntimeError::UnsupportedOperation {
             operation: "migration_restore_without_complete_staging",
         })
     );
-    assert!(queue.is_migration_fenced());
-    assert_eq!(queue.migration.stage.entries().count(), 1);
-    assert_eq!(queue.inner.len(), 1);
-    assert_eq!(queue.pending_for(RunId::new(91)), 2);
+    proptest::prop_assert!(queue.is_migration_fenced());
+    proptest::prop_assert_eq!(queue.migration.stage.entries().count(), 1);
+    proptest::prop_assert_eq!(queue.inner.len(), 1);
+    proptest::prop_assert_eq!(queue.pending_for(RunId::new(91)), 2);
     Ok(())
 }
 
@@ -182,27 +187,31 @@ fn assert_fenced_shard_refuses_progress(shard: &mut crate::shard::Shard) {
 }
 
 #[test]
-fn empty_fenced_destination_refuses_tick_and_shutdown_before_empty_success() -> TestResult {
-    let mut shard = fenced_test_shard()?;
+fn empty_fenced_destination_refuses_tick_and_shutdown_before_empty_success()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = fenced_test_shard()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let run = RunId::new(93);
     let tenant = Some(vb_core::ids::TenantId::new(9));
     shard.reserve_admission_quota(run, tenant, 7)?;
     shard.command_queue.fence_migration()?;
     for _ in 0..2 {
         assert_fenced_shard_refuses_progress(&mut shard);
-        assert_eq!(shard.command_queue.len(), 0);
-        assert!(shard.command_queue.inner.is_empty());
-        assert_eq!(shard.command_queue.migration.stage.len(), 0);
-        assert_eq!(shard.global_cost_usage(), 7);
-        assert_eq!(shard.charged_quotas.get(&run), Some(&(tenant, 7)));
-        assert_eq!(shard.command_queue.pending_for(run), 0);
+        proptest::prop_assert_eq!(shard.command_queue.len(), 0);
+        proptest::prop_assert!(shard.command_queue.inner.is_empty());
+        proptest::prop_assert_eq!(shard.command_queue.migration.stage.len(), 0);
+        proptest::prop_assert_eq!(shard.global_cost_usage(), 7);
+        proptest::prop_assert_eq!(shard.charged_quotas.get(&run), Some(&(tenant, 7)));
+        proptest::prop_assert_eq!(shard.command_queue.pending_for(run), 0);
     }
     Ok(())
 }
 
 #[test]
-fn partially_staged_source_tick_and_shutdown_preserve_envelope_custody() -> TestResult {
-    let mut shard = fenced_test_shard()?;
+fn partially_staged_source_tick_and_shutdown_preserve_envelope_custody()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = fenced_test_shard()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let quota = PendingQuotaReservation {
         tenant: Some(vb_core::ids::TenantId::new(9)),
         cost_units: 7,
@@ -216,26 +225,26 @@ fn partially_staged_source_tick_and_shutdown_preserve_envelope_custody() -> Test
     shard.command_queue.enqueue(inspect(91, 22))?;
     shard.command_queue.fence_migration()?;
     let queue = &mut shard.command_queue;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         queue.migration.stage.fill_one(|| queue.inner.pop()),
         TransferProgress::Accepted
     );
     for _ in 0..2 {
         assert_fenced_shard_refuses_progress(&mut shard);
-        assert_eq!(shard.global_cost_usage(), 7);
-        assert_eq!(shard.command_queue.len(), 2);
-        assert_eq!(shard.command_queue.pending_for(RunId::new(91)), 2);
-        assert_eq!(shard.command_queue.inner.len(), 1);
-        assert_eq!(shard.command_queue.migration.stage.len(), 1);
+        proptest::prop_assert_eq!(shard.global_cost_usage(), 7);
+        proptest::prop_assert_eq!(shard.command_queue.len(), 2);
+        proptest::prop_assert_eq!(shard.command_queue.pending_for(RunId::new(91)), 2);
+        proptest::prop_assert_eq!(shard.command_queue.inner.len(), 1);
+        proptest::prop_assert_eq!(shard.command_queue.migration.stage.len(), 1);
         let staged = shard
             .command_queue
             .migration_entries()
             .next()
-            .ok_or("missing staged envelope")?;
-        assert_eq!(staged.command, inspect(91, 11));
-        assert_eq!(staged.quota, Some(quota));
-        assert!(shard.command_queue.pop_queued().is_none());
-        assert_eq!(
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing staged envelope"))?;
+        proptest::prop_assert_eq!(&staged.command, &inspect(91, 11));
+        proptest::prop_assert_eq!(staged.quota, Some(quota));
+        proptest::prop_assert!(shard.command_queue.pop_queued().is_none());
+        proptest::prop_assert_eq!(
             shard.command_queue.restore_migration_source(),
             Err(RuntimeError::UnsupportedOperation {
                 operation: "migration_restore_without_complete_staging",
@@ -246,9 +255,9 @@ fn partially_staged_source_tick_and_shutdown_preserve_envelope_custody() -> Test
         .command_queue
         .inner
         .pop()
-        .ok_or("missing raw envelope")?;
-    assert_eq!(raw.command, inspect(91, 22));
-    assert_eq!(raw.quota, None);
-    assert!(shard.command_queue.is_migration_fenced());
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing raw envelope"))?;
+    proptest::prop_assert_eq!(raw.command, inspect(91, 22));
+    proptest::prop_assert_eq!(raw.quota, None);
+    proptest::prop_assert!(shard.command_queue.is_migration_fenced());
     Ok(())
 }

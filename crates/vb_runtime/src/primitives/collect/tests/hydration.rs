@@ -1,29 +1,49 @@
 #[test]
 fn collect_next_immediate_duplicate_page_with_intervening_allocations_returns_duplicate_and_preserves_state()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let mut scenario = CollectScenario::start(
         vec![SlotValue::I64(11), SlotValue::I64(22), SlotValue::I64(33)],
         3,
         1,
     )?;
-    let page1 = scenario.current_page()?;
+    let page1 = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let unrelated_before_next = scenario
         .store
         .insert_list(Box::from([SlotValue::I64(900)]))
-        .map_err(|e| format!("insert unrelated list before next: {e:?}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "insert unrelated list before next: {e:?}"
+            ))
+        })?;
 
-    assert_eq!(scenario.next()?, vb_core::EngineSignal::Continue);
-    let page2 = scenario.current_page()?;
+    proptest::prop_assert_eq!(
+        scenario
+            .next()
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        vb_core::EngineSignal::Continue
+    );
+    let page2 = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let unrelated_after_next = scenario
         .store
         .insert_list(Box::from([SlotValue::I64(901)]))
-        .map_err(|e| format!("insert unrelated list after next: {e:?}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "insert unrelated list after next: {e:?}"
+            ))
+        })?;
     let before = scenario
         .states
         .capture_state(scenario.run.run_id(), scenario.collector)
-        .ok_or("expected live collect state before duplicate rejection".to_owned())?;
+        .ok_or("expected live collect state before duplicate rejection".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    scenario.write_collector_page(page1)?;
+    scenario
+        .write_collector_page(page1)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let result = collect_next(
         &mut scenario.run,
         &mut scenario.store,
@@ -33,34 +53,37 @@ fn collect_next_immediate_duplicate_page_with_intervening_allocations_returns_du
         scenario.done,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         unrelated_before_next,
         ListId::new(
             page1
                 .get()
                 .checked_add(1)
-                .ok_or("page1 list id overflow".to_owned())?
+                .ok_or("page1 list id overflow".to_owned())
+                .map_err(proptest::test_runner::TestCaseError::fail)?
         )
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         page2,
         ListId::new(
             unrelated_before_next
                 .get()
                 .checked_add(1)
-                .ok_or("unrelated list id overflow".to_owned())?
+                .ok_or("unrelated list id overflow".to_owned())
+                .map_err(proptest::test_runner::TestCaseError::fail)?
         )
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         unrelated_after_next,
         ListId::new(
             page2
                 .get()
                 .checked_add(1)
-                .ok_or("page2 list id overflow".to_owned())?
+                .ok_or("page2 list id overflow".to_owned())
+                .map_err(proptest::test_runner::TestCaseError::fail)?
         )
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::CollectPageOrderViolation {
             kind: CollectPageOrderViolationKind::Duplicate,
@@ -70,40 +93,61 @@ fn collect_next_immediate_duplicate_page_with_intervening_allocations_returns_du
             observed_page: page1,
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         scenario
             .states
             .capture_state(scenario.run.run_id(), scenario.collector),
         Some(before)
     );
-    assert_eq!(slot_list_id(&scenario.run, scenario.collector)?, page1);
+    proptest::prop_assert_eq!(
+        slot_list_id(&scenario.run, scenario.collector)
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        page1
+    );
     assert_slot_list_items(
         &scenario.run,
         &scenario.store,
         SlotIdx::new(0),
         &[SlotValue::I64(11), SlotValue::I64(22), SlotValue::I64(33)],
-    );
+    )?;
     Ok(())
 }
 
 #[test]
-fn collect_next_stale_page_returns_order_violation_stale_and_preserves_state() -> Result<(), String>
-{
+fn collect_next_stale_page_returns_order_violation_stale_and_preserves_state()
+-> proptest::test_runner::TestCaseResult {
     let mut scenario = CollectScenario::start(
         vec![SlotValue::I64(7), SlotValue::I64(8), SlotValue::I64(9)],
         3,
         1,
     )?;
-    let page1 = scenario.current_page()?;
-    assert_eq!(scenario.next()?, vb_core::EngineSignal::Continue);
-    assert_eq!(scenario.next()?, vb_core::EngineSignal::Continue);
-    let page3 = scenario.current_page()?;
+    let page1 = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
+        scenario
+            .next()
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        vb_core::EngineSignal::Continue
+    );
+    proptest::prop_assert_eq!(
+        scenario
+            .next()
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        vb_core::EngineSignal::Continue
+    );
+    let page3 = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let before = scenario
         .states
         .capture_state(scenario.run.run_id(), scenario.collector)
-        .ok_or("expected live collect state before stale rejection".to_owned())?;
+        .ok_or("expected live collect state before stale rejection".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    scenario.write_collector_page(page1)?;
+    scenario
+        .write_collector_page(page1)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let result = collect_next(
         &mut scenario.run,
         &mut scenario.store,
@@ -113,7 +157,7 @@ fn collect_next_stale_page_returns_order_violation_stale_and_preserves_state() -
         scenario.done,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::CollectPageOrderViolation {
             kind: CollectPageOrderViolationKind::Stale,
@@ -123,7 +167,7 @@ fn collect_next_stale_page_returns_order_violation_stale_and_preserves_state() -
             observed_page: page1,
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         scenario
             .states
             .capture_state(scenario.run.run_id(), scenario.collector),
@@ -134,23 +178,30 @@ fn collect_next_stale_page_returns_order_violation_stale_and_preserves_state() -
 
 #[test]
 fn collect_next_future_page_returns_order_violation_out_of_order_and_preserves_state()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let mut scenario = CollectScenario::start(
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
         3,
         1,
     )?;
-    let expected_page = scenario.current_page()?;
+    let expected_page = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let before = scenario
         .states
         .capture_state(scenario.run.run_id(), scenario.collector)
-        .ok_or("expected live collect state before future-page rejection".to_owned())?;
+        .ok_or("expected live collect state before future-page rejection".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let future_page = scenario
         .store
         .insert_list(Box::from([SlotValue::I64(99)]))
-        .map_err(|e| format!("insert future page: {e:?}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("insert future page: {e:?}"))
+        })?;
 
-    scenario.write_collector_page(future_page)?;
+    scenario
+        .write_collector_page(future_page)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let result = collect_next(
         &mut scenario.run,
         &mut scenario.store,
@@ -160,7 +211,7 @@ fn collect_next_future_page_returns_order_violation_out_of_order_and_preserves_s
         scenario.done,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::CollectPageOrderViolation {
             kind: CollectPageOrderViolationKind::OutOfOrder,
@@ -170,7 +221,7 @@ fn collect_next_future_page_returns_order_violation_out_of_order_and_preserves_s
             observed_page: future_page,
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         scenario
             .states
             .capture_state(scenario.run.run_id(), scenario.collector),
@@ -181,7 +232,7 @@ fn collect_next_future_page_returns_order_violation_out_of_order_and_preserves_s
         &scenario.store,
         SlotIdx::new(0),
         &[SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
     Ok(())
 }
 
@@ -222,12 +273,14 @@ fn collect_hydration_corrupt_extra_returns_decode_failed_and_no_state() {
 }
 
 #[test]
-fn recovered_collect_state_rejects_run_mismatch_and_inserts_no_state() -> Result<(), String> {
+fn recovered_collect_state_rejects_run_mismatch_and_inserts_no_state()
+-> proptest::test_runner::TestCaseResult {
     let durable_run = RunId::new(3801);
     let encoded_run = RunId::new(9999);
     let collector = SlotIdx::new(1);
     let state = qi37_3_valid_state(encoded_run, collector, ListId::new(10), ListId::new(20));
-    let extra = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
+    let extra = postcard::to_allocvec(&state)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode state: {e:?}")))?;
     let event = JournalEvent::SlotWrittenEvent {
         run: durable_run,
         seq: EventSeq::new(3),
@@ -237,7 +290,7 @@ fn recovered_collect_state_rejects_run_mismatch_and_inserts_no_state() -> Result
         attempt: 1,
     };
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         hydrate_collect_states_from_recovered_journal(&[event]),
         Err(EngineError::CollectExtraHydrationFailed {
             kind: CollectExtraHydrationFailureKind::RunMismatch {
@@ -249,7 +302,7 @@ fn recovered_collect_state_rejects_run_mismatch_and_inserts_no_state() -> Result
             event_seq: Some(CoreEventSeq::new(3)),
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         CollectStates::new().capture_state(durable_run, collector),
         None
     );
@@ -257,12 +310,14 @@ fn recovered_collect_state_rejects_run_mismatch_and_inserts_no_state() -> Result
 }
 
 #[test]
-fn recovered_collect_state_rejects_slot_mismatch_and_inserts_no_state() -> Result<(), String> {
+fn recovered_collect_state_rejects_slot_mismatch_and_inserts_no_state()
+-> proptest::test_runner::TestCaseResult {
     let run_id = RunId::new(3801);
     let event_slot = SlotIdx::new(1);
     let encoded_slot = SlotIdx::new(2);
     let state = qi37_3_valid_state(run_id, encoded_slot, ListId::new(10), ListId::new(20));
-    let extra = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
+    let extra = postcard::to_allocvec(&state)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode state: {e:?}")))?;
     let event = JournalEvent::SlotWrittenEvent {
         run: run_id,
         seq: EventSeq::new(4),
@@ -272,7 +327,7 @@ fn recovered_collect_state_rejects_slot_mismatch_and_inserts_no_state() -> Resul
         attempt: 1,
     };
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         hydrate_collect_states_from_recovered_journal(&[event]),
         Err(EngineError::CollectExtraHydrationFailed {
             kind: CollectExtraHydrationFailureKind::SlotMismatch {
@@ -284,21 +339,23 @@ fn recovered_collect_state_rejects_slot_mismatch_and_inserts_no_state() -> Resul
             event_seq: Some(CoreEventSeq::new(4)),
         })
     );
-    assert_eq!(CollectStates::new().capture_state(run_id, event_slot), None);
+    proptest::prop_assert_eq!(CollectStates::new().capture_state(run_id, event_slot), None);
     Ok(())
 }
 
 #[test]
-fn collect_hydration_current_page_mismatch_returns_page_mismatch_and_no_state() -> Result<(), String>
-{
+fn collect_hydration_current_page_mismatch_returns_page_mismatch_and_no_state()
+-> proptest::test_runner::TestCaseResult {
     let run_id = RunId::new(3802);
     let collector = SlotIdx::new(1);
     let expected_page = ListId::new(21);
     let actual_page = ListId::new(20);
     let state = qi37_3_valid_state(run_id, collector, ListId::new(10), actual_page);
-    let extra = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
-    let encoded_value = postcard::to_allocvec(&SlotValue::List(expected_page))
-        .map_err(|e| format!("encode slot value: {e:?}"))?;
+    let extra = postcard::to_allocvec(&state)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode state: {e:?}")))?;
+    let encoded_value = postcard::to_allocvec(&SlotValue::List(expected_page)).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("encode slot value: {e:?}"))
+    })?;
     let event = JournalEvent::SlotWrittenEvent {
         run: run_id,
         seq: EventSeq::new(5),
@@ -309,7 +366,7 @@ fn collect_hydration_current_page_mismatch_returns_page_mismatch_and_no_state() 
     };
     let mut states = CollectStates::new();
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         states.hydrate_journal_events(&[event]),
         Err(EngineError::CollectExtraHydrationFailed {
             kind: CollectExtraHydrationFailureKind::CurrentPageMismatch {
@@ -321,17 +378,18 @@ fn collect_hydration_current_page_mismatch_returns_page_mismatch_and_no_state() 
             event_seq: Some(CoreEventSeq::new(5)),
         })
     );
-    assert_eq!(states.capture_state(run_id, collector), None);
+    proptest::prop_assert_eq!(states.capture_state(run_id, collector), None);
     Ok(())
 }
 
 #[test]
 fn collect_hydration_corrupt_slot_value_with_collect_extra_returns_decode_failed_and_no_state()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let run_id = RunId::new(3803);
     let collector = SlotIdx::new(1);
     let state = qi37_3_valid_state(run_id, collector, ListId::new(10), ListId::new(20));
-    let extra = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
+    let extra = postcard::to_allocvec(&state)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode state: {e:?}")))?;
     let event = JournalEvent::SlotWrittenEvent {
         run: run_id,
         seq: EventSeq::new(6),
@@ -342,7 +400,7 @@ fn collect_hydration_corrupt_slot_value_with_collect_extra_returns_decode_failed
     };
     let mut states = CollectStates::new();
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         states.hydrate_journal_events(&[event]),
         Err(EngineError::CollectExtraHydrationFailed {
             kind: CollectExtraHydrationFailureKind::DecodeFailed,
@@ -351,13 +409,13 @@ fn collect_hydration_corrupt_slot_value_with_collect_extra_returns_decode_failed
             event_seq: Some(CoreEventSeq::new(6)),
         })
     );
-    assert_eq!(states.capture_state(run_id, collector), None);
+    proptest::prop_assert_eq!(states.capture_state(run_id, collector), None);
     Ok(())
 }
 
 #[test]
-fn collect_page_returns_continue_signal_on_success() {
-    let mut run = fresh_frame();
+fn collect_page_returns_continue_signal_on_success() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
@@ -368,19 +426,20 @@ fn collect_page_returns_continue_signal_on_success() {
         &mut store,
         collector,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
     let result = collect_page(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    Ok(())
 }
 
 #[test]
-fn collect_page_returns_type_mismatch_when_collector_is_bool() {
-    let mut run = fresh_frame();
+fn collect_page_returns_type_mismatch_when_collector_is_bool()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
-    run.write_slot(collector, SlotValue::Bool(true))
-        .expect("write must succeed");
+    run.write_slot(collector, SlotValue::Bool(true))?;
     let result = collect_page(
         &mut run,
         &mut store,
@@ -389,23 +448,24 @@ fn collect_page_returns_type_mismatch_when_collector_is_bool() {
         StepIdx::new(1),
         StepIdx::new(2),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "list",
             found: "boolean"
         })
     );
+    Ok(())
 }
 
 #[test]
-fn collect_page_returns_type_mismatch_when_collector_is_null() {
-    let mut run = fresh_frame();
+fn collect_page_returns_type_mismatch_when_collector_is_null()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
-    run.write_slot(collector, SlotValue::Null)
-        .expect("write must succeed");
+    run.write_slot(collector, SlotValue::Null)?;
     let result = collect_page(
         &mut run,
         &mut store,
@@ -414,60 +474,64 @@ fn collect_page_returns_type_mismatch_when_collector_is_null() {
         StepIdx::new(1),
         StepIdx::new(2),
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "list",
             found: "null"
         })
     );
+    Ok(())
 }
 
 #[test]
-fn collect_page_handles_empty_list_collector() {
-    let mut run = fresh_frame();
+fn collect_page_handles_empty_list_collector() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
-    list_in_slot(&mut run, &mut store, collector, vec![]);
+    list_in_slot(&mut run, &mut store, collector, vec![])?;
     let result = collect_page(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn collect_page_works_with_collector_slot_at_zero() {
-    let mut run = fresh_frame();
+fn collect_page_works_with_collector_slot_at_zero() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::ZERO;
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
-    list_in_slot(&mut run, &mut store, collector, vec![SlotValue::I64(42)]);
+    list_in_slot(&mut run, &mut store, collector, vec![SlotValue::I64(42)])?;
     let result = collect_page(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn collect_page_does_not_panic_with_max_slot_collector() {
-    let mut run = fresh_frame();
+fn collect_page_does_not_panic_with_max_slot_collector() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::new(7);
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
-    list_in_slot(&mut run, &mut store, collector, vec![SlotValue::I64(99)]);
+    list_in_slot(&mut run, &mut store, collector, vec![SlotValue::I64(99)])?;
     let result = collect_page(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn collect_page_succeeds_with_heterogeneous_list_items() {
-    let mut run = fresh_frame();
+fn collect_page_succeeds_with_heterogeneous_list_items() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let collector = SlotIdx::new(0);
@@ -483,13 +547,14 @@ fn collect_page_succeeds_with_heterogeneous_list_items() {
             SlotValue::Null,
             SlotValue::I64(2),
         ],
-    );
+    )?;
     let result = collect_page(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    Ok(())
 }
 
 #[test]
-fn collect_total_items_consumed_survives_completion() -> Result<(), String> {
+fn collect_total_items_consumed_survives_completion() -> proptest::test_runner::TestCaseResult {
     let mut scenario = CollectScenario::start(
         vec![
             SlotValue::I64(1),
@@ -501,41 +566,50 @@ fn collect_total_items_consumed_survives_completion() -> Result<(), String> {
         5,
         2,
     )?;
-    assert_eq!(scenario.states.total_items_consumed(), 2);
-    scenario.next()?;
-    assert_eq!(scenario.states.total_items_consumed(), 4);
-    scenario.next()?;
-    assert_eq!(scenario.states.total_items_consumed(), 5);
-    scenario.next()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(scenario.states.total_items_consumed(), 2);
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(scenario.states.total_items_consumed(), 4);
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(scenario.states.total_items_consumed(), 5);
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
         scenario
             .states
             .capture_state(scenario.run.run_id(), scenario.collector),
         None
     );
-    assert_eq!(scenario.states.total_items_consumed(), 5);
+    proptest::prop_assert_eq!(scenario.states.total_items_consumed(), 5);
     Ok(())
 }
 
 #[test]
-fn collect_total_items_consumed_ignores_duplicate_upsert() -> Result<(), String> {
+fn collect_total_items_consumed_ignores_duplicate_upsert() -> proptest::test_runner::TestCaseResult
+{
     let mut scenario = CollectScenario::start(vec![SlotValue::I64(1), SlotValue::I64(2)], 2, 2)?;
-    assert_eq!(scenario.states.total_items_consumed(), 2);
-    let page = scenario.current_page()?;
+    proptest::prop_assert_eq!(scenario.states.total_items_consumed(), 2);
+    let page = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let live = scenario
         .states
         .find(scenario.run.run_id(), scenario.collector, page)
-        .ok_or("live state missing for re-upsert".to_owned())?;
-    scenario
-        .states
-        .upsert(live)
-        .map_err(|error| format!("re-upsert: {error:?}"))?;
-    assert_eq!(scenario.states.total_items_consumed(), 2);
+        .ok_or("live state missing for re-upsert".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    scenario.states.upsert(live).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("re-upsert: {error:?}"))
+    })?;
+    proptest::prop_assert_eq!(scenario.states.total_items_consumed(), 2);
     Ok(())
 }
 
 #[test]
-fn collect_total_pages_delivered_survives_completion() -> Result<(), String> {
+fn collect_total_pages_delivered_survives_completion() -> proptest::test_runner::TestCaseResult {
     let mut scenario = CollectScenario::start(
         vec![
             SlotValue::I64(1),
@@ -547,36 +621,45 @@ fn collect_total_pages_delivered_survives_completion() -> Result<(), String> {
         5,
         2,
     )?;
-    assert_eq!(scenario.states.total_pages_delivered(), 1);
-    scenario.next()?;
-    assert_eq!(scenario.states.total_pages_delivered(), 2);
-    scenario.next()?;
-    assert_eq!(scenario.states.total_pages_delivered(), 3);
-    scenario.next()?;
-    assert_eq!(
+    proptest::prop_assert_eq!(scenario.states.total_pages_delivered(), 1);
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(scenario.states.total_pages_delivered(), 2);
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(scenario.states.total_pages_delivered(), 3);
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
         scenario
             .states
             .capture_state(scenario.run.run_id(), scenario.collector),
         None
     );
-    assert_eq!(scenario.states.total_pages_delivered(), 3);
+    proptest::prop_assert_eq!(scenario.states.total_pages_delivered(), 3);
     Ok(())
 }
 
 #[test]
-fn collect_total_pages_delivered_ignores_duplicate_upsert() -> Result<(), String> {
+fn collect_total_pages_delivered_ignores_duplicate_upsert() -> proptest::test_runner::TestCaseResult
+{
     let mut scenario = CollectScenario::start(vec![SlotValue::I64(1), SlotValue::I64(2)], 2, 2)?;
-    assert_eq!(scenario.states.total_pages_delivered(), 1);
-    let page = scenario.current_page()?;
+    proptest::prop_assert_eq!(scenario.states.total_pages_delivered(), 1);
+    let page = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let live = scenario
         .states
         .find(scenario.run.run_id(), scenario.collector, page)
-        .ok_or("live state missing for re-upsert".to_owned())?;
-    scenario
-        .states
-        .upsert(live)
-        .map_err(|error| format!("re-upsert: {error:?}"))?;
-    assert_eq!(scenario.states.total_pages_delivered(), 1);
+        .ok_or("live state missing for re-upsert".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    scenario.states.upsert(live).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("re-upsert: {error:?}"))
+    })?;
+    proptest::prop_assert_eq!(scenario.states.total_pages_delivered(), 1);
     Ok(())
 }
 
@@ -600,43 +683,46 @@ fn collect_page_event(
 }
 
 #[test]
-fn collect_hydration_finalization_marker_removes_state_and_keeps_totals() -> Result<(), String> {
+fn collect_hydration_finalization_marker_removes_state_and_keeps_totals()
+-> proptest::test_runner::TestCaseResult {
     let run_id = RunId::new(3810);
     let collector = SlotIdx::new(1);
     let output = SlotIdx::new(2);
     let page = ListId::new(20);
     let state = qi37_3_valid_state(run_id, collector, ListId::new(10), page);
-    let pagination = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
-    let marker =
-        super::encode_finalization_extra(collector).map_err(|e| format!("encode marker: {e:?}"))?;
+    let pagination = postcard::to_allocvec(&state)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode state: {e:?}")))?;
+    let marker = super::encode_finalization_extra(collector)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode marker: {e:?}")))?;
     let mut states = CollectStates::new();
 
     states
-        .hydrate_journal_events(&[collect_page_event(run_id, 1, collector, page, pagination)?])
-        .map_err(|e| format!("hydrate page: {e:?}"))?;
-    assert_eq!(states.capture_state(run_id, collector), Some(state));
+        .hydrate_journal_events(&[collect_page_event(run_id, 1, collector, page, pagination)
+            .map_err(proptest::test_runner::TestCaseError::fail)?])
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("hydrate page: {e:?}")))?;
+    proptest::prop_assert_eq!(states.capture_state(run_id, collector), Some(state));
     let consumed = states.total_items_consumed();
     let delivered = states.total_pages_delivered();
-    assert!(consumed > 0 && delivered > 0);
+    proptest::prop_assert!(consumed > 0 && delivered > 0);
 
     states
-        .hydrate_journal_events(&[collect_page_event(
-            run_id,
-            2,
-            output,
-            ListId::new(30),
-            marker,
-        )?])
-        .map_err(|e| format!("hydrate finalization: {e:?}"))?;
+        .hydrate_journal_events(&[
+            collect_page_event(run_id, 2, output, ListId::new(30), marker)
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
+        ])
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("hydrate finalization: {e:?}"))
+        })?;
 
-    assert_eq!(states.capture_state(run_id, collector), None);
-    assert_eq!(states.total_items_consumed(), consumed);
-    assert_eq!(states.total_pages_delivered(), delivered);
+    proptest::prop_assert_eq!(states.capture_state(run_id, collector), None);
+    proptest::prop_assert_eq!(states.total_items_consumed(), consumed);
+    proptest::prop_assert_eq!(states.total_pages_delivered(), delivered);
     Ok(())
 }
 
 #[test]
-fn collect_hydration_finalization_marker_only_removes_named_collector() -> Result<(), String> {
+fn collect_hydration_finalization_marker_only_removes_named_collector()
+-> proptest::test_runner::TestCaseResult {
     let run_id = RunId::new(3811);
     let kept = SlotIdx::new(1);
     let finalized = SlotIdx::new(3);
@@ -645,13 +731,18 @@ fn collect_hydration_finalization_marker_only_removes_named_collector() -> Resul
     let mut states = CollectStates::new();
     for (run, slot) in [(run_id, kept), (run_id, finalized), (other_run, finalized)] {
         let state = qi37_3_valid_state(run, slot, ListId::new(10), page);
-        let extra = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
+        let extra = postcard::to_allocvec(&state).map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("encode state: {e:?}"))
+        })?;
         states
-            .hydrate_journal_events(&[collect_page_event(run, 1, slot, page, extra)?])
-            .map_err(|e| format!("hydrate page: {e:?}"))?;
+            .hydrate_journal_events(&[collect_page_event(run, 1, slot, page, extra)
+                .map_err(proptest::test_runner::TestCaseError::fail)?])
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("hydrate page: {e:?}"))
+            })?;
     }
-    let marker =
-        super::encode_finalization_extra(finalized).map_err(|e| format!("encode marker: {e:?}"))?;
+    let marker = super::encode_finalization_extra(finalized)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode marker: {e:?}")))?;
 
     states
         .hydrate_journal_events(&[collect_page_event(
@@ -660,25 +751,29 @@ fn collect_hydration_finalization_marker_only_removes_named_collector() -> Resul
             SlotIdx::new(4),
             ListId::new(30),
             marker,
-        )?])
-        .map_err(|e| format!("hydrate finalization: {e:?}"))?;
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail)?])
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("hydrate finalization: {e:?}"))
+        })?;
 
-    assert!(states.capture_state(run_id, kept).is_some());
-    assert_eq!(states.capture_state(run_id, finalized), None);
-    assert!(states.capture_state(other_run, finalized).is_some());
+    proptest::prop_assert!(states.capture_state(run_id, kept).is_some());
+    proptest::prop_assert_eq!(states.capture_state(run_id, finalized), None);
+    proptest::prop_assert!(states.capture_state(other_run, finalized).is_some());
     Ok(())
 }
 
 #[test]
 fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let run_id = RunId::new(3813);
     let collector = SlotIdx::new(1);
     let page = ListId::new(20);
     let state = qi37_3_valid_state(run_id, collector, ListId::new(10), page);
-    let pagination = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
-    let valid =
-        super::encode_finalization_extra(collector).map_err(|e| format!("encode marker: {e:?}"))?;
+    let pagination = postcard::to_allocvec(&state)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode state: {e:?}")))?;
+    let valid = super::encode_finalization_extra(collector)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("encode marker: {e:?}")))?;
     let truncated = valid[..5].to_vec();
     let mut trailing = valid.clone();
     trailing.push(0x00);
@@ -692,8 +787,11 @@ fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state(
                 collector,
                 page,
                 pagination.clone(),
-            )?])
-            .map_err(|e| format!("hydrate page: {e:?}"))?;
+            )
+            .map_err(proptest::test_runner::TestCaseError::fail)?])
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("hydrate page: {e:?}"))
+            })?;
 
         let result = states.hydrate_journal_events(&[collect_page_event(
             run_id,
@@ -701,9 +799,10 @@ fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state(
             SlotIdx::new(2),
             ListId::new(30),
             extra,
-        )?]);
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail)?]);
 
-        assert!(
+        proptest::prop_assert!(
             matches!(
                 result,
                 Err(EngineError::CollectExtraHydrationFailed {
@@ -713,10 +812,11 @@ fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state(
             ),
             "{label}: {result:?}"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             states.capture_state(run_id, collector),
             Some(state),
-            "{label}"
+            "{}",
+            format_args!("{label}")
         );
     }
     Ok(())

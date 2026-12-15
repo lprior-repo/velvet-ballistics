@@ -1,6 +1,6 @@
 #[test]
-fn vb_y4pa_001_for_each_two_item_reentry() {
-    let mut run = fresh_frame();
+fn vb_y4pa_001_for_each_two_item_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let input = SlotIdx::new(0);
@@ -14,7 +14,7 @@ fn vb_y4pa_001_for_each_two_item_reentry() {
         &mut store,
         input,
         vec![SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
 
     let start_result = for_each_start(
         &mut run,
@@ -26,12 +26,12 @@ fn vb_y4pa_001_for_each_two_item_reentry() {
         done,
         Some(iterator_slot),
     );
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let next_result = for_each_next(
         &mut run,
@@ -42,15 +42,16 @@ fn vb_y4pa_001_for_each_two_item_reentry() {
         Some(item_slot),
     );
 
-    assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
 
-    assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(20));
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(20));
+    Ok(())
 }
 
 #[test]
-fn vb_y4pa_002_reduce_reentry() {
-    let mut run = fresh_frame();
+fn vb_y4pa_002_reduce_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let input = SlotIdx::new(0);
@@ -64,9 +65,9 @@ fn vb_y4pa_002_reduce_reentry() {
         &mut store,
         input,
         vec![SlotValue::I64(5), SlotValue::I64(6)],
-    );
+    )?;
 
-    let plan = minimal_workflow();
+    let plan = minimal_workflow()?;
     let start_result = reduce_start(
         &plan,
         &mut run,
@@ -79,11 +80,11 @@ fn vb_y4pa_002_reduce_reentry() {
         done,
         Some(iterator_slot),
     );
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let next_result = reduce_next(
         &mut run,
@@ -95,13 +96,14 @@ fn vb_y4pa_002_reduce_reentry() {
         Some(SlotIdx::new(4)),
     );
 
-    assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn vb_y4pa_003_collect_next_reentry() {
-    let mut run = fresh_frame();
+fn vb_y4pa_003_collect_next_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = CollectStates::new();
 
@@ -120,7 +122,7 @@ fn vb_y4pa_003_collect_next_reentry() {
             SlotValue::I64(30),
             SlotValue::I64(40),
         ],
-    );
+    )?;
 
     let start_result = collect_start(
         &mut run,
@@ -134,11 +136,11 @@ fn vb_y4pa_003_collect_next_reentry() {
         Some(collector_slot),
         None,
     );
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let next_result = collect_next(
         &mut run,
@@ -149,13 +151,14 @@ fn vb_y4pa_003_collect_next_reentry() {
         done,
     );
 
-    assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn vb_y4pa_004_collect_page_reentry() {
-    let mut run = fresh_frame();
+fn vb_y4pa_004_collect_page_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = CollectStates::new();
 
@@ -169,7 +172,7 @@ fn vb_y4pa_004_collect_page_reentry() {
         &mut store,
         source,
         vec![SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
 
     let _ = collect_start(
         &mut run,
@@ -185,8 +188,8 @@ fn vb_y4pa_004_collect_page_reentry() {
     );
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let page_result = collect_page(
         &mut run,
@@ -197,53 +200,56 @@ fn vb_y4pa_004_collect_page_reentry() {
         done,
     );
 
-    assert_eq!(page_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(page_result, Ok(vb_core::EngineSignal::Continue));
+    Ok(())
 }
 
 #[test]
-fn vb_y4pa_005_repeat_attempt_reentry() {
-    let mut run = fresh_frame();
+fn vb_y4pa_005_repeat_attempt_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
 
     let attempt_slot = SlotIdx::new(0);
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
     let start_result = repeat_start(&mut run, 3, body, done, Some(attempt_slot));
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let attempt_result = repeat_attempt(&mut run, attempt_slot, body, done);
 
-    assert_eq!(attempt_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(attempt_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn vb_y4pa_006_repeat_check_reentry() {
-    let mut run = fresh_frame();
+fn vb_y4pa_006_repeat_check_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
 
     let attempt_slot = SlotIdx::new(0);
     let done = StepIdx::new(2);
     let next_body = StepIdx::new(1);
 
     let packed: i64 = (3_i64 << 32) | 1_i64;
-    run.write_slot(attempt_slot, SlotValue::I64(packed))
-        .unwrap();
+    run.write_slot(attempt_slot, SlotValue::I64(packed))?;
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let check_result = repeat_check(&mut run, attempt_slot, done, Some(next_body), StepIdx::ZERO);
 
-    assert_eq!(check_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), next_body);
+    proptest::prop_assert_eq!(check_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), next_body);
+    Ok(())
 }
 
-fn minimal_workflow() -> vb_core::workflow::CompiledWorkflow {
+fn minimal_workflow()
+-> Result<vb_core::workflow::CompiledWorkflow, proptest::test_runner::TestCaseError> {
     use vb_core::value::ConstValue;
     use vb_core::workflow::{
         CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
@@ -265,13 +271,12 @@ fn minimal_workflow() -> vb_core::workflow::CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         input_slots: Box::from([]),
     };
-    CompiledWorkflow::try_from_parts(parts).unwrap()
+    Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
 
-
 #[test]
-fn tc005_for_each_three_item_reentry() {
-    let mut run = fresh_frame();
+fn tc005_for_each_three_item_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let input = SlotIdx::new(0);
@@ -285,7 +290,7 @@ fn tc005_for_each_three_item_reentry() {
         &mut store,
         input,
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
-    );
+    )?;
 
     let start_result = for_each_start(
         &mut run,
@@ -297,13 +302,13 @@ fn tc005_for_each_three_item_reentry() {
         done,
         Some(iterator_slot),
     );
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(10));
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(10));
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let next1 = for_each_next(
         &mut run,
@@ -313,12 +318,12 @@ fn tc005_for_each_three_item_reentry() {
         done,
         Some(item_slot),
     );
-    assert_eq!(next1, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(20));
+    proptest::prop_assert_eq!(next1, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(20));
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let next2 = for_each_next(
         &mut run,
@@ -328,12 +333,12 @@ fn tc005_for_each_three_item_reentry() {
         done,
         Some(item_slot),
     );
-    assert_eq!(next2, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(30));
+    proptest::prop_assert_eq!(next2, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(30));
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let next_done = for_each_next(
         &mut run,
@@ -343,13 +348,14 @@ fn tc005_for_each_three_item_reentry() {
         done,
         Some(item_slot),
     );
-    assert_eq!(next_done, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(next_done, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    Ok(())
 }
 
 #[test]
-fn tc006_for_each_empty_list_does_not_reenter() {
-    let mut run = fresh_frame();
+fn tc006_for_each_empty_list_does_not_reenter() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let input = SlotIdx::new(0);
@@ -358,7 +364,7 @@ fn tc006_for_each_empty_list_does_not_reenter() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    list_in_slot(&mut run, &mut store, input, vec![]);
+    list_in_slot(&mut run, &mut store, input, vec![])?;
 
     let start_result = for_each_start(
         &mut run,
@@ -370,18 +376,16 @@ fn tc006_for_each_empty_list_does_not_reenter() {
         done,
         Some(iterator_slot),
     );
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
 
-    assert_eq!(
-        run.step_state(body).unwrap(),
-        vb_core::frame::StepState::Pending
-    );
+    proptest::prop_assert_eq!(run.step_state(body)?, vb_core::frame::StepState::Pending);
+    Ok(())
 }
 
 #[test]
-fn tc007_reduce_three_item_accumulator() {
-    let mut run = fresh_frame();
+fn tc007_reduce_three_item_accumulator() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let input = SlotIdx::new(0);
@@ -395,9 +399,9 @@ fn tc007_reduce_three_item_accumulator() {
         &mut store,
         input,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
 
-    let plan = minimal_workflow_with_const(0i64);
+    let plan = minimal_workflow_with_const(0i64)?;
     let start_result = reduce_start(
         &plan,
         &mut run,
@@ -410,11 +414,11 @@ fn tc007_reduce_three_item_accumulator() {
         done,
         Some(iterator_slot),
     );
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let next1 = reduce_next(
         &mut run,
@@ -425,11 +429,11 @@ fn tc007_reduce_three_item_accumulator() {
         done,
         Some(SlotIdx::new(4)),
     );
-    assert_eq!(next1, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(next1, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let next2 = reduce_next(
         &mut run,
@@ -440,11 +444,11 @@ fn tc007_reduce_three_item_accumulator() {
         done,
         Some(SlotIdx::new(4)),
     );
-    assert_eq!(next2, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(next2, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let done_result = reduce_next(
         &mut run,
@@ -455,13 +459,14 @@ fn tc007_reduce_three_item_accumulator() {
         done,
         Some(SlotIdx::new(4)),
     );
-    assert_eq!(done_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(done_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    Ok(())
 }
 
 #[test]
-fn tc008_reduce_body_succeeded_resets_on_reentry() {
-    let mut run = fresh_frame();
+fn tc008_reduce_body_succeeded_resets_on_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let input = SlotIdx::new(0);
@@ -475,9 +480,9 @@ fn tc008_reduce_body_succeeded_resets_on_reentry() {
         &mut store,
         input,
         vec![SlotValue::I64(5), SlotValue::I64(6)],
-    );
+    )?;
 
-    let plan = minimal_workflow_with_const(0i64);
+    let plan = minimal_workflow_with_const(0i64)?;
     reduce_start(
         &plan,
         &mut run,
@@ -489,16 +494,14 @@ fn tc008_reduce_body_succeeded_resets_on_reentry() {
         body,
         done,
         Some(iterator_slot),
-    )
-    .ok()
-    .unwrap();
+    )?;
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Succeeded
     );
 
@@ -511,13 +514,14 @@ fn tc008_reduce_body_succeeded_resets_on_reentry() {
         done,
         Some(SlotIdx::new(4)),
     );
-    assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    Ok(())
 }
 
 #[test]
-fn tc009_collect_four_page_reentry() {
-    let mut run = fresh_frame();
+fn tc009_collect_four_page_reentry() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = CollectStates::new();
 
@@ -540,7 +544,7 @@ fn tc009_collect_four_page_reentry() {
             SlotValue::I64(7),
             SlotValue::I64(8),
         ],
-    );
+    )?;
 
     let start_result = collect_start(
         &mut run,
@@ -554,13 +558,13 @@ fn tc009_collect_four_page_reentry() {
         Some(collector_slot),
         None,
     );
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
     let body_step = StepIdx::new(1);
 
     for _page in 0..3 {
-        run.mark_running(body_step).unwrap();
-        run.mark_succeeded(body_step).unwrap();
+        run.mark_running(body_step)?;
+        run.mark_succeeded(body_step)?;
 
         let next = collect_next(
             &mut run,
@@ -570,12 +574,12 @@ fn tc009_collect_four_page_reentry() {
             body,
             done,
         );
-        assert_eq!(next, Ok(vb_core::EngineSignal::Continue));
-        assert_eq!(run.pc(), body);
+        proptest::prop_assert_eq!(next, Ok(vb_core::EngineSignal::Continue));
+        proptest::prop_assert_eq!(run.pc(), body);
     }
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let final_next = collect_next(
         &mut run,
@@ -585,13 +589,14 @@ fn tc009_collect_four_page_reentry() {
         body,
         done,
     );
-    assert_eq!(final_next, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(final_next, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    Ok(())
 }
 
 #[test]
-fn tc010_collect_page_body_succeeded_resets() {
-    let mut run = fresh_frame();
+fn tc010_collect_page_body_succeeded_resets() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = CollectStates::new();
 
@@ -610,7 +615,7 @@ fn tc010_collect_page_body_succeeded_resets() {
             SlotValue::I64(30),
             SlotValue::I64(40),
         ],
-    );
+    )?;
 
     collect_start(
         &mut run,
@@ -623,15 +628,13 @@ fn tc010_collect_page_body_succeeded_resets() {
         done,
         Some(collector_slot),
         None,
-    )
-    .ok()
-    .unwrap();
+    )?;
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Succeeded
     );
 
@@ -643,67 +646,70 @@ fn tc010_collect_page_body_succeeded_resets() {
         body,
         done,
     );
-    assert_eq!(page_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    proptest::prop_assert_eq!(page_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Pending
     );
+    Ok(())
 }
 
 #[test]
-fn tc011_repeat_max_attempts_exhausted() {
-    let mut run = fresh_frame();
+fn tc011_repeat_max_attempts_exhausted() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
 
     let attempt_slot = SlotIdx::new(0);
     let done = StepIdx::new(2);
     let next_body = StepIdx::new(1);
 
     let packed: i64 = (3_i64 << 32) | 2_i64;
-    run.write_slot(attempt_slot, SlotValue::I64(packed))
-        .unwrap();
+    run.write_slot(attempt_slot, SlotValue::I64(packed))?;
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     let check_result = repeat_check(&mut run, attempt_slot, done, Some(next_body), StepIdx::ZERO);
-    assert_eq!(check_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(check_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
 
-    let updated = match *run.read_slot(attempt_slot).unwrap() {
+    let updated = match *run.read_slot(attempt_slot)? {
         SlotValue::I64(v) => v,
-        _ => panic!("expected I64"),
+        _ => return Err(proptest::test_runner::TestCaseError::fail("expected I64")),
     };
     let (_, current) = decode_packed(updated);
-    assert_eq!(current, 3);
+    proptest::prop_assert_eq!(current, 3);
+    Ok(())
 }
 
 #[test]
-fn tc012_repeat_body_state_resets_on_each_attempt() {
-    let mut run = fresh_frame();
+fn tc012_repeat_body_state_resets_on_each_attempt() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
 
     let attempt_slot = SlotIdx::new(0);
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
     let start_result = repeat_start(&mut run, 3, body, done, Some(attempt_slot));
-    assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
     let body_step = StepIdx::new(1);
 
     for _attempt in 0..3 {
-        run.mark_running(body_step).unwrap();
-        run.mark_succeeded(body_step).unwrap();
+        run.mark_running(body_step)?;
+        run.mark_succeeded(body_step)?;
 
         let attempt_result = repeat_attempt(&mut run, attempt_slot, body, done);
-        assert_eq!(attempt_result, Ok(vb_core::EngineSignal::Continue));
-        assert_eq!(run.pc(), body);
+        proptest::prop_assert_eq!(attempt_result, Ok(vb_core::EngineSignal::Continue));
+        proptest::prop_assert_eq!(run.pc(), body);
     }
+    Ok(())
 }
 
 #[test]
-fn tc013_for_each_next_jumps_to_done_when_iterator_empty() {
-    let mut run = fresh_frame();
+fn tc013_for_each_next_jumps_to_done_when_iterator_empty() -> proptest::test_runner::TestCaseResult
+{
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let iterator_slot = SlotIdx::new(0);
@@ -711,10 +717,10 @@ fn tc013_for_each_next_jumps_to_done_when_iterator_empty() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    list_in_slot(&mut run, &mut store, iterator_slot, vec![]);
+    list_in_slot(&mut run, &mut store, iterator_slot, vec![])?;
 
     let body_step = StepIdx::new(1);
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_succeeded(body_step)?;
 
     let result = for_each_next(
         &mut run,
@@ -725,13 +731,14 @@ fn tc013_for_each_next_jumps_to_done_when_iterator_empty() {
         Some(item_slot),
     );
 
-    assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    Ok(())
 }
 
 #[test]
-fn tc014_reduce_next_rejects_empty_iterator_state() {
-    let mut run = fresh_frame();
+fn tc014_reduce_next_rejects_empty_iterator_state() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let iterator_slot = SlotIdx::new(0);
@@ -739,7 +746,7 @@ fn tc014_reduce_next_rejects_empty_iterator_state() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    list_in_slot(&mut run, &mut store, iterator_slot, vec![]);
+    list_in_slot(&mut run, &mut store, iterator_slot, vec![])?;
     let before = run.pc();
 
     let result = reduce_next(
@@ -752,11 +759,12 @@ fn tc014_reduce_next_rejects_empty_iterator_state() {
         Some(SlotIdx::new(2)),
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(vb_core::EngineError::InternalInvariantViolation {
             reason: "iterator state must be a 2-element list".into()
         })
     );
-    assert_eq!(run.pc(), before);
+    proptest::prop_assert_eq!(run.pc(), before);
+    Ok(())
 }

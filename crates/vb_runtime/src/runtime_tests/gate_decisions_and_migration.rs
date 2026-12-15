@@ -1,39 +1,49 @@
 #[test]
-fn runtime_counters_snapshot_starts_at_zero() {
+fn runtime_counters_snapshot_starts_at_zero() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(3) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 0);
-    assert_eq!(snap.runs_completed, 0);
-    assert_eq!(snap.runs_failed, 0);
-    assert_eq!(snap.steps_executed, 0);
+    proptest::prop_assert_eq!(snap.runs_submitted, 0);
+    proptest::prop_assert_eq!(snap.runs_completed, 0);
+    proptest::prop_assert_eq!(snap.runs_failed, 0);
+    proptest::prop_assert_eq!(snap.steps_executed, 0);
+    Ok(())
 }
 
 #[test]
-fn runtime_submit_compiled_delegates_to_submit_direct() {
+fn runtime_submit_compiled_delegates_to_submit_direct() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
     let Some(wf) = finished_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = vb_core::ids::RunId::new(42);
-    assert_eq!(runtime.submit_compiled(run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(runtime.submit_compiled(run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 1);
-    assert_eq!(snap.runs_completed, 1);
+    proptest::prop_assert_eq!(snap.runs_submitted, 1);
+    proptest::prop_assert_eq!(snap.runs_completed, 1);
+    Ok(())
 }
 
 #[test]
-fn runtime_fail_action_routes_to_run_shard() {
+fn runtime_fail_action_routes_to_run_shard() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
     let ticket = ActionTicket {
         run: vb_core::ids::RunId::new(1),
         step: StepIdx::ZERO,
@@ -52,24 +62,31 @@ fn runtime_fail_action_routes_to_run_shard() {
     };
     let failure = ActionFailureCode::Rejected.into();
     let result = runtime.fail_action(ticket, failure);
-    assert_eq!(result, Ok(()));
+    proptest::prop_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn runtime_answer_ask_routes_to_run_shard() {
+fn runtime_answer_ask_routes_to_run_shard() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
     let run = vb_core::ids::RunId::new(1);
     let Some(wf) = ask_waiting_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
     let ticket = runtime
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
-        .expect("suspended ask must issue a ticket");
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("suspended ask must issue a ticket")
+        })?;
     let answer = AskAnswer {
         ticket,
         answer_slot: SlotIdx::new(2),
@@ -77,7 +94,8 @@ fn runtime_answer_ask_routes_to_run_shard() {
         taint: Taint::Clean,
         encoded_len: 1u32,
     };
-    assert_eq!(runtime.answer_ask(answer), Ok(()));
+    proptest::prop_assert_eq!(runtime.answer_ask(answer), Ok(()));
+    Ok(())
 }
 
 #[derive(Debug, Default)]
@@ -202,22 +220,24 @@ fn gate_digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
 }
 
-fn gate_role() -> ApproverRole {
-    ApproverRole::new("deploy-approver".to_string()).unwrap()
+fn gate_role() -> Result<ApproverRole, proptest::test_runner::TestCaseError> {
+    Ok(ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
 }
 
-fn gate_person(value: &str) -> ApproverId {
-    ApproverId::new(value.to_string()).unwrap()
+fn gate_person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseError> {
+    Ok(ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
 }
 
-fn gate_fixture(run: RunId, id: u64) -> ManualGate {
-    ManualGate {
+fn gate_fixture(run: RunId, id: u64) -> Result<ManualGate, proptest::test_runner::TestCaseError> {
+    Ok(ManualGate {
         id: GateId::new(id),
         run,
         action: ActionId::new(9),
         risk: RiskClass::High,
         compensatable: false,
-        required_role: gate_role(),
+        required_role: gate_role()?,
         separation_of_duties: SeparationOfDuties::DistinctFromRequester,
         evidence_bundle_digest: gate_digest(1),
         prompt_digest: gate_digest(2),
@@ -225,23 +245,26 @@ fn gate_fixture(run: RunId, id: u64) -> ManualGate {
         escalation_policy_digest: gate_digest(3),
         break_glass_allowed: true,
         approval_reason_required: true,
-    }
+    })
 }
 
-fn gate_input_fixture(id: u64, decision: GateDecision) -> GateDecisionInput {
-    GateDecisionInput {
+fn gate_input_fixture(
+    id: u64,
+    decision: GateDecision,
+) -> Result<GateDecisionInput, proptest::test_runner::TestCaseError> {
+    Ok(GateDecisionInput {
         gate: GateId::new(id),
         decision,
-        approver: gate_person("alice"),
-        approver_role: gate_role(),
-        requester: gate_person("bob"),
+        approver: gate_person("alice")?,
+        approver_role: gate_role()?,
+        requester: gate_person("bob")?,
         reason: Some("checked the rollout plan".to_string()),
         evidence_shown: true,
         evidence_bundle_digest: gate_digest(1),
         delegated_to: None,
         break_glass_justification: None,
         decided_at_ms: 500,
-    }
+    })
 }
 
 fn gate_chain_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
@@ -288,86 +311,90 @@ fn gate_chain_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 fn running_runtime_with_open_gate(
     run: RunId,
     gate_id: u64,
-) -> (Runtime, Arc<GateDecisionTestJournal>) {
-    let shard_count = NonZeroUsize::new(1).expect("one shard");
+) -> Result<(Runtime, Arc<GateDecisionTestJournal>), proptest::test_runner::TestCaseError> {
+    let shard_count = NonZeroUsize::new(1)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("one shard"))?;
     let journal = GateDecisionTestJournal::shared();
-    let mut runtime = Runtime::new(shard_count, runtime_config(), journal.clone()).expect("valid test configuration");
-    let workflow = gate_chain_workflow().expect("chain workflow must compile");
-    assert_eq!(runtime.submit_compiled(run, workflow), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    let gate = gate_fixture(run, gate_id);
-    let shard = runtime
-        .shards
-        .first_mut()
-        .expect("single-shard runtime must hold one shard");
-    assert_eq!(shard.open_gate(gate, 0, gate_person("bob")), Ok(()));
-    (runtime, journal)
+    let mut runtime = Runtime::new(shard_count, runtime_config(), journal.clone())?;
+    let workflow = gate_chain_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("chain workflow must compile"))?;
+    proptest::prop_assert_eq!(runtime.submit_compiled(run, workflow), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    let gate = gate_fixture(run, gate_id)?;
+    let shard = runtime.shards.first_mut().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("single-shard runtime must hold one shard")
+    })?;
+    proptest::prop_assert_eq!(shard.open_gate(gate, 0, gate_person("bob")?), Ok(()));
+    Ok((runtime, journal))
 }
 
 #[test]
-fn runtime_submit_gate_decision_approves_open_gate() {
+fn runtime_submit_gate_decision_approves_open_gate() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(93001);
-    let (mut runtime, journal) = running_runtime_with_open_gate(run, 7);
-    assert_eq!(
-        runtime.submit_gate_decision(run, gate_input_fixture(7, GateDecision::Approve)),
+    let (mut runtime, journal) = running_runtime_with_open_gate(run, 7)?;
+    proptest::prop_assert_eq!(
+        runtime.submit_gate_decision(run, gate_input_fixture(7, GateDecision::Approve)?),
         Ok(())
     );
-    assert_eq!(runtime.tick_all(), Ok(true));
-    let shard = runtime
-        .shards
-        .first()
-        .expect("single-shard runtime must hold one shard");
-    assert_eq!(
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    let shard = runtime.shards.first().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("single-shard runtime must hold one shard")
+    })?;
+    proptest::prop_assert_eq!(
         shard.open_gate_for(run),
         None,
         "gate must close after the approved decision"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.runtime_state_get(run),
         Some(RuntimeState::Running),
         "run must resume after the approved decision"
     );
-    let decisions = journal.decisions().expect("decision journal must read");
-    assert_eq!(
+    let decisions = journal.decisions()?;
+    proptest::prop_assert_eq!(
         decisions.len(),
         1,
         "approval must journal exactly one decision"
     );
-    let decision = decisions
-        .into_iter()
-        .next()
-        .expect("one decision must be journaled");
-    assert_eq!(decision.outcome, GateOutcome::Approved);
-    assert!(decision.receipt.is_some(), "approval must carry a receipt");
+    let decision = decisions.into_iter().next().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("one decision must be journaled")
+    })?;
+    proptest::prop_assert_eq!(decision.outcome, GateOutcome::Approved);
+    proptest::prop_assert!(decision.receipt.is_some(), "approval must carry a receipt");
+    Ok(())
 }
 
 #[test]
-fn runtime_submit_gate_decision_rejects_unknown_gate() {
+fn runtime_submit_gate_decision_rejects_unknown_gate() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(93002);
-    let shard_count = NonZeroUsize::new(1).expect("one shard");
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    let workflow = gate_chain_workflow().expect("chain workflow must compile");
-    assert_eq!(runtime.submit_compiled(run, workflow), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(
-        runtime.submit_gate_decision(run, gate_input_fixture(7, GateDecision::Approve)),
+    let shard_count = NonZeroUsize::new(1)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("one shard"))?;
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
+    let workflow = gate_chain_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("chain workflow must compile"))?;
+    proptest::prop_assert_eq!(runtime.submit_compiled(run, workflow), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(
+        runtime.submit_gate_decision(run, gate_input_fixture(7, GateDecision::Approve)?),
         Err(RuntimeError::GateNotOpen {
             gate: GateId::new(7)
         }),
         "a decision for a gate that was never opened must be rejected"
     );
+    Ok(())
 }
 
 #[test]
-fn runtime_submit_gate_decision_rejects_run_mismatch() {
+fn runtime_submit_gate_decision_rejects_run_mismatch() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(93003);
     let other = RunId::new(93004);
-    let (mut runtime, _journal) = running_runtime_with_open_gate(run, 7);
-    let workflow = gate_chain_workflow().expect("chain workflow must compile");
-    assert_eq!(runtime.submit_compiled(other, workflow), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(
-        runtime.submit_gate_decision(other, gate_input_fixture(7, GateDecision::Approve)),
+    let (mut runtime, _journal) = running_runtime_with_open_gate(run, 7)?;
+    let workflow = gate_chain_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("chain workflow must compile"))?;
+    proptest::prop_assert_eq!(runtime.submit_compiled(other, workflow), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(
+        runtime.submit_gate_decision(other, gate_input_fixture(7, GateDecision::Approve)?),
         Err(RuntimeError::GateRunMismatch {
             gate: GateId::new(7),
             expected: run,
@@ -375,60 +402,70 @@ fn runtime_submit_gate_decision_rejects_run_mismatch() {
         }),
         "a decision naming another run must be rejected with the typed mismatch"
     );
-    let shard = runtime
-        .shards
-        .first()
-        .expect("single-shard runtime must hold one shard");
-    assert_eq!(
+    let shard = runtime.shards.first().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("single-shard runtime must hold one shard")
+    })?;
+    proptest::prop_assert_eq!(
         shard.open_gate_for(run),
         Some(GateId::new(7)),
         "gate must stay open after a rejected mismatched decision"
     );
+    Ok(())
 }
 
 #[test]
-fn runtime_submit_gate_decision_rejects_unknown_run() {
-    let shard_count = NonZeroUsize::new(1).expect("one shard");
-    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    assert_eq!(
+fn runtime_submit_gate_decision_rejects_unknown_run() -> proptest::test_runner::TestCaseResult {
+    let shard_count = NonZeroUsize::new(1)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("one shard"))?;
+    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
+    proptest::prop_assert_eq!(
         runtime.submit_gate_decision(
             RunId::new(93005),
-            gate_input_fixture(7, GateDecision::Approve)
+            gate_input_fixture(7, GateDecision::Approve)?
         ),
         Err(RuntimeError::RunNotFound),
         "a decision for a run the runtime does not own must be rejected"
     );
+    Ok(())
 }
 
 #[test]
-fn runtime_answer_ask_finds_run_on_migrated_shard() {
+fn runtime_answer_ask_finds_run_on_migrated_shard() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    let run = vb_core::ids::RunId::new(1);
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
+    let run = vb_core::ids::RunId::new(2);
     let home_index = runtime.shard_index(run);
-    if home_index != 0 {
-        return;
-    }
+    proptest::prop_assert_eq!(home_index, 0);
     let destination = 1usize;
     let Some(wf) = ask_waiting_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert!(runtime.shards[home_index].run_state_contains(run));
+    proptest::prop_assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert!(runtime.shards[home_index].run_state_contains(run));
     let ticket_before = runtime.shards[home_index]
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
-        .expect("source shard must issue a ticket before migration");
-    assert_eq!(
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "source shard must issue a ticket before migration",
+            )
+        })?;
+    proptest::prop_assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
     let ticket = runtime
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
-        .expect("migrated suspended ask must issue a ticket");
-    assert_eq!(ticket, ticket_before);
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("migrated suspended ask must issue a ticket")
+        })?;
+    proptest::prop_assert_eq!(ticket, ticket_before);
     let answer = AskAnswer {
         ticket,
         answer_slot: SlotIdx::new(2),
@@ -436,79 +473,97 @@ fn runtime_answer_ask_finds_run_on_migrated_shard() {
         taint: Taint::Clean,
         encoded_len: 1u32,
     };
-    assert_eq!(runtime.answer_ask(answer), Ok(()));
+    proptest::prop_assert_eq!(runtime.answer_ask(answer), Ok(()));
+    Ok(())
 }
 
 #[test]
-fn runtime_answer_ask_returns_run_not_found_for_unknown_run() {
+fn runtime_answer_ask_returns_run_not_found_for_unknown_run()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    assert_eq!(
+    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
+    proptest::prop_assert_eq!(
         runtime.lookup_pending_ask_ticket(vb_core::ids::RunId::new(424242), StepIdx::ZERO),
         None
     );
+    Ok(())
 }
 
 #[test]
-fn runtime_cancel_run_finds_run_on_migrated_shard() {
+fn runtime_cancel_run_finds_run_on_migrated_shard() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
     let Some(run) = (1..=64)
         .map(vb_core::ids::RunId::new)
         .find(|candidate| runtime.shard_index(*candidate) == 0)
     else {
-        panic!("no run id in 1..=64 homes to shard 0");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "no run id in 1..=64 homes to shard 0",
+        ));
     };
     let home_index = 0usize;
     let destination = 1usize;
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert!(runtime.shards[home_index].run_state_contains(run));
-    assert_eq!(
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert!(runtime.shards[home_index].run_state_contains(run));
+    proptest::prop_assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
-    assert!(runtime.shards[destination].run_state_contains(run));
-    assert_eq!(runtime.cancel_run(run), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert!(!runtime.shards[destination].run_state_contains(run));
+    proptest::prop_assert!(runtime.shards[destination].run_state_contains(run));
+    proptest::prop_assert_eq!(runtime.cancel_run(run), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert!(!runtime.shards[destination].run_state_contains(run));
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_failed, 1);
+    proptest::prop_assert_eq!(snap.runs_failed, 1);
+    Ok(())
 }
 
 #[test]
-fn runtime_snapshot_run_finds_run_on_migrated_shard() {
+fn runtime_snapshot_run_finds_run_on_migrated_shard() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
     let Some(run) = (1..=64)
         .map(vb_core::ids::RunId::new)
         .find(|candidate| runtime.shard_index(*candidate) == 0)
     else {
-        panic!("no run id in 1..=64 homes to shard 0");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "no run id in 1..=64 homes to shard 0",
+        ));
     };
     let home_index = 0usize;
     let destination = 1usize;
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
-    assert!(runtime.shards[destination].run_state_contains(run));
-    assert!(!runtime.shards[home_index].run_state_contains(run));
-    assert_eq!(
+    proptest::prop_assert!(runtime.shards[destination].run_state_contains(run));
+    proptest::prop_assert!(!runtime.shards[home_index].run_state_contains(run));
+    proptest::prop_assert_eq!(
         runtime.shards[home_index].snapshot_run(run, 42),
         InspectResponse::NotFound {
             run,
@@ -517,61 +572,72 @@ fn runtime_snapshot_run_finds_run_on_migrated_shard() {
     );
     match runtime.snapshot_run(run, 42) {
         Ok(InspectResponse::Found(snapshot)) => {
-            assert_eq!(snapshot.run, run);
+            proptest::prop_assert_eq!(snapshot.run, run);
         }
-        other => panic!("expected Found snapshot for migrated run, got {other:?}"),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected Found snapshot for migrated run, got {other:?}"
+            )));
+        }
     }
+    Ok(())
 }
 
-
 #[test]
-fn runtime_list_events_finds_run_on_migrated_shard() {
+fn runtime_list_events_finds_run_on_migrated_shard() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    let run = vb_core::ids::RunId::new(1);
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
+    let run = vb_core::ids::RunId::new(2);
     let home_index = runtime.shard_index(run);
-    if home_index != 0 {
-        return;
-    }
+    proptest::prop_assert_eq!(home_index, 0);
     let destination = 1usize;
     let Some(wf) = ask_waiting_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert!(runtime.shards[home_index].run_state_contains(run));
-    assert_eq!(
+    proptest::prop_assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert!(runtime.shards[home_index].run_state_contains(run));
+    proptest::prop_assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
     let result = runtime.list_events(run);
-    assert!(matches!(result, Ok(_)));
+    proptest::prop_assert!(matches!(result, Ok(_)));
+    Ok(())
 }
 
 #[test]
-fn runtime_take_inspect_response_finds_run_on_migrated_shard() {
+fn runtime_take_inspect_response_finds_run_on_migrated_shard()
+-> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    let run = vb_core::ids::RunId::new(1);
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
+    let run = vb_core::ids::RunId::new(2);
     let home_index = runtime.shard_index(run);
-    if home_index != 0 {
-        return;
-    }
+    proptest::prop_assert_eq!(home_index, 0);
     let destination = 1usize;
     let Some(wf) = ask_waiting_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert!(runtime.shards[home_index].run_state_contains(run));
-    assert_eq!(
+    proptest::prop_assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert!(runtime.shards[home_index].run_state_contains(run));
+    proptest::prop_assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
     let result = runtime.take_inspect_response(run);
-    assert!(matches!(result, Ok(None)));
+    proptest::prop_assert!(matches!(result, Ok(None)));
+    Ok(())
 }

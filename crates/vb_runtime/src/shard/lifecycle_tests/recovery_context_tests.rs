@@ -1,5 +1,5 @@
-
-fn recovery_context_test_shard() -> crate::shard::Shard {
+fn recovery_context_test_shard() -> Result<crate::shard::Shard, proptest::test_runner::TestCaseError>
+{
     let config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 64,
@@ -8,20 +8,22 @@ fn recovery_context_test_shard() -> crate::shard::Shard {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    crate::shard::Shard::new(config).expect("valid test configuration")
+    Ok(crate::shard::Shard::new(config)?)
 }
 
 #[test]
-fn recover_rejects_malformed_command() -> Result<(), Box<dyn std::error::Error>> {
+fn recover_rejects_malformed_command() -> proptest::test_runner::TestCaseResult {
     let workflow = honest_digest_workflow(vb_core::CompiledWorkflow::try_from_parts(
         crash_lab_minimal_parts(vb_core::WorkflowDigest::from_bytes([0; 32])),
-    )?)?;
+    )?)
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut artifact = vb_storage::admission::prepare_compiled_artifact(
         &workflow,
         vb_core::RuntimePolicy::Relaxed,
-        &[action_recovery_test_contract()?],
+        &[action_recovery_test_contract()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?],
     )?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         vb_storage::admission::verify_accepted_artifact(&artifact)?.digest(),
         workflow.digest()
     );
@@ -33,7 +35,7 @@ fn recover_rejects_malformed_command() -> Result<(), Box<dyn std::error::Error>>
         small_config(),
         std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new()),
         action_recovery_artifact_store(artifact),
-    ).expect("valid test configuration");
+    )?;
 
     let frame = vb_core::frame::RunFrame::new(
         vb_core::ids::RunId::new(1),
@@ -53,7 +55,7 @@ fn recover_rejects_malformed_command() -> Result<(), Box<dyn std::error::Error>>
     );
 
     let result = shard.handle_recover(command);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(crate::RuntimeError::Recovery {
             error: vb_storage::JournalError::PostcardDecodeFailed(
@@ -67,17 +69,18 @@ fn recover_rejects_malformed_command() -> Result<(), Box<dyn std::error::Error>>
 }
 
 #[test]
-fn recover_seeds_nonzero_journal_sequence() {
-    let mut shard = recovery_context_test_shard();
+fn recover_seeds_nonzero_journal_sequence() -> proptest::test_runner::TestCaseResult {
+    let mut shard = recovery_context_test_shard()?;
 
     let run = vb_core::ids::RunId::new(42);
     let seq = vb_storage::EventSeq::new(100);
     let result = shard.seed_journal_sequence(run, seq);
-    assert!(result.is_ok(), "seeding a journal sequence must succeed");
+    proptest::prop_assert!(result.is_ok(), "seeding a journal sequence must succeed");
+    Ok(())
 }
 
 #[test]
-fn recover_handles_pending_action_boundary() {
+fn recover_handles_pending_action_boundary() -> proptest::test_runner::TestCaseResult {
     let run = vb_core::ids::RunId::new(1);
     let ticket = vb_core::action::ActionTicket {
         run,
@@ -91,11 +94,12 @@ fn recover_handles_pending_action_boundary() {
         fencing_token: 0,
     };
 
-    let mut shard = recovery_context_test_shard();
+    let mut shard = recovery_context_test_shard()?;
 
     let result = shard.reinject_pending_action(run, ticket);
-    assert!(result.is_err(), "reinject for non-existent run must fail");
-    assert_eq!(result, Err(crate::RuntimeError::RunNotFound));
+    proptest::prop_assert!(result.is_err(), "reinject for non-existent run must fail");
+    proptest::prop_assert_eq!(result, Err(crate::RuntimeError::RunNotFound));
+    Ok(())
 }
 
 #[test]

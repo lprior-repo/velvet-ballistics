@@ -23,7 +23,8 @@ fn fixture_ticket(run: RunId) -> vb_core::action::ActionTicket {
         attempt: 1,
         idempotency_key: 0x0a0b0c0d0e0f1011u128,
         capacity: 3,
-     fencing_token: 0, }
+        fencing_token: 0,
+    }
 }
 
 fn fixture_decision(run: RunId) -> DecisionRecord {
@@ -63,7 +64,7 @@ fn assert_run_a_prefix_flushed(
     run_a: RunId,
     workflow: WorkflowDigest,
     decision: &DecisionRecord,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> proptest::test_runner::TestCaseResult {
     let initial_a = journal.events_for_run(run_a)?;
     let expected = vec![
         JournalEvent::RunAccepted {
@@ -77,8 +78,9 @@ fn assert_run_a_prefix_flushed(
             decision: decision.clone(),
         },
     ];
-    assert_eq!(
-        initial_a, expected,
+    proptest::prop_assert_eq!(
+        initial_a,
+        expected,
         "run_a prefix flushed before strict policy decision"
     );
     Ok(())
@@ -88,7 +90,7 @@ fn append_drain_assert_run_b(
     adapter: &QueuedStorageRuntimeJournal,
     journal: &FjallJournal,
     run_b: RunId,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> proptest::test_runner::TestCaseResult {
     adapter.append_sequenced(
         RuntimeJournalEvent::RunFinished {
             run: run_b,
@@ -105,15 +107,16 @@ fn append_drain_assert_run_b(
         result: SlotIdx::new(1),
         attempt: 1,
     }];
-    assert_eq!(
-        actual_b, expected_b,
+    proptest::prop_assert_eq!(
+        actual_b,
+        expected_b,
         "run_b event persisted after strict decision"
     );
     Ok(())
 }
 
 #[test]
-fn storage_adapter_persists_full_policy_decision_event() -> Result<(), Box<dyn std::error::Error>> {
+fn storage_adapter_persists_full_policy_decision_event() -> proptest::test_runner::TestCaseResult {
     let temp = tempfile::tempdir()?;
     let journal = Arc::new(FjallJournal::open(temp.path(), None)?);
     let adapter = StorageRuntimeJournal::shared_journaled(journal.clone());
@@ -132,16 +135,18 @@ fn storage_adapter_persists_full_policy_decision_event() -> Result<(), Box<dyn s
         seq: EventSeq::new(0),
         decision: decision.clone(),
     }];
-    assert_eq!(
-        actual, expected,
+    proptest::prop_assert_eq!(
+        actual,
+        expected,
         "full durable PolicyDecisionEvent roundtrip"
     );
     Ok(())
 }
 
 #[test]
-fn queued_adapter_drains_prefix_before_strict_decision() -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal, _queue, adapter) = setup_queued_test()?;
+fn queued_adapter_drains_prefix_before_strict_decision() -> proptest::test_runner::TestCaseResult {
+    let (_temp, journal, _queue, adapter) = setup_queued_test()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let run_a = RunId::new(2001);
     let run_b = RunId::new(2002);
     let workflow = WorkflowDigest::from_bytes([17; 32]);

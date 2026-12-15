@@ -2,10 +2,10 @@
 
 use std::num::NonZeroUsize;
 use vb_core::ids::RunId;
+use vb_runtime::RuntimeError;
 use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::types::{Shard, ShardConfig};
 use vb_runtime::trace::{TraceEvent, TraceRing};
-use vb_runtime::{RuntimeError, RuntimeResult};
 
 #[test]
 fn shard_storage_overflow_is_a_typed_error() {
@@ -37,13 +37,13 @@ fn trace_overflow_is_rejected_by_public_constructors() {
 }
 
 #[test]
-fn normal_public_construction_succeeds() -> RuntimeResult<()> {
+fn normal_public_construction_succeeds() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         trace_capacity: 2,
         ..ShardConfig::default()
     };
     let shard = Shard::new(config)?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.command_queue_capacity(),
         config.command_queue_capacity
     );
@@ -52,32 +52,32 @@ fn normal_public_construction_succeeds() -> RuntimeResult<()> {
 }
 
 #[test]
-fn fallible_trace_preserves_fifo_full_and_history() -> RuntimeResult<()> {
+fn fallible_trace_preserves_fifo_full_and_history() -> proptest::test_runner::TestCaseResult {
     let mut ring = TraceRing::try_new(2)?;
     let run = RunId::new(7);
     let first = TraceEvent::RunSubmitted { run };
     let second = TraceEvent::RunSubmitted { run: RunId::new(8) };
-    assert!(ring.push(first.clone()));
-    assert!(ring.push(second.clone()));
-    assert!(!ring.push(first.clone()));
-    assert_eq!(ring.dropped(), 1);
-    assert_eq!(ring.drain(), vec![first.clone(), second]);
-    assert!(ring.pending_is_empty());
-    assert_eq!(ring.history_len(), 2);
-    assert_eq!(ring.snapshot_for_run(run, 2), vec![first]);
+    proptest::prop_assert!(ring.push(first.clone()));
+    proptest::prop_assert!(ring.push(second.clone()));
+    proptest::prop_assert!(!ring.push(first.clone()));
+    proptest::prop_assert_eq!(ring.dropped(), 1);
+    proptest::prop_assert_eq!(ring.drain(), vec![first.clone(), second]);
+    proptest::prop_assert!(ring.pending_is_empty());
+    proptest::prop_assert_eq!(ring.history_len(), 2);
+    proptest::prop_assert_eq!(ring.snapshot_for_run(run, 2), vec![first]);
     Ok(())
 }
 
 #[test]
-fn fallible_zero_trace_clamps_to_one_and_drains_cleanly() -> RuntimeResult<()> {
+fn fallible_zero_trace_clamps_to_one_and_drains_cleanly() -> proptest::test_runner::TestCaseResult {
     let mut ring = TraceRing::try_new(0)?;
-    assert_eq!(ring.capacity(), 1);
+    proptest::prop_assert_eq!(ring.capacity(), 1);
     let event = TraceEvent::RunSubmitted { run: RunId::new(7) };
-    assert!(ring.push(event.clone()));
-    assert_eq!(ring.pending_len(), 1);
-    assert_eq!(ring.drain(), vec![event]);
-    assert!(ring.pending_is_empty());
-    assert_eq!(ring.history_len(), 1);
+    proptest::prop_assert!(ring.push(event.clone()));
+    proptest::prop_assert_eq!(ring.pending_len(), 1);
+    proptest::prop_assert_eq!(ring.drain(), vec![event]);
+    proptest::prop_assert!(ring.pending_is_empty());
+    proptest::prop_assert_eq!(ring.history_len(), 1);
     Ok(())
 }
 

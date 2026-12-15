@@ -45,16 +45,17 @@ fn descriptor(value: u8) -> AggregateResourceBudget {
 }
 
 #[test]
-fn every_recorded_budget_dimension_is_enforced_without_mutation() -> TestResult {
+fn every_recorded_budget_dimension_is_enforced_without_mutation()
+-> proptest::test_runner::TestCaseResult {
     let mut required = descriptor(2);
     required.max_run_time_seconds = 2_592_000;
     let mut enough = descriptor(3);
     enough.max_run_time_seconds = required.max_run_time_seconds;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         validate_recorded_budget_limits(&required, &required),
         Ok(())
     );
-    assert_eq!(validate_recorded_budget_limits(&enough, &required), Ok(()));
+    proptest::prop_assert_eq!(validate_recorded_budget_limits(&enough, &required), Ok(()));
     let deficiencies: [(&str, fn(&mut AggregateResourceBudget)); 27] = [
         ("max_steps_executable", |budget| {
             budget.max_steps_executable = 1
@@ -118,34 +119,41 @@ fn every_recorded_budget_dimension_is_enforced_without_mutation() -> TestResult 
         let mut recorded = enough;
         lower(&mut recorded);
         let before = postcard::to_allocvec(&recorded)?;
-        assert_eq!(
+        proptest::prop_assert_eq!(
             validate_recorded_budget_limits(&recorded, &required),
             Err(cannot_resume_error("admission_budget_insufficient")),
-            "{name}"
+            "{}",
+            format_args!("{name}")
         );
-        assert_eq!(postcard::to_allocvec(&recorded)?, before, "{name}");
+        proptest::prop_assert_eq!(
+            postcard::to_allocvec(&recorded)?,
+            before,
+            "{}",
+            format_args!("{name}")
+        );
     }
     Ok(())
 }
 
 #[test]
-fn recorded_lifetime_is_a_positive_cap_not_a_minimum_reservation() -> TestResult {
+fn recorded_lifetime_is_a_positive_cap_not_a_minimum_reservation()
+-> proptest::test_runner::TestCaseResult {
     let mut required = descriptor(2);
     required.max_run_time_seconds = 2_592_000;
     let mut recorded = descriptor(2);
     recorded.max_run_time_seconds = 3;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         validate_recorded_budget_limits(&recorded, &required),
         Ok(())
     );
 
     recorded.max_run_time_seconds = 0;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         validate_recorded_budget_limits(&recorded, &required),
         Err(cannot_resume_error("admission_budget_lifetime_invalid"))
     );
     recorded.max_run_time_seconds = required.max_run_time_seconds + 1;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         validate_recorded_budget_limits(&recorded, &required),
         Err(cannot_resume_error("admission_budget_lifetime_invalid"))
     );
@@ -223,15 +231,18 @@ fn contract() -> TestResult<ActionContract> {
 }
 
 #[test]
-fn current_requirements_validate_without_replacing_admission_identity_or_limits() -> TestResult {
-    let workflow = workflow()?;
+fn current_requirements_validate_without_replacing_admission_identity_or_limits()
+-> proptest::test_runner::TestCaseResult {
+    let workflow = workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let artifact = vb_storage::admission::prepare_compiled_artifact(
         &workflow,
         RuntimePolicy::Strict,
-        &[contract()?],
+        &[contract()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?],
     )?;
     let required = AggregateResourceBudget::from_workflow(&workflow)?;
-    assert_eq!(required.max_run_time_seconds, 2_592_000);
+    proptest::prop_assert_eq!(required.max_run_time_seconds, 2_592_000);
     let mut recorded = AggregateResourceBudget::from_workflow(&workflow)?;
     recorded.max_run_time_seconds = 3;
     let run = RunId::new(201);
@@ -243,7 +254,10 @@ fn current_requirements_validate_without_replacing_admission_identity_or_limits(
         recorded,
     )
     .with_policy_pin(vb_storage::RunPolicyPin::Pinned(artifact.policy_digest))
-    .with_input_digest(vb_storage::RunInputBinding::Digest(input_digest()?));
+    .with_input_digest(vb_storage::RunInputBinding::Digest(
+        input_digest()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
+    ));
     let before = postcard::to_allocvec(&admission)?;
     validate_recovered_admission_evidence(RecoveredAdmissionEvidence {
         context: RecoveredAdmissionContext {
@@ -255,14 +269,16 @@ fn current_requirements_validate_without_replacing_admission_identity_or_limits(
         artifact: &artifact,
         workflow: &workflow,
     })?;
-    assert_eq!(admission.budget(), Some(recorded));
-    assert_eq!(postcard::to_allocvec(&admission)?, before);
+    proptest::prop_assert_eq!(admission.budget(), Some(recorded));
+    proptest::prop_assert_eq!(postcard::to_allocvec(&admission)?, before);
     Ok(())
 }
 
 #[test]
-fn missing_recorded_budget_fails_closed_without_mutation() -> TestResult {
-    let workflow = workflow()?;
+fn missing_recorded_budget_fails_closed_without_mutation() -> proptest::test_runner::TestCaseResult
+{
+    let workflow = workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let admission = RunAdmission::new(
         WorkflowDigest::from_bytes([8; 32]),
         RunId::new(202),
@@ -270,44 +286,51 @@ fn missing_recorded_budget_fails_closed_without_mutation() -> TestResult {
         RuntimePolicy::Strict,
     );
     let before = postcard::to_allocvec(&admission)?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         validate_recovered_budget(&admission, &workflow),
         Err(cannot_resume_error("admission_budget_missing"))
     );
-    assert_eq!(admission.budget(), None);
-    assert_eq!(postcard::to_allocvec(&admission)?, before);
+    proptest::prop_assert_eq!(admission.budget(), None);
+    proptest::prop_assert_eq!(postcard::to_allocvec(&admission)?, before);
     Ok(())
 }
 
 #[test]
-fn obsolete_admission_bytes_reject_while_current_journal_record_roundtrips() -> TestResult {
+fn obsolete_admission_bytes_reject_while_current_journal_record_roundtrips()
+-> proptest::test_runner::TestCaseResult {
     let admission_bytes = [
         0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
         0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
         0x2a, 0x2a, 0x92, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     ];
     let obsolete_admission: Result<RunAdmission, _> = postcard::from_bytes(&admission_bytes);
-    assert!(obsolete_admission.is_err());
+    proptest::prop_assert!(obsolete_admission.is_err());
 
     let event_bytes = hex_decode(concat!(
         "454a4256010018003c000000260000000000000000000000b18884489ad095c626e5884606c27aa4",
         "33591c671fca1b5f81680b7565ba60957cfdb313189221002a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
         "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a0000"
-    ))?;
+    ))
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let (envelope, event) = vb_storage::codec::decode_journal_event(
         &event_bytes,
         vb_storage::constants::MAGIC_JOURNAL_EVENT,
         vb_storage::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert!(matches!(
-        event,
-        vb_storage::JournalEvent::RunAdmission { .. }
-    ));
-    assert_eq!(
-        blake3::hash(&event_bytes).to_hex().as_str(),
+    proptest::prop_assert!(
+        matches!(event, vb_storage::JournalEvent::RunAdmission { .. }),
+        "assertion failed: {}",
+        stringify!(matches!(
+            event,
+            vb_storage::JournalEvent::RunAdmission { .. }
+        ))
+    );
+    let digest_hex = blake3::hash(&event_bytes).to_hex();
+    proptest::prop_assert_eq!(
+        digest_hex.as_str(),
         "a459f12713fcd76acc67dc04d6717031a057bc55c5e29097c704cf5d14227fb7"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         vb_storage::codec::encode_record(
             envelope.magic,
             event.record_kind(),
@@ -321,7 +344,7 @@ fn obsolete_admission_bytes_reject_while_current_journal_record_roundtrips() -> 
 }
 
 fn hex_decode(value: &str) -> TestResult<Vec<u8>> {
-    if value.len() % 2 != 0 {
+    if !value.len().is_multiple_of(2) {
         return Err("hex fixture must contain pairs".into());
     }
     value
@@ -342,7 +365,9 @@ struct DurableFixture {
     recorded: AggregateResourceBudget,
 }
 
-fn durable_fixture(deficient_cost: bool) -> TestResult<DurableFixture> {
+fn durable_fixture(
+    deficient_cost: bool,
+) -> Result<DurableFixture, proptest::test_runner::TestCaseError> {
     durable_fixture_with_lifetime(deficient_cost, Some(3), true)
 }
 
@@ -350,11 +375,13 @@ fn durable_fixture_with_lifetime(
     deficient_cost: bool,
     lifetime: Option<u64>,
     include_origin: bool,
-) -> TestResult<DurableFixture> {
+) -> Result<DurableFixture, proptest::test_runner::TestCaseError> {
     let dir = tempfile::tempdir()?;
     let journal = Arc::new(vb_storage::FjallJournal::open(dir.path(), None)?);
-    let workflow = workflow()?;
-    let contract = contract()?;
+    let workflow = workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let contract = contract()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let artifact = vb_storage::submit_artifact_with_contracts(
         &journal,
         &workflow,
@@ -373,10 +400,14 @@ fn durable_fixture_with_lifetime(
         &workflow,
         Box::from([(SlotIdx::ZERO, vb_core::SlotValue::I64(7))]),
     )
-    .map_err(|error| format!("create retained input fixture: {error}"))?;
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!(
+            "create retained input fixture: {error}"
+        ))
+    })?;
     let input_digest = inputs.input_digest();
-    let accepted_at_ms =
-        crate::shard::helpers::wall_clock_millis_since_epoch().ok_or("clock unavailable")?;
+    let accepted_at_ms = crate::shard::helpers::wall_clock_millis_since_epoch()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("clock unavailable"))?;
     let current_control = !deficient_cost && lifetime == Some(3) && include_origin;
     if current_control {
         let submission = vb_storage::RunSubmission::new(
@@ -402,20 +433,22 @@ fn durable_fixture_with_lifetime(
             recorded.max_run_time_seconds = seconds;
         }
         if deficient_cost {
-            recorded.max_cost_units = recorded
-                .max_cost_units
-                .checked_sub(1)
-                .ok_or("positive action cost required")?;
+            recorded.max_cost_units = recorded.max_cost_units.checked_sub(1).ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("positive action cost required")
+            })?;
         } else {
-            recorded.max_cost_units = recorded
-                .max_cost_units
-                .checked_add(1)
-                .ok_or("larger recorded cost must remain bounded")?;
+            recorded.max_cost_units = recorded.max_cost_units.checked_add(1).ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail(
+                    "larger recorded cost must remain bounded",
+                )
+            })?;
             if lifetime.is_none_or(|seconds| {
                 seconds > 0
                     && seconds <= vb_core::BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds
             }) {
-                validate_descriptor(&recorded)?;
+                validate_descriptor(&recorded).map_err(|error| {
+                    proptest::test_runner::TestCaseError::fail(error.to_string())
+                })?;
             }
         }
     }
@@ -482,14 +515,10 @@ fn durable_fixture_with_lifetime(
             started_millis: accepted_at_ms,
         });
     }
-    let step_seq: u64 = if current_control {
-        4
-    } else if has_origin {
-        4
-    } else {
-        2
-    };
-    let action_event_seq = step_seq.checked_add(1).ok_or("action seq overflow")?;
+    let step_seq: u64 = if current_control || has_origin { 4 } else { 2 };
+    let action_event_seq = step_seq
+        .checked_add(1)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("action seq overflow"))?;
     events.extend([
         vb_storage::JournalEvent::StepStarted {
             run,
@@ -529,8 +558,7 @@ fn durable_fixture_with_lifetime(
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
-    )
-    .expect("valid test configuration");
+    )?;
     Ok(DurableFixture {
         runtime,
         journal,
@@ -541,8 +569,10 @@ fn durable_fixture_with_lifetime(
 }
 
 #[test]
-fn sufficient_budget_recovery_query_is_a_nonmutating_artifact_control() -> TestResult {
-    let fixture = durable_fixture(false)?;
+fn sufficient_budget_recovery_query_is_a_nonmutating_artifact_control()
+-> proptest::test_runner::TestCaseResult {
+    let fixture = durable_fixture(false)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let before = fixture.journal.events_for_run_full(fixture.run)?;
     let admission_seq = before
         .iter()
@@ -550,41 +580,58 @@ fn sufficient_budget_recovery_query_is_a_nonmutating_artifact_control() -> TestR
             vb_storage::JournalEvent::RunAdmissionBudget { seq, .. } => Some(*seq),
             _ => None,
         })
-        .ok_or("persisted budgeted admission missing")?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("persisted budgeted admission missing")
+        })?;
     let admission_wire = fixture
         .journal
         .get_event_bytes(fixture.run, admission_seq)?
-        .ok_or("persisted budgeted admission bytes missing")?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("persisted budgeted admission bytes missing")
+        })?;
     let state = fixture.runtime.pending_boundary_snapshot(4);
-    let required = AggregateResourceBudget::from_workflow(&workflow()?)?;
-    assert_eq!(required.max_run_time_seconds, 2_592_000);
-    assert_eq!(
+    let required = AggregateResourceBudget::from_workflow(
+        &workflow()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
+    )?;
+    proptest::prop_assert_eq!(required.max_run_time_seconds, 2_592_000);
+    proptest::prop_assert_eq!(
         fixture.recorded.max_run_time_seconds,
         required.max_run_time_seconds
     );
-    assert_eq!(fixture.recorded.max_cost_units, required.max_cost_units);
-    let original = crate::recovery::hydrate_run_admission_from_events(&before)
-        .ok_or("original durable admission missing")?;
-    assert_eq!(original.budget(), Some(fixture.recorded));
+    proptest::prop_assert_eq!(fixture.recorded.max_cost_units, required.max_cost_units);
+    let original =
+        crate::recovery::hydrate_run_admission_from_events(&before).ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("original durable admission missing")
+        })?;
+    proptest::prop_assert_eq!(original.budget(), Some(fixture.recorded));
     let original_bytes = postcard::to_allocvec(&original)?;
     let product = match fixture.runtime.recover_product(fixture.run)? {
         crate::recovery::RuntimeRecoveryProduct::Resumable(product) => product,
-        other => return Err(format!("expected artifact recovery control, got {other:?}").into()),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected artifact recovery control, got {other:?}"
+            )));
+        }
     };
     let command = product.into_recover_command();
     let carried = match &command.admission {
         crate::shard::types::RecoveredAdmissionKind::Historical(admission) => admission,
-        _ => return Err("recovery command lost historical admission".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "recovery command lost historical admission",
+            ));
+        }
     };
-    assert_eq!(carried.as_ref(), &original);
-    assert_eq!(carried.budget(), Some(fixture.recorded));
-    assert_eq!(carried.budget(), Some(required));
-    assert_eq!(postcard::to_allocvec(carried.as_ref())?, original_bytes);
-    assert_eq!(command.run, fixture.run);
-    assert_eq!(command.artifact_digest, original.artifact_digest());
-    assert_eq!(fixture.runtime.pending_boundary_snapshot(4), state);
-    assert_eq!(fixture.journal.events_for_run_full(fixture.run)?, before);
-    assert_eq!(
+    proptest::prop_assert_eq!(carried.as_ref(), &original);
+    proptest::prop_assert_eq!(carried.budget(), Some(fixture.recorded));
+    proptest::prop_assert_eq!(carried.budget(), Some(required));
+    proptest::prop_assert_eq!(postcard::to_allocvec(carried.as_ref())?, original_bytes);
+    proptest::prop_assert_eq!(command.run, fixture.run);
+    proptest::prop_assert_eq!(command.artifact_digest, original.artifact_digest());
+    proptest::prop_assert_eq!(fixture.runtime.pending_boundary_snapshot(4), state);
+    proptest::prop_assert_eq!(fixture.journal.events_for_run_full(fixture.run)?, before);
+    proptest::prop_assert_eq!(
         fixture
             .journal
             .get_event_bytes(fixture.run, admission_seq)?,
@@ -594,51 +641,71 @@ fn sufficient_budget_recovery_query_is_a_nonmutating_artifact_control() -> TestR
 }
 
 #[test]
-fn underfunded_cost_refuses_public_recovery_before_enqueue_or_state_mutation() -> TestResult {
-    let fixture = durable_fixture(true)?;
+fn underfunded_cost_refuses_public_recovery_before_enqueue_or_state_mutation()
+-> proptest::test_runner::TestCaseResult {
+    let fixture = durable_fixture(true)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let before = fixture.journal.events_for_run_full(fixture.run)?;
     let state = fixture.runtime.pending_boundary_snapshot(4);
     let error = cannot_resume_error("admission_budget_insufficient");
-    assert_eq!(
+    proptest::prop_assert_eq!(
         fixture.runtime.recover_product(fixture.run),
         Err(error.clone())
     );
-    assert_eq!(fixture.runtime.recover_and_resume(fixture.run), Err(error));
-    assert_eq!(fixture.runtime.pending_boundary_snapshot(4), state);
-    assert_eq!(fixture.journal.events_for_run_full(fixture.run)?, before);
-    assert!(matches!(
-        fixture.runtime.snapshot_run(fixture.run, 1)?,
-        crate::shard::InspectResponse::NotFound { .. }
-    ));
-    assert!(fixture.journal.events_for_run_full(fixture.run)?.iter().any(|event| matches!(event,
-        vb_storage::JournalEvent::RunAdmissionBudget { budget, .. } if *budget == fixture.recorded)));
+    proptest::prop_assert_eq!(fixture.runtime.recover_and_resume(fixture.run), Err(error));
+    proptest::prop_assert_eq!(fixture.runtime.pending_boundary_snapshot(4), state);
+    proptest::prop_assert_eq!(fixture.journal.events_for_run_full(fixture.run)?, before);
+    proptest::prop_assert!(
+        matches!(
+            fixture.runtime.snapshot_run(fixture.run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            fixture.runtime.snapshot_run(fixture.run, 1)?,
+            crate::shard::InspectResponse::NotFound { .. }
+        ))
+    );
+    proptest::prop_assert!(fixture.journal.events_for_run_full(fixture.run)?.iter().any(|event| matches!(event,
+        vb_storage::JournalEvent::RunAdmissionBudget { budget, .. } if *budget == fixture.recorded)), "assertion failed: {}", stringify!(fixture.journal.events_for_run_full(fixture.run)?.iter().any(|event| matches!(event,
+        vb_storage::JournalEvent::RunAdmissionBudget { budget, .. } if *budget == fixture.recorded))));
     Ok(())
 }
 
 #[test]
-fn persisted_invalid_lifetime_headers_refuse_public_recovery_without_mutation() -> TestResult {
+fn persisted_invalid_lifetime_headers_refuse_public_recovery_without_mutation()
+-> proptest::test_runner::TestCaseResult {
     let ceiling = vb_core::BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds;
     for (lifetime, reason) in [
         (None, "admission_missing"),
         (Some(0), "admission_budget_lifetime_invalid"),
         (
-            Some(ceiling.checked_add(1).ok_or("profile ceiling overflow")?),
+            Some(ceiling.checked_add(1).ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("profile ceiling overflow")
+            })?),
             "admission_budget_lifetime_invalid",
         ),
     ] {
         let fixture = durable_fixture_with_lifetime(false, lifetime, true)?;
         let before = fixture.journal.events_for_run_full(fixture.run)?;
         let pending = fixture.runtime.pending_boundary_snapshot(4);
-        assert_eq!(
+        proptest::prop_assert_eq!(
             fixture.runtime.recover_product(fixture.run),
             Err(cannot_resume_error(reason))
         );
-        assert_eq!(fixture.runtime.pending_boundary_snapshot(4), pending);
-        assert_eq!(fixture.journal.events_for_run_full(fixture.run)?, before);
-        assert!(matches!(
-            fixture.runtime.snapshot_run(fixture.run, 1)?,
-            crate::shard::InspectResponse::NotFound { .. }
-        ));
+        proptest::prop_assert_eq!(fixture.runtime.pending_boundary_snapshot(4), pending);
+        proptest::prop_assert_eq!(fixture.journal.events_for_run_full(fixture.run)?, before);
+        proptest::prop_assert!(
+            matches!(
+                fixture.runtime.snapshot_run(fixture.run, 1)?,
+                crate::shard::InspectResponse::NotFound { .. }
+            ),
+            "assertion failed: {}",
+            stringify!(matches!(
+                fixture.runtime.snapshot_run(fixture.run, 1)?,
+                crate::shard::InspectResponse::NotFound { .. }
+            ))
+        );
     }
     Ok(())
 }
@@ -650,7 +717,8 @@ fn validate_descriptor(budget: &AggregateResourceBudget) -> TestResult {
 }
 
 #[test]
-fn one_hot_required_dimensions_bind_their_own_recorded_limits() -> TestResult {
+fn one_hot_required_dimensions_bind_their_own_recorded_limits()
+-> proptest::test_runner::TestCaseResult {
     let raise: [(&str, fn(&mut AggregateResourceBudget)); 27] = [
         ("max_steps_executable", |required| {
             required.max_steps_executable = 3
@@ -718,38 +786,51 @@ fn one_hot_required_dimensions_bind_their_own_recorded_limits() -> TestResult {
     uniform_two.max_run_time_seconds = 1;
     let mut larger = descriptor(3);
     larger.max_run_time_seconds = 1;
-    validate_descriptor(&uniform_two)?;
-    validate_descriptor(&larger)?;
+    validate_descriptor(&uniform_two)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    validate_descriptor(&larger)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     for (name, raise) in raise {
         let mut required = descriptor(1);
         required.max_run_time_seconds = 1;
         raise(&mut required);
-        validate_descriptor(&required)?;
+        validate_descriptor(&required)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let exact = required;
-        assert_eq!(
+        proptest::prop_assert_eq!(
             validate_recorded_budget_limits(&exact, &required),
             Ok(()),
-            "{name}: sufficient exact control"
+            "{}",
+            format_args!("{name}: sufficient exact control")
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             validate_recorded_budget_limits(&larger, &required),
             Ok(()),
-            "{name}: sufficient larger control"
+            "{}",
+            format_args!("{name}: sufficient larger control")
         );
         let before = postcard::to_allocvec(&uniform_two)?;
-        assert_eq!(
+        proptest::prop_assert_eq!(
             validate_recorded_budget_limits(&uniform_two, &required),
             Err(cannot_resume_error("admission_budget_insufficient")),
-            "{name}: only the elevated required dimension exceeds recorded limits"
+            "{}",
+            format_args!("{name}: only the elevated required dimension exceeds recorded limits")
         );
-        assert_eq!(postcard::to_allocvec(&uniform_two)?, before, "{name}");
+        proptest::prop_assert_eq!(
+            postcard::to_allocvec(&uniform_two)?,
+            before,
+            "{}",
+            format_args!("{name}")
+        );
     }
     Ok(())
 }
 
 #[test]
-fn recovery_product_carries_reconstructed_open_gate_into_command() -> TestResult {
-    let fixture = durable_fixture(false)?;
+fn recovery_product_carries_reconstructed_open_gate_into_command()
+-> proptest::test_runner::TestCaseResult {
+    let fixture = durable_fixture(false)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let gate = vb_core::manual_gate::ManualGate {
         id: vb_core::manual_gate::GateId::new(7),
         run: fixture.run,
@@ -757,7 +838,7 @@ fn recovery_product_carries_reconstructed_open_gate_into_command() -> TestResult
         risk: vb_core::manual_gate::RiskClass::High,
         compensatable: false,
         required_role: vb_core::manual_gate::ApproverRole::new("deploy-approver".to_string())
-            .ok_or("gate role must be valid")?,
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("gate role must be valid"))?,
         separation_of_duties: vb_core::manual_gate::SeparationOfDuties::DistinctFromRequester,
         evidence_bundle_digest: vb_core::manual_gate::GateDigest::from_bytes([1u8; 32]),
         prompt_digest: vb_core::manual_gate::GateDigest::from_bytes([2u8; 32]),
@@ -767,16 +848,20 @@ fn recovery_product_carries_reconstructed_open_gate_into_command() -> TestResult
         approval_reason_required: true,
     };
     let requester = vb_core::manual_gate::ApproverId::new("bob".to_string())
-        .ok_or("requester must be valid")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("requester must be valid"))?;
     let next_sequence = fixture
         .journal
         .events_for_run_full(fixture.run)?
         .last()
         .map(vb_storage::JournalEvent::seq)
-        .ok_or("current fixture event tail must be present")?
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("current fixture event tail must be present")
+        })?
         .get()
         .checked_add(1)
-        .ok_or("open gate event sequence overflow")?;
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("open gate event sequence overflow")
+        })?;
     let opened = crate::manual_gate::gate_opened_event(
         gate.clone(),
         0,
@@ -787,42 +872,50 @@ fn recovery_product_carries_reconstructed_open_gate_into_command() -> TestResult
     let product = match fixture.runtime.recover_product(fixture.run)? {
         crate::recovery::RuntimeRecoveryProduct::Resumable(product) => product,
         other => {
-            return Err(format!("expected resumable recovery product, got {other:?}").into());
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected resumable recovery product, got {other:?}"
+            )));
         }
     };
     let command = product.into_recover_command();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         command.open_gates.len(),
         1,
         "recovery command must carry exactly one reconstructed open gate"
     );
     let open = &command.open_gates[0];
-    assert_eq!(
-        open.gate, gate,
+    proptest::prop_assert_eq!(
+        &open.gate,
+        &gate,
         "carried gate must match the journaled gate"
     );
-    assert_eq!(
-        open.opened_at_ms, 0,
+    proptest::prop_assert_eq!(
+        open.opened_at_ms,
+        0,
         "carried gate must keep its opening time"
     );
-    assert_eq!(
-        open.requester, requester,
+    proptest::prop_assert_eq!(
+        &open.requester,
+        &requester,
         "carried gate must keep its requester"
     );
-    assert_eq!(
-        open.delegated_to, None,
+    proptest::prop_assert_eq!(
+        &open.delegated_to,
+        &None,
         "freshly opened gate has no delegate"
     );
     Ok(())
 }
 
 #[test]
-fn recovered_capabilities_reject_extra_cap_when_required_capabilities_has_duplicates() -> TestResult
-{
-    let workflow = workflow()?;
+fn recovered_capabilities_reject_extra_cap_when_required_capabilities_has_duplicates()
+-> proptest::test_runner::TestCaseResult {
+    let workflow = workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let required = vb_core::Capability::new("network".into(), ActionId::new(0));
     let extra = vb_core::Capability::new("secrets".into(), ActionId::new(2));
-    let mut action_contract = contract()?;
+    let mut action_contract = contract()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     action_contract.required_capabilities = Box::from([required.clone()]);
     let mut artifact = vb_storage::admission::prepare_compiled_artifact(
         &workflow,
@@ -840,7 +933,10 @@ fn recovered_capabilities_reject_extra_cap_when_required_capabilities_has_duplic
         recorded,
     )
     .with_policy_pin(vb_storage::RunPolicyPin::Pinned(artifact.policy_digest))
-    .with_input_digest(vb_storage::RunInputBinding::Digest(input_digest()?));
+    .with_input_digest(vb_storage::RunInputBinding::Digest(
+        input_digest()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
+    ));
 
     let err = validate_recovered_admission_evidence(RecoveredAdmissionEvidence {
         context: RecoveredAdmissionContext {
@@ -852,7 +948,7 @@ fn recovered_capabilities_reject_extra_cap_when_required_capabilities_has_duplic
         artifact: &artifact,
         workflow: &workflow,
     });
-    assert_eq!(
+    proptest::prop_assert_eq!(
         err,
         Err(RuntimeError::RecoveryCannotResume {
             reason: String::from("admission_capabilities_mismatch"),
@@ -867,7 +963,10 @@ fn recovered_capabilities_reject_extra_cap_when_required_capabilities_has_duplic
         recorded,
     )
     .with_policy_pin(vb_storage::RunPolicyPin::Pinned(artifact.policy_digest))
-    .with_input_digest(vb_storage::RunInputBinding::Digest(input_digest()?));
+    .with_input_digest(vb_storage::RunInputBinding::Digest(
+        input_digest()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
+    ));
     validate_recovered_admission_evidence(RecoveredAdmissionEvidence {
         context: RecoveredAdmissionContext {
             run,

@@ -20,20 +20,19 @@ impl AcceptedArtifactStore for CatalogProvidingStore {
 }
 
 #[test]
-fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Result<(), String> {
-    let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error()
+-> proptest::test_runner::TestCaseResult {
+    let tmp = tempfile::tempdir()?;
     let journal =
-        vb_storage::FjallJournal::open(tmp.path(), Some(vb_storage::FjallConfig::default()))
-            .map_err(|e| e.to_string())?;
+        vb_storage::FjallJournal::open(tmp.path(), Some(vb_storage::FjallConfig::default()))?;
 
-    let catalog = vb_storage::executor::ExecutorCatalog::run_registered_conformance()
-        .map_err(|e| e.to_string())?;
+    let catalog = vb_storage::executor::ExecutorCatalog::run_registered_conformance()?;
 
     let action = ActionId::new(0);
     let cap = Capability::new("velvet.register.write".into(), action);
     let contract = vb_core::action::ActionContract {
         id: action,
-        name: ActionName::new("recovery-packed").map_err(|e| e.to_string())?,
+        name: ActionName::new("recovery-packed")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -49,13 +48,11 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
         namespace: 15,
         key: 29,
     };
-    let pack = catalog
-        .register_pack(
-            &contract,
-            scope,
-            vb_core::action_pack::RecoveryClass::ReconcileReceipt,
-        )
-        .map_err(|e| e.to_string())?;
+    let pack = catalog.register_pack(
+        &contract,
+        scope,
+        vb_core::action_pack::RecoveryClass::ReconcileReceipt,
+    )?;
 
     let contracts = Box::new([contract]);
 
@@ -64,19 +61,16 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
         crate::admission::tests::evidence_test_support::accepted_artifact_with_caps(Box::new([
             cap,
         ]))
-        .map_err(|e| e.to_string())?;
-    let workflow = vb_storage::admission::verify_accepted_artifact(&artifact_with_caps)
-        .map_err(|e| e.to_string())?;
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let workflow = vb_storage::admission::verify_accepted_artifact(&artifact_with_caps)?;
 
-    let artifact = catalog
-        .submit_artifact(
-            &journal,
-            &workflow,
-            RuntimePolicy::Strict,
-            contracts.as_slice(),
-            &[pack],
-        )
-        .map_err(|e| e.to_string())?;
+    let artifact = catalog.submit_artifact(
+        &journal,
+        &workflow,
+        RuntimePolicy::Strict,
+        contracts.as_slice(),
+        &[pack],
+    )?;
 
     let store = CatalogProvidingStore {
         catalog: Some(Arc::new(catalog.clone())),
@@ -84,19 +78,18 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
     };
     let result = verify_stored_artifact_detailed(
         &store,
-        store
-            .artifact
-            .as_ref()
-            .ok_or("expected artifact in store")?,
+        store.artifact.as_ref().ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("expected artifact in store")
+        })?,
         Some(RuntimePolicy::Strict),
     );
-    assert!(matches!(result, Ok(_)));
+    proptest::prop_assert!(matches!(result, Ok(_)));
 
     let other_action = ActionId::new(99);
     let other_cap = Capability::new("velvet.register.write".into(), other_action);
     let other_contract = vb_core::action::ActionContract {
         id: other_action,
-        name: ActionName::new("other-action").map_err(|e| e.to_string())?,
+        name: ActionName::new("other-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -107,16 +100,16 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([other_cap]),
     };
-    let other_pack = catalog
-        .register_pack(
-            &other_contract,
-            scope,
-            vb_core::action_pack::RecoveryClass::ReconcileReceipt,
-        )
-        .map_err(|e| e.to_string())?;
+    let other_pack = catalog.register_pack(
+        &other_contract,
+        scope,
+        vb_core::action_pack::RecoveryClass::ReconcileReceipt,
+    )?;
 
     let ArtifactEvidence::Packed(packed) = artifact.verification.evidence.clone() else {
-        return Err(String::from("expected packed evidence"));
+        return Err(proptest::test_runner::TestCaseError::fail(String::from(
+            "expected packed evidence",
+        )));
     };
     let mut tampered = artifact;
     tampered.verification.evidence =
@@ -124,8 +117,7 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
             base: packed.base.clone(),
             packs: Box::new([other_pack]),
         }));
-    tampered.digest =
-        vb_storage::admission::accepted_artifact_digest(&tampered).map_err(|e| e.to_string())?;
+    tampered.digest = vb_storage::admission::accepted_artifact_digest(&tampered)?;
     tampered.verification.digest = tampered.digest;
 
     let store2 = CatalogProvidingStore {
@@ -134,19 +126,20 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
     };
     let result2 = verify_stored_artifact_detailed(
         &store2,
-        store2
-            .artifact
-            .as_ref()
-            .ok_or("expected artifact in store")?,
+        store2.artifact.as_ref().ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("expected artifact in store")
+        })?,
         Some(RuntimePolicy::Strict),
     );
     match result2 {
         Err(StoredArtifactVerificationError::Executor(
             vb_storage::executor::ExecutorError::PackMismatch,
-        )) => {
-        }
+        )) => {}
         other => {
-            return Err(format!("expected exact PackMismatch, got {:?}", other));
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected exact PackMismatch, got {:?}",
+                other
+            )));
         }
     }
     Ok(())

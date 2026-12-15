@@ -9,14 +9,14 @@ use crate::journal::{RuntimeJournalEvent, SharedRuntimeJournal, VolatileRuntimeJ
 use vb_core::workflow::node;
 
 #[test]
-fn submit_empty_caps_no_fabrication() -> Result<(), Box<dyn Error>> {
+fn submit_empty_caps_no_fabrication() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
 
     let run = RunId::new(1);
-    let workflow = finished_workflow().ok_or("missing fixture")?;
+    let workflow = finished_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing fixture"))?;
 
     shard.enqueue(ShardCommand::Submit {
         run,
@@ -24,7 +24,7 @@ fn submit_empty_caps_no_fabrication() -> Result<(), Box<dyn Error>> {
         caps: CapabilitySet::empty(),
     })?;
 
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
     let events = journal.snapshot()?;
     let admissions: Vec<CapabilitySet> = events
@@ -37,20 +37,20 @@ fn submit_empty_caps_no_fabrication() -> Result<(), Box<dyn Error>> {
         })
         .collect();
 
-    assert_eq!(admissions, vec![CapabilitySet::empty()]);
+    proptest::prop_assert_eq!(admissions, vec![CapabilitySet::empty()]);
 
     Ok(())
 }
 
 #[test]
-fn submit_with_inputs_empty_caps_no_fabrication() -> Result<(), Box<dyn Error>> {
+fn submit_with_inputs_empty_caps_no_fabrication() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
 
     let run = RunId::new(2);
-    let workflow = suspended_workflow().ok_or("missing fixture")?;
+    let workflow = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing fixture"))?;
 
     shard.enqueue(ShardCommand::SubmitWithInputs {
         run,
@@ -59,7 +59,7 @@ fn submit_with_inputs_empty_caps_no_fabrication() -> Result<(), Box<dyn Error>> 
         caps: CapabilitySet::empty(),
     })?;
 
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
     let events = journal.snapshot()?;
     let admissions: Vec<CapabilitySet> = events
@@ -72,20 +72,20 @@ fn submit_with_inputs_empty_caps_no_fabrication() -> Result<(), Box<dyn Error>> 
         })
         .collect();
 
-    assert_eq!(admissions, vec![CapabilitySet::empty()]);
+    proptest::prop_assert_eq!(admissions, vec![CapabilitySet::empty()]);
 
     Ok(())
 }
 
 #[test]
-fn submit_with_contracts_empty_caps_denied() -> Result<(), Box<dyn Error>> {
+fn submit_with_contracts_empty_caps_denied() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
 
     let run = RunId::new(3);
-    let workflow = suspended_workflow().ok_or("missing fixture")?;
+    let workflow = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing fixture"))?;
 
     shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
         run,
@@ -95,7 +95,7 @@ fn submit_with_contracts_empty_caps_denied() -> Result<(), Box<dyn Error>> {
         action_contracts: super::test_fixtures::contracts_through(ActionId::new(0)),
     })?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.tick(),
         Err(crate::RuntimeError::AdmissionCapabilityDenied {
             action: ActionId::new(0),
@@ -108,9 +108,9 @@ fn submit_with_contracts_empty_caps_denied() -> Result<(), Box<dyn Error>> {
     );
 
     let events = journal.snapshot()?;
-    assert!(events.is_empty());
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(shard.counters().snapshot().runs_submitted, 0);
+    proptest::prop_assert!(events.is_empty());
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 0);
 
     Ok(())
 }
@@ -155,21 +155,22 @@ fn nop_then_do() -> Result<vb_core::workflow::CompiledWorkflow, Box<dyn Error>> 
 }
 
 #[test]
-fn bare_submit_no_input_fabrication() -> Result<(), Box<dyn Error>> {
+fn bare_submit_no_input_fabrication() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
 
     let mut config = small_config();
     config.step_budget_per_tick = 1;
 
-    let mut shard = Shard::new_with_journal(config, shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(config, shared)?;
 
     let run = RunId::new(10);
-    let workflow = nop_then_do()?;
+    let workflow = nop_then_do()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
 
     let caps = super::test_fixtures::contract_capability_for(ActionId::new(0));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Submit {
             run,
             workflow,
@@ -180,28 +181,29 @@ fn bare_submit_no_input_fabrication() -> Result<(), Box<dyn Error>> {
         })
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.handle_resume(run),
         Err(crate::shard::ResumeError::RunIdNotFound { run_id: run }),
     );
-    assert_eq!(journal.snapshot()?, Vec::<RuntimeJournalEvent>::new());
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(shard.counters().snapshot().runs_submitted, 0);
+    proptest::prop_assert_eq!(journal.snapshot()?, Vec::<RuntimeJournalEvent>::new());
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 0);
     Ok(())
 }
 
 #[test]
-fn submit_with_inputs_no_fabrication() -> Result<(), Box<dyn Error>> {
+fn submit_with_inputs_no_fabrication() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
 
     let mut config = small_config();
     config.step_budget_per_tick = 1;
 
-    let mut shard = Shard::new_with_journal(config, shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(config, shared)?;
 
     let run = RunId::new(11);
-    let workflow = nop_then_do()?;
+    let workflow = nop_then_do()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
 
     let caps = super::test_fixtures::contract_capability_for(ActionId::new(0));
 
@@ -212,19 +214,21 @@ fn submit_with_inputs_no_fabrication() -> Result<(), Box<dyn Error>> {
         caps: caps.clone(),
     })?;
 
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    let state = shard.run_state_get(run).ok_or("run state missing")?;
+    let state = shard
+        .run_state_get(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state missing"))?;
 
-    assert_eq!(state.frame.read_slot(SlotIdx::ZERO), Ok(&SlotValue::I64(7)));
+    proptest::prop_assert_eq!(state.frame.read_slot(SlotIdx::ZERO), Ok(&SlotValue::I64(7)));
 
-    assert!(state.action_contracts.is_empty());
+    proptest::prop_assert!(state.action_contracts.is_empty());
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         state
             .admission
             .as_ref()
-            .ok_or("missing admission")?
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing admission"))?
             .granted_capabilities(),
         &caps
     );

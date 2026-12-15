@@ -14,22 +14,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cat1_copy_propagates_bool() -> Result<(), String> {
-        let wf = mkwf(vec![cpy(0, 1, 0, 1), fin(1, 0)], 2, &[0, 1])?;
-        let mut r = mkr(2, 2)?;
-        ws(&mut r, 0, SlotValue::I64(0))?;
-        ws(&mut r, 1, SlotValue::Bool(true))?;
+    fn cat1_copy_propagates_bool() -> proptest::test_runner::TestCaseResult {
+        let wf = mkwf(vec![cpy(0, 1, 0, 1), fin(1, 0)], 2, &[0, 1])
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(2, 2).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(0)).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 1, SlotValue::Bool(true)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
-        let sig = dd(&wf, &mut r, &mut b)?;
+        let sig = dd(&wf, &mut r, &mut b).map_err(proptest::test_runner::TestCaseError::fail)?;
         match sig {
-            RuntimeSignal::Finished(v) => assert_eq!(v, SlotValue::Bool(true)),
-            other => return Err(format!("expected Finished(Bool(true)), got {other:?}")),
+            RuntimeSignal::Finished(v) => proptest::prop_assert_eq!(v, SlotValue::Bool(true)),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected Finished(Bool(true)), got {other:?}"
+                )));
+            }
         }
         Ok(())
     }
 
     #[test]
-    fn cat2_choose_slot_second_branch_matches() -> Result<(), String> {
+    fn cat2_choose_slot_second_branch_matches() -> proptest::test_runner::TestCaseResult {
         let branches = Box::from([
             SlotBranch {
                 condition: SlotIdx::new(0),
@@ -44,29 +49,37 @@ mod tests {
             vec![cslot(0, branches, Some(3)), fin(1, 3), fin(2, 3), fin(3, 3)],
             4,
             &[0, 1, 2, 3],
-        )?;
-        let mut r = mkr(4, 4)?;
-        ws(&mut r, 0, SlotValue::Bool(false))?;
-        ws(&mut r, 1, SlotValue::Bool(true))?;
-        ws(&mut r, 2, SlotValue::I64(0))?;
-        ws(&mut r, 3, SlotValue::I64(55))?;
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(4, 4).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::Bool(false))
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 1, SlotValue::Bool(true)).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 2, SlotValue::I64(0)).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 3, SlotValue::I64(55)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
-        let sig = dd(&wf, &mut r, &mut b)?;
+        let sig = dd(&wf, &mut r, &mut b).map_err(proptest::test_runner::TestCaseError::fail)?;
         match sig {
-            RuntimeSignal::Finished(v) => assert_eq!(v, SlotValue::I64(55)),
-            other => return Err(format!("expected Finished(I64(55)), got {other:?}")),
+            RuntimeSignal::Finished(v) => proptest::prop_assert_eq!(v, SlotValue::I64(55)),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected Finished(I64(55)), got {other:?}"
+                )));
+            }
         }
         Ok(())
     }
 
     #[test]
-    fn cat6_evidence_started_before_succeeded() -> Result<(), String> {
-        let wf = mkwf(vec![nop(0, 1), fin(1, 0)], 1, &[0])?;
-        let mut r = mkr(2, 1)?;
-        ws(&mut r, 0, SlotValue::I64(0))?;
+    fn cat6_evidence_started_before_succeeded() -> proptest::test_runner::TestCaseResult {
+        let wf = mkwf(vec![nop(0, 1), fin(1, 0)], 1, &[0])
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(2, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(0)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let mut ev = EvidenceCollector::new();
-        dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())?;
+        dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         let events = ev.drain();
         let started_idx = events
             .iter()
@@ -76,33 +89,44 @@ mod tests {
             .position(|e| matches!(e, EvidenceEvent::StepSucceeded { .. }));
         match (started_idx, succeeded_idx) {
             (Some(si), Some(su)) => {
-                assert!(si < su, "StepStarted should appear before StepSucceeded")
+                proptest::prop_assert!(si < su, "StepStarted should appear before StepSucceeded")
             }
-            _ => return Err("expected both StepStarted and StepSucceeded events".into()),
+            _ => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "expected both StepStarted and StepSucceeded events",
+                ));
+            }
         }
         Ok(())
     }
 
     #[test]
-    fn cat3_ask_evidence_has_started_no_succeeded() -> Result<(), String> {
-        let wf = mkwf(vec![askn(0, 0)], 1, &[0])?;
-        let mut r = mkr(1, 1)?;
-        ws(&mut r, 0, SlotValue::Symbol(SymbolId::new(1)))?;
+    fn cat3_ask_evidence_has_started_no_succeeded() -> proptest::test_runner::TestCaseResult {
+        let wf =
+            mkwf(vec![askn(0, 0)], 1, &[0]).map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(1, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::Symbol(SymbolId::new(1)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let mut ev = EvidenceCollector::new();
-        let sig = dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())?;
+        let sig = dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         match sig {
             RuntimeSignal::AwaitingAsk => {}
-            other => return Err(format!("expected AwaitingAsk, got {other:?}")),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected AwaitingAsk, got {other:?}"
+                )));
+            }
         }
         let events = ev.drain();
-        assert!(
+        proptest::prop_assert!(
             events
                 .iter()
                 .any(|e| matches!(e, EvidenceEvent::StepStarted { .. })),
             "Ask should emit StepStarted"
         );
-        assert!(
+        proptest::prop_assert!(
             !events
                 .iter()
                 .any(|e| matches!(e, EvidenceEvent::StepSucceeded { .. })),
@@ -112,25 +136,31 @@ mod tests {
     }
 
     #[test]
-    fn cat3_wait_evidence_has_started_no_succeeded() -> Result<(), String> {
-        let wf = mkwf(vec![wuntil(0, 0)], 1, &[0])?;
-        let mut r = mkr(1, 1)?;
-        ws(&mut r, 0, SlotValue::I64(9999))?;
+    fn cat3_wait_evidence_has_started_no_succeeded() -> proptest::test_runner::TestCaseResult {
+        let wf = mkwf(vec![wuntil(0, 0)], 1, &[0])
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(1, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(9999)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let mut ev = EvidenceCollector::new();
-        let sig = dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())?;
+        let sig = dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         match sig {
             RuntimeSignal::AwaitingWait => {}
-            other => return Err(format!("expected AwaitingWait, got {other:?}")),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected AwaitingWait, got {other:?}"
+                )));
+            }
         }
         let events = ev.drain();
-        assert!(
+        proptest::prop_assert!(
             events
                 .iter()
                 .any(|e| matches!(e, EvidenceEvent::StepStarted { .. })),
             "WaitUntil should emit StepStarted"
         );
-        assert!(
+        proptest::prop_assert!(
             !events
                 .iter()
                 .any(|e| matches!(e, EvidenceEvent::StepSucceeded { .. })),
@@ -140,27 +170,34 @@ mod tests {
     }
 
     #[test]
-    fn cat1_single_finish_budget_one() -> Result<(), String> {
-        let wf = mkwf(vec![fin(0, 0)], 1, &[0])?;
-        let mut r = mkr(1, 1)?;
-        ws(&mut r, 0, SlotValue::I64(77))?;
+    fn cat1_single_finish_budget_one() -> proptest::test_runner::TestCaseResult {
+        let wf =
+            mkwf(vec![fin(0, 0)], 1, &[0]).map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(1, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(77)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(1);
-        let sig = dd(&wf, &mut r, &mut b)?;
+        let sig = dd(&wf, &mut r, &mut b).map_err(proptest::test_runner::TestCaseError::fail)?;
         match sig {
-            RuntimeSignal::Finished(v) => assert_eq!(v, SlotValue::I64(77)),
-            other => return Err(format!("expected Finished(I64(77)), got {other:?}")),
+            RuntimeSignal::Finished(v) => proptest::prop_assert_eq!(v, SlotValue::I64(77)),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected Finished(I64(77)), got {other:?}"
+                )));
+            }
         }
         Ok(())
     }
 
     #[test]
-    fn cat6_evidence_three_step_chain() -> Result<(), String> {
-        let wf = mkwf(vec![nop(0, 1), nop(1, 2), fin(2, 0)], 1, &[0])?;
-        let mut r = mkr(3, 1)?;
-        ws(&mut r, 0, SlotValue::I64(0))?;
+    fn cat6_evidence_three_step_chain() -> proptest::test_runner::TestCaseResult {
+        let wf = mkwf(vec![nop(0, 1), nop(1, 2), fin(2, 0)], 1, &[0])
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(3, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(0)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let mut ev = EvidenceCollector::new();
-        dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())?;
+        dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         let events = ev.drain();
         let sc = events
             .iter()
@@ -170,36 +207,44 @@ mod tests {
             .iter()
             .filter(|e| matches!(e, EvidenceEvent::StepSucceeded { .. }))
             .count();
-        assert!(sc >= 3, "expected >= 3 StepStarted, got {sc}");
-        assert!(suc >= 3, "expected >= 3 StepSucceeded, got {suc}");
+        proptest::prop_assert!(sc >= 3, "expected >= 3 StepStarted, got {sc}");
+        proptest::prop_assert!(suc >= 3, "expected >= 3 StepSucceeded, got {suc}");
         Ok(())
     }
 
     #[test]
-    fn dwa_multi_nop_completes() -> Result<(), String> {
-        let wf = mkwf(vec![nop(0, 1), nop(1, 2), nop(2, 3), fin(3, 0)], 1, &[0])?;
-        let mut r = mkr(4, 1)?;
-        ws(&mut r, 0, SlotValue::I64(0))?;
+    fn dwa_multi_nop_completes() -> proptest::test_runner::TestCaseResult {
+        let wf = mkwf(vec![nop(0, 1), nop(1, 2), nop(2, 3), fin(3, 0)], 1, &[0])
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(4, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(0)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let sig = drive_with_actions(&wf, &mut r, &mut b, &[], RetryPolicy::NEVER)
-            .map_err(|e| format!("{e}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e}")))?;
         match sig {
-            RuntimeSignal::Finished(v) => assert_eq!(v, SlotValue::I64(0)),
-            other => return Err(format!("expected Finished, got {other:?}")),
+            RuntimeSignal::Finished(v) => proptest::prop_assert_eq!(v, SlotValue::I64(0)),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected Finished, got {other:?}"
+                )));
+            }
         }
         Ok(())
     }
 
     #[test]
-    fn compute_max_parallel_returns_zero_without_together_start() -> Result<(), String> {
+    fn compute_max_parallel_returns_zero_without_together_start()
+    -> proptest::test_runner::TestCaseResult {
         let wf = mkwfc(
             vec![setc(0, 0, 0, 1), fin(1, 0)],
             1,
             vec![ConstValue::I64(0)],
             &[],
-        )?;
-        let result = compute_max_parallel_in_flight(&wf).map_err(|e| format!("{e}"))?;
-        assert_eq!(result, 0, "should return 0 when no TogetherStart exists");
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let result = compute_max_parallel_in_flight(&wf)
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e}")))?;
+        proptest::prop_assert_eq!(result, 0, "should return 0 when no TogetherStart exists");
         Ok(())
     }
 

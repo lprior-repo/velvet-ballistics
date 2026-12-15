@@ -23,7 +23,7 @@ fn test_digest() -> PolicyDigest {
 }
 
 #[test]
-fn per_run_artifact_pin_remains_exact() -> RuntimeResult<()> {
+fn per_run_artifact_pin_remains_exact() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let digest_a = test_digest();
 
@@ -34,7 +34,7 @@ fn per_run_artifact_pin_remains_exact() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         record_a.admission,
         PinnedAdmissionPolicy::Artifact(digest_a)
     );
@@ -42,7 +42,8 @@ fn per_run_artifact_pin_remains_exact() -> RuntimeResult<()> {
 }
 
 #[test]
-fn emergency_overlay_cannot_be_loosened_by_future_config() -> RuntimeResult<()> {
+fn emergency_overlay_cannot_be_loosened_by_future_config() -> proptest::test_runner::TestCaseResult
+{
     let mut policy = LivePolicy::new();
     policy.activate_emergency_deny();
 
@@ -53,14 +54,14 @@ fn emergency_overlay_cannot_be_loosened_by_future_config() -> RuntimeResult<()> 
         Taint::Clean,
     )?;
 
-    assert_eq!(record.outcome, DecisionCode::Denied);
-    assert_eq!(record.layer, PolicyLayer::Emergency);
-    assert_eq!(record.emergency_influence, InfluenceState::Active);
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
+    proptest::prop_assert_eq!(record.layer, PolicyLayer::Emergency);
+    proptest::prop_assert_eq!(record.emergency_influence, InfluenceState::Active);
     Ok(())
 }
 
 #[test]
-fn configured_policy_after_emergency_still_denied() -> RuntimeResult<()> {
+fn configured_policy_after_emergency_still_denied() -> proptest::test_runner::TestCaseResult {
     let mut policy = LivePolicy::new();
     policy.activate_emergency_deny();
     policy.configure(
@@ -78,13 +79,13 @@ fn configured_policy_after_emergency_still_denied() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_eq!(record.outcome, DecisionCode::Denied);
-    assert_eq!(record.layer, PolicyLayer::Emergency);
+    proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
+    proptest::prop_assert_eq!(record.layer, PolicyLayer::Emergency);
     Ok(())
 }
 
 #[test]
-fn same_inputs_produce_same_decision_record() -> RuntimeResult<()> {
+fn same_inputs_produce_same_decision_record() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let admission = PinnedAdmissionPolicy::Unverified;
     let input = b"same input";
@@ -94,6 +95,6 @@ fn same_inputs_produce_same_decision_record() -> RuntimeResult<()> {
     let r1 = policy.evaluate(ticket, admission, input, taint)?;
     let r2 = policy.evaluate(ticket, admission, input, taint)?;
 
-    assert_eq!(r1, r2);
+    proptest::prop_assert_eq!(r1, r2);
     Ok(())
 }

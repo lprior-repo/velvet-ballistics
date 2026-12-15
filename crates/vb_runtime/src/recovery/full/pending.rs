@@ -112,9 +112,9 @@ mod tests {
     }
 
     #[test]
-    fn pending_action_rejects_foreign_run_ticket() -> Result<(), String> {
+    fn pending_action_rejects_foreign_run_ticket() -> proptest::test_runner::TestCaseResult {
         let action = ActionId::new(1);
-        let workflow = do_workflow(action)?;
+        let workflow = do_workflow(action).map_err(proptest::test_runner::TestCaseError::fail)?;
         let abi = WorkflowDigest::from_bytes([0x55; 32]);
         let seed = seed_for_pending(RunId::new(10), action);
         let foreign_run = RunId::new(99);
@@ -127,14 +127,14 @@ mod tests {
             action_abi_digest: abi,
         }];
         let result = pending_action_ticket_from_events(&seed, &events, &workflow, &[(action, abi)]);
-        assert!(result.is_err());
+        proptest::prop_assert!(result.is_err());
         Ok(())
     }
 
     #[test]
-    fn pending_action_ignores_foreign_run_resolution() -> Result<(), String> {
+    fn pending_action_ignores_foreign_run_resolution() -> proptest::test_runner::TestCaseResult {
         let action = ActionId::new(1);
-        let workflow = do_workflow(action)?;
+        let workflow = do_workflow(action).map_err(proptest::test_runner::TestCaseError::fail)?;
         let abi = WorkflowDigest::from_bytes([0x55; 32]);
         let run = RunId::new(10);
         let foreign_run = RunId::new(99);
@@ -158,17 +158,19 @@ mod tests {
             },
         ];
         let recovered =
-            pending_action_ticket_from_events(&seed, &events, &workflow, &[(action, abi)])
-                .map_err(|error| error.to_string())?
-                .ok_or("expected recovered pending ticket")?;
-        assert_eq!(recovered.ticket(), expected_ticket);
+            pending_action_ticket_from_events(&seed, &events, &workflow, &[(action, abi)])?
+                .ok_or_else(|| {
+                    proptest::test_runner::TestCaseError::fail("expected recovered pending ticket")
+                })?;
+        proptest::prop_assert_eq!(recovered.ticket(), expected_ticket);
         Ok(())
     }
 
     #[test]
-    fn pending_action_rejects_zero_run_attempt_and_over_capacity_attempt() -> Result<(), String> {
+    fn pending_action_rejects_zero_run_attempt_and_over_capacity_attempt()
+    -> proptest::test_runner::TestCaseResult {
         let action = ActionId::new(1);
-        let workflow = do_workflow(action)?;
+        let workflow = do_workflow(action).map_err(proptest::test_runner::TestCaseError::fail)?;
         let abi = WorkflowDigest::from_bytes([0x55; 32]);
         let run = RunId::new(10);
         let seed = seed_for_pending(run, action);
@@ -181,7 +183,7 @@ mod tests {
             output: SlotIdx::new(1),
             action_abi_digest: abi,
         }];
-        assert!(
+        proptest::prop_assert!(
             pending_action_ticket_from_events(
                 &seed,
                 &zero_run_attempt,
@@ -199,7 +201,7 @@ mod tests {
             output: SlotIdx::new(1),
             action_abi_digest: abi,
         }];
-        assert!(
+        proptest::prop_assert!(
             pending_action_ticket_from_events(&seed, &over_capacity, &workflow, &[(action, abi)])
                 .is_err()
         );

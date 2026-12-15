@@ -89,13 +89,20 @@ fn make_ticket(run: RunId, step: StepIdx, attempt: u16) -> ActionTicket {
     }
 }
 
-fn pending_ticket(shard: &Shard, run: RunId, step: StepIdx, attempt: u16) -> ActionTicket {
+fn pending_ticket(
+    shard: &Shard,
+    run: RunId,
+    step: StepIdx,
+    attempt: u16,
+) -> Result<ActionTicket, proptest::test_runner::TestCaseError> {
     let Some(ticket) = shard.pending_action_get(run) else {
-        panic!("pending action ticket must exist for run {run:?}");
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "pending action ticket must exist for run {run:?}"
+        )));
     };
-    assert_eq!(ticket.step, step);
-    assert_eq!(ticket.attempt, attempt);
-    ticket
+    proptest::prop_assert_eq!(ticket.step, step);
+    proptest::prop_assert_eq!(ticket.attempt, attempt);
+    Ok(ticket)
 }
 
 fn non_retryable_failure() -> ActionFailure {
@@ -254,16 +261,22 @@ fn submit_run(
     assert_eq!(shard.tick(), Ok(true));
 }
 
-fn enqueue_action_failure(shard: &mut Shard, run: RunId, step: StepIdx, attempt: u16) {
-    let ticket = pending_ticket(shard, run, step, attempt);
-    assert_eq!(
+fn enqueue_action_failure(
+    shard: &mut Shard,
+    run: RunId,
+    step: StepIdx,
+    attempt: u16,
+) -> proptest::test_runner::TestCaseResult {
+    let ticket = pending_ticket(shard, run, step, attempt)?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket,
             failure: retryable_failure(),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    Ok(())
 }
 
 fn event_position(events: &[RuntimeJournalEvent], expected: &RuntimeJournalEvent) -> Option<usize> {
@@ -298,13 +311,15 @@ fn assert_retry_exhaustion_journal(events: &[RuntimeJournalEvent], run: RunId) {
 }
 
 #[test]
-fn submit_finished_workflow_completes_immediately() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
+fn submit_finished_workflow_completes_immediately() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
     let Some(wf) = finished_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
             run,
             workflow: wf,
@@ -315,8 +330,9 @@ fn submit_finished_workflow_completes_immediately() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_submitted, 1);
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
-    assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    Ok(())
 }

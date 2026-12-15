@@ -16,7 +16,7 @@ fn baseline_ticket() -> ActionTicket {
 }
 
 #[test]
-fn varying_run_field_changes_digest() -> RuntimeResult<()> {
+fn varying_run_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let baseline = policy.evaluate(
         baseline_ticket(),
@@ -35,13 +35,13 @@ fn varying_run_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(baseline.input_digest, varied.input_digest);
-    assert_eq!(varied.ticket.run, RunId::new(2));
+    proptest::prop_assert_ne!(baseline.input_digest, varied.input_digest);
+    proptest::prop_assert_eq!(varied.ticket.run, RunId::new(2));
     Ok(())
 }
 
 #[test]
-fn varying_step_field_changes_digest() -> RuntimeResult<()> {
+fn varying_step_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let baseline = policy.evaluate(
         baseline_ticket(),
@@ -60,13 +60,13 @@ fn varying_step_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(baseline.input_digest, varied.input_digest);
-    assert_eq!(varied.ticket.step, StepIdx::new(5));
+    proptest::prop_assert_ne!(baseline.input_digest, varied.input_digest);
+    proptest::prop_assert_eq!(varied.ticket.step, StepIdx::new(5));
     Ok(())
 }
 
 #[test]
-fn varying_seq_field_changes_digest() -> RuntimeResult<()> {
+fn varying_seq_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let baseline = policy.evaluate(
         baseline_ticket(),
@@ -85,13 +85,13 @@ fn varying_seq_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(baseline.input_digest, varied.input_digest);
-    assert_eq!(varied.ticket.seq, SeqNo::new(3));
+    proptest::prop_assert_ne!(baseline.input_digest, varied.input_digest);
+    proptest::prop_assert_eq!(varied.ticket.seq, SeqNo::new(3));
     Ok(())
 }
 
 #[test]
-fn varying_action_field_changes_digest() -> RuntimeResult<()> {
+fn varying_action_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let baseline = policy.evaluate(
         baseline_ticket(),
@@ -110,13 +110,13 @@ fn varying_action_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(baseline.input_digest, varied.input_digest);
-    assert_eq!(varied.ticket.action, ActionId::new(7));
+    proptest::prop_assert_ne!(baseline.input_digest, varied.input_digest);
+    proptest::prop_assert_eq!(varied.ticket.action, ActionId::new(7));
     Ok(())
 }
 
 #[test]
-fn varying_run_attempt_field_changes_digest() -> RuntimeResult<()> {
+fn varying_run_attempt_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let baseline = policy.evaluate(
         baseline_ticket(),
@@ -135,13 +135,13 @@ fn varying_run_attempt_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(baseline.input_digest, varied.input_digest);
-    assert_eq!(varied.ticket.run_attempt, 3);
+    proptest::prop_assert_ne!(baseline.input_digest, varied.input_digest);
+    proptest::prop_assert_eq!(varied.ticket.run_attempt, 3);
     Ok(())
 }
 
 #[test]
-fn varying_attempt_field_changes_digest() -> RuntimeResult<()> {
+fn varying_attempt_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let baseline = policy.evaluate(
         baseline_ticket(),
@@ -160,13 +160,13 @@ fn varying_attempt_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(baseline.input_digest, varied.input_digest);
-    assert_eq!(varied.ticket.attempt, 2);
+    proptest::prop_assert_ne!(baseline.input_digest, varied.input_digest);
+    proptest::prop_assert_eq!(varied.ticket.attempt, 2);
     Ok(())
 }
 
 #[test]
-fn varying_idempotency_key_field_changes_digest() -> RuntimeResult<()> {
+fn varying_idempotency_key_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let baseline = policy.evaluate(
         baseline_ticket(),
@@ -185,13 +185,13 @@ fn varying_idempotency_key_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(baseline.input_digest, varied.input_digest);
-    assert_eq!(varied.ticket.idempotency_key, 999);
+    proptest::prop_assert_ne!(baseline.input_digest, varied.input_digest);
+    proptest::prop_assert_eq!(varied.ticket.idempotency_key, 999);
     Ok(())
 }
 
 #[test]
-fn varying_capacity_field_changes_digest() -> RuntimeResult<()> {
+fn varying_capacity_field_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let baseline = policy.evaluate(
         baseline_ticket(),
@@ -210,13 +210,13 @@ fn varying_capacity_field_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(baseline.input_digest, varied.input_digest);
-    assert_eq!(varied.ticket.capacity, 20);
+    proptest::prop_assert_ne!(baseline.input_digest, varied.input_digest);
+    proptest::prop_assert_eq!(varied.ticket.capacity, 20);
     Ok(())
 }
 
 #[test]
-fn varying_input_bytes_changes_digest() -> RuntimeResult<()> {
+fn varying_input_bytes_changes_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let r1 = policy.evaluate(
         baseline_ticket(),
@@ -237,8 +237,8 @@ fn varying_input_bytes_changes_digest() -> RuntimeResult<()> {
         Taint::Clean,
     )?;
 
-    assert_ne!(r1.input_digest, r2.input_digest);
-    assert_ne!(r1.input_digest, r3.input_digest);
-    assert_ne!(r2.input_digest, r3.input_digest);
+    proptest::prop_assert_ne!(r1.input_digest, r2.input_digest);
+    proptest::prop_assert_ne!(r1.input_digest, r3.input_digest);
+    proptest::prop_assert_ne!(r2.input_digest, r3.input_digest);
     Ok(())
 }

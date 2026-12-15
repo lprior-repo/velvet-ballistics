@@ -9,8 +9,8 @@ use crate::primitives::reduce::{reduce_next, reduce_start};
 use crate::primitives::repeat::{repeat_attempt, repeat_check, repeat_start};
 use crate::test_harness::list_in_slot;
 
-fn fresh_frame() -> RunFrame {
-    crate::test_harness::fresh_frame(6, 10)
+fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
+    Ok(crate::test_harness::fresh_frame(6, 10)?)
 }
 
 include!("reentry_tests/basic_reentry_tests.rs");

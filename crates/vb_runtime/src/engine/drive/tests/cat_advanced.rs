@@ -165,16 +165,21 @@ mod tests {
     }
 
     #[test]
-    fn bonus_compat() -> Result<(), String> {
-        let wf = mkwf(vec![nop(0, 1), fin(1, 0)], 1, &[0])?;
-        let mut r = mkr(2, 1)?;
-        ws(&mut r, 0, SlotValue::I64(0))?;
+    fn bonus_compat() -> proptest::test_runner::TestCaseResult {
+        let wf = mkwf(vec![nop(0, 1), fin(1, 0)], 1, &[0])
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(2, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(0)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let sig = drive_with_actions(&wf, &mut r, &mut b, &[], RetryPolicy::NEVER)
-            .map_err(|e| format!("{e}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e}")))?;
         match sig {
-            RuntimeSignal::Finished(v) => assert_eq!(v, SlotValue::I64(0)),
-            _ => return Err("expected Finished".into()),
+            RuntimeSignal::Finished(v) => proptest::prop_assert_eq!(v, SlotValue::I64(0)),
+            _ => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "expected Finished",
+                ));
+            }
         }
         Ok(())
     }
@@ -213,17 +218,25 @@ mod tests {
     }
 
     #[test]
-    fn bonus_evidence_order() -> Result<(), String> {
-        let wf = mkwf(vec![nop(0, 1), fin(1, 0)], 1, &[0])?;
-        let mut r = mkr(2, 1)?;
-        ws(&mut r, 0, SlotValue::Null)?;
+    fn bonus_evidence_order() -> proptest::test_runner::TestCaseResult {
+        let wf = mkwf(vec![nop(0, 1), fin(1, 0)], 1, &[0])
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(2, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::Null).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let mut ev = EvidenceCollector::new();
-        dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())?;
+        dde(&wf, &mut r, &mut b, &mut ev, &CapabilitySet::empty())
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         let events = ev.drain();
         match events.first() {
-            Some(EvidenceEvent::StepStarted { step }) => assert_eq!(*step, StepIdx::new(0)),
-            other => return Err(format!("expected StepStarted(0) first, got {other:?}")),
+            Some(EvidenceEvent::StepStarted { step }) => {
+                proptest::prop_assert_eq!(*step, StepIdx::new(0))
+            }
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected StepStarted(0) first, got {other:?}"
+                )));
+            }
         }
         Ok(())
     }

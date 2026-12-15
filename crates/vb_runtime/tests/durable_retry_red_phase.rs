@@ -1,11 +1,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 
 use vb_core::action::{
@@ -293,29 +290,34 @@ fn non_retryable_failure() -> ActionFailure {
     }
 }
 
-fn submit_run(shard: &mut Shard, run: RunId, workflow: CompiledWorkflow) {
+fn submit_run(
+    shard: &mut Shard,
+    run: RunId,
+    workflow: CompiledWorkflow,
+) -> proptest::test_runner::TestCaseResult {
     let action = first_do_action(&workflow).unwrap_or(ActionId::new(0));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
             inputs: Box::from([(SlotIdx::new(0), vb_core::value::SlotValue::Bool(false))]),
             caps: CapabilitySet::from_grants(Box::from([contract_required_capability(action)])),
-            action_contracts: contracts_through(action),
+            action_contracts: contracts_through(action)?,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    Ok(())
 }
 
 fn first_do_action(workflow: &CompiledWorkflow) -> Option<ActionId> {
     let mut index = 0u16;
     let count = workflow.node_count();
     while index < count {
-        if let Some(node) = workflow.node(StepIdx::new(index)) {
-            if let CompiledNodeKind::Do { action, .. } = node.kind {
-                return Some(action);
-            }
+        if let Some(node) = workflow.node(StepIdx::new(index))
+            && let CompiledNodeKind::Do { action, .. } = node.kind
+        {
+            return Some(action);
         }
         index = index.saturating_add(1);
     }
@@ -326,15 +328,18 @@ fn contract_required_capability(action: ActionId) -> Capability {
     Capability::new("__contract_required__".into(), action)
 }
 
-fn action_contract(action: ActionId, required: bool) -> ActionContract {
+fn action_contract(
+    action: ActionId,
+    required: bool,
+) -> Result<ActionContract, proptest::test_runner::TestCaseError> {
     let required_capabilities = if required {
         Box::from([contract_required_capability(action)])
     } else {
         Box::from([])
     };
-    ActionContract {
+    Ok(ActionContract {
         id: action,
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -344,98 +349,109 @@ fn action_contract(action: ActionId, required: bool) -> ActionContract {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities,
-    }
+    })
 }
 
-fn contracts_through(action: ActionId) -> Box<[ActionContract]> {
+fn contracts_through(
+    action: ActionId,
+) -> Result<Box<[ActionContract]>, proptest::test_runner::TestCaseError> {
     let target = action.get();
     let mut contracts = Vec::with_capacity(usize::from(target).saturating_add(1));
     let mut id = 0u16;
     loop {
         let current = ActionId::new(id);
-        contracts.push(action_contract(current, id == target));
+        contracts.push(action_contract(current, id == target)?);
         if id == target {
             break;
         }
         id = id.saturating_add(1);
     }
-    contracts.into_boxed_slice()
+    Ok(contracts.into_boxed_slice())
 }
 
 #[test]
-fn ticket_with_retry_capacity_increases_capacity_to_max_attempts() {
+fn ticket_with_retry_capacity_increases_capacity_to_max_attempts()
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = retry_workflow() else {
-        panic!("retry workflow must exist");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "retry workflow must exist",
+        ));
     };
     let run = RunId::new(7000);
 
-    submit_run(&mut shard, run, wf);
+    submit_run(&mut shard, run, wf)?;
 
     let ticket = make_ticket(run, StepIdx::new(1), 1, 1);
     let result = shard.ticket_with_retry_capacity(ticket, VbRetryPolicy::Retryable);
-    let expanded = result.expect("ticket_with_retry_capacity must succeed");
-    assert_eq!(
-        expanded.capacity, 2,
+    let expanded = result?;
+    proptest::prop_assert_eq!(
+        expanded.capacity,
+        2,
         "POST-005: capacity must expand to max(original=1, policy.max_attempts=2)"
     );
+    Ok(())
 }
 
 #[test]
-fn ticket_with_retry_capacity_returns_unchanged_when_no_retry_metadata() {
+fn ticket_with_retry_capacity_returns_unchanged_when_no_retry_metadata()
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = suspended_workflow_no_retry() else {
-        panic!("workflow must exist");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "workflow must exist",
+        ));
     };
 
     let run = RunId::new(7001);
-    submit_run(&mut shard, run, wf);
+    submit_run(&mut shard, run, wf)?;
 
     let ticket = make_ticket(run, StepIdx::ZERO, 1, 5);
     let result = shard.ticket_with_retry_capacity(ticket, VbRetryPolicy::Retryable);
-    let unchanged = result.expect("ticket_with_retry_capacity must succeed");
-    assert_eq!(
-        unchanged.capacity, 5,
+    let unchanged = result?;
+    proptest::prop_assert_eq!(
+        unchanged.capacity,
+        5,
         "POST-005: ticket must be returned unchanged when retry_metadata_exists is false"
     );
+    Ok(())
 }
 
 #[test]
-fn journal_replay_idempotent_action_failed() {
+fn journal_replay_idempotent_action_failed() -> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = suspended_workflow_no_retry() else {
-        panic!("suspended workflow must exist");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "suspended workflow must exist",
+        ));
     };
     let run = RunId::new(7002);
-    submit_run(&mut shard, run, wf);
+    submit_run(&mut shard, run, wf)?;
 
     let ticket1 = make_ticket(run, StepIdx::ZERO, 1, 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: ticket1,
             failure: non_retryable_failure(),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    let events_after_first = journal.snapshot().expect("journal must snapshot");
+    let events_after_first = journal.snapshot()?;
     let action_failed_count = events_after_first
         .iter()
         .filter(|e| matches!(e, RuntimeJournalEvent::ActionFailed { .. }))
         .count();
 
     let ticket2 = make_ticket(run, StepIdx::ZERO, 1, 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: ticket2,
             failure: non_retryable_failure(),
@@ -444,101 +460,107 @@ fn journal_replay_idempotent_action_failed() {
     );
     let tick_result = shard.tick();
 
-    assert!(
+    proptest::prop_assert!(
         tick_result.is_err(),
         "After FailRun, run is removed, so tick() returns RunNotFound"
     );
 
-    assert_eq!(
-        action_failed_count, 1,
+    proptest::prop_assert_eq!(
+        action_failed_count,
+        1,
         "journal should have exactly 1 ActionFailed event"
     );
+    Ok(())
 }
 
 #[test]
-fn action_failure_preserves_action_completed_slots_integration_gap() {
+fn action_failure_preserves_action_completed_slots_integration_gap()
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = slot_preservation_workflow() else {
-        panic!("workflow must exist");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "workflow must exist",
+        ));
     };
 
     let run = RunId::new(7003);
-    submit_run(&mut shard, run, wf);
+    submit_run(&mut shard, run, wf)?;
 
     let run_exists = run_exists(&mut shard, run);
     let failed_count = shard.counters().snapshot().runs_failed;
 
-    assert!(
+    proptest::prop_assert!(
         run_exists || failed_count > 0,
         "run should either exist (retry) or be failed"
     );
+    Ok(())
 }
 
 #[test]
 fn apply_action_failure_to_state_resets_pc_to_failed_step_on_retry()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = retry_workflow() else {
-        return Err("fixture missing".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "fixture missing",
+        ));
     };
     let run = RunId::new(7004);
-    submit_run(&mut shard, run, wf);
+    submit_run(&mut shard, run, wf)?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
             correlation: 1,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let resp = shard.take_inspect_response();
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         resp,
         Some(vb_runtime::shard::InspectResponse::Found(_))
     ));
     if let Some(vb_runtime::shard::InspectResponse::Found(snap)) = resp {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             snap.pc,
             StepIdx::new(1),
             "initial PC should be at action step"
         );
     }
 
-    let ticket = shard
-        .pending_action_get(run)
-        .ok_or("pending action ticket missing after submit")?;
-    assert_eq!(
+    let ticket = shard.pending_action_get(run).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("pending action ticket missing after submit")
+    })?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket,
             failure: retryable_failure(),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
             correlation: 2,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let resp = shard.take_inspect_response();
 
-    assert!(
+    proptest::prop_assert!(
         matches!(resp, Some(vb_runtime::shard::InspectResponse::Found(_))),
         "run should still exist after retry"
     );
     if let Some(vb_runtime::shard::InspectResponse::Found(snap)) = resp {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             snap.pc,
             StepIdx::new(1),
             "INV-5: PC must reset to failed step on retry, not advanced"
@@ -549,44 +571,49 @@ fn apply_action_failure_to_state_resets_pc_to_failed_step_on_retry()
 
 #[test]
 fn apply_error_handler_writes_step_index_to_error_slot_integration_gap()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = error_handler_with_slot_workflow() else {
-        return Err("fixture missing".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "fixture missing",
+        ));
     };
     let run = RunId::new(7005);
-    submit_run(&mut shard, run, wf);
+    submit_run(&mut shard, run, wf)?;
 
-    let ticket = shard
-        .pending_action_get(run)
-        .ok_or("pending action ticket missing after submit")?;
-    assert_eq!(
+    let ticket = shard.pending_action_get(run).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("pending action ticket missing after submit")
+    })?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket,
             failure: non_retryable_failure(),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
             correlation: 3,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let resp = shard.take_inspect_response();
 
     let snap = match resp {
         Some(vb_runtime::shard::InspectResponse::Found(snapshot)) => snapshot,
-        _ => return Err("expected Found inspect response".into()),
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected Found inspect response",
+            ));
+        }
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         snap.pc,
         StepIdx::new(2),
         "PC should be at handler step after error handling"
@@ -594,13 +621,15 @@ fn apply_error_handler_writes_step_index_to_error_slot_integration_gap()
 
     let handler_ticket = shard
         .pending_action_get(run)
-        .ok_or("missing handler ticket")?;
-    assert_eq!(handler_ticket.step, StepIdx::new(2));
-    assert_eq!(handler_ticket.action, ActionId::new(0));
-    assert_eq!(handler_ticket.attempt, 1);
-    let frame = shard.run_state_get(run).ok_or("missing run")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing handler ticket"))?;
+    proptest::prop_assert_eq!(handler_ticket.step, StepIdx::new(2));
+    proptest::prop_assert_eq!(handler_ticket.action, ActionId::new(0));
+    proptest::prop_assert_eq!(handler_ticket.attempt, 1);
+    let frame = shard
+        .run_state_get(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing run"))?;
     let slot_value = frame.frame.read_slot(SlotIdx::new(1))?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         slot_value,
         &vb_core::value::SlotValue::I64(1),
         "POST-002: error slot should contain I64 of failed step index"
@@ -611,65 +640,69 @@ fn apply_error_handler_writes_step_index_to_error_slot_integration_gap()
 
 #[test]
 fn retry_is_available_returns_false_for_nonretryable_policy()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = retry_workflow() else {
-        return Err("fixture missing".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "fixture missing",
+        ));
     };
     let run = RunId::new(7006);
-    submit_run(&mut shard, run, wf);
+    submit_run(&mut shard, run, wf)?;
 
-    let ticket = shard
-        .pending_action_get(run)
-        .ok_or("pending action ticket missing after submit")?;
-    assert_eq!(
+    let ticket = shard.pending_action_get(run).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("pending action ticket missing after submit")
+    })?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket,
             failure: non_retryable_failure(),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert!(
+    proptest::prop_assert!(
         !run_exists(&mut shard, run),
         "NonRetryable without handler should fail the run"
     );
-    assert_eq!(shard.counters().snapshot().runs_failed, 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
     Ok(())
 }
 
 #[test]
-fn retry_is_available_returns_false_when_no_retry_metadata() {
+fn retry_is_available_returns_false_when_no_retry_metadata() -> proptest::test_runner::TestCaseResult
+{
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = suspended_workflow_no_retry() else {
-        panic!("workflow must exist");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "workflow must exist",
+        ));
     };
 
     let run = RunId::new(7007);
-    submit_run(&mut shard, run, wf);
+    submit_run(&mut shard, run, wf)?;
 
     let ticket = make_ticket(run, StepIdx::ZERO, 1, 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket,
             failure: retryable_failure(),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert!(
+    proptest::prop_assert!(
         !run_exists(&mut shard, run),
         "Retryable without retry_metadata should fail the run"
     );
-    assert_eq!(shard.counters().snapshot().runs_failed, 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
+    Ok(())
 }
 
 #[test]

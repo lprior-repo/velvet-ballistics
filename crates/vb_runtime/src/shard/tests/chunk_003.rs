@@ -1,6 +1,20 @@
 fn timed_ask_without_answer_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let set_prompt = vb_core::workflow::node(vb_core::ids::StepIdx::ZERO, CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::ZERO), Some(vb_core::ids::StepIdx::new(1)));
-    let set_timeout = vb_core::workflow::node(vb_core::ids::StepIdx::new(1), CompiledNodeKind::SetConst { value: ConstIdx::new(1), }, Some(SlotIdx::new(1)), Some(vb_core::ids::StepIdx::new(2)));
+    let set_prompt = vb_core::workflow::node(
+        vb_core::ids::StepIdx::ZERO,
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::ZERO),
+        Some(vb_core::ids::StepIdx::new(1)),
+    );
+    let set_timeout = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(1),
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(1),
+        },
+        Some(SlotIdx::new(1)),
+        Some(vb_core::ids::StepIdx::new(2)),
+    );
     let ask = vb_core::workflow::node(
         vb_core::ids::StepIdx::new(2),
         CompiledNodeKind::Ask {
@@ -10,8 +24,22 @@ fn timed_ask_without_answer_workflow() -> Option<vb_core::workflow::CompiledWork
         Some(vb_core::ids::SlotIdx::new(2)),
         Some(vb_core::ids::StepIdx::new(3)),
     );
-    let resume = vb_core::workflow::node(vb_core::ids::StepIdx::new(3), CompiledNodeKind::AskResume { answer: SlotIdx::new(2), }, None, Some(vb_core::ids::StepIdx::new(4)));
-    let finish = vb_core::workflow::node(vb_core::ids::StepIdx::new(4), CompiledNodeKind::Finish { result: SlotIdx::new(2), }, None, None);
+    let resume = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(3),
+        CompiledNodeKind::AskResume {
+            answer: SlotIdx::new(2),
+        },
+        None,
+        Some(vb_core::ids::StepIdx::new(4)),
+    );
+    let finish = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(4),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(2),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -57,55 +85,57 @@ fn workflow_fixture(
 }
 
 #[test]
-fn finished_run_releases_frame_to_dimension_pool() -> Result<(), String> {
+fn finished_run_releases_frame_to_dimension_pool() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = workflow_fixture(finished_workflow(), "finished_workflow")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = workflow_fixture(finished_workflow(), "finished_workflow")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Submit {
             run: super::RunId::new(1),
-            workflow: workflow,
+            workflow,
             caps: vb_core::capability::CapabilitySet::empty()
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
     let available = shard.frame_pools.get(&(2, 1)).map(FramePool::available);
-    assert_eq!(available, Some(4));
+    proptest::prop_assert_eq!(available, Some(4));
     Ok(())
 }
 
 #[test]
-fn cancelled_run_releases_frame_to_dimension_pool() -> Result<(), String> {
+fn cancelled_run_releases_frame_to_dimension_pool() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = workflow_fixture(suspended_workflow(), "suspended_workflow")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = workflow_fixture(suspended_workflow(), "suspended_workflow")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = super::RunId::new(11);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
             inputs: Box::from([(SlotIdx::ZERO, SlotValue::I64(0))])
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.frame_pools.get(&(1, 1)).map(FramePool::available),
         Some(3)
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel { run, reason: None }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.frame_pools.get(&(1, 1)).map(FramePool::available),
         Some(4)
     );
@@ -113,96 +143,100 @@ fn cancelled_run_releases_frame_to_dimension_pool() -> Result<(), String> {
 }
 
 #[test]
-fn cancel_cleans_pending_timer() -> Result<(), String> {
+fn cancel_cleans_pending_timer() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = workflow_fixture(timed_wait_then_finish_workflow(), "timed_wait_then_finish")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = workflow_fixture(timed_wait_then_finish_workflow(), "timed_wait_then_finish")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = super::RunId::new(12);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.pending_timer_count(), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel { run, reason: None }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert_eq!(shard.pending_timer_count(), 0);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
     Ok(())
 }
 
 #[test]
-fn finish_cleans_pending_timer_after_timer_fire() -> Result<(), String> {
+fn finish_cleans_pending_timer_after_timer_fire() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = workflow_fixture(timed_wait_then_finish_workflow(), "timed_wait_then_finish")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = workflow_fixture(timed_wait_then_finish_workflow(), "timed_wait_then_finish")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = super::RunId::new(13);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.pending_timer_count(), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
+    proptest::prop_assert_eq!(
         timer_command(&shard, run).map(|command| shard.enqueue(command)),
         Some(Ok(()))
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert_eq!(shard.pending_timer_count(), 0);
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
     Ok(())
 }
 
 #[test]
-fn fail_cleans_pending_timer_after_ask_timeout_without_answer() -> Result<(), String> {
+fn fail_cleans_pending_timer_after_ask_timeout_without_answer()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config)?;
     let workflow = workflow_fixture(
         timed_ask_without_answer_workflow(),
         "timed_ask_without_answer",
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = super::RunId::new(14);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.pending_timer_count(), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
+    proptest::prop_assert_eq!(
         timer_command(&shard, run).map(|command| shard.enqueue(command)),
         Some(Ok(()))
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
 
-    assert_eq!(shard.pending_timer_count(), 0);
-    assert_eq!(shard.counters().snapshot().runs_failed, 1);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
     Ok(())
 }
 
 #[test]
-fn enqueue_returns_queue_full_when_capacity_exceeded() {
+fn enqueue_returns_queue_full_when_capacity_exceeded() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 2,
         trace_capacity: 4,
@@ -211,31 +245,34 @@ fn enqueue_returns_queue_full_when_capacity_exceeded() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Shutdown),
         Err(RuntimeError::QueueFull)
     );
+    Ok(())
 }
 
 #[test]
-fn tick_after_shutdown_returns_false() {
+fn tick_after_shutdown_returns_false() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    assert_eq!(shard.tick(), Ok(false));
-    assert_eq!(shard.tick(), Ok(false));
+    let mut shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
+    proptest::prop_assert_eq!(shard.tick(), Ok(false));
+    Ok(())
 }
 
 #[test]
-fn submit_returns_run_already_exists_for_duplicate() -> Result<(), String> {
+fn submit_returns_run_already_exists_for_duplicate() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = workflow_fixture(suspended_workflow(), "suspended_workflow")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = workflow_fixture(suspended_workflow(), "suspended_workflow")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = super::RunId::new(42);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: workflow.clone(),
@@ -245,17 +282,17 @@ fn submit_returns_run_already_exists_for_duplicate() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
             inputs: Box::from([(SlotIdx::ZERO, SlotValue::I64(0))])
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
     Ok(())
 }

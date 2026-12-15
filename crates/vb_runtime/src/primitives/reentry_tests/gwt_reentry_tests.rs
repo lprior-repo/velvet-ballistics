@@ -1,7 +1,6 @@
-
 #[test]
-fn gwt_re1_for_each_body_reentry_after_succeeded() {
-    let mut run = fresh_frame();
+fn gwt_re1_for_each_body_reentry_after_succeeded() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let input = SlotIdx::new(0);
@@ -15,7 +14,7 @@ fn gwt_re1_for_each_body_reentry_after_succeeded() {
         &mut store,
         input,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
 
     for_each_start(
         &mut run,
@@ -26,15 +25,13 @@ fn gwt_re1_for_each_body_reentry_after_succeeded() {
         body,
         done,
         Some(iterator_slot),
-    )
-    .ok()
-    .unwrap();
+    )?;
 
     let body_step = StepIdx::new(1);
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Succeeded
     );
 
@@ -47,18 +44,19 @@ fn gwt_re1_for_each_body_reentry_after_succeeded() {
         Some(item_slot),
     );
 
-    assert_eq!(next, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(2));
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    proptest::prop_assert_eq!(next, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(*run.read_slot(item_slot)?, SlotValue::I64(2));
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Pending
     );
+    Ok(())
 }
 
 #[test]
-fn gwt_re2_reduce_body_reentry_after_succeeded() {
-    let mut run = fresh_frame();
+fn gwt_re2_reduce_body_reentry_after_succeeded() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
 
     let input = SlotIdx::new(0);
@@ -72,9 +70,9 @@ fn gwt_re2_reduce_body_reentry_after_succeeded() {
         &mut store,
         input,
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
-    );
+    )?;
 
-    let plan = minimal_workflow_with_const(0i64);
+    let plan = minimal_workflow_with_const(0i64)?;
     reduce_start(
         &plan,
         &mut run,
@@ -86,14 +84,12 @@ fn gwt_re2_reduce_body_reentry_after_succeeded() {
         body,
         done,
         Some(iterator_slot),
-    )
-    .ok()
-    .unwrap();
+    )?;
 
     let body_step = StepIdx::new(1);
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
 
     reduce_next(
         &mut run,
@@ -103,14 +99,12 @@ fn gwt_re2_reduce_body_reentry_after_succeeded() {
         body,
         done,
         Some(SlotIdx::new(4)),
-    )
-    .ok()
-    .unwrap();
+    )?;
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Succeeded
     );
 
@@ -124,17 +118,18 @@ fn gwt_re2_reduce_body_reentry_after_succeeded() {
         Some(SlotIdx::new(4)),
     );
 
-    assert_eq!(next, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    proptest::prop_assert_eq!(next, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Pending
     );
+    Ok(())
 }
 
 #[test]
-fn gwt_re3_collect_page_reentry_after_succeeded() {
-    let mut run = fresh_frame();
+fn gwt_re3_collect_page_reentry_after_succeeded() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = CollectStates::new();
 
@@ -153,7 +148,7 @@ fn gwt_re3_collect_page_reentry_after_succeeded() {
             SlotValue::I64(3),
             SlotValue::I64(4),
         ],
-    );
+    )?;
 
     collect_start(
         &mut run,
@@ -166,16 +161,14 @@ fn gwt_re3_collect_page_reentry_after_succeeded() {
         done,
         Some(collector_slot),
         None,
-    )
-    .ok()
-    .unwrap();
+    )?;
 
     let body_step = StepIdx::new(1);
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Succeeded
     );
 
@@ -188,69 +181,69 @@ fn gwt_re3_collect_page_reentry_after_succeeded() {
         done,
     );
 
-    assert_eq!(page, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    proptest::prop_assert_eq!(page, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Pending
     );
+    Ok(())
 }
 
 #[test]
-fn gwt_re4_repeat_attempt_reentry_after_succeeded() {
-    let mut run = fresh_frame();
+fn gwt_re4_repeat_attempt_reentry_after_succeeded() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
 
     let attempt_slot = SlotIdx::new(0);
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    repeat_start(&mut run, 3, body, done, Some(attempt_slot))
-        .ok()
-        .unwrap();
+    repeat_start(&mut run, 3, body, done, Some(attempt_slot))?;
 
     let body_step = StepIdx::new(1);
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Succeeded
     );
 
     let attempt = repeat_attempt(&mut run, attempt_slot, body, done);
 
-    assert_eq!(attempt, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), body);
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    proptest::prop_assert_eq!(attempt, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Pending
     );
+    Ok(())
 }
 
 #[test]
-fn gwt_re5_repeat_check_loops_back_after_succeeded() {
-    let mut run = fresh_frame();
+fn gwt_re5_repeat_check_loops_back_after_succeeded() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
 
     let attempt_slot = SlotIdx::new(0);
     let done = StepIdx::new(2);
     let next_body = StepIdx::new(1);
 
     let packed: i64 = (3_i64 << 32) | 1_i64;
-    run.write_slot(attempt_slot, SlotValue::I64(packed))
-        .unwrap();
+    run.write_slot(attempt_slot, SlotValue::I64(packed))?;
 
     let body_step = StepIdx::new(1);
 
-    run.mark_running(body_step).unwrap();
-    run.mark_succeeded(body_step).unwrap();
-    assert_eq!(
-        run.step_state(body_step).unwrap(),
+    run.mark_running(body_step)?;
+    run.mark_succeeded(body_step)?;
+    proptest::prop_assert_eq!(
+        run.step_state(body_step)?,
         vb_core::frame::StepState::Succeeded
     );
 
     let check = repeat_check(&mut run, attempt_slot, done, Some(next_body), StepIdx::ZERO);
 
-    assert_eq!(check, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), next_body);
+    proptest::prop_assert_eq!(check, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), next_body);
+    Ok(())
 }
 
 #[test]
@@ -272,8 +265,9 @@ fn gwt_re6_succeeded_to_running_rejected() {
     );
 }
 
-
-fn minimal_workflow_with_const(cv: i64) -> vb_core::workflow::CompiledWorkflow {
+fn minimal_workflow_with_const(
+    cv: i64,
+) -> Result<vb_core::workflow::CompiledWorkflow, proptest::test_runner::TestCaseError> {
     use vb_core::value::ConstValue;
     use vb_core::workflow::{
         CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
@@ -295,7 +289,7 @@ fn minimal_workflow_with_const(cv: i64) -> vb_core::workflow::CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         input_slots: Box::from([]),
     };
-    CompiledWorkflow::try_from_parts(parts).unwrap()
+    Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
 
 fn decode_packed(packed: i64) -> (u16, u16) {
@@ -303,4 +297,3 @@ fn decode_packed(packed: i64) -> (u16, u16) {
     let current_attempt = (packed & 0xFFFF) as u16;
     (max_attempts, current_attempt)
 }
-

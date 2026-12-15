@@ -23,23 +23,25 @@ fn digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
 }
 
-fn role() -> ApproverRole {
-    ApproverRole::new("deploy-approver".to_string()).expect("role")
+fn role() -> Result<ApproverRole, proptest::test_runner::TestCaseError> {
+    Ok(ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("role"))?)
 }
 
-fn person(value: &str) -> ApproverId {
-    ApproverId::new(value.to_string()).expect("person")
+fn person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseError> {
+    Ok(ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("person"))?)
 }
 
-fn bound_gate(run: RunId) -> BoundManualGate {
-    BoundManualGate {
+fn bound_gate(run: RunId) -> Result<BoundManualGate, proptest::test_runner::TestCaseError> {
+    Ok(BoundManualGate {
         gate: ManualGate {
             id: GateId::new(7),
             run,
             action: ActionId::new(9),
             risk: RiskClass::High,
             compensatable: false,
-            required_role: role(),
+            required_role: role()?,
             separation_of_duties: SeparationOfDuties::DistinctFromRequester,
             evidence_bundle_digest: digest(1),
             prompt_digest: digest(2),
@@ -54,28 +56,37 @@ fn bound_gate(run: RunId) -> BoundManualGate {
             input_digest: digest(6),
             attempt: 1,
         },
-    }
+    })
 }
 
 fn bound_gate_for_state(
     shard: &Shard,
     run: RunId,
-) -> Result<BoundManualGate, Box<dyn std::error::Error>> {
-    let state = shard.run_state_get(run).ok_or("run state missing")?;
-    let admission = state.admission.as_ref().ok_or("admission missing")?;
+) -> Result<BoundManualGate, proptest::test_runner::TestCaseError> {
+    let state = shard
+        .run_state_get(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state missing"))?;
+    let admission = state
+        .admission
+        .as_ref()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("admission missing"))?;
     let input_digest = match admission.input_digest() {
         vb_storage::RunInputBinding::Digest(digest) => digest,
         vb_storage::RunInputBinding::LegacyUnbound => {
-            return Err("submitted run has no input digest".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "submitted run has no input digest",
+            ));
         }
     };
     let policy_digest = match admission.policy_pin() {
         vb_storage::RunPolicyPin::Pinned(digest) => digest,
         vb_storage::RunPolicyPin::Unverified => {
-            return Err("bound test run needs pinned policy".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "bound test run needs pinned policy",
+            ));
         }
     };
-    let mut gate = bound_gate(run);
+    let mut gate = bound_gate(run)?;
     gate.binding = GateBinding {
         artifact_digest: GateDigest::from_bytes(admission.artifact_digest().as_bytes()),
         policy_digest: GateDigest::from_bytes(policy_digest.as_bytes()),
@@ -85,20 +96,22 @@ fn bound_gate_for_state(
     Ok(gate)
 }
 
-fn input(decision: GateDecision) -> GateDecisionInput {
-    GateDecisionInput {
+fn input(
+    decision: GateDecision,
+) -> Result<GateDecisionInput, proptest::test_runner::TestCaseError> {
+    Ok(GateDecisionInput {
         gate: GateId::new(7),
         decision,
-        approver: person("alice"),
-        approver_role: role(),
-        requester: person("bob"),
+        approver: person("alice")?,
+        approver_role: role()?,
+        requester: person("bob")?,
         reason: Some("checked the rollout plan".to_string()),
         evidence_shown: true,
         evidence_bundle_digest: digest(1),
         delegated_to: None,
         break_glass_justification: None,
         decided_at_ms: 500,
-    }
+    })
 }
 
 fn chain_workflow() -> Option<CompiledWorkflow> {
@@ -140,17 +153,20 @@ fn chain_workflow() -> Option<CompiledWorkflow> {
     CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-fn running_shard(run: RunId) -> Result<(Shard, Arc<BoundJournal>), Box<dyn std::error::Error>> {
+fn running_shard(
+    run: RunId,
+) -> Result<(Shard, Arc<BoundJournal>), proptest::test_runner::TestCaseError> {
     running_shard_with_config(run, small_config())
 }
 
 fn running_shard_with_config(
     run: RunId,
     config: crate::shard::ShardConfig,
-) -> Result<(Shard, Arc<BoundJournal>), Box<dyn std::error::Error>> {
+) -> Result<(Shard, Arc<BoundJournal>), proptest::test_runner::TestCaseError> {
     let journal = BoundJournal::shared();
-    let mut shard = Shard::new_with_journal(config, journal.clone()).expect("valid test configuration");
-    let workflow = require_workflow("chain", chain_workflow())?;
+    let mut shard = Shard::new_with_journal(config, journal.clone())?;
+    let workflow = require_workflow("chain", chain_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let policy_digest = vb_storage::admission::compute_policy_digest(&workflow)?;
     shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
         run,
@@ -160,20 +176,28 @@ fn running_shard_with_config(
         inputs: Box::from([]),
     })?;
     shard.tick()?;
-    assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
-    let state = shard.run_state_get_mut(run).ok_or("run state missing")?;
-    let admission = state.admission.take().ok_or("run admission missing")?;
+    proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
+    let state = shard
+        .run_state_get_mut(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state missing"))?;
+    let admission = state
+        .admission
+        .take()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run admission missing"))?;
     state.admission =
         Some(admission.with_policy_pin(vb_storage::RunPolicyPin::Pinned(policy_digest)));
     Ok((shard, journal))
 }
 
-fn make_shard(run: RunId) -> Result<(Shard, Arc<BoundJournal>), Box<dyn std::error::Error>> {
-    let (mut shard, journal) = running_shard(run)?;
+fn make_shard(
+    run: RunId,
+) -> Result<(Shard, Arc<BoundJournal>), proptest::test_runner::TestCaseError> {
+    let (mut shard, journal) = running_shard(run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     shard.enqueue(ShardCommand::OpenBoundGate {
         gate: bound_gate_for_state(&shard, run)?,
         opened_at_ms: 0,
-        requester: person("bob"),
+        requester: person("bob")?,
     })?;
     shard.tick()?;
     Ok((shard, journal))

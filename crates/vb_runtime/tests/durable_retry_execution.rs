@@ -149,27 +149,35 @@ fn next_seq_after(events: &[JournalEvent]) -> Result<EventSeq, String> {
 }
 
 #[test]
-fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn durable_retry_reopens_and_completes_failed_step() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
 
-    let workflow = retry_action_workflow()?;
-    let contracts = contracts()?;
+    let workflow = retry_action_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let contracts = contracts().map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(90_001);
 
     let (checkpoint, next_seq, prefix_events) = {
-        let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+        let journal = Arc::new(FjallJournal::open(&path, None)?);
         vb_storage::submit_artifact_with_contracts(
             &journal,
             &workflow,
             RuntimePolicy::Strict,
             &contracts,
         )
-        .map_err(|e| format!("artifact submit failed: {e}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("artifact submit failed: {e}"))
+        })?;
 
         let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
-        let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-            .map_err(|e| format!("valid test configuration: {e}"))?;
+        let mut runtime = Runtime::new(
+            shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+            ShardConfig::default(),
+            shared,
+        )
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+        })?;
 
         runtime
             .submit_direct_with_inputs_grants_and_contracts(
@@ -179,81 +187,105 @@ fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
                 CapabilitySet::empty(),
                 contracts.clone(),
             )
-            .map_err(|e| format!("submit failed: {e}"))?;
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("submit failed: {e}"))
+            })?;
         runtime
             .tick_all()
-            .map_err(|e| format!("tick failed: {e}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
 
-        let ticket = pending_ticket(&runtime, run)?;
+        let ticket =
+            pending_ticket(&runtime, run).map_err(proptest::test_runner::TestCaseError::fail)?;
         runtime
             .fail_action(ticket, non_retryable_failure())
-            .map_err(|e| format!("fail_action failed: {e}"))?;
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("fail_action failed: {e}"))
+            })?;
         runtime
             .tick_all()
-            .map_err(|e| format!("tick failed: {e}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
 
         let counters = runtime.counters_snapshot();
-        assert_eq!(counters.runs_failed, 1, "first attempt must fail");
-        assert_eq!(counters.runs_completed, 0);
+        proptest::prop_assert_eq!(counters.runs_failed, 1, "first attempt must fail");
+        proptest::prop_assert_eq!(counters.runs_completed, 0);
 
-        let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
-        assert!(
+        let events = journal.events_for_run(run)?;
+        proptest::prop_assert!(
             events
                 .iter()
                 .any(|e| matches!(e, JournalEvent::RetryCheckpoint { .. })),
             "failure boundary must persist a durable retry checkpoint"
         );
-        let checkpoint = latest_retry_checkpoint(&events)?;
-        assert_eq!(checkpoint.run_id, run);
-        assert_eq!(checkpoint.retry_step, StepIdx::ZERO);
-        let next_seq = next_seq_after(&events)?;
+        let checkpoint =
+            latest_retry_checkpoint(&events).map_err(proptest::test_runner::TestCaseError::fail)?;
+        proptest::prop_assert_eq!(checkpoint.run_id, run);
+        proptest::prop_assert_eq!(checkpoint.retry_step, StepIdx::ZERO);
+        let next_seq =
+            next_seq_after(&events).map_err(proptest::test_runner::TestCaseError::fail)?;
         (checkpoint, next_seq, events)
     };
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
-    let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let mut runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
 
     runtime
         .recover_retry(run, checkpoint, next_seq)
-        .map_err(|e| format!("recover_retry failed: {e}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("recover_retry failed: {e}"))
+        })?;
     runtime
         .tick_all()
-        .map_err(|e| format!("tick failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
 
-    let retry_ticket = pending_ticket(&runtime, run)?;
-    assert_eq!(
+    let retry_ticket =
+        pending_ticket(&runtime, run).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
         retry_ticket.step,
         StepIdx::ZERO,
         "retry must re-execute the failed step"
     );
-    assert_eq!(
-        retry_ticket.attempt, 1,
+    proptest::prop_assert_eq!(
+        retry_ticket.attempt,
+        1,
         "re-executed action is its first action attempt"
     );
-    assert_eq!(
-        retry_ticket.run_attempt, 2,
+    proptest::prop_assert_eq!(
+        retry_ticket.run_attempt,
+        2,
         "retry must carry new run attempt number"
     );
 
     runtime
-        .complete_action_with_output(retry_ticket, action_output(SlotValue::I64(42))?)
-        .map_err(|e| format!("complete_action failed: {e}"))?;
+        .complete_action_with_output(
+            retry_ticket,
+            action_output(SlotValue::I64(42))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
+        )
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("complete_action failed: {e}"))
+        })?;
     runtime
         .tick_all()
-        .map_err(|e| format!("tick failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_completed, 1, "retry must complete the run");
-    assert_eq!(counters.runs_failed, 0, "retry must not fail the run");
+    proptest::prop_assert_eq!(counters.runs_completed, 1, "retry must complete the run");
+    proptest::prop_assert_eq!(counters.runs_failed, 0, "retry must not fail the run");
 
-    let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
-    assert!(
+    let events = journal.events_for_run(run)?;
+    proptest::prop_assert!(
         events.len() > prefix_events.len(),
         "retry must append events after the checkpoint"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events.get(..prefix_events.len()),
         Some(prefix_events.as_slice()),
         "prior journal prefix must be byte-identical after retry"
@@ -266,39 +298,48 @@ fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
             if ticket.run == run && ticket.step == StepIdx::ZERO)
         })
         .count();
-    assert_eq!(
-        scheduled, 2,
+    proptest::prop_assert_eq!(
+        scheduled,
+        2,
         "first attempt and retry attempt each schedule the action once"
     );
 
     let finished = events
         .iter()
         .any(|e| matches!(e, JournalEvent::RunFinished { attempt: 2, .. }));
-    assert!(finished, "retry attempt must finish durably");
+    proptest::prop_assert!(finished, "retry attempt must finish durably");
     Ok(())
 }
 
 #[test]
-fn checkpoint_roundtrips_full_retry_authority() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn checkpoint_roundtrips_full_retry_authority() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
 
-    let workflow = retry_action_workflow()?;
-    let contracts = contracts()?;
+    let workflow = retry_action_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let contracts = contracts().map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(90_002);
 
-    let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
     let artifact = vb_storage::submit_artifact_with_contracts(
         &journal,
         &workflow,
         RuntimePolicy::Strict,
         &contracts,
     )
-    .map_err(|e| format!("artifact submit failed: {e}"))?;
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("artifact submit failed: {e}"))
+    })?;
 
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
-    let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
+    let mut runtime = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("valid test configuration: {e}"))
+    })?;
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
             run,
@@ -307,36 +348,41 @@ fn checkpoint_roundtrips_full_retry_authority() -> Result<(), String> {
             CapabilitySet::empty(),
             contracts.clone(),
         )
-        .map_err(|e| format!("submit failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("submit failed: {e}")))?;
     runtime
         .tick_all()
-        .map_err(|e| format!("tick failed: {e}"))?;
-    let ticket = pending_ticket(&runtime, run)?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
+    let ticket =
+        pending_ticket(&runtime, run).map_err(proptest::test_runner::TestCaseError::fail)?;
     runtime
         .fail_action(ticket, non_retryable_failure())
-        .map_err(|e| format!("fail_action failed: {e}"))?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("fail_action failed: {e}"))
+        })?;
     runtime
         .tick_all()
-        .map_err(|e| format!("tick failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
 
-    let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
-    let checkpoint = latest_retry_checkpoint(&events)?;
+    let events = journal.events_for_run(run)?;
+    let checkpoint =
+        latest_retry_checkpoint(&events).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(checkpoint.run_id, run);
-    assert_eq!(
+    proptest::prop_assert_eq!(checkpoint.run_id, run);
+    proptest::prop_assert_eq!(
         checkpoint.run_attempt.get(),
         2,
         "checkpoint authorizes next attempt"
     );
-    assert_eq!(checkpoint.retry_step, StepIdx::ZERO);
-    assert_eq!(
-        checkpoint.artifact_digest, artifact.digest,
+    proptest::prop_assert_eq!(checkpoint.retry_step, StepIdx::ZERO);
+    proptest::prop_assert_eq!(
+        checkpoint.artifact_digest,
+        artifact.digest,
         "checkpoint must bind the accepted artifact identity"
     );
-    assert_eq!(checkpoint.workflow_digest, workflow.digest());
+    proptest::prop_assert_eq!(checkpoint.workflow_digest, workflow.digest());
 
-    assert_eq!(checkpoint.frame.pc, StepIdx::ZERO);
-    assert_eq!(
+    proptest::prop_assert_eq!(checkpoint.frame.pc, StepIdx::ZERO);
+    proptest::prop_assert_eq!(
         checkpoint.frame.states.as_slice(),
         [
             vb_core::frame::CheckpointStepState::Pending,
@@ -344,19 +390,19 @@ fn checkpoint_roundtrips_full_retry_authority() -> Result<(), String> {
         ]
     );
 
-    assert_eq!(checkpoint.action_attempts.as_ref(), [1, 0]);
+    proptest::prop_assert_eq!(checkpoint.action_attempts.as_ref(), [1, 0]);
 
-    assert!(
+    proptest::prop_assert!(
         checkpoint.admission.is_some(),
         "admission authority retained"
     );
-    assert_eq!(checkpoint.action_contracts.as_ref(), contracts.as_ref());
+    proptest::prop_assert_eq!(checkpoint.action_contracts.as_ref(), contracts.as_ref());
 
     let run_failed_seq = events
         .iter()
         .find(|e| matches!(e, JournalEvent::RunFailedEvent { .. }))
         .map(JournalEvent::seq)
-        .ok_or_else(|| "no RunFailed event".to_string())?;
-    assert_eq!(checkpoint.prior_seq, run_failed_seq.get());
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("no RunFailed event"))?;
+    proptest::prop_assert_eq!(checkpoint.prior_seq, run_failed_seq.get());
     Ok(())
 }

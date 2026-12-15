@@ -8,24 +8,28 @@ use vb_storage::{EventSeq, JournalEvent};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
-fn failed_shutdown_preserves_actual_pending_timer_authority() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn failed_shutdown_preserves_actual_pending_timer_authority()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut runtime = runtime(&journal, &queue)?;
     let run = RunId::new(700);
-    let workflow = waiting_workflow()?;
-    accept_workflow(&journal, &workflow, &[])?;
+    let workflow = waiting_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    accept_workflow(&journal, &workflow, &[])
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     runtime.submit_direct(run, workflow)?;
-    assert!(runtime.tick_all()?);
+    proptest::prop_assert!(runtime.tick_all()?);
     let before = runtime.pending_boundary_snapshot(64);
-    assert_eq!(before.active_run_count(), 1);
-    assert_eq!(before.pending_timer_count(), 1);
+    proptest::prop_assert_eq!(before.active_run_count(), 1);
+    proptest::prop_assert_eq!(before.pending_timer_count(), 1);
     let durable = journal.events_for_run(run)?;
     let first_queued_seq = match durable.last() {
         Some(event) => event
             .seq()
             .get()
             .checked_add(1)
-            .ok_or("sequence overflow")?,
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("sequence overflow"))?,
         None => 0,
     };
     journal.append_journaled(&JournalEvent::RunAccepted {
@@ -35,101 +39,132 @@ fn failed_shutdown_preserves_actual_pending_timer_authority() -> TestResult {
     })?;
     let failure = match runtime.shutdown_graceful() {
         Err(failure) => failure,
-        Ok(_) => return Err("conflicting durable event must fail".into()),
+        Ok(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "conflicting durable event must fail",
+            ));
+        }
     };
-    assert_eq!(failure.phase(), super::ShutdownPhase::JournalDrain);
-    assert_eq!(failure.completed_shards(), 1);
-    assert_eq!(failure.remaining(), &before);
+    proptest::prop_assert_eq!(failure.phase(), super::ShutdownPhase::JournalDrain);
+    proptest::prop_assert_eq!(failure.completed_shards(), 1);
+    proptest::prop_assert_eq!(failure.remaining(), &before);
     let source = failure.cause();
     let journal_error = match source {
         RuntimeError::StorageJournalAppend { source } => source.as_ref(),
         RuntimeError::AdmissionHeaderPersistenceFailed { source } => source.as_ref(),
-        other => return Err(format!("expected storage journal error, got {other:?}").into()),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected storage journal error, got {other:?}"
+            )));
+        }
     };
     match journal_error {
         vb_storage::JournalError::DuplicateEvent { run: r, seq } => {
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 r.get(),
                 run.get(),
                 "DuplicateEvent must carry the colliding run"
             );
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 seq.get(),
                 first_queued_seq,
                 "DuplicateEvent must carry the colliding seq"
             );
         }
-        other => return Err(format!("expected DuplicateEvent, got {other:?}").into()),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected DuplicateEvent, got {other:?}"
+            )));
+        }
     }
     let after = runtime.pending_boundary_snapshot(64);
-    assert_eq!(after.active_run_count(), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(after.active_run_count(), 1);
+    proptest::prop_assert_eq!(
         after.pending_timer_count(),
         1,
         "a failed durable shutdown must not erase its pending timer authority"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         after
             .shards()
             .first()
-            .ok_or("missing shard")?
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing shard"))?
             .pending_timers(),
         before
             .shards()
             .first()
-            .ok_or("missing shard")?
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing shard"))?
             .pending_timers()
     );
-    assert!(queue.pending_profile_counts()?.journaled > 0);
+    proptest::prop_assert!(queue.pending_profile_counts()?.journaled > 0);
     Ok(())
 }
 
 #[test]
-fn successful_shutdown_reports_suspended_authority_without_cancelling_run() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn successful_shutdown_reports_suspended_authority_without_cancelling_run()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut runtime = runtime(&journal, &queue)?;
     let run = RunId::new(701);
-    let workflow = waiting_workflow()?;
-    accept_workflow(&journal, &workflow, &[])?;
+    let workflow = waiting_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    accept_workflow(&journal, &workflow, &[])
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     runtime.submit_direct(run, workflow)?;
-    assert!(runtime.tick_all()?);
+    proptest::prop_assert!(runtime.tick_all()?);
     let before = runtime.pending_boundary_snapshot(64);
     let queued = queue.pending_profile_counts()?.journaled;
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(report.commands_drained(), 0);
-    assert_eq!(report.remaining(), &before);
-    assert_eq!(report.timers_released(), 1);
-    assert_eq!(report.journal().drained, queued);
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(runtime.pending_boundary_snapshot(64).active_run_count(), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(report.commands_drained(), 0);
+    proptest::prop_assert_eq!(report.remaining(), &before);
+    proptest::prop_assert_eq!(report.timers_released(), 1);
+    proptest::prop_assert_eq!(report.journal().drained, queued);
+    proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+    proptest::prop_assert_eq!(runtime.pending_boundary_snapshot(64).active_run_count(), 1);
+    proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(64).pending_timer_count(),
         0
     );
     let events = journal.events_for_run(run)?;
-    assert!(!events.is_empty());
-    assert!(
+    proptest::prop_assert!(!events.is_empty());
+    proptest::prop_assert!(
         events
             .iter()
-            .any(|event| matches!(event, JournalEvent::WaitScheduledEvent { .. }))
+            .any(|event| matches!(event, JournalEvent::WaitScheduledEvent { .. })),
+        "assertion failed: {}",
+        stringify!(
+            events
+                .iter()
+                .any(|event| matches!(event, JournalEvent::WaitScheduledEvent { .. }))
+        )
     );
-    assert!(!events.iter().any(|event| matches!(
-        event,
-        JournalEvent::RunCancelled { .. } | JournalEvent::RunFinished { .. }
-    )));
-    assert_eq!(runtime.tick_all(), Ok(false));
+    proptest::prop_assert!(
+        !events.iter().any(|event| matches!(
+            event,
+            JournalEvent::RunCancelled { .. } | JournalEvent::RunFinished { .. }
+        )),
+        "assertion failed: {}",
+        stringify!(!events.iter().any(|event| matches!(
+            event,
+            JournalEvent::RunCancelled { .. } | JournalEvent::RunFinished { .. }
+        )))
+    );
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(false));
     let repeated = runtime.shutdown_graceful()?;
-    assert_eq!(repeated.commands_drained(), 0);
-    assert_eq!(repeated.journal().drained, 0);
-    assert_eq!(repeated.timers_released(), 0);
-    assert_eq!(repeated.remaining().active_run_count(), 1);
-    assert_eq!(journal.events_for_run(run)?, events);
+    proptest::prop_assert_eq!(repeated.commands_drained(), 0);
+    proptest::prop_assert_eq!(repeated.journal().drained, 0);
+    proptest::prop_assert_eq!(repeated.timers_released(), 0);
+    proptest::prop_assert_eq!(repeated.remaining().active_run_count(), 1);
+    proptest::prop_assert_eq!(journal.events_for_run(run)?, events);
     Ok(())
 }
 
 #[test]
-fn full_command_queue_drains_exact_count_and_completes_real_runs() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn full_command_queue_drains_exact_count_and_completes_real_runs()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let config = crate::shard::ShardConfig {
         command_queue_capacity: 2,
         policy: vb_core::policy::RuntimePolicy::Journaled,
@@ -142,51 +177,66 @@ fn full_command_queue_drains_exact_count_and_completes_real_runs() -> TestResult
             journal.clone(),
             queue.clone(),
         )),
-    )
-    .expect("valid test configuration");
+    )?;
     for run in [RunId::new(710), RunId::new(711)] {
-        let workflow = finished_workflow()?;
-        accept_workflow(&journal, &workflow, &[])?;
+        let workflow = finished_workflow()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        accept_workflow(&journal, &workflow, &[])
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         runtime.submit_direct(run, workflow)?;
     }
-    let workflow = finished_workflow()?;
-    accept_workflow(&journal, &workflow, &[])?;
-    assert!(runtime.submit_direct(RunId::new(712), workflow).is_err());
-    assert_eq!(
+    let workflow = finished_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    accept_workflow(&journal, &workflow, &[])
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert!(runtime.submit_direct(RunId::new(712), workflow).is_err());
+    proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(64).command_queue_depth(),
         2
     );
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(report.commands_drained(), 2);
-    assert_eq!(report.remaining().command_queue_depth(), 0);
-    assert_eq!(report.remaining().active_run_count(), 0);
+    proptest::prop_assert_eq!(report.commands_drained(), 2);
+    proptest::prop_assert_eq!(report.remaining().command_queue_depth(), 0);
+    proptest::prop_assert_eq!(report.remaining().active_run_count(), 0);
     for run in [RunId::new(710), RunId::new(711)] {
-        assert!(
+        proptest::prop_assert!(
             journal
                 .events_for_run(run)?
                 .iter()
-                .any(|event| matches!(event, JournalEvent::RunFinished { .. }))
+                .any(|event| matches!(event, JournalEvent::RunFinished { .. })),
+            "assertion failed: {}",
+            stringify!(
+                journal
+                    .events_for_run(run)?
+                    .iter()
+                    .any(|event| matches!(event, JournalEvent::RunFinished { .. }))
+            )
         );
     }
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+    proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 0);
     Ok(())
 }
 
 #[test]
-fn explicit_shutdown_sentinel_reports_commands_it_did_not_process() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn explicit_shutdown_sentinel_reports_commands_it_did_not_process()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut runtime = runtime(&journal, &queue)?;
-    let shard = runtime.shards.first().ok_or("missing shard")?;
+    let shard = runtime
+        .shards
+        .first()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing shard"))?;
     shard.enqueue(crate::shard::ShardCommand::Shutdown)?;
     runtime.inspect_run(RunId::new(720), 9)?;
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(report.commands_drained(), 1);
-    assert_eq!(report.remaining().command_queue_depth(), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(report.commands_drained(), 1);
+    proptest::prop_assert_eq!(report.remaining().command_queue_depth(), 1);
+    proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(64).command_queue_depth(),
         1
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime
             .shutdown_graceful()?
             .remaining()
@@ -197,34 +247,51 @@ fn explicit_shutdown_sentinel_reports_commands_it_did_not_process() -> TestResul
 }
 
 #[test]
-fn suspended_action_report_keeps_actual_ticket_and_frame() -> TestResult {
-    let (_dir, journal, queue) = storage()?;
+fn suspended_action_report_keeps_actual_ticket_and_frame() -> proptest::test_runner::TestCaseResult
+{
+    let (_dir, journal, queue) =
+        storage().map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut runtime = runtime(&journal, &queue)?;
     let run = RunId::new(730);
-    submit_action(&runtime, &journal, run)?;
-    assert!(runtime.tick_all()?);
+    submit_action(&runtime, &journal, run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert!(runtime.tick_all()?);
     let before = runtime.pending_boundary_snapshot(64);
-    assert_eq!(before.pending_action_count(), 1);
+    proptest::prop_assert_eq!(before.pending_action_count(), 1);
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(report.remaining(), &before);
-    let shard = report.remaining().shards().first().ok_or("missing shard")?;
-    assert_eq!(shard.active_runs(), &[run]);
-    let pending = shard.pending_actions().first().ok_or("missing action")?;
-    assert_eq!(pending.run_id(), run);
-    assert_eq!(pending.ticket().run, run);
-    assert_eq!(
+    proptest::prop_assert_eq!(report.remaining(), &before);
+    let shard = report
+        .remaining()
+        .shards()
+        .first()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing shard"))?;
+    proptest::prop_assert_eq!(shard.active_runs(), &[run]);
+    let pending = shard
+        .pending_actions()
+        .first()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing action"))?;
+    proptest::prop_assert_eq!(pending.run_id(), run);
+    proptest::prop_assert_eq!(pending.ticket().run, run);
+    proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(64).pending_action_count(),
         1
     );
-    assert!(!journal.events_for_run(run)?.iter().any(|event| matches!(
-        event,
-        JournalEvent::RunCancelled { .. } | JournalEvent::ActionAbandoned { .. }
-    )));
+    proptest::prop_assert!(
+        !journal.events_for_run(run)?.iter().any(|event| matches!(
+            event,
+            JournalEvent::RunCancelled { .. } | JournalEvent::ActionAbandoned { .. }
+        )),
+        "assertion failed: {}",
+        stringify!(!journal.events_for_run(run)?.iter().any(|event| matches!(
+            event,
+            JournalEvent::RunCancelled { .. } | JournalEvent::ActionAbandoned { .. }
+        )))
+    );
     Ok(())
 }
 
 #[test]
-fn report_bounds_details_without_losing_actual_totals() -> TestResult {
+fn report_bounds_details_without_losing_actual_totals() -> proptest::test_runner::TestCaseResult {
     let dir = tempfile::tempdir()?;
     let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(dir.path(), None)?);
     let queue = std::sync::Arc::new(vb_storage::JournalWriterQueue::new(
@@ -234,20 +301,26 @@ fn report_bounds_details_without_losing_actual_totals() -> TestResult {
     )?);
     let mut runtime = runtime(&journal, &queue)?;
     for id in 1..=65 {
-        let workflow = waiting_workflow()?;
-        accept_workflow(&journal, &workflow, &[])?;
+        let workflow = waiting_workflow()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        accept_workflow(&journal, &workflow, &[])
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         runtime.submit_direct(RunId::new(id), workflow)?;
-        assert!(runtime.tick_all()?);
+        proptest::prop_assert!(runtime.tick_all()?);
     }
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(report.remaining().active_run_count(), 65);
-    assert_eq!(report.remaining().pending_timer_count(), 65);
-    assert_eq!(report.timers_released(), 65);
-    assert!(report.remaining().truncated());
-    let shard = report.remaining().shards().first().ok_or("missing shard")?;
-    assert_eq!(shard.active_runs().len(), 64);
-    assert_eq!(shard.pending_timers().len(), 64);
-    assert_eq!(
+    proptest::prop_assert_eq!(report.remaining().active_run_count(), 65);
+    proptest::prop_assert_eq!(report.remaining().pending_timer_count(), 65);
+    proptest::prop_assert_eq!(report.timers_released(), 65);
+    proptest::prop_assert!(report.remaining().truncated());
+    let shard = report
+        .remaining()
+        .shards()
+        .first()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing shard"))?;
+    proptest::prop_assert_eq!(shard.active_runs().len(), 64);
+    proptest::prop_assert_eq!(shard.pending_timers().len(), 64);
+    proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(128).active_run_count(),
         65
     );

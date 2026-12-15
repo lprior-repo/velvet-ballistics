@@ -115,21 +115,24 @@ fn write_events_strict(
 }
 
 #[test]
-fn full_round_trip_recovery_reads_all_events_in_order() -> Result<(), Box<dyn std::error::Error>> {
+fn full_round_trip_recovery_reads_all_events_in_order() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(100);
     let digest = test_digest(0xAA);
     let original_events = build_full_run_events(run, digest);
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &original_events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &original_events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         recovered.len(),
         original_events.len(),
         "recovered event count must match original"
@@ -137,37 +140,42 @@ fn full_round_trip_recovery_reads_all_events_in_order() -> Result<(), Box<dyn st
 
     for (i, (original, recovered_event)) in original_events.iter().zip(recovered.iter()).enumerate()
     {
-        assert_eq!(
-            original, recovered_event,
-            "event at index {i} must match after recovery"
+        proptest::prop_assert_eq!(
+            original,
+            recovered_event,
+            "{}",
+            format_args!("event at index {i} must match after recovery")
         );
     }
     Ok(())
 }
 
 #[test]
-fn full_round_trip_recovery_reconstructs_summary() -> Result<(), Box<dyn std::error::Error>> {
+fn full_round_trip_recovery_reconstructs_summary() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(101);
     let digest = test_digest(0xBB);
     let events = build_full_run_events(run, digest);
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let hydration = recover_runtime_summary(&journal, run)?;
 
     match hydration {
         RecoveryHydration::Summary(summary) => {
-            assert_eq!(summary.run, run);
-            assert_eq!(summary.workflow, Some(digest));
-            assert_eq!(summary.steps_started, 2, "two StepStarted events");
-            assert_eq!(summary.steps_succeeded, 2, "two StepSucceeded events");
-            assert_eq!(summary.slots_written, 3, "three SlotWritten events");
-            assert_eq!(
+            proptest::prop_assert_eq!(summary.run, run);
+            proptest::prop_assert_eq!(summary.workflow, Some(digest));
+            proptest::prop_assert_eq!(summary.steps_started, 2, "two StepStarted events");
+            proptest::prop_assert_eq!(summary.steps_succeeded, 2, "two StepSucceeded events");
+            proptest::prop_assert_eq!(summary.slots_written, 3, "three SlotWritten events");
+            proptest::prop_assert_eq!(
                 summary.terminal,
                 Some(RecoveryTerminalState::Finished {
                     result: SlotIdx::new(2)
@@ -176,26 +184,35 @@ fn full_round_trip_recovery_reconstructs_summary() -> Result<(), Box<dyn std::er
             );
         }
         RecoveryHydration::FrameSeed(_) => {
-            return Err("expected Summary hydration, got FrameSeed".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected Summary hydration, got FrameSeed",
+            ));
         }
-        other => return Err(format!("expected Summary hydration, got {other:?}").into()),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected Summary hydration, got {other:?}"
+            )));
+        }
     }
     Ok(())
 }
 
 #[test]
-fn full_round_trip_recovery_detects_slot_writes() -> Result<(), Box<dyn std::error::Error>> {
+fn full_round_trip_recovery_detects_slot_writes() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(102);
     let digest = test_digest(0xCC);
 
     {
-        let journal = open_journal(&dir)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let events = build_full_run_events(run, digest);
-        write_events_strict(&journal, &events)?;
+        write_events_strict(&journal, &events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
     let mut slot_count = 0u64;
@@ -207,17 +224,17 @@ fn full_round_trip_recovery_detects_slot_writes() -> Result<(), Box<dyn std::err
         }
     }
 
-    assert_eq!(slot_count, 3, "three slot writes expected");
-    assert_eq!(slot_indices.len(), 3);
-    assert_eq!(slot_indices.first().copied(), Some(0), "slot 0");
-    assert_eq!(slot_indices.get(1).copied(), Some(1), "slot 1");
-    assert_eq!(slot_indices.get(2).copied(), Some(2), "slot 2");
+    proptest::prop_assert_eq!(slot_count, 3, "three slot writes expected");
+    proptest::prop_assert_eq!(slot_indices.len(), 3);
+    proptest::prop_assert_eq!(slot_indices.first().copied(), Some(0), "slot 0");
+    proptest::prop_assert_eq!(slot_indices.get(1).copied(), Some(1), "slot 1");
+    proptest::prop_assert_eq!(slot_indices.get(2).copied(), Some(2), "slot 2");
     Ok(())
 }
 
 #[test]
 fn partial_write_recovery_reads_events_written_before_crash()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(200);
     let digest = test_digest(0xDD);
@@ -235,14 +252,17 @@ fn partial_write_recovery_reads_events_written_before_crash()
     };
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &partial_events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &partial_events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         recovered.len(),
         partial_events.len(),
         "recovered partial event count must match"
@@ -250,16 +270,18 @@ fn partial_write_recovery_reads_events_written_before_crash()
 
     for (i, (original, recovered_event)) in partial_events.iter().zip(recovered.iter()).enumerate()
     {
-        assert_eq!(
-            original, recovered_event,
-            "partial event at index {i} must match"
+        proptest::prop_assert_eq!(
+            original,
+            recovered_event,
+            "{}",
+            format_args!("partial event at index {i} must match")
         );
     }
     Ok(())
 }
 
 #[test]
-fn partial_write_recovery_detects_incomplete_state() -> Result<(), Box<dyn std::error::Error>> {
+fn partial_write_recovery_detects_incomplete_state() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(201);
     let digest = test_digest(0xEE);
@@ -279,15 +301,18 @@ fn partial_write_recovery_detects_incomplete_state() -> Result<(), Box<dyn std::
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &partial_events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &partial_events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
     let terminal = extract_terminal(&recovered);
-    assert!(
+    proptest::prop_assert!(
         terminal.is_none(),
         "partial run must not have a terminal event"
     );
@@ -296,33 +321,36 @@ fn partial_write_recovery_detects_incomplete_state() -> Result<(), Box<dyn std::
 
     match hydration {
         RecoveryHydration::Summary(summary) => {
-            assert!(
+            proptest::prop_assert!(
                 summary.terminal.is_none(),
                 "partial run summary must have no terminal state"
             );
-            assert_eq!(summary.steps_started, 1);
-            assert_eq!(summary.steps_succeeded, 0);
+            proptest::prop_assert_eq!(summary.steps_started, 1);
+            proptest::prop_assert_eq!(summary.steps_succeeded, 0);
         }
         RecoveryHydration::FrameSeed(_) => {
-            return Err("expected Summary hydration for partial run".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected Summary hydration for partial run",
+            ));
         }
         other => {
-            return Err(
-                format!("expected Summary hydration for partial run, got {other:?}").into(),
-            );
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected Summary hydration for partial run, got {other:?}"
+            )));
         }
     }
     Ok(())
 }
 
 #[test]
-fn partial_write_with_only_run_accepted_is_recoverable() -> Result<(), Box<dyn std::error::Error>> {
+fn partial_write_with_only_run_accepted_is_recoverable() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(202);
     let digest = test_digest(0xFF);
 
     {
-        let journal = open_journal(&dir)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         journal.append_strict(&JournalEvent::RunAccepted {
             run,
             seq: EventSeq::new(0),
@@ -330,33 +358,44 @@ fn partial_write_with_only_run_accepted_is_recoverable() -> Result<(), Box<dyn s
         })?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
-    assert_eq!(recovered.len(), 1);
-    assert!(matches!(
-        recovered.first(),
-        Some(JournalEvent::RunAccepted { .. })
-    ));
+    proptest::prop_assert_eq!(recovered.len(), 1);
+    proptest::prop_assert!(
+        matches!(recovered.first(), Some(JournalEvent::RunAccepted { .. })),
+        "assertion failed: {}",
+        stringify!(matches!(
+            recovered.first(),
+            Some(JournalEvent::RunAccepted { .. })
+        ))
+    );
 
     let hydration = recover_runtime_summary(&journal, run)?;
     match hydration {
         RecoveryHydration::Summary(summary) => {
-            assert_eq!(summary.run, run);
-            assert_eq!(summary.workflow, Some(digest));
-            assert_eq!(summary.steps_started, 0);
-            assert_eq!(summary.terminal, None);
+            proptest::prop_assert_eq!(summary.run, run);
+            proptest::prop_assert_eq!(summary.workflow, Some(digest));
+            proptest::prop_assert_eq!(summary.steps_started, 0);
+            proptest::prop_assert_eq!(summary.terminal, None);
         }
         RecoveryHydration::FrameSeed(_) => {
-            return Err("expected Summary hydration".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected Summary hydration",
+            ));
         }
-        other => return Err(format!("expected Summary hydration, got {other:?}").into()),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected Summary hydration, got {other:?}"
+            )));
+        }
     }
     Ok(())
 }
 
 #[test]
-fn strict_durability_survives_immediate_reopen() -> Result<(), Box<dyn std::error::Error>> {
+fn strict_durability_survives_immediate_reopen() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(300);
     let digest = test_digest(0x11);
@@ -390,22 +429,30 @@ fn strict_durability_survives_immediate_reopen() -> Result<(), Box<dyn std::erro
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
-    assert_eq!(recovered.len(), events.len());
+    proptest::prop_assert_eq!(recovered.len(), events.len());
     for (i, (original, recovered_event)) in events.iter().zip(recovered.iter()).enumerate() {
-        assert_eq!(original, recovered_event, "strict event {i} must match");
+        proptest::prop_assert_eq!(
+            original,
+            recovered_event,
+            "{}",
+            format_args!("strict event {i} must match")
+        );
     }
     Ok(())
 }
 
 #[test]
-fn journaled_durability_appears_after_flush() -> Result<(), Box<dyn std::error::Error>> {
+fn journaled_durability_appears_after_flush() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(301);
     let digest = test_digest(0x22);
@@ -425,7 +472,8 @@ fn journaled_durability_appears_after_flush() -> Result<(), Box<dyn std::error::
     ];
 
     {
-        let journal = open_journal(&dir)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let queue = JournalWriterQueue::new(64, 16, StorageLimits::DEFAULT)?;
 
         for event in &events {
@@ -433,29 +481,32 @@ fn journaled_durability_appears_after_flush() -> Result<(), Box<dyn std::error::
         }
 
         let report = queue.drain_all(&journal)?;
-        assert_eq!(report.drained, 2, "both events should be drained");
-        assert_eq!(report.written, 2, "both events should be written");
+        proptest::prop_assert_eq!(report.drained, 2, "both events should be drained");
+        proptest::prop_assert_eq!(report.written, 2, "both events should be written");
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         recovered.len(),
         events.len(),
         "journaled events must survive after flush and reopen"
     );
     for (i, (original, recovered_event)) in events.iter().zip(recovered.iter()).enumerate() {
-        assert_eq!(
-            original, recovered_event,
-            "journaled event {i} must match after flush"
+        proptest::prop_assert_eq!(
+            original,
+            recovered_event,
+            "{}",
+            format_args!("journaled event {i} must match after flush")
         );
     }
     Ok(())
 }
 
 #[test]
-fn journaled_queue_shutdown_drains_all_events() -> Result<(), Box<dyn std::error::Error>> {
+fn journaled_queue_shutdown_drains_all_events() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(302);
     let digest = test_digest(0x33);
@@ -483,7 +534,8 @@ fn journaled_queue_shutdown_drains_all_events() -> Result<(), Box<dyn std::error
     ];
 
     {
-        let journal = open_journal(&dir)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let queue = JournalWriterQueue::new(64, 16, StorageLimits::DEFAULT)?;
 
         for event in &events {
@@ -491,18 +543,19 @@ fn journaled_queue_shutdown_drains_all_events() -> Result<(), Box<dyn std::error
         }
 
         let report = queue.shutdown(&journal)?;
-        assert_eq!(report.drained, 3, "all three events should be drained");
-        assert_eq!(report.written, 3, "all three events should be written");
+        proptest::prop_assert_eq!(report.drained, 3, "all three events should be drained");
+        proptest::prop_assert_eq!(report.written, 3, "all three events should be written");
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
-    assert_eq!(recovered.len(), events.len());
+    proptest::prop_assert_eq!(recovered.len(), events.len());
     Ok(())
 }
 
 #[test]
-fn strict_batch_writes_are_atomic() -> Result<(), Box<dyn std::error::Error>> {
+fn strict_batch_writes_are_atomic() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(303);
     let digest = test_digest(0x44);
@@ -510,22 +563,29 @@ fn strict_batch_writes_are_atomic() -> Result<(), Box<dyn std::error::Error>> {
     let events = build_full_run_events(run, digest);
 
     {
-        let journal = open_journal(&dir)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         journal.append_strict_batch(&events)?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
-    assert_eq!(recovered.len(), events.len());
+    proptest::prop_assert_eq!(recovered.len(), events.len());
     for (i, (original, recovered_event)) in events.iter().zip(recovered.iter()).enumerate() {
-        assert_eq!(original, recovered_event, "batch event {i} must match");
+        proptest::prop_assert_eq!(
+            original,
+            recovered_event,
+            "{}",
+            format_args!("batch event {i} must match")
+        );
     }
     Ok(())
 }
 
 #[test]
-fn action_replay_tracker_reconstructs_from_events() -> Result<(), Box<dyn std::error::Error>> {
+fn action_replay_tracker_reconstructs_from_events() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(400);
     let digest = test_digest(0x55);
@@ -573,22 +633,25 @@ fn action_replay_tracker_reconstructs_from_events() -> Result<(), Box<dyn std::e
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut tracker = ActionReplayTracker::new();
     let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])?;
 
-    assert_eq!(replayed.len(), events.len());
+    proptest::prop_assert_eq!(replayed.len(), events.len());
 
-    assert!(
+    proptest::prop_assert!(
         tracker.is_resolved(ActionId::new(10), StepIdx::new(0)),
         "action 10 at step 0 should be resolved (completed)"
     );
 
-    assert!(
+    proptest::prop_assert!(
         !tracker.is_resolved(ActionId::new(20), StepIdx::new(0)),
         "action 20 at step 0 should not be resolved"
     );
@@ -596,7 +659,7 @@ fn action_replay_tracker_reconstructs_from_events() -> Result<(), Box<dyn std::e
 }
 
 #[test]
-fn action_replay_tracker_tracks_failed_actions() -> Result<(), Box<dyn std::error::Error>> {
+fn action_replay_tracker_tracks_failed_actions() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(401);
     let digest = test_digest(0x66);
@@ -630,17 +693,20 @@ fn action_replay_tracker_tracks_failed_actions() -> Result<(), Box<dyn std::erro
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut tracker = ActionReplayTracker::new();
     let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])?;
 
-    assert_eq!(replayed.len(), events.len());
+    proptest::prop_assert_eq!(replayed.len(), events.len());
 
-    assert!(
+    proptest::prop_assert!(
         tracker.is_resolved(ActionId::new(11), StepIdx::new(0)),
         "action 11 at step 0 should be resolved (failed)"
     );
@@ -648,7 +714,7 @@ fn action_replay_tracker_tracks_failed_actions() -> Result<(), Box<dyn std::erro
 }
 
 #[test]
-fn action_replay_blocks_duplicate_scheduled_action() -> Result<(), Box<dyn std::error::Error>> {
+fn action_replay_blocks_duplicate_scheduled_action() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(402);
     let digest = test_digest(0x77);
@@ -689,66 +755,79 @@ fn action_replay_blocks_duplicate_scheduled_action() -> Result<(), Box<dyn std::
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "recovery should fail when a completed action is rescheduled"
     );
     match result {
         Err(RecoveryError::NonIdempotentActionBlocked { action, step }) => {
-            assert_eq!(action, ActionId::new(12));
-            assert_eq!(step, StepIdx::new(0));
+            proptest::prop_assert_eq!(action, ActionId::new(12));
+            proptest::prop_assert_eq!(step, StepIdx::new(0));
         }
         Err(other) => {
-            return Err(format!("expected NonIdempotentActionBlocked, got: {other}").into());
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected NonIdempotentActionBlocked, got: {other}"
+            )));
         }
         Ok(_) => {
-            return Err("recovery should have failed with NonIdempotentActionBlocked".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "recovery should have failed with NonIdempotentActionBlocked",
+            ));
         }
     }
     Ok(())
 }
 
 #[test]
-fn empty_run_returns_no_recovery_data() -> Result<(), Box<dyn std::error::Error>> {
+fn empty_run_returns_no_recovery_data() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(999);
 
     {
-        let _journal = open_journal(&dir)?;
+        let _journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
-    assert!(
+    proptest::prop_assert!(
         result.is_err(),
         "recovery for a run with no events should fail"
     );
     match result {
         Err(RecoveryError::NoRecoveryData { run: found_run }) => {
-            assert_eq!(found_run, run);
+            proptest::prop_assert_eq!(found_run, run);
         }
         Err(other) => {
-            return Err(format!("expected NoRecoveryData, got: {other}").into());
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected NoRecoveryData, got: {other}"
+            )));
         }
         Ok(_) => {
-            return Err("should have failed with NoRecoveryData".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "should have failed with NoRecoveryData",
+            ));
         }
     }
     Ok(())
 }
 
 #[test]
-fn terminal_event_identification_after_recovery() -> Result<(), Box<dyn std::error::Error>> {
+fn terminal_event_identification_after_recovery() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run = RunId::new(500);
     let digest = test_digest(0x88);
@@ -780,34 +859,41 @@ fn terminal_event_identification_after_recovery() -> Result<(), Box<dyn std::err
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &events)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let recovered = journal.events_for_run(run)?;
 
-    let last = recovered.last().ok_or("should have at least one event")?;
-    assert!(
+    let last = recovered.last().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("should have at least one event")
+    })?;
+    proptest::prop_assert!(
         is_terminal_event(last),
         "last event must be terminal (RunFinished)"
     );
 
     let terminal = extract_terminal(&recovered);
-    assert!(
+    proptest::prop_assert!(
         terminal.is_some(),
         "extract_terminal must find the RunFinished event"
     );
     if let Some(JournalEvent::RunFinished { result, .. }) = terminal {
-        assert_eq!(*result, SlotIdx::new(0));
+        proptest::prop_assert_eq!(*result, SlotIdx::new(0));
     } else {
-        return Err("expected RunFinished terminal event".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected RunFinished terminal event",
+        ));
     }
     Ok(())
 }
 
 #[test]
-fn recovery_across_multiple_runs_is_isolated() -> Result<(), Box<dyn std::error::Error>> {
+fn recovery_across_multiple_runs_is_isolated() -> proptest::test_runner::TestCaseResult {
     let dir = TempDir::new()?;
     let run_a = RunId::new(600);
     let run_b = RunId::new(601);
@@ -849,45 +935,65 @@ fn recovery_across_multiple_runs_is_isolated() -> Result<(), Box<dyn std::error:
     ];
 
     {
-        let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events_a)?;
-        write_events_strict(&journal, &events_b)?;
+        let journal = open_journal(&dir)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &events_a)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        write_events_strict(&journal, &events_b)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     }
 
-    let journal = open_journal(&dir)?;
+    let journal = open_journal(&dir)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
 
     let recovered_a = journal.events_for_run(run_a)?;
-    assert_eq!(recovered_a.len(), 3);
-    assert_eq!(recovered_a.first().map(|e| e.run_id()), Some(run_a));
+    proptest::prop_assert_eq!(recovered_a.len(), 3);
+    proptest::prop_assert_eq!(recovered_a.first().map(|e| e.run_id()), Some(run_a));
 
     let recovered_b = journal.events_for_run(run_b)?;
-    assert_eq!(recovered_b.len(), 2);
-    assert_eq!(recovered_b.first().map(|e| e.run_id()), Some(run_b));
+    proptest::prop_assert_eq!(recovered_b.len(), 2);
+    proptest::prop_assert_eq!(recovered_b.first().map(|e| e.run_id()), Some(run_b));
 
     let summary_a = recover_runtime_summary(&journal, run_a)?;
     let summary_b = recover_runtime_summary(&journal, run_b)?;
 
     match summary_a {
         RecoveryHydration::Summary(s) => {
-            assert!(matches!(
-                s.terminal,
-                Some(RecoveryTerminalState::Finished { .. })
-            ));
+            proptest::prop_assert!(
+                matches!(s.terminal, Some(RecoveryTerminalState::Finished { .. })),
+                "assertion failed: {}",
+                stringify!(matches!(
+                    s.terminal,
+                    Some(RecoveryTerminalState::Finished { .. })
+                ))
+            );
         }
         RecoveryHydration::FrameSeed(_) => {
-            return Err("expected Summary".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected Summary",
+            ));
         }
-        other => return Err(format!("expected Summary, got {other:?}").into()),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected Summary, got {other:?}"
+            )));
+        }
     }
 
     match summary_b {
         RecoveryHydration::Summary(s) => {
-            assert_eq!(s.terminal, Some(RecoveryTerminalState::Cancelled));
+            proptest::prop_assert_eq!(s.terminal, Some(RecoveryTerminalState::Cancelled));
         }
         RecoveryHydration::FrameSeed(_) => {
-            return Err("expected Summary".into());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected Summary",
+            ));
         }
-        other => return Err(format!("expected Summary, got {other:?}").into()),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected Summary, got {other:?}"
+            )));
+        }
     }
     Ok(())
 }

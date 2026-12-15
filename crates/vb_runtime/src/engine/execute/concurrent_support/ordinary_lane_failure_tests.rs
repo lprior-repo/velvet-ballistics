@@ -106,13 +106,14 @@ fn checked_first_success_eval_plan() -> Result<CompiledWorkflow, Box<dyn std::er
 
 #[test]
 fn division_by_zero_at_checked_first_success_eval_is_an_ordinary_lane_failure()
--> Result<(), Box<dyn std::error::Error>> {
-    let plan = checked_first_success_eval_plan()?;
-    assert_eq!(
+-> proptest::test_runner::TestCaseResult {
+    let plan = checked_first_success_eval_plan()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         plan.ir_profile(),
         vb_core::workflow::WorkflowIrProfile::ConcurrentV3
     );
-    assert!(ordinary_lane_failure(
+    proptest::prop_assert!(ordinary_lane_failure(
         &plan,
         StepIdx::new(1),
         &RuntimeEngineError::Core(EngineError::DivisionByZero),
@@ -121,9 +122,10 @@ fn division_by_zero_at_checked_first_success_eval_is_an_ordinary_lane_failure()
 }
 
 #[test]
-fn action_error_at_checked_first_success_eval_is_fatal() -> Result<(), Box<dyn std::error::Error>> {
-    let plan = checked_first_success_eval_plan()?;
-    assert!(!ordinary_lane_failure(
+fn action_error_at_checked_first_success_eval_is_fatal() -> proptest::test_runner::TestCaseResult {
+    let plan = checked_first_success_eval_plan()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert!(!ordinary_lane_failure(
         &plan,
         StepIdx::new(1),
         &RuntimeEngineError::Action(ActionError::DispatchFailed),
@@ -132,24 +134,36 @@ fn action_error_at_checked_first_success_eval_is_fatal() -> Result<(), Box<dyn s
 }
 
 #[test]
-fn taint_violation_at_checked_first_success_eval_is_fatal() -> Result<(), Box<dyn std::error::Error>>
+fn taint_violation_at_checked_first_success_eval_is_fatal() -> proptest::test_runner::TestCaseResult
 {
-    let plan = checked_first_success_eval_plan()?;
-    assert!(!ordinary_lane_failure(
-        &plan,
-        StepIdx::new(1),
-        &RuntimeEngineError::TaintViolation {
-            step: StepIdx::new(1),
-        },
-    ));
+    let plan = checked_first_success_eval_plan()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert!(
+        !ordinary_lane_failure(
+            &plan,
+            StepIdx::new(1),
+            &RuntimeEngineError::TaintViolation {
+                step: StepIdx::new(1),
+            },
+        ),
+        "assertion failed: {}",
+        stringify!(!ordinary_lane_failure(
+            &plan,
+            StepIdx::new(1),
+            &RuntimeEngineError::TaintViolation {
+                step: StepIdx::new(1),
+            },
+        ))
+    );
     Ok(())
 }
 
 #[test]
 fn non_ordinary_core_error_at_checked_first_success_eval_is_fatal()
--> Result<(), Box<dyn std::error::Error>> {
-    let plan = checked_first_success_eval_plan()?;
-    assert!(!ordinary_lane_failure(
+-> proptest::test_runner::TestCaseResult {
+    let plan = checked_first_success_eval_plan()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert!(!ordinary_lane_failure(
         &plan,
         StepIdx::new(1),
         &RuntimeEngineError::Core(EngineError::StepBudgetExhausted),
@@ -158,9 +172,10 @@ fn non_ordinary_core_error_at_checked_first_success_eval_is_fatal()
 }
 
 #[test]
-fn division_by_zero_outside_eval_node_is_fatal() -> Result<(), Box<dyn std::error::Error>> {
-    let plan = checked_first_success_eval_plan()?;
-    assert!(!ordinary_lane_failure(
+fn division_by_zero_outside_eval_node_is_fatal() -> proptest::test_runner::TestCaseResult {
+    let plan = checked_first_success_eval_plan()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert!(!ordinary_lane_failure(
         &plan,
         StepIdx::new(0),
         &RuntimeEngineError::Core(EngineError::DivisionByZero),

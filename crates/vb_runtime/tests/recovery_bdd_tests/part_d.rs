@@ -1,6 +1,6 @@
-
 #[test]
-fn typed_rejection_hydrate_snapshot_tail_pending_actions_fails_closed() {
+fn typed_rejection_hydrate_snapshot_tail_pending_actions_fails_closed()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(12001);
     let digest = test_digest(0xA1);
     let action = ActionId::new(0xAC);
@@ -30,11 +30,13 @@ fn typed_rejection_hydrate_snapshot_tail_pending_actions_fails_closed() {
     ];
 
     let result = hydrate_run_frame(&snapshot, &tail, run);
-    assert_unsupported_frame_seed(result, run, "pending_actions");
+    assert_unsupported_frame_seed(result, run, "pending_actions")?;
+    Ok(())
 }
 
 #[test]
-fn typed_rejection_hydrate_from_events_pending_actions_fails_closed() {
+fn typed_rejection_hydrate_from_events_pending_actions_fails_closed()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(12002);
     let digest = test_digest(0xA2);
     let action = ActionId::new(0xAD);
@@ -61,11 +63,13 @@ fn typed_rejection_hydrate_from_events_pending_actions_fails_closed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "pending_actions");
+    assert_unsupported_frame_seed(result, run, "pending_actions")?;
+    Ok(())
 }
 
 #[test]
-fn typed_rejection_hydrate_from_events_pending_timers_fails_closed() {
+fn typed_rejection_hydrate_from_events_pending_timers_fails_closed()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(12003);
     let digest = test_digest(0xA3);
 
@@ -90,11 +94,13 @@ fn typed_rejection_hydrate_from_events_pending_timers_fails_closed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "pending_timers");
+    assert_unsupported_frame_seed(result, run, "pending_timers")?;
+    Ok(())
 }
 
 #[test]
-fn typed_rejection_hydrate_from_events_pending_asks_fails_closed() {
+fn typed_rejection_hydrate_from_events_pending_asks_fails_closed()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(12004);
     let digest = test_digest(0xA4);
 
@@ -119,11 +125,13 @@ fn typed_rejection_hydrate_from_events_pending_asks_fails_closed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "pending_asks");
+    assert_unsupported_frame_seed(result, run, "pending_asks")?;
+    Ok(())
 }
 
 #[test]
-fn typed_rejection_hydrate_from_events_slot_taint_fails_closed() {
+fn typed_rejection_hydrate_from_events_slot_taint_fails_closed()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(12005);
     let digest = test_digest(0xA5);
 
@@ -145,21 +153,20 @@ fn typed_rejection_hydrate_from_events_slot_taint_fails_closed() {
             run,
             seq: EventSeq::new(2),
             slot: SlotIdx::new(0),
-            value: Some(
-                postcard::to_allocvec(&SlotValue::I64(0))
-                    .expect("slot value encoding should succeed"),
-            ),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(0))?),
             extra: Some(legacy_extra),
             attempt: 1,
         },
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "slot_taint");
+    assert_unsupported_frame_seed(result, run, "slot_taint")?;
+    Ok(())
 }
 
 #[test]
-fn typed_rejection_hydrate_from_events_workflow_missing_fails_closed() {
+fn typed_rejection_hydrate_from_events_workflow_missing_fails_closed()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(12006);
     let digest = test_digest(0xA6);
 
@@ -179,10 +186,7 @@ fn typed_rejection_hydrate_from_events_workflow_missing_fails_closed() {
             run,
             seq: EventSeq::new(2),
             slot: SlotIdx::new(0),
-            value: Some(
-                postcard::to_allocvec(&SlotValue::I64(7))
-                    .expect("slot value encoding should succeed"),
-            ),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(7))?),
             extra: None,
             attempt: 1,
         },
@@ -195,9 +199,9 @@ fn typed_rejection_hydrate_from_events_workflow_missing_fails_closed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    assert_unsupported_frame_seed(result, run, "workflow_missing");
+    assert_unsupported_frame_seed(result, run, "workflow_missing")?;
+    Ok(())
 }
-
 
 #[test]
 fn parametrized_mask_single_store_missing_yields_store_reason() {

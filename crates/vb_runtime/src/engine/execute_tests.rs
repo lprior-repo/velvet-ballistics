@@ -32,8 +32,17 @@ fn nop_forward(id: u16, next_id: u16) -> CompiledNode {
     )
 }
 
-fn make_workflow(nodes: Vec<CompiledNode>, slot_count: u16, inputs: &[u16]) -> CompiledWorkflow {
-    make_workflow_with_constants(nodes, slot_count, Box::from([]), inputs)
+fn make_workflow(
+    nodes: Vec<CompiledNode>,
+    slot_count: u16,
+    inputs: &[u16],
+) -> Result<CompiledWorkflow, proptest::test_runner::TestCaseError> {
+    Ok(make_workflow_with_constants(
+        nodes,
+        slot_count,
+        Box::from([]),
+        inputs,
+    )?)
 }
 
 fn make_workflow_with_constants(
@@ -41,7 +50,7 @@ fn make_workflow_with_constants(
     slot_count: u16,
     constants: Box<[vb_core::value::ConstValue]>,
     inputs: &[u16],
-) -> CompiledWorkflow {
+) -> Result<CompiledWorkflow, proptest::test_runner::TestCaseError> {
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -65,23 +74,28 @@ fn make_workflow_with_constants(
             .collect(),
         step_names: Box::from([]),
     };
-    match CompiledWorkflow::try_from_parts(parts) {
+    Ok(match CompiledWorkflow::try_from_parts(parts) {
         Ok(w) => w,
         Err(e) => {
             let msg = format!("workflow validation failed: {e}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
-    }
+    })
 }
 
-fn make_run(slot_count: u16, step_state_count: u16) -> RunFrame {
-    match RunFrame::new(RunId::new(1), StepIdx::new(0), step_state_count, slot_count) {
-        Ok(f) => f,
-        Err(e) => {
-            let msg = format!("RunFrame::new failed: {e}");
-            panic!("{msg}");
-        }
-    }
+fn make_run(
+    slot_count: u16,
+    step_state_count: u16,
+) -> Result<RunFrame, proptest::test_runner::TestCaseError> {
+    Ok(
+        match RunFrame::new(RunId::new(1), StepIdx::new(0), step_state_count, slot_count) {
+            Ok(f) => f,
+            Err(e) => {
+                let msg = format!("RunFrame::new failed: {e}");
+                return Err(proptest::test_runner::TestCaseError::fail(msg));
+            }
+        },
+    )
 }
 
 include!("execute_tests/execute_dispatch.rs");

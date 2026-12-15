@@ -1,6 +1,5 @@
-
 #[test]
-fn execute_repeat_start_single_attempt_no_panic() -> Result<(), String> {
+fn execute_repeat_start_single_attempt_no_panic() -> proptest::test_runner::TestCaseResult {
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::RepeatStart {
@@ -15,11 +14,13 @@ fn execute_repeat_start_single_attempt_no_panic() -> Result<(), String> {
     node1.output = NodeOutput::Discard;
     let mut node2 = finish_node(2, 0);
     node2.output = NodeOutput::Discard;
-    let wf = make_workflow(vec![node0, node1, node2], 8, &[]);
-    let mut run = make_run(8, 4);
+    let wf = make_workflow(vec![node0, node1, node2], 8, &[])?;
+    let mut run = make_run(8, 4)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
-    let n = wf.node(StepIdx::ZERO).ok_or("missing repeat start")?;
+    let n = wf
+        .node(StepIdx::ZERO)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing repeat start"))?;
     let result = execute_node_full(
         &wf,
         &mut run,
@@ -31,19 +32,19 @@ fn execute_repeat_start_single_attempt_no_panic() -> Result<(), String> {
         &CapabilitySet::empty(),
         1,
     );
-    assert_eq!(result, Ok(RuntimeSignal::Continue));
-    assert_eq!(run.pc(), StepIdx::new(1));
-    assert_eq!(
+    proptest::prop_assert_eq!(result, Ok(RuntimeSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(
         run.read_slot(SlotIdx::new(0)),
         Ok(&SlotValue::I64(4294967296))
     );
-    assert_eq!(run.read_taint(SlotIdx::new(0)), Ok(Taint::Clean));
+    proptest::prop_assert_eq!(run.read_taint(SlotIdx::new(0)), Ok(Taint::Clean));
     Ok(())
 }
 
-
 #[test]
-fn execute_repeat_attempt_errors_on_uninitialized_attempt_slot() {
+fn execute_repeat_attempt_errors_on_uninitialized_attempt_slot()
+-> proptest::test_runner::TestCaseResult {
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::RepeatAttempt {
@@ -55,13 +56,17 @@ fn execute_repeat_attempt_errors_on_uninitialized_attempt_slot() {
         None,
     );
     let node1 = finish_node(1, 0);
-    let wf = make_workflow(vec![node0, node1], 8, &[0, 5]);
-    let mut run = make_run(8, 4);
+    let wf = make_workflow(vec![node0, node1], 8, &[0, 5])?;
+    let mut run = make_run(8, 4)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
     let n = match wf.node(StepIdx::ZERO) {
         Some(n) => n,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_node_full(
         &wf,
@@ -74,7 +79,7 @@ fn execute_repeat_attempt_errors_on_uninitialized_attempt_slot() {
         &CapabilitySet::empty(),
         1,
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeEngineError::Core(
@@ -83,11 +88,12 @@ fn execute_repeat_attempt_errors_on_uninitialized_attempt_slot() {
         ),
         "expected error for uninitialized attempt slot, got {result:?}"
     );
+    Ok(())
 }
 
-
 #[test]
-fn execute_repeat_finish_errors_on_uninitialized_result_slot() {
+fn execute_repeat_finish_errors_on_uninitialized_result_slot()
+-> proptest::test_runner::TestCaseResult {
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::RepeatFinish {
@@ -96,13 +102,17 @@ fn execute_repeat_finish_errors_on_uninitialized_result_slot() {
         Some(SlotIdx::new(0)),
         None,
     );
-    let wf = make_workflow(vec![node0], 8, &[5]);
-    let mut run = make_run(8, 1);
+    let wf = make_workflow(vec![node0], 8, &[5])?;
+    let mut run = make_run(8, 1)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
     let n = match wf.node(StepIdx::ZERO) {
         Some(n) => n,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_node_full(
         &wf,
@@ -115,7 +125,7 @@ fn execute_repeat_finish_errors_on_uninitialized_result_slot() {
         &CapabilitySet::empty(),
         1,
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeEngineError::Core(
@@ -124,11 +134,11 @@ fn execute_repeat_finish_errors_on_uninitialized_result_slot() {
         ),
         "expected error for uninitialized result slot, got {result:?}"
     );
+    Ok(())
 }
 
-
 #[test]
-fn execute_wait_until_errors_on_uninitialized_deadline() {
+fn execute_wait_until_errors_on_uninitialized_deadline() -> proptest::test_runner::TestCaseResult {
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::WaitUntil {
@@ -137,13 +147,17 @@ fn execute_wait_until_errors_on_uninitialized_deadline() {
         None,
         None,
     );
-    let wf = make_workflow(vec![node0], 8, &[5]);
-    let mut run = make_run(8, 1);
+    let wf = make_workflow(vec![node0], 8, &[5])?;
+    let mut run = make_run(8, 1)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
     let n = match wf.node(StepIdx::ZERO) {
         Some(n) => n,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_node_full(
         &wf,
@@ -156,7 +170,7 @@ fn execute_wait_until_errors_on_uninitialized_deadline() {
         &CapabilitySet::empty(),
         1,
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeEngineError::Core(
@@ -165,11 +179,11 @@ fn execute_wait_until_errors_on_uninitialized_deadline() {
         ),
         "expected error for uninitialized deadline, got {result:?}"
     );
+    Ok(())
 }
 
-
 #[test]
-fn execute_wait_event_errors_on_uninitialized_event() {
+fn execute_wait_event_errors_on_uninitialized_event() -> proptest::test_runner::TestCaseResult {
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::WaitEvent {
@@ -179,13 +193,17 @@ fn execute_wait_event_errors_on_uninitialized_event() {
         None,
         None,
     );
-    let wf = make_workflow(vec![node0], 8, &[5]);
-    let mut run = make_run(8, 1);
+    let wf = make_workflow(vec![node0], 8, &[5])?;
+    let mut run = make_run(8, 1)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
     let n = match wf.node(StepIdx::ZERO) {
         Some(n) => n,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_node_full(
         &wf,
@@ -198,7 +216,7 @@ fn execute_wait_event_errors_on_uninitialized_event() {
         &CapabilitySet::empty(),
         1,
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeEngineError::Core(
@@ -207,11 +225,11 @@ fn execute_wait_event_errors_on_uninitialized_event() {
         ),
         "expected error for uninitialized event, got {result:?}"
     );
+    Ok(())
 }
 
-
 #[test]
-fn execute_ask_errors_on_uninitialized_prompt() {
+fn execute_ask_errors_on_uninitialized_prompt() -> proptest::test_runner::TestCaseResult {
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::Ask {
@@ -221,13 +239,17 @@ fn execute_ask_errors_on_uninitialized_prompt() {
         None,
         None,
     );
-    let wf = make_workflow(vec![node0], 8, &[5]);
-    let mut run = make_run(8, 1);
+    let wf = make_workflow(vec![node0], 8, &[5])?;
+    let mut run = make_run(8, 1)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
     let n = match wf.node(StepIdx::ZERO) {
         Some(n) => n,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_node_full(
         &wf,
@@ -240,7 +262,7 @@ fn execute_ask_errors_on_uninitialized_prompt() {
         &CapabilitySet::empty(),
         1,
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeEngineError::Core(
@@ -249,11 +271,11 @@ fn execute_ask_errors_on_uninitialized_prompt() {
         ),
         "expected error for uninitialized prompt, got {result:?}"
     );
+    Ok(())
 }
 
-
 #[test]
-fn execute_ask_resume_errors_on_uninitialized_answer() {
+fn execute_ask_resume_errors_on_uninitialized_answer() -> proptest::test_runner::TestCaseResult {
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::AskResume {
@@ -262,13 +284,17 @@ fn execute_ask_resume_errors_on_uninitialized_answer() {
         Some(SlotIdx::new(0)),
         None,
     );
-    let wf = make_workflow(vec![node0], 8, &[5]);
-    let mut run = make_run(8, 1);
+    let wf = make_workflow(vec![node0], 8, &[5])?;
+    let mut run = make_run(8, 1)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
     let n = match wf.node(StepIdx::ZERO) {
         Some(n) => n,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_node_full(
         &wf,
@@ -281,7 +307,7 @@ fn execute_ask_resume_errors_on_uninitialized_answer() {
         &CapabilitySet::empty(),
         1,
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeEngineError::Core(
@@ -290,11 +316,11 @@ fn execute_ask_resume_errors_on_uninitialized_answer() {
         ),
         "expected error for uninitialized answer, got {result:?}"
     );
+    Ok(())
 }
 
-
 #[test]
-fn execute_repeat_check_routes_forward_on_done() {
+fn execute_repeat_check_routes_forward_on_done() -> proptest::test_runner::TestCaseResult {
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::RepeatCheck {
@@ -305,13 +331,17 @@ fn execute_repeat_check_routes_forward_on_done() {
         None,
     );
     let node1 = finish_node(1, 0);
-    let wf = make_workflow(vec![node0, node1], 8, &[0]);
-    let mut run = make_run(8, 4);
+    let wf = make_workflow(vec![node0, node1], 8, &[0])?;
+    let mut run = make_run(8, 4)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
     let n = match wf.node(StepIdx::ZERO) {
         Some(n) => n,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_node_full(
         &wf,
@@ -324,7 +354,7 @@ fn execute_repeat_check_routes_forward_on_done() {
         &CapabilitySet::empty(),
         1,
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(RuntimeEngineError::Core(
@@ -333,4 +363,5 @@ fn execute_repeat_check_routes_forward_on_done() {
         ),
         "expected error for uninitialized attempt slot, got {result:?}"
     );
+    Ok(())
 }

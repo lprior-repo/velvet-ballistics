@@ -6,8 +6,7 @@ use vb_core::ids::ActionId;
 use vb_core::ids::{ConstIdx, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::{ConstValue, SlotValue, Taint};
 use vb_core::workflow::{
-    CompiledInputConstraint, CompiledNodeKind, CompiledWorkflow,
-    ResourceContract, WorkflowParts,
+    CompiledInputConstraint, CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts,
 };
 
 use crate::RuntimeError;
@@ -18,17 +17,26 @@ use super::super::types::{
     AskAnswer, AskTicket, InspectResponse, PendingTimerKind, Shard, ShardCommand, ShardConfig,
 };
 
-fn timer_command(shard: &Shard, run: RunId) -> ShardCommand {
+fn timer_command(
+    shard: &Shard,
+    run: RunId,
+) -> Result<ShardCommand, proptest::test_runner::TestCaseError> {
     let Some(entry) = shard.timer_entry(run) else {
-        panic!("timer_command requires a live captured timer entry");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "timer_command requires a live captured timer entry",
+        ));
     };
-    std::thread::sleep(entry.deadline.saturating_duration_since(std::time::Instant::now()));
-    ShardCommand::TimerFired {
+    std::thread::sleep(
+        entry
+            .deadline
+            .saturating_duration_since(std::time::Instant::now()),
+    );
+    Ok(ShardCommand::TimerFired {
         run: entry.run,
         generation: entry.generation,
         deadline: entry.deadline,
         kind: entry.kind,
-    }
+    })
 }
 
 fn invalid_timer_command(run: RunId) -> ShardCommand {
@@ -41,7 +49,15 @@ fn invalid_timer_command(run: RunId) -> ShardCommand {
 }
 
 fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::new(0), }, Some(SlotIdx::ZERO), None);
+    let node = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::new(0),
+        },
+        Some(SlotIdx::ZERO),
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -66,10 +82,41 @@ fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 }
 
 fn zero_retry_policy_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let set_policy = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(1)), Some(StepIdx::new(1)));
-    let action = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::ZERO, }, Some(SlotIdx::ZERO), Some(StepIdx::new(2)));
-    let retry = vb_core::workflow::node(StepIdx::new(2), CompiledNodeKind::RetryCheck { policy_slot: SlotIdx::new(1), body: StepIdx::new(1), exhausted: StepIdx::new(3), }, None, None);
-    let finish = vb_core::workflow::node(StepIdx::new(3), CompiledNodeKind::Finish { result: SlotIdx::ZERO, }, None, None);
+    let set_policy = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let action = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::ZERO,
+        },
+        Some(SlotIdx::ZERO),
+        Some(StepIdx::new(2)),
+    );
+    let retry = vb_core::workflow::node(
+        StepIdx::new(2),
+        CompiledNodeKind::RetryCheck {
+            policy_slot: SlotIdx::new(1),
+            body: StepIdx::new(1),
+            exhausted: StepIdx::new(3),
+        },
+        None,
+        None,
+    );
+    let finish = vb_core::workflow::node(
+        StepIdx::new(3),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -94,8 +141,22 @@ fn zero_retry_policy_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 }
 
 fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let set_const = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(0)), Some(StepIdx::new(1)));
-    let finish = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);
+    let set_const = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(StepIdx::new(1)),
+    );
+    let finish = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(0),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -116,10 +177,41 @@ fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 }
 
 fn error_handler_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let guard = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::ErrorHandler { body: StepIdx::new(1), handler: StepIdx::new(2), error_slot: None.into(), }, None, None);
-    let action = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::new(0), }, Some(SlotIdx::new(0)), Some(StepIdx::new(3)));
-    let handler = vb_core::workflow::node(StepIdx::new(2), CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(0)), Some(StepIdx::new(3)));
-    let finish_node = vb_core::workflow::node(StepIdx::new(3), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);
+    let guard = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::ErrorHandler {
+            body: StepIdx::new(1),
+            handler: StepIdx::new(2),
+            error_slot: None.into(),
+        },
+        None,
+        None,
+    );
+    let action = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(StepIdx::new(3)),
+    );
+    let handler = vb_core::workflow::node(
+        StepIdx::new(2),
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(StepIdx::new(3)),
+    );
+    let finish_node = vb_core::workflow::node(
+        StepIdx::new(3),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(0),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -144,9 +236,30 @@ fn error_handler_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 }
 
 fn wait_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let set_deadline = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::ZERO), Some(StepIdx::new(1)));
-    let wait = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::WaitUntil { deadline_slot: SlotIdx::ZERO, }, None, Some(StepIdx::new(2)));
-    let finish_node = vb_core::workflow::node(StepIdx::new(2), CompiledNodeKind::Finish { result: SlotIdx::ZERO, }, None, None);
+    let set_deadline = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::ZERO),
+        Some(StepIdx::new(1)),
+    );
+    let wait = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::WaitUntil {
+            deadline_slot: SlotIdx::ZERO,
+        },
+        None,
+        Some(StepIdx::new(2)),
+    );
+    let finish_node = vb_core::workflow::node(
+        StepIdx::new(2),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -172,10 +285,18 @@ mod vb_3l40a_contract_validation_tests {
     use crate::RuntimeError;
     use crate::shard::Shard;
     use crate::shard::ShardConfig;
-    use vb_core::workflow::{ CompiledNodeKind, CompiledWorkflow, WorkflowParts};
+    use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow, WorkflowParts};
 
-    fn do_workflow() -> CompiledWorkflow {
-        let node = vb_core::workflow::node(vb_core::ids::StepIdx::ZERO, CompiledNodeKind::Do { action: vb_core::ids::ActionId::new(0), input: SlotIdx::ZERO, }, Some(SlotIdx::ZERO), None);
+    fn do_workflow() -> Result<CompiledWorkflow, proptest::test_runner::TestCaseError> {
+        let node = vb_core::workflow::node(
+            vb_core::ids::StepIdx::ZERO,
+            CompiledNodeKind::Do {
+                action: vb_core::ids::ActionId::new(0),
+                input: SlotIdx::ZERO,
+            },
+            Some(SlotIdx::ZERO),
+            None,
+        );
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -196,17 +317,17 @@ mod vb_3l40a_contract_validation_tests {
                 constraint: vb_core::CompiledInputConstraint::required(),
             }]),
         };
-        CompiledWorkflow::try_from_parts(parts).expect("test workflow must compile")
+        Ok(CompiledWorkflow::try_from_parts(parts)?)
     }
 
     fn make_contract(
         id: vb_core::ids::ActionId,
         name: &str,
         required_caps: Box<[vb_core::capability::Capability]>,
-    ) -> vb_core::action::ActionContract {
-        vb_core::action::ActionContract {
+    ) -> Result<vb_core::action::ActionContract, proptest::test_runner::TestCaseError> {
+        Ok(vb_core::action::ActionContract {
             id,
-            name: vb_core::action::ActionName::new(name).expect("test name"),
+            name: vb_core::action::ActionName::new(name)?,
             input_slot_count: 0,
             output_slot_count: 0,
             max_input_bytes: 0,
@@ -216,11 +337,11 @@ mod vb_3l40a_contract_validation_tests {
             side_effect: vb_core::action::SideEffect::None,
             retry_safety: vb_core::action::RetrySafety::Safe,
             required_capabilities: required_caps,
-        }
+        })
     }
 
     #[test]
-    fn validate_rejects_insufficient_capability() {
+    fn validate_rejects_insufficient_capability() -> proptest::test_runner::TestCaseResult {
         let shard_config = ShardConfig {
             command_queue_capacity: 64,
             trace_capacity: 64,
@@ -229,9 +350,9 @@ mod vb_3l40a_contract_validation_tests {
             max_open_gates: 1024,
             policy: vb_core::policy::RuntimePolicy::Relaxed,
         };
-        let shard = Shard::new(shard_config).expect("valid test configuration");
+        let shard = Shard::new(shard_config)?;
         let run = vb_core::ids::RunId::new(1);
-        let workflow = do_workflow();
+        let workflow = do_workflow()?;
 
         let cap =
             vb_core::capability::Capability::new("storage".into(), vb_core::ids::ActionId::new(0));
@@ -239,35 +360,34 @@ mod vb_3l40a_contract_validation_tests {
             vb_core::ids::ActionId::new(0),
             "test",
             Box::new([cap.clone()]),
-        );
+        )?;
 
         let granted = vb_core::capability::CapabilitySet::from_grants(Box::new([
             vb_core::capability::Capability::new("other".into(), vb_core::ids::ActionId::new(0)),
         ]));
 
-        let result = shard.validate_submit_admission_with_contracts(
-            run,
-            &workflow,
-            granted,
-            &vec![contract],
-        );
+        let result =
+            shard.validate_submit_admission_with_contracts(run, &workflow, granted, &[contract]);
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
+        proptest::prop_assert!(result.is_err());
+        let err = result
+            .err()
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
         match err {
-            RuntimeError::AdmissionCapabilityDenied {
-                required,
-                granted: _,
-                ..
-            } => {
-                assert_eq!(required.name(), "storage");
+            RuntimeError::AdmissionCapabilityDenied { required, .. } => {
+                proptest::prop_assert_eq!(required.name(), "storage");
             }
-            _ => panic!("expected AdmissionCapabilityDenied, got: {err:?}"),
+            _ => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected AdmissionCapabilityDenied, got: {err:?}"
+                )));
+            }
         }
+        Ok(())
     }
 
     #[test]
-    fn validate_accepts_sufficient_capability() {
+    fn validate_accepts_sufficient_capability() -> proptest::test_runner::TestCaseResult {
         let shard_config = ShardConfig {
             command_queue_capacity: 64,
             trace_capacity: 64,
@@ -276,9 +396,9 @@ mod vb_3l40a_contract_validation_tests {
             max_open_gates: 1024,
             policy: vb_core::policy::RuntimePolicy::Relaxed,
         };
-        let shard = Shard::new(shard_config).expect("valid test configuration");
+        let shard = Shard::new(shard_config)?;
         let run = vb_core::ids::RunId::new(2);
-        let workflow = do_workflow();
+        let workflow = do_workflow()?;
 
         let cap =
             vb_core::capability::Capability::new("storage".into(), vb_core::ids::ActionId::new(0));
@@ -286,17 +406,14 @@ mod vb_3l40a_contract_validation_tests {
             vb_core::ids::ActionId::new(0),
             "test",
             Box::new([cap.clone()]),
-        );
+        )?;
 
         let granted = vb_core::capability::CapabilitySet::from_grants(Box::new([cap.clone()]));
 
-        let result = shard.validate_submit_admission_with_contracts(
-            run,
-            &workflow,
-            granted,
-            &vec![contract],
-        );
+        let result =
+            shard.validate_submit_admission_with_contracts(run, &workflow, granted, &[contract]);
 
-        assert!(result.is_ok(), "expected Ok, got: {result:?}");
+        proptest::prop_assert!(result.is_ok(), "expected Ok, got: {result:?}");
+        Ok(())
     }
 }

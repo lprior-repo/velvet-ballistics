@@ -16,7 +16,7 @@ fn baseline_ticket() -> ActionTicket {
 }
 
 #[test]
-fn clean_taint_produces_valid_digest() -> RuntimeResult<()> {
+fn clean_taint_produces_valid_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let record = policy.evaluate(
         baseline_ticket(),
@@ -24,7 +24,7 @@ fn clean_taint_produces_valid_digest() -> RuntimeResult<()> {
         b"input",
         Taint::Clean,
     )?;
-    assert_eq!(record.taint, Taint::Clean);
+    proptest::prop_assert_eq!(record.taint, Taint::Clean);
     let bytes = record.input_digest.as_bytes();
     let mut all_zero = true;
     for b in bytes.iter() {
@@ -32,12 +32,12 @@ fn clean_taint_produces_valid_digest() -> RuntimeResult<()> {
             all_zero = false;
         }
     }
-    assert!(!all_zero, "digest must be nonzero for canonical input");
+    proptest::prop_assert!(!all_zero, "digest must be nonzero for canonical input");
     Ok(())
 }
 
 #[test]
-fn derived_from_secret_taint_produces_valid_digest() -> RuntimeResult<()> {
+fn derived_from_secret_taint_produces_valid_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let record = policy.evaluate(
         baseline_ticket(),
@@ -45,12 +45,12 @@ fn derived_from_secret_taint_produces_valid_digest() -> RuntimeResult<()> {
         b"input",
         Taint::DerivedFromSecret,
     )?;
-    assert_eq!(record.taint, Taint::DerivedFromSecret);
+    proptest::prop_assert_eq!(record.taint, Taint::DerivedFromSecret);
     Ok(())
 }
 
 #[test]
-fn secret_taint_produces_valid_digest() -> RuntimeResult<()> {
+fn secret_taint_produces_valid_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let record = policy.evaluate(
         baseline_ticket(),
@@ -58,12 +58,12 @@ fn secret_taint_produces_valid_digest() -> RuntimeResult<()> {
         b"input",
         Taint::Secret,
     )?;
-    assert_eq!(record.taint, Taint::Secret);
+    proptest::prop_assert_eq!(record.taint, Taint::Secret);
     Ok(())
 }
 
 #[test]
-fn random_taint_produces_valid_digest() -> RuntimeResult<()> {
+fn random_taint_produces_valid_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let record = policy.evaluate(
         baseline_ticket(),
@@ -71,12 +71,12 @@ fn random_taint_produces_valid_digest() -> RuntimeResult<()> {
         b"input",
         Taint::Random,
     )?;
-    assert_eq!(record.taint, Taint::Random);
+    proptest::prop_assert_eq!(record.taint, Taint::Random);
     Ok(())
 }
 
 #[test]
-fn time_dependent_taint_produces_valid_digest() -> RuntimeResult<()> {
+fn time_dependent_taint_produces_valid_digest() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let record = policy.evaluate(
         baseline_ticket(),
@@ -84,12 +84,12 @@ fn time_dependent_taint_produces_valid_digest() -> RuntimeResult<()> {
         b"input",
         Taint::TimeDependent,
     )?;
-    assert_eq!(record.taint, Taint::TimeDependent);
+    proptest::prop_assert_eq!(record.taint, Taint::TimeDependent);
     Ok(())
 }
 
 #[test]
-fn all_taint_variants_produce_distinct_digests() -> RuntimeResult<()> {
+fn all_taint_variants_produce_distinct_digests() -> proptest::test_runner::TestCaseResult {
     let policy = LivePolicy::new();
     let mut digests = Vec::new();
     for taint in [
@@ -112,10 +112,12 @@ fn all_taint_variants_produce_distinct_digests() -> RuntimeResult<()> {
     while remaining.len() > 1 {
         if let Some((first_item, rest)) = remaining.split_first() {
             for second_item in rest.iter() {
-                assert_ne!(
-                    first_item.1, second_item.1,
+                proptest::prop_assert_ne!(
+                    first_item.1,
+                    second_item.1,
                     "taint {:?} and {:?} produced identical digests",
-                    first_item.0, second_item.0
+                    first_item.0,
+                    second_item.0
                 );
             }
             remaining = rest;

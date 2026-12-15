@@ -154,29 +154,32 @@ fn action_contract(action: ActionId) -> Result<ActionContract, String> {
 
 #[test]
 fn given_zero_budget_when_drive_runs_then_no_step_started_or_succeeded_evidence()
--> Result<(), String> {
-    let workflow = const_then_finish_workflow(ConstValue::I64(10))?;
-    let mut run = new_run(&workflow, 5801)?;
+-> proptest::test_runner::TestCaseResult {
+    let workflow = const_then_finish_workflow(ConstValue::I64(10))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let mut run = new_run(&workflow, 5801).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut store = ValueStore::new();
     let mut budget = StepBudget::new(0);
     let mut evidence = EvidenceCollector::new();
 
-    let signal = drive_with_evidence(&workflow, &mut run, &mut budget, &mut store, &mut evidence)?;
+    let signal = drive_with_evidence(&workflow, &mut run, &mut budget, &mut store, &mut evidence)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let events = evidence.drain();
 
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(events, Vec::<EvidenceEvent>::new());
-    assert_eq!(run.pc(), StepIdx::new(0));
-    assert_eq!(run.executed(), 0);
-    assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Pending));
+    proptest::prop_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(events, Vec::<EvidenceEvent>::new());
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(0));
+    proptest::prop_assert_eq!(run.executed(), 0);
+    proptest::prop_assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Pending));
     Ok(())
 }
 
 #[test]
 fn given_one_step_completed_when_next_budget_exhausts_then_completed_step_remains_succeeded()
--> Result<(), String> {
-    let workflow = const_then_finish_workflow(ConstValue::I64(77))?;
-    let mut run = new_run(&workflow, 5802)?;
+-> proptest::test_runner::TestCaseResult {
+    let workflow = const_then_finish_workflow(ConstValue::I64(77))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let mut run = new_run(&workflow, 5802).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut store = ValueStore::new();
     let mut positive_budget = StepBudget::new(1);
     let mut first_evidence = EvidenceCollector::new();
@@ -187,13 +190,14 @@ fn given_one_step_completed_when_next_budget_exhausts_then_completed_step_remain
         &mut positive_budget,
         &mut store,
         &mut first_evidence,
-    )?;
-    assert_eq!(first_signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(1));
-    assert_eq!(run.executed(), 1);
-    assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
-    assert_eq!(
-        run.read_slot(SlotIdx::new(0)).map(|value| *value),
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(first_signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(run.executed(), 1);
+    proptest::prop_assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
+    proptest::prop_assert_eq!(
+        run.read_slot(SlotIdx::new(0)).copied(),
         Ok(SlotValue::I64(77))
     );
 
@@ -205,16 +209,17 @@ fn given_one_step_completed_when_next_budget_exhausts_then_completed_step_remain
         &mut zero_budget,
         &mut store,
         &mut second_evidence,
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(second_signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(second_evidence.drain(), Vec::<EvidenceEvent>::new());
-    assert_eq!(run.pc(), StepIdx::new(1));
-    assert_eq!(run.executed(), 1);
-    assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
-    assert_eq!(run.step_state(StepIdx::new(1)), Ok(StepState::Pending));
-    assert_eq!(
-        run.read_slot(SlotIdx::new(0)).map(|value| *value),
+    proptest::prop_assert_eq!(second_signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(second_evidence.drain(), Vec::<EvidenceEvent>::new());
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(run.executed(), 1);
+    proptest::prop_assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
+    proptest::prop_assert_eq!(run.step_state(StepIdx::new(1)), Ok(StepState::Pending));
+    proptest::prop_assert_eq!(
+        run.read_slot(SlotIdx::new(0)).copied(),
         Ok(SlotValue::I64(77))
     );
     Ok(())
@@ -222,7 +227,7 @@ fn given_one_step_completed_when_next_budget_exhausts_then_completed_step_remain
 
 #[test]
 fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_step_budget_exhausted_and_no_false_success()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let scenarios = [
         (
             "wait_until",
@@ -231,7 +236,8 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
                     deadline_slot: SlotIdx::new(0),
                 },
                 1,
-            )?,
+            )
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
             RuntimeSignal::AwaitingWait,
             StepState::Waiting,
             SlotValue::I64(1),
@@ -244,7 +250,8 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
                     timeout_slot: None.into(),
                 },
                 1,
-            )?,
+            )
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
             RuntimeSignal::AwaitingWait,
             StepState::Waiting,
             SlotValue::I64(1),
@@ -257,7 +264,8 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
                     timeout_slot: None.into(),
                 },
                 1,
-            )?,
+            )
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
             RuntimeSignal::AwaitingAsk,
             StepState::Asking,
             SlotValue::Symbol(SymbolId::new(1)),
@@ -265,15 +273,16 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
     ];
 
     for (name, workflow, expected_signal, expected_state, input) in scenarios {
-        let mut run = new_run(&workflow, 5900)?;
-        run.write_slot(SlotIdx::new(0), input)
-            .map_err(|error| error.to_string())?;
+        let mut run =
+            new_run(&workflow, 5900).map_err(proptest::test_runner::TestCaseError::fail)?;
+        run.write_slot(SlotIdx::new(0), input)?;
         let mut store = ValueStore::new();
         let mut budget = StepBudget::new(1);
         let mut evidence = EvidenceCollector::new();
 
         let signal =
-            drive_with_evidence(&workflow, &mut run, &mut budget, &mut store, &mut evidence)?;
+            drive_with_evidence(&workflow, &mut run, &mut budget, &mut store, &mut evidence)
+                .map_err(proptest::test_runner::TestCaseError::fail)?;
         let events = evidence.drain();
         let succeeded_count = events
             .iter()
@@ -284,19 +293,29 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
             .filter(|event| matches!(event, EvidenceEvent::SlotWritten { .. }))
             .count();
 
-        assert_eq!(signal, expected_signal, "scenario {name} signal mismatch");
-        assert_eq!(
+        proptest::prop_assert_eq!(
+            signal,
+            expected_signal,
+            "{}",
+            format_args!("scenario {name} signal mismatch")
+        );
+        proptest::prop_assert_eq!(
             run.step_state(StepIdx::new(0)),
             Ok(expected_state),
-            "scenario {name} state mismatch"
+            "{}",
+            format_args!("scenario {name} state mismatch")
         );
-        assert_eq!(
-            succeeded_count, 0,
-            "scenario {name} must not emit StepSucceeded"
+        proptest::prop_assert_eq!(
+            succeeded_count,
+            0,
+            "{}",
+            format_args!("scenario {name} must not emit StepSucceeded")
         );
-        assert_eq!(
-            slot_written_count, 0,
-            "scenario {name} must not emit SlotWritten"
+        proptest::prop_assert_eq!(
+            slot_written_count,
+            0,
+            "{}",
+            format_args!("scenario {name} must not emit SlotWritten")
         );
     }
     Ok(())
@@ -304,7 +323,7 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
 
 #[test]
 fn given_action_suspension_when_drive_returns_then_signal_is_awaiting_action_and_no_false_success()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(0);
     let workflow = one_step_workflow(
         CompiledNodeKind::Do {
@@ -312,14 +331,14 @@ fn given_action_suspension_when_drive_returns_then_signal_is_awaiting_action_and
             input: SlotIdx::new(0),
         },
         1,
-    )?;
-    let mut run = new_run(&workflow, 5901)?;
-    run.write_slot(SlotIdx::new(0), SlotValue::Bool(false))
-        .map_err(|error| error.to_string())?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let mut run = new_run(&workflow, 5901).map_err(proptest::test_runner::TestCaseError::fail)?;
+    run.write_slot(SlotIdx::new(0), SlotValue::Bool(false))?;
     let mut store = ValueStore::new();
     let mut budget = StepBudget::new(1);
     let mut evidence = EvidenceCollector::new();
-    let contracts = [action_contract(action)?];
+    let contracts = [action_contract(action).map_err(proptest::test_runner::TestCaseError::fail)?];
 
     let signal = drive_with_contracts(
         &workflow,
@@ -328,7 +347,8 @@ fn given_action_suspension_when_drive_returns_then_signal_is_awaiting_action_and
         &mut store,
         &mut evidence,
         &contracts,
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     let events = evidence.drain();
     let started_count = events
         .iter()
@@ -345,24 +365,28 @@ fn given_action_suspension_when_drive_returns_then_signal_is_awaiting_action_and
 
     match signal {
         RuntimeSignal::AwaitingAction(ticket) => {
-            assert_eq!(ticket.run, RunId::new(5901));
-            assert_eq!(ticket.step, StepIdx::new(0));
-            assert_eq!(ticket.action, action);
-            assert_eq!(ticket.attempt, 1);
+            proptest::prop_assert_eq!(ticket.run, RunId::new(5901));
+            proptest::prop_assert_eq!(ticket.step, StepIdx::new(0));
+            proptest::prop_assert_eq!(ticket.action, action);
+            proptest::prop_assert_eq!(ticket.attempt, 1);
         }
-        other => return Err(format!("expected AwaitingAction, got {other:?}")),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected AwaitingAction, got {other:?}"
+            )));
+        }
     }
-    assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Running));
-    assert_eq!(started_count, 1);
-    assert_eq!(succeeded_count, 0);
-    assert_eq!(slot_written_count, 0);
-    assert_eq!(budget.remaining(), 0);
+    proptest::prop_assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Running));
+    proptest::prop_assert_eq!(started_count, 1);
+    proptest::prop_assert_eq!(succeeded_count, 0);
+    proptest::prop_assert_eq!(slot_written_count, 0);
+    proptest::prop_assert_eq!(budget.remaining(), 0);
     Ok(())
 }
 
 #[test]
 fn given_runtime_step_budget_exhausted_when_apply_drive_result_then_run_is_kept_and_drive_continue_emitted()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 8,
         trace_capacity: 8,
@@ -371,37 +395,45 @@ fn given_runtime_step_budget_exhausted_when_apply_drive_result_then_run_is_kept_
         max_open_gates: 1024,
         policy: RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).map_err(|error| error.to_string())?;
+    let mut shard = Shard::new(config)?;
     let run = RunId::new(5810);
-    let workflow = const_then_finish_workflow(ConstValue::I64(33))?;
+    let workflow = const_then_finish_workflow(ConstValue::I64(33))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    shard
-        .enqueue(ShardCommand::Submit {
-            run,
-            workflow,
-            caps: CapabilitySet::empty(),
-        })
-        .map_err(|error| error.to_string())?;
-    let keep_running = shard.tick().map_err(|error| error.to_string())?;
+    shard.enqueue(ShardCommand::Submit {
+        run,
+        workflow,
+        caps: CapabilitySet::empty(),
+    })?;
+    let keep_running = shard.tick()?;
     let snapshot = shard.snapshot_run(run, 44);
 
-    assert_eq!(keep_running, true);
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(keep_running, true);
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
     match snapshot {
         InspectResponse::Found(found) => {
-            assert_eq!(found.run, run);
-            assert_eq!(found.correlation, 44);
-            assert_eq!(found.pc, StepIdx::new(0));
-            assert_eq!(found.executed, 0);
+            proptest::prop_assert_eq!(found.run, run);
+            proptest::prop_assert_eq!(found.correlation, 44);
+            proptest::prop_assert_eq!(found.pc, StepIdx::new(0));
+            proptest::prop_assert_eq!(found.executed, 0);
         }
-        InspectResponse::NotFound { .. } => return Err("budget-exhausted run was removed".into()),
-        _ => return Err("unexpected inspect response variant".into()),
+        InspectResponse::NotFound { .. } => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "budget-exhausted run was removed",
+            ));
+        }
+        _ => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "unexpected inspect response variant",
+            ));
+        }
     }
     Ok(())
 }
 
 #[test]
-fn given_terminal_run_when_resume_attempted_then_invalid_resume_error() -> Result<(), String> {
+fn given_terminal_run_when_resume_attempted_then_invalid_resume_error()
+-> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 8,
         trace_capacity: 8,
@@ -410,31 +442,30 @@ fn given_terminal_run_when_resume_attempted_then_invalid_resume_error() -> Resul
         max_open_gates: 1024,
         policy: RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).map_err(|error| error.to_string())?;
+    let mut shard = Shard::new(config)?;
     let run = RunId::new(5811);
-    let workflow = const_then_finish_workflow(ConstValue::I64(34))?;
+    let workflow = const_then_finish_workflow(ConstValue::I64(34))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    shard
-        .enqueue(ShardCommand::Submit {
-            run,
-            workflow,
-            caps: CapabilitySet::empty(),
-        })
-        .map_err(|error| error.to_string())?;
-    let keep_running = shard.tick().map_err(|error| error.to_string())?;
+    shard.enqueue(ShardCommand::Submit {
+        run,
+        workflow,
+        caps: CapabilitySet::empty(),
+    })?;
+    let keep_running = shard.tick()?;
     let snapshot = shard.snapshot_run(run, 45);
     let resume_result = shard.handle_resume(run);
 
-    assert_eq!(keep_running, true);
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(
+    proptest::prop_assert_eq!(keep_running, true);
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(
         snapshot,
         InspectResponse::NotFound {
             run,
             correlation: 45,
         }
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         resume_result,
         Err(ResumeError::RunIdNotFound { run_id: run })
     );

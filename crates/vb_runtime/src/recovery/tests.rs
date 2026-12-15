@@ -84,7 +84,7 @@ fn current_admission_hydration_keeps_budget_and_bindings_from_one_receipt() {
 
 #[test]
 fn current_admission_hydration_keeps_budget_and_bindings_after_fjall_reopen()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(31_004);
     let event = budgeted_admission_event(run);
     let accepted = vb_storage::JournalEvent::RunAccepted {
@@ -100,7 +100,7 @@ fn current_admission_hydration_keeps_budget_and_bindings_after_fjall_reopen()
     }
     let journal = vb_storage::FjallJournal::open(directory.path(), None)?;
     let events = journal.events_for_run_full(run)?;
-    assert_eq!(events, vec![accepted, event]);
+    proptest::prop_assert_eq!(&events, &vec![accepted, event]);
     let expected = crate::admission::RunAdmission::with_budget(
         WorkflowDigest::from_bytes([0x31; 32]),
         run,
@@ -114,7 +114,7 @@ fn current_admission_hydration_keeps_budget_and_bindings_after_fjall_reopen()
     .with_input_digest(vb_storage::RunInputBinding::Digest(
         WorkflowDigest::from_bytes([0x32; 32]),
     ));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         super::hydrate_run_admission_from_events(&events),
         Some(expected)
     );
@@ -1063,7 +1063,8 @@ fn terminal_gate_suspended_run_without_terminal_is_not_terminal() {
 }
 
 #[test]
-fn recovery_reconstructs_action_attempts_and_journal_bytes() -> Result<(), String> {
+fn recovery_reconstructs_action_attempts_and_journal_bytes() -> proptest::test_runner::TestCaseResult
+{
     let run = RunId::new(27_005);
     let events = vec![
         vb_storage::JournalEvent::ActionFailedEvent {
@@ -1082,15 +1083,16 @@ fn recovery_reconstructs_action_attempts_and_journal_bytes() -> Result<(), Strin
         },
     ];
     let attempts = super::recover_action_attempts(&events, 2);
-    assert_eq!(attempts.get(0).copied(), Some(0));
-    assert_eq!(attempts.get(1).copied(), Some(3));
-    let bytes = super::recover_journal_bytes_written(&events).map_err(|error| error.to_string())?;
-    assert!(bytes > 0);
+    proptest::prop_assert_eq!(attempts.get(0).copied(), Some(0));
+    proptest::prop_assert_eq!(attempts.get(1).copied(), Some(3));
+    let bytes = super::recover_journal_bytes_written(&events)?;
+    proptest::prop_assert!(bytes > 0);
     Ok(())
 }
 
 #[test]
-fn recovery_accounting_includes_abandoned_and_completed_and_checks_length() -> Result<(), String> {
+fn recovery_accounting_includes_abandoned_and_completed_and_checks_length()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(27_006);
     let seq = vb_core::ids::SeqNo::new(1);
     let action = ActionId::new(0);
@@ -1120,11 +1122,11 @@ fn recovery_accounting_includes_abandoned_and_completed_and_checks_length() -> R
         },
     ];
     let attempts = super::recover_action_attempts(&events, 2);
-    assert_eq!(attempts.first().copied(), Some(4));
-    assert_eq!(attempts.get(1).copied(), Some(2));
+    proptest::prop_assert_eq!(attempts.first().copied(), Some(4));
+    proptest::prop_assert_eq!(attempts.get(1).copied(), Some(2));
 
     let mismatched = super::recover_admission_accounting(None, Some(Box::new([1])), Some(0), 2);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         mismatched,
         Err(RuntimeError::RecoveryCannotResume {
             reason: String::from("action_attempts_length_mismatch"),

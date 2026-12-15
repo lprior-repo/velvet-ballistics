@@ -3,7 +3,15 @@ use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 use crate::shard::lifecycle::MAX_ACTION_OUTPUT_BYTES;
 
 fn single_do_workflow() -> Result<CompiledWorkflow, String> {
-    let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::ZERO, }, Some(SlotIdx::ZERO), None);
+    let node = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::ZERO,
+        },
+        Some(SlotIdx::ZERO),
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -29,8 +37,23 @@ fn single_do_workflow() -> Result<CompiledWorkflow, String> {
 }
 
 fn do_then_finish_workflow() -> Result<CompiledWorkflow, String> {
-    let do_node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::ZERO, }, Some(SlotIdx::ZERO), Some(StepIdx::new(1)));
-    let finish_node = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::ZERO, }, None, None);
+    let do_node = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::ZERO,
+        },
+        Some(SlotIdx::ZERO),
+        Some(StepIdx::new(1)),
+    );
+    let finish_node = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -55,11 +78,12 @@ fn do_then_finish_workflow() -> Result<CompiledWorkflow, String> {
         .map_err(|error| format!("do_then_finish fixture must compile: {error:?}"))
 }
 
-fn test_action_contract(max_output_bytes: u32) -> ActionContract {
-    ActionContract {
+fn test_action_contract(
+    max_output_bytes: u32,
+) -> Result<ActionContract, proptest::test_runner::TestCaseError> {
+    Ok(ActionContract {
         id: ActionId::new(0),
-        name: vb_core::action::ActionName::new("policy-test")
-            .expect("policy-test name is a valid ActionName"),
+        name: vb_core::action::ActionName::new("policy-test")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -69,23 +93,23 @@ fn test_action_contract(max_output_bytes: u32) -> ActionContract {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::from([]),
-    }
+    })
 }
 
-fn encoded_byte_len(value: &SlotValue) -> u32 {
-    let bytes = postcard::to_allocvec(value).expect("postcard encoding is total");
-    u32::try_from(bytes.len()).expect("encoded length fits in u32 for the test corpus")
+fn encoded_byte_len(value: &SlotValue) -> Result<u32, proptest::test_runner::TestCaseError> {
+    let bytes = postcard::to_allocvec(value)?;
+    Ok(u32::try_from(bytes.len())?)
 }
 
 #[test]
-fn test_action_output_oversize_rejected() -> Result<(), String> {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    let wf = single_do_workflow()?;
+fn test_action_output_oversize_rejected() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    let wf = single_do_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(60_001);
-    let contract = test_action_contract(1);
+    let contract = test_action_contract(1)?;
     let contracts: Box<[ActionContract]> = Box::from([contract]);
     let inputs: Box<[(SlotIdx, SlotValue)]> = Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -95,15 +119,15 @@ fn test_action_output_oversize_rejected() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.active_run_count(),
         1,
         "Do step must suspend with one active run"
     );
     let counters_before = shard.counters().snapshot();
     let oversized = SlotValue::I64(7);
-    let declared_len = encoded_byte_len(&oversized);
+    let declared_len = encoded_byte_len(&oversized)?;
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
         value: oversized,
@@ -124,29 +148,32 @@ fn test_action_output_oversize_rejected() -> Result<(), String> {
             ActionId::new(0),
         ),
         capacity: 1,
-     fencing_token: 0, };
-    assert_eq!(
+        fencing_token: 0,
+    };
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
     );
     let result = shard.tick();
-    let err = result.expect_err("oversize completion must be rejected");
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("oversize completion must be rejected")
+    })?;
     let expected = RuntimeError::ActionOutputTooLarge { size: 2, max: 1 };
-    assert_eq!(err, expected, "oversize must surface ActionOutputTooLarge");
-    assert_eq!(shard.counters().snapshot(), counters_before);
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(err, expected, "oversize must surface ActionOutputTooLarge");
+    proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
     Ok(())
 }
 
 #[test]
-fn test_action_output_taint_mismatch_rejected() -> Result<(), String> {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    let wf = single_do_workflow()?;
+fn test_action_output_taint_mismatch_rejected() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    let wf = single_do_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(60_002);
-    let contract = test_action_contract(1024);
+    let contract = test_action_contract(1024)?;
     let contracts: Box<[ActionContract]> = Box::from([contract]);
     let inputs: Box<[(SlotIdx, SlotValue)]> = Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -156,19 +183,23 @@ fn test_action_output_taint_mismatch_rejected() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     {
         let Some(state) = shard.run_state_get_mut(run) else {
-            return Err("run must remain active after submit".to_string());
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "run must remain active after submit",
+            ));
         };
         state
             .frame
             .write_taint(SlotIdx::ZERO, Taint::Secret)
-            .map_err(|e| format!("write_taint failed: {e:?}"))?;
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("write_taint failed: {e:?}"))
+            })?;
     }
     let counters_before = shard.counters().snapshot();
     let value = SlotValue::I64(7);
-    let declared_len = encoded_byte_len(&value);
+    let declared_len = encoded_byte_len(&value)?;
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
         value,
@@ -189,35 +220,39 @@ fn test_action_output_taint_mismatch_rejected() -> Result<(), String> {
             ActionId::new(0),
         ),
         capacity: 1,
-     fencing_token: 0, };
-    assert_eq!(
+        fencing_token: 0,
+    };
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
     );
     let result = shard.tick();
-    let err = result.expect_err("taint downgrade must be rejected");
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("taint downgrade must be rejected")
+    })?;
     let expected = RuntimeError::ActionTaintDowngrade {
         required: Taint::Secret,
         supplied: Taint::Clean,
     };
-    assert_eq!(
-        err, expected,
+    proptest::prop_assert_eq!(
+        err,
+        expected,
         "taint downgrade must surface ActionTaintDowngrade"
     );
-    assert_eq!(shard.counters().snapshot(), counters_before);
-    assert_eq!(shard.active_run_count(), 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
+    proptest::prop_assert_eq!(shard.active_run_count(), 1);
     Ok(())
 }
 
 #[test]
-fn test_action_output_within_limits_accepted() -> Result<(), String> {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    let wf = do_then_finish_workflow()?;
+fn test_action_output_within_limits_accepted() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    let wf = do_then_finish_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(60_003);
-    let contract = test_action_contract(1024);
+    let contract = test_action_contract(1024)?;
     let contracts: Box<[ActionContract]> = Box::from([contract]);
     let inputs: Box<[(SlotIdx, SlotValue)]> = Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -227,14 +262,14 @@ fn test_action_output_within_limits_accepted() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.active_run_count(),
         1,
         "Do step must suspend with one active run"
     );
     let value = SlotValue::I64(7);
-    let declared_len = encoded_byte_len(&value);
+    let declared_len = encoded_byte_len(&value)?;
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
         value,
@@ -255,16 +290,17 @@ fn test_action_output_within_limits_accepted() -> Result<(), String> {
             ActionId::new(0),
         ),
         capacity: 1,
-     fencing_token: 0, };
-    assert_eq!(
+        fencing_token: 0,
+    };
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let counters = shard.counters().snapshot();
-    assert_eq!(counters.runs_submitted, 1);
-    assert_eq!(counters.runs_completed, 1);
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(MAX_ACTION_OUTPUT_BYTES, 64 * 1024);
+    proptest::prop_assert_eq!(counters.runs_submitted, 1);
+    proptest::prop_assert_eq!(counters.runs_completed, 1);
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(MAX_ACTION_OUTPUT_BYTES, 64 * 1024);
     Ok(())
 }

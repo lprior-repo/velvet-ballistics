@@ -70,25 +70,28 @@ fn frame(handler: StepState) -> TestResult<RunFrame> {
 }
 
 #[test]
-fn handled_failure_rearm_requires_owned_backedge_and_completed_declared_handler() -> TestResult {
+fn handled_failure_rearm_requires_owned_backedge_and_completed_declared_handler()
+-> proptest::test_runner::TestCaseResult {
     for (handler, state) in [
         (None, StepState::Succeeded),
         (Some(2), StepState::Pending),
         (Some(2), StepState::Failed),
         (Some(5), StepState::Succeeded),
     ] {
-        let plan = fixture(handler, None)?;
-        let mut frame = frame(state)?;
+        let plan = fixture(handler, None)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        let mut frame = frame(state)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         frame.mark_succeeded(StepIdx::new(5))?;
         let before = frame.clone();
-        assert_eq!(
+        proptest::prop_assert_eq!(
             frame.rearm_handled_failure(&plan, CONTROL, BODY),
             Err(CoreError::InvalidCompiledWorkflow {
                 reason: "handled failure lacks successful owned recovery",
             }),
         );
-        assert_eq!(frame, before);
-        assert_eq!(
+        proptest::prop_assert_eq!(&frame, &before);
+        proptest::prop_assert_eq!(
             loop_body_rearm(&plan, &mut frame, CONTROL, BODY),
             Err(RuntimeEngineError::Core(
                 CoreError::InvalidCompiledWorkflow {
@@ -96,70 +99,78 @@ fn handled_failure_rearm_requires_owned_backedge_and_completed_declared_handler(
                 }
             )),
         );
-        assert_eq!(frame, before);
+        proptest::prop_assert_eq!(frame, before);
     }
     Ok(())
 }
 
 #[test]
-fn general_failed_to_pending_transition_stays_forbidden() -> TestResult {
-    let mut frame = frame(StepState::Succeeded)?;
+fn general_failed_to_pending_transition_stays_forbidden() -> proptest::test_runner::TestCaseResult {
+    let mut frame = frame(StepState::Succeeded)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let before = frame.clone();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         frame.mark_pending(BODY),
         Err(CoreError::InternalInvariantViolation {
             reason: vb_core::InvariantKind::InvalidStateTransition,
         })
     );
-    assert_eq!(frame, before);
+    proptest::prop_assert_eq!(&frame, &before);
     for (pc, control, start) in [
         (StepIdx::new(2), CONTROL, true),
         (BODY, StepIdx::new(3), true),
         (BODY, CONTROL, false),
     ] {
-        let plan = fixture(Some(2), None)?;
+        let plan = fixture(Some(2), None)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         let mut candidate = frame.clone();
         candidate.set_pc(pc)?;
         if !start {
             candidate.mark_pending(StepIdx::new(0))?;
         }
         let before = candidate.clone();
-        assert_eq!(
+        proptest::prop_assert_eq!(
             candidate.rearm_handled_failure(&plan, control, BODY),
             Err(CoreError::InvalidCompiledWorkflow {
                 reason: "handled failure lacks successful owned recovery",
             })
         );
-        assert_eq!(candidate, before);
+        proptest::prop_assert_eq!(candidate, before);
     }
     Ok(())
 }
 
 #[test]
-fn chained_recovery_rearms_failed_nodes_before_their_handler_witnesses() -> TestResult {
-    let plan = fixture(Some(2), Some(3))?;
-    let mut frame = frame(StepState::Failed)?;
+fn chained_recovery_rearms_failed_nodes_before_their_handler_witnesses()
+-> proptest::test_runner::TestCaseResult {
+    let plan = fixture(Some(2), Some(3))
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let mut frame = frame(StepState::Failed)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     loop_body_rearm(&plan, &mut frame, CONTROL, BODY)?;
     for id in 1..=4 {
-        assert_eq!(frame.step_state(StepIdx::new(id))?, StepState::Pending);
+        proptest::prop_assert_eq!(frame.step_state(StepIdx::new(id))?, StepState::Pending);
     }
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
-    assert_eq!(frame.step_state(StepIdx::new(5))?, StepState::Pending);
-    assert_eq!(frame.pc(), BODY);
+    proptest::prop_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
+    proptest::prop_assert_eq!(frame.step_state(StepIdx::new(5))?, StepState::Pending);
+    proptest::prop_assert_eq!(frame.pc(), BODY);
     Ok(())
 }
 
 #[test]
-fn later_unhandled_failure_leaves_earlier_handled_failure_unchanged() -> TestResult {
-    let plan = fixture(Some(3), None)?;
-    let mut frame = frame(StepState::Failed)?;
+fn later_unhandled_failure_leaves_earlier_handled_failure_unchanged()
+-> proptest::test_runner::TestCaseResult {
+    let plan = fixture(Some(3), None)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let mut frame = frame(StepState::Failed)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     frame.write_slot_with_taint(
         SlotIdx::new(0),
         vb_core::SlotValue::I64(99),
         vb_core::Taint::Secret,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         loop_body_rearm(&plan, &mut frame, CONTROL, BODY),
         Err(RuntimeEngineError::Core(
             CoreError::InvalidCompiledWorkflow {
@@ -167,24 +178,26 @@ fn later_unhandled_failure_leaves_earlier_handled_failure_unchanged() -> TestRes
             }
         ))
     );
-    assert_eq!(frame, before);
+    proptest::prop_assert_eq!(frame, before);
     Ok(())
 }
 
 #[test]
-fn pending_latch_never_authorizes_failed_reactivation() -> TestResult {
-    let plan = fixture(Some(2), None)?;
-    let mut frame = frame(StepState::Succeeded)?;
+fn pending_latch_never_authorizes_failed_reactivation() -> proptest::test_runner::TestCaseResult {
+    let plan = fixture(Some(2), None)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let mut frame = frame(StepState::Succeeded)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     frame.mark_pending(CONTROL)?;
     let before = frame.clone();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         frame.rearm_handled_failure(&plan, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: "handled failure lacks successful owned recovery",
         })
     );
-    assert_eq!(frame, before);
-    assert_eq!(
+    proptest::prop_assert_eq!(&frame, &before);
+    proptest::prop_assert_eq!(
         loop_body_rearm(&plan, &mut frame, CONTROL, BODY),
         Err(RuntimeEngineError::Core(
             CoreError::InvalidCompiledWorkflow {
@@ -192,7 +205,7 @@ fn pending_latch_never_authorizes_failed_reactivation() -> TestResult {
             }
         ))
     );
-    assert_eq!(frame, before);
+    proptest::prop_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -272,15 +285,18 @@ fn nested_frame(failed: bool) -> TestResult<RunFrame> {
 }
 
 #[test]
-fn abandoned_child_requires_actual_failed_exit_not_an_unrelated_successful_handler() -> TestResult {
+fn abandoned_child_requires_actual_failed_exit_not_an_unrelated_successful_handler()
+-> proptest::test_runner::TestCaseResult {
     for (handler, failed) in [(6, false), (3, true)] {
-        let plan = nested_fixture(handler)?;
-        let mut frame = nested_frame(failed)?;
+        let plan = nested_fixture(handler)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        let mut frame = nested_frame(failed)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
         if handler == 3 {
             frame.mark_succeeded(StepIdx::new(3))?;
         }
         let before = frame.clone();
-        assert_eq!(
+        proptest::prop_assert_eq!(
             loop_body_rearm(&plan, &mut frame, StepIdx::new(7), BODY),
             Err(RuntimeEngineError::Core(
                 CoreError::InvalidCompiledWorkflow {
@@ -288,16 +304,18 @@ fn abandoned_child_requires_actual_failed_exit_not_an_unrelated_successful_handl
                 }
             ))
         );
-        assert_eq!(frame, before);
+        proptest::prop_assert_eq!(frame, before);
     }
     Ok(())
 }
 
 #[test]
 fn actual_completed_exit_rearms_abandoned_child_without_touching_pending_nodes_or_payload()
--> TestResult {
-    let plan = nested_fixture(6)?;
-    let mut frame = nested_frame(true)?;
+-> proptest::test_runner::TestCaseResult {
+    let plan = nested_fixture(6)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let mut frame = nested_frame(true)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     frame.write_slot_with_taint(
         SlotIdx::new(0),
         vb_core::SlotValue::I64(99),
@@ -305,30 +323,31 @@ fn actual_completed_exit_rearms_abandoned_child_without_touching_pending_nodes_o
     )?;
     loop_body_rearm(&plan, &mut frame, StepIdx::new(7), BODY)?;
     for raw in 1..=8 {
-        assert_eq!(frame.step_state(StepIdx::new(raw))?, StepState::Pending);
+        proptest::prop_assert_eq!(frame.step_state(StepIdx::new(raw))?, StepState::Pending);
     }
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
-    assert_eq!(
+    proptest::prop_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
+    proptest::prop_assert_eq!(
         frame.read_slot(SlotIdx::new(0))?,
         &vb_core::SlotValue::I64(99)
     );
-    assert_eq!(frame.read_taint(SlotIdx::new(0))?, vb_core::Taint::Secret);
-    assert_eq!(frame.pc(), BODY);
+    proptest::prop_assert_eq!(frame.read_taint(SlotIdx::new(0))?, vb_core::Taint::Secret);
+    proptest::prop_assert_eq!(frame.pc(), BODY);
     Ok(())
 }
 
 #[test]
 fn failed_child_start_without_its_own_declared_exit_cannot_borrow_another_nodes_handler()
--> TestResult {
-    let plan = nested_fixture(6)?;
-    let mut frame = mkr(9, 5)?;
+-> proptest::test_runner::TestCaseResult {
+    let plan = nested_fixture(6)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let mut frame = mkr(9, 5).map_err(proptest::test_runner::TestCaseError::fail)?;
     for raw in [0, 6, 7] {
         frame.mark_succeeded(StepIdx::new(raw))?;
     }
     frame.mark_failed(BODY)?;
     frame.set_pc(BODY)?;
     let before = frame.clone();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         loop_body_rearm(&plan, &mut frame, StepIdx::new(7), BODY),
         Err(RuntimeEngineError::Core(
             CoreError::InvalidCompiledWorkflow {
@@ -336,6 +355,6 @@ fn failed_child_start_without_its_own_declared_exit_cannot_borrow_another_nodes_
             }
         ))
     );
-    assert_eq!(frame, before);
+    proptest::prop_assert_eq!(frame, before);
     Ok(())
 }

@@ -99,11 +99,13 @@ fn output(slot: u16, taint: Taint) -> TestResult<ActionOutputReady> {
 
 #[test]
 fn issued_completion_refuses_taint_downgrade_without_mutation_then_commits_allowed_taint()
--> TestResult {
+-> proptest::test_runner::TestCaseResult {
     let dir = tempfile::tempdir()?;
     let journal = Arc::new(FjallJournal::open(dir.path(), None)?);
-    let workflow = workflow()?;
-    let contracts = Box::from([contract()?]);
+    let workflow = workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let contracts = Box::from([contract()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?]);
     let artifact = vb_storage::submit_artifact_with_contracts(
         &journal,
         &workflow,
@@ -130,48 +132,62 @@ fn issued_completion_refuses_taint_downgrade_without_mutation_then_commits_allow
     runtime.tick_all()?;
     let first = runtime
         .lookup_pending_action_ticket(run, 0)
-        .ok_or("missing first issued ticket")?;
-    runtime.complete_action_with_output(first, output(1, Taint::Secret)?)?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing first issued ticket"))?;
+    runtime.complete_action_with_output(
+        first,
+        output(1, Taint::Secret)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
+    )?;
     runtime.tick_all()?;
     let ticket = runtime
         .lookup_pending_action_ticket(run, 1)
-        .ok_or("missing second issued ticket")?;
-    assert_eq!(
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("missing second issued ticket")
+        })?;
+    proptest::prop_assert_eq!(
         runtime
             .inspect_run_state(run)?
             .frame
             .read_taint(SlotIdx::new(1))?,
         Taint::Secret
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime
             .inspect_run_state(run)?
             .admission
             .as_ref()
-            .ok_or("missing admission")?
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing admission"))?
             .artifact_digest(),
         artifact.digest
     );
     let state_before = runtime.inspect_run_state(run)?.clone();
     let pending_before = runtime.pending_boundary_snapshot(16);
     let events_before = journal.events_for_run_full(run)?;
-    assert_eq!(
-        runtime.complete_action_with_output(ticket, output(2, Taint::Clean)?),
+    proptest::prop_assert_eq!(
+        runtime.complete_action_with_output(
+            ticket,
+            output(2, Taint::Clean)
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?
+        ),
         Err(RuntimeError::ActionTaintDowngrade {
             required: Taint::Secret,
             supplied: Taint::Clean
         }),
     );
-    assert_eq!(runtime.inspect_run_state(run)?, &state_before);
-    assert_eq!(runtime.pending_boundary_snapshot(16), pending_before);
-    assert_eq!(runtime.lookup_pending_action_ticket(run, 1), Some(ticket));
-    assert_eq!(journal.events_for_run_full(run)?, events_before);
+    proptest::prop_assert_eq!(runtime.inspect_run_state(run)?, &state_before);
+    proptest::prop_assert_eq!(runtime.pending_boundary_snapshot(16), pending_before);
+    proptest::prop_assert_eq!(runtime.lookup_pending_action_ticket(run, 1), Some(ticket));
+    proptest::prop_assert_eq!(&journal.events_for_run_full(run)?, &events_before);
 
-    runtime.complete_action_with_output(ticket, output(2, Taint::Secret)?)?;
+    runtime.complete_action_with_output(
+        ticket,
+        output(2, Taint::Secret)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
+    )?;
     runtime.tick_all()?;
-    assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None);
+    proptest::prop_assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None);
     let after = journal.events_for_run_full(run)?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         after.get(..events_before.len()),
         Some(events_before.as_slice())
     );
@@ -186,7 +202,7 @@ fn issued_completion_refuses_taint_downgrade_without_mutation_then_commits_allow
             } if *scheduled == ticket => Some(*action_abi_digest),
             _ => None,
         })
-        .ok_or("missing second schedule")?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing second schedule"))?;
     let completions = after
         .iter()
         .filter_map(|event| match event {
@@ -210,7 +226,7 @@ fn issued_completion_refuses_taint_downgrade_without_mutation_then_commits_allow
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         completions,
         vec![(
             SlotIdx::new(2),
@@ -221,7 +237,7 @@ fn issued_completion_refuses_taint_downgrade_without_mutation_then_commits_allow
             scheduled_abi,
         )]
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         after
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))

@@ -6,20 +6,20 @@ proptest! {
         ticket in arb_hostile_ticket(),
         current in proptest::prelude::any::<u16>(),
     ) {
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
 
         let _result1 = normalize_scheduled_ticket(&state, ticket);
 
-        let mut state2 = make_do_run_state(1);
+        let mut state2 = make_do_run_state(1)?;
         if let Some(slot) = state2.action_attempts.get_mut(0) {
             *slot = current;
         }
         record_scheduled_attempt(&mut state2, ticket);
 
-        let mut state3 = make_do_run_state(1);
+        let mut state3 = make_do_run_state(1)?;
         if let Some(slot) = state3.action_attempts.get_mut(0) {
             *slot = current;
         }
@@ -47,7 +47,7 @@ proptest! {
         (ticket_attempt, capacity) in (proptest::prelude::any::<u16>(),
                                         proptest::prelude::any::<u16>()),
     ) {
-        let mut state = make_do_run_state(1);
+        let mut state = make_do_run_state(1)?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }

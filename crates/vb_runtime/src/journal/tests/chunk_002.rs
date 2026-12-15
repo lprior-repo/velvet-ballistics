@@ -195,13 +195,14 @@ fn resumed_datetime(timestamp: u64) -> Result<vb_core::UtcTimestamp, String> {
 }
 
 #[test]
-fn strict_storage_resume_persists_run_resumed_not_run_failed() -> Result<(), String> {
-    let (_dir, journal) = temp_journal()?;
+fn strict_storage_resume_persists_run_resumed_not_run_failed()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
     let adapter = StorageRuntimeJournal::strict(journal.clone());
     let run = RunId::new(4_601);
     let timestamp = 1_700_000_000_u64;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::Resumed { run, timestamp },
             EventSeq::new(0),
@@ -209,18 +210,17 @@ fn strict_storage_resume_persists_run_resumed_not_run_failed() -> Result<(), Str
         Ok(())
     );
 
-    let events = journal
-        .events_for_run(run)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(
-        events,
-        vec![JournalEvent::RunResumed {
+    let events = journal.events_for_run(run)?;
+    proptest::prop_assert_eq!(
+        &events,
+        &vec![JournalEvent::RunResumed {
             run,
             seq: EventSeq::new(0),
-            timestamp: resumed_datetime(timestamp)?,
+            timestamp: resumed_datetime(timestamp)
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
         }]
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events
             .iter()
             .any(|event| matches!(event, JournalEvent::RunFailedEvent { .. })),
@@ -230,37 +230,37 @@ fn strict_storage_resume_persists_run_resumed_not_run_failed() -> Result<(), Str
 }
 
 #[test]
-fn queued_storage_resume_persists_run_resumed_not_run_failed() -> Result<(), String> {
-    let (_dir, journal) = temp_journal()?;
-    let queue = journal_queue(4, 4)?;
+fn queued_storage_resume_persists_run_resumed_not_run_failed()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let queue = journal_queue(4, 4).map_err(proptest::test_runner::TestCaseError::fail)?;
     let adapter = QueuedStorageRuntimeJournal::journaled(journal.clone(), queue);
     let run = RunId::new(4_602);
     let timestamp = 1_700_000_001_u64;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::Resumed { run, timestamp },
             EventSeq::new(0),
         ),
         Ok(())
     );
-    assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
-    assert!(
+    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert!(
         matches!(adapter.flush_batch(), Ok(report) if report.drained == 1 && report.written == 1)
     );
 
-    let events = journal
-        .events_for_run(run)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(
-        events,
-        vec![JournalEvent::RunResumed {
+    let events = journal.events_for_run(run)?;
+    proptest::prop_assert_eq!(
+        &events,
+        &vec![JournalEvent::RunResumed {
             run,
             seq: EventSeq::new(0),
-            timestamp: resumed_datetime(timestamp)?,
+            timestamp: resumed_datetime(timestamp)
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
         }]
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events
             .iter()
             .any(|event| matches!(event, JournalEvent::RunFailedEvent { .. })),
@@ -271,8 +271,8 @@ fn queued_storage_resume_persists_run_resumed_not_run_failed() -> Result<(), Str
 
 #[test]
 fn journaled_invalid_resumed_timestamp_returns_typed_error_without_synthetic_failure()
--> Result<(), String> {
-    let (_dir, journal) = temp_journal()?;
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
     let adapter = StorageRuntimeJournal::strict(journal.clone());
     let run = RunId::new(4_603);
 
@@ -283,31 +283,45 @@ fn journaled_invalid_resumed_timestamp_returns_typed_error_without_synthetic_fai
         },
         EventSeq::new(0),
     );
-    assert!(matches!(
-        result,
-        Err(crate::RuntimeError::RuntimeJournalTimestampOutOfRange {
-            event_kind: "Resumed",
-            timestamp: u64::MAX,
-        })
-    ));
-    assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert!(
+        matches!(
+            result,
+            Err(crate::RuntimeError::RuntimeJournalTimestampOutOfRange {
+                event_kind: "Resumed",
+                timestamp: u64::MAX,
+            })
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            result,
+            Err(crate::RuntimeError::RuntimeJournalTimestampOutOfRange {
+                event_kind: "Resumed",
+                timestamp: u64::MAX,
+            })
+        ))
+    );
+    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
     Ok(())
 }
 
 #[test]
-fn resumed_runtime_event_maps_to_run_resumed_storage_event() -> Result<(), String> {
-    let (_dir, journal) = temp_journal()?;
+fn resumed_runtime_event_maps_to_run_resumed_storage_event() -> proptest::test_runner::TestCaseResult
+{
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(4_601);
     let timestamp: u64 = 1_700_000_000;
-    let expected_seconds =
-        i64::try_from(timestamp).map_err(|_| "test timestamp must fit in i64".to_owned())?;
+    let expected_seconds = i64::try_from(timestamp)
+        .map_err(|_| "test timestamp must fit in i64".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let Some(expected_timestamp) = vb_core::UtcTimestamp::from_timestamp(expected_seconds, 0)
     else {
-        return Err("test timestamp must be representable".to_owned());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test timestamp must be representable".to_owned(),
+        ));
     };
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::Resumed { run, timestamp },
             EventSeq::new(0),
@@ -315,11 +329,9 @@ fn resumed_runtime_event_maps_to_run_resumed_storage_event() -> Result<(), Strin
         Ok(())
     );
 
-    let events = journal
-        .events_for_run(run)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(events.len(), 1);
-    assert_eq!(
+    let events = journal.events_for_run(run)?;
+    proptest::prop_assert_eq!(events.len(), 1);
+    proptest::prop_assert_eq!(
         events.first(),
         Some(&JournalEvent::RunResumed {
             run,
@@ -327,7 +339,7 @@ fn resumed_runtime_event_maps_to_run_resumed_storage_event() -> Result<(), Strin
             timestamp: expected_timestamp,
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events.first().map(JournalEvent::record_kind),
         Some(vb_storage::RecordKind::RunResumed)
     );
@@ -335,43 +347,60 @@ fn resumed_runtime_event_maps_to_run_resumed_storage_event() -> Result<(), Strin
 }
 
 #[test]
-fn invalid_resumed_timestamp_returns_typed_error_without_synthetic_failure() -> Result<(), String> {
-    let (_dir, journal) = temp_journal()?;
+fn invalid_resumed_timestamp_returns_typed_error_without_synthetic_failure()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(4_602);
 
-    assert!(matches!(
-        adapter.append_sequenced(
-            RuntimeJournalEvent::Resumed {
-                run,
+    proptest::prop_assert!(
+        matches!(
+            adapter.append_sequenced(
+                RuntimeJournalEvent::Resumed {
+                    run,
+                    timestamp: u64::MAX,
+                },
+                EventSeq::new(0),
+            ),
+            Err(crate::RuntimeError::RuntimeJournalTimestampOutOfRange {
+                event_kind: "Resumed",
                 timestamp: u64::MAX,
-            },
-            EventSeq::new(0),
+            })
         ),
-        Err(crate::RuntimeError::RuntimeJournalTimestampOutOfRange {
-            event_kind: "Resumed",
-            timestamp: u64::MAX,
-        })
-    ));
+        "assertion failed: {}",
+        stringify!(matches!(
+            adapter.append_sequenced(
+                RuntimeJournalEvent::Resumed {
+                    run,
+                    timestamp: u64::MAX,
+                },
+                EventSeq::new(0),
+            ),
+            Err(crate::RuntimeError::RuntimeJournalTimestampOutOfRange {
+                event_kind: "Resumed",
+                timestamp: u64::MAX,
+            })
+        ))
+    );
 
-    let events = journal
-        .events_for_run(run)
-        .map_err(|error| error.to_string())?;
-    assert!(events.is_empty());
+    let events = journal.events_for_run(run)?;
+    proptest::prop_assert!(events.is_empty());
     Ok(())
 }
 
 #[test]
-fn boundary_runtime_event_does_not_synthesize_run_failed_fallback() -> Result<(), String> {
-    let (_dir, journal) = temp_journal()?;
+fn boundary_runtime_event_does_not_synthesize_run_failed_fallback()
+-> proptest::test_runner::TestCaseResult {
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(4_603);
     let slot = SlotIdx::new(2);
     let value = Vec::from([0x2A]);
     let expected_extra = vb_storage::encode_slot_written_extra(Taint::Clean, None)
-        .map_err(|_| "slot extra encoding failed".to_owned())?;
+        .map_err(|_| "slot extra encoding failed".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         StorageRuntimeJournal::run_storage_event(
             RuntimeJournalEvent::SlotWritten {
                 run,
@@ -386,7 +415,7 @@ fn boundary_runtime_event_does_not_synthesize_run_failed_fallback() -> Result<()
         "SlotWritten is not a run-domain event and must not map to RunFailedEvent there"
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::SlotWritten {
                 run,
@@ -400,10 +429,8 @@ fn boundary_runtime_event_does_not_synthesize_run_failed_fallback() -> Result<()
         Ok(())
     );
 
-    let events = journal
-        .events_for_run(run)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(
+    let events = journal.events_for_run(run)?;
+    proptest::prop_assert_eq!(
         events,
         vec![JournalEvent::SlotWrittenEvent {
             run,
@@ -501,12 +528,17 @@ fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() {
 }
 
 #[test]
-fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavior() {
+fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavior()
+-> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(volatile_queue) = require_ok(journal_queue(4, 4), "volatile queue opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(47);
     let workflow = WorkflowDigest::from_bytes([10; 32]);
@@ -517,19 +549,23 @@ fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavio
             .map_err(|e| format!("volatile shared_journal: {e}")),
         "volatile shared_journal resolves",
     )
-    .expect("volatile shared_journal already checked");
-    assert_eq!(
+    .ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("volatile shared_journal already checked")
+    })?;
+    proptest::prop_assert_eq!(
         volatile.append(RuntimeJournalEvent::RunSubmitted { run, workflow }),
         Ok(())
     );
-    assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
-    assert!(matches!(
+    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert!(matches!(
         volatile_queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 0 && counts.strict == 0
     ));
 
     let Some(journaled_queue) = require_ok(journal_queue(4, 4), "journaled queue opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let journaled = require_ok(
         RuntimeJournalConfig::new(DurabilityProfile::Journaled)
@@ -537,8 +573,10 @@ fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavio
             .map_err(|e| format!("journaled shared_journal: {e}")),
         "journaled shared_journal resolves",
     )
-    .expect("journaled shared_journal already checked");
-    assert_eq!(
+    .ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("journaled shared_journal already checked")
+    })?;
+    proptest::prop_assert_eq!(
         journaled.append_sequenced(
             RuntimeJournalEvent::RunCancelled {
                 run,
@@ -549,13 +587,15 @@ fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavio
         ),
         Ok(())
     );
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         journaled_queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 1 && counts.strict == 0
     ));
 
     let Some(strict_queue) = require_ok(journal_queue(4, 4), "strict queue opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let strict_run = RunId::new(48);
     let strict = require_ok(
@@ -564,8 +604,10 @@ fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavio
             .map_err(|e| format!("strict shared_journal: {e}")),
         "strict shared_journal resolves",
     )
-    .expect("strict shared_journal already checked");
-    assert_eq!(
+    .ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("strict shared_journal already checked")
+    })?;
+    proptest::prop_assert_eq!(
         strict.append_sequenced(
             RuntimeJournalEvent::RunFailed {
                 run: strict_run,
@@ -575,54 +617,71 @@ fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavio
         ),
         Ok(())
     );
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         strict_queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 0 && counts.strict == 0
     ));
-    assert!(matches!(
-        journal.events_for_run(strict_run),
-        Ok(events) if matches!(events.as_slice(), [JournalEvent::RunFailedEvent { seq, attempt: 1, ..}] if *seq == EventSeq::new(0))
-    ));
+    proptest::prop_assert!(
+        matches!(
+            journal.events_for_run(strict_run),
+            Ok(events) if matches!(events.as_slice(), [JournalEvent::RunFailedEvent { seq, attempt: 1, ..}] if *seq == EventSeq::new(0))
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            journal.events_for_run(strict_run),
+            Ok(events) if matches!(events.as_slice(), [JournalEvent::RunFailedEvent { seq, attempt: 1, ..}] if *seq == EventSeq::new(0))
+        ))
+    );
+    Ok(())
 }
 
-
 #[test]
-fn shared_journal_returns_unsupported_durability_profile_error_for_future_variant() {
+fn shared_journal_returns_unsupported_durability_profile_error_for_future_variant()
+-> proptest::test_runner::TestCaseResult {
     use crate::RuntimeError;
 
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(queue) = require_ok(journal_queue(4, 4), "queue opens") else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
 
     let result = RuntimeJournalConfig::new(DurabilityProfile::Volatile)
         .shared_journal(journal.clone(), queue.clone());
-    assert!(result.is_ok(), "Volatile profile must still resolve");
+    proptest::prop_assert!(result.is_ok(), "Volatile profile must still resolve");
 
     let result = RuntimeJournalConfig::new(DurabilityProfile::Journaled)
         .shared_journal(journal.clone(), queue.clone());
-    assert!(result.is_ok(), "Journaled profile must still resolve");
+    proptest::prop_assert!(result.is_ok(), "Journaled profile must still resolve");
 
     let result =
         RuntimeJournalConfig::new(DurabilityProfile::Strict).shared_journal(journal.clone(), queue);
-    assert!(result.is_ok(), "Strict profile must still resolve");
+    proptest::prop_assert!(result.is_ok(), "Strict profile must still resolve");
 
     let err = RuntimeError::UnsupportedDurabilityProfile {
         profile_debug: "FutureProfile".to_owned(),
     };
     match err {
         RuntimeError::UnsupportedDurabilityProfile { profile_debug } => {
-            assert_eq!(profile_debug, "FutureProfile");
+            proptest::prop_assert_eq!(profile_debug, "FutureProfile");
         }
-        other => panic!("expected UnsupportedDurabilityProfile, got {other:?}"),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected UnsupportedDurabilityProfile, got {other:?}"
+            )));
+        }
     }
+    Ok(())
 }
 
-
 #[test]
-fn storage_event_clones_the_event_exactly_once_per_dispatch() {
+fn storage_event_clones_the_event_exactly_once_per_dispatch()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(101);
     let workflow = WorkflowDigest::from_bytes([42; 32]);
     let seq = EventSeq::new(7);
@@ -636,23 +695,36 @@ fn storage_event_clones_the_event_exactly_once_per_dispatch() {
     let run_admission_event = RuntimeJournalEvent::RunAdmission { admission };
 
     super::STORAGE_EVENT_CLONE_COUNT.with(|count| count.set(0));
-    let mapped = StorageRuntimeJournal::storage_event(run_admission_event, seq)
-        .expect("run-admission dispatch succeeds");
-    assert_eq!(
+    let mapped = StorageRuntimeJournal::storage_event(run_admission_event, seq)?;
+    proptest::prop_assert_eq!(
         super::STORAGE_EVENT_CLONE_COUNT.with(|count| count.get()),
         1
     );
-    assert!(matches!(
-        mapped,
-        JournalEvent::RunAdmission {
-            run: mapped_run,
-            seq: mapped_seq,
-            artifact_digest: mapped_digest,
-            ..
-        } if mapped_run == run
-            && mapped_seq == seq
-            && mapped_digest == workflow
-    ));
+    proptest::prop_assert!(
+        matches!(
+            mapped,
+            JournalEvent::RunAdmission {
+                run: mapped_run,
+                seq: mapped_seq,
+                artifact_digest: mapped_digest,
+                ..
+            } if mapped_run == run
+                && mapped_seq == seq
+                && mapped_digest == workflow
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            mapped,
+            JournalEvent::RunAdmission {
+                run: mapped_run,
+                seq: mapped_seq,
+                artifact_digest: mapped_digest,
+                ..
+            } if mapped_run == run
+                && mapped_seq == seq
+                && mapped_digest == workflow
+        ))
+    );
 
     let action_event = RuntimeJournalEvent::ActionScheduled {
         run,
@@ -661,13 +733,12 @@ fn storage_event_clones_the_event_exactly_once_per_dispatch() {
     };
 
     super::STORAGE_EVENT_CLONE_COUNT.with(|count| count.set(0));
-    let mapped = StorageRuntimeJournal::storage_event(action_event, seq)
-        .expect("action-scheduled dispatch succeeds");
-    assert_eq!(
+    let mapped = StorageRuntimeJournal::storage_event(action_event, seq)?;
+    proptest::prop_assert_eq!(
         super::STORAGE_EVENT_CLONE_COUNT.with(|count| count.get()),
         1
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         mapped,
         JournalEvent::ActionScheduled {
             run,
@@ -688,30 +759,48 @@ fn storage_event_clones_the_event_exactly_once_per_dispatch() {
     };
 
     super::STORAGE_EVENT_CLONE_COUNT.with(|count| count.set(0));
-    let mapped = StorageRuntimeJournal::storage_event(slot_written_event, seq)
-        .expect("slot-written dispatch succeeds");
-    assert_eq!(
+    let mapped = StorageRuntimeJournal::storage_event(slot_written_event, seq)?;
+    proptest::prop_assert_eq!(
         super::STORAGE_EVENT_CLONE_COUNT.with(|count| count.get()),
         1
     );
-    assert!(matches!(
-        &mapped,
-        JournalEvent::SlotWrittenEvent {
-            run: mapped_run,
-            seq: mapped_seq,
-            slot: mapped_slot,
-            value: Some(payload),
-            attempt: 1,
-            ..
-        } if mapped_run == &run
-            && mapped_seq == &seq
-            && mapped_slot == &SlotIdx::new(3)
-            && payload.len() == 64 * 1024
-    ));
+    proptest::prop_assert!(
+        matches!(
+            &mapped,
+            JournalEvent::SlotWrittenEvent {
+                run: mapped_run,
+                seq: mapped_seq,
+                slot: mapped_slot,
+                value: Some(payload),
+                attempt: 1,
+                ..
+            } if mapped_run == &run
+                && mapped_seq == &seq
+                && mapped_slot == &SlotIdx::new(3)
+                && payload.len() == 64 * 1024
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            &mapped,
+            JournalEvent::SlotWrittenEvent {
+                run: mapped_run,
+                seq: mapped_seq,
+                slot: mapped_slot,
+                value: Some(payload),
+                attempt: 1,
+                ..
+            } if mapped_run == &run
+                && mapped_seq == &seq
+                && mapped_slot == &SlotIdx::new(3)
+                && payload.len() == 64 * 1024
+        ))
+    );
+    Ok(())
 }
 
 #[test]
-fn storage_event_maps_budgeted_admission_to_budget_receipt() {
+fn storage_event_maps_budgeted_admission_to_budget_receipt() -> proptest::test_runner::TestCaseResult
+{
     let run = RunId::new(202);
     let workflow = WorkflowDigest::from_bytes([77; 32]);
     let seq = EventSeq::new(3);
@@ -757,18 +846,30 @@ fn storage_event_maps_budgeted_admission_to_budget_receipt() {
             admission: budgeted,
         },
         seq,
-    )
-    .expect("budgeted admission maps");
-    assert!(matches!(
-        mapped,
-        JournalEvent::RunAdmissionBudget {
-            run: mapped_run,
-            seq: mapped_seq,
-            artifact_digest: mapped_digest,
-            budget: mapped_budget,
-            ..
-        } if mapped_run == run && mapped_seq == seq && mapped_digest == workflow && mapped_budget == budget
-    ));
+    )?;
+    proptest::prop_assert!(
+        matches!(
+            mapped,
+            JournalEvent::RunAdmissionBudget {
+                run: mapped_run,
+                seq: mapped_seq,
+                artifact_digest: mapped_digest,
+                budget: mapped_budget,
+                ..
+            } if mapped_run == run && mapped_seq == seq && mapped_digest == workflow && mapped_budget == budget
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            mapped,
+            JournalEvent::RunAdmissionBudget {
+                run: mapped_run,
+                seq: mapped_seq,
+                artifact_digest: mapped_digest,
+                budget: mapped_budget,
+                ..
+            } if mapped_run == run && mapped_seq == seq && mapped_digest == workflow && mapped_budget == budget
+        ))
+    );
     let plain = crate::admission::RunAdmission::new(
         workflow,
         run,
@@ -778,13 +879,18 @@ fn storage_event_maps_budgeted_admission_to_budget_receipt() {
     let mapped = StorageRuntimeJournal::storage_event(
         RuntimeJournalEvent::RunAdmission { admission: plain },
         seq,
-    )
-    .expect("plain admission maps");
-    assert!(matches!(mapped, JournalEvent::RunAdmission { .. }));
+    )?;
+    proptest::prop_assert!(
+        matches!(mapped, JournalEvent::RunAdmission { .. }),
+        "assertion failed: {}",
+        stringify!(matches!(mapped, JournalEvent::RunAdmission { .. }))
+    );
+    Ok(())
 }
 
 #[test]
-fn storage_event_maps_compat_decision_to_compat_decision_event() {
+fn storage_event_maps_compat_decision_to_compat_decision_event()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(203);
     let seq = EventSeq::new(4);
     let held = vb_storage::compat::SchemaVersion::new(1, 0, 0);
@@ -794,21 +900,34 @@ fn storage_event_maps_compat_decision_to_compat_decision_event() {
         vb_storage::compat::schema_version_digest(vb_storage::compat::CURRENT_IR_VERSION),
     );
     let event = RuntimeJournalEvent::CompatibilityDecision { run, decision };
-    assert_eq!(event.run_id(), run);
-    assert_eq!(event.kind(), "CompatibilityDecision");
-    let mapped = StorageRuntimeJournal::storage_event(event, seq).expect("compat decision maps");
-    assert!(matches!(
-        mapped,
-        JournalEvent::CompatibilityDecisionEvent {
-            run: mapped_run,
-            seq: mapped_seq,
-            decision: mapped_decision,
-        } if mapped_run == run && mapped_seq == seq && mapped_decision == decision
-    ));
+    proptest::prop_assert_eq!(event.run_id(), run);
+    proptest::prop_assert_eq!(event.kind(), "CompatibilityDecision");
+    let mapped = StorageRuntimeJournal::storage_event(event, seq)?;
+    proptest::prop_assert!(
+        matches!(
+            mapped,
+            JournalEvent::CompatibilityDecisionEvent {
+                run: mapped_run,
+                seq: mapped_seq,
+                decision: mapped_decision,
+            } if mapped_run == run && mapped_seq == seq && mapped_decision == decision
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            mapped,
+            JournalEvent::CompatibilityDecisionEvent {
+                run: mapped_run,
+                seq: mapped_seq,
+                decision: mapped_decision,
+            } if mapped_run == run && mapped_seq == seq && mapped_decision == decision
+        ))
+    );
+    Ok(())
 }
 
 #[test]
-fn storage_event_maps_tenant_admission_to_tenant_admission_event() {
+fn storage_event_maps_tenant_admission_to_tenant_admission_event()
+-> proptest::test_runner::TestCaseResult {
     let run = RunId::new(204);
     let seq = EventSeq::new(5);
     let event = RuntimeJournalEvent::TenantAdmission {
@@ -816,10 +935,10 @@ fn storage_event_maps_tenant_admission_to_tenant_admission_event() {
         tenant: vb_core::ids::TenantId::new(7),
         cost_units: 42,
     };
-    assert_eq!(event.run_id(), run);
-    assert_eq!(event.kind(), "TenantAdmission");
-    let mapped = StorageRuntimeJournal::storage_event(event, seq).expect("tenant admission maps");
-    assert_eq!(
+    proptest::prop_assert_eq!(event.run_id(), run);
+    proptest::prop_assert_eq!(event.kind(), "TenantAdmission");
+    let mapped = StorageRuntimeJournal::storage_event(event, seq)?;
+    proptest::prop_assert_eq!(
         mapped,
         JournalEvent::TenantAdmissionEvent {
             run,
@@ -828,6 +947,7 @@ fn storage_event_maps_tenant_admission_to_tenant_admission_event() {
             cost_units: 42,
         }
     );
+    Ok(())
 }
 
 #[test]
@@ -891,30 +1011,38 @@ fn tenant_admission_event_needs_tenant_and_budget() {
 }
 
 #[test]
-fn unbound_budget_origin_round_trips_but_does_not_hydrate() -> Result<(), String> {
-    let (_dir, journal) = temp_journal()?;
+fn unbound_budget_origin_round_trips_but_does_not_hydrate() -> proptest::test_runner::TestCaseResult
+{
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(8_100);
-    adapter
-        .append_sequenced(
-            RuntimeJournalEvent::RunBudgetOrigin {
-                run,
-                started_millis: 1_700_000_000_123,
-            },
-            EventSeq::ZERO,
-        )
-        .map_err(|error| error.to_string())?;
-    let events = journal
-        .events_for_run_full(run)
-        .map_err(|error| error.to_string())?;
-    assert!(matches!(
-        events.as_slice(),
-        [JournalEvent::RunBudgetOriginEvent {
-            run: found,
-            seq,
+    adapter.append_sequenced(
+        RuntimeJournalEvent::RunBudgetOrigin {
+            run,
             started_millis: 1_700_000_000_123,
-        }] if *found == run && *seq == EventSeq::ZERO
-    ));
-    assert_eq!(crate::recovery::hydrate_run_budget_origin(&events), None);
+        },
+        EventSeq::ZERO,
+    )?;
+    let events = journal.events_for_run_full(run)?;
+    proptest::prop_assert!(
+        matches!(
+            events.as_slice(),
+            [JournalEvent::RunBudgetOriginEvent {
+                run: found,
+                seq,
+                started_millis: 1_700_000_000_123,
+            }] if *found == run && *seq == EventSeq::ZERO
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            events.as_slice(),
+            [JournalEvent::RunBudgetOriginEvent {
+                run: found,
+                seq,
+                started_millis: 1_700_000_000_123,
+            }] if *found == run && *seq == EventSeq::ZERO
+        ))
+    );
+    proptest::prop_assert_eq!(crate::recovery::hydrate_run_budget_origin(&events), None);
     Ok(())
 }

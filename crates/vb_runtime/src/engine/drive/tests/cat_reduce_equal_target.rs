@@ -41,9 +41,9 @@ mod tests {
         let mut run = mkr(3, 3)?;
         let mut store = ValueStore::new();
         let items = Box::from([SlotValue::I64(7)]);
-        let list_id = store.insert_list(items).map_err(|e| format!("{e}"))?;
+        let list_id = store.insert_list(items).map_err(|e| e.to_string())?;
         run.write_slot(SlotIdx::new(0), SlotValue::List(list_id))
-            .map_err(|e| format!("{e}"))?;
+            .map_err(|e| e.to_string())?;
 
         let mut budget = StepBudget::new(10);
         let mut evidence = EvidenceCollector::new();
@@ -61,7 +61,7 @@ mod tests {
             &CapabilitySet::empty(),
             1,
         )
-        .map_err(|e| format!("{e}"))?;
+        .map_err(|e| e.to_string())?;
 
         match sig {
             RuntimeSignal::Finished(v) => {
@@ -72,41 +72,35 @@ mod tests {
             other => return Err(format!("expected Finished, got {other:?}")),
         }
 
-        let input = run.read_slot(SlotIdx::new(0)).map_err(|e| format!("{e}"))?;
+        let input = run.read_slot(SlotIdx::new(0)).map_err(|e| e.to_string())?;
         if !matches!(input, SlotValue::I64(7)) {
             return Err(format!("slot0 expected I64(7), got {input:?}"));
         }
-        let input_taint = run
-            .read_taint(SlotIdx::new(0))
-            .map_err(|e| format!("{e}"))?;
+        let input_taint = run.read_taint(SlotIdx::new(0)).map_err(|e| e.to_string())?;
         if input_taint != Taint::Clean {
             return Err(format!("slot0 taint expected Clean, got {input_taint:?}"));
         }
 
-        let acc = run.read_slot(SlotIdx::new(1)).map_err(|e| format!("{e}"))?;
+        let acc = run.read_slot(SlotIdx::new(1)).map_err(|e| e.to_string())?;
         if !matches!(acc, SlotValue::I64(42)) {
             return Err(format!("slot1 expected I64(42), got {acc:?}"));
         }
-        let acc_taint = run
-            .read_taint(SlotIdx::new(1))
-            .map_err(|e| format!("{e}"))?;
+        let acc_taint = run.read_taint(SlotIdx::new(1)).map_err(|e| e.to_string())?;
         if acc_taint != Taint::Clean {
             return Err(format!("slot1 taint expected Clean, got {acc_taint:?}"));
         }
 
-        let iter_slot = run.read_slot(SlotIdx::new(2)).map_err(|e| format!("{e}"))?;
-        let iter_taint = run
-            .read_taint(SlotIdx::new(2))
-            .map_err(|e| format!("{e}"))?;
+        let iter_slot = run.read_slot(SlotIdx::new(2)).map_err(|e| e.to_string())?;
+        let iter_taint = run.read_taint(SlotIdx::new(2)).map_err(|e| e.to_string())?;
         if iter_taint != Taint::Clean {
             return Err(format!("slot2 taint expected Clean, got {iter_taint:?}"));
         }
         let SlotValue::List(iter_id) = *iter_slot else {
             return Err(format!("slot2 expected List, got {iter_slot:?}"));
         };
-        let iter_list = store.list(iter_id).map_err(|e| format!("{e}"))?;
+        let iter_list = store.list(iter_id).map_err(|e| e.to_string())?;
         let expected = [SlotValue::I64(i64::from(list_id.get())), SlotValue::I64(1)];
-        if iter_list != &expected {
+        if iter_list != expected {
             return Err(format!(
                 "slot2 list mismatch: got {iter_list:?}, expected {expected:?}"
             ));
@@ -179,7 +173,7 @@ mod tests {
             vec![ConstValue::I64(42)],
             &[0],
         )
-        .map_err(|e| format!("{e}"))?;
+        .map_err(|e| e.to_string())?;
 
         let mut parts = baseline.to_parts();
         let node = parts

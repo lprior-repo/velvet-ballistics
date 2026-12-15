@@ -1,12 +1,15 @@
 #[test]
-fn future_attempt_completion_rejected_when_current_attempt_exists() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
+fn future_attempt_completion_rejected_when_current_attempt_exists()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
     let Some(wf) = suspended_workflow() else {
-        assert_eq!(None::<()>, Some(()), "missing suspended workflow fixture");
-        return;
+        proptest::prop_assert_eq!(None::<()>, Some(()), "missing suspended workflow fixture");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(40_001);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -18,19 +21,21 @@ fn future_attempt_completion_rejected_when_current_attempt_exists() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let Some(state) = shard.run_state_get_mut(run) else {
-        assert_eq!(None::<()>, Some(()), "run should remain active");
-        return;
+        proptest::prop_assert_eq!(None::<()>, Some(()), "run should remain active");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.action_attempts.get(0).copied(), Some(1));
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(1));
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
         value: SlotValue::I64(7),
         taint: Taint::Clean,
         encoded_len: 2,
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted {
             ticket: ActionTicket {
                 capacity: 3,
@@ -40,18 +45,22 @@ fn future_attempt_completion_rejected_when_current_attempt_exists() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
+    Ok(())
 }
 
 #[test]
-fn future_attempt_completion_mismatch_is_action_failed_code() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
+fn future_attempt_completion_mismatch_is_action_failed_code()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
     let Some(wf) = suspended_workflow() else {
-        assert_eq!(None::<()>, Some(()), "missing suspended workflow fixture");
-        return;
+        proptest::prop_assert_eq!(None::<()>, Some(()), "missing suspended workflow fixture");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(40_002);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -63,7 +72,7 @@ fn future_attempt_completion_mismatch_is_action_failed_code() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
         value: SlotValue::I64(7),
@@ -71,8 +80,8 @@ fn future_attempt_completion_mismatch_is_action_failed_code() {
         encoded_len: 2,
     };
     let error = RuntimeError::InvalidActionCompletion;
-    assert_eq!(error.runtime_code(), Some("ACTION_FAILED"));
-    assert_eq!(
+    proptest::prop_assert_eq!(error.runtime_code(), Some("ACTION_FAILED"));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted {
             ticket: ActionTicket {
                 capacity: 3,
@@ -82,20 +91,24 @@ fn future_attempt_completion_mismatch_is_action_failed_code() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(error));
+    proptest::prop_assert_eq!(shard.tick(), Err(error));
+    Ok(())
 }
 
 #[test]
-fn stale_attempt_completion_leaves_run_counters_journal_and_frame_unchanged() {
+fn stale_attempt_completion_leaves_run_counters_journal_and_frame_unchanged()
+-> proptest::test_runner::TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard = Shard::new_with_journal(small_config(), shared).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let Some(wf) = suspended_workflow() else {
-        assert_eq!(None::<()>, Some(()), "missing suspended workflow fixture");
-        return;
+        proptest::prop_assert_eq!(None::<()>, Some(()), "missing suspended workflow fixture");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(41);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -107,10 +120,12 @@ fn stale_attempt_completion_leaves_run_counters_journal_and_frame_unchanged() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let Some(state) = shard.run_state_get_mut(run) else {
-        assert_eq!(None::<()>, Some(()), "run should remain active");
-        return;
+        proptest::prop_assert_eq!(None::<()>, Some(()), "run should remain active");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 3;
@@ -129,7 +144,7 @@ fn stale_attempt_completion_leaves_run_counters_journal_and_frame_unchanged() {
         taint: Taint::Clean,
         encoded_len: 2,
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted {
             ticket: ActionTicket {
                 capacity: 3,
@@ -139,44 +154,49 @@ fn stale_attempt_completion_leaves_run_counters_journal_and_frame_unchanged() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
     let Some(state_after) = shard.run_state_get_mut(run) else {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             None::<()>,
             Some(()),
             "run should remain active after rejection"
         );
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state_after.frame.pc(), frame_before.pc());
-    assert_eq!(
+    proptest::prop_assert_eq!(state_after.frame.pc(), frame_before.pc());
+    proptest::prop_assert_eq!(
         state_after.frame.step_state(StepIdx::ZERO),
         step_state_before
     );
-    assert_eq!(state_after.frame, frame_before);
-    assert_eq!(state_after.action_attempts, attempts_before);
-    assert_eq!(shard.counters().snapshot(), counters_before);
-    assert_eq!(journal.snapshot(), journal_before);
-    assert_eq!(
+    proptest::prop_assert_eq!(&state_after.frame, &frame_before);
+    proptest::prop_assert_eq!(&state_after.action_attempts, &attempts_before);
+    proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
+    proptest::prop_assert_eq!(journal.snapshot(), journal_before);
+    proptest::prop_assert_eq!(
         shard
             .trace_ring()
             .snapshot_for_run(run, shard.trace_ring().capacity()),
         trace_before
     );
+    Ok(())
 }
 
 #[test]
-fn scheduling_propagates_zero_retry_policy_error() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
+fn scheduling_propagates_zero_retry_policy_error() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
     let Some(wf) = zero_retry_policy_workflow() else {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             None::<()>,
             Some(()),
             "missing zero retry policy workflow fixture"
         );
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: RunId::new(42),
             workflow: wf,
@@ -190,22 +210,25 @@ fn scheduling_propagates_zero_retry_policy_error() {
         }),
         Ok(())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.tick(),
         Err(RuntimeError::UnsupportedOperation {
             operation: "retry_policy_attempts_zero",
         })
     );
+    Ok(())
 }
 
 #[test]
-fn legacy_action_completed_on_suspended_run_succeeds() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
+fn legacy_action_completed_on_suspended_run_succeeds() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run = RunId::new(50);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -217,39 +240,42 @@ fn legacy_action_completed_on_suspended_run_succeeds() {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompletedLegacy {
             run,
             step: StepIdx::ZERO,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let found = shard.trace_ring_mut().drain().iter().any(|e| {
         *e == TraceEvent::ActionCompleted {
             run,
             step: StepIdx::ZERO,
         }
     });
-    assert_eq!(found, true);
+    proptest::prop_assert_eq!(found, true);
+    Ok(())
 }
 
 #[test]
-fn legacy_action_completed_unknown_run_returns_run_not_found() {
-    let mut shard = Shard::new(small_config()).expect("valid test configuration");
-    assert_eq!(
+fn legacy_action_completed_unknown_run_returns_run_not_found()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompletedLegacy {
             run: RunId::new(9999),
             step: StepIdx::ZERO,
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
+    Ok(())
 }
 
 #[test]
-fn legacy_action_completion_journal_first() -> Result<(), String> {
+fn legacy_action_completion_journal_first() -> proptest::test_runner::TestCaseResult {
     struct LegacyStepFailsJournal;
     impl crate::journal::RuntimeJournal for LegacyStepFailsJournal {
         fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
@@ -292,10 +318,11 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
     }
 
     let shared: SharedRuntimeJournal = std::sync::Arc::new(LegacyStepFailsJournal);
-    let mut shard = Shard::new_with_journal(small_config(), shared).map_err(|error| error.to_string())?;
-    let wf = require_workflow("suspended_workflow", suspended_workflow())?;
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
+    let wf = require_workflow("suspended_workflow", suspended_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(50_010);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: wf,
@@ -307,10 +334,12 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let frame_before = shard
         .run_state_get(run)
-        .expect("run should remain active after submit")
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("run should remain active after submit")
+        })?
         .frame
         .clone();
     let pc_before = frame_before.pc();
@@ -319,7 +348,7 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
     let counters_before = shard.counters().snapshot();
     let seq_before = shard.journal_sequences.get(&run).copied();
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompletedLegacy {
             run,
             step: StepIdx::ZERO,
@@ -327,7 +356,7 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
         Ok(())
     );
     let result = shard.tick();
-    assert!(
+    proptest::prop_assert!(
         matches!(
             &result,
             Err(RuntimeError::StorageJournalAppend { source })
@@ -338,28 +367,33 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
 
     let frame_after = shard
         .run_state_get(run)
-        .expect("run must remain active after rejected legacy completion")
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "run must remain active after rejected legacy completion",
+            )
+        })?
         .frame
         .clone();
-    assert_eq!(frame_after.pc(), pc_before, "pc must be unchanged");
-    assert_eq!(
+    proptest::prop_assert_eq!(frame_after.pc(), pc_before, "pc must be unchanged");
+    proptest::prop_assert_eq!(
         frame_after.step_state(StepIdx::ZERO),
         step_state_before,
         "step state must be unchanged"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         frame_after.executed(),
         executed_before,
         "executed count must be unchanged"
     );
-    assert_eq!(frame_after, frame_before, "frame must be byte-equal");
-    assert_eq!(shard.counters().snapshot(), counters_before);
-    assert_eq!(shard.journal_sequences.get(&run).copied(), seq_before);
+    proptest::prop_assert_eq!(frame_after, frame_before, "frame must be byte-equal");
+    proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
+    proptest::prop_assert_eq!(shard.journal_sequences.get(&run).copied(), seq_before);
     Ok(())
 }
 
 #[test]
-fn handle_ask_answer_batch_append_failures_leave_no_partial_rows() -> Result<(), String> {
+fn handle_ask_answer_batch_append_failures_leave_no_partial_rows()
+-> proptest::test_runner::TestCaseResult {
     struct AskAnswerBatchFailsOnce {
         run: RunId,
         fail_index: usize,
@@ -469,16 +503,19 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows() -> Result<(),
             events: std::sync::Mutex::new(Vec::new()),
         });
         let shared: SharedRuntimeJournal = journal.clone();
-        let mut shard = Shard::new_with_journal(small_config(), shared).map_err(|error| error.to_string())?;
+        let mut shard = Shard::new_with_journal(small_config(), shared)?;
         submit_run(
             &mut shard,
             run,
-            require_workflow("ask", ask_workflow())?,
+            require_workflow("ask", ask_workflow())
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             &[],
         );
         let ticket = shard
             .lookup_pending_ask_ticket(run, StepIdx::new(2))
-            .ok_or("suspended ask must issue a ticket")?;
+            .ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("suspended ask must issue a ticket")
+            })?;
         let answer = AskAnswer {
             ticket,
             answer_slot: SlotIdx::new(2),
@@ -488,20 +525,26 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows() -> Result<(),
         };
         let frame_before = shard
             .run_state_get(run)
-            .ok_or("run should remain active after ask suspension")?
+            .ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail(
+                    "run should remain active after ask suspension",
+                )
+            })?
             .frame
             .clone();
         let timers_before = shard.pending_timer_clone();
         let counters_before = shard.counters().snapshot();
         let seq_before = shard.journal_sequences.get(&run).copied();
-        let journal_before = journal.snapshot()?;
+        let journal_before = journal
+            .snapshot()
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         let trace_before = shard
             .trace_ring()
             .snapshot_for_run(run, shard.trace_ring().capacity());
 
-        assert_eq!(shard.enqueue(ShardCommand::AskAnswered { answer }), Ok(()));
+        proptest::prop_assert_eq!(shard.enqueue(ShardCommand::AskAnswered { answer }), Ok(()));
         let result = shard.tick();
-        assert!(
+        proptest::prop_assert!(
             matches!(
                 &result,
                 Err(RuntimeError::StorageJournalAppend { source })
@@ -511,19 +554,26 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows() -> Result<(),
         );
         let frame_after = shard
             .run_state_get(run)
-            .ok_or("run must remain active after rejected ask answer")?
+            .ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail(
+                    "run must remain active after rejected ask answer",
+                )
+            })?
             .frame
             .clone();
-        assert_eq!(frame_after, frame_before, "frame must be unchanged");
-        assert_eq!(shard.pending_timer_clone(), timers_before);
-        assert_eq!(shard.counters().snapshot(), counters_before);
-        assert_eq!(shard.journal_sequences.get(&run).copied(), seq_before);
-        assert_eq!(
-            journal.snapshot()?,
+        proptest::prop_assert_eq!(frame_after, frame_before, "frame must be unchanged");
+        proptest::prop_assert_eq!(shard.pending_timer_clone(), timers_before);
+        proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
+        proptest::prop_assert_eq!(shard.journal_sequences.get(&run).copied(), seq_before);
+        proptest::prop_assert_eq!(
+            journal
+                .snapshot()
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             journal_before,
-            "failed batch index {fail_index} must not append partial answer rows"
+            "{}",
+            format_args!("failed batch index {fail_index} must not append partial answer rows")
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             shard
                 .trace_ring()
                 .snapshot_for_run(run, shard.trace_ring().capacity()),
@@ -531,12 +581,14 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows() -> Result<(),
             "trace ring must be unchanged"
         );
 
-        assert_eq!(shard.enqueue(ShardCommand::AskAnswered { answer }), Ok(()));
-        assert_eq!(shard.tick(), Ok(true));
-        assert_eq!(shard.pending_timer_count(), 0);
-        assert_eq!(shard.counters().snapshot().runs_completed, 1);
-        let journal_after_retry = journal.snapshot()?;
-        assert_eq!(
+        proptest::prop_assert_eq!(shard.enqueue(ShardCommand::AskAnswered { answer }), Ok(()));
+        proptest::prop_assert_eq!(shard.tick(), Ok(true));
+        proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+        proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
+        let journal_after_retry = journal
+            .snapshot()
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        proptest::prop_assert_eq!(
             journal_after_retry
                 .iter()
                 .filter(|event| {
@@ -550,7 +602,7 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows() -> Result<(),
             1,
             "retry must append exactly one SlotWritten answer row"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             journal_after_retry
                 .iter()
                 .filter(|event| {
@@ -566,7 +618,7 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows() -> Result<(),
             1,
             "retry must append exactly one AskAnswered row"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             journal_after_retry
                 .iter()
                 .filter(|event| {
@@ -585,4 +637,3 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows() -> Result<(),
     }
     Ok(())
 }
-

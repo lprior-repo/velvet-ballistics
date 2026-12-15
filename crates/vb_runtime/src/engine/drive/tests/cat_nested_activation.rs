@@ -78,20 +78,24 @@ fn assert_outer_entry_evidence(
     run: &RunFrame,
     store: &ValueStore,
     source: vb_core::ListId,
-) -> Result<(), String> {
-    assert_eq!(
-        checked(run.read_slot(SlotIdx::ZERO))?,
+) -> proptest::test_runner::TestCaseResult {
+    proptest::prop_assert_eq!(
+        checked(run.read_slot(SlotIdx::ZERO))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         &SlotValue::List(source)
     );
-    let cursor_value = *checked(run.read_slot(SlotIdx::new(2)))?;
+    let cursor_value = *checked(run.read_slot(SlotIdx::new(2)))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let SlotValue::List(cursor) = cursor_value else {
-        return Err("outer cursor must be a list".into());
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "outer cursor must be a list",
+        ));
     };
-    assert_eq!(
-        checked(store.list(cursor))?,
+    proptest::prop_assert_eq!(
+        checked(store.list(cursor)).map_err(proptest::test_runner::TestCaseError::fail)?,
         &[SlotValue::I64(i64::from(source.get())), SlotValue::I64(1)]
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         evidence,
         vec![
             EvidenceEvent::StepStarted {
@@ -129,14 +133,15 @@ fn drive_enter_inner(
         EvidenceCollector,
         CollectStates,
     ),
-    String,
+    proptest::test_runner::TestCaseError,
 > {
-    let wf = build_nested_loop_workflow()?;
+    let wf = build_nested_loop_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
     let source_before = wf.to_parts();
-    let (mut run, mut store) = setup_run_and_store()?;
-    write_source_list(&mut run, &mut store)?;
+    let (mut run, mut store) =
+        setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
+    write_source_list(&mut run, &mut store).map_err(proptest::test_runner::TestCaseError::fail)?;
     run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(!take_inner), Taint::Clean)
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
     checked(drive_phase(
@@ -146,65 +151,76 @@ fn drive_enter_inner(
         &mut evidence,
         &mut collect,
         2,
-    ))?;
-    assert_eq!(run.pc(), StepIdx::new(2));
-    assert_eq!(wf.to_parts(), source_before);
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(2));
+    proptest::prop_assert_eq!(wf.to_parts(), source_before);
     Ok((wf, run, store, evidence, collect))
 }
 
 #[test]
-fn test_skipped_pending_nested_region_allows_outer_rearm() -> Result<(), String> {
-    let wf = build_nested_loop_workflow()?;
+fn test_skipped_pending_nested_region_allows_outer_rearm() -> proptest::test_runner::TestCaseResult
+{
+    let wf = build_nested_loop_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
     let source_before = wf.to_parts();
-    let (mut run, mut store) = setup_run_and_store()?;
-    let source_list_id = write_source_list(&mut run, &mut store)?;
-    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(true), Taint::Clean))?;
+    let (mut run, mut store) =
+        setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let source_list_id = write_source_list(&mut run, &mut store)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(true), Taint::Clean))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 3)
-        .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(1));
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         run.step_state(StepIdx::new(0))
-            .map_err(|e| format!("{e:?}"))?,
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
         StepState::Succeeded
     );
     for id in [1u16, 2, 3, 4, 5, 6] {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             run.step_state(StepIdx::new(id))
-                .map_err(|e| format!("{e:?}"))?,
+                .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
             StepState::Pending
         );
     }
 
     let item = run
         .read_slot(SlotIdx::new(1))
-        .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(*item, SlotValue::I64(9));
-    assert_eq!(
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(*item, SlotValue::I64(9));
+    proptest::prop_assert_eq!(
         run.read_taint(SlotIdx::new(1))
-            .map_err(|e| format!("{e:?}"))?,
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
         Taint::Secret
     );
 
     let iter = run
         .read_slot(SlotIdx::new(2))
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     let iter_id = match *iter {
         SlotValue::List(id) => id,
-        other => return Err(format!("expected List, got {other:?}")),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected List, got {other:?}"
+            )));
+        }
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         run.read_taint(SlotIdx::new(2))
-            .map_err(|e| format!("{e:?}"))?,
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
         Taint::Secret
     );
 
-    let iter_items = store.list(iter_id).map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    let iter_items = store
+        .list(iter_id)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(
         iter_items,
         &[
             SlotValue::I64(i64::from(source_list_id.get())),
@@ -214,142 +230,153 @@ fn test_skipped_pending_nested_region_allows_outer_rearm() -> Result<(), String>
 
     let source = run
         .read_slot(SlotIdx::new(0))
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     let source_id = match *source {
         SlotValue::List(id) => id,
-        other => return Err(format!("expected List, got {other:?}")),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected List, got {other:?}"
+            )));
+        }
     };
-    assert_eq!(source_id, source_list_id);
-    assert_eq!(
+    proptest::prop_assert_eq!(source_id, source_list_id);
+    proptest::prop_assert_eq!(
         run.read_taint(SlotIdx::new(0))
-            .map_err(|e| format!("{e:?}"))?,
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
         Taint::Secret
     );
 
-    let source_items = store.list(source_list_id).map_err(|e| format!("{e:?}"))?;
-    assert_eq!(source_items, &[SlotValue::I64(7), SlotValue::I64(9)]);
-    assert_eq!(wf.to_parts(), source_before);
+    let source_items = store
+        .list(source_list_id)
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(source_items, &[SlotValue::I64(7), SlotValue::I64(9)]);
+    proptest::prop_assert_eq!(wf.to_parts(), source_before);
 
     Ok(())
 }
 
 #[test]
-fn test_entered_nested_start_activates_before_effects() -> Result<(), String> {
+fn test_entered_nested_start_activates_before_effects() -> proptest::test_runner::TestCaseResult {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    assert!(!evidence.drain().is_empty());
+    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 1)
-        .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(3));
-    assert_eq!(
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(3));
+    proptest::prop_assert_eq!(
         run.step_state(StepIdx::new(2))
-            .map_err(|e| format!("{e:?}"))?,
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
         StepState::Succeeded
     );
-    assert_eq!(wf.to_parts(), source_before);
-    assert!(!evidence.drain().is_empty());
+    proptest::prop_assert_eq!(wf.to_parts(), source_before);
+    proptest::prop_assert!(!evidence.drain().is_empty());
 
     Ok(())
 }
 
 #[test]
-fn test_inner_body_and_control_activate() -> Result<(), String> {
+fn test_inner_body_and_control_activate() -> proptest::test_runner::TestCaseResult {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    assert!(!evidence.drain().is_empty());
+    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 7)
-        .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(6));
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(6));
     for id in [2u16, 3, 4, 5] {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             run.step_state(StepIdx::new(id))
-                .map_err(|e| format!("{e:?}"))?,
+                .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
             StepState::Succeeded
         );
     }
     let events = evidence.drain();
-    assert_eq!(start_count(&events, 2), 1);
-    assert_eq!(start_count(&events, 3), 2);
-    assert_eq!(start_count(&events, 5), 2);
-    assert_eq!(wf.to_parts(), source_before);
+    proptest::prop_assert_eq!(start_count(&events, 2), 1);
+    proptest::prop_assert_eq!(start_count(&events, 3), 2);
+    proptest::prop_assert_eq!(start_count(&events, 5), 2);
+    proptest::prop_assert_eq!(wf.to_parts(), source_before);
 
     Ok(())
 }
 
 #[test]
-fn test_outer_rearm_resets_inner_region_between_items() -> Result<(), String> {
+fn test_outer_rearm_resets_inner_region_between_items() -> proptest::test_runner::TestCaseResult {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    assert!(!evidence.drain().is_empty());
+    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 8)
-        .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(1));
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
     for id in [1u16, 2, 3, 4, 5, 6] {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             run.step_state(StepIdx::new(id))
-                .map_err(|e| format!("{e:?}"))?,
+                .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?,
             StepState::Pending
         );
     }
     let events = evidence.drain();
-    assert_eq!(start_count(&events, 2), 1);
-    assert_eq!(start_count(&events, 3), 2);
-    assert_eq!(start_count(&events, 5), 2);
-    assert_eq!(start_count(&events, 6), 1);
-    assert_eq!(wf.to_parts(), source_before);
+    proptest::prop_assert_eq!(start_count(&events, 2), 1);
+    proptest::prop_assert_eq!(start_count(&events, 3), 2);
+    proptest::prop_assert_eq!(start_count(&events, 5), 2);
+    proptest::prop_assert_eq!(start_count(&events, 6), 1);
+    proptest::prop_assert_eq!(wf.to_parts(), source_before);
 
     Ok(())
 }
 
 #[test]
-fn test_nested_loops_complete_once_per_outer_item() -> Result<(), String> {
+fn test_nested_loops_complete_once_per_outer_item() -> proptest::test_runner::TestCaseResult {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    assert!(!evidence.drain().is_empty());
+    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 100)
-        .map_err(|e| format!("{e:?}"))?;
-    assert!(matches!(signal, RuntimeSignal::Finished(_)));
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert!(matches!(signal, RuntimeSignal::Finished(_)));
     let events = evidence.drain();
-    assert_eq!(start_count(&events, 1), 1);
-    assert_eq!(start_count(&events, 2), 2);
-    assert_eq!(start_count(&events, 3), 4);
-    assert_eq!(start_count(&events, 5), 4);
-    assert_eq!(start_count(&events, 6), 2);
-    assert_eq!(wf.to_parts(), source_before);
+    proptest::prop_assert_eq!(start_count(&events, 1), 1);
+    proptest::prop_assert_eq!(start_count(&events, 2), 2);
+    proptest::prop_assert_eq!(start_count(&events, 3), 4);
+    proptest::prop_assert_eq!(start_count(&events, 5), 4);
+    proptest::prop_assert_eq!(start_count(&events, 6), 2);
+    proptest::prop_assert_eq!(wf.to_parts(), source_before);
 
     Ok(())
 }
 
 #[test]
-fn test_zero_budget_preserves_precedence_at_nested_start() -> Result<(), String> {
+fn test_zero_budget_preserves_precedence_at_nested_start() -> proptest::test_runner::TestCaseResult
+{
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    assert!(!evidence.drain().is_empty());
+    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let before = run.clone();
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 0)
-        .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(run, before);
-    assert_eq!(wf.to_parts(), source_before);
-    assert!(evidence.drain().is_empty());
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+    proptest::prop_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(run, before);
+    proptest::prop_assert_eq!(wf.to_parts(), source_before);
+    proptest::prop_assert!(evidence.drain().is_empty());
 
     Ok(())
 }
 
 #[test]
-fn test_nested_loop_outer_repeat_completes() -> Result<(), String> {
-    let wf = checked(build_nested_loop_workflow())?;
-    let (mut run, mut store) = setup_run_and_store()?;
-    let source = write_source_list(&mut run, &mut store)?;
-    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))?;
+fn test_nested_loop_outer_repeat_completes() -> proptest::test_runner::TestCaseResult {
+    let wf = checked(build_nested_loop_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let (mut run, mut store) =
+        setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let source = write_source_list(&mut run, &mut store)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
@@ -360,25 +387,29 @@ fn test_nested_loop_outer_repeat_completes() -> Result<(), String> {
         &mut evidence,
         &mut collect,
         100,
-    ))?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::List(source)));
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::List(source)));
 
     let started = evidence
         .drain()
         .iter()
         .filter(|e| matches!(e, crate::engine::types::EvidenceEvent::StepStarted { .. }))
         .count();
-    assert_eq!(started, 20);
+    proptest::prop_assert_eq!(started, 20);
 
     Ok(())
 }
 
 #[test]
-fn test_nested_loop_taint_preserved_across_iterations() -> Result<(), String> {
-    let wf = checked(build_nested_loop_workflow())?;
-    let (mut run, mut store) = setup_run_and_store()?;
-    write_source_list(&mut run, &mut store)?;
-    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))?;
+fn test_nested_loop_taint_preserved_across_iterations() -> proptest::test_runner::TestCaseResult {
+    let wf = checked(build_nested_loop_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let (mut run, mut store) =
+        setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
+    write_source_list(&mut run, &mut store).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
@@ -389,29 +420,49 @@ fn test_nested_loop_taint_preserved_across_iterations() -> Result<(), String> {
         &mut evidence,
         &mut collect,
         100,
-    ))?;
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let _iter = checked(run.read_slot(SlotIdx::new(2)))?;
-    assert_eq!(checked(run.read_taint(SlotIdx::new(2)))?, Taint::Secret);
+    let _iter = checked(run.read_slot(SlotIdx::new(2)))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
+        checked(run.read_taint(SlotIdx::new(2)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        Taint::Secret
+    );
 
-    let source = checked(run.read_slot(SlotIdx::new(0)))?;
+    let source = checked(run.read_slot(SlotIdx::new(0)))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let source_id = match *source {
         SlotValue::List(id) => id,
-        other => return Err(format!("expected List, got {:?}", other)),
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "expected List, got {:?}",
+                other
+            )));
+        }
     };
-    let source_items = checked(store.list(source_id))?;
-    assert_eq!(source_items, &[SlotValue::I64(7), SlotValue::I64(9)]);
-    assert_eq!(checked(run.read_taint(SlotIdx::new(0)))?, Taint::Secret);
+    let source_items =
+        checked(store.list(source_id)).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(source_items, &[SlotValue::I64(7), SlotValue::I64(9)]);
+    proptest::prop_assert_eq!(
+        checked(run.read_taint(SlotIdx::new(0)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        Taint::Secret
+    );
 
     Ok(())
 }
 
 #[test]
-fn test_nested_loop_exact_step_count() -> Result<(), String> {
-    let wf = checked(build_nested_loop_workflow())?;
-    let (mut run, mut store) = setup_run_and_store()?;
-    write_source_list(&mut run, &mut store)?;
-    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))?;
+fn test_nested_loop_exact_step_count() -> proptest::test_runner::TestCaseResult {
+    let wf = checked(build_nested_loop_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let (mut run, mut store) =
+        setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
+    write_source_list(&mut run, &mut store).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
@@ -422,7 +473,8 @@ fn test_nested_loop_exact_step_count() -> Result<(), String> {
         &mut evidence,
         &mut collect,
         100,
-    ))?;
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let events = evidence.drain();
     let step_started = events
@@ -434,17 +486,21 @@ fn test_nested_loop_exact_step_count() -> Result<(), String> {
         .filter(|e| matches!(e, crate::engine::types::EvidenceEvent::StepSucceeded { .. }))
         .count();
 
-    assert_eq!(step_started, step_succeeded);
-    assert_eq!(step_started, 20);
+    proptest::prop_assert_eq!(step_started, step_succeeded);
+    proptest::prop_assert_eq!(step_started, 20);
     Ok(())
 }
 
 #[test]
-fn completed_outer_control_cannot_authorize_an_unfinished_inner_repeat() -> Result<(), String> {
-    let wf = checked(build_nested_loop_workflow())?;
-    let (mut run, mut store) = setup_run_and_store()?;
-    write_source_list(&mut run, &mut store)?;
-    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))?;
+fn completed_outer_control_cannot_authorize_an_unfinished_inner_repeat()
+-> proptest::test_runner::TestCaseResult {
+    let wf = checked(build_nested_loop_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let (mut run, mut store) =
+        setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
+    write_source_list(&mut run, &mut store).map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
     checked(drive_phase(
@@ -454,21 +510,34 @@ fn completed_outer_control_cannot_authorize_an_unfinished_inner_repeat() -> Resu
         &mut evidence,
         &mut collect,
         3,
-    ))?;
-    checked(run.mark_succeeded(StepIdx::new(6)))?;
-    checked(run.set_pc(StepIdx::new(1)))?;
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.mark_succeeded(StepIdx::new(6)))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.set_pc(StepIdx::new(1))).map_err(proptest::test_runner::TestCaseError::fail)?;
     let before = run.clone();
     let result =
         super::super::loop_rearm::loop_body_rearm(&wf, &mut run, StepIdx::new(6), StepIdx::new(1));
-    assert!(matches!(
-        result,
-        Err(RuntimeEngineError::Core(
-            EngineError::InvalidCompiledWorkflow {
-                reason: "nested loop region not consistently completed"
-            }
+    proptest::prop_assert!(
+        matches!(
+            result,
+            Err(RuntimeEngineError::Core(
+                EngineError::InvalidCompiledWorkflow {
+                    reason: "nested loop region not consistently completed"
+                }
+            ))
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            result,
+            Err(RuntimeEngineError::Core(
+                EngineError::InvalidCompiledWorkflow {
+                    reason: "nested loop region not consistently completed"
+                }
+            ))
         ))
-    ));
-    assert_eq!(run, before);
+    );
+    proptest::prop_assert_eq!(run, before);
     Ok(())
 }
 
@@ -487,12 +556,16 @@ fn expect_core_reason(
 }
 
 #[test]
-fn test_entered_nested_start_allowed() -> Result<(), String> {
-    let wf = checked(build_nested_loop_workflow())?;
+fn test_entered_nested_start_allowed() -> proptest::test_runner::TestCaseResult {
+    let wf = checked(build_nested_loop_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let source_before = wf.to_parts();
-    let (mut run, mut store) = setup_run_and_store()?;
-    let source = write_source_list(&mut run, &mut store)?;
-    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))?;
+    let (mut run, mut store) =
+        setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let source = write_source_list(&mut run, &mut store)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
@@ -503,9 +576,10 @@ fn test_entered_nested_start_allowed() -> Result<(), String> {
         &mut evidence,
         &mut collect,
         2,
-    ))?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(2));
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(2));
 
     assert_outer_entry_evidence(evidence.drain(), &run, &store, source)?;
 
@@ -516,20 +590,26 @@ fn test_entered_nested_start_allowed() -> Result<(), String> {
         &mut evidence,
         &mut collect,
         50,
-    ))?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::List(source)));
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::List(source)));
 
-    assert_eq!(wf.to_parts(), source_before);
+    proptest::prop_assert_eq!(wf.to_parts(), source_before);
     Ok(())
 }
 
 #[test]
-fn test_restored_cached_inner_body_and_control_reject_before_effects() -> Result<(), String> {
-    let wf = checked(build_nested_loop_workflow())?;
+fn test_restored_cached_inner_body_and_control_reject_before_effects()
+-> proptest::test_runner::TestCaseResult {
+    let wf = checked(build_nested_loop_workflow())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let source_before = wf.to_parts();
-    let (mut run, mut store) = setup_run_and_store()?;
-    let source = write_source_list(&mut run, &mut store)?;
-    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))?;
+    let (mut run, mut store) =
+        setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let source = write_source_list(&mut run, &mut store)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    checked(run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(false), Taint::Clean))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
@@ -540,13 +620,15 @@ fn test_restored_cached_inner_body_and_control_reject_before_effects() -> Result
         &mut evidence,
         &mut collect,
         2,
-    ))?;
-    assert_eq!(run.pc(), StepIdx::new(2));
+    ))
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(2));
 
     assert_outer_entry_evidence(evidence.drain(), &run, &store, source)?;
     for step_id in [3u16, 4, 5] {
         let mut test_run = run.clone();
-        checked(test_run.set_pc(StepIdx::new(step_id)))?;
+        checked(test_run.set_pc(StepIdx::new(step_id)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
 
         let before = test_run.clone();
         let result = drive_phase(
@@ -557,10 +639,11 @@ fn test_restored_cached_inner_body_and_control_reject_before_effects() -> Result
             &mut collect,
             1,
         );
-        expect_core_reason(result, "containing loop region start not succeeded")?;
-        assert_eq!(test_run, before);
-        assert_eq!(wf.to_parts(), source_before);
-        assert_eq!(evidence.drain(), Vec::<EvidenceEvent>::new());
+        expect_core_reason(result, "containing loop region start not succeeded")
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        proptest::prop_assert_eq!(test_run, before);
+        proptest::prop_assert_eq!(&wf.to_parts(), &source_before);
+        proptest::prop_assert_eq!(evidence.drain(), Vec::<EvidenceEvent>::new());
     }
 
     Ok(())

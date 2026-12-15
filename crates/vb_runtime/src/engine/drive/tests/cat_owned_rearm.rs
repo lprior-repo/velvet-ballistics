@@ -73,45 +73,57 @@ impl Scenario {
         )
     }
 
-    fn pause_and_inject_waiting(&mut self) -> Result<(), String> {
-        assert_eq!(self.drive(2), Ok(RuntimeSignal::StepBudgetExhausted));
-        assert_eq!(self.run.pc(), StepIdx::new(3));
-        assert_eq!(
-            checked(self.run.step_state(StepIdx::new(1)))?,
+    fn pause_and_inject_waiting(&mut self) -> proptest::test_runner::TestCaseResult {
+        proptest::prop_assert_eq!(self.drive(2), Ok(RuntimeSignal::StepBudgetExhausted));
+        proptest::prop_assert_eq!(self.run.pc(), StepIdx::new(3));
+        proptest::prop_assert_eq!(
+            checked(self.run.step_state(StepIdx::new(1)))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             StepState::Succeeded
         );
         for id in [2, 3, 4] {
-            assert_eq!(
-                checked(self.run.step_state(StepIdx::new(id)))?,
+            proptest::prop_assert_eq!(
+                checked(self.run.step_state(StepIdx::new(id)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?,
                 StepState::Pending
             );
         }
-        assert!(!self.evidence.drain().is_empty());
-        checked(self.run.mark_running(StepIdx::new(2)))?;
+        proptest::prop_assert!(!self.evidence.drain().is_empty());
+        checked(self.run.mark_running(StepIdx::new(2)))
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         checked(self.run.mark_waiting(StepIdx::new(2)))
+            .map_err(proptest::test_runner::TestCaseError::fail)
     }
 
-    fn assert_boundary(&self, before: &RunFrame, productive: bool) -> Result<(), String> {
-        assert_eq!(self.run.pc(), StepIdx::new(if productive { 1 } else { 4 }));
+    fn assert_boundary(
+        &self,
+        before: &RunFrame,
+        productive: bool,
+    ) -> proptest::test_runner::TestCaseResult {
+        proptest::prop_assert_eq!(self.run.pc(), StepIdx::new(if productive { 1 } else { 4 }));
         for (id, state) in [
             (1, StepState::Succeeded),
             (2, StepState::Waiting),
             (3, StepState::Succeeded),
         ] {
-            assert_eq!(checked(self.run.step_state(StepIdx::new(id)))?, state);
+            proptest::prop_assert_eq!(
+                checked(self.run.step_state(StepIdx::new(id)))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?,
+                state
+            );
         }
         for id in [0, 1, 2, 4] {
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 self.run.step_state(StepIdx::new(id)),
                 before.step_state(StepIdx::new(id))
             );
         }
         for id in [4, 5] {
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 self.run.read_slot(SlotIdx::new(id)),
                 before.read_slot(SlotIdx::new(id))
             );
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 self.run.read_taint(SlotIdx::new(id)),
                 before.read_taint(SlotIdx::new(id))
             );
@@ -119,19 +131,21 @@ impl Scenario {
         let executed = before
             .executed()
             .checked_add(1)
-            .ok_or("test executed overflow")?;
-        assert_eq!(self.run.executed(), executed);
-        assert_eq!(self.run.parallel_in_flight(), before.parallel_in_flight());
-        assert_eq!(
-            checked(self.store.list(self.source))?,
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("test executed overflow"))?;
+        proptest::prop_assert_eq!(self.run.executed(), executed);
+        proptest::prop_assert_eq!(self.run.parallel_in_flight(), before.parallel_in_flight());
+        proptest::prop_assert_eq!(
+            checked(self.store.list(self.source))
+                .map_err(proptest::test_runner::TestCaseError::fail)?,
             self.payload.as_slice()
         );
         Ok(())
     }
 }
 
-fn check_case(family: Family, productive: bool) -> Result<(), String> {
-    let mut scenario = Scenario::new(family, productive)?;
+fn check_case(family: Family, productive: bool) -> proptest::test_runner::TestCaseResult {
+    let mut scenario =
+        Scenario::new(family, productive).map_err(proptest::test_runner::TestCaseError::fail)?;
     let original = scenario.workflow.to_parts();
     scenario.pause_and_inject_waiting()?;
     let before = scenario.run.clone();
@@ -145,9 +159,14 @@ fn check_case(family: Family, productive: bool) -> Result<(), String> {
     } else {
         Ok(RuntimeSignal::StepBudgetExhausted)
     };
-    assert_eq!(result, expected, "{family:?}, productive={productive}");
+    proptest::prop_assert_eq!(
+        result,
+        expected,
+        "{}",
+        format_args!("{family:?}, productive={productive}")
+    );
     scenario.assert_boundary(&before, productive)?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         scenario.workflow.to_parts(),
         original,
         "compiled IR changed"

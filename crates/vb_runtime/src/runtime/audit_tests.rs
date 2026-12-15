@@ -108,8 +108,10 @@ fn trace_fill_percent_handles_zero_normal_and_large_capacities() {
 }
 
 #[test]
-fn list_active_runs_returns_lowest_run_ids_across_shards() -> TestResult {
-    let shards = NonZeroUsize::new(2).ok_or("invalid shard count")?;
+fn list_active_runs_returns_lowest_run_ids_across_shards() -> proptest::test_runner::TestCaseResult
+{
+    let shards = NonZeroUsize::new(2)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid shard count"))?;
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(
         shards,
         ShardConfig {
@@ -117,25 +119,26 @@ fn list_active_runs_returns_lowest_run_ids_across_shards() -> TestResult {
             ..ShardConfig::default()
         },
     )?;
-    let workflow = waiting_workflow()?;
+    let workflow = waiting_workflow()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     for id in [4_u64, 2_u64, 1_u64] {
         runtime.submit_direct(RunId::new(id), workflow.clone())?;
     }
-    assert!(runtime.tick_all()?);
-    assert!(runtime.tick_all()?);
+    proptest::prop_assert!(runtime.tick_all()?);
+    proptest::prop_assert!(runtime.tick_all()?);
 
-    assert!(runtime.list_active_runs(0, None).is_empty());
+    proptest::prop_assert!(runtime.list_active_runs(0, None).is_empty());
     let limited: Vec<RunId> = runtime
         .list_active_runs(2, None)
         .into_iter()
         .map(|summary| summary.run_id)
         .collect();
-    assert_eq!(limited, vec![RunId::new(1), RunId::new(2)]);
+    proptest::prop_assert_eq!(limited, vec![RunId::new(1), RunId::new(2)]);
     Ok(())
 }
 
 #[test]
-fn open_bound_gate_rejects_mismatched_run_id() -> TestResult {
+fn open_bound_gate_rejects_mismatched_run_id() -> proptest::test_runner::TestCaseResult {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(
         NonZeroUsize::MIN,
         ShardConfig {
@@ -145,11 +148,16 @@ fn open_bound_gate_rejects_mismatched_run_id() -> TestResult {
     )?;
     let run = RunId::new(10);
     let other_run = RunId::new(99);
-    runtime.submit_direct(run, waiting_workflow()?)?;
-    assert!(runtime.tick_all()?);
+    runtime.submit_direct(
+        run,
+        waiting_workflow()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?,
+    )?;
+    proptest::prop_assert!(runtime.tick_all()?);
 
     let digest = |byte| GateDigest::from_bytes([byte; 32]);
-    let requester = ApproverId::new(String::from("requester")).ok_or("invalid requester")?;
+    let requester = ApproverId::new(String::from("requester"))
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid requester"))?;
     let gate = BoundManualGate {
         gate: ManualGate {
             id: GateId::new(7),
@@ -157,7 +165,8 @@ fn open_bound_gate_rejects_mismatched_run_id() -> TestResult {
             action: ActionId::new(0),
             risk: RiskClass::High,
             compensatable: false,
-            required_role: ApproverRole::new(String::from("deploy")).ok_or("invalid role")?,
+            required_role: ApproverRole::new(String::from("deploy"))
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid role"))?,
             separation_of_duties: SeparationOfDuties::DistinctFromRequester,
             evidence_bundle_digest: digest(1),
             prompt_digest: digest(2),
@@ -174,7 +183,7 @@ fn open_bound_gate_rejects_mismatched_run_id() -> TestResult {
         },
     };
     let result = runtime.open_bound_gate(run, gate, 100, requester);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::GateRunMismatch {
             gate: GateId::new(7),
@@ -182,7 +191,7 @@ fn open_bound_gate_rejects_mismatched_run_id() -> TestResult {
             actual: other_run,
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(64).command_queue_depth(),
         0
     );

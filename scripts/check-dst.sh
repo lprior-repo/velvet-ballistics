@@ -47,7 +47,7 @@ for test_name in \
     durable_completion_before_continuation_recovers_without_reissuing_action \
     scripted_resume_refusals_preserve_retry_authority \
     seeded_strict_workflow_replay_matches_uninterrupted \
-    runtime::tests::tests::migrated_submission_checks_destination_capacity \
+    runtime::tests::scenarios::migrated_submission_checks_destination_capacity \
     cold_recovery::cold_recovery_refusals_preserve_ticket_and_release_budget \
     shard_reservations::recovery_matrix::recover_every_projected_pending_action \
     shard_reservations::replay_projected_reservation_matrix \

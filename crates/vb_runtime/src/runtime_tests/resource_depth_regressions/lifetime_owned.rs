@@ -39,18 +39,20 @@ fn action_workflow_without_caller_inputs() -> Result<vb_core::workflow::Compiled
 }
 
 #[test]
-fn requested_lifetime_submission_reserves_shared_global_quota() -> Result<(), String> {
-    let shard_count = NonZeroUsize::new(1).ok_or_else(|| String::from("one shard"))?;
-    let workflow = action_workflow_without_caller_inputs()?;
-    let cost = vb_core::budget::AggregateResourceBudget::from_workflow(&workflow)
-        .map_err(|error| error.to_string())?
-        .max_cost_units;
+fn requested_lifetime_submission_reserves_shared_global_quota()
+-> proptest::test_runner::TestCaseResult {
+    let shard_count = NonZeroUsize::new(1)
+        .ok_or_else(|| String::from("one shard"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let workflow = action_workflow_without_caller_inputs()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let cost = vb_core::budget::AggregateResourceBudget::from_workflow(&workflow)?.max_cost_units;
     let journal = Arc::new(VolatileRuntimeJournal::new());
-    let mut runtime = Runtime::new(shard_count, runtime_config(), journal.clone()).expect("valid test configuration");
-    runtime
-        .set_resource_quotas(u64::MAX, cost)
-        .map_err(|error| error.to_string())?;
-    let cap = std::num::NonZeroU64::new(1).ok_or_else(|| String::from("positive cap"))?;
+    let mut runtime = Runtime::new(shard_count, runtime_config(), journal.clone())?;
+    runtime.set_resource_quotas(u64::MAX, cost)?;
+    let cap = std::num::NonZeroU64::new(1)
+        .ok_or_else(|| String::from("positive cap"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     runtime
         .submit_direct_with_lifetime_cap(
             vb_core::ids::RunId::new(903),
@@ -58,12 +60,17 @@ fn requested_lifetime_submission_reserves_shared_global_quota() -> Result<(), St
             CapabilitySet::empty(),
             cap,
         )
-        .map_err(|error| format!("first requested lifetime submit: {error:?}"))?;
-    assert_eq!(runtime.global_cost_usage(), cost);
+        .map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "first requested lifetime submit: {error:?}"
+            ))
+        })?;
+    proptest::prop_assert_eq!(runtime.global_cost_usage(), cost);
     let requested = cost
         .checked_mul(2)
-        .ok_or_else(|| String::from("quota cost overflow"))?;
-    assert_eq!(
+        .ok_or_else(|| String::from("quota cost overflow"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
         runtime.submit_direct_with_lifetime_cap(
             vb_core::ids::RunId::new(904),
             workflow,
@@ -76,11 +83,8 @@ fn requested_lifetime_submission_reserves_shared_global_quota() -> Result<(), St
             available: cost
         })
     );
-    assert_eq!(runtime.global_cost_usage(), cost);
-    assert_eq!(
-        journal.snapshot().map_err(|error| error.to_string())?,
-        Vec::new()
-    );
+    proptest::prop_assert_eq!(runtime.global_cost_usage(), cost);
+    proptest::prop_assert_eq!(journal.snapshot()?, Vec::new());
     Ok(())
 }
 
@@ -126,13 +130,17 @@ fn owned_waiting_workflow(deadline: u64) -> Result<vb_core::workflow::CompiledWo
 }
 
 #[test]
-fn owned_activation_keeps_one_durable_budget_origin_in_sequence() -> Result<(), String> {
+fn owned_activation_keeps_one_durable_budget_origin_in_sequence()
+-> proptest::test_runner::TestCaseResult {
     let now = crate::shard::helpers::wall_clock_millis_since_epoch()
-        .ok_or_else(|| String::from("clock unavailable"))?;
+        .ok_or_else(|| String::from("clock unavailable"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let deadline = now
         .checked_add(60_000)
-        .ok_or_else(|| String::from("deadline overflow"))?;
-    let workflow = owned_waiting_workflow(deadline)?;
+        .ok_or_else(|| String::from("deadline overflow"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let workflow =
+        owned_waiting_workflow(deadline).map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = vb_core::ids::RunId::new(905);
     let source_bytes = b"owned workflow source".to_vec();
     let source_digest = WorkflowDigest::from_bytes(*blake3::hash(&source_bytes).as_bytes());
@@ -140,21 +148,18 @@ fn owned_activation_keeps_one_durable_budget_origin_in_sequence() -> Result<(), 
         &workflow,
         vb_core::RuntimePolicy::Strict,
         &[],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let checkpoint =
         vb_core::value_store::ValueStore::with_max_slots(workflow.resource_contract().max_slots)
             .checkpoint_v1();
-    let bundle = vb_core::root_bundle::OwnedRootBundle::new(Box::default(), checkpoint, &workflow)
-        .map_err(|error| error.to_string())?;
+    let bundle = vb_core::root_bundle::OwnedRootBundle::new(Box::default(), checkpoint, &workflow)?;
     let inputs = vb_storage::OwnedRunInputsRecordV1::new(
         run,
         artifact.digest,
         source_digest,
         &bundle,
         &workflow,
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let submission = vb_storage::RunSubmission::owned(
         vb_storage::WorkflowSourceRecord {
             digest: source_digest,
@@ -169,58 +174,57 @@ fn owned_activation_keeps_one_durable_budget_origin_in_sequence() -> Result<(), 
             status: 0,
             accepted_at_ms: now,
         },
-    )
-    .map_err(|error| error.to_string())?;
-    let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
-    let journal = Arc::new(
-        vb_storage::FjallJournal::open(directory.path(), None)
-            .map_err(|error| error.to_string())?,
-    );
-    journal
-        .commit_run_submission(&submission, vb_core::RuntimePolicy::Strict)
-        .map_err(|error| error.to_string())?;
+    )?;
+    let directory = tempfile::tempdir()?;
+    let journal = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
+    journal.commit_run_submission(&submission, vb_core::RuntimePolicy::Strict)?;
     let mut runtime = Runtime::new(
-        NonZeroUsize::new(1).ok_or_else(|| String::from("one shard"))?,
+        NonZeroUsize::new(1)
+            .ok_or_else(|| String::from("one shard"))
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
         ShardConfig {
             policy: vb_core::RuntimePolicy::Strict,
             ..ShardConfig::default()
         },
         crate::journal::StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
-    ).expect("valid test configuration");
-    runtime
-        .activate_owned_submission(run, source_digest)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(runtime.tick_all(), Ok(true));
-    let active = runtime
-        .inspect_run_state(run)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(active.run_started_millis, Some(now));
-    let events = journal
-        .events_for_run_full(run)
-        .map_err(|error| error.to_string())?;
-    let expected_budget = vb_core::budget::AggregateResourceBudget::from_workflow(&workflow)
-        .map_err(|error| error.to_string())?;
-    assert_eq!(
+    )?;
+    runtime.activate_owned_submission(run, source_digest)?;
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    let active = runtime.inspect_run_state(run)?;
+    proptest::prop_assert_eq!(active.run_started_millis, Some(now));
+    let events = journal.events_for_run_full(run)?;
+    let expected_budget = vb_core::budget::AggregateResourceBudget::from_workflow(&workflow)?;
+    proptest::prop_assert_eq!(
         active
             .admission
             .as_ref()
             .and_then(|admission| admission.budget()),
         Some(expected_budget)
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(events.get(1), Some(vb_storage::JournalEvent::RunAdmissionBudget { budget, seq, .. })
+            if *budget == expected_budget && *seq == vb_storage::EventSeq::new(1)),
+        "assertion failed: {}",
+        stringify!(
+            matches!(events.get(1), Some(vb_storage::JournalEvent::RunAdmissionBudget { budget, seq, .. })
             if *budget == expected_budget && *seq == vb_storage::EventSeq::new(1))
+        )
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunBudgetOriginEvent { .. }))
             .count(),
         1
     );
-    assert!(
+    proptest::prop_assert!(
         matches!(events.get(3), Some(vb_storage::JournalEvent::RunBudgetOriginEvent { run: found, seq, started_millis })
+            if *found == run && *seq == vb_storage::EventSeq::new(3) && *started_millis == now),
+        "assertion failed: {}",
+        stringify!(
+            matches!(events.get(3), Some(vb_storage::JournalEvent::RunBudgetOriginEvent { run: found, seq, started_millis })
             if *found == run && *seq == vb_storage::EventSeq::new(3) && *started_millis == now)
+        )
     );
     Ok(())
 }

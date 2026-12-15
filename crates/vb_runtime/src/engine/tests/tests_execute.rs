@@ -1,17 +1,22 @@
-
 #[test]
-fn execute_do_returns_awaiting_action_for_known_action() {
+fn execute_do_returns_awaiting_action_for_known_action() -> proptest::test_runner::TestCaseResult {
     let mut run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let write_result = run.write_slot(SlotIdx::new(0), vb_core::SlotValue::I64(42));
     if write_result.is_err() {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     }
     let contract = vb_core::action::ActionContract {
         id: ActionId::new(1),
-        name: vb_core::action::ActionName::new("test-action").unwrap(),
+        name: vb_core::action::ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 0,
         max_input_bytes: 1024,
@@ -25,7 +30,7 @@ fn execute_do_returns_awaiting_action_for_known_action() {
     let registry_contracts: Vec<vb_core::action::ActionContract> = vec![
         vb_core::action::ActionContract {
             id: ActionId::new(0),
-            name: vb_core::action::ActionName::new("test-action").unwrap(),
+            name: vb_core::action::ActionName::new("test-action")?,
             input_slot_count: 0,
             output_slot_count: 0,
             max_input_bytes: 0,
@@ -40,7 +45,11 @@ fn execute_do_returns_awaiting_action_for_known_action() {
     ];
     let contract_ref = match registry_contracts.get(1) {
         Some(c) => c,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_do(
         &run,
@@ -56,25 +65,31 @@ fn execute_do_returns_awaiting_action_for_known_action() {
     );
     match result {
         Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-            assert_eq!(ticket.action, ActionId::new(1));
-            assert_eq!(ticket.run, RunId::new(1));
-            assert_eq!(ticket.step, StepIdx::new(0));
+            proptest::prop_assert_eq!(ticket.action, ActionId::new(1));
+            proptest::prop_assert_eq!(ticket.run, RunId::new(1));
+            proptest::prop_assert_eq!(ticket.step, StepIdx::new(0));
         }
-        other => assert_eq!(other, Ok(RuntimeSignal::Continue)),
+        other => proptest::prop_assert_eq!(other, Ok(RuntimeSignal::Continue)),
     }
+    Ok(())
 }
 
 #[test]
-fn execute_do_propagates_taint_from_secret_input_without_violation() {
+fn execute_do_propagates_taint_from_secret_input_without_violation()
+-> proptest::test_runner::TestCaseResult {
     let mut run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let write_result = run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret);
-    assert_eq!(write_result.map(|_| ()), Ok(()));
+    proptest::prop_assert_eq!(write_result.map(|_| ()), Ok(()));
     let contract = vb_core::action::ActionContract {
         id: ActionId::new(1),
-        name: vb_core::action::ActionName::new("test-action").unwrap(),
+        name: vb_core::action::ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 0,
         max_input_bytes: 1024,
@@ -88,7 +103,7 @@ fn execute_do_propagates_taint_from_secret_input_without_violation() {
     let registry_contracts: Vec<vb_core::action::ActionContract> = vec![
         vb_core::action::ActionContract {
             id: ActionId::new(0),
-            name: vb_core::action::ActionName::new("test-action").unwrap(),
+            name: vb_core::action::ActionName::new("test-action")?,
             input_slot_count: 0,
             output_slot_count: 0,
             max_input_bytes: 0,
@@ -103,7 +118,11 @@ fn execute_do_propagates_taint_from_secret_input_without_violation() {
     ];
     let contract_ref = match registry_contracts.get(1) {
         Some(c) => c,
-        None => return,
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let result = execute_do(
         &run,
@@ -119,23 +138,29 @@ fn execute_do_propagates_taint_from_secret_input_without_violation() {
     );
     match result {
         Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-            assert_eq!(ticket.action, ActionId::new(1));
-            assert_eq!(ticket.run, RunId::new(1));
+            proptest::prop_assert_eq!(ticket.action, ActionId::new(1));
+            proptest::prop_assert_eq!(ticket.run, RunId::new(1));
         }
-        other => assert_eq!(other, Ok(RuntimeSignal::Continue)),
+        other => proptest::prop_assert_eq!(other, Ok(RuntimeSignal::Continue)),
     }
+    Ok(())
 }
 
 #[test]
-fn execute_do_returns_unknown_action_for_unregistered_action() {
+fn execute_do_returns_unknown_action_for_unregistered_action()
+-> proptest::test_runner::TestCaseResult {
     let run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let empty_contracts: Vec<vb_core::action::ActionContract> = Vec::new();
     let dummy_contract = vb_core::action::ActionContract {
         id: ActionId::new(0),
-        name: vb_core::action::ActionName::new("test-action").unwrap(),
+        name: vb_core::action::ActionName::new("test-action")?,
         input_slot_count: 0,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -158,7 +183,7 @@ fn execute_do_returns_unknown_action_for_unregistered_action() {
         RetryPolicy::DEFAULT,
         1,
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeEngineError::Action(
             vb_core::action::ActionError::UnknownAction {
@@ -166,6 +191,7 @@ fn execute_do_returns_unknown_action_for_unregistered_action() {
             }
         ))
     );
+    Ok(())
 }
 
 #[test]
@@ -215,10 +241,11 @@ fn make_original_ticket() -> ActionTicket {
 }
 
 #[cfg(test)]
-fn dummy_contract() -> vb_core::action::ActionContract {
-    vb_core::action::ActionContract {
+fn dummy_contract() -> Result<vb_core::action::ActionContract, proptest::test_runner::TestCaseError>
+{
+    Ok(vb_core::action::ActionContract {
         id: ActionId::new(0),
-        name: vb_core::action::ActionName::new("test-action").unwrap(),
+        name: vb_core::action::ActionName::new("test-action")?,
         input_slot_count: 0,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -228,14 +255,18 @@ fn dummy_contract() -> vb_core::action::ActionContract {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
-    }
+    })
 }
 
 #[test]
-fn resume_action_outcome_ready_continues_execution() {
+fn resume_action_outcome_ready_continues_execution() -> proptest::test_runner::TestCaseResult {
     let _run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let ready = vb_core::action::ActionOutputReady {
         output_slot: SlotIdx::new(0),
@@ -245,15 +276,21 @@ fn resume_action_outcome_ready_continues_execution() {
     };
     let outcome = ActionOutcome::Ready(ready);
     let original = make_original_ticket();
-    let result = resume_action_outcome(&original, outcome, &dummy_contract());
-    assert_eq!(result, Ok(RuntimeSignal::Continue));
+    let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
+    proptest::prop_assert_eq!(result, Ok(RuntimeSignal::Continue));
+    Ok(())
 }
 
 #[test]
-fn resume_action_outcome_failed_non_retryable_returns_error() {
+fn resume_action_outcome_failed_non_retryable_returns_error()
+-> proptest::test_runner::TestCaseResult {
     let _run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let failure = ActionFailure {
         code: ActionFailureCode::Unknown,
@@ -264,8 +301,8 @@ fn resume_action_outcome_failed_non_retryable_returns_error() {
     };
     let outcome = ActionOutcome::Failed(failure);
     let original = make_original_ticket();
-    let result = resume_action_outcome(&original, outcome, &dummy_contract());
-    assert_eq!(
+    let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeEngineError::Core(
             EngineError::UnsupportedPrimitive {
@@ -273,13 +310,18 @@ fn resume_action_outcome_failed_non_retryable_returns_error() {
             }
         ))
     );
+    Ok(())
 }
 
 #[test]
-fn resume_action_outcome_suspended_returns_awaiting() {
+fn resume_action_outcome_suspended_returns_awaiting() -> proptest::test_runner::TestCaseResult {
     let _run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let ticket = ActionTicket {
         run: RunId::new(1),
@@ -294,8 +336,8 @@ fn resume_action_outcome_suspended_returns_awaiting() {
     };
     let outcome = ActionOutcome::Suspended(ticket);
     let original = make_original_ticket();
-    let result = resume_action_outcome(&original, outcome, &dummy_contract());
-    assert_eq!(
+    let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
+    proptest::prop_assert_eq!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ActionTicket {
             run: RunId::new(1),
@@ -309,13 +351,19 @@ fn resume_action_outcome_suspended_returns_awaiting() {
             fencing_token: 0,
         }))
     );
+    Ok(())
 }
 
 #[test]
-fn resume_action_outcome_retryable_failure_propagates_original_ticket_fields() {
+fn resume_action_outcome_retryable_failure_propagates_original_ticket_fields()
+-> proptest::test_runner::TestCaseResult {
     let _run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing required test fixture",
+            ));
+        }
     };
     let failure = ActionFailure {
         code: ActionFailureCode::Timeout,
@@ -326,36 +374,38 @@ fn resume_action_outcome_retryable_failure_propagates_original_ticket_fields() {
     };
     let outcome = ActionOutcome::Failed(failure);
     let original = make_original_ticket();
-    let result = resume_action_outcome(&original, outcome, &dummy_contract());
+    let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
     match result {
         Ok(RuntimeSignal::AwaitingAction(retry_ticket)) => {
-            assert_eq!(retry_ticket.run, RunId::new(1));
-            assert_eq!(retry_ticket.step, StepIdx::new(2));
-            assert_eq!(
+            proptest::prop_assert_eq!(retry_ticket.run, RunId::new(1));
+            proptest::prop_assert_eq!(retry_ticket.step, StepIdx::new(2));
+            proptest::prop_assert_eq!(
                 retry_ticket.seq,
                 SeqNo::new(11),
                 "seq must be incremented from original"
             );
-            assert_eq!(
+            proptest::prop_assert_eq!(
                 retry_ticket.action,
                 ActionId::new(7),
                 "action must match original ticket"
             );
-            assert_eq!(
-                retry_ticket.attempt, 4,
+            proptest::prop_assert_eq!(
+                retry_ticket.attempt,
+                4,
                 "attempt must be incremented from original"
             );
             let expected_key =
                 compute_idempotency_key(RunId::new(1), 1, SeqNo::new(11), ActionId::new(7));
-            assert_eq!(
-                retry_ticket.idempotency_key, expected_key,
+            proptest::prop_assert_eq!(
+                retry_ticket.idempotency_key,
+                expected_key,
                 "idempotency_key must be recomputed from new seq"
             );
         }
         other => {
             let msg = format!("expected AwaitingAction, got {other:?}");
-            panic!("{msg}");
+            return Err(proptest::test_runner::TestCaseError::fail(msg));
         }
     }
+    Ok(())
 }
-

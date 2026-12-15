@@ -55,7 +55,8 @@ fn refusal() -> RuntimeEngineError {
 }
 
 #[test]
-fn resume_refuses_retryable_unsafe_effects_before_issuing_another_ticket() -> Result<(), String> {
+fn resume_refuses_retryable_unsafe_effects_before_issuing_another_ticket()
+-> proptest::test_runner::TestCaseResult {
     for side_effect in [
         SideEffect::Writes,
         SideEffect::Sends,
@@ -63,15 +64,17 @@ fn resume_refuses_retryable_unsafe_effects_before_issuing_another_ticket() -> Re
         SideEffect::Destroys,
     ] {
         for capacity in [3, 1] {
-            let contract = contract(side_effect, RetrySafety::Unsafe)?;
-            assert_eq!(
+            let contract = contract(side_effect, RetrySafety::Unsafe)
+                .map_err(proptest::test_runner::TestCaseError::fail)?;
+            proptest::prop_assert_eq!(
                 resume_action_outcome(
                     &ticket(capacity),
                     failure(RetryPolicy::Retryable),
                     &contract
                 ),
                 Err(refusal()),
-                "{side_effect:?}, capacity={capacity}"
+                "{}",
+                format_args!("{side_effect:?}, capacity={capacity}")
             );
         }
     }
@@ -79,7 +82,8 @@ fn resume_refuses_retryable_unsafe_effects_before_issuing_another_ticket() -> Re
 }
 
 #[test]
-fn resume_preserves_permitted_retry_and_pure_bypass_outcomes() -> Result<(), String> {
+fn resume_preserves_permitted_retry_and_pure_bypass_outcomes()
+-> proptest::test_runner::TestCaseResult {
     for (side_effect, retry_safety) in [
         (SideEffect::None, RetrySafety::Safe),
         (SideEffect::None, RetrySafety::KeyRequired),
@@ -93,22 +97,27 @@ fn resume_preserves_permitted_retry_and_pure_bypass_outcomes() -> Result<(), Str
         (SideEffect::Destroys, RetrySafety::Safe),
         (SideEffect::Destroys, RetrySafety::KeyRequired),
     ] {
-        let contract = contract(side_effect, retry_safety)?;
+        let contract = contract(side_effect, retry_safety)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
         let result = resume_action_outcome(&ticket(3), failure(RetryPolicy::Retryable), &contract);
         match result {
             Ok(RuntimeSignal::AwaitingAction(retry)) => {
-                assert_eq!(retry.run, RunId::new(10));
-                assert_eq!(retry.step, StepIdx::new(7));
-                assert_eq!(retry.action, ActionId::new(5));
-                assert_eq!(retry.seq, SeqNo::new(12));
-                assert_eq!(retry.run_attempt, 1);
-                assert_eq!(retry.attempt, 2);
-                assert_eq!(retry.capacity, 3);
-                assert_eq!(retry.fencing_token, 0);
+                proptest::prop_assert_eq!(retry.run, RunId::new(10));
+                proptest::prop_assert_eq!(retry.step, StepIdx::new(7));
+                proptest::prop_assert_eq!(retry.action, ActionId::new(5));
+                proptest::prop_assert_eq!(retry.seq, SeqNo::new(12));
+                proptest::prop_assert_eq!(retry.run_attempt, 1);
+                proptest::prop_assert_eq!(retry.attempt, 2);
+                proptest::prop_assert_eq!(retry.capacity, 3);
+                proptest::prop_assert_eq!(retry.fencing_token, 0);
             }
-            other => return Err(format!("{side_effect:?}/{retry_safety:?}: {other:?}")),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "{side_effect:?}/{retry_safety:?}: {other:?}"
+                )));
+            }
         }
-        assert_eq!(
+        proptest::prop_assert_eq!(
             resume_action_outcome(&ticket(1), failure(RetryPolicy::Retryable), &contract),
             Err(RuntimeEngineError::RetryExhausted {
                 action: ActionId::new(5),
@@ -120,7 +129,8 @@ fn resume_preserves_permitted_retry_and_pure_bypass_outcomes() -> Result<(), Str
 }
 
 #[test]
-fn resume_refuses_nonretryable_failure_for_every_current_contract_class() -> Result<(), String> {
+fn resume_refuses_nonretryable_failure_for_every_current_contract_class()
+-> proptest::test_runner::TestCaseResult {
     for side_effect in [
         SideEffect::None,
         SideEffect::Writes,
@@ -133,11 +143,13 @@ fn resume_refuses_nonretryable_failure_for_every_current_contract_class() -> Res
             RetrySafety::KeyRequired,
             RetrySafety::Unsafe,
         ] {
-            let contract = contract(side_effect, retry_safety)?;
-            assert_eq!(
+            let contract = contract(side_effect, retry_safety)
+                .map_err(proptest::test_runner::TestCaseError::fail)?;
+            proptest::prop_assert_eq!(
                 resume_action_outcome(&ticket(3), failure(RetryPolicy::NonRetryable), &contract),
                 Err(refusal()),
-                "{side_effect:?}/{retry_safety:?}"
+                "{}",
+                format_args!("{side_effect:?}/{retry_safety:?}")
             );
         }
     }
@@ -145,7 +157,8 @@ fn resume_refuses_nonretryable_failure_for_every_current_contract_class() -> Res
 }
 
 #[test]
-fn resume_reports_sequence_overflow_for_permitted_retry_below_capacity() -> Result<(), String> {
+fn resume_reports_sequence_overflow_for_permitted_retry_below_capacity()
+-> proptest::test_runner::TestCaseResult {
     let original = ActionTicket {
         seq: SeqNo::new(u64::MAX),
         ..ticket(3)
@@ -155,52 +168,60 @@ fn resume_reports_sequence_overflow_for_permitted_retry_below_capacity() -> Resu
         (SideEffect::Writes, RetrySafety::KeyRequired),
         (SideEffect::None, RetrySafety::Unsafe),
     ] {
-        let contract = contract(side_effect, retry_safety)?;
-        assert_eq!(
+        let contract = contract(side_effect, retry_safety)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        proptest::prop_assert_eq!(
             resume_action_outcome(&original, failure(RetryPolicy::Retryable), &contract),
             Err(RuntimeEngineError::Core(
                 EngineError::InternalInvariantViolation {
                     reason: "seq_overflow_on_retry".into(),
                 }
             )),
-            "{side_effect:?}/{retry_safety:?}"
+            "{}",
+            format_args!("{side_effect:?}/{retry_safety:?}")
         );
     }
     Ok(())
 }
 
 #[test]
-fn resume_refuses_unsafe_effects_before_sequence_overflow() -> Result<(), String> {
-    let contract = contract(SideEffect::Writes, RetrySafety::Unsafe)?;
+fn resume_refuses_unsafe_effects_before_sequence_overflow() -> proptest::test_runner::TestCaseResult
+{
+    let contract = contract(SideEffect::Writes, RetrySafety::Unsafe)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     for capacity in [3, 1] {
         let original = ActionTicket {
             seq: SeqNo::new(u64::MAX),
             ..ticket(capacity)
         };
-        assert_eq!(
+        proptest::prop_assert_eq!(
             resume_action_outcome(&original, failure(RetryPolicy::Retryable), &contract),
             Err(refusal()),
-            "capacity={capacity}"
+            "{}",
+            format_args!("capacity={capacity}")
         );
     }
     Ok(())
 }
 
 #[test]
-fn resume_reports_exhaustion_before_sequence_overflow_for_permitted_retry() -> Result<(), String> {
+fn resume_reports_exhaustion_before_sequence_overflow_for_permitted_retry()
+-> proptest::test_runner::TestCaseResult {
     let original = ActionTicket {
         seq: SeqNo::new(u64::MAX),
         ..ticket(1)
     };
     for retry_safety in [RetrySafety::Safe, RetrySafety::KeyRequired] {
-        let contract = contract(SideEffect::Writes, retry_safety)?;
-        assert_eq!(
+        let contract = contract(SideEffect::Writes, retry_safety)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        proptest::prop_assert_eq!(
             resume_action_outcome(&original, failure(RetryPolicy::Retryable), &contract),
             Err(RuntimeEngineError::RetryExhausted {
                 action: ActionId::new(5),
                 attempts: 1,
             }),
-            "{retry_safety:?}"
+            "{}",
+            format_args!("{retry_safety:?}")
         );
     }
     Ok(())

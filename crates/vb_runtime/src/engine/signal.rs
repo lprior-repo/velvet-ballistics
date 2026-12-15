@@ -68,22 +68,23 @@ mod tests {
     }
 
     #[test]
-    fn awaiting_action_produces_zeroed_ticket() {
+    fn awaiting_action_produces_zeroed_ticket() -> proptest::test_runner::TestCaseResult {
         let result = runtime_from_core(EngineSignal::AwaitingAction);
         match result {
             RuntimeSignal::AwaitingAction(ticket) => {
-                assert_eq!(ticket.run, RunId::ZERO);
-                assert_eq!(ticket.step, StepIdx::ZERO);
-                assert_eq!(ticket.seq, SeqNo::ZERO);
-                assert_eq!(ticket.action, ActionId::new(0));
-                assert_eq!(ticket.attempt, 1);
-                assert_eq!(ticket.idempotency_key, 0);
+                proptest::prop_assert_eq!(ticket.run, RunId::ZERO);
+                proptest::prop_assert_eq!(ticket.step, StepIdx::ZERO);
+                proptest::prop_assert_eq!(ticket.seq, SeqNo::ZERO);
+                proptest::prop_assert_eq!(ticket.action, ActionId::new(0));
+                proptest::prop_assert_eq!(ticket.attempt, 1);
+                proptest::prop_assert_eq!(ticket.idempotency_key, 0);
             }
             other => {
                 let msg = format!("expected AwaitingAction, got {other:?}");
-                panic!("{msg}");
+                return Err(proptest::test_runner::TestCaseError::fail(msg));
             }
         }
+        Ok(())
     }
 
     #[test]
@@ -155,16 +156,22 @@ mod tests {
     }
 
     #[test]
-    fn unknown_engine_signal_marker_carries_debug_payload() {
+    fn unknown_engine_signal_marker_carries_debug_payload() -> proptest::test_runner::TestCaseResult
+    {
         let marker = RuntimeSignal::UnknownEngineSignal {
             signal_debug: "FutureVariant".to_owned(),
         };
         match marker {
             RuntimeSignal::UnknownEngineSignal { signal_debug } => {
-                assert_eq!(signal_debug, "FutureVariant");
+                proptest::prop_assert_eq!(signal_debug, "FutureVariant");
             }
-            other => panic!("expected UnknownEngineSignal, got {other:?}"),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected UnknownEngineSignal, got {other:?}"
+                )));
+            }
         }
+        Ok(())
     }
 
     #[test]

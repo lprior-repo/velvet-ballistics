@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-use std::error::Error;
+use proptest::test_runner::TestCaseError;
 use std::sync::Arc;
 use vb_core::action::{
     ActionFailure, ActionFailureCode, ActionOutputReady, ActionTicket, RetryPolicy as VbRetryPolicy,
@@ -13,12 +13,9 @@ use vb_core::workflow::{
 use vb_runtime::RuntimeError;
 use vb_runtime::journal::VolatileRuntimeJournal;
 use vb_runtime::shard::{Shard, ShardCommand, ShardConfig};
-type TestResult<T> = Result<T, Box<dyn Error>>;
+type TestResult<T> = Result<T, TestCaseError>;
 
-fn make_contract(
-    id: u16,
-    name: &str,
-) -> Result<vb_core::action::ActionContract, Box<dyn std::error::Error>> {
+fn make_contract(id: u16, name: &str) -> TestResult<vb_core::action::ActionContract> {
     Ok(vb_core::action::ActionContract {
         id: ActionId::new(id),
         name: vb_core::action::ActionName::new(name)?,
@@ -34,7 +31,7 @@ fn make_contract(
     })
 }
 
-fn setconst_do_workflow(action_id: u16) -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
+fn setconst_do_workflow(action_id: u16) -> TestResult<CompiledWorkflow> {
     let set = node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -76,7 +73,7 @@ fn setconst_do_workflow(action_id: u16) -> Result<CompiledWorkflow, Box<dyn std:
         resource_contract: ResourceContract::DEFAULT,
         input_slots: Box::from([]),
     })
-    .map_err(|e| format!("workflow must compile: {}", e).into())
+    .map_err(|e| TestCaseError::fail(format!("workflow must compile: {e}")))
 }
 
 fn non_retryable_failure() -> ActionFailure {
@@ -125,10 +122,10 @@ fn submit(shard: &mut Shard, run: RunId) -> TestResult<ActionTicket> {
         caps: CapabilitySet::empty(),
         action_contracts: Box::from([make_contract(0, "valid")?]),
     })?;
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     shard
         .pending_action_get(run)
-        .ok_or_else(|| "missing issued ticket".into())
+        .ok_or_else(|| TestCaseError::fail("missing issued ticket"))
 }
 fn corrupted(mut ticket: ActionTicket, case: Tamper, other: RunId) -> TestResult<ActionTicket> {
     match case {
@@ -138,15 +135,27 @@ fn corrupted(mut ticket: ActionTicket, case: Tamper, other: RunId) -> TestResult
         Tamper::Action => ticket.action = ActionId::new(99),
         Tamper::ZeroAttempt => ticket.attempt = 0,
         Tamper::FutureAttempt => {
-            ticket.attempt = ticket.attempt.checked_add(1).ok_or("attempt overflow")?
+            ticket.attempt = ticket
+                .attempt
+                .checked_add(1)
+                .ok_or_else(|| TestCaseError::fail("attempt overflow"))?
         }
         Tamper::ZeroCapacity => ticket.capacity = 0,
         Tamper::Capacity => {
-            ticket.capacity = ticket.capacity.checked_add(1).ok_or("capacity overflow")?
+            ticket.capacity = ticket
+                .capacity
+                .checked_add(1)
+                .ok_or_else(|| TestCaseError::fail("capacity overflow"))?
         }
         Tamper::Key => ticket.idempotency_key ^= 1,
         Tamper::Sequence => {
-            ticket.seq = SeqNo::new(ticket.seq.get().checked_add(1).ok_or("sequence overflow")?);
+            ticket.seq = SeqNo::new(
+                ticket
+                    .seq
+                    .get()
+                    .checked_add(1)
+                    .ok_or_else(|| TestCaseError::fail("sequence overflow"))?,
+            );
             ticket.idempotency_key = vb_core::action::compute_action_idempotency_key(
                 ticket.run,
                 ticket.run_attempt,
@@ -177,7 +186,7 @@ fn check_case(case: Tamper, delivery: Delivery) -> TestResult<()> {
     let before = journal.snapshot()?;
     let state = shard
         .run_state_get(run)
-        .ok_or("missing run before rejection")?;
+        .ok_or_else(|| TestCaseError::fail("missing run before rejection"))?;
     let pc = state.frame.pc();
     let value = *state.frame.read_slot(SlotIdx::ZERO)?;
     let taint = state.frame.read_taint(SlotIdx::ZERO)?;
@@ -202,16 +211,16 @@ fn check_case(case: Tamper, delivery: Delivery) -> TestResult<()> {
         Tamper::MissingRun => RuntimeError::RunNotFound,
         _ => RuntimeError::InvalidActionCompletion,
     };
-    assert_eq!(shard.tick(), Err(expected), "{case:?} via {delivery:?}");
-    assert_eq!(journal.snapshot()?, before, "{case:?} via {delivery:?}");
-    assert_eq!(shard.pending_action_get(run), Some(original));
-    assert_eq!(shard.pending_action_get(other), Some(second));
+    proptest::prop_assert_eq!(shard.tick(), Err(expected), "{:?} via {:?}", case, delivery);
+    proptest::prop_assert_eq!(journal.snapshot()?, before, "{:?} via {:?}", case, delivery);
+    proptest::prop_assert_eq!(shard.pending_action_get(run), Some(original));
+    proptest::prop_assert_eq!(shard.pending_action_get(other), Some(second));
     let state = shard
         .run_state_get(run)
-        .ok_or("missing run after rejection")?;
-    assert_eq!(state.frame.pc(), pc);
-    assert_eq!(state.frame.read_slot(SlotIdx::ZERO)?, &value);
-    assert_eq!(state.frame.read_taint(SlotIdx::ZERO)?, taint);
+        .ok_or_else(|| TestCaseError::fail("missing run after rejection"))?;
+    proptest::prop_assert_eq!(state.frame.pc(), pc);
+    proptest::prop_assert_eq!(state.frame.read_slot(SlotIdx::ZERO)?, &value);
+    proptest::prop_assert_eq!(state.frame.read_taint(SlotIdx::ZERO)?, taint);
     Ok(())
 }
 #[test]

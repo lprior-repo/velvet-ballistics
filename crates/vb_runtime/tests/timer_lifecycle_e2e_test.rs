@@ -169,7 +169,7 @@ fn stress_many_timers_interleaved_with_cancels_and_fires() {
     let far_future = base + Duration::from_secs(10);
     let fired = wheel.fire_expired(far_future);
 
-    let expected = 50 - ((50 + 2) / 3);
+    let expected = 50 - 50_usize.div_ceil(3);
     assert_eq!(fired.len(), expected);
     assert!(wheel.is_empty());
 }

@@ -1,84 +1,90 @@
-
-
 use super::TimerTick;
 
 fn run_numeric(id: u64) -> super::RunId {
     super::RunId::new(id)
 }
 
-
 #[test]
-fn advance_clock_to_accepts_forward_tick() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.advance_clock_to(TimerTick::new(10)), Ok(()));
-    assert_eq!(shard.current_tick(), TimerTick::new(10));
+fn advance_clock_to_accepts_forward_tick() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(10)), Ok(()));
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(10));
+    Ok(())
 }
 
 #[test]
-fn advance_clock_to_accepts_equal_tick() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.advance_clock_to(TimerTick::new(5)), Ok(()));
-    assert_eq!(shard.advance_clock_to(TimerTick::new(5)), Ok(()));
-    assert_eq!(shard.current_tick(), TimerTick::new(5));
+fn advance_clock_to_accepts_equal_tick() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(5)), Ok(()));
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(5)), Ok(()));
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(5));
+    Ok(())
 }
 
 #[test]
-fn advance_clock_to_rejects_backward_tick() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.advance_clock_to(TimerTick::new(10)), Ok(()));
+fn advance_clock_to_rejects_backward_tick() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(10)), Ok(()));
     let result = shard.advance_clock_to(TimerTick::new(5));
-    assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
-    assert_eq!(shard.current_tick(), TimerTick::new(10));
+    proptest::prop_assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(10));
+    Ok(())
 }
 
 #[test]
-fn advance_clock_to_rejects_backward_from_zero() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.current_tick(), TimerTick::new(0));
-    assert_eq!(shard.advance_clock_to(TimerTick::new(0)), Ok(()));
+fn advance_clock_to_rejects_backward_from_zero() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(0));
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(0)), Ok(()));
+    Ok(())
 }
 
 #[test]
-fn advance_clock_to_multiple_forward_steps() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.advance_clock_to(TimerTick::new(100)), Ok(()));
-    assert_eq!(shard.advance_clock_to(TimerTick::new(200)), Ok(()));
-    assert_eq!(shard.advance_clock_to(TimerTick::new(500)), Ok(()));
-    assert_eq!(shard.current_tick(), TimerTick::new(500));
+fn advance_clock_to_multiple_forward_steps() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(100)), Ok(()));
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(200)), Ok(()));
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(500)), Ok(()));
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(500));
+    Ok(())
 }
 
 #[test]
-fn advance_clock_to_accepts_max_u64_tick() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.advance_clock_to(TimerTick::new(u64::MAX)), Ok(()));
-    assert_eq!(shard.current_tick(), TimerTick::new(u64::MAX));
+fn advance_clock_to_accepts_max_u64_tick() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(u64::MAX)), Ok(()));
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(u64::MAX));
+    Ok(())
 }
 
 #[test]
-fn advance_clock_to_accepts_zero_tick_when_current_is_zero() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.current_tick(), TimerTick::new(0));
-    assert_eq!(shard.advance_clock_to(TimerTick::new(0)), Ok(()));
+fn advance_clock_to_accepts_zero_tick_when_current_is_zero() -> proptest::test_runner::TestCaseResult
+{
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(0));
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(0)), Ok(()));
+    Ok(())
 }
 
 #[test]
-fn advance_clock_to_rejects_slightly_backward() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.advance_clock_to(TimerTick::new(1000)), Ok(()));
+fn advance_clock_to_rejects_slightly_backward() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(1000)), Ok(()));
     let result = shard.advance_clock_to(TimerTick::new(999));
-    assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
-    assert_eq!(shard.current_tick(), TimerTick::new(1000));
-}
-
-
-#[test]
-fn current_tick_starts_at_zero() {
-    let shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.current_tick(), TimerTick::new(0));
+    proptest::prop_assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(1000));
+    Ok(())
 }
 
 #[test]
-fn current_tick_starts_at_zero_for_custom_config() {
+fn current_tick_starts_at_zero() -> proptest::test_runner::TestCaseResult {
+    let shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(0));
+    Ok(())
+}
+
+#[test]
+fn current_tick_starts_at_zero_for_custom_config() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 128,
@@ -87,47 +93,60 @@ fn current_tick_starts_at_zero_for_custom_config() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Strict,
     };
-    let shard = Shard::new(config).expect("valid test configuration");
-    assert_eq!(shard.current_tick(), TimerTick::new(0));
+    let shard = Shard::new(config)?;
+    proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(0));
+    Ok(())
 }
 
 #[test]
-fn current_tick_reflects_last_advance() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
+fn current_tick_reflects_last_advance() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
     for tick in &[1u64, 10, 100, 1000, 10_000] {
-        assert_eq!(shard.advance_clock_to(TimerTick::new(*tick)), Ok(()));
-        assert_eq!(shard.current_tick(), TimerTick::new(*tick));
+        proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(*tick)), Ok(()));
+        proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(*tick));
     }
+    Ok(())
 }
 
 #[test]
-fn current_tick_is_read_only_and_idempotent() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.advance_clock_to(TimerTick::new(42)), Ok(()));
+fn current_tick_is_read_only_and_idempotent() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(42)), Ok(()));
     for _ in 0..5 {
-        assert_eq!(shard.current_tick(), TimerTick::new(42));
+        proptest::prop_assert_eq!(shard.current_tick(), TimerTick::new(42));
     }
-}
-
-
-#[test]
-fn next_pending_timer_generation_returns_one_for_no_timer() {
-    let shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.next_pending_timer_generation(run_numeric(1)), Some(1));
+    Ok(())
 }
 
 #[test]
-fn next_pending_timer_generation_returns_one_for_multiple_unknown_runs() {
-    let shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.next_pending_timer_generation(run_numeric(42)), Some(1));
-    assert_eq!(shard.next_pending_timer_generation(run_numeric(99)), Some(1));
+fn next_pending_timer_generation_returns_one_for_no_timer() -> proptest::test_runner::TestCaseResult
+{
+    let shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(run_numeric(1)), Some(1));
+    Ok(())
 }
 
 #[test]
-fn next_pending_timer_generation_increments_for_existing_timer() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
+fn next_pending_timer_generation_returns_one_for_multiple_unknown_runs()
+-> proptest::test_runner::TestCaseResult {
+    let shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(
+        shard.next_pending_timer_generation(run_numeric(42)),
+        Some(1)
+    );
+    proptest::prop_assert_eq!(
+        shard.next_pending_timer_generation(run_numeric(99)),
+        Some(1)
+    );
+    Ok(())
+}
+
+#[test]
+fn next_pending_timer_generation_increments_for_existing_timer()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
     let r = run_numeric(1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             r,
@@ -140,14 +159,16 @@ fn next_pending_timer_generation_increments_for_existing_timer() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.next_pending_timer_generation(r), Some(6));
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(r), Some(6));
+    Ok(())
 }
 
 #[test]
-fn next_pending_timer_generation_increments_from_one_to_two() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
+fn next_pending_timer_generation_increments_from_one_to_two()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
     let r = run_numeric(1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             r,
@@ -160,14 +181,16 @@ fn next_pending_timer_generation_increments_from_one_to_two() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.next_pending_timer_generation(r), Some(2));
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(r), Some(2));
+    Ok(())
 }
 
 #[test]
-fn next_pending_timer_generation_returns_none_at_max_u64() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
+fn next_pending_timer_generation_returns_none_at_max_u64() -> proptest::test_runner::TestCaseResult
+{
+    let mut shard = Shard::new(ShardConfig::default())?;
     let r = run_numeric(1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             r,
@@ -180,14 +203,16 @@ fn next_pending_timer_generation_returns_none_at_max_u64() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.next_pending_timer_generation(r), None);
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(r), None);
+    Ok(())
 }
 
 #[test]
-fn next_pending_timer_generation_does_not_mutate_on_overflow_check() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
+fn next_pending_timer_generation_does_not_mutate_on_overflow_check()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
     let r = run_numeric(1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             r,
@@ -200,18 +225,19 @@ fn next_pending_timer_generation_does_not_mutate_on_overflow_check() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.next_pending_timer_generation(r), None);
-    assert_eq!(shard.next_pending_timer_generation(r), None);
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(r), None);
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(r), None);
     let timer = shard.pending_timer_get(r);
-    assert_eq!(timer.map(|t| t.generation), Some(u64::MAX));
+    proptest::prop_assert_eq!(timer.map(|t| t.generation), Some(u64::MAX));
+    Ok(())
 }
 
 #[test]
-fn next_pending_timer_generation_is_independent_per_run() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
+fn next_pending_timer_generation_is_independent_per_run() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
     let r1 = run_numeric(1);
     let r2 = run_numeric(2);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             r1,
@@ -224,7 +250,7 @@ fn next_pending_timer_generation_is_independent_per_run() {
         ),
         Ok(None)
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             r2,
@@ -237,17 +263,19 @@ fn next_pending_timer_generation_is_independent_per_run() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.next_pending_timer_generation(r1), Some(4));
-    assert_eq!(shard.next_pending_timer_generation(r2), Some(8));
-    assert_eq!(shard.pending_timer_get(r1).map(|t| t.generation), Some(3));
-    assert_eq!(shard.pending_timer_get(r2).map(|t| t.generation), Some(7));
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(r1), Some(4));
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(r2), Some(8));
+    proptest::prop_assert_eq!(shard.pending_timer_get(r1).map(|t| t.generation), Some(3));
+    proptest::prop_assert_eq!(shard.pending_timer_get(r2).map(|t| t.generation), Some(7));
+    Ok(())
 }
 
 #[test]
-fn next_pending_timer_generation_at_max_minus_one_returns_max() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
+fn next_pending_timer_generation_at_max_minus_one_returns_max()
+-> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
     let r = run_numeric(1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             r,
@@ -260,21 +288,22 @@ fn next_pending_timer_generation_at_max_minus_one_returns_max() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.next_pending_timer_generation(r), Some(u64::MAX));
-}
-
-
-#[test]
-fn pending_timer_count_starts_at_zero_numeric_seam() {
-    let shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.pending_timer_count(), 0);
+    proptest::prop_assert_eq!(shard.next_pending_timer_generation(r), Some(u64::MAX));
+    Ok(())
 }
 
 #[test]
-fn pending_timer_count_reflects_insertions_numeric_seam() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    assert_eq!(shard.pending_timer_count(), 0);
-    assert_eq!(
+fn pending_timer_count_starts_at_zero_numeric_seam() -> proptest::test_runner::TestCaseResult {
+    let shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    Ok(())
+}
+
+#[test]
+fn pending_timer_count_reflects_insertions_numeric_seam() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             run_numeric(1),
@@ -287,8 +316,8 @@ fn pending_timer_count_reflects_insertions_numeric_seam() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.pending_timer_count(), 1);
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             run_numeric(2),
@@ -301,15 +330,15 @@ fn pending_timer_count_reflects_insertions_numeric_seam() {
         ),
         Ok(None)
     );
-    assert_eq!(shard.pending_timer_count(), 2);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 2);
+    Ok(())
 }
 
-
 #[test]
-fn advance_clock_to_does_not_affect_pending_timers() {
-    let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
+fn advance_clock_to_does_not_affect_pending_timers() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(ShardConfig::default())?;
     let r = run_numeric(1);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         insert_pending_timer_for_live_run(
             &mut shard,
             r,
@@ -323,7 +352,8 @@ fn advance_clock_to_does_not_affect_pending_timers() {
         Ok(None)
     );
     let count_before = shard.pending_timer_count();
-    assert_eq!(shard.advance_clock_to(TimerTick::new(100)), Ok(()));
-    assert_eq!(shard.pending_timer_count(), count_before);
-    assert!(shard.pending_timer_contains(r));
+    proptest::prop_assert_eq!(shard.advance_clock_to(TimerTick::new(100)), Ok(()));
+    proptest::prop_assert_eq!(shard.pending_timer_count(), count_before);
+    proptest::prop_assert!(shard.pending_timer_contains(r));
+    Ok(())
 }

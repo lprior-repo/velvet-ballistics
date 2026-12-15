@@ -18,7 +18,6 @@
         clippy::boxed_local,
         clippy::clone_on_copy,
         clippy::cloned_ref_to_slice_refs,
-        clippy::expect_used,
         clippy::get_first,
         clippy::indexing_slicing,
         clippy::let_underscore_must_use,
@@ -29,13 +28,10 @@
         clippy::map_flatten,
         clippy::needless_return,
         clippy::ok_expect,
-        clippy::panic,
-        clippy::panic_in_result_fn,
         clippy::redundant_closure,
         clippy::redundant_locals,
         clippy::type_complexity,
         clippy::unnecessary_fallible_conversions,
-        clippy::unwrap_used,
         clippy::approx_constant
     )
 )]

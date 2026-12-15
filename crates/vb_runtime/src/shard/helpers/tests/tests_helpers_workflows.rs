@@ -12,8 +12,8 @@ fn ticket(run: RunId, step: StepIdx, attempt: u16) -> ActionTicket {
     }
 }
 
-
-fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+fn suspended_workflow()
+-> Result<Option<vb_core::workflow::CompiledWorkflow>, proptest::test_runner::TestCaseError> {
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
@@ -43,10 +43,13 @@ fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    Some(vb_core::workflow::CompiledWorkflow::try_from_parts(parts).expect("suspended_workflow"))
+    Ok(Some(vb_core::workflow::CompiledWorkflow::try_from_parts(
+        parts,
+    )?))
 }
 
-fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+fn finished_workflow()
+-> Result<Option<vb_core::workflow::CompiledWorkflow>, proptest::test_runner::TestCaseError> {
     let set_const = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -79,11 +82,13 @@ fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
         resource_contract: ResourceContract::DEFAULT,
         input_slots: Box::from([]),
     };
-    Some(vb_core::workflow::CompiledWorkflow::try_from_parts(parts).expect("finished_workflow"))
+    Ok(Some(vb_core::workflow::CompiledWorkflow::try_from_parts(
+        parts,
+    )?))
 }
 
-
-fn wait_workflow_no_next() -> Option<vb_core::workflow::CompiledWorkflow> {
+fn wait_workflow_no_next()
+-> Result<Option<vb_core::workflow::CompiledWorkflow>, proptest::test_runner::TestCaseError> {
     let wait = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::WaitUntil {
@@ -112,18 +117,25 @@ fn wait_workflow_no_next() -> Option<vb_core::workflow::CompiledWorkflow> {
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    Some(vb_core::workflow::CompiledWorkflow::try_from_parts(parts).expect("wait_workflow_no_next"))
+    Ok(Some(vb_core::workflow::CompiledWorkflow::try_from_parts(
+        parts,
+    )?))
 }
 
 #[test]
-fn advance_after_timer_fire_rejects_wait_until_without_next() {
-    let Some(wf) = wait_workflow_no_next() else {
-        return;
+fn advance_after_timer_fire_rejects_wait_until_without_next()
+-> proptest::test_runner::TestCaseResult {
+    let Some(wf) = wait_workflow_no_next()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
 
     let timer = PendingTimer {
         step: StepIdx::ZERO,
@@ -132,11 +144,12 @@ fn advance_after_timer_fire_rejects_wait_until_without_next() {
         deadline: std::time::Instant::now(),
     };
     let result = advance_after_timer_fire(&mut state, timer);
-    assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
+    proptest::prop_assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
+    Ok(())
 }
 
-
-fn wait_event_with_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+fn wait_event_with_timeout_workflow()
+-> Result<Option<vb_core::workflow::CompiledWorkflow>, proptest::test_runner::TestCaseError> {
     let wait_event = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::WaitEvent {
@@ -181,25 +194,29 @@ fn wait_event_with_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkf
             },
         ]),
     };
-    Some(
-        vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
-            .expect("wait_event_with_timeout_workflow"),
-    )
+    Ok(Some(vb_core::workflow::CompiledWorkflow::try_from_parts(
+        parts,
+    )?))
 }
 
 #[test]
-fn timer_required_for_wait_event_with_timeout() {
-    let Some(wf) = wait_event_with_timeout_workflow() else {
-        return;
+fn timer_required_for_wait_event_with_timeout() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = wait_event_with_timeout_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(timer_registration_required(&state, StepIdx::ZERO), true);
+    proptest::prop_assert_eq!(timer_registration_required(&state, StepIdx::ZERO), true);
+    Ok(())
 }
 
-
-fn ask_with_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+fn ask_with_timeout_workflow()
+-> Result<Option<vb_core::workflow::CompiledWorkflow>, proptest::test_runner::TestCaseError> {
     let ask = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Ask {
@@ -252,25 +269,29 @@ fn ask_with_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
             },
         ]),
     };
-    Some(
-        vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
-            .expect("ask_with_timeout_workflow"),
-    )
+    Ok(Some(vb_core::workflow::CompiledWorkflow::try_from_parts(
+        parts,
+    )?))
 }
 
 #[test]
-fn timer_required_for_ask_with_timeout() {
-    let Some(wf) = ask_with_timeout_workflow() else {
-        return;
+fn timer_required_for_ask_with_timeout() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = ask_with_timeout_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(timer_registration_required(&state, StepIdx::ZERO), true);
+    proptest::prop_assert_eq!(timer_registration_required(&state, StepIdx::ZERO), true);
+    Ok(())
 }
 
-
-fn ask_without_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+fn ask_without_timeout_workflow()
+-> Result<Option<vb_core::workflow::CompiledWorkflow>, proptest::test_runner::TestCaseError> {
     let ask = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Ask {
@@ -308,51 +329,65 @@ fn ask_without_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkflow>
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    Some(
-        vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
-            .expect("ask_without_timeout_workflow"),
-    )
+    Ok(Some(vb_core::workflow::CompiledWorkflow::try_from_parts(
+        parts,
+    )?))
 }
 
 #[test]
-fn timer_not_required_for_ask_without_timeout() {
-    let Some(wf) = ask_without_timeout_workflow() else {
-        return;
+fn timer_not_required_for_ask_without_timeout() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = ask_without_timeout_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(timer_registration_required(&state, StepIdx::ZERO), false);
+    proptest::prop_assert_eq!(timer_registration_required(&state, StepIdx::ZERO), false);
+    Ok(())
 }
 
-
 #[test]
-fn validate_action_completion_accepts_running_step_with_matching_action() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn validate_action_completion_accepts_running_step_with_matching_action()
+-> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 1;
     }
 
     let t = ticket(RunId::new(1), StepIdx::ZERO, 1);
     let result = validate_action_completion(&state, t);
-    assert_eq!(result, Ok(()));
+    proptest::prop_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn validate_action_completion_accepts_matching_current_attempt() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn validate_action_completion_accepts_matching_current_attempt()
+-> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 2;
     }
@@ -364,18 +399,24 @@ fn validate_action_completion_accepts_matching_current_attempt() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 2)
         },
     );
-    assert_eq!(result, Ok(()));
+    proptest::prop_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn validate_action_completion_rejects_stale_attempt_without_state_change() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn validate_action_completion_rejects_stale_attempt_without_state_change()
+-> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
     let pc_before = state.frame.pc();
     let executed_before = state.frame.executed();
     let frame_before = state.frame.clone();
@@ -390,32 +431,37 @@ fn validate_action_completion_rejects_stale_attempt_without_state_change() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 2)
         },
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::StaleAttempt {
             incoming: 2,
             current: 3
         })
     );
-    assert_eq!(state.action_attempts.get(0).copied(), Some(3));
-    assert_eq!(state.frame.pc(), pc_before);
-    assert_eq!(state.frame.executed(), executed_before);
-    assert_eq!(state.frame, frame_before);
-    assert_eq!(
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(3));
+    proptest::prop_assert_eq!(state.frame.pc(), pc_before);
+    proptest::prop_assert_eq!(state.frame.executed(), executed_before);
+    proptest::prop_assert_eq!(&state.frame, &frame_before);
+    proptest::prop_assert_eq!(
         state.frame.step_state(StepIdx::ZERO),
         Ok(StepState::Running)
     );
+    Ok(())
 }
 
 #[test]
-fn validate_action_completion_rejects_zero_attempt() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn validate_action_completion_rejects_zero_attempt() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
 
     let result = validate_action_completion(
         &state,
@@ -424,21 +470,26 @@ fn validate_action_completion_rejects_zero_attempt() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 0)
         },
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::AttemptBeyondMax { attempt: 0, max: 3 })
     );
+    Ok(())
 }
 
 #[test]
-fn validate_action_completion_rejects_zero_capacity() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn validate_action_completion_rejects_zero_capacity() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
 
     let result = validate_action_completion(
         &state,
@@ -447,21 +498,27 @@ fn validate_action_completion_rejects_zero_capacity() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 1)
         },
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::AttemptBeyondMax { attempt: 1, max: 0 })
     );
+    Ok(())
 }
 
 #[test]
-fn validate_action_completion_rejects_attempt_beyond_max() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn validate_action_completion_rejects_attempt_beyond_max() -> proptest::test_runner::TestCaseResult
+{
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
 
     let result = validate_action_completion(
         &state,
@@ -470,19 +527,25 @@ fn validate_action_completion_rejects_attempt_beyond_max() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 4)
         },
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::AttemptBeyondMax { attempt: 4, max: 3 })
     );
+    Ok(())
 }
 
 #[test]
-fn normalize_scheduled_ticket_promotes_attempts_one_two_three() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn normalize_scheduled_ticket_promotes_attempts_one_two_three()
+-> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let first = normalize_scheduled_ticket(
         &state,
@@ -491,7 +554,7 @@ fn normalize_scheduled_ticket_promotes_attempts_one_two_three() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 1)
         },
     );
-    assert_eq!(first.map(|t| t.attempt), Ok(1));
+    proptest::prop_assert_eq!(first.map(|t| t.attempt), Ok(1));
 
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 2;
@@ -503,7 +566,7 @@ fn normalize_scheduled_ticket_promotes_attempts_one_two_three() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 1)
         },
     );
-    assert_eq!(second.map(|t| t.attempt), Ok(2));
+    proptest::prop_assert_eq!(second.map(|t| t.attempt), Ok(2));
 
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 3;
@@ -515,16 +578,22 @@ fn normalize_scheduled_ticket_promotes_attempts_one_two_three() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 1)
         },
     );
-    assert_eq!(third.map(|t| t.attempt), Ok(3));
+    proptest::prop_assert_eq!(third.map(|t| t.attempt), Ok(3));
+    Ok(())
 }
 
 #[test]
-fn normalize_scheduled_ticket_rejects_zero_capacity_as_attempt_beyond_max() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn normalize_scheduled_ticket_rejects_zero_capacity_as_attempt_beyond_max()
+-> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let result = normalize_scheduled_ticket(
         &state,
@@ -533,19 +602,25 @@ fn normalize_scheduled_ticket_rejects_zero_capacity_as_attempt_beyond_max() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 0)
         },
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::AttemptBeyondMax { attempt: 1, max: 0 })
     );
+    Ok(())
 }
 
 #[test]
-fn normalize_scheduled_ticket_rejects_attempt_beyond_max_with_exact_error() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn normalize_scheduled_ticket_rejects_attempt_beyond_max_with_exact_error()
+-> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 4;
@@ -557,23 +632,27 @@ fn normalize_scheduled_ticket_rejects_attempt_beyond_max_with_exact_error() {
             ..ticket(RunId::new(1), StepIdx::ZERO, 1)
         },
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::AttemptBeyondMax { attempt: 4, max: 3 })
     );
-    assert_eq!(state.action_attempts.get(0).copied(), Some(4));
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(4));
+    Ok(())
 }
 
-
 #[test]
-fn validate_action_completion_rejects_wrong_action_id() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn validate_action_completion_rejects_wrong_action_id() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
 
     let t = ActionTicket {
         run: RunId::new(1),
@@ -587,33 +666,41 @@ fn validate_action_completion_rejects_wrong_action_id() {
         fencing_token: 0,
     };
     let result = validate_action_completion(&state, t);
-    assert_eq!(result, Err(RuntimeError::InvalidActionCompletion));
+    proptest::prop_assert_eq!(result, Err(RuntimeError::InvalidActionCompletion));
+    Ok(())
 }
 
-
 #[test]
-fn advance_after_action_completion_advances_pc_to_next() {
-    let Some(wf) = finished_workflow() else {
-        return;
+fn advance_after_action_completion_advances_pc_to_next() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = finished_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let result = advance_after_action_completion(&mut state, StepIdx::ZERO);
-    assert_eq!(result, Ok(()));
-    assert_eq!(state.frame.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(result, Ok(()));
+    proptest::prop_assert_eq!(state.frame.pc(), StepIdx::new(1));
+    Ok(())
 }
 
-
 #[test]
-fn seed_input_slots_rejects_out_of_bounds_slot() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn seed_input_slots_rejects_out_of_bounds_slot() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut frame) =
         RunFrame::new(RunId::new(1), wf.entry(), wf.node_count(), wf.slot_count()).ok()
     else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let inputs = Box::from([(SlotIdx::new(99), SlotValue::I64(1))]);
     let node = vb_core::workflow::node(
@@ -644,13 +731,13 @@ fn seed_input_slots_rejects_out_of_bounds_slot() {
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    let workflow = vb_core::workflow::CompiledWorkflow::try_from_parts(parts).unwrap();
+    let workflow = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
     let result = seed_input_slots(&mut frame, &inputs, &workflow);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
             operation: "input_schema_mismatch"
         })
     );
+    Ok(())
 }
-

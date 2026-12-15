@@ -165,7 +165,8 @@ mod taint_enforcement_tests {
     }
 
     #[test]
-    fn secret_and_derived_secret_taints_are_denied_even_with_allowed_rule() -> RuntimeResult<()> {
+    fn secret_and_derived_secret_taints_are_denied_even_with_allowed_rule()
+    -> proptest::test_runner::TestCaseResult {
         let policy = allowed_policy(7);
         for taint in [Taint::Secret, Taint::DerivedFromSecret] {
             let record = policy.evaluate(
@@ -174,16 +175,17 @@ mod taint_enforcement_tests {
                 b"secret-payload",
                 taint,
             )?;
-            assert_eq!(record.outcome, DecisionCode::Denied);
-            assert_eq!(record.layer, PolicyLayer::Live);
-            assert_eq!(record.emergency_influence, InfluenceState::Inactive);
-            assert_eq!(record.taint, taint);
+            proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
+            proptest::prop_assert_eq!(record.layer, PolicyLayer::Live);
+            proptest::prop_assert_eq!(record.emergency_influence, InfluenceState::Inactive);
+            proptest::prop_assert_eq!(record.taint, taint);
         }
         Ok(())
     }
 
     #[test]
-    fn non_secret_taints_still_honor_configured_allowed_rule() -> RuntimeResult<()> {
+    fn non_secret_taints_still_honor_configured_allowed_rule()
+    -> proptest::test_runner::TestCaseResult {
         let policy = allowed_policy(7);
         for taint in [Taint::Clean, Taint::Random, Taint::TimeDependent] {
             let record = policy.evaluate(
@@ -192,15 +194,15 @@ mod taint_enforcement_tests {
                 b"public-payload",
                 taint,
             )?;
-            assert_eq!(record.outcome, DecisionCode::Allowed);
-            assert_eq!(record.layer, PolicyLayer::Live);
-            assert_eq!(record.taint, taint);
+            proptest::prop_assert_eq!(record.outcome, DecisionCode::Allowed);
+            proptest::prop_assert_eq!(record.layer, PolicyLayer::Live);
+            proptest::prop_assert_eq!(record.taint, taint);
         }
         Ok(())
     }
 
     #[test]
-    fn emergency_overlay_precedes_secret_taint_denial() -> RuntimeResult<()> {
+    fn emergency_overlay_precedes_secret_taint_denial() -> proptest::test_runner::TestCaseResult {
         let mut policy = allowed_policy(7);
         policy.activate_emergency_deny();
         let record = policy.evaluate(
@@ -209,10 +211,10 @@ mod taint_enforcement_tests {
             b"secret-payload",
             Taint::Secret,
         )?;
-        assert_eq!(record.outcome, DecisionCode::Denied);
-        assert_eq!(record.layer, PolicyLayer::Emergency);
-        assert_eq!(record.emergency_influence, InfluenceState::Active);
-        assert_eq!(record.taint, Taint::Secret);
+        proptest::prop_assert_eq!(record.outcome, DecisionCode::Denied);
+        proptest::prop_assert_eq!(record.layer, PolicyLayer::Emergency);
+        proptest::prop_assert_eq!(record.emergency_influence, InfluenceState::Active);
+        proptest::prop_assert_eq!(record.taint, Taint::Secret);
         Ok(())
     }
 }

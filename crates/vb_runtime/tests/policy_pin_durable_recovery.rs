@@ -152,7 +152,10 @@ fn forge_admission_with_pin(
         })
         .map_err(|e| format!("prefix policy decode failed: {e}"))?;
 
-    let prefix_len = admission_bytes.len() - rest.len();
+    let prefix_len = admission_bytes
+        .len()
+        .checked_sub(rest.len())
+        .ok_or("invalid admission prefix length")?;
 
     let _pin: RunPolicyPin = postcard::take_from_bytes(rest)
         .map(|(p, r)| {
@@ -286,7 +289,7 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
 
         let admission_pin = get_run_admission_pin(&journal, run)?;
         let RunPolicyPin::Pinned(recorded_pin) =
-            admission_pin.ok_or_else(|| "no RunPolicyPin found in journal")?
+            admission_pin.ok_or("no RunPolicyPin found in journal")?
         else {
             return Err("admission must produce Pinned, not Unverified".to_string());
         };
@@ -304,7 +307,7 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
         let admission = checkpoint
             .admission
             .as_ref()
-            .ok_or_else(|| "checkpoint must contain RunAdmission")?;
+            .ok_or("checkpoint must contain RunAdmission")?;
         let RunPolicyPin::Pinned(checkpoint_recorded) = admission.policy_pin() else {
             return Err("checkpoint policy pin must be Pinned".to_string());
         };
@@ -331,7 +334,7 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
 
         let reopened_pin = get_run_admission_pin(&journal, run)?;
         let RunPolicyPin::Pinned(reopened_recorded) =
-            reopened_pin.ok_or_else(|| "reopened journal must still have admission pin")?
+            reopened_pin.ok_or("reopened journal must still have admission pin")?
         else {
             return Err("reopened pin must be Pinned".to_string());
         };
@@ -346,7 +349,7 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
         let reopened_admission = reopened_checkpoint
             .admission
             .as_ref()
-            .ok_or_else(|| "reopened checkpoint must contain RunAdmission")?;
+            .ok_or("reopened checkpoint must contain RunAdmission")?;
         let RunPolicyPin::Pinned(reopened_checkpoint_recorded) = reopened_admission.policy_pin()
         else {
             return Err("reopened checkpoint pin must be Pinned".to_string());
@@ -408,7 +411,7 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
         let post_recovery_admission = post_recovery_checkpoint
             .admission
             .as_ref()
-            .ok_or_else(|| "post-recovery checkpoint must contain RunAdmission")?;
+            .ok_or("post-recovery checkpoint must contain RunAdmission")?;
         let RunPolicyPin::Pinned(post_recovery_recorded) = post_recovery_admission.policy_pin()
         else {
             return Err("post-recovery policy pin must be Pinned".to_string());
@@ -524,7 +527,7 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
         let admission = checkpoint
             .admission
             .as_ref()
-            .ok_or_else(|| "checkpoint must contain RunAdmission")?;
+            .ok_or("checkpoint must contain RunAdmission")?;
         let RunPolicyPin::Pinned(recorded) = admission.policy_pin() else {
             return Err("checkpoint policy pin must be Pinned".to_string());
         };
@@ -545,7 +548,7 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
     let original_admission = original_checkpoint
         .admission
         .as_ref()
-        .ok_or_else(|| "original checkpoint must have admission")?;
+        .ok_or("original checkpoint must have admission")?;
     let forged_pin = WorkflowDigest::from_bytes([0xFF; 32]);
     let forged_admission = forge_admission_with_pin(original_admission, forged_pin)?;
 
@@ -587,7 +590,7 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
     let still_original_admission = still_original
         .admission
         .as_ref()
-        .ok_or_else(|| "original checkpoint admission must still exist")?;
+        .ok_or("original checkpoint admission must still exist")?;
     let RunPolicyPin::Pinned(still_recorded) = still_original_admission.policy_pin() else {
         return Err("original checkpoint pin must still be Pinned".to_string());
     };
@@ -654,7 +657,7 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
         let admission = checkpoint
             .admission
             .as_ref()
-            .ok_or_else(|| "checkpoint must contain RunAdmission")?;
+            .ok_or("checkpoint must contain RunAdmission")?;
         let RunPolicyPin::Pinned(recorded) = admission.policy_pin() else {
             return Err("checkpoint policy pin must be Pinned".to_string());
         };
@@ -674,7 +677,7 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
     let original_admission = original_checkpoint
         .admission
         .as_ref()
-        .ok_or_else(|| "original checkpoint must have admission")?;
+        .ok_or("original checkpoint must have admission")?;
 
     let real_pin_reconstruction = forge_admission_with_pin(original_admission, policy_digest)?;
     if real_pin_reconstruction != *original_admission {

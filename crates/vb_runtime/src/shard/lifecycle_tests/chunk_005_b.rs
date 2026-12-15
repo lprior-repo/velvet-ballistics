@@ -99,9 +99,7 @@ fn incident_state(
     max_incident_emissions: u64,
     executed: u64,
 ) -> Option<crate::shard::types::RunState> {
-    let Some(workflow) = suspended_workflow() else {
-        return None;
-    };
+    let workflow = suspended_workflow()?;
     let run = RunId::new(run_id);
     let digest = workflow.digest();
     let mut state = crate::shard::helpers::make_run_state(workflow, run)?;
@@ -233,9 +231,7 @@ fn retry_state(
     max_retries_per_action: u16,
     recorded_attempt: u16,
 ) -> Option<crate::shard::types::RunState> {
-    let Some(workflow) = suspended_workflow() else {
-        return None;
-    };
+    let workflow = suspended_workflow()?;
     let run = RunId::new(run_id);
     let digest = workflow.digest();
     let mut state = crate::shard::helpers::make_run_state(workflow, run)?;
@@ -380,9 +376,7 @@ fn ticket_state(
     max_action_tickets: u32,
     recorded_attempt: u16,
 ) -> Option<crate::shard::types::RunState> {
-    let Some(workflow) = suspended_workflow() else {
-        return None;
-    };
+    let workflow = suspended_workflow()?;
     let run = RunId::new(run_id);
     let digest = workflow.digest();
     let mut state = crate::shard::helpers::make_run_state(workflow, run)?;
@@ -524,9 +518,7 @@ fn cost_state(
     max_cost_units: u64,
     recorded_attempt: u16,
 ) -> Option<crate::shard::types::RunState> {
-    let Some(workflow) = suspended_workflow() else {
-        return None;
-    };
+    let workflow = suspended_workflow()?;
     let run = RunId::new(run_id);
     let digest = workflow.digest();
     let mut state = crate::shard::helpers::make_run_state(workflow, run)?;
@@ -632,7 +624,10 @@ fn drive_state_ignores_cost_check_without_budget() {
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
 }
-fn suspension_budget(max_open_gates: u32, max_signal_subscriptions: u32) -> AggregateResourceBudget {
+fn suspension_budget(
+    max_open_gates: u32,
+    max_signal_subscriptions: u32,
+) -> AggregateResourceBudget {
     AggregateResourceBudget {
         max_steps_executable: 10,
         max_action_tickets: 1,
@@ -668,25 +663,34 @@ fn suspension_budget(max_open_gates: u32, max_signal_subscriptions: u32) -> Aggr
 fn wait_event_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let set_event = vb_core::workflow::node(
         StepIdx::ZERO,
-        CompiledNodeKind::SetConst { value: ConstIdx::new(0) },
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
         Some(SlotIdx::ZERO),
         Some(StepIdx::new(1)),
     );
     let set_timeout = vb_core::workflow::node(
         StepIdx::new(1),
-        CompiledNodeKind::SetConst { value: ConstIdx::new(1) },
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(1),
+        },
         Some(SlotIdx::new(1)),
         Some(StepIdx::new(2)),
     );
     let wait = vb_core::workflow::node(
         StepIdx::new(2),
-        CompiledNodeKind::WaitEvent { event: SlotIdx::ZERO, timeout_slot: Some(SlotIdx::new(1)).into() },
+        CompiledNodeKind::WaitEvent {
+            event: SlotIdx::ZERO,
+            timeout_slot: Some(SlotIdx::new(1)).into(),
+        },
         None,
         Some(StepIdx::new(3)),
     );
     let finish_node = vb_core::workflow::node(
         StepIdx::new(3),
-        CompiledNodeKind::Finish { result: SlotIdx::ZERO },
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
         None,
         None,
     );
@@ -956,31 +960,32 @@ fn value_store_budget(max_value_store_entries: u64) -> AggregateResourceBudget {
 }
 
 fn value_store_budget_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
-    let mut nodes = Vec::new();
-    nodes.push(vb_core::workflow::node(
-        StepIdx::ZERO,
-        CompiledNodeKind::SetConst {
-            value: ConstIdx::new(0),
-        },
-        Some(SlotIdx::ZERO),
-        Some(StepIdx::new(1)),
-    ));
-    nodes.push(vb_core::workflow::node(
-        StepIdx::new(1),
-        CompiledNodeKind::BuildList {
-            items: Box::from([SlotIdx::ZERO]),
-        },
-        Some(SlotIdx::new(1)),
-        Some(StepIdx::new(2)),
-    ));
-    nodes.push(vb_core::workflow::node(
-        StepIdx::new(2),
-        CompiledNodeKind::Finish {
-            result: SlotIdx::new(1),
-        },
-        None,
-        None,
-    ));
+    let nodes = vec![
+        vb_core::workflow::node(
+            StepIdx::ZERO,
+            CompiledNodeKind::SetConst {
+                value: ConstIdx::new(0),
+            },
+            Some(SlotIdx::ZERO),
+            Some(StepIdx::new(1)),
+        ),
+        vb_core::workflow::node(
+            StepIdx::new(1),
+            CompiledNodeKind::BuildList {
+                items: Box::from([SlotIdx::ZERO]),
+            },
+            Some(SlotIdx::new(1)),
+            Some(StepIdx::new(2)),
+        ),
+        vb_core::workflow::node(
+            StepIdx::new(2),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(1),
+            },
+            None,
+            None,
+        ),
+    ];
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -1103,7 +1108,7 @@ fn seed_collect_items_consumed(
     state: &mut crate::shard::types::RunState,
     run: vb_core::ids::RunId,
     cursor: usize,
-) {
+) -> proptest::test_runner::TestCaseResult {
     state
         .collect_states
         .upsert(crate::primitives::collect::CollectPaginationState {
@@ -1117,7 +1122,6 @@ fn seed_collect_items_consumed(
             limit: 100,
             time_limit_ms: None,
             start_millis: 0,
-        })
-        .expect("seed collect items");
+        })?;
+    Ok(())
 }
-

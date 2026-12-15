@@ -1,6 +1,6 @@
-
 #[test]
-fn retry_policy_after_action_rejects_non_i64_policy_slot() {
+fn retry_policy_after_action_rejects_non_i64_policy_slot() -> proptest::test_runner::TestCaseResult
+{
     let set_policy = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -56,15 +56,16 @@ fn retry_policy_after_action_rejects_non_i64_policy_slot() {
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
-        .expect("retry_policy_after_action_rejects_non_i64_policy_slot");
+    let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
-    assert_eq!(state.frame.mark_succeeded(StepIdx::ZERO), Ok(()));
-    assert_eq!(state.frame.set_pc(StepIdx::new(1)), Ok(()));
-    assert_eq!(
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_succeeded(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.set_pc(StepIdx::new(1)), Ok(()));
+    proptest::prop_assert_eq!(
         state
             .frame
             .write_slot_with_taint(SlotIdx::new(1), SlotValue::Bool(true), Taint::Clean),
@@ -72,35 +73,41 @@ fn retry_policy_after_action_rejects_non_i64_policy_slot() {
     );
 
     let result = retry_policy_after_action(&state, StepIdx::new(1));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
             operation: "retry_policy_slot_not_i64"
         })
     );
+    Ok(())
 }
 
-
 #[test]
-fn retry_policy_after_action_rejects_non_retry_check_next() {
-    let Some(wf) = finished_workflow() else {
-        return;
+fn retry_policy_after_action_rejects_non_retry_check_next() -> proptest::test_runner::TestCaseResult
+{
+    let Some(wf) = finished_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let result = retry_policy_after_action(&state, StepIdx::ZERO);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
             operation: "retry_metadata_missing"
         })
     );
+    Ok(())
 }
 
-
 #[test]
-fn retry_policy_after_action_rejects_negative_max_attempts() {
+fn retry_policy_after_action_rejects_negative_max_attempts() -> proptest::test_runner::TestCaseResult
+{
     let set_policy = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -156,15 +163,16 @@ fn retry_policy_after_action_rejects_negative_max_attempts() {
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
-        .expect("retry_policy_after_action_rejects_negative_max_attempts");
+    let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
-    assert_eq!(state.frame.mark_succeeded(StepIdx::ZERO), Ok(()));
-    assert_eq!(state.frame.set_pc(StepIdx::new(1)), Ok(()));
-    assert_eq!(
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_succeeded(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.set_pc(StepIdx::new(1)), Ok(()));
+    proptest::prop_assert_eq!(
         state
             .frame
             .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(-1), Taint::Clean),
@@ -172,17 +180,17 @@ fn retry_policy_after_action_rejects_negative_max_attempts() {
     );
 
     let result = retry_policy_after_action(&state, StepIdx::new(1));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
             operation: "retry_policy_attempts_out_of_range"
         })
     );
+    Ok(())
 }
 
-
 #[test]
-fn retry_policy_after_action_rejects_zero_max_attempts() {
+fn retry_policy_after_action_rejects_zero_max_attempts() -> proptest::test_runner::TestCaseResult {
     let set_policy = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -238,15 +246,16 @@ fn retry_policy_after_action_rejects_zero_max_attempts() {
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
-        .expect("retry_policy_after_action_rejects_zero_max_attempts");
+    let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
-    assert_eq!(state.frame.mark_succeeded(StepIdx::ZERO), Ok(()));
-    assert_eq!(state.frame.set_pc(StepIdx::new(1)), Ok(()));
-    assert_eq!(
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_succeeded(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.set_pc(StepIdx::new(1)), Ok(()));
+    proptest::prop_assert_eq!(
         state
             .frame
             .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(0), Taint::Clean),
@@ -254,22 +263,26 @@ fn retry_policy_after_action_rejects_zero_max_attempts() {
     );
 
     let result = retry_policy_after_action(&state, StepIdx::new(1));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(RuntimeError::UnsupportedOperation {
             operation: "retry_policy_attempts_zero"
         })
     );
+    Ok(())
 }
 
-
 #[test]
-fn record_retry_attempt_overflow_returns_error() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn record_retry_attempt_overflow_returns_error() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = u16::MAX;
@@ -281,17 +294,21 @@ fn record_retry_attempt_overflow_returns_error() {
         exponential_backoff: false,
     };
     let result = record_retry_attempt(&mut state, t, policy);
-    assert_eq!(result, Ok(false));
+    proptest::prop_assert_eq!(result, Ok(false));
+    Ok(())
 }
 
-
 #[test]
-fn record_retry_attempt_at_max_exactly_returns_false() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn record_retry_attempt_at_max_exactly_returns_false() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 2;
@@ -302,13 +319,14 @@ fn record_retry_attempt_at_max_exactly_returns_false() {
         base_delay_ms: 0,
         exponential_backoff: false,
     };
-    assert_eq!(record_retry_attempt(&mut state, t, policy), Ok(true));
-    assert_eq!(state.action_attempts.get(0).copied(), Some(3));
-    assert_eq!(record_retry_attempt(&mut state, t, policy), Ok(false));
+    proptest::prop_assert_eq!(record_retry_attempt(&mut state, t, policy), Ok(true));
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(3));
+    proptest::prop_assert_eq!(record_retry_attempt(&mut state, t, policy), Ok(false));
+    Ok(())
 }
 
-
-fn error_handler_with_slot_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+fn error_handler_with_slot_workflow()
+-> Result<Option<vb_core::workflow::CompiledWorkflow>, proptest::test_runner::TestCaseError> {
     let guard = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::ErrorHandler {
@@ -364,27 +382,28 @@ fn error_handler_with_slot_workflow() -> Option<vb_core::workflow::CompiledWorkf
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    Some(
-        vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
-            .expect("error_handler_with_slot_workflow"),
-    )
+    Ok(Some(vb_core::workflow::CompiledWorkflow::try_from_parts(
+        parts,
+    )?))
 }
 
 #[test]
-fn find_error_handler_with_error_slot_returns_slot() {
-    let Some(wf) = error_handler_with_slot_workflow() else {
-        return;
+fn find_error_handler_with_error_slot_returns_slot() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = error_handler_with_slot_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let result = find_error_handler_for_failure(&wf, StepIdx::new(1));
     match result {
         Some((handler, error_slot)) => {
-            assert_eq!(handler, StepIdx::new(2));
-            assert_eq!(error_slot, Some(SlotIdx::new(1)));
+            proptest::prop_assert_eq!(handler, StepIdx::new(2));
+            proptest::prop_assert_eq!(error_slot, Some(SlotIdx::new(1)));
         }
-        None => assert_eq!(result.is_some(), true),
+        None => proptest::prop_assert_eq!(result.is_some(), true),
     }
+    Ok(())
 }
-
 
 #[test]
 fn new_action_attempts_at_u16_max() {
@@ -392,48 +411,61 @@ fn new_action_attempts_at_u16_max() {
     assert_eq!(attempts.len(), usize::from(u16::MAX));
 }
 
-
 #[test]
-fn record_scheduled_attempt_with_attempt_zero_does_nothing() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn record_scheduled_attempt_with_attempt_zero_does_nothing() -> proptest::test_runner::TestCaseResult
+{
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let t = ticket(RunId::new(1), StepIdx::ZERO, 0);
     record_scheduled_attempt(&mut state, t);
-    assert_eq!(state.action_attempts.get(0).copied(), Some(0));
+    proptest::prop_assert_eq!(state.action_attempts.get(0).copied(), Some(0));
+    Ok(())
 }
 
-
 #[test]
-fn result_slot_for_finished_run_returns_none_at_do_step() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn result_slot_for_finished_run_returns_none_at_do_step() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let result = result_slot_for_finished_run(&state);
-    assert_eq!(result, None);
+    proptest::prop_assert_eq!(result, None);
+    Ok(())
 }
 
-
 #[test]
-fn retry_metadata_exists_for_terminal_node_returns_false() {
-    let Some(wf) = suspended_workflow() else {
-        return;
+fn retry_metadata_exists_for_terminal_node_returns_false() -> proptest::test_runner::TestCaseResult
+{
+    let Some(wf) = suspended_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let Some(state) = make_run_state(wf, RunId::new(1)) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(retry_metadata_exists(&state, StepIdx::ZERO), false);
+    proptest::prop_assert_eq!(retry_metadata_exists(&state, StepIdx::ZERO), false);
+    Ok(())
 }
 
-
 #[test]
-fn seed_input_slots_writes_multiple_distinct_values() {
+fn seed_input_slots_writes_multiple_distinct_values() -> proptest::test_runner::TestCaseResult {
     let set_a = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -466,12 +498,13 @@ fn seed_input_slots_writes_multiple_distinct_values() {
         resource_contract: ResourceContract::DEFAULT,
         input_slots: Box::from([]),
     };
-    let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
-        .expect("seed_input_slots_writes_multiple_distinct_values");
+    let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
     let Some(mut frame) =
         RunFrame::new(RunId::new(1), wf.entry(), wf.node_count(), wf.slot_count()).ok()
     else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let inputs = Box::from([
         (SlotIdx::new(0), SlotValue::I64(10)),
@@ -518,46 +551,52 @@ fn seed_input_slots_writes_multiple_distinct_values() {
             },
         ]),
     };
-    let workflow = vb_core::workflow::CompiledWorkflow::try_from_parts(parts).unwrap();
-    assert_eq!(seed_input_slots(&mut frame, &inputs, &workflow), Ok(()));
-    assert_eq!(frame.read_slot(SlotIdx::new(0)), Ok(&SlotValue::I64(10)));
-    assert_eq!(frame.read_slot(SlotIdx::new(1)), Ok(&SlotValue::Bool(true)));
-    assert_eq!(frame.read_slot(SlotIdx::new(2)), Ok(&SlotValue::I64(-5)));
+    let workflow = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
+    proptest::prop_assert_eq!(seed_input_slots(&mut frame, &inputs, &workflow), Ok(()));
+    proptest::prop_assert_eq!(frame.read_slot(SlotIdx::new(0)), Ok(&SlotValue::I64(10)));
+    proptest::prop_assert_eq!(frame.read_slot(SlotIdx::new(1)), Ok(&SlotValue::Bool(true)));
+    proptest::prop_assert_eq!(frame.read_slot(SlotIdx::new(2)), Ok(&SlotValue::I64(-5)));
+    Ok(())
 }
 
-
 #[test]
-fn snapshot_from_state_captures_nonzero_executed() {
-    let Some(wf) = finished_workflow() else {
-        return;
+fn snapshot_from_state_captures_nonzero_executed() -> proptest::test_runner::TestCaseResult {
+    let Some(wf) = finished_workflow()? else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
     let run_id = RunId::new(1);
     let Some(mut state) = make_run_state(wf, run_id) else {
-        return;
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
     };
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
-    assert_eq!(state.frame.mark_succeeded(StepIdx::ZERO), Ok(()));
-    assert_eq!(state.frame.set_pc(StepIdx::new(1)), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.mark_succeeded(StepIdx::ZERO), Ok(()));
+    proptest::prop_assert_eq!(state.frame.set_pc(StepIdx::new(1)), Ok(()));
 
     let snap = snapshot_from_state(run_id, 0, &state);
-    assert_eq!(snap.run, run_id);
-    assert_eq!(snap.pc, StepIdx::new(1));
+    proptest::prop_assert_eq!(snap.run, run_id);
+    proptest::prop_assert_eq!(snap.pc, StepIdx::new(1));
+    Ok(())
 }
 
-
 #[test]
-fn validate_action_completion_returns_ok_when_all_preconditions_satisfied() -> Result<(), String> {
-    let wf =
-        suspended_workflow().ok_or_else(|| "suspended_workflow fixture must build".to_owned())?;
+fn validate_action_completion_returns_ok_when_all_preconditions_satisfied()
+-> proptest::test_runner::TestCaseResult {
+    let wf = suspended_workflow()?
+        .ok_or_else(|| "suspended_workflow fixture must build".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut state = make_run_state(wf, RunId::new(1))
-        .ok_or_else(|| "make_run_state for suspended_workflow must succeed".to_owned())?;
-    assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
+        .ok_or_else(|| "make_run_state for suspended_workflow must succeed".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 1;
     }
     let t = ticket(RunId::new(1), StepIdx::ZERO, 1);
     let result = validate_action_completion(&state, t);
-    assert_eq!(result, Ok(()));
+    proptest::prop_assert_eq!(result, Ok(()));
     Ok(())
 }
-

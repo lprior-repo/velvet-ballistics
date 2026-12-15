@@ -1,4 +1,3 @@
-
 #[cfg(test)]
 mod proptests {
 
@@ -54,7 +53,6 @@ mod proptests {
     }
 }
 
-
 #[cfg(test)]
 mod blackhat_engine {
 
@@ -78,11 +76,10 @@ mod blackhat_engine {
     };
     use crate::primitives::collect::CollectStates;
 
-
-    fn dummy_contract() -> ActionContract {
-        ActionContract {
+    fn dummy_contract() -> Result<ActionContract, proptest::test_runner::TestCaseError> {
+        Ok(ActionContract {
             id: ActionId::new(0),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action")?,
             input_slot_count: 0,
             output_slot_count: 0,
             max_input_bytes: 0,
@@ -92,16 +89,20 @@ mod blackhat_engine {
             side_effect: SideEffect::None,
             retry_safety: RetrySafety::Safe,
             required_capabilities: Box::new([]),
-        }
+        })
     }
-
 
     fn make_workflow(
         nodes: Vec<CompiledNode>,
         slot_count: u16,
         inputs: &[u16],
-    ) -> CompiledWorkflow {
-        make_workflow_with_constants(nodes, slot_count, Box::from([]), inputs)
+    ) -> Result<CompiledWorkflow, proptest::test_runner::TestCaseError> {
+        Ok(make_workflow_with_constants(
+            nodes,
+            slot_count,
+            Box::from([]),
+            inputs,
+        )?)
     }
 
     fn make_workflow_with_constants(
@@ -109,7 +110,7 @@ mod blackhat_engine {
         slot_count: u16,
         constants: Box<[vb_core::value::ConstValue]>,
         inputs: &[u16],
-    ) -> CompiledWorkflow {
+    ) -> Result<CompiledWorkflow, proptest::test_runner::TestCaseError> {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -133,13 +134,13 @@ mod blackhat_engine {
                 .collect(),
             step_names: Box::from([]),
         };
-        match CompiledWorkflow::try_from_parts(parts) {
+        Ok(match CompiledWorkflow::try_from_parts(parts) {
             Ok(w) => w,
             Err(e) => {
                 let msg = format!("workflow validation failed: {e}");
-                panic!("{msg}");
+                return Err(proptest::test_runner::TestCaseError::fail(msg));
             }
-        }
+        })
     }
 
     fn finish_node(id: u16, slot: u16) -> CompiledNode {
@@ -153,16 +154,20 @@ mod blackhat_engine {
         )
     }
 
-    fn make_run(slot_count: u16, step_count: u16) -> RunFrame {
-        match RunFrame::new(RunId::new(1), StepIdx::ZERO, slot_count, step_count) {
-            Ok(f) => f,
-            Err(e) => {
-                let msg = format!("RunFrame::new failed: {e}");
-                panic!("{msg}");
-            }
-        }
+    fn make_run(
+        slot_count: u16,
+        step_count: u16,
+    ) -> Result<RunFrame, proptest::test_runner::TestCaseError> {
+        Ok(
+            match RunFrame::new(RunId::new(1), StepIdx::ZERO, slot_count, step_count) {
+                Ok(f) => f,
+                Err(e) => {
+                    let msg = format!("RunFrame::new failed: {e}");
+                    return Err(proptest::test_runner::TestCaseError::fail(msg));
+                }
+            },
+        )
     }
-
 
     #[test]
     fn bh_eng_01_evidence_collector_enforces_capacity_bound() {
@@ -187,7 +192,7 @@ mod blackhat_engine {
     }
 
     #[test]
-    fn bh_eng_01_evidence_events_per_step_exceeds_one() {
+    fn bh_eng_01_evidence_events_per_step_exceeds_one() -> proptest::test_runner::TestCaseResult {
         let set_const = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::SetConst {
@@ -202,8 +207,8 @@ mod blackhat_engine {
             4,
             Box::from([vb_core::value::ConstValue::I64(1)]),
             &[],
-        );
-        let mut run = make_run(4, 4);
+        )?;
+        let mut run = make_run(4, 4)?;
         let mut store = ValueStore::new();
         let mut budget = vb_core::engine::StepBudget::new(10);
         let mut evidence = EvidenceCollector::new();
@@ -220,18 +225,19 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        assert!(result.is_ok(), "drive should succeed: {result:?}");
+        proptest::prop_assert!(result.is_ok(), "drive should succeed: {result:?}");
         let events = evidence.drain();
-        assert!(
+        proptest::prop_assert!(
             events.len() > 1,
             "BH-ENG-01: expected multiple evidence events, got {}",
             events.len()
         );
+        Ok(())
     }
 
-
     #[test]
-    fn bh_eng_02_budget_exhaustion_leaves_step_in_running_state_bug_pin() {
+    fn bh_eng_02_budget_exhaustion_leaves_step_in_running_state_bug_pin()
+    -> proptest::test_runner::TestCaseResult {
         let nop = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::Nop,
@@ -245,8 +251,8 @@ mod blackhat_engine {
             Some(StepIdx::new(2)),
         );
         let finish = finish_node(2, 0);
-        let wf = make_workflow(vec![nop, nop1, finish], 4, &[0]);
-        let mut run = make_run(4, 4);
+        let wf = make_workflow(vec![nop, nop1, finish], 4, &[0])?;
+        let mut run = make_run(4, 4)?;
         let mut store = ValueStore::new();
         let mut budget = vb_core::engine::StepBudget::new(1);
         let mut evidence = EvidenceCollector::new();
@@ -263,9 +269,9 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
+        proptest::prop_assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
+        Ok(())
     }
-
 
     #[test]
     fn bh_eng_04_runtime_from_core_discards_taint_from_finished_bug_pin() {
@@ -279,9 +285,9 @@ mod blackhat_engine {
         );
     }
 
-
     #[test]
-    fn bh_eng_05_error_handler_dispatches_to_body_not_handler() {
+    fn bh_eng_05_error_handler_dispatches_to_body_not_handler()
+    -> proptest::test_runner::TestCaseResult {
         let node = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::ErrorHandler {
@@ -294,13 +300,17 @@ mod blackhat_engine {
         );
         let finish1 = finish_node(1, 0);
         let finish2 = finish_node(2, 0);
-        let wf = make_workflow(vec![node, finish1, finish2], 4, &[0]);
-        let mut run = make_run(4, 4);
+        let wf = make_workflow(vec![node, finish1, finish2], 4, &[0])?;
+        let mut run = make_run(4, 4)?;
         let mut store = ValueStore::new();
         let mut cs = CollectStates::new();
         let n = match wf.node(StepIdx::ZERO) {
             Some(n) => n,
-            None => return,
+            None => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "missing required test fixture",
+                ));
+            }
         };
         let result = execute_node_full(
             &wf,
@@ -313,14 +323,14 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        assert!(result.is_ok(), "expected Ok, got {result:?}");
-        assert_eq!(
+        proptest::prop_assert!(result.is_ok(), "expected Ok, got {result:?}");
+        proptest::prop_assert_eq!(
             run.pc(),
             StepIdx::new(1),
             "BH-ENG-05: ErrorHandler routes to body=1, not handler=2"
         );
+        Ok(())
     }
-
 
     #[test]
     fn bh_eng_06_zero_max_attempts_policy_exhausts_immediately_bug_pin() {
@@ -337,9 +347,9 @@ mod blackhat_engine {
         );
     }
 
-
     #[test]
-    fn bh_eng_07_do_without_contract_now_enforces_taint_check() {
+    fn bh_eng_07_do_without_contract_now_enforces_taint_check()
+    -> proptest::test_runner::TestCaseResult {
         let node = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::Do {
@@ -349,9 +359,9 @@ mod blackhat_engine {
             None,
             None,
         );
-        let wf = make_workflow(vec![node], 4, &[0]);
-        let mut run = make_run(4, 2);
-        assert_eq!(
+        let wf = make_workflow(vec![node], 4, &[0])?;
+        let mut run = make_run(4, 2)?;
+        proptest::prop_assert_eq!(
             run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Secret),
             Ok(())
         );
@@ -359,7 +369,11 @@ mod blackhat_engine {
         let mut cs = CollectStates::new();
         let n = match wf.node(StepIdx::ZERO) {
             Some(n) => n,
-            None => return,
+            None => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "missing required test fixture",
+                ));
+            }
         };
         let result = execute_node_full(
             &wf,
@@ -372,14 +386,16 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        assert!(
+        proptest::prop_assert!(
             matches!(result, Err(RuntimeEngineError::TaintViolation { step }) if step == StepIdx::ZERO),
             "BH-ENG-07 FIXED: taint check is now enforced without contracts: {result:?}"
         );
+        Ok(())
     }
 
     #[test]
-    fn bh_eng_07_do_without_contract_rejects_clean_input() {
+    fn bh_eng_07_do_without_contract_rejects_clean_input() -> proptest::test_runner::TestCaseResult
+    {
         let node = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::Do {
@@ -389,14 +405,18 @@ mod blackhat_engine {
             None,
             None,
         );
-        let wf = make_workflow(vec![node], 4, &[0]);
-        let mut run = make_run(4, 2);
-        assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(42)), Ok(()));
+        let wf = make_workflow(vec![node], 4, &[0])?;
+        let mut run = make_run(4, 2)?;
+        proptest::prop_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(42)), Ok(()));
         let mut store = ValueStore::new();
         let mut cs = CollectStates::new();
         let n = match wf.node(StepIdx::ZERO) {
             Some(n) => n,
-            None => return,
+            None => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "missing required test fixture",
+                ));
+            }
         };
         let result = execute_node_full(
             &wf,
@@ -409,15 +429,25 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        assert!(matches!(
-            result,
-            Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
-                if action == ActionId::new(0)
-        ));
+        proptest::prop_assert!(
+            matches!(
+                result,
+                Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
+                    if action == ActionId::new(0)
+            ),
+            "assertion failed: {}",
+            stringify!(matches!(
+                result,
+                Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
+                    if action == ActionId::new(0)
+            ))
+        );
+        Ok(())
     }
 
     #[test]
-    fn bh_eng_07_do_with_contract_catches_taint_violation() {
+    fn bh_eng_07_do_with_contract_catches_taint_violation() -> proptest::test_runner::TestCaseResult
+    {
         let node = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::Do {
@@ -427,9 +457,9 @@ mod blackhat_engine {
             None,
             None,
         );
-        let wf = make_workflow(vec![node], 4, &[0]);
-        let mut run = make_run(4, 2);
-        assert_eq!(
+        let wf = make_workflow(vec![node], 4, &[0])?;
+        let mut run = make_run(4, 2)?;
+        proptest::prop_assert_eq!(
             run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Secret),
             Ok(())
         );
@@ -437,11 +467,15 @@ mod blackhat_engine {
         let mut cs = CollectStates::new();
         let n = match wf.node(StepIdx::ZERO) {
             Some(n) => n,
-            None => return,
+            None => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "missing required test fixture",
+                ));
+            }
         };
         let contracts = vec![ActionContract {
             id: ActionId::new(0),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action")?,
             input_slot_count: 1,
             output_slot_count: 1,
             max_input_bytes: 1024,
@@ -463,15 +497,16 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        assert!(
+        proptest::prop_assert!(
             matches!(result, Err(RuntimeEngineError::TaintViolation { step }) if step == StepIdx::ZERO),
             "BH-ENG-07: with contracts, taint violation is detected: {result:?}"
         );
+        Ok(())
     }
 
-
     #[test]
-    fn bh_eng_08_retry_check_increments_executed_counter() {
+    fn bh_eng_08_retry_check_increments_executed_counter() -> proptest::test_runner::TestCaseResult
+    {
         let node0 = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::RetryCheck {
@@ -483,13 +518,17 @@ mod blackhat_engine {
             None,
         );
         let finish = finish_node(1, 0);
-        let wf = make_workflow(vec![node0, finish], 4, &[]);
-        let mut run = make_run(4, 4);
+        let wf = make_workflow(vec![node0, finish], 4, &[])?;
+        let mut run = make_run(4, 4)?;
         let mut store = ValueStore::new();
         let mut cs = CollectStates::new();
         let n = match wf.node(StepIdx::ZERO) {
             Some(n) => n,
-            None => return,
+            None => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "missing required test fixture",
+                ));
+            }
         };
         let executed_before = run.executed();
         let result = execute_node_full(
@@ -503,20 +542,21 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        assert!(
+        proptest::prop_assert!(
             matches!(result, Ok(RuntimeSignal::Continue)),
             "BH-ENG-08: RetryCheck should return Continue"
         );
-        assert_eq!(
+        proptest::prop_assert_eq!(
             run.executed(),
             executed_before + 1,
             "BH-ENG-08: RetryCheck increments executed counter"
         );
+        Ok(())
     }
 
-
     #[test]
-    fn bh_eng_09_no_slot_written_for_awaiting_action_steps() {
+    fn bh_eng_09_no_slot_written_for_awaiting_action_steps() -> proptest::test_runner::TestCaseResult
+    {
         let node = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::Do {
@@ -544,10 +584,14 @@ mod blackhat_engine {
         };
         let workflow = match CompiledWorkflow::try_from_parts(parts) {
             Ok(w) => w,
-            Err(_) => return,
+            Err(_) => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "missing required test fixture",
+                ));
+            }
         };
-        let mut run = make_run(4, 2);
-        assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
+        let mut run = make_run(4, 2)?;
+        proptest::prop_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
         let mut store = ValueStore::new();
         let mut budget = vb_core::engine::StepBudget::new(10);
         let mut evidence = EvidenceCollector::new();
@@ -571,7 +615,7 @@ mod blackhat_engine {
                 ..
             })) if action == ActionId::new(0) => {}
             other => {
-                assert!(
+                proptest::prop_assert!(
                     false,
                     "BH-ENG-09: expected AwaitingAction or CapabilityDenied {{ action: 0 }}, got {other:?}"
                 );
@@ -582,12 +626,13 @@ mod blackhat_engine {
             .iter()
             .filter(|e| matches!(e, EvidenceEvent::SlotWritten { .. }))
             .count();
-        assert_eq!(
-            slot_written_count, 0,
+        proptest::prop_assert_eq!(
+            slot_written_count,
+            0,
             "BH-ENG-09: no SlotWritten should be emitted for AwaitingAction (no output slot)"
         );
+        Ok(())
     }
-
 
     #[test]
     fn bh_eng_10_idempotency_key_collision_search_small_space() {
@@ -614,12 +659,9 @@ mod blackhat_engine {
         );
     }
 
-
     #[test]
-    fn bh_eng_11_retry_ticket_uses_frame_run_id() {
-        let _run = RunFrame::new(RunId::new(99), StepIdx::ZERO, 4, 2)
-            .ok()
-            .unwrap_or_else(|| panic!("RunFrame::new failed"));
+    fn bh_eng_11_retry_ticket_uses_frame_run_id() -> proptest::test_runner::TestCaseResult {
+        let _run = RunFrame::new(RunId::new(99), StepIdx::ZERO, 4, 2)?;
         let original = ActionTicket {
             run: RunId::new(99),
             step: StepIdx::ZERO,
@@ -639,24 +681,26 @@ mod blackhat_engine {
             encoded_len: 0,
         };
         let outcome = ActionOutcome::Failed(failure);
-        let result = resume_action_outcome(&original, outcome, &dummy_contract());
+        let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
         match result {
             Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-                assert_eq!(
-                    ticket.run, original.run,
+                proptest::prop_assert_eq!(
+                    ticket.run,
+                    original.run,
                     "BH-ENG-11: retry ticket run must match original ticket run"
                 );
             }
             other => {
                 let msg = format!("expected AwaitingAction, got {other:?}");
-                panic!("{msg}");
+                return Err(proptest::test_runner::TestCaseError::fail(msg));
             }
         }
+        Ok(())
     }
 
-
     #[test]
-    fn bh_eng_12_drive_with_actions_uses_fresh_value_store() {
+    fn bh_eng_12_drive_with_actions_uses_fresh_value_store() -> proptest::test_runner::TestCaseResult
+    {
         let set_const = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::SetConst {
@@ -671,22 +715,21 @@ mod blackhat_engine {
             4,
             Box::from([vb_core::value::ConstValue::I64(1)]),
             &[],
-        );
-        let mut run = make_run(4, 4);
+        )?;
+        let mut run = make_run(4, 4)?;
         let mut budget = vb_core::engine::StepBudget::new(10);
         let result = drive_with_actions(&wf, &mut run, &mut budget, &[], RetryPolicy::NEVER);
-        assert!(
+        proptest::prop_assert!(
             result.is_ok(),
             "drive_with_actions should succeed: {result:?}"
         );
+        Ok(())
     }
 
-
     #[test]
-    fn bh_eng_13_suspended_outcome_ignores_original_ticket_bug_pin() {
-        let _run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)
-            .ok()
-            .unwrap_or_else(|| panic!("RunFrame::new failed"));
+    fn bh_eng_13_suspended_outcome_ignores_original_ticket_bug_pin()
+    -> proptest::test_runner::TestCaseResult {
+        let _run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)?;
         let suspended_ticket = ActionTicket {
             run: RunId::new(999),
             step: StepIdx::new(50),
@@ -710,33 +753,32 @@ mod blackhat_engine {
             fencing_token: 0,
         };
         let outcome = ActionOutcome::Suspended(suspended_ticket);
-        let result = resume_action_outcome(&original, outcome, &dummy_contract());
+        let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
         match result {
             Ok(RuntimeSignal::AwaitingAction(returned)) => {
-                assert_eq!(returned.run, RunId::new(999));
-                assert_eq!(returned.step, StepIdx::new(50));
-                assert_eq!(returned.action, ActionId::new(99));
+                proptest::prop_assert_eq!(returned.run, RunId::new(999));
+                proptest::prop_assert_eq!(returned.step, StepIdx::new(50));
+                proptest::prop_assert_eq!(returned.action, ActionId::new(99));
             }
             other => {
                 let msg = format!("expected AwaitingAction, got {other:?}");
-                panic!("{msg}");
+                return Err(proptest::test_runner::TestCaseError::fail(msg));
             }
         }
+        Ok(())
     }
 
-
     #[test]
-    fn bh_eng_14_taint_check_catches_deterministic_pure_secret_input() {
-        let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)
-            .ok()
-            .unwrap_or_else(|| panic!("RunFrame::new failed"));
-        assert_eq!(
+    fn bh_eng_14_taint_check_catches_deterministic_pure_secret_input()
+    -> proptest::test_runner::TestCaseResult {
+        let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)?;
+        proptest::prop_assert_eq!(
             run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret),
             Ok(())
         );
         let contract = ActionContract {
             id: ActionId::new(0),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action")?,
             input_slot_count: 1,
             output_slot_count: 1,
             max_input_bytes: 1024,
@@ -760,12 +802,12 @@ mod blackhat_engine {
             RetryPolicy::NEVER,
             1,
         );
-        assert!(
+        proptest::prop_assert!(
             matches!(result, Err(RuntimeEngineError::TaintViolation { .. })),
             "BH-ENG-14: DeterministicPure with Secret input must fail taint check"
         );
+        Ok(())
     }
-
 
     #[test]
     fn bh_eng_15_evidence_collector_with_capacity_drops_excess() {
@@ -791,13 +833,11 @@ mod blackhat_engine {
         assert!(collector.is_empty(), "drain empties the buffer");
     }
 
-
     #[test]
-    fn bh_eng_16_do_without_contract_rejects_secret_input() {
-        let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)
-            .ok()
-            .unwrap_or_else(|| panic!("RunFrame::new failed"));
-        assert_eq!(
+    fn bh_eng_16_do_without_contract_rejects_secret_input() -> proptest::test_runner::TestCaseResult
+    {
+        let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)?;
+        proptest::prop_assert_eq!(
             run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Secret),
             Ok(())
         );
@@ -810,17 +850,17 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             RetryPolicy::NEVER,
         );
-        assert!(
+        proptest::prop_assert!(
             matches!(result, Err(RuntimeEngineError::TaintViolation { step }) if step == StepIdx::ZERO),
             "BH-ENG-16: tainted input must be rejected without contract: {result:?}"
         );
+        Ok(())
     }
 
     #[test]
-    fn bh_eng_16_do_without_contract_rejects_uninitialized_slot() {
-        let run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)
-            .ok()
-            .unwrap_or_else(|| panic!("RunFrame::new failed"));
+    fn bh_eng_16_do_without_contract_rejects_uninitialized_slot()
+    -> proptest::test_runner::TestCaseResult {
+        let run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)?;
         let result = execute_do_without_contract(
             &run,
             StepIdx::ZERO,
@@ -830,19 +870,27 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             RetryPolicy::NEVER,
         );
-        assert!(matches!(
-            result,
-            Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
-                if action == ActionId::new(0)
-        ));
+        proptest::prop_assert!(
+            matches!(
+                result,
+                Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
+                    if action == ActionId::new(0)
+            ),
+            "assertion failed: {}",
+            stringify!(matches!(
+                result,
+                Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
+                    if action == ActionId::new(0)
+            ))
+        );
+        Ok(())
     }
 
     #[test]
-    fn bh_eng_16_do_without_contract_rejects_clean_input() {
-        let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)
-            .ok()
-            .unwrap_or_else(|| panic!("RunFrame::new failed"));
-        assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(42)), Ok(()));
+    fn bh_eng_16_do_without_contract_rejects_clean_input() -> proptest::test_runner::TestCaseResult
+    {
+        let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)?;
+        proptest::prop_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(42)), Ok(()));
         let result = execute_do_without_contract(
             &run,
             StepIdx::ZERO,
@@ -852,16 +900,24 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             RetryPolicy::NEVER,
         );
-        assert!(matches!(
-            result,
-            Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
-                if action == ActionId::new(0)
-        ));
+        proptest::prop_assert!(
+            matches!(
+                result,
+                Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
+                    if action == ActionId::new(0)
+            ),
+            "assertion failed: {}",
+            stringify!(matches!(
+                result,
+                Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
+                    if action == ActionId::new(0)
+            ))
+        );
+        Ok(())
     }
 
-
     #[test]
-    fn bh_eng_17_parallel_count_saturates_on_overflow() {
+    fn bh_eng_17_parallel_count_saturates_on_overflow() -> proptest::test_runner::TestCaseResult {
         let branches: Box<[StepIdx]> = (0u32..3)
             .map(|i| StepIdx::new(i.saturating_add(1) as u16))
             .collect();
@@ -893,8 +949,8 @@ mod blackhat_engine {
             Some(StepIdx::new(4)),
         );
         let finish = finish_node(4, 0);
-        let wf = make_workflow(vec![node, step1, step2, step3, finish], 4, &[0]);
-        let mut run = make_run(4, 4);
+        let wf = make_workflow(vec![node, step1, step2, step3, finish], 4, &[0])?;
+        let mut run = make_run(4, 4)?;
         let mut store = ValueStore::new();
         let mut budget = vb_core::engine::StepBudget::new(10);
         let mut evidence = EvidenceCollector::new();
@@ -913,15 +969,16 @@ mod blackhat_engine {
                 1,
             )
         }));
-        assert!(
+        proptest::prop_assert!(
             result.is_ok(),
             "drive_deterministic_full must not panic on multi-branch TogetherStart"
         );
+        Ok(())
     }
 
-
     #[test]
-    fn bh_eng_18_budget_exhaustion_preserves_pc_for_resume() {
+    fn bh_eng_18_budget_exhaustion_preserves_pc_for_resume() -> proptest::test_runner::TestCaseResult
+    {
         let nop0 = vb_core::workflow::node(
             StepIdx::ZERO,
             CompiledNodeKind::Nop,
@@ -935,8 +992,8 @@ mod blackhat_engine {
             Some(StepIdx::new(2)),
         );
         let finish = finish_node(2, 0);
-        let wf = make_workflow(vec![nop0, nop1, finish], 4, &[0]);
-        let mut run = make_run(4, 4);
+        let wf = make_workflow(vec![nop0, nop1, finish], 4, &[0])?;
+        let mut run = make_run(4, 4)?;
         let mut store = ValueStore::new();
         let mut budget = vb_core::engine::StepBudget::new(1);
         let mut evidence = EvidenceCollector::new();
@@ -953,11 +1010,12 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
-        assert_ne!(
+        proptest::prop_assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
+        proptest::prop_assert_ne!(
             run.pc(),
             StepIdx::ZERO,
             "PC must advance after step execution"
         );
+        Ok(())
     }
 }

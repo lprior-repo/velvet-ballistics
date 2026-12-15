@@ -19,9 +19,12 @@ fn future_deadline() -> Result<std::time::Instant, String> {
         .ok_or_else(|| String::from("future Instant must be representable"))
 }
 
-fn submit_wait_run(shard: &mut Shard, run: RunId) -> Result<std::time::Instant, String> {
+fn submit_wait_run(
+    shard: &mut Shard,
+    run: RunId,
+) -> Result<std::time::Instant, proptest::test_runner::TestCaseError> {
     timer_due_regression_submit_wait(shard, run)?;
-    let deadline = future_deadline()?;
+    let deadline = future_deadline().map_err(proptest::test_runner::TestCaseError::fail)?;
     timer_due_regression_set_deadline(shard, run, deadline)?;
     Ok(deadline)
 }
@@ -87,11 +90,11 @@ fn assert_complete_timer_snapshot(shard: &Shard, expected: [TimerSnapshotOracle;
 fn capacity_two_suspended(
     high_run: RunId,
     low_run: RunId,
-) -> Result<(Shard, std::time::Instant, std::time::Instant), String> {
-    let mut shard = Shard::new(capacity_two_config()).map_err(|error| error.to_string())?;
+) -> Result<(Shard, std::time::Instant, std::time::Instant), proptest::test_runner::TestCaseError> {
+    let mut shard = Shard::new(capacity_two_config())?;
     let high_deadline = submit_wait_run(&mut shard, high_run)?;
     let low_deadline = submit_wait_run(&mut shard, low_run)?;
-    assert_eq!(shard.command_queue_len(), 0);
+    proptest::prop_assert_eq!(shard.command_queue_len(), 0);
     assert_complete_timer_snapshot(
         &shard,
         expected_capacity_snapshot(low_run, 1, low_deadline, high_run, high_deadline),
@@ -116,16 +119,18 @@ fn enqueue_third_wait_submission(shard: &mut Shard, run: RunId) -> Result<(), St
 
 fn next_replacement_timer(
     old_timer: crate::shard::types::PendingTimer,
-) -> Result<crate::shard::types::PendingTimer, String> {
+) -> Result<crate::shard::types::PendingTimer, proptest::test_runner::TestCaseError> {
     let deadline = old_timer
         .deadline
         .checked_add(std::time::Duration::from_secs(86_400))
-        .ok_or_else(|| String::from("replacement deadline must be representable"))?;
+        .ok_or_else(|| String::from("replacement deadline must be representable"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let generation = old_timer
         .generation
         .checked_add(1)
-        .ok_or_else(|| String::from("timer generation must advance"))?;
-    assert_eq!(generation, 2);
+        .ok_or_else(|| String::from("timer generation must advance"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(generation, 2);
     Ok(expected_wait_timer(deadline, generation))
 }
 
@@ -133,13 +138,13 @@ fn insert_replacement_timer(
     shard: &mut Shard,
     run: RunId,
     old_timer: crate::shard::types::PendingTimer,
-) -> Result<crate::shard::types::PendingTimer, String> {
+) -> Result<crate::shard::types::PendingTimer, proptest::test_runner::TestCaseError> {
     let replacement = next_replacement_timer(old_timer)?;
     let previous = shard
         .pending_timer_insert(run, replacement)
-        .map_err(|error| format!("{error:?}"))?;
-    assert_eq!(previous, Some(old_timer));
-    assert_eq!(shard.pending_timer_get(run), Some(replacement));
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+    proptest::prop_assert_eq!(previous, Some(old_timer));
+    proptest::prop_assert_eq!(shard.pending_timer_get(run), Some(replacement));
     Ok(replacement)
 }
 
@@ -149,20 +154,21 @@ fn assert_full_replacement(
     old_timer: crate::shard::types::PendingTimer,
     high_run: RunId,
     high_deadline: std::time::Instant,
-) -> Result<(), String> {
+) -> proptest::test_runner::TestCaseResult {
     let replacement = insert_replacement_timer(shard, low_run, old_timer)?;
     let captured = shard
         .timer_entry(low_run)
-        .ok_or_else(|| String::from("replacement timer entry must exist"))?;
-    assert_eq!(captured.run, low_run);
-    assert_eq!(captured.generation, replacement.generation);
-    assert_eq!(captured.deadline, replacement.deadline);
-    assert_eq!(captured.kind, replacement.kind);
+        .ok_or_else(|| String::from("replacement timer entry must exist"))
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(captured.run, low_run);
+    proptest::prop_assert_eq!(captured.generation, replacement.generation);
+    proptest::prop_assert_eq!(captured.deadline, replacement.deadline);
+    proptest::prop_assert_eq!(captured.kind, replacement.kind);
     assert_complete_timer_snapshot(
         shard,
         expected_capacity_snapshot(low_run, 2, replacement.deadline, high_run, high_deadline),
     );
-    assert_eq!(shard.pending_timer_count(), 2);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 2);
     Ok(())
 }
 
@@ -178,13 +184,17 @@ fn capacity_state(shard: &Shard, high_run: RunId, low_run: RunId) -> CapacitySta
     }
 }
 
-fn assert_third_submit_rejected(shard: &mut Shard, third_run: RunId) -> Result<(), String> {
-    enqueue_third_wait_submission(shard, third_run)?;
-    assert_eq!(
+fn assert_third_submit_rejected(
+    shard: &mut Shard,
+    third_run: RunId,
+) -> proptest::test_runner::TestCaseResult {
+    enqueue_third_wait_submission(shard, third_run)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
         shard.pending_boundary_snapshot(0, 2).command_queue_depth(),
         1
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.tick(),
         Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 2 })
     );
@@ -213,7 +223,7 @@ fn assert_capacity_rejection_unchanged(
     third_run: RunId,
     high_run: RunId,
     low_run: RunId,
-) -> Result<(), String> {
+) -> proptest::test_runner::TestCaseResult {
     let before = capacity_state(shard, high_run, low_run);
     assert_third_submit_rejected(shard, third_run)?;
     assert_capacity_state_unchanged(shard, third_run, high_run, low_run, before);
@@ -221,29 +231,32 @@ fn assert_capacity_rejection_unchanged(
 }
 
 #[test]
-fn timer_wheel_capacity_two_admits_and_sorts_two_pending_timers() -> Result<(), String> {
+fn timer_wheel_capacity_two_admits_and_sorts_two_pending_timers()
+-> proptest::test_runner::TestCaseResult {
     let high_run = RunId::new(85_002);
     let low_run = RunId::new(85_001);
     let (shard, _, _) = capacity_two_suspended(high_run, low_run)?;
-    assert_eq!(shard.active_run_count(), 2);
-    assert_eq!(shard.pending_timer_count(), 2);
-    assert_eq!(shard.command_queue_len(), 0);
+    proptest::prop_assert_eq!(shard.active_run_count(), 2);
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 2);
+    proptest::prop_assert_eq!(shard.command_queue_len(), 0);
     Ok(())
 }
 
 #[test]
-fn timer_wheel_capacity_two_replaces_one_timer_and_preserves_survivor() -> Result<(), String> {
+fn timer_wheel_capacity_two_replaces_one_timer_and_preserves_survivor()
+-> proptest::test_runner::TestCaseResult {
     let high_run = RunId::new(85_012);
     let low_run = RunId::new(85_011);
     let (mut shard, low_deadline, high_deadline) = capacity_two_suspended(high_run, low_run)?;
     let old_timer = expected_wait_timer(low_deadline, 1);
-    assert_eq!(shard.pending_timer_get(low_run), Some(old_timer));
+    proptest::prop_assert_eq!(shard.pending_timer_get(low_run), Some(old_timer));
     assert_full_replacement(&mut shard, low_run, old_timer, high_run, high_deadline)?;
     Ok(())
 }
 
 #[test]
-fn timer_wheel_capacity_two_rejects_third_submit_atomically() -> Result<(), String> {
+fn timer_wheel_capacity_two_rejects_third_submit_atomically()
+-> proptest::test_runner::TestCaseResult {
     let high_run = RunId::new(85_022);
     let low_run = RunId::new(85_021);
     let third_run = RunId::new(85_023);

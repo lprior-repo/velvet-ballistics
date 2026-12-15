@@ -59,14 +59,18 @@ fn expected_origin_error(mutation: OriginMutation) -> &'static str {
 fn missing_origin_journal_for_run(
     run: vb_core::RunId,
     now: u64,
-) -> Result<(tempfile::TempDir, Arc<vb_storage::FjallJournal>), String> {
-    let workflow = owned_waiting_workflow(now.checked_add(60_000).ok_or("deadline overflow")?)?;
+) -> Result<(tempfile::TempDir, Arc<vb_storage::FjallJournal>), proptest::test_runner::TestCaseError>
+{
+    let workflow = owned_waiting_workflow(
+        now.checked_add(60_000)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("deadline overflow"))?,
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     let source_bytes = b"missing-origin workflow source".to_vec();
     let source_digest =
         vb_core::WorkflowDigest::from_bytes(*blake3::hash(&source_bytes).as_bytes());
     let artifact =
-        vb_storage::admission::prepare_compiled_artifact(&workflow, RuntimePolicy::Relaxed, &[])
-            .map_err(|error| error.to_string())?;
+        vb_storage::admission::prepare_compiled_artifact(&workflow, RuntimePolicy::Relaxed, &[])?;
     let policy_digest = artifact.policy_digest;
     let input = vb_storage::RunInputsRecord::new(
         run,
@@ -74,8 +78,7 @@ fn missing_origin_journal_for_run(
         source_digest,
         &workflow,
         Box::default(),
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let input_digest = input.input_digest();
     let submission = vb_storage::RunSubmission::new(
         vb_storage::WorkflowSourceRecord {
@@ -91,80 +94,74 @@ fn missing_origin_journal_for_run(
             status: 0,
             accepted_at_ms: now,
         },
-    )
-    .map_err(|error| error.to_string())?;
-    let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
-    let journal = Arc::new(
-        vb_storage::FjallJournal::open(directory.path(), None)
-            .map_err(|error| error.to_string())?,
-    );
-    journal
-        .commit_run_submission(&submission, RuntimePolicy::Relaxed)
-        .map_err(|error| error.to_string())?;
+    )?;
+    let directory = tempfile::tempdir()?;
+    let journal = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
+    journal.commit_run_submission(&submission, RuntimePolicy::Relaxed)?;
     let issued_inputs = journal
-        .run_inputs(run)
-        .map_err(|error| error.to_string())?
-        .ok_or("issued inputs missing")?;
+        .run_inputs(run)?
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("issued inputs missing"))?;
     let artifact_digest = issued_inputs.artifact_digest();
-    assert_eq!(issued_inputs.input_digest(), input_digest);
-    journal
-        .append_strict(&vb_storage::JournalEvent::RunAccepted {
-            run,
-            seq: vb_storage::EventSeq::new(0),
-            workflow: workflow.digest(),
-        })
-        .map_err(|error| error.to_string())?;
-    journal
-        .append_strict(&vb_storage::JournalEvent::RunAdmissionBudget {
-            run,
-            seq: vb_storage::EventSeq::new(1),
-            artifact_digest,
-            input_digest: vb_storage::RunInputBinding::Digest(input_digest),
-            policy_pin: vb_storage::RunPolicyPin::Pinned(policy_digest),
-            granted_capabilities: CapabilitySet::empty(),
-            policy: RuntimePolicy::Relaxed,
-            budget: vb_core::AggregateResourceBudget::from_workflow(&workflow)
-                .map_err(|error| error.to_string())?,
-        })
-        .map_err(|error| error.to_string())?;
+    proptest::prop_assert_eq!(issued_inputs.input_digest(), input_digest);
+    journal.append_strict(&vb_storage::JournalEvent::RunAccepted {
+        run,
+        seq: vb_storage::EventSeq::new(0),
+        workflow: workflow.digest(),
+    })?;
+    journal.append_strict(&vb_storage::JournalEvent::RunAdmissionBudget {
+        run,
+        seq: vb_storage::EventSeq::new(1),
+        artifact_digest,
+        input_digest: vb_storage::RunInputBinding::Digest(input_digest),
+        policy_pin: vb_storage::RunPolicyPin::Pinned(policy_digest),
+        granted_capabilities: CapabilitySet::empty(),
+        policy: RuntimePolicy::Relaxed,
+        budget: vb_core::AggregateResourceBudget::from_workflow(&workflow)?,
+    })?;
     Ok((directory, journal))
 }
 
-fn relaxed_runtime_for_journal(journal: Arc<vb_storage::FjallJournal>) -> Result<Runtime, String> {
+fn relaxed_runtime_for_journal(
+    journal: Arc<vb_storage::FjallJournal>,
+) -> Result<Runtime, proptest::test_runner::TestCaseError> {
     Ok(Runtime::new(
-        NonZeroUsize::new(1).ok_or("one shard")?,
+        NonZeroUsize::new(1)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("one shard"))?,
         ShardConfig {
             policy: RuntimePolicy::Relaxed,
             ..ShardConfig::default()
         },
         crate::journal::StorageRuntimeJournal::shared_strict(journal),
-    ).expect("valid test configuration"))
+    )?)
 }
 
 fn assert_public_origin_refusal(
     mutation: OriginMutation,
     expected_reason: &'static str,
-) -> Result<(), String> {
-    let now = crate::shard::helpers::wall_clock_millis_since_epoch().ok_or("clock unavailable")?;
+) -> proptest::test_runner::TestCaseResult {
+    let now = crate::shard::helpers::wall_clock_millis_since_epoch()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("clock unavailable"))?;
     let run = vb_core::RunId::new(920);
-    let (directory, journal, _) = owned_journal_for_run(run, now)?;
-    mutate_origin_prefix(journal.as_ref(), run, now, mutation)?;
+    let (directory, journal, _) =
+        owned_journal_for_run(run, now).map_err(proptest::test_runner::TestCaseError::fail)?;
+    mutate_origin_prefix(journal.as_ref(), run, now, mutation)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let last_seq = match mutation {
         OriginMutation::Duplicate => 4,
         OriginMutation::Late => 5,
     };
-    let raw_before = raw_run_rows(journal.as_ref(), run, last_seq)?;
+    let raw_before = raw_run_rows(journal.as_ref(), run, last_seq)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     drop(journal);
-    let reopened = Arc::new(
-        vb_storage::FjallJournal::open(directory.path(), None)
-            .map_err(|error| error.to_string())?,
-    );
+    let reopened = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
     let _restore_clock = RestoreOriginClock;
     let recovery_clock = match expected_reason {
-        "budget_origin_future" => now.checked_sub(1).ok_or("clock underflow")?,
+        "budget_origin_future" => now
+            .checked_sub(1)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("clock underflow"))?,
         "run_lifetime_expired" => now
             .checked_add(31 * 24 * 60 * 60 * 1_000)
-            .ok_or("expired clock overflow")?,
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expired clock overflow"))?,
         _ => now,
     };
     if expected_reason != "recovery error" {
@@ -174,8 +171,12 @@ fn assert_public_origin_refusal(
     let pending = runtime.pending_boundary_snapshot(8);
     let result = runtime.recover_product(run);
     match expected_reason {
-        "recovery error" => assert!(matches!(result, Err(RuntimeError::Recovery { .. }))),
-        reason => assert!(
+        "recovery error" => proptest::prop_assert!(
+            matches!(result, Err(RuntimeError::Recovery { .. })),
+            "assertion failed: {}",
+            stringify!(matches!(result, Err(RuntimeError::Recovery { .. })))
+        ),
+        reason => proptest::prop_assert!(
             matches!(
                 &result,
                 Err(RuntimeError::RecoveryCannotResume { reason: found }) if found == reason
@@ -183,14 +184,29 @@ fn assert_public_origin_refusal(
             "unexpected origin recovery outcome: {result:?}"
         ),
     }
-    assert_eq!(runtime.pending_boundary_snapshot(8), pending);
-    assert!(matches!(
-        runtime.snapshot_run(run, 1),
-        Ok(crate::shard::InspectResponse::NotFound { run: found, .. }) if found == run
-    ));
-    assert_eq!(raw_run_rows(reopened.as_ref(), run, last_seq)?, raw_before);
-    assert!(runtime.recover_and_resume(run).is_err());
-    assert_eq!(runtime.pending_boundary_snapshot(8), pending);
-    assert_eq!(raw_run_rows(reopened.as_ref(), run, last_seq)?, raw_before);
+    proptest::prop_assert_eq!(&runtime.pending_boundary_snapshot(8), &pending);
+    proptest::prop_assert!(
+        matches!(
+            runtime.snapshot_run(run, 1),
+            Ok(crate::shard::InspectResponse::NotFound { run: found, .. }) if found == run
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            runtime.snapshot_run(run, 1),
+            Ok(crate::shard::InspectResponse::NotFound { run: found, .. }) if found == run
+        ))
+    );
+    proptest::prop_assert_eq!(
+        &raw_run_rows(reopened.as_ref(), run, last_seq)
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        &raw_before
+    );
+    proptest::prop_assert!(runtime.recover_and_resume(run).is_err());
+    proptest::prop_assert_eq!(runtime.pending_boundary_snapshot(8), pending);
+    proptest::prop_assert_eq!(
+        raw_run_rows(reopened.as_ref(), run, last_seq)
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        raw_before
+    );
     Ok(())
 }

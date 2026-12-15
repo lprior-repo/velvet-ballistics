@@ -11,16 +11,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dwa_empty_contracts_returns_finished() -> Result<(), String> {
-        let wf = mkwf(vec![fin(0, 0)], 2, &[0])?;
-        let mut r = mkr(1, 2)?;
-        ws(&mut r, 0, SlotValue::I64(7))?;
+    fn dwa_empty_contracts_returns_finished() -> proptest::test_runner::TestCaseResult {
+        let wf =
+            mkwf(vec![fin(0, 0)], 2, &[0]).map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(1, 2).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(7)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let sig = drive_with_actions(&wf, &mut r, &mut b, &[], RetryPolicy::NEVER)
-            .map_err(|e| format!("{e}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e}")))?;
         match sig {
-            RuntimeSignal::Finished(v) => assert_eq!(v, SlotValue::I64(7)),
-            other => return Err(format!("expected Finished(I64(7)), got {other:?}")),
+            RuntimeSignal::Finished(v) => proptest::prop_assert_eq!(v, SlotValue::I64(7)),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected Finished(I64(7)), got {other:?}"
+                )));
+            }
         }
         Ok(())
     }
@@ -40,32 +45,38 @@ mod tests {
     }
 
     #[test]
-    fn dwa_budget_exhaustion() -> Result<(), String> {
-        let wf = mkwf(vec![nop(0, 1), nop(1, 2), fin(2, 0)], 2, &[0])?;
-        let mut r = mkr(3, 2)?;
-        ws(&mut r, 0, SlotValue::I64(0))?;
+    fn dwa_budget_exhaustion() -> proptest::test_runner::TestCaseResult {
+        let wf = mkwf(vec![nop(0, 1), nop(1, 2), fin(2, 0)], 2, &[0])
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(3, 2).map_err(proptest::test_runner::TestCaseError::fail)?;
+        ws(&mut r, 0, SlotValue::I64(0)).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(1);
         let sig = drive_with_actions(&wf, &mut r, &mut b, &[], RetryPolicy::NEVER)
-            .map_err(|e| format!("{e}"))?;
-        assert_eq!(sig, RuntimeSignal::StepBudgetExhausted);
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e}")))?;
+        proptest::prop_assert_eq!(sig, RuntimeSignal::StepBudgetExhausted);
         Ok(())
     }
 
     #[test]
-    fn dwa_set_const_step() -> Result<(), String> {
+    fn dwa_set_const_step() -> proptest::test_runner::TestCaseResult {
         let wf = mkwfc(
             vec![setc(0, 0, 0, 1), fin(1, 0)],
             2,
             vec![ConstValue::I64(42)],
             &[],
-        )?;
-        let mut r = mkr(2, 2)?;
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut r = mkr(2, 2).map_err(proptest::test_runner::TestCaseError::fail)?;
         let mut b = StepBudget::new(10);
         let sig = drive_with_actions(&wf, &mut r, &mut b, &[], RetryPolicy::NEVER)
-            .map_err(|e| format!("{e}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e}")))?;
         match sig {
-            RuntimeSignal::Finished(v) => assert_eq!(v, SlotValue::I64(42)),
-            other => return Err(format!("expected Finished(I64(42)), got {other:?}")),
+            RuntimeSignal::Finished(v) => proptest::prop_assert_eq!(v, SlotValue::I64(42)),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected Finished(I64(42)), got {other:?}"
+                )));
+            }
         }
         Ok(())
     }

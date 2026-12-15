@@ -64,8 +64,8 @@ fn collect_states_find_returns_none_for_wrong_slot() -> Result<(), String> {
 }
 
 #[test]
-fn collect_repeated_start_next_cycles() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_repeated_start_next_cycles() -> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -78,7 +78,7 @@ fn collect_repeated_start_next_cycles() -> Result<(), String> {
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
     collect_start(
         &mut run,
         &mut store,
@@ -91,29 +91,33 @@ fn collect_repeated_start_next_cycles() -> Result<(), String> {
         Some(collector),
         None,
     )
-    .map_err(|e| format!("start 1: {e:?}"))?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("start 1: {e:?}")))?;
 
-    ensure(run.pc() == body, "first cycle should start at body")?;
+    ensure(run.pc() == body, "first cycle should start at body")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let next_result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
     ensure(
         next_result == Ok(vb_core::EngineSignal::Continue),
         "first cycle collect_next should succeed",
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     ensure(
         run.pc() == done,
         "first cycle should reach done after collect_next",
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     ensure(
         states.capture_state(run.run_id(), collector).is_none(),
         "state should be removed after exhaustion",
-    )?;
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     list_in_slot(
         &mut run,
         &mut store,
         source,
         vec![SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
     collect_start(
         &mut run,
         &mut store,
@@ -126,54 +130,71 @@ fn collect_repeated_start_next_cycles() -> Result<(), String> {
         Some(collector),
         None,
     )
-    .map_err(|e| format!("start 2: {e:?}"))?;
-    ensure(run.pc() == body, "second cycle should start at body")?;
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(10)]);
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("start 2: {e:?}")))?;
+    ensure(run.pc() == body, "second cycle should start at body")
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(10)])?;
     Ok(())
 }
 
 #[test]
-fn collect_first_page_preserves_non_monotonic_source_order() -> Result<(), String> {
+fn collect_first_page_preserves_non_monotonic_source_order() -> proptest::test_runner::TestCaseResult
+{
     let scenario = non_monotonic_collect_scenario()?;
 
-    assert_eq!(scenario.run.pc(), scenario.body);
+    proptest::prop_assert_eq!(scenario.run.pc(), scenario.body);
     scenario.assert_collector_items(&[SlotValue::I64(30), SlotValue::I64(10)])?;
     scenario.assert_current_cursor(2)?;
     Ok(())
 }
 
 #[test]
-fn collect_second_page_preserves_non_monotonic_source_order() -> Result<(), String> {
+fn collect_second_page_preserves_non_monotonic_source_order()
+-> proptest::test_runner::TestCaseResult {
     let mut scenario = non_monotonic_collect_scenario()?;
 
-    assert_eq!(scenario.next()?, vb_core::EngineSignal::Continue);
-    assert_eq!(scenario.run.pc(), scenario.body);
+    proptest::prop_assert_eq!(
+        scenario
+            .next()
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        vb_core::EngineSignal::Continue
+    );
+    proptest::prop_assert_eq!(scenario.run.pc(), scenario.body);
     scenario.assert_collector_items(&[SlotValue::I64(20), SlotValue::I64(40)])?;
     scenario.assert_current_cursor(4)?;
     Ok(())
 }
 
 #[test]
-fn collect_third_page_preserves_non_monotonic_source_order() -> Result<(), String> {
+fn collect_third_page_preserves_non_monotonic_source_order() -> proptest::test_runner::TestCaseResult
+{
     let mut scenario = non_monotonic_collect_scenario()?;
 
-    scenario.next()?;
-    assert_eq!(scenario.next()?, vb_core::EngineSignal::Continue);
-    assert_eq!(scenario.run.pc(), scenario.body);
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
+        scenario
+            .next()
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        vb_core::EngineSignal::Continue
+    );
+    proptest::prop_assert_eq!(scenario.run.pc(), scenario.body);
     scenario.assert_collector_items(&[SlotValue::I64(15)])?;
     scenario.assert_current_cursor(5)?;
     Ok(())
 }
 
 #[test]
-fn collect_next_rejects_duplicate_first_page_response_after_cursor_advanced() -> Result<(), String>
-{
+fn collect_next_rejects_duplicate_first_page_response_after_cursor_advanced()
+-> proptest::test_runner::TestCaseResult {
     duplicate_page_rejection_scenario()?;
     Ok(())
 }
 
 #[test]
-fn duplicate_first_page_rejection_preserves_advanced_state() -> Result<(), String> {
+fn duplicate_first_page_rejection_preserves_advanced_state() -> proptest::test_runner::TestCaseResult
+{
     let (scenario, advanced_page) = duplicate_page_rejection_scenario()?;
 
     scenario.assert_live_cursor(advanced_page, 4)?;
@@ -181,13 +202,13 @@ fn duplicate_first_page_rejection_preserves_advanced_state() -> Result<(), Strin
 }
 
 #[test]
-fn collect_next_rejects_stale_completion_page() -> Result<(), String> {
+fn collect_next_rejects_stale_completion_page() -> proptest::test_runner::TestCaseResult {
     stale_page_rejection_scenario()?;
     Ok(())
 }
 
 #[test]
-fn stale_completion_page_rejection_preserves_live_state() -> Result<(), String> {
+fn stale_completion_page_rejection_preserves_live_state() -> proptest::test_runner::TestCaseResult {
     let (scenario, live_page) = stale_page_rejection_scenario()?;
 
     scenario.assert_live_cursor(live_page, 2)?;
@@ -195,8 +216,9 @@ fn stale_completion_page_rejection_preserves_live_state() -> Result<(), String> 
 }
 
 #[test]
-fn collect_start_enforces_page_size_bounds_before_allocating_page() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_start_enforces_page_size_bounds_before_allocating_page()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -206,9 +228,9 @@ fn collect_start_enforces_page_size_bounds_before_allocating_page() -> Result<()
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
-    );
+    )?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         collect_start(
             &mut run,
             &mut store,
@@ -223,17 +245,18 @@ fn collect_start_enforces_page_size_bounds_before_allocating_page() -> Result<()
         ),
         Err(EngineError::CollectPageLimitExceeded)
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         run.read_slot(collector),
         Err(EngineError::SlotUninitialized { slot: collector })
     );
-    assert_eq!(states.capture_state(run.run_id(), collector), None);
+    proptest::prop_assert_eq!(states.capture_state(run.run_id(), collector), None);
     Ok(())
 }
 
 #[test]
-fn collect_start_enforces_fanout_item_limit_at_exact_boundary() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_start_enforces_fanout_item_limit_at_exact_boundary()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -245,9 +268,9 @@ fn collect_start_enforces_fanout_item_limit_at_exact_boundary() -> Result<(), St
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         collect_start(
             &mut run,
             &mut store,
@@ -262,27 +285,32 @@ fn collect_start_enforces_fanout_item_limit_at_exact_boundary() -> Result<(), St
         ),
         Ok(vb_core::EngineSignal::Continue)
     );
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(run.pc(), body);
     assert_slot_list_items(
         &run,
         &store,
         collector,
         &[SlotValue::I64(1), SlotValue::I64(2)],
-    );
-    assert_eq!(
-        collect_state_for_current_page(&states, &run, collector)?.item_count,
+    )?;
+    proptest::prop_assert_eq!(
+        collect_state_for_current_page(&states, &run, collector)
+            .map_err(proptest::test_runner::TestCaseError::fail)?
+            .item_count,
         3
     );
-    assert_eq!(
-        collect_state_for_current_page(&states, &run, collector)?.limit,
+    proptest::prop_assert_eq!(
+        collect_state_for_current_page(&states, &run, collector)
+            .map_err(proptest::test_runner::TestCaseError::fail)?
+            .limit,
         3
     );
     Ok(())
 }
 
 #[test]
-fn collect_start_rejects_fanout_one_over_limit_without_collector_state() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_start_rejects_fanout_one_over_limit_without_collector_state()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -292,9 +320,9 @@ fn collect_start_rejects_fanout_one_over_limit_without_collector_state() -> Resu
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         collect_start(
             &mut run,
             &mut store,
@@ -309,17 +337,18 @@ fn collect_start_rejects_fanout_one_over_limit_without_collector_state() -> Resu
         ),
         Err(EngineError::CollectItemLimitExceeded)
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         run.read_slot(collector),
         Err(EngineError::SlotUninitialized { slot: collector })
     );
-    assert_eq!(states.capture_state(run.run_id(), collector), None);
+    proptest::prop_assert_eq!(states.capture_state(run.run_id(), collector), None);
     Ok(())
 }
 
 #[test]
-fn collect_next_honors_value_store_arena_cap_without_advancing_cursor() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_next_honors_value_store_arena_cap_without_advancing_cursor()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::with_max_slots(2);
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -331,7 +360,7 @@ fn collect_next_honors_value_store_arena_cap_without_advancing_cursor() -> Resul
         &mut store,
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
-    );
+    )?;
     collect_start(
         &mut run,
         &mut store,
@@ -344,22 +373,27 @@ fn collect_next_honors_value_store_arena_cap_without_advancing_cursor() -> Resul
         Some(collector),
         None,
     )
-    .map_err(|e| format!("collect_start: {e:?}"))?;
-    let first_page = slot_list_id(&run, collector)?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
+    let first_page =
+        slot_list_id(&run, collector).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         collect_next(&mut run, &mut store, &mut states, collector, body, done),
         Err(EngineError::BudgetExceeded {
             budget: "max_slots",
             limit: 2,
         })
     );
-    assert_eq!(slot_list_id(&run, collector)?, first_page);
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(1)]);
-    assert_eq!(
+    proptest::prop_assert_eq!(
+        slot_list_id(&run, collector).map_err(proptest::test_runner::TestCaseError::fail)?,
+        first_page
+    );
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(1)])?;
+    proptest::prop_assert_eq!(
         states
             .find(run.run_id(), collector, first_page)
-            .ok_or("first-page state missing after arena-cap rejection".to_owned())?
+            .ok_or("first-page state missing after arena-cap rejection".to_owned())
+            .map_err(proptest::test_runner::TestCaseError::fail)?
             .cursor,
         1
     );
@@ -367,15 +401,16 @@ fn collect_next_honors_value_store_arena_cap_without_advancing_cursor() -> Resul
 }
 
 #[test]
-fn collect_next_writes_empty_page_and_removes_state_after_last_item() -> Result<(), String> {
-    let mut run = fresh_frame();
+fn collect_next_writes_empty_page_and_removes_state_after_last_item()
+-> proptest::test_runner::TestCaseResult {
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
     let collector = SlotIdx::new(1);
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
-    list_in_slot(&mut run, &mut store, source, vec![SlotValue::I64(99)]);
+    list_in_slot(&mut run, &mut store, source, vec![SlotValue::I64(99)])?;
     collect_start(
         &mut run,
         &mut store,
@@ -388,32 +423,42 @@ fn collect_next_writes_empty_page_and_removes_state_after_last_item() -> Result<
         Some(collector),
         None,
     )
-    .map_err(|e| format!("collect_start: {e:?}"))?;
-    let _first_page = slot_list_id(&run, collector)?;
+    .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
+    let _first_page =
+        slot_list_id(&run, collector).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(run.pc(), body);
+    proptest::prop_assert_eq!(run.pc(), body);
     let next_result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
-    assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
-    assert_eq!(states.capture_state(run.run_id(), collector), None);
-    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(99)]);
+    proptest::prop_assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(states.capture_state(run.run_id(), collector), None);
+    assert_slot_list_items(&run, &store, collector, &[SlotValue::I64(99)])?;
     Ok(())
 }
 
 #[test]
-fn collect_next_rejects_empty_non_current_page_without_removing_state() -> Result<(), String> {
+fn collect_next_rejects_empty_non_current_page_without_removing_state()
+-> proptest::test_runner::TestCaseResult {
     let mut scenario = CollectScenario::start(
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
         3,
         1,
     )?;
-    scenario.next()?;
-    let live_page = scenario.current_page()?;
+    scenario
+        .next()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let live_page = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let empty_page = scenario
         .store
         .insert_list(Vec::<SlotValue>::new().into_boxed_slice())
-        .map_err(|e| format!("empty page insert: {e:?}"))?;
-    scenario.write_collector_page(empty_page)?;
+        .map_err(|e| {
+            proptest::test_runner::TestCaseError::fail(format!("empty page insert: {e:?}"))
+        })?;
+    scenario
+        .write_collector_page(empty_page)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let result = collect_next(
         &mut scenario.run,
@@ -424,14 +469,17 @@ fn collect_next_rejects_empty_non_current_page_without_removing_state() -> Resul
         scenario.done,
     );
 
-    assert!(matches!(
-        result,
-        Err(EngineError::CollectPageOrderViolation { .. })
-    ));
+    proptest::prop_assert!(
+        matches!(result, Err(EngineError::CollectPageOrderViolation { .. })),
+        "assertion failed: {}",
+        stringify!(matches!(
+            result,
+            Err(EngineError::CollectPageOrderViolation { .. })
+        ))
+    );
     scenario.assert_live_cursor(live_page, 2)?;
     Ok(())
 }
-
 
 fn qi37_start_collect_with_items(
     items: Vec<SlotValue>,
@@ -446,9 +494,9 @@ fn qi37_start_collect_with_items(
         StepIdx,
         StepIdx,
     ),
-    String,
+    proptest::test_runner::TestCaseError,
 > {
-    let mut run = fresh_frame();
+    let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
@@ -456,8 +504,8 @@ fn qi37_start_collect_with_items(
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    list_in_slot(&mut run, &mut store, source, items);
-    assert_eq!(
+    list_in_slot(&mut run, &mut store, source, items)?;
+    proptest::prop_assert_eq!(
         collect_start(
             &mut run,
             &mut store,
@@ -477,22 +525,23 @@ fn qi37_start_collect_with_items(
 }
 
 #[test]
-fn collect_start_exact_page_limit_finishes_without_active_pagination_state() -> Result<(), String> {
+fn collect_start_exact_page_limit_finishes_without_active_pagination_state()
+-> proptest::test_runner::TestCaseResult {
     let (mut run, mut store, mut states, _source, collector, _body, done) =
         qi37_start_collect_with_items(vec![SlotValue::I64(10), SlotValue::I64(20)], 2)?;
 
-    assert_eq!(run.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
     assert_slot_list_items(
         &run,
         &store,
         collector,
         &[SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
     let retained = states
         .capture_state(run.run_id(), collector)
-        .ok_or("missing retained state")?;
-    assert_eq!(retained.cursor, 2);
-    assert_eq!(retained.item_count, 2);
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing retained state"))?;
+    proptest::prop_assert_eq!(retained.cursor, 2);
+    proptest::prop_assert_eq!(retained.item_count, 2);
     let next_result = collect_next(
         &mut run,
         &mut store,
@@ -501,32 +550,33 @@ fn collect_start_exact_page_limit_finishes_without_active_pagination_state() -> 
         StepIdx::new(1),
         done,
     );
-    assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
-    assert_eq!(run.pc(), done);
-    assert_eq!(states.capture_state(run.run_id(), collector), None);
+    proptest::prop_assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
+    proptest::prop_assert_eq!(run.pc(), done);
+    proptest::prop_assert_eq!(states.capture_state(run.run_id(), collector), None);
     assert_slot_list_items(
         &run,
         &store,
         collector,
         &[SlotValue::I64(10), SlotValue::I64(20)],
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn collect_next_returns_cursor_beyond_source_error_when_cursor_is_one_above_source_len()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let (mut run, mut store, mut states, _source, collector, body, done) =
         qi37_start_collect_with_items(vec![SlotValue::I64(10), SlotValue::I64(20)], 1)?;
-    let page = slot_list_id(&run, collector)?;
+    let page = slot_list_id(&run, collector).map_err(proptest::test_runner::TestCaseError::fail)?;
     let state = states
         .find(run.run_id(), collector, page)
-        .ok_or("expected active state".to_owned())?;
+        .ok_or("expected active state".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     states
         .upsert(CollectPaginationState { cursor: 3, ..state })
-        .map_err(|e| format!("{e:?}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         collect_next(&mut run, &mut store, &mut states, collector, body, done),
         Err(EngineError::InternalInvariantViolation {
             reason: "collect cursor beyond source items".into(),
@@ -534,7 +584,6 @@ fn collect_next_returns_cursor_beyond_source_error_when_cursor_is_one_above_sour
     );
     Ok(())
 }
-
 
 fn qi37_3_valid_state(
     run_id: RunId,
@@ -558,7 +607,7 @@ fn qi37_3_valid_state(
 
 #[test]
 fn collect_next_duplicate_page_returns_order_violation_duplicate_and_preserves_state()
--> Result<(), String> {
+-> proptest::test_runner::TestCaseResult {
     let mut scenario = CollectScenario::start(
         vec![
             SlotValue::I64(1),
@@ -569,15 +618,27 @@ fn collect_next_duplicate_page_returns_order_violation_duplicate_and_preserves_s
         4,
         2,
     )?;
-    let page1 = scenario.current_page()?;
-    assert_eq!(scenario.next()?, vb_core::EngineSignal::Continue);
-    let page2 = scenario.current_page()?;
+    let page1 = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
+        scenario
+            .next()
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        vb_core::EngineSignal::Continue
+    );
+    let page2 = scenario
+        .current_page()
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let before = scenario
         .states
         .capture_state(scenario.run.run_id(), scenario.collector)
-        .ok_or("expected live collect state before duplicate rejection".to_owned())?;
+        .ok_or("expected live collect state before duplicate rejection".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    scenario.write_collector_page(page1)?;
+    scenario
+        .write_collector_page(page1)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let result = collect_next(
         &mut scenario.run,
         &mut scenario.store,
@@ -587,7 +648,7 @@ fn collect_next_duplicate_page_returns_order_violation_duplicate_and_preserves_s
         scenario.done,
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(EngineError::CollectPageOrderViolation {
             kind: CollectPageOrderViolationKind::Duplicate,
@@ -597,12 +658,16 @@ fn collect_next_duplicate_page_returns_order_violation_duplicate_and_preserves_s
             observed_page: page1,
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         scenario
             .states
             .capture_state(scenario.run.run_id(), scenario.collector),
         Some(before)
     );
-    assert_eq!(slot_list_id(&scenario.run, scenario.collector)?, page1);
+    proptest::prop_assert_eq!(
+        slot_list_id(&scenario.run, scenario.collector)
+            .map_err(proptest::test_runner::TestCaseError::fail)?,
+        page1
+    );
     Ok(())
 }

@@ -81,21 +81,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rollback_restores_both_original_fifos_after_refusal() -> Result<(), StageCreateError> {
-        let mut source = MigrationCustody::try_new(2, 2)?;
-        let mut target = MigrationCustody::try_new(2, 2)?;
-        assert_eq!(source.push_back(22), Ok(()));
-        assert_eq!(target.push_back(10), Ok(()));
-        assert_eq!(target.push_back(11), Ok(()));
-        let mut rollback =
-            MigrationRollback::prepare(&target, 1).ok_or(StageCreateError::InvalidCapacity)?;
+    fn rollback_restores_both_original_fifos_after_refusal() -> proptest::test_runner::TestCaseResult
+    {
+        let mut source = MigrationCustody::try_new(2, 2)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+        let mut target = MigrationCustody::try_new(2, 2)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+        proptest::prop_assert_eq!(source.push_back(22), Ok(()));
+        proptest::prop_assert_eq!(target.push_back(10), Ok(()));
+        proptest::prop_assert_eq!(target.push_back(11), Ok(()));
+        let mut rollback = MigrationRollback::prepare(&target, 1)
+            .ok_or(StageCreateError::InvalidCapacity)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         let mut restored_source = Vec::new();
         let mut restored_target = Vec::new();
-        assert_eq!(
+        proptest::prop_assert_eq!(
             rollback.step(&mut source, &mut target, Err, Err,),
             TransferProgress::Refused
         );
-        assert_eq!(target.len(), 2);
+        proptest::prop_assert_eq!(target.len(), 2);
         for _ in 0..6 {
             rollback.step(
                 &mut source,
@@ -110,24 +114,27 @@ mod tests {
                 },
             );
         }
-        assert!(rollback.is_complete());
-        assert_eq!(restored_source, vec![11, 22]);
-        assert_eq!(restored_target, vec![10]);
-        assert_eq!(source.len(), 0);
-        assert_eq!(target.len(), 0);
+        proptest::prop_assert!(rollback.is_complete());
+        proptest::prop_assert_eq!(restored_source, vec![11, 22]);
+        proptest::prop_assert_eq!(restored_target, vec![10]);
+        proptest::prop_assert_eq!(source.len(), 0);
+        proptest::prop_assert_eq!(target.len(), 0);
         Ok(())
     }
 
     #[test]
     fn refusal_in_source_prefix_and_tail_retains_custody_and_retries_in_order()
-    -> Result<(), StageCreateError> {
-        let mut source = MigrationCustody::try_new(2, 2)?;
-        let mut target = MigrationCustody::try_new(2, 2)?;
-        assert_eq!(source.push_back(22), Ok(()));
-        assert_eq!(target.push_back(10), Ok(()));
-        assert_eq!(target.push_back(11), Ok(()));
-        let mut rollback =
-            MigrationRollback::prepare(&target, 1).ok_or(StageCreateError::InvalidCapacity)?;
+    -> proptest::test_runner::TestCaseResult {
+        let mut source = MigrationCustody::try_new(2, 2)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+        let mut target = MigrationCustody::try_new(2, 2)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+        proptest::prop_assert_eq!(source.push_back(22), Ok(()));
+        proptest::prop_assert_eq!(target.push_back(10), Ok(()));
+        proptest::prop_assert_eq!(target.push_back(11), Ok(()));
+        let mut rollback = MigrationRollback::prepare(&target, 1)
+            .ok_or(StageCreateError::InvalidCapacity)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         let mut restored_source = Vec::new();
         let mut restored_target = Vec::new();
         macro_rules! step_ok {
@@ -146,36 +153,37 @@ mod tests {
                 )
             };
         }
-        assert_eq!(step_ok!(), TransferProgress::Accepted);
-        assert_eq!(step_ok!(), TransferProgress::Empty);
-        assert_eq!(
+        proptest::prop_assert_eq!(step_ok!(), TransferProgress::Accepted);
+        proptest::prop_assert_eq!(step_ok!(), TransferProgress::Empty);
+        proptest::prop_assert_eq!(
             rollback.step(&mut source, &mut target, Err, Err),
             TransferProgress::Refused
         );
-        assert_eq!(target.len(), 1);
-        assert!(restored_source.is_empty());
-        assert_eq!(step_ok!(), TransferProgress::Accepted);
-        assert_eq!(step_ok!(), TransferProgress::Empty);
-        assert_eq!(
+        proptest::prop_assert_eq!(target.len(), 1);
+        proptest::prop_assert!(restored_source.is_empty());
+        proptest::prop_assert_eq!(step_ok!(), TransferProgress::Accepted);
+        proptest::prop_assert_eq!(step_ok!(), TransferProgress::Empty);
+        proptest::prop_assert_eq!(
             rollback.step(&mut source, &mut target, Err, Err),
             TransferProgress::Refused
         );
-        assert_eq!(source.len(), 1);
-        assert!(!rollback.is_complete());
-        assert_eq!(step_ok!(), TransferProgress::Accepted);
-        assert_eq!(step_ok!(), TransferProgress::Empty);
-        assert!(rollback.is_complete());
-        assert_eq!(restored_target, vec![10]);
-        assert_eq!(restored_source, vec![11, 22]);
+        proptest::prop_assert_eq!(source.len(), 1);
+        proptest::prop_assert!(!rollback.is_complete());
+        proptest::prop_assert_eq!(step_ok!(), TransferProgress::Accepted);
+        proptest::prop_assert_eq!(step_ok!(), TransferProgress::Empty);
+        proptest::prop_assert!(rollback.is_complete());
+        proptest::prop_assert_eq!(restored_target, vec![10]);
+        proptest::prop_assert_eq!(restored_source, vec![11, 22]);
         Ok(())
     }
 
     #[test]
-    fn invalid_prefix_length_leaves_custody_unchanged() -> Result<(), StageCreateError> {
-        let mut target = MigrationCustody::try_new(1, 1)?;
-        assert_eq!(target.push_back(10), Ok(()));
-        assert!(MigrationRollback::prepare(&target, 2).is_none());
-        assert_eq!(target.entries().copied().collect::<Vec<_>>(), vec![10]);
+    fn invalid_prefix_length_leaves_custody_unchanged() -> proptest::test_runner::TestCaseResult {
+        let mut target = MigrationCustody::try_new(1, 1)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+        proptest::prop_assert_eq!(target.push_back(10), Ok(()));
+        proptest::prop_assert!(MigrationRollback::prepare(&target, 2).is_none());
+        proptest::prop_assert_eq!(target.entries().copied().collect::<Vec<_>>(), vec![10]);
         Ok(())
     }
 }

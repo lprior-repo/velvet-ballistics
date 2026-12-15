@@ -213,51 +213,59 @@ fn recover_and_schedule(
 }
 
 #[test]
-fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn stale_old_ticket_rejected_after_durable_retry() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(100_001);
 
-    let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, old_ticket) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(
-        old_ticket.run_attempt, 1,
+    proptest::prop_assert_eq!(
+        old_ticket.run_attempt,
+        1,
         "old ticket run_attempt must be 1"
     );
 
-    let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
-    let new_ticket = pending_ticket(&runtime, run)?;
+    let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let new_ticket =
+        pending_ticket(&runtime, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(
-        new_ticket.run_attempt, 2,
+    proptest::prop_assert_eq!(
+        new_ticket.run_attempt,
+        2,
         "new ticket run_attempt must be 2 after retry"
     );
 
-    assert_eq!(old_ticket.run, new_ticket.run);
-    assert_eq!(old_ticket.step, new_ticket.step);
-    assert_eq!(old_ticket.action, new_ticket.action);
-    assert_eq!(old_ticket.seq, new_ticket.seq);
-    assert_eq!(old_ticket.attempt, 1);
-    assert_eq!(new_ticket.attempt, 1);
-    assert_eq!(old_ticket.capacity, new_ticket.capacity);
-    assert!(old_ticket.capacity >= old_ticket.attempt);
-    assert!(vb_core::action::action_ticket_has_valid_key(old_ticket));
-    assert!(vb_core::action::action_ticket_has_valid_key(new_ticket));
+    proptest::prop_assert_eq!(old_ticket.run, new_ticket.run);
+    proptest::prop_assert_eq!(old_ticket.step, new_ticket.step);
+    proptest::prop_assert_eq!(old_ticket.action, new_ticket.action);
+    proptest::prop_assert_eq!(old_ticket.seq, new_ticket.seq);
+    proptest::prop_assert_eq!(old_ticket.attempt, 1);
+    proptest::prop_assert_eq!(new_ticket.attempt, 1);
+    proptest::prop_assert_eq!(old_ticket.capacity, new_ticket.capacity);
+    proptest::prop_assert!(old_ticket.capacity >= old_ticket.attempt);
+    proptest::prop_assert!(vb_core::action::action_ticket_has_valid_key(old_ticket));
+    proptest::prop_assert!(vb_core::action::action_ticket_has_valid_key(new_ticket));
 
-    assert_ne!(
-        old_ticket.idempotency_key, new_ticket.idempotency_key,
+    proptest::prop_assert_ne!(
+        old_ticket.idempotency_key,
+        new_ticket.idempotency_key,
         "idempotency keys must differ across run attempts"
     );
 
     runtime
         .tick_all()
-        .map_err(|e| format!("tick failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
     let counters_before = runtime.counters_snapshot();
 
-    let result =
-        runtime.complete_action_with_output(old_ticket, action_output(SlotValue::I64(42))?);
+    let result = runtime.complete_action_with_output(
+        old_ticket,
+        action_output(SlotValue::I64(42)).map_err(proptest::test_runner::TestCaseError::fail)?,
+    );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(vb_runtime::RuntimeError::StaleAttempt {
             incoming: 1,
@@ -267,21 +275,23 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
     );
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_completed, counters_after.runs_completed,
+    proptest::prop_assert_eq!(
+        counters_before.runs_completed,
+        counters_after.runs_completed,
         "runs_completed must not change on stale rejection"
     );
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    proptest::prop_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "runs_failed must not change on stale rejection"
     );
 
     let result = runtime.fail_action(old_ticket, non_retryable_failure());
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "old failure ticket enqueue must succeed (validation is async in shard)"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         runtime.tick_all(),
         Err(vb_runtime::RuntimeError::StaleAttempt {
             incoming: 1,
@@ -291,20 +301,24 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
     );
 
     let counters_final = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_completed, counters_final.runs_completed,
+    proptest::prop_assert_eq!(
+        counters_before.runs_completed,
+        counters_final.runs_completed,
         "run must not complete on stale failure ticket"
     );
 
-    let result =
-        runtime.complete_action_with_output(new_ticket, action_output(SlotValue::I64(42))?);
-    assert!(result.is_ok(), "new ticket completion must succeed");
+    let result = runtime.complete_action_with_output(
+        new_ticket,
+        action_output(SlotValue::I64(42)).map_err(proptest::test_runner::TestCaseError::fail)?,
+    );
+    proptest::prop_assert!(result.is_ok(), "new ticket completion must succeed");
     runtime
         .tick_all()
-        .map_err(|e| format!("tick failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
     let counters_new = runtime.counters_snapshot();
-    assert_eq!(
-        counters_new.runs_completed, 1,
+    proptest::prop_assert_eq!(
+        counters_new.runs_completed,
+        1,
         "run must complete when new ticket is accepted"
     );
 
@@ -312,22 +326,26 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
 }
 
 #[test]
-fn run_attempt_advances_but_per_action_attempt_does_not() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn run_attempt_advances_but_per_action_attempt_does_not() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(100_002);
 
-    let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, old_ticket) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(old_ticket.run_attempt, 1);
-    assert_eq!(old_ticket.attempt, 1);
+    proptest::prop_assert_eq!(old_ticket.run_attempt, 1);
+    proptest::prop_assert_eq!(old_ticket.attempt, 1);
 
-    let runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
-    let new_ticket = pending_ticket(&runtime, run)?;
+    let runtime = recover_and_schedule(&path, run, checkpoint, next_seq)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let new_ticket =
+        pending_ticket(&runtime, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    assert_eq!(new_ticket.run_attempt, 2);
-    assert_eq!(
-        new_ticket.attempt, 1,
+    proptest::prop_assert_eq!(new_ticket.run_attempt, 2);
+    proptest::prop_assert_eq!(
+        new_ticket.attempt,
+        1,
         "per-action attempt must reset on run retry"
     );
 
@@ -335,16 +353,19 @@ fn run_attempt_advances_but_per_action_attempt_does_not() -> Result<(), String> 
 }
 
 #[test]
-fn future_run_attempt_ticket_rejected() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn future_run_attempt_ticket_rejected() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(100_003);
 
-    let (checkpoint, next_seq, _old_ticket) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, _old_ticket) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
-    let current_ticket = pending_ticket(&runtime, run)?;
-    assert_eq!(current_ticket.run_attempt, 2);
+    let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let current_ticket =
+        pending_ticket(&runtime, run).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(current_ticket.run_attempt, 2);
 
     let future_ticket = ActionTicket {
         run: current_ticket.run,
@@ -358,12 +379,16 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
         fencing_token: 0,
     };
 
-    let result =
-        runtime.complete_action_with_output(future_ticket, action_output(SlotValue::I64(42))?);
+    let result = runtime.complete_action_with_output(
+        future_ticket,
+        action_output(SlotValue::I64(42)).map_err(proptest::test_runner::TestCaseError::fail)?,
+    );
     match result {
-        Ok(()) => Err("DEFECT: future run_attempt ticket was accepted".to_string()),
+        Ok(()) => Err(proptest::test_runner::TestCaseError::fail(
+            "DEFECT: future run_attempt ticket was accepted",
+        )),
         Err(e) => {
-            assert!(
+            proptest::prop_assert!(
                 format!("{e:?}").contains("InvalidActionCompletion")
                     || format!("{e:?}").contains("incoming"),
                 "future ticket must be rejected: {e:?}"
@@ -374,15 +399,18 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
 }
 
 #[test]
-fn zero_run_attempt_ticket_rejected() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn zero_run_attempt_ticket_rejected() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(100_004);
 
-    let (checkpoint, next_seq, _old_ticket) = produce_failed_attempt(&path, run)?;
+    let (checkpoint, next_seq, _old_ticket) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
-    let current_ticket = pending_ticket(&runtime, run)?;
+    let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let current_ticket =
+        pending_ticket(&runtime, run).map_err(proptest::test_runner::TestCaseError::fail)?;
 
     let zero_ticket = ActionTicket {
         run: current_ticket.run,
@@ -396,12 +424,16 @@ fn zero_run_attempt_ticket_rejected() -> Result<(), String> {
         fencing_token: 0,
     };
 
-    let result =
-        runtime.complete_action_with_output(zero_ticket, action_output(SlotValue::I64(42))?);
+    let result = runtime.complete_action_with_output(
+        zero_ticket,
+        action_output(SlotValue::I64(42)).map_err(proptest::test_runner::TestCaseError::fail)?,
+    );
     match result {
-        Ok(()) => Err("DEFECT: zero run_attempt ticket was accepted".to_string()),
+        Ok(()) => Err(proptest::test_runner::TestCaseError::fail(
+            "DEFECT: zero run_attempt ticket was accepted",
+        )),
         Err(e) => {
-            assert!(
+            proptest::prop_assert!(
                 format!("{e:?}").contains("incoming")
                     || format!("{e:?}").contains("InvalidActionCompletion"),
                 "zero run_attempt must be rejected: {e:?}"

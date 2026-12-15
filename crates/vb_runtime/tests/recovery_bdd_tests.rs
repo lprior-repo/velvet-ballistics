@@ -19,30 +19,43 @@ fn test_digest(byte: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([byte; 32])
 }
 
-fn open_journal(dir: &TempDir) -> FjallJournal {
-    FjallJournal::open(dir.path(), Some(FjallConfig::default()))
-        .expect("journal open should succeed")
+fn open_journal(dir: &TempDir) -> Result<FjallJournal, proptest::test_runner::TestCaseError> {
+    Ok(FjallJournal::open(
+        dir.path(),
+        Some(FjallConfig::default()),
+    )?)
 }
 
-fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) {
+fn write_events_strict(
+    journal: &FjallJournal,
+    events: &[JournalEvent],
+) -> proptest::test_runner::TestCaseResult {
     for event in events {
         match journal.append_strict(event) {
             Ok(()) | Err(vb_storage::JournalError::DuplicateEvent { .. }) => {}
-            Err(error) => panic!("strict append should succeed: {error:?}"),
+            Err(error) => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "strict append should succeed: {error:?}"
+                )));
+            }
         }
     }
+    Ok(())
 }
 
 fn assert_unsupported_frame_seed<T: core::fmt::Debug>(
     result: Result<T, RecoveryError>,
     expected_run: RunId,
     expected_reason: &str,
-) {
+) -> proptest::test_runner::TestCaseResult {
     let Err(RecoveryError::UnsupportedFrameSeed { run, reason }) = result else {
-        panic!("expected UnsupportedFrameSeed, got: {result:?}");
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected UnsupportedFrameSeed, got: {result:?}"
+        )));
     };
-    assert_eq!(run, expected_run);
-    assert_eq!(reason, expected_reason);
+    proptest::prop_assert_eq!(run, expected_run);
+    proptest::prop_assert_eq!(reason, expected_reason);
+    Ok(())
 }
 
 fn test_admission_event(run: RunId, seq: EventSeq, digest: WorkflowDigest) -> JournalEvent {

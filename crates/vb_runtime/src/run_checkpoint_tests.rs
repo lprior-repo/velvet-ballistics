@@ -73,75 +73,91 @@ fn failed_state(workflow: vb_core::workflow::CompiledWorkflow, run_id: RunId) ->
 }
 
 #[test]
-fn capture_resets_only_retry_step_and_preserves_action_attempts() -> Result<(), String> {
-    let workflow = workflow().ok_or_else(|| "workflow compilation failed".to_string())?;
+fn capture_resets_only_retry_step_and_preserves_action_attempts()
+-> proptest::test_runner::TestCaseResult {
+    let workflow = workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow compilation failed"))?;
     let run_id = RunId::new(41);
-    let mut state =
-        failed_state(workflow, run_id).ok_or_else(|| "failed state setup failed".to_string())?;
+    let mut state = failed_state(workflow, run_id)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("failed state setup failed"))?;
     state.journal_bytes_written = 1234;
     let checkpoint = RunCheckpointV1::capture(
         run_id,
         WorkflowDigest::from_bytes([7; 32]),
-        NonZeroU16::new(2).ok_or_else(|| "invalid attempt".to_string())?,
+        NonZeroU16::new(2)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid attempt"))?,
         StepIdx::ZERO,
         9,
         &state,
     )
-    .map_err(|error| format!("capture failed: {error}"))?;
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("capture failed: {error}"))
+    })?;
 
-    assert_eq!(checkpoint.journal_bytes_written, 1234);
-    assert_eq!(
+    proptest::prop_assert_eq!(checkpoint.journal_bytes_written, 1234);
+    proptest::prop_assert_eq!(
         checkpoint.frame.states,
         [vb_core::frame::CheckpointStepState::Pending]
     );
-    assert_eq!(checkpoint.frame.pc, StepIdx::ZERO);
-    assert_eq!(checkpoint.action_attempts.as_ref(), [0]);
-    assert_eq!(
+    proptest::prop_assert_eq!(checkpoint.frame.pc, StepIdx::ZERO);
+    proptest::prop_assert_eq!(checkpoint.action_attempts.as_ref(), [0]);
+    proptest::prop_assert_eq!(
         state.frame.step_state(StepIdx::ZERO),
         Ok(vb_core::frame::StepState::Failed)
     );
-    assert_eq!(checkpoint.prior_seq, 9);
-    let bytes = postcard::to_allocvec(&checkpoint)
-        .map_err(|error| format!("checkpoint encode failed: {error}"))?;
-    let decoded: RunCheckpointV1 = postcard::from_bytes(&bytes)
-        .map_err(|error| format!("checkpoint decode failed: {error}"))?;
-    assert_eq!(decoded, checkpoint);
+    proptest::prop_assert_eq!(checkpoint.prior_seq, 9);
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {error}"))
+    })?;
+    let decoded: RunCheckpointV1 = postcard::from_bytes(&bytes).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint decode failed: {error}"))
+    })?;
+    proptest::prop_assert_eq!(&decoded, &checkpoint);
     let (restored, attempt, retry_step, prior_seq) = decoded
         .restore(
             state.workflow.clone(),
             WorkflowDigest::from_bytes([7; 32]),
             &state.action_contracts,
         )
-        .map_err(|error| format!("checkpoint restore failed: {error}"))?;
-    assert_eq!(attempt.get(), 2);
-    assert_eq!(retry_step, StepIdx::ZERO);
-    assert_eq!(prior_seq, 9);
-    assert_eq!(
+        .map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "checkpoint restore failed: {error}"
+            ))
+        })?;
+    proptest::prop_assert_eq!(attempt.get(), 2);
+    proptest::prop_assert_eq!(retry_step, StepIdx::ZERO);
+    proptest::prop_assert_eq!(prior_seq, 9);
+    proptest::prop_assert_eq!(
         restored.frame.step_state(StepIdx::ZERO),
         Ok(vb_core::frame::StepState::Pending)
     );
-    assert_eq!(restored.action_attempts.as_ref(), [0]);
-    assert_eq!(restored.journal_bytes_written, 1234);
+    proptest::prop_assert_eq!(restored.action_attempts.as_ref(), [0]);
+    proptest::prop_assert_eq!(restored.journal_bytes_written, 1234);
     Ok(())
 }
 
 #[test]
-fn restore_rejects_a_checkpoint_for_a_different_workflow() -> Result<(), String> {
-    let workflow = workflow().ok_or_else(|| "workflow compilation failed".to_string())?;
+fn restore_rejects_a_checkpoint_for_a_different_workflow() -> proptest::test_runner::TestCaseResult
+{
+    let workflow = workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow compilation failed"))?;
     let run_id = RunId::new(42);
     let state = failed_state(workflow.clone(), run_id)
-        .ok_or_else(|| "failed state setup failed".to_string())?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("failed state setup failed"))?;
     let mut checkpoint = RunCheckpointV1::capture(
         run_id,
         WorkflowDigest::from_bytes([7; 32]),
-        NonZeroU16::new(2).ok_or_else(|| "invalid attempt".to_string())?,
+        NonZeroU16::new(2)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid attempt"))?,
         StepIdx::ZERO,
         3,
         &state,
     )
-    .map_err(|error| format!("capture failed: {error}"))?;
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("capture failed: {error}"))
+    })?;
     checkpoint.workflow_digest = WorkflowDigest::from_bytes([9; 32]);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         checkpoint.validate_against(
             &workflow,
             WorkflowDigest::from_bytes([7; 32]),
@@ -195,48 +211,54 @@ fn versioned_decoder_rejects_unrecognized_future_version() -> Result<(), String>
 }
 
 #[test]
-fn versioned_decoder_rejects_truncated_valid_checkpoint() -> Result<(), String> {
-    let workflow = workflow().ok_or_else(|| "workflow compilation failed".to_string())?;
+fn versioned_decoder_rejects_truncated_valid_checkpoint() -> proptest::test_runner::TestCaseResult {
+    let workflow = workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow compilation failed"))?;
     let run_id = RunId::new(200);
-    let state =
-        failed_state(workflow, run_id).ok_or_else(|| "failed state setup failed".to_string())?;
+    let state = failed_state(workflow, run_id)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("failed state setup failed"))?;
     let checkpoint = RunCheckpointV1::capture(
         run_id,
         WorkflowDigest::from_bytes([7; 32]),
-        NonZeroU16::new(2).ok_or_else(|| "invalid attempt".to_string())?,
+        NonZeroU16::new(2)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid attempt"))?,
         StepIdx::ZERO,
         9,
         &state,
     )
-    .map_err(|error| format!("capture failed: {error}"))?;
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("capture failed: {error}"))
+    })?;
 
-    assert_eq!(checkpoint.version, 3);
+    proptest::prop_assert_eq!(checkpoint.version, 3);
 
-    let bytes = postcard::to_allocvec(&checkpoint)
-        .map_err(|error| format!("checkpoint encode failed: {error}"))?;
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {error}"))
+    })?;
 
-    let full_decode = decode_checkpoint_payload(&bytes)
-        .map_err(|error| format!("full decode should succeed: {error}"))?;
-    assert_eq!(full_decode, checkpoint);
+    let full_decode = decode_checkpoint_payload(&bytes).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("full decode should succeed: {error}"))
+    })?;
+    proptest::prop_assert_eq!(full_decode, checkpoint);
 
     let truncated = bytes.clone();
     let truncated_len = bytes
         .len()
         .checked_sub(1)
-        .ok_or_else(|| "bytes length underflow".to_string())?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("bytes length underflow"))?;
     let mut truncated_bytes = truncated;
     truncated_bytes.truncate(truncated_len);
 
     let result = decode_checkpoint_payload(&truncated_bytes);
     match result {
         Err(RunCheckpointV1Error::DecodeError) => Ok(()),
-        Err(other) => Err(format!(
+        Err(other) => Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected DecodeError for truncated payload, got {other}"
-        )),
-        Ok(cp) => Err(format!(
+        ))),
+        Ok(cp) => Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected failure for truncated payload, got checkpoint with version {}",
             cp.version
-        )),
+        ))),
     }
 }
 
@@ -290,55 +312,69 @@ fn versioned_decoder_rejects_truncated_varint_version() -> Result<(), String> {
 }
 
 #[test]
-fn versioned_checkpoint_roundtrips_version_3_through_decoder() -> Result<(), String> {
-    let workflow = workflow().ok_or_else(|| "workflow compilation failed".to_string())?;
+fn versioned_checkpoint_roundtrips_version_3_through_decoder()
+-> proptest::test_runner::TestCaseResult {
+    let workflow = workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow compilation failed"))?;
     let run_id = RunId::new(101);
-    let state =
-        failed_state(workflow, run_id).ok_or_else(|| "failed state setup failed".to_string())?;
+    let state = failed_state(workflow, run_id)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("failed state setup failed"))?;
     let checkpoint = RunCheckpointV1::capture(
         run_id,
         WorkflowDigest::from_bytes([7; 32]),
-        NonZeroU16::new(2).ok_or_else(|| "invalid attempt".to_string())?,
+        NonZeroU16::new(2)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid attempt"))?,
         StepIdx::ZERO,
         9,
         &state,
     )
-    .map_err(|error| format!("capture failed: {error}"))?;
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("capture failed: {error}"))
+    })?;
 
-    assert_eq!(checkpoint.version, 3);
+    proptest::prop_assert_eq!(checkpoint.version, 3);
 
-    let bytes = postcard::to_allocvec(&checkpoint)
-        .map_err(|error| format!("checkpoint encode failed: {error}"))?;
-    let decoded = decode_checkpoint_payload(&bytes)
-        .map_err(|error| format!("version-aware decode failed: {error}"))?;
-    assert_eq!(decoded, checkpoint);
-    assert_eq!(decoded.version, 3);
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {error}"))
+    })?;
+    let decoded = decode_checkpoint_payload(&bytes).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("version-aware decode failed: {error}"))
+    })?;
+    proptest::prop_assert_eq!(&decoded, &checkpoint);
+    proptest::prop_assert_eq!(decoded.version, 3);
     Ok(())
 }
 
 #[test]
-fn versioned_checkpoint_roundtrips_run_started_millis_through_decoder() -> Result<(), String> {
-    let workflow = workflow().ok_or_else(|| "workflow compilation failed".to_string())?;
+fn versioned_checkpoint_roundtrips_run_started_millis_through_decoder()
+-> proptest::test_runner::TestCaseResult {
+    let workflow = workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow compilation failed"))?;
     let run_id = RunId::new(102);
-    let mut state =
-        failed_state(workflow, run_id).ok_or_else(|| "failed state setup failed".to_string())?;
+    let mut state = failed_state(workflow, run_id)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("failed state setup failed"))?;
     state.run_started_millis = Some(1_700_000_000_000);
     let checkpoint = RunCheckpointV1::capture(
         run_id,
         WorkflowDigest::from_bytes([7; 32]),
-        NonZeroU16::new(2).ok_or_else(|| "invalid attempt".to_string())?,
+        NonZeroU16::new(2)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid attempt"))?,
         StepIdx::ZERO,
         9,
         &state,
     )
-    .map_err(|error| format!("capture failed: {error}"))?;
-    assert_eq!(checkpoint.run_started_millis, Some(1_700_000_000_000));
-    let bytes = postcard::to_allocvec(&checkpoint)
-        .map_err(|error| format!("checkpoint encode failed: {error}"))?;
-    let decoded = decode_checkpoint_payload(&bytes)
-        .map_err(|error| format!("version-aware decode failed: {error}"))?;
-    assert_eq!(decoded, checkpoint);
-    assert_eq!(decoded.run_started_millis, Some(1_700_000_000_000));
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("capture failed: {error}"))
+    })?;
+    proptest::prop_assert_eq!(checkpoint.run_started_millis, Some(1_700_000_000_000));
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {error}"))
+    })?;
+    let decoded = decode_checkpoint_payload(&bytes).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("version-aware decode failed: {error}"))
+    })?;
+    proptest::prop_assert_eq!(&decoded, &checkpoint);
+    proptest::prop_assert_eq!(decoded.run_started_millis, Some(1_700_000_000_000));
     Ok(())
 }
 
@@ -371,8 +407,10 @@ fn versioned_decoder_rejects_version_2_header() -> Result<(), String> {
 }
 
 #[test]
-fn versioned_decoder_preserves_pinned_admission_through_roundtrip() -> Result<(), String> {
-    let workflow = workflow().ok_or_else(|| "workflow compilation failed".to_string())?;
+fn versioned_decoder_preserves_pinned_admission_through_roundtrip()
+-> proptest::test_runner::TestCaseResult {
+    let workflow = workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow compilation failed"))?;
     let run_id = RunId::new(102);
     let policy_digest = WorkflowDigest::from_bytes([11; 32]);
     let mut admission = RunAdmission::new(
@@ -383,8 +421,8 @@ fn versioned_decoder_preserves_pinned_admission_through_roundtrip() -> Result<()
     );
     admission = admission.with_policy_pin(RunPolicyPin::Pinned(policy_digest));
 
-    let state =
-        failed_state(workflow, run_id).ok_or_else(|| "failed state setup failed".to_string())?;
+    let state = failed_state(workflow, run_id)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("failed state setup failed"))?;
     let state_with_pin = RunState {
         admission: Some(admission),
         ..state
@@ -393,30 +431,36 @@ fn versioned_decoder_preserves_pinned_admission_through_roundtrip() -> Result<()
     let checkpoint = RunCheckpointV1::capture(
         run_id,
         WorkflowDigest::from_bytes([7; 32]),
-        NonZeroU16::new(2).ok_or_else(|| "invalid attempt".to_string())?,
+        NonZeroU16::new(2)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid attempt"))?,
         StepIdx::ZERO,
         15,
         &state_with_pin,
     )
-    .map_err(|error| format!("capture failed: {error}"))?;
+    .map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("capture failed: {error}"))
+    })?;
 
     let captured_pin = checkpoint.admission.as_ref().map(|a| a.policy_pin());
-    assert_eq!(captured_pin, Some(RunPolicyPin::Pinned(policy_digest)));
+    proptest::prop_assert_eq!(captured_pin, Some(RunPolicyPin::Pinned(policy_digest)));
 
-    let bytes = postcard::to_allocvec(&checkpoint)
-        .map_err(|error| format!("checkpoint encode failed: {error}"))?;
-    let decoded = decode_checkpoint_payload(&bytes)
-        .map_err(|error| format!("version-aware decode failed: {error}"))?;
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {error}"))
+    })?;
+    let decoded = decode_checkpoint_payload(&bytes).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("version-aware decode failed: {error}"))
+    })?;
 
     let restored_pin = decoded.admission.as_ref().map(|a| a.policy_pin());
-    assert_eq!(
+    proptest::prop_assert_eq!(
         restored_pin,
         Some(RunPolicyPin::Pinned(policy_digest)),
         "policy pin must be preserved through version-aware decode roundtrip"
     );
 
-    assert_eq!(
-        decoded, checkpoint,
+    proptest::prop_assert_eq!(
+        decoded,
+        checkpoint,
         "full checkpoint must roundtrip exactly"
     );
     Ok(())
@@ -518,8 +562,9 @@ fn make_bound_checkpoint_fixture() -> Result<BoundCheckpointFixture, String> {
 }
 
 #[test]
-fn nested_checkpoint_preserves_full_bound_admission() -> Result<(), String> {
-    let fixture = make_bound_checkpoint_fixture()?;
+fn nested_checkpoint_preserves_full_bound_admission() -> proptest::test_runner::TestCaseResult {
+    let fixture =
+        make_bound_checkpoint_fixture().map_err(proptest::test_runner::TestCaseError::fail)?;
     let BoundCheckpointFixture {
         workflow,
         state,
@@ -530,38 +575,41 @@ fn nested_checkpoint_preserves_full_bound_admission() -> Result<(), String> {
         checkpoint,
     } = fixture;
 
-    assert_eq!(checkpoint.version, 3, "checkpoint version should be 3");
-    assert_eq!(
+    proptest::prop_assert_eq!(checkpoint.version, 3, "checkpoint version should be 3");
+    proptest::prop_assert_eq!(
         checkpoint.admission.as_ref().map(|a| a.input_digest()),
         Some(vb_storage::RunInputBinding::Digest(input_digest)),
         "checkpoint should have bound input digest"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         checkpoint.admission.as_ref().and_then(|a| a.budget()),
         Some(budget),
         "checkpoint should have budget"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         checkpoint.admission.as_ref().map(|a| a.tenant()),
         Some(Some(vb_core::ids::TenantId::new(42))),
         "checkpoint should have tenant"
     );
 
-    let bytes =
-        postcard::to_allocvec(&checkpoint).map_err(|e| format!("checkpoint encode failed: {e}"))?;
-    let decoded: RunCheckpointV1 =
-        postcard::from_bytes(&bytes).map_err(|e| format!("checkpoint decode failed: {e}"))?;
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {e}"))
+    })?;
+    let decoded: RunCheckpointV1 = postcard::from_bytes(&bytes).map_err(|e| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint decode failed: {e}"))
+    })?;
 
-    assert_eq!(
-        decoded, checkpoint,
+    proptest::prop_assert_eq!(
+        &decoded,
+        &checkpoint,
         "decoded checkpoint should match original"
     );
 
     let (restored, _, _, _) = decoded
         .restore(workflow.clone(), artifact_digest, &state.action_contracts)
-        .map_err(|e| format!("restore failed: {e}"))?;
+        .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("restore failed: {e}")))?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         restored.admission,
         Some(full_admission),
         "restored admission should be complete and identical to original"
@@ -571,21 +619,24 @@ fn nested_checkpoint_preserves_full_bound_admission() -> Result<(), String> {
 }
 
 #[test]
-fn decode_rejects_valid_checkpoint_with_one_byte_suffix() -> Result<(), String> {
-    let fixture = make_bound_checkpoint_fixture()?;
+fn decode_rejects_valid_checkpoint_with_one_byte_suffix() -> proptest::test_runner::TestCaseResult {
+    let fixture =
+        make_bound_checkpoint_fixture().map_err(proptest::test_runner::TestCaseError::fail)?;
     let BoundCheckpointFixture {
         checkpoint,
         full_admission,
         ..
     } = fixture;
 
-    let bytes = postcard::to_allocvec(&checkpoint)
-        .map_err(|error| format!("checkpoint encode failed: {error}"))?;
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {error}"))
+    })?;
 
-    let baseline = decode_checkpoint_payload(&bytes)
-        .map_err(|error| format!("baseline decode failed: {error}"))?;
-    assert_eq!(baseline, checkpoint);
-    assert_eq!(baseline.admission, Some(full_admission.clone()));
+    let baseline = decode_checkpoint_payload(&bytes).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("baseline decode failed: {error}"))
+    })?;
+    proptest::prop_assert_eq!(&baseline, &checkpoint);
+    proptest::prop_assert_eq!(baseline.admission, Some(full_admission.clone()));
 
     let mut with_suffix = bytes.clone();
     with_suffix.push(0xFF);
@@ -593,27 +644,31 @@ fn decode_rejects_valid_checkpoint_with_one_byte_suffix() -> Result<(), String> 
     let result = decode_checkpoint_payload(&with_suffix);
     match result {
         Err(RunCheckpointV1Error::DecodeError) => Ok(()),
-        Err(other) => Err(format!(
+        Err(other) => Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected DecodeError for one-byte suffix, got {other}"
-        )),
-        Ok(cp) => Err(format!(
+        ))),
+        Ok(cp) => Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected decode failure for one-byte suffix, got checkpoint with version {}",
             cp.version
-        )),
+        ))),
     }
 }
 
 #[test]
-fn decode_rejects_valid_checkpoint_with_multi_byte_suffix() -> Result<(), String> {
-    let fixture = make_bound_checkpoint_fixture()?;
+fn decode_rejects_valid_checkpoint_with_multi_byte_suffix() -> proptest::test_runner::TestCaseResult
+{
+    let fixture =
+        make_bound_checkpoint_fixture().map_err(proptest::test_runner::TestCaseError::fail)?;
     let BoundCheckpointFixture { checkpoint, .. } = fixture;
 
-    let bytes = postcard::to_allocvec(&checkpoint)
-        .map_err(|error| format!("checkpoint encode failed: {error}"))?;
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {error}"))
+    })?;
 
-    let baseline = decode_checkpoint_payload(&bytes)
-        .map_err(|error| format!("baseline decode failed: {error}"))?;
-    assert_eq!(baseline, checkpoint);
+    let baseline = decode_checkpoint_payload(&bytes).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("baseline decode failed: {error}"))
+    })?;
+    proptest::prop_assert_eq!(baseline, checkpoint);
 
     let mut with_suffix = bytes.clone();
     with_suffix.push(0x00);
@@ -623,45 +678,49 @@ fn decode_rejects_valid_checkpoint_with_multi_byte_suffix() -> Result<(), String
     let result = decode_checkpoint_payload(&with_suffix);
     match result {
         Err(RunCheckpointV1Error::DecodeError) => Ok(()),
-        Err(other) => Err(format!(
+        Err(other) => Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected DecodeError for multi-byte suffix, got {other}"
-        )),
-        Ok(cp) => Err(format!(
+        ))),
+        Ok(cp) => Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected decode failure for multi-byte suffix, got checkpoint with version {}",
             cp.version
-        )),
+        ))),
     }
 }
 
 #[test]
-fn decode_rejects_valid_checkpoint_truncated_by_one_byte() -> Result<(), String> {
-    let fixture = make_bound_checkpoint_fixture()?;
+fn decode_rejects_valid_checkpoint_truncated_by_one_byte() -> proptest::test_runner::TestCaseResult
+{
+    let fixture =
+        make_bound_checkpoint_fixture().map_err(proptest::test_runner::TestCaseError::fail)?;
     let BoundCheckpointFixture { checkpoint, .. } = fixture;
 
-    let bytes = postcard::to_allocvec(&checkpoint)
-        .map_err(|error| format!("checkpoint encode failed: {error}"))?;
+    let bytes = postcard::to_allocvec(&checkpoint).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("checkpoint encode failed: {error}"))
+    })?;
 
-    let baseline = decode_checkpoint_payload(&bytes)
-        .map_err(|error| format!("baseline decode failed: {error}"))?;
-    assert_eq!(baseline, checkpoint);
+    let baseline = decode_checkpoint_payload(&bytes).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("baseline decode failed: {error}"))
+    })?;
+    proptest::prop_assert_eq!(baseline, checkpoint);
 
     let truncated_len = bytes
         .len()
         .checked_sub(1)
-        .ok_or_else(|| "bytes length underflow".to_string())?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("bytes length underflow"))?;
     let truncated = bytes
         .get(..truncated_len)
-        .ok_or_else(|| "truncated slice failed".to_string())?;
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("truncated slice failed"))?;
 
     let result = decode_checkpoint_payload(truncated);
     match result {
         Err(RunCheckpointV1Error::DecodeError) => Ok(()),
-        Err(other) => Err(format!(
+        Err(other) => Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected DecodeError for truncated checkpoint, got {other}"
-        )),
-        Ok(cp) => Err(format!(
+        ))),
+        Ok(cp) => Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected decode failure for truncated checkpoint, got checkpoint with version {}",
             cp.version
-        )),
+        ))),
     }
 }

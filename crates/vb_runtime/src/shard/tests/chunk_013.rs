@@ -72,16 +72,18 @@ fn retryable_failure() -> vb_core::action::ActionFailure {
     }
 }
 
-
 #[test]
-fn shard_submit_with_inputs_seeds_slots_and_drives() -> Result<(), &'static str> {
+fn shard_submit_with_inputs_seeds_slots_and_drives() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow =
-        input_result_workflow().ok_or("input-result workflow fixture construction failed")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = input_result_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "input-result workflow fixture construction failed",
+        )
+    })?;
     let run = super::RunId::new(700);
     let inputs = Box::from([(SlotIdx::new(0), vb_core::value::SlotValue::Bool(true))]);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputs {
             run,
             workflow,
@@ -90,19 +92,21 @@ fn shard_submit_with_inputs_seeds_slots_and_drives() -> Result<(), &'static str>
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_submitted, 1);
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
     Ok(())
 }
 
 #[test]
-fn shard_submit_with_inputs_rejects_duplicate_run() -> Result<(), &'static str> {
+fn shard_submit_with_inputs_rejects_duplicate_run() -> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = suspended_workflow().ok_or("suspended workflow fixture construction failed")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = suspended_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("suspended workflow fixture construction failed")
+    })?;
     let run = super::RunId::new(701);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow: workflow.clone(),
@@ -116,9 +120,9 @@ fn shard_submit_with_inputs_rejects_duplicate_run() -> Result<(), &'static str> 
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let inputs = Box::from([(SlotIdx::new(0), vb_core::value::SlotValue::Bool(false))]);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run,
             workflow,
@@ -132,12 +136,12 @@ fn shard_submit_with_inputs_rejects_duplicate_run() -> Result<(), &'static str> 
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
     Ok(())
 }
 
 #[test]
-fn shard_submit_with_inputs_rejects_capacity_exceeded() -> Result<(), &'static str> {
+fn shard_submit_with_inputs_rejects_capacity_exceeded() -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 16,
@@ -146,10 +150,14 @@ fn shard_submit_with_inputs_rejects_capacity_exceeded() -> Result<(), &'static s
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let wf1 = suspended_workflow().ok_or("suspended workflow fixture construction failed")?;
-    let wf2 = finished_workflow().ok_or("finished workflow fixture construction failed")?;
-    assert_eq!(
+    let mut shard = Shard::new(config)?;
+    let wf1 = suspended_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("suspended workflow fixture construction failed")
+    })?;
+    let wf2 = finished_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("finished workflow fixture construction failed")
+    })?;
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: super::RunId::new(1),
             workflow: wf1,
@@ -159,9 +167,9 @@ fn shard_submit_with_inputs_rejects_capacity_exceeded() -> Result<(), &'static s
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let inputs = Box::from([]);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: super::RunId::new(2),
             workflow: wf2,
@@ -175,7 +183,7 @@ fn shard_submit_with_inputs_rejects_capacity_exceeded() -> Result<(), &'static s
         }),
         Ok(())
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.tick(),
         Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 1 })
     );
@@ -260,20 +268,22 @@ fn assert_admission_header_persistence_failed(result: crate::RuntimeResult<bool>
 
 #[test]
 fn shard_submit_run_submitted_append_failure_maps_to_admission_header_persistence_failed()
--> Result<(), &'static str> {
-    let workflow = suspended_workflow().ok_or("suspended workflow fixture construction failed")?;
+-> proptest::test_runner::TestCaseResult {
+    let workflow = suspended_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("suspended workflow fixture construction failed")
+    })?;
     let journal = RejectAdmissionHeaderJournal::shared(true, false);
     let mut shard = Shard::new_with_journal_and_artifact_store(
         small_config(),
         journal.clone(),
         crate::admission::AlwaysPresentArtifactStore::shared(),
-    ).expect("valid test configuration");
+    )?;
     let run = super::RunId::new(712);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             inputs: Box::from([(vb_core::SlotIdx::ZERO, vb_core::SlotValue::I64(0))]),
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
         }),
@@ -281,34 +291,36 @@ fn shard_submit_run_submitted_append_failure_maps_to_admission_header_persistenc
     );
 
     let (frame_pool_free_before, frame_pool_total_before) = shard.frame_pool_metrics();
-    assert_eq!(frame_pool_free_before, 0);
-    assert_eq!(frame_pool_total_before, 0);
+    proptest::prop_assert_eq!(frame_pool_free_before, 0);
+    proptest::prop_assert_eq!(frame_pool_total_before, 0);
     assert_admission_header_persistence_failed(shard.tick());
     let (frame_pool_free_after, frame_pool_total_after) = shard.frame_pool_metrics();
-    assert_eq!(frame_pool_total_after, 4);
-    assert_eq!(frame_pool_free_after, 4);
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(shard.counters().snapshot().runs_submitted, 0);
-    assert_eq!(journal.snapshot(), Ok(Vec::new()));
+    proptest::prop_assert_eq!(frame_pool_total_after, 4);
+    proptest::prop_assert_eq!(frame_pool_free_after, 4);
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 0);
+    proptest::prop_assert_eq!(journal.snapshot(), Ok(Vec::new()));
     Ok(())
 }
 
 #[test]
 fn shard_submit_run_admission_append_failure_maps_to_admission_header_persistence_failed()
--> Result<(), &'static str> {
-    let workflow = suspended_workflow().ok_or("suspended workflow fixture construction failed")?;
+-> proptest::test_runner::TestCaseResult {
+    let workflow = suspended_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("suspended workflow fixture construction failed")
+    })?;
     let journal = RejectAdmissionHeaderJournal::shared(false, true);
     let mut shard = Shard::new_with_journal_and_artifact_store(
         small_config(),
         journal.clone(),
         crate::admission::AlwaysPresentArtifactStore::shared(),
-    ).expect("valid test configuration");
+    )?;
     let run = super::RunId::new(713);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             inputs: Box::from([(vb_core::SlotIdx::ZERO, vb_core::SlotValue::I64(0))]),
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
         }),
@@ -317,82 +329,90 @@ fn shard_submit_run_admission_append_failure_maps_to_admission_header_persistenc
 
     assert_admission_header_persistence_failed(shard.tick());
 
-    assert_eq!(shard.active_run_count(), 0);
-    assert_eq!(shard.counters().snapshot().runs_submitted, 0);
+    proptest::prop_assert_eq!(shard.active_run_count(), 0);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 0);
     match journal.snapshot() {
         Ok(events) => {
-            assert!(events.is_empty());
+            proptest::prop_assert!(events.is_empty());
         }
-        Err(error) => panic!("journal snapshot failed: {error:?}"),
+        Err(error) => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "journal snapshot failed: {error:?}"
+            )));
+        }
     }
     Ok(())
 }
 
-
 #[test]
-fn shard_resume_on_waiting_run_after_timer_removed_still_suspends() -> Result<(), &'static str> {
+fn shard_resume_on_waiting_run_after_timer_removed_still_suspends()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = timed_wait_then_finish_workflow()
-        .ok_or("timed wait workflow fixture construction failed")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = timed_wait_then_finish_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "timed wait workflow fixture construction failed",
+        )
+    })?;
     let run = super::RunId::new(710);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.pending_timer_count(), 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
 
-    assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
             correlation: 1
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     match shard.take_inspect_response() {
         Some(InspectResponse::Found(snap)) => {
-            assert_eq!(snap.run, run);
+            proptest::prop_assert_eq!(snap.run, run);
         }
-        other => assert_eq!(other, None),
+        other => proptest::prop_assert_eq!(other, None),
     }
     Ok(())
 }
 
-
 #[test]
 fn shard_cancel_on_finished_run_succeeds_silently_without_counter_increment()
--> Result<(), &'static str> {
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
-    let mut shard = Shard::new(config).expect("valid test configuration");
-    let workflow = finished_workflow().ok_or("finished workflow fixture construction failed")?;
+    let mut shard = Shard::new(config)?;
+    let workflow = finished_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("finished workflow fixture construction failed")
+    })?;
     let run = super::RunId::new(720);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
-            run: run,
-            workflow: workflow,
+            run,
+            workflow,
             caps: test_fixtures::contract_capability_for(ActionId::new(0)),
             action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
         }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::Cancel { run, reason: None }),
         Ok(())
     );
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(shard.counters().snapshot().runs_failed, 0);
-    assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 0);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
     Ok(())
 }

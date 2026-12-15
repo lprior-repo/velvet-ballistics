@@ -114,7 +114,7 @@ fn latest_retry_checkpoint(events: &[JournalEvent]) -> Result<RunCheckpointV1, S
         .iter()
         .rev()
         .find(|e| matches!(e, JournalEvent::RetryCheckpoint { .. }))
-        .ok_or_else(|| "no durable retry checkpoint in journal")?;
+        .ok_or("no durable retry checkpoint in journal")?;
     let payload = match checkpoint_event {
         JournalEvent::RetryCheckpoint { payload, .. } => payload,
         _ => unreachable!("filter guarantees RetryCheckpoint variant"),
@@ -123,13 +123,15 @@ fn latest_retry_checkpoint(events: &[JournalEvent]) -> Result<RunCheckpointV1, S
         .map_err(|e| format!("checkpoint decode failed: {e}"))
 }
 
-fn next_seq_after(events: &[JournalEvent]) -> EventSeq {
+fn next_seq_after(events: &[JournalEvent]) -> Result<EventSeq, String> {
     let last = events
         .last()
         .map(JournalEvent::seq)
         .unwrap_or(EventSeq::ZERO)
         .get();
-    EventSeq::new(last + 1)
+    last.checked_add(1)
+        .map(EventSeq::new)
+        .ok_or_else(|| "event sequence exhausted".to_string())
 }
 
 fn produce_failed_attempt(
@@ -165,7 +167,7 @@ fn produce_failed_attempt(
 
     let old_ticket = runtime
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
-        .ok_or_else(|| "run has no pending action ticket")?;
+        .ok_or("run has no pending action ticket")?;
     runtime
         .fail_action(old_ticket, non_retryable_failure())
         .map_err(|e| format!("fail_action failed: {e}"))?;
@@ -175,7 +177,7 @@ fn produce_failed_attempt(
 
     let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
     let checkpoint = latest_retry_checkpoint(&events)?;
-    let next_seq = next_seq_after(&events);
+    let next_seq = next_seq_after(&events)?;
     Ok((checkpoint, next_seq, old_ticket))
 }
 
@@ -199,21 +201,24 @@ fn recover_and_schedule(
 }
 
 #[test]
-fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn ticket_events_report_run_attempt_on_retry() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(42);
 
-    let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
-    assert_eq!(
-        old_ticket.run_attempt, 1,
+    let (checkpoint, next_seq, old_ticket) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(
+        old_ticket.run_attempt,
+        1,
         "old ticket must be run_attempt=1"
     );
 
-    recover_and_schedule(&path, run, checkpoint, next_seq)?;
+    recover_and_schedule(&path, run, checkpoint, next_seq)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
 
-    let journal = FjallJournal::open(&path, None).map_err(|e| e.to_string())?;
-    let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
+    let journal = FjallJournal::open(&path, None)?;
+    let events = journal.events_for_run(run)?;
 
     let ticket_events: Vec<&JournalEvent> = events
         .iter()
@@ -227,7 +232,7 @@ fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
         })
         .collect();
 
-    assert!(
+    proptest::prop_assert!(
         !ticket_events.is_empty(),
         "expected ticket-bearing events from run attempt 2"
     );
@@ -239,10 +244,14 @@ fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
         _ => false,
     }) {
         Some(e) => e,
-        None => return Err("expected ActionScheduledTicket with run_attempt=2".to_string()),
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "expected ActionScheduledTicket with run_attempt=2",
+            ));
+        }
     };
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         attempt2_ticket_event.attempt(),
         Some(2),
         "ticket-bearing event from run attempt 2 must report attempt=2 via accessor"
@@ -252,41 +261,52 @@ fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
 }
 
 #[test]
-fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn cold_replay_preserves_run_attempt_2_ticket_events() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(43);
 
-    let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
-    assert_eq!(old_ticket.run_attempt, 1);
+    let (checkpoint, next_seq, old_ticket) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(old_ticket.run_attempt, 1);
 
     {
-        let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
+        let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
 
         let new_ticket = runtime
             .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
-            .ok_or_else(|| "run attempt 2 has no pending ticket")?;
-        assert_eq!(
-            new_ticket.run_attempt, 2,
+            .ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("run attempt 2 has no pending ticket")
+            })?;
+        proptest::prop_assert_eq!(
+            new_ticket.run_attempt,
+            2,
             "new ticket must be run_attempt=2"
         );
-        assert_eq!(new_ticket.attempt, 1, "per-action attempt must be 1");
+        proptest::prop_assert_eq!(new_ticket.attempt, 1, "per-action attempt must be 1");
 
         runtime
-            .complete_action_with_output(new_ticket, action_output(SlotValue::I64(42))?)
-            .map_err(|e| format!("complete_action failed: {e}"))?;
+            .complete_action_with_output(
+                new_ticket,
+                action_output(SlotValue::I64(42))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?,
+            )
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("complete_action failed: {e}"))
+            })?;
         runtime
             .tick_all()
-            .map_err(|e| format!("tick failed: {e}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
     }
 
-    let journal = FjallJournal::open(&path, None).map_err(|e| e.to_string())?;
-    let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
+    let journal = FjallJournal::open(&path, None)?;
+    let events = journal.events_for_run(run)?;
 
     let attempt2_events: Vec<&JournalEvent> =
         events.iter().filter(|e| e.attempt() == Some(2)).collect();
 
-    assert!(
+    proptest::prop_assert!(
         !attempt2_events.is_empty(),
         "run attempt 2 must have events with attempt=2"
     );
@@ -297,7 +317,7 @@ fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
             JournalEvent::ActionScheduledTicket { ticket, .. } if ticket.run_attempt == 2
         )
     });
-    assert!(
+    proptest::prop_assert!(
         has_scheduled_ticket,
         "ActionScheduledTicket for run attempt 2 must be present"
     );
@@ -308,7 +328,7 @@ fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
             JournalEvent::ActionCompletedEnvelope { ticket, .. } if ticket.run_attempt == 2
         )
     });
-    assert!(
+    proptest::prop_assert!(
         has_completed,
         "ActionCompletedEnvelope for run attempt 2 must be present"
     );
@@ -317,40 +337,50 @@ fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
 }
 
 #[test]
-fn completed_retry_replays_as_completed() -> Result<(), String> {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+fn completed_retry_replays_as_completed() -> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(44);
 
-    let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
-    assert_eq!(old_ticket.run_attempt, 1);
+    let (checkpoint, next_seq, old_ticket) =
+        produce_failed_attempt(&path, run).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(old_ticket.run_attempt, 1);
 
     {
-        let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
+        let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)
+            .map_err(proptest::test_runner::TestCaseError::fail)?;
 
         let new_ticket = runtime
             .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
-            .ok_or_else(|| "run attempt 2 has no pending ticket")?;
+            .ok_or_else(|| {
+                proptest::test_runner::TestCaseError::fail("run attempt 2 has no pending ticket")
+            })?;
         runtime
-            .complete_action_with_output(new_ticket, action_output(SlotValue::I64(99))?)
-            .map_err(|e| format!("complete_action failed: {e}"))?;
+            .complete_action_with_output(
+                new_ticket,
+                action_output(SlotValue::I64(99))
+                    .map_err(proptest::test_runner::TestCaseError::fail)?,
+            )
+            .map_err(|e| {
+                proptest::test_runner::TestCaseError::fail(format!("complete_action failed: {e}"))
+            })?;
         runtime
             .tick_all()
-            .map_err(|e| format!("tick failed: {e}"))?;
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;
     }
 
-    let journal = FjallJournal::open(&path, None).map_err(|e| e.to_string())?;
-    let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
+    let journal = FjallJournal::open(&path, None)?;
+    let events = journal.events_for_run(run)?;
 
     let has_finished = events
         .iter()
         .any(|e| matches!(e, JournalEvent::RunFinished { .. }));
-    assert!(has_finished, "replayed run must be finished");
+    proptest::prop_assert!(has_finished, "replayed run must be finished");
 
     let has_completed_envelope = events
         .iter()
         .any(|e| matches!(e, JournalEvent::ActionCompletedEnvelope { .. }));
-    assert!(
+    proptest::prop_assert!(
         has_completed_envelope,
         "ActionCompletedEnvelope must survive replay"
     );

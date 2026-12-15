@@ -68,16 +68,17 @@ fn zero_duration_with_various_current_ticks_always_equals_current() {
 }
 
 #[test]
-fn zero_duration_does_not_create_future_deadline() -> Result<(), String> {
+fn zero_duration_does_not_create_future_deadline() -> proptest::test_runner::TestCaseResult {
     let tick = TimerTick::new(100);
     let dur = TimerDuration::zero();
     let deadline = TimerDeadline::from_tick_and_duration(tick, dur);
-    assert_eq!(deadline, Some(TimerDeadline::new(100)));
+    proptest::prop_assert_eq!(deadline, Some(TimerDeadline::new(100)));
     let deadline = deadline
-        .ok_or_else(|| "zero duration from_tick_and_duration should never overflow".to_owned())?;
-    assert!(deadline.is_past(TimerTick::new(100)));
-    assert!(deadline.is_past(TimerTick::new(101)));
-    assert!(!deadline.is_past(TimerTick::new(99)));
+        .ok_or_else(|| "zero duration from_tick_and_duration should never overflow".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert!(deadline.is_past(TimerTick::new(100)));
+    proptest::prop_assert!(deadline.is_past(TimerTick::new(101)));
+    proptest::prop_assert!(!deadline.is_past(TimerTick::new(99)));
     Ok(())
 }
 
@@ -102,13 +103,15 @@ fn timer_duration_zero_as_ticks_is_zero() {
 }
 
 #[test]
-fn non_zero_duration_produces_future_deadline_when_tick_is_zero() -> Result<(), String> {
+fn non_zero_duration_produces_future_deadline_when_tick_is_zero()
+-> proptest::test_runner::TestCaseResult {
     let tick = TimerTick::new(0);
     let dur = TimerDuration::new(10);
     let deadline = TimerDeadline::from_tick_and_duration(tick, dur)
-        .ok_or_else(|| "non-zero duration from tick 0 should not overflow".to_owned())?;
-    assert_eq!(deadline, TimerDeadline::new(10));
-    assert!(!deadline.is_past(TimerTick::new(0)));
-    assert!(deadline.is_past(TimerTick::new(10)));
+        .ok_or_else(|| "non-zero duration from tick 0 should not overflow".to_owned())
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(deadline, TimerDeadline::new(10));
+    proptest::prop_assert!(!deadline.is_past(TimerTick::new(0)));
+    proptest::prop_assert!(deadline.is_past(TimerTick::new(10)));
     Ok(())
 }

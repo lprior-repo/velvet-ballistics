@@ -4,11 +4,8 @@
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
     clippy::doc_lazy_continuation,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 
 use std::sync::Arc;
@@ -25,11 +22,12 @@ fn contract_required_capability(action: ActionId) -> Capability {
     Capability::new("__contract_required__".into(), action)
 }
 
-fn suspended_action_contracts() -> Box<[ActionContract]> {
+fn suspended_action_contracts()
+-> Result<Box<[ActionContract]>, proptest::test_runner::TestCaseError> {
     let action = ActionId::new(0);
-    Box::from([ActionContract {
+    Ok(Box::from([ActionContract {
         id: action,
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -39,20 +37,23 @@ fn suspended_action_contracts() -> Box<[ActionContract]> {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::from([contract_required_capability(action)]),
-    }])
+    }]))
 }
 
-fn submit_suspended(shard: &Shard, run: RunId, workflow: CompiledWorkflow) {
+fn submit_suspended(
+    shard: &Shard,
+    run: RunId,
+    workflow: CompiledWorkflow,
+) -> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(0);
-    shard
-        .enqueue(ShardCommand::SubmitWithInputsAndContracts {
-            run,
-            workflow,
-            inputs: Box::from([(SlotIdx::new(0), SlotValue::Bool(false))]),
-            caps: CapabilitySet::from_grants(Box::from([contract_required_capability(action)])),
-            action_contracts: suspended_action_contracts(),
-        })
-        .expect("contracted submit enqueues");
+    shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
+        run,
+        workflow,
+        inputs: Box::from([(SlotIdx::new(0), SlotValue::Bool(false))]),
+        caps: CapabilitySet::from_grants(Box::from([contract_required_capability(action)])),
+        action_contracts: suspended_action_contracts()?,
+    })?;
+    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -179,68 +180,70 @@ impl RuntimeJournal for FailingRuntimeJournal {
 }
 
 #[test]
-fn handle_resume_returns_error_when_drive_run_fails() {
+fn handle_resume_returns_error_when_drive_run_fails() -> proptest::test_runner::TestCaseResult {
     let journal = FailingRuntimeJournal::shared_for_resume_drive_failure();
-    let mut shard =
-        Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
     let source = RuntimeError::StorageJournalAppend {
         source: Arc::new(vb_storage::JournalError::WriteLockPoisoned),
     };
     let run_id = RunId::new(1);
-    let wf = suspended_workflow().expect("workflow must compile");
-    submit_suspended(&shard, run_id, wf);
-    assert_eq!(shard.tick(), Err(source.clone()));
-    assert_eq!(
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
+    submit_suspended(&shard, run_id, wf)?;
+    proptest::prop_assert_eq!(shard.tick(), Err(source.clone()));
+    proptest::prop_assert_eq!(
         shard.runtime_state_get(run_id),
         Some(vb_runtime::shard::RuntimeState::Resumable)
     );
 
-    let before = journal
-        .inner
-        .snapshot()
-        .expect("rejected initial drive journal");
-    assert!(
+    let before = journal.inner.snapshot()?;
+    proptest::prop_assert!(
         !before
             .iter()
-            .any(|event| matches!(event, RuntimeJournalEvent::StepStarted { .. }))
+            .any(|event| matches!(event, RuntimeJournalEvent::StepStarted { .. })),
+        "assertion failed: {}",
+        stringify!(
+            !before
+                .iter()
+                .any(|event| matches!(event, RuntimeJournalEvent::StepStarted { .. }))
+        )
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.handle_resume(run_id),
         Err(ResumeError::JournalAppendFailedWithSource {
             source: Box::new(source),
         })
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.runtime_state_get(run_id),
         Some(vb_runtime::shard::RuntimeState::Resumable)
     );
-    let after = journal
-        .inner
-        .snapshot()
-        .expect("rejected resumed drive journal");
-    assert!(
-        matches!(after.strip_prefix(before.as_slice()), Some([RuntimeJournalEvent::Resumed { run, .. }]) if *run == run_id)
+    let after = journal.inner.snapshot()?;
+    proptest::prop_assert!(
+        matches!(after.strip_prefix(before.as_slice()), Some([RuntimeJournalEvent::Resumed { run, .. }]) if *run == run_id),
+        "assertion failed: {}",
+        stringify!(
+            matches!(after.strip_prefix(before.as_slice()), Some([RuntimeJournalEvent::Resumed { run, .. }]) if *run == run_id)
+        )
     );
+    Ok(())
 }
 
 #[test]
-fn failed_resumed_append_restores_resumable_for_retry() {
+fn failed_resumed_append_restores_resumable_for_retry() -> proptest::test_runner::TestCaseResult {
     let journal = FailingRuntimeJournal::shared(FailAt::Resumed);
-    let mut shard =
-        Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
 
     let run_id = RunId::new(6);
-    let wf = suspended_workflow().expect("workflow must compile");
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().expect("tick must succeed");
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
-    let before = journal.inner.snapshot().expect("pre-resume journal");
+    let before = journal.inner.snapshot()?;
     let result = shard.handle_resume(run_id);
-    assert_eq!(
-        journal.inner.snapshot().expect("failed resume journal"),
-        before
-    );
-    assert!(
+    proptest::prop_assert_eq!(&journal.inner.snapshot()?, &before);
+    proptest::prop_assert!(
         matches!(
             &result,
             Err(ResumeError::JournalAppendFailedWithSource { .. })
@@ -255,11 +258,8 @@ fn failed_resumed_append_restores_resumable_for_retry() {
     );
 
     let retry_result = shard.handle_resume(run_id);
-    assert_eq!(
-        journal.inner.snapshot().expect("failed retry journal"),
-        before
-    );
-    assert!(
+    proptest::prop_assert_eq!(&journal.inner.snapshot()?, &before);
+    proptest::prop_assert!(
         matches!(
             &retry_result,
             Err(ResumeError::JournalAppendFailedWithSource { .. })
@@ -272,18 +272,20 @@ fn failed_resumed_append_restores_resumable_for_retry() {
         ),
         "failed Resumed append must restore Resumable; retry got {retry_result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn observe_resume_drive_result_does_not_drop_drive_run_error() {
+fn observe_resume_drive_result_does_not_drop_drive_run_error()
+-> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
-    let mut shard =
-        Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
     let run_id = RunId::new(4);
-    let wf = suspended_workflow().expect("workflow must compile");
-    submit_suspended(&shard, run_id, wf);
-    assert_eq!(shard.tick(), Ok(true));
-    assert_eq!(
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
+    submit_suspended(&shard, run_id, wf)?;
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(
         shard
             .handle_resume(run_id)
             .map(|result| (result.run_id, result.status)),
@@ -291,53 +293,57 @@ fn observe_resume_drive_result_does_not_drop_drive_run_error() {
     );
 
     let failing_journal = FailingRuntimeJournal::shared_for_resume_drive_failure();
-    let mut shard2 =
-        Shard::new_with_journal(small_config(), failing_journal).expect("valid test configuration");
+    let mut shard2 = Shard::new_with_journal(small_config(), failing_journal)?;
     let source = RuntimeError::StorageJournalAppend {
         source: Arc::new(vb_storage::JournalError::WriteLockPoisoned),
     };
     let run_id2 = RunId::new(5);
-    let wf2 = suspended_workflow().expect("workflow must compile");
-    submit_suspended(&shard2, run_id2, wf2);
-    assert_eq!(shard2.tick(), Err(source.clone()));
-    assert_eq!(
+    let wf2 = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
+    submit_suspended(&shard2, run_id2, wf2)?;
+    proptest::prop_assert_eq!(shard2.tick(), Err(source.clone()));
+    proptest::prop_assert_eq!(
         shard2.handle_resume(run_id2),
         Err(ResumeError::JournalAppendFailedWithSource {
             source: Box::new(source),
         })
     );
+    Ok(())
 }
 
 #[test]
-fn resume_error_source_stays_bound_to_first_error_when_later_failure_occurs() {
+fn resume_error_source_stays_bound_to_first_error_when_later_failure_occurs()
+-> proptest::test_runner::TestCaseResult {
     let first_error =
-        resume_error_from_resumed_append_failure(RunId::new(600), RuntimeError::QueueFull);
-    assert_eq!(
+        resume_error_from_resumed_append_failure(RunId::new(600), RuntimeError::QueueFull)?;
+    proptest::prop_assert_eq!(
         first_error.source_runtime_error(),
         Some(RuntimeError::QueueFull),
         "first returned ResumeError must expose its own QueueFull source before any later failure"
     );
 
     let second_error =
-        resume_error_from_resumed_append_failure(RunId::new(601), RuntimeError::JournalPoisoned);
-    assert_eq!(
+        resume_error_from_resumed_append_failure(RunId::new(601), RuntimeError::JournalPoisoned)?;
+    proptest::prop_assert_eq!(
         second_error.source_runtime_error(),
         Some(RuntimeError::JournalPoisoned),
         "second returned ResumeError must expose its own JournalPoisoned source"
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         first_error.source_runtime_error(),
         Some(RuntimeError::QueueFull),
         "first returned ResumeError must remain correlated to QueueFull after a later failure"
     );
+    Ok(())
 }
 
 #[test]
-fn manually_constructed_journal_append_failed_has_no_stale_source_after_prior_failure() {
+fn manually_constructed_journal_append_failed_has_no_stale_source_after_prior_failure()
+-> proptest::test_runner::TestCaseResult {
     let prior_error =
-        resume_error_from_resumed_append_failure(RunId::new(602), RuntimeError::JournalPoisoned);
-    assert_eq!(
+        resume_error_from_resumed_append_failure(RunId::new(602), RuntimeError::JournalPoisoned)?;
+    proptest::prop_assert_eq!(
         prior_error.source_runtime_error(),
         Some(RuntimeError::JournalPoisoned),
         "prior returned ResumeError must expose its own source"
@@ -345,18 +351,20 @@ fn manually_constructed_journal_append_failed_has_no_stale_source_after_prior_fa
 
     let fresh_error = ResumeError::JournalAppendFailed;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         fresh_error.source_runtime_error(),
         None,
         "fresh JournalAppendFailed must not inherit stale source from prior returned error"
     );
+    Ok(())
 }
 
 #[test]
-fn runtime_conversion_of_fresh_journal_append_failed_uses_no_stale_source() {
+fn runtime_conversion_of_fresh_journal_append_failed_uses_no_stale_source()
+-> proptest::test_runner::TestCaseResult {
     let prior_error =
-        resume_error_from_resumed_append_failure(RunId::new(603), RuntimeError::QueueFull);
-    assert_eq!(
+        resume_error_from_resumed_append_failure(RunId::new(603), RuntimeError::QueueFull)?;
+    proptest::prop_assert_eq!(
         prior_error.source_runtime_error(),
         Some(RuntimeError::QueueFull),
         "prior returned ResumeError must expose QueueFull before conversion regression check"
@@ -364,103 +372,109 @@ fn runtime_conversion_of_fresh_journal_append_failed_uses_no_stale_source() {
 
     let converted = RuntimeError::from(ResumeError::JournalAppendFailed);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         converted,
         RuntimeError::StorageJournalAppend {
             source: Arc::new(vb_storage::JournalError::WriteLockPoisoned),
         },
         "fresh JournalAppendFailed conversion must use its own fallback, not stale QueueFull"
     );
+    Ok(())
 }
 
 #[test]
-fn fresh_journal_append_failed_cannot_steal_unobserved_pending_source() {
+fn fresh_journal_append_failed_cannot_steal_unobserved_pending_source()
+-> proptest::test_runner::TestCaseResult {
     let unobserved_error =
-        resume_error_from_resumed_append_failure(RunId::new(604), RuntimeError::QueueFull);
+        resume_error_from_resumed_append_failure(RunId::new(604), RuntimeError::QueueFull)?;
 
     let unrelated_error = ResumeError::JournalAppendFailed;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         unrelated_error.source_runtime_error(),
         None,
         "fresh JournalAppendFailed must not steal QueueFull from an unobserved prior failure"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         unobserved_error.source_runtime_error(),
         Some(RuntimeError::QueueFull),
         "unobserved prior failure must retain its own QueueFull source after unrelated lookup"
     );
+    Ok(())
 }
 
 #[test]
-fn runtime_conversion_of_fresh_error_cannot_steal_unobserved_pending_source() {
+fn runtime_conversion_of_fresh_error_cannot_steal_unobserved_pending_source()
+-> proptest::test_runner::TestCaseResult {
     let unobserved_error =
-        resume_error_from_resumed_append_failure(RunId::new(605), RuntimeError::JournalPoisoned);
+        resume_error_from_resumed_append_failure(RunId::new(605), RuntimeError::JournalPoisoned)?;
 
     let converted = RuntimeError::from(ResumeError::JournalAppendFailed);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         converted,
         RuntimeError::StorageJournalAppend {
             source: Arc::new(vb_storage::JournalError::WriteLockPoisoned),
         },
         "fresh JournalAppendFailed conversion must not steal unobserved JournalPoisoned source"
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         unobserved_error.source_runtime_error(),
         Some(RuntimeError::JournalPoisoned),
         "unobserved prior failure must retain JournalPoisoned after unrelated conversion"
     );
+    Ok(())
 }
 
 #[test]
-fn handle_submit_journal_before_state_insert_noorphan_journal_record() {
+fn handle_submit_journal_before_state_insert_noorphan_journal_record()
+-> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
-    let mut shard =
-        Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
 
     let run_id = RunId::new(100);
-    let wf = suspended_workflow().expect("workflow must compile");
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
 
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().expect("tick must succeed");
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
-    let events = journal.snapshot().expect("journal snapshot must succeed");
+    let events = journal.snapshot()?;
     let has_submitted = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::RunSubmitted { run, .. } if *run == run_id));
-    assert!(
+    proptest::prop_assert!(
         has_submitted,
         "journal must contain RunSubmitted event for run_id={run_id:?}",
     );
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.active_run_count(),
         1,
         "run must exist in state after successful submit"
     );
+    Ok(())
 }
 
 #[test]
-fn handle_submit_propagates_journal_failure_before_drive_run() {
+fn handle_submit_propagates_journal_failure_before_drive_run()
+-> proptest::test_runner::TestCaseResult {
     let failing_journal: Arc<dyn RuntimeJournal> = FailingRuntimeJournal::shared(FailAt::AnyAppend);
-    let mut shard = Shard::new_with_journal(small_config(), failing_journal.clone())
-        .expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), failing_journal.clone())?;
 
     let run_id = RunId::new(200);
-    let wf = finished_workflow().expect("workflow must compile");
+    let wf = finished_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
 
-    shard
-        .enqueue(ShardCommand::Submit {
-            run: run_id,
-            workflow: wf,
-            caps: CapabilitySet::empty(),
-        })
-        .expect("enqueue must succeed");
+    shard.enqueue(ShardCommand::Submit {
+        run: run_id,
+        workflow: wf,
+        caps: CapabilitySet::empty(),
+    })?;
 
     let tick_result = shard.tick();
 
-    assert!(
+    proptest::prop_assert!(
         matches!(
             tick_result,
             Err(RuntimeError::AdmissionHeaderPersistenceFailed { ref source })
@@ -471,28 +485,28 @@ fn handle_submit_propagates_journal_failure_before_drive_run() {
          Journal failure must propagate before drive_run is called.",
         tick_result
     );
+    Ok(())
 }
 
 #[test]
-fn handle_submit_journal_event_ordering_run_submitted_before_admission() {
+fn handle_submit_journal_event_ordering_run_submitted_before_admission()
+-> proptest::test_runner::TestCaseResult {
     let journal = Arc::new(VolatileRuntimeJournal::new());
-    let mut shard =
-        Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
 
     let run_id = RunId::new(300);
-    let wf = finished_workflow().expect("workflow must compile");
+    let wf = finished_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
 
-    shard
-        .enqueue(ShardCommand::SubmitWithContracts {
-            run: run_id,
-            workflow: wf,
-            caps: CapabilitySet::empty(),
-            action_contracts: Box::new([]),
-        })
-        .expect("closed workflow submit enqueues");
-    shard.tick().expect("tick must succeed");
+    shard.enqueue(ShardCommand::SubmitWithContracts {
+        run: run_id,
+        workflow: wf,
+        caps: CapabilitySet::empty(),
+        action_contracts: Box::new([]),
+    })?;
+    shard.tick()?;
 
-    let events = journal.snapshot().expect("journal snapshot must succeed");
+    let events = journal.snapshot()?;
 
     let submitted_pos = events
         .iter()
@@ -501,47 +515,53 @@ fn handle_submit_journal_event_ordering_run_submitted_before_admission() {
         matches!(e, RuntimeJournalEvent::RunAdmission { admission } if admission.run_id() == run_id)
     });
 
-    assert!(
+    proptest::prop_assert!(
         submitted_pos.is_some(),
         "journal must contain RunSubmitted for run_id={run_id:?}",
     );
-    assert!(
+    proptest::prop_assert!(
         admission_pos.is_some(),
         "journal must contain RunAdmission for run_id={run_id:?}",
     );
 
-    let submitted_pos = submitted_pos.expect("RunSubmitted must be in journal");
-    let admission_pos = admission_pos.expect("RunAdmission must be in journal");
-    assert!(
+    let submitted_pos = submitted_pos.ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("RunSubmitted must be in journal")
+    })?;
+    let admission_pos = admission_pos.ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("RunAdmission must be in journal")
+    })?;
+    proptest::prop_assert!(
         submitted_pos < admission_pos,
         "RunSubmitted (pos {submitted_pos}) must appear before RunAdmission (pos {admission_pos}) \
          in journal. Current ordering violates durability contract: admission must not \
          be recorded before submission is durable."
     );
+    Ok(())
 }
 
 #[test]
-fn handle_resume_propagates_flush_evidence_failure() {
+fn handle_resume_propagates_flush_evidence_failure() -> proptest::test_runner::TestCaseResult {
     let failing_journal: Arc<dyn RuntimeJournal> = FailingRuntimeJournal::shared(FailAt::Drive);
     let config = small_config();
-    let mut shard =
-        Shard::new_with_journal(config, failing_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(config, failing_journal)?;
 
     let run_id = RunId::new(500);
-    let wf = suspended_workflow().expect("workflow must compile");
-    submit_suspended(&shard, run_id, wf);
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
+    submit_suspended(&shard, run_id, wf)?;
 
     let tick_result = shard.tick();
-    assert!(
+    proptest::prop_assert!(
         matches!(tick_result, Err(RuntimeError::StorageJournalAppend { .. })),
         "drive failure must propagate through tick, got {tick_result:?}"
     );
 
     let run_exists = shard.run_state_contains(run_id);
-    assert!(
+    proptest::prop_assert!(
         run_exists,
         "drive failure must leave an inspectable pre-drive run state instead of orphaning it"
     );
+    Ok(())
 }
 
 fn small_config() -> ShardConfig {
@@ -555,26 +575,28 @@ fn small_config() -> ShardConfig {
     }
 }
 
-fn resume_error_from_resumed_append_failure(run_id: RunId, source: RuntimeError) -> ResumeError {
+fn resume_error_from_resumed_append_failure(
+    run_id: RunId,
+    source: RuntimeError,
+) -> Result<ResumeError, proptest::test_runner::TestCaseError> {
     let journal = SourceFailingRuntimeJournal::shared(source);
-    let mut shard =
-        Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
-    let wf = suspended_workflow().expect("workflow must compile");
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().expect("tick must make run resumable");
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
+    let wf = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow must compile"))?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
-    let before = journal.inner.snapshot().expect("pre-resume journal");
+    let before = journal.inner.snapshot()?;
     let result = shard.handle_resume(run_id);
-    assert_eq!(
-        journal.inner.snapshot().expect("failed resume journal"),
-        before
-    );
-    match result {
+    proptest::prop_assert_eq!(&journal.inner.snapshot()?, &before);
+    Ok(match result {
         Err(error @ ResumeError::JournalAppendFailedWithSource { .. }) => error,
-        other => panic!(
-            "resume append failure must return JournalAppendFailed with preserved source, got {other:?}"
-        ),
-    }
+        other => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "resume append failure must return JournalAppendFailed with preserved source, got {other:?}"
+            )));
+        }
+    })
 }
 
 fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {

@@ -127,59 +127,79 @@ fn crash_lab_boundary_ticket(
 }
 
 #[test]
-fn action_dispatch_crash_points() -> Result<(), Box<dyn std::error::Error>> {
+fn action_dispatch_crash_points() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(60_014);
     let parts = crash_lab_minimal_parts(WorkflowDigest::from_bytes([0; 32]));
-    let workflow = honest_digest_workflow(require_workflow(
-        "crash-lab-minimal",
-        CompiledWorkflow::try_from_parts(parts).ok(),
-    )?)?;
+    let workflow = honest_digest_workflow(
+        require_workflow(
+            "crash-lab-minimal",
+            CompiledWorkflow::try_from_parts(parts).ok(),
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail)?,
+    )
+    .map_err(proptest::test_runner::TestCaseError::fail)?;
     let workflow_digest = workflow.digest();
-    let contract = action_recovery_test_contract()?;
-    let (artifact_digest, store) = action_recovery_contract_store(&workflow, &contract)?;
+    let contract = action_recovery_test_contract()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let (artifact_digest, store) = action_recovery_contract_store(&workflow, &contract)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard =
-        Shard::new_with_journal_and_artifact_store(small_config(), shared, store.clone()).expect("valid test configuration");
+        Shard::new_with_journal_and_artifact_store(small_config(), shared, store.clone())?;
     submit_run(
         &mut shard,
         run,
         workflow.clone(),
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    assert_eq!(shard.tick(), Ok(true));
-    let ticket = shard
-        .pending_action_get(run)
-        .ok_or("run must have a pending action after tick")?;
-    assert_eq!(ticket.run, run);
-    assert_eq!(ticket.step, StepIdx::ZERO);
-    assert_eq!(ticket.action, ActionId::new(0));
-    assert_eq!(ticket.attempt, 1);
-    let pre_crash = require_snapshot(&journal)?;
-    let ticket_seq = crash_lab_ticket_seq(&pre_crash, run, ticket)?;
-    assert_eq!(
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    let ticket = shard.pending_action_get(run).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("run must have a pending action after tick")
+    })?;
+    proptest::prop_assert_eq!(ticket.run, run);
+    proptest::prop_assert_eq!(ticket.step, StepIdx::ZERO);
+    proptest::prop_assert_eq!(ticket.action, ActionId::new(0));
+    proptest::prop_assert_eq!(ticket.attempt, 1);
+    let pre_crash =
+        require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let ticket_seq = crash_lab_ticket_seq(&pre_crash, run, ticket)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         shard.journal_seq_get(run),
         Some(vb_storage::types::EventSeq::new(u64::try_from(
             pre_crash.len()
         )?))
     );
-    assert_eq!(crash_lab_ticket_count(&pre_crash, run), 1);
-    assert!(matches!(
-        pre_crash.last(),
-        Some(RuntimeJournalEvent::ActionScheduledTicket { ticket: scheduled, .. })
-            if scheduled.run == run
-                && scheduled.step == StepIdx::ZERO
-                && scheduled.action == ActionId::new(0)
-    ));
-    assert_eq!(crash_lab_completion_count(&pre_crash), 0);
-    assert_eq!(crash_lab_run_finished_count(&pre_crash, run), 0);
-    let source_state = shard
-        .run_state_get(run)
-        .ok_or("run must have state before the crash")?;
+    proptest::prop_assert_eq!(crash_lab_ticket_count(&pre_crash, run), 1);
+    proptest::prop_assert!(
+        matches!(
+            pre_crash.last(),
+            Some(RuntimeJournalEvent::ActionScheduledTicket { ticket: scheduled, .. })
+                if scheduled.run == run
+                    && scheduled.step == StepIdx::ZERO
+                    && scheduled.action == ActionId::new(0)
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            pre_crash.last(),
+            Some(RuntimeJournalEvent::ActionScheduledTicket { ticket: scheduled, .. })
+                if scheduled.run == run
+                    && scheduled.step == StepIdx::ZERO
+                    && scheduled.action == ActionId::new(0)
+        ))
+    );
+    proptest::prop_assert_eq!(crash_lab_completion_count(&pre_crash), 0);
+    proptest::prop_assert_eq!(crash_lab_run_finished_count(&pre_crash, run), 0);
+    let source_state = shard.run_state_get(run).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("run must have state before the crash")
+    })?;
     let frame = source_state.frame.clone();
-    let run_started_millis = source_state
-        .run_started_millis
-        .ok_or("current admission must retain its budget origin")?;
+    let run_started_millis = source_state.run_started_millis.ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail(
+            "current admission must retain its budget origin",
+        )
+    })?;
     let action_attempts = source_state.action_attempts.clone();
     let journal_bytes = source_state.journal_bytes_written;
     let accepted_artifact = store.load_accepted_artifact(artifact_digest)?;
@@ -188,18 +208,21 @@ fn action_dispatch_crash_points() -> Result<(), Box<dyn std::error::Error>> {
         &workflow,
         &accepted_artifact,
         vb_core::policy::RuntimePolicy::Relaxed,
-    )?;
-    assert_eq!(
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(
         frame.step_state(StepIdx::ZERO),
         Ok(vb_core::frame::StepState::Running)
     );
-    assert_eq!(frame.read_slot(SlotIdx::ZERO), Ok(&SlotValue::I64(0)));
+    proptest::prop_assert_eq!(frame.read_slot(SlotIdx::ZERO), Ok(&SlotValue::I64(0)));
     drop(shard);
-    let post_crash = require_snapshot(&journal)?;
-    assert_eq!(post_crash, pre_crash);
+    let post_crash =
+        require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(&post_crash, &pre_crash);
     let mut recovered =
-        Shard::new_with_journal_and_artifact_store(small_config(), journal.clone(), store).expect("valid test configuration");
-    let boundary_ticket = crash_lab_boundary_ticket(&pre_crash, ticket_seq)?;
+        Shard::new_with_journal_and_artifact_store(small_config(), journal.clone(), store)?;
+    let boundary_ticket = crash_lab_boundary_ticket(&pre_crash, ticket_seq)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let boundary = crate::recovery::RecoveredRunBoundary::from_pending_action(boundary_ticket);
     let command = crate::shard::types::RecoverRunCommand::new(
         run,
@@ -217,11 +240,12 @@ fn action_dispatch_crash_points() -> Result<(), Box<dyn std::error::Error>> {
         Some(journal_bytes),
     );
     recovered.handle_recover(command)?;
-    assert_eq!(recovered.pending_action_get(run), Some(ticket));
-    let post_recovery = require_snapshot(&journal)?;
-    assert_eq!(crash_lab_ticket_count(&post_recovery, run), 1);
-    assert_eq!(crash_lab_completion_count(&post_recovery), 0);
-    assert!(post_recovery.starts_with(&pre_crash));
+    proptest::prop_assert_eq!(recovered.pending_action_get(run), Some(ticket));
+    let post_recovery =
+        require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(crash_lab_ticket_count(&post_recovery, run), 1);
+    proptest::prop_assert_eq!(crash_lab_completion_count(&post_recovery), 0);
+    proptest::prop_assert!(post_recovery.starts_with(&pre_crash));
     let output = ActionOutputReady {
         output_slot: SlotIdx::new(1),
         value: SlotValue::I64(42),
@@ -229,25 +253,40 @@ fn action_dispatch_crash_points() -> Result<(), Box<dyn std::error::Error>> {
         encoded_len: 2,
     };
     recovered.enqueue(ShardCommand::ActionCompleted { ticket, output })?;
-    assert_eq!(recovered.tick(), Ok(true));
-    assert!(recovered.terminal_runs_contains(run));
-    assert!(!recovered.run_state_contains(run));
-    let finished = require_snapshot(&journal)?;
-    assert_eq!(crash_lab_ticket_count(&finished, run), 1);
-    assert_eq!(crash_lab_completion_count(&finished), 1);
-    assert_eq!(crash_lab_run_finished_count(&finished, run), 1);
-    assert!(matches!(
-        finished.iter().find(|event| matches!(
-            event,
-            RuntimeJournalEvent::RunFinished { .. }
-        )),
-        Some(RuntimeJournalEvent::RunFinished {
-            run: finished_run,
-            result,
-            attempt: 1
-        }) if *finished_run == run && *result == SlotIdx::new(1)
-    ));
-    assert!(finished.starts_with(&pre_crash));
+    proptest::prop_assert_eq!(recovered.tick(), Ok(true));
+    proptest::prop_assert!(recovered.terminal_runs_contains(run));
+    proptest::prop_assert!(!recovered.run_state_contains(run));
+    let finished =
+        require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(crash_lab_ticket_count(&finished, run), 1);
+    proptest::prop_assert_eq!(crash_lab_completion_count(&finished), 1);
+    proptest::prop_assert_eq!(crash_lab_run_finished_count(&finished, run), 1);
+    proptest::prop_assert!(
+        matches!(
+            finished.iter().find(|event| matches!(
+                event,
+                RuntimeJournalEvent::RunFinished { .. }
+            )),
+            Some(RuntimeJournalEvent::RunFinished {
+                run: finished_run,
+                result,
+                attempt: 1
+            }) if *finished_run == run && *result == SlotIdx::new(1)
+        ),
+        "assertion failed: {}",
+        stringify!(matches!(
+            finished.iter().find(|event| matches!(
+                event,
+                RuntimeJournalEvent::RunFinished { .. }
+            )),
+            Some(RuntimeJournalEvent::RunFinished {
+                run: finished_run,
+                result,
+                attempt: 1
+            }) if *finished_run == run && *result == SlotIdx::new(1)
+        ))
+    );
+    proptest::prop_assert!(finished.starts_with(&pre_crash));
     recovered.enqueue(ShardCommand::ActionCompleted {
         ticket,
         output: ActionOutputReady {
@@ -257,9 +296,10 @@ fn action_dispatch_crash_points() -> Result<(), Box<dyn std::error::Error>> {
             encoded_len: 2,
         },
     })?;
-    assert_eq!(recovered.tick(), Err(RuntimeError::RunNotFound));
-    let after_dup = require_snapshot(&journal)?;
-    assert_eq!(after_dup, finished);
-    assert_eq!(crash_lab_run_finished_count(&after_dup, run), 1);
+    proptest::prop_assert_eq!(recovered.tick(), Err(RuntimeError::RunNotFound));
+    let after_dup =
+        require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
+    proptest::prop_assert_eq!(&after_dup, &finished);
+    proptest::prop_assert_eq!(crash_lab_run_finished_count(&after_dup, run), 1);
     Ok(())
 }

@@ -116,55 +116,60 @@ mod tests {
     use super::*;
 
     #[test]
-    fn failed_destination_push_can_restore_original_front() -> Result<(), StageCreateError> {
-        let mut stage = MigrationCustody::try_new(2, 2)?;
-        assert_eq!(stage.push_back(11), Ok(()));
-        assert_eq!(stage.push_back(22), Ok(()));
+    fn failed_destination_push_can_restore_original_front() -> proptest::test_runner::TestCaseResult
+    {
+        let mut stage = MigrationCustody::try_new(2, 2)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+        proptest::prop_assert_eq!(stage.push_back(11), Ok(()));
+        proptest::prop_assert_eq!(stage.push_back(22), Ok(()));
         let refused = stage.pop_front();
-        assert_eq!(refused, Some(11));
+        proptest::prop_assert_eq!(refused, Some(11));
         if let Some(entry) = refused {
-            assert_eq!(stage.restore_front(entry), Ok(()));
+            proptest::prop_assert_eq!(stage.restore_front(entry), Ok(()));
         }
-        assert_eq!(stage.entries().copied().collect::<Vec<_>>(), vec![11, 22]);
-        assert_eq!(stage.len(), 2);
+        proptest::prop_assert_eq!(stage.entries().copied().collect::<Vec<_>>(), vec![11, 22]);
+        proptest::prop_assert_eq!(stage.len(), 2);
         Ok(())
     }
 
     #[test]
-    fn stage_full_returns_ownership_without_changing_contents() -> Result<(), StageCreateError> {
-        let mut stage = MigrationCustody::try_new(1, 1)?;
-        assert_eq!(stage.push_back(String::from("first")), Ok(()));
+    fn stage_full_returns_ownership_without_changing_contents()
+    -> proptest::test_runner::TestCaseResult {
+        let mut stage = MigrationCustody::try_new(1, 1)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+        proptest::prop_assert_eq!(stage.push_back(String::from("first")), Ok(()));
         let refused = stage.push_back(String::from("still owned"));
-        assert_eq!(refused, Err(String::from("still owned")));
-        assert_eq!(stage.pop_front(), Some(String::from("first")));
-        assert_eq!(stage.pop_front(), None);
+        proptest::prop_assert_eq!(refused, Err(String::from("still owned")));
+        proptest::prop_assert_eq!(stage.pop_front(), Some(String::from("first")));
+        proptest::prop_assert_eq!(stage.pop_front(), None);
         Ok(())
     }
 
     #[test]
-    fn refused_transfer_retains_front_until_accepted() -> Result<(), StageCreateError> {
+    fn refused_transfer_retains_front_until_accepted() -> proptest::test_runner::TestCaseResult {
         struct Item(u32);
-        let mut stage = MigrationCustody::try_new(2, 2)?;
-        assert!(stage.push_back(Item(11)).is_ok());
-        assert!(stage.push_back(Item(22)).is_ok());
-        assert_eq!(stage.transfer_front(Err), TransferProgress::Refused);
-        assert_eq!(stage.in_flight().map(|item| item.0), Some(11));
-        assert_eq!(stage.len(), 2);
-        assert_eq!(stage.transfer_front(Err), TransferProgress::Refused);
-        assert_eq!(
+        let mut stage = MigrationCustody::try_new(2, 2)
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
+        proptest::prop_assert!(stage.push_back(Item(11)).is_ok());
+        proptest::prop_assert!(stage.push_back(Item(22)).is_ok());
+        proptest::prop_assert_eq!(stage.transfer_front(Err), TransferProgress::Refused);
+        proptest::prop_assert_eq!(stage.in_flight().map(|item| item.0), Some(11));
+        proptest::prop_assert_eq!(stage.len(), 2);
+        proptest::prop_assert_eq!(stage.transfer_front(Err), TransferProgress::Refused);
+        proptest::prop_assert_eq!(
             stage.entries().map(|item| item.0).collect::<Vec<_>>(),
             vec![11, 22]
         );
         let mut accepted = None;
-        assert_eq!(
+        proptest::prop_assert_eq!(
             stage.transfer_front(|item| {
                 accepted = Some(item);
                 Ok(())
             }),
             TransferProgress::Accepted
         );
-        assert_eq!(accepted.map(|item| item.0), Some(11));
-        assert_eq!(stage.pop_front().map(|item| item.0), Some(22));
+        proptest::prop_assert_eq!(accepted.map(|item| item.0), Some(11));
+        proptest::prop_assert_eq!(stage.pop_front().map(|item| item.0), Some(22));
         Ok(())
     }
 }
