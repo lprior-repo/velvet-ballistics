@@ -66,7 +66,11 @@ fn simple_workflow() -> CompiledWorkflow {
         CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
-            input_slots: Box::new([]),
+            input_slots: Box::from([vb_core::CompiledInputSlot {
+                slot: SlotIdx::ZERO,
+                kind: vb_core::InputSlotKind::I64,
+                constraint: vb_core::CompiledInputConstraint::required(),
+            }]),
             name: Box::from("bench_simple"),
             digest: WorkflowDigest::from_bytes([0x11; 32]),
             nodes: nodes.into_boxed_slice(),

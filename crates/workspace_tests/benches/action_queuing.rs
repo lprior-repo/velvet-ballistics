@@ -3,7 +3,9 @@
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use std::hint::black_box;
 use vb_core::ids::RunId;
-use vb_core::workflow::node;
+use vb_core::workflow::{
+    CompiledInputConstraint, CompiledInputSlot, InputSlotKind, Presence, node,
+};
 use vb_core::{
     CapabilitySet, CompiledNodeKind, CompiledWorkflow, ResourceContract, SlotIdx, StepIdx,
     WorkflowDigest, WorkflowParts,
@@ -41,7 +43,15 @@ fn simple_workflow() -> CompiledWorkflow {
     match CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: Box::new([CompiledInputSlot {
+            slot: SlotIdx::ZERO,
+            kind: InputSlotKind::I64,
+            constraint: CompiledInputConstraint {
+                presence: Presence::Optional,
+                default_value: Some(vb_core::SlotValue::I64(0)),
+                ..CompiledInputConstraint::default()
+            },
+        }]),
         name: Box::from("bench_action_queue"),
         digest: WorkflowDigest::from_bytes([0x11; 32]),
         nodes: nodes.into_boxed_slice(),
