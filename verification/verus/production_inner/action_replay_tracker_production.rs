@@ -4,7 +4,6 @@
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
-
 #[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ActionId(pub u16);
@@ -63,10 +62,11 @@ pub struct WorkflowDigest(pub [u8; 32]);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Taint {
     Clean,
-    Secret,
     DerivedFromSecret,
+    Secret,
+    Random,
+    TimeDependent,
 }
-
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum RecoveryError {
@@ -292,7 +292,6 @@ impl ActionReplayTracker {
     }
 }
 
-
 impl Default for ActionReplayTracker {
     fn default() -> Self {
         Self::new()
@@ -300,8 +299,13 @@ impl Default for ActionReplayTracker {
 }
 
 impl ActionReplayTracker {
-    pub(crate) fn authorize_retry(&mut self, timer: &vb_storage::retry_timer::RetryTimerV1) -> RecoveryResult<()> {
-        timer.validate().map_err(|_| invalid(ActionTicket::from_actual(timer.failed_ticket)))?;
+    pub(crate) fn authorize_retry(
+        &mut self,
+        timer: &vb_storage::retry_timer::RetryTimerV1,
+    ) -> RecoveryResult<()> {
+        timer
+            .validate()
+            .map_err(|_| invalid(ActionTicket::from_actual(timer.failed_ticket)))?;
         let ticket = ActionTicket::from_actual(timer.failed_ticket);
         let key = (ticket.action, ticket.step);
         if !self.failed.contains(&key)
@@ -367,15 +371,29 @@ fn invalid(ticket: ActionTicket) -> RecoveryError {
 
 impl ActionTicket {
     fn from_actual(ticket: vb_core::ActionTicket) -> Self {
-        Self { run: ticket.run.get(), seq: ticket.seq.get(),
-            action: ActionId::new(ticket.action.get()), step: StepIdx::new(ticket.step.get()),
-            run_attempt: ticket.run_attempt, attempt: ticket.attempt, capacity: ticket.capacity,
-            fencing_token: ticket.fencing_token, idempotency_key: ticket.idempotency_key }
+        Self {
+            run: ticket.run.get(),
+            seq: ticket.seq.get(),
+            action: ActionId::new(ticket.action.get()),
+            step: StepIdx::new(ticket.step.get()),
+            run_attempt: ticket.run_attempt,
+            attempt: ticket.attempt,
+            capacity: ticket.capacity,
+            fencing_token: ticket.fencing_token,
+            idempotency_key: ticket.idempotency_key,
+        }
     }
     fn into_actual(self) -> vb_core::ActionTicket {
-        vb_core::ActionTicket { run: vb_core::RunId::new(self.run), seq: vb_core::SeqNo::new(self.seq),
-            action: vb_core::ActionId::new(self.action.get()), step: vb_core::StepIdx::new(self.step.get()),
-            run_attempt: self.run_attempt, attempt: self.attempt, capacity: self.capacity,
-            fencing_token: self.fencing_token, idempotency_key: self.idempotency_key }
+        vb_core::ActionTicket {
+            run: vb_core::RunId::new(self.run),
+            seq: vb_core::SeqNo::new(self.seq),
+            action: vb_core::ActionId::new(self.action.get()),
+            step: vb_core::StepIdx::new(self.step.get()),
+            run_attempt: self.run_attempt,
+            attempt: self.attempt,
+            capacity: self.capacity,
+            fencing_token: self.fencing_token,
+            idempotency_key: self.idempotency_key,
+        }
     }
 }

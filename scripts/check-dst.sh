@@ -22,7 +22,7 @@ cargo test --locked -p vb_storage --lib queue::writer::crash_dst::replay_survive
 cargo test --locked -p vb_storage --lib queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups \
     -- --ignored --exact --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p velvet-ballistics-workspace-tests --test vopr_deterministic_runtime_sim \
-    --test vopr_deterministic_storage_sim --test runtime_strict_resume_crash_prefix \
+    --test retry_tracker_differential --test vopr_deterministic_storage_sim --test runtime_strict_resume_crash_prefix \
     -- --format pretty --color never --test-threads=2 | tee -a "$log"
 
 # A disconnected module or renamed test can silently leave only RNG checks.
@@ -31,6 +31,11 @@ for test_name in \
     queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary \
     queue::writer::crash_dst::replay_survives_second_crash \
     queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups \
+    schedule_guard_rejects_individual_completion_changes \
+    separate_runs_cannot_spend_each_others_retry \
+    completion_taint_is_part_of_duplicate_identity \
+    exhausted_retry_cannot_reopen_the_failed_ticket \
+    retry_masks_preserve_independent_authority \
     fencing::vopr_fencing_token_epoch_attempt_simulation \
     lattice::vopr_cancel_kill_lattice_monotonicity_simulation \
     slot_taint::vopr_slot_cell_and_join_taint_monotonicity_simulation \

@@ -229,5 +229,18 @@ The shard simulation checks representative budgets through admission and release
 
 PO-VERUS-020 models the change to
 failed and pending sets when one retry is consumed. It assumes the ticket matching
-decision. Rust tests exercise that decision over the mask domain. These checks leave
-full trace refinement between production Rust and the formal models open.
+decision. Legacy scheduling blocks a resolved action. Ticketed scheduling
+can consume an authorized retry before testing resolution.
+
+The workspace test `retry_tracker_differential` compiles the production
+tracker source and the executable mirror imported by the proof. It checks
+each against expected results for 512 field masks, two ways of computing
+keys, two peer identities and two dispatch orders. These 4,096 cases
+include deliberately repeated inputs. Separate tests check exhausted retries,
+cross-run substitution and all 25 pairs of completion taints. A tracker belongs
+to one run. Overlapping keys within it test storage behavior, not workflow
+scheduler reachability.
+
+Both trackers share the timer and key validators. Agreement cannot establish
+the correctness of those dependencies or full trace refinement between
+production Rust and the formal models.

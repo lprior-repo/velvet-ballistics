@@ -157,15 +157,15 @@ pub proof fn proof_retry_resolution_boundary(
 {
 }
 
-// `crates/vb_storage/src/recovery/replay/core.rs:217-226`.
-pub open spec fn spec_retry_allowed(
+// Legacy ActionScheduled uses reject_if_resolved, independent of idempotency.
+// Ticketed retries consume durable authority before testing resolution.
+pub open spec fn spec_legacy_schedule_allowed(
     completed: Set<(int, int)>,
     failed: Set<(int, int)>,
     action: int,
     step: int,
-    is_idempotent: bool,
 ) -> bool {
-    !spec_is_resolved(completed, failed, action, step) || is_idempotent
+    !spec_is_resolved(completed, failed, action, step)
 }
 
 // `crates/vb_storage/src/recovery/replay/core.rs:136-138`.
@@ -198,7 +198,7 @@ pub open spec fn spec_replay_action_completed(
     }
 }
 
-// `crates/vb_storage/src/recovery/replay/core.rs:114-118`.
+// `crates/vb_storage/src/recovery/replay/core.rs:162-166`.
 pub open spec fn spec_replay_action_failed(
     completed: Set<(int, int)>,
     failed: Set<(int, int)>,
@@ -248,7 +248,7 @@ pub open spec fn spec_has_failed(
         }
 }
 
-// `crates/vb_storage/src/recovery/types/unsupported.rs:8-9`.
+// `crates/vb_storage/src/recovery/types/replay.rs:222-224`.
 pub open spec fn spec_tracker_is_resolved(
     tracker: production::ActionReplayTracker,
     action: int,
@@ -304,7 +304,7 @@ pub assume_specification[ production::ActionReplayTracker::mark_failed ](
                 == spec_has_completed(*final(tracker), a, s),
 ;
 
-// `crates/vb_storage/src/recovery/types/unsupported.rs:8-9`
+// `crates/vb_storage/src/recovery/types/replay.rs:222-224`
 pub assume_specification[ production::ActionReplayTracker::is_resolved ](
     tracker: &production::ActionReplayTracker,
     action: SpecActionId,
@@ -316,7 +316,7 @@ pub assume_specification[ production::ActionReplayTracker::is_resolved ](
         result == spec_tracker_is_resolved(*tracker, action.0 as int, step.0 as int),
 ;
 
-// `crates/vb_storage/src/recovery/types/recovered.rs:29-30`
+// `crates/vb_storage/src/recovery/types/replay.rs:212-214`
 pub assume_specification[ production::ActionReplayTracker::has_completed ](
     tracker: &production::ActionReplayTracker,
     action: SpecActionId,
@@ -436,15 +436,16 @@ pub proof fn proof_resolved_action_monotonic(
     assert(spec_mark_completed(completed, failed, action, step).0.contains((action, step)));
 }
 
-pub proof fn proof_resolved_non_idempotent_not_rescheduled()
+pub proof fn proof_legacy_guard_matches_replay(
+    completed: Set<(int, int)>,
+    failed: Set<(int, int)>,
+    action: int,
+    step: int,
+)
     ensures
-        !spec_retry_allowed(
-            Set::<(int, int)>::empty().insert((0, 0)),
-            Set::<(int, int)>::empty(),
-            0,
-            0,
-            false,
-        ),
+        spec_legacy_schedule_allowed(completed, failed, action, step)
+            == (spec_replay_action_scheduled(completed, failed, action, step)
+                == ReplayActionOutcome::Continue),
 {
 }
 
@@ -453,16 +454,15 @@ pub proof fn proof_unresolved_action_may_be_scheduled(
     failed: Set<(int, int)>,
     action: int,
     step: int,
-    is_idempotent: bool,
 )
     requires
         !completed.contains((action, step)) && !failed.contains((action, step)),
     ensures
-        spec_retry_allowed(completed, failed, action, step, is_idempotent) == true,
+        spec_legacy_schedule_allowed(completed, failed, action, step) == true,
 {
 }
 
-pub proof fn proof_resolved_idempotent_retry_is_only_collapsed_observation(
+pub proof fn proof_legacy_guard_rejects_all_resolved_actions(
     completed: Set<(int, int)>,
     failed: Set<(int, int)>,
     action: int,
@@ -471,7 +471,7 @@ pub proof fn proof_resolved_idempotent_retry_is_only_collapsed_observation(
     requires
         completed.contains((action, step)) || failed.contains((action, step)),
     ensures
-        spec_retry_allowed(completed, failed, action, step, true) == true,
+        !spec_legacy_schedule_allowed(completed, failed, action, step),
 {
 }
 

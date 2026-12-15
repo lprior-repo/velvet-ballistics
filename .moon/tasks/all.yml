@@ -358,6 +358,7 @@ tasks:
     toolchains:
       - rust
     inputs:
+      - 'verification/verus/production_inner/action_replay_tracker_production.rs'
       - '@globs(sources)'
       - '@globs(tests)'
       - '@globs(configs)'
@@ -383,6 +384,9 @@ tasks:
       - '.cargo/config.toml'
       - '.moon/tasks/all.yml'
       - 'scripts/check-dst.sh'
+      - 'verification/verus/idempotency_replay_tracker.rs'
+      - 'verification/verus/extern_idempotency_replay_tracker.rs'
+      - 'verification/verus/production_inner/action_replay_tracker_production.rs'
       - 'crates/vb_runtime/tests/fixtures/shard_reservations.txt'
       - 'crates/vb_storage/src/queue/writer/crash_prefixes.txt'
       - 'velvet-ballistics-MASTER.md'
