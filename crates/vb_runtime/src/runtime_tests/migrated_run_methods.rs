@@ -112,7 +112,15 @@ fn runtime_migrated_run_round_trips_each_method() -> proptest::test_runner::Test
         encoded_len: 1u32,
     };
     proptest::prop_assert_eq!(runtime.answer_ask(answer), Ok(()));
-    proptest::prop_assert!(runtime.list_events(run).is_ok());
+    let trace = runtime
+        .shards
+        .get(destination)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing migration destination"))?
+        .trace_ring();
+    proptest::prop_assert_eq!(
+        runtime.list_events(run)?,
+        trace.snapshot_for_run(run, trace.capacity())
+    );
     proptest::prop_assert!(matches!(runtime.take_inspect_response(run), Ok(None)));
     proptest::prop_assert_eq!(runtime.capture_timer_entry(run), Ok(entry));
     Ok(())

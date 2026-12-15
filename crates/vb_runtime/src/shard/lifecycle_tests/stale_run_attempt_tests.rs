@@ -11,7 +11,11 @@ fn stale_run_fixture() -> Result<StaleRunFixture, proptest::test_runner::TestCas
     let mut shard = Shard::new_with_journal(small_config(), shared).map_err(|error| {
         proptest::test_runner::TestCaseError::fail(format!("stale-run shard setup: {error:?}"))
     })?;
-    proptest::prop_assert!(shard.artifact_store.executor_catalog().is_none());
+    if let Some(catalog) = shard.artifact_store.executor_catalog() {
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "unexpected executor catalog for stale-run fixture: {catalog:?}"
+        )));
+    }
     let run = RunId::new(61_201);
     let workflow = require_workflow("stale-run suspended", suspended_workflow())
         .map_err(proptest::test_runner::TestCaseError::fail)?;

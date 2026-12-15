@@ -23,8 +23,8 @@ fn bound_gate_zero_global_capacity_refuses_before_journal_or_state_change()
         shard.tick(),
         Err(RuntimeError::OpenGateCapacityExceeded { capacity: 0 })
     );
-    proptest::prop_assert!(journal.opened()?.is_empty());
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.opened()?.len(), 0);
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert_eq!(
         shard
             .run_state_get(run)
@@ -34,7 +34,7 @@ fn bound_gate_zero_global_capacity_refuses_before_journal_or_state_change()
         before
     );
     proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
-    proptest::prop_assert!(shard.bound_open_gates.is_empty());
+    proptest::prop_assert_eq!(shard.bound_open_gates.len(), 0);
     proptest::prop_assert_eq!(shard.command_queue_len(), 0);
     Ok(())
 }
@@ -86,7 +86,7 @@ fn bound_and_restored_legacy_gates_share_named_capacity_independent_of_active_ru
     );
     proptest::prop_assert_eq!(shard.open_gate_count(run), 2);
     proptest::prop_assert_eq!(journal.opened()?.len(), 1);
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert_eq!(
         shard
             .run_state_get(run)

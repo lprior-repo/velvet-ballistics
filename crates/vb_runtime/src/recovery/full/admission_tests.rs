@@ -304,7 +304,10 @@ fn obsolete_admission_bytes_reject_while_current_journal_record_roundtrips()
         0x2a, 0x2a, 0x92, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     ];
     let obsolete_admission: Result<RunAdmission, _> = postcard::from_bytes(&admission_bytes);
-    proptest::prop_assert!(obsolete_admission.is_err());
+    proptest::prop_assert_eq!(
+        obsolete_admission,
+        Err(postcard::Error::DeserializeUnexpectedEnd)
+    );
 
     let event_bytes = hex_decode(concat!(
         "454a4256010018003c000000260000000000000000000000b18884489ad095c626e5884606c27aa4",

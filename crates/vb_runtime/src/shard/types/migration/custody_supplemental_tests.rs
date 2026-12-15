@@ -46,7 +46,10 @@ mod custody_supplemental_tests {
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         let first = DropCounter::new(11, &first_drops);
         let first_identity = first.identity();
-        proptest::prop_assert!(stage.push_back(first).is_ok());
+        proptest::prop_assert_eq!(
+            stage.push_back(first).map_err(|item| *item.identity),
+            Ok(())
+        );
         let second = DropCounter::new(22, &second_drops);
         let second_identity = second.identity();
         let returned = stage.restore_front(second).err();
@@ -84,8 +87,14 @@ mod custody_supplemental_tests {
         let second_identity = second.identity();
         let mut stage = MigrationCustody::try_new(3, 3)
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-        proptest::prop_assert!(stage.push_back(first).is_ok());
-        proptest::prop_assert!(stage.push_back(second).is_ok());
+        proptest::prop_assert_eq!(
+            stage.push_back(first).map_err(|item| *item.identity),
+            Ok(())
+        );
+        proptest::prop_assert_eq!(
+            stage.push_back(second).map_err(|item| *item.identity),
+            Ok(())
+        );
         for _ in 0..3 {
             proptest::prop_assert_eq!(stage.transfer_front(Err), TransferProgress::Refused);
             proptest::prop_assert_eq!(
@@ -130,7 +139,7 @@ mod custody_supplemental_tests {
             accepted.as_ref().map(DropCounter::identity),
             Some(first_identity)
         );
-        proptest::prop_assert!(stage.in_flight().is_none());
+        proptest::prop_assert_eq!(stage.in_flight().map(DropCounter::identity), None);
         proptest::prop_assert_eq!(stage.len(), 1);
         proptest::prop_assert_eq!(
             stage

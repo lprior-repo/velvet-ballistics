@@ -32,7 +32,7 @@ fn bound_deny_journal_failure_keeps_gate_open_and_run_live() -> proptest::test_r
             }
         ))
     );
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert_eq!(journal.run_failed_count(run)?, 0);
     proptest::prop_assert!(shard.run_state_contains(run));
     proptest::prop_assert!(!shard.terminal_runs_contains(run));
@@ -82,7 +82,7 @@ fn bound_deny_budget_exceeds_fails_run_with_run_failed_only()
             RuntimeError::GateJournalBudgetExceeded { gate } if gate == GateId::new(7)
         ))
     );
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert_eq!(journal.run_failed_count(run)?, 1);
     proptest::prop_assert!(
         journal.events()?.iter().any(|event| matches!(
@@ -182,7 +182,7 @@ fn bound_timeout_journal_failure_keeps_gate_open_and_run_live()
             }
         ))
     );
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert_eq!(journal.run_failed_count(run)?, 0);
     proptest::prop_assert!(shard.run_state_contains(run));
     proptest::prop_assert!(shard.bound_open_gates.contains_key(&GateId::new(7)));
@@ -231,7 +231,7 @@ fn bound_timeout_budget_exceeds_fails_run_with_run_failed_only()
             RuntimeError::GateJournalBudgetExceeded { gate } if gate == GateId::new(7)
         ))
     );
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert_eq!(journal.run_failed_count(run)?, 1);
     proptest::prop_assert!(
         journal.events()?.iter().any(|event| matches!(
@@ -288,7 +288,7 @@ fn bound_open_budget_exceeds_refuses_before_journal_or_gate()
             RuntimeError::GateJournalBudgetExceeded { gate } if gate == GateId::new(7)
         ))
     );
-    proptest::prop_assert!(journal.opened()?.is_empty());
+    proptest::prop_assert_eq!(journal.opened()?.len(), 0);
     proptest::prop_assert!(!shard.bound_open_gates.contains_key(&GateId::new(7)));
     proptest::prop_assert!(shard.run_state_contains(run));
     proptest::prop_assert_eq!(journal.run_failed_count(run)?, 0);
@@ -333,7 +333,7 @@ fn bound_failure_strict_budget_exceeded_writes_nothing_and_keeps_sequence()
     let sequence_before = shard.journal_sequence_for(run);
     proptest::prop_assert_eq!(shard.append_bound_gate_failure_strict(record)?, None);
     proptest::prop_assert_eq!(shard.journal_sequence_for(run), sequence_before);
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert_eq!(journal.run_failed_count(run)?, 0);
     let state = shard
         .run_state_get(run)

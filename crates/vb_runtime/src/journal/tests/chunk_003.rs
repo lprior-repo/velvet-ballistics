@@ -265,7 +265,7 @@ fn queued_batch_append_waits_behind_pending_predecessor() -> proptest::test_runn
         Ok(())
     );
 
-    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     proptest::prop_assert!(matches!(
         queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 4 && counts.strict == 0
@@ -367,7 +367,7 @@ fn queued_batch_append_returns_typed_error_when_batch_would_overfill_queue()
         ))
     );
 
-    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     proptest::prop_assert!(matches!(
         queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 1 && counts.strict == 0

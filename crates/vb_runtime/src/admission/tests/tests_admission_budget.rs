@@ -564,7 +564,7 @@ fn admit_run_with_budget_and_tenant_quota_admits_at_quota_and_exposes_remaining(
         proptest::test_runner::TestCaseError::fail("budget admission carries remaining counters")
     })?;
     proptest::prop_assert_eq!(remaining.remaining_open_gates(), 2);
-    proptest::prop_assert!(remaining.try_open_gate().is_ok());
+    proptest::prop_assert_eq!(remaining.try_open_gate(), Ok(()));
     proptest::prop_assert_eq!(remaining.remaining_open_gates(), 1);
     proptest::prop_assert_eq!(remaining.remaining_cost_units(), 10);
 
@@ -743,7 +743,7 @@ fn admit_run_with_budget_and_global_quota_admits_at_quota_and_exposes_remaining(
         proptest::test_runner::TestCaseError::fail("budget admission carries remaining counters")
     })?;
     proptest::prop_assert_eq!(remaining.remaining_open_gates(), 2);
-    proptest::prop_assert!(remaining.try_open_gate().is_ok());
+    proptest::prop_assert_eq!(remaining.try_open_gate(), Ok(()));
     proptest::prop_assert_eq!(remaining.remaining_open_gates(), 1);
     proptest::prop_assert_eq!(remaining.remaining_cost_units(), 10);
 

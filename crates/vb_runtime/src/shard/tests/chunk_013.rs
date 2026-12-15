@@ -333,7 +333,7 @@ fn shard_submit_run_admission_append_failure_maps_to_admission_header_persistenc
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 0);
     match journal.snapshot() {
         Ok(events) => {
-            proptest::prop_assert!(events.is_empty());
+            proptest::prop_assert_eq!(events.len(), 0);
         }
         Err(error) => {
             return Err(proptest::test_runner::TestCaseError::fail(format!(

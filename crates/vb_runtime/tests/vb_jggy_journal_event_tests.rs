@@ -247,9 +247,12 @@ fn volatile_journal_preserves_step_succeeded_attempt() -> proptest::test_runner:
     let events = journal.snapshot().map_err(|e| {
         proptest::test_runner::TestCaseError::fail(format!("snapshot should succeed: {e:?}"))
     })?;
-    proptest::prop_assert!(!events.is_empty(), "journal should have events");
-
-    match &events[0] {
+    let [event] = events.as_slice() else {
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected exactly one event, got {events:?}"
+        )));
+    };
+    match event {
         RuntimeJournalEvent::StepSucceeded {
             run: r,
             step: s,
@@ -293,9 +296,12 @@ fn volatile_journal_preserves_action_failed_attempt() -> proptest::test_runner::
     let events = journal.snapshot().map_err(|e| {
         proptest::test_runner::TestCaseError::fail(format!("snapshot should succeed: {e:?}"))
     })?;
-    proptest::prop_assert!(!events.is_empty(), "journal should have events");
-
-    match &events[0] {
+    let [event] = events.as_slice() else {
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected exactly one event, got {events:?}"
+        )));
+    };
+    match event {
         RuntimeJournalEvent::ActionFailed {
             run: r,
             step: s,

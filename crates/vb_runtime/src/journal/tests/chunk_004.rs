@@ -345,7 +345,7 @@ fn storage_journal_returns_empty_events_for_unknown_run() -> proptest::test_runn
         .events_for_run(run)
         .map_err(|error| error.to_string())
         .map_err(proptest::test_runner::TestCaseError::fail)?;
-    proptest::prop_assert!(events.is_empty());
+    proptest::prop_assert_eq!(events.len(), 0);
     Ok(())
 }
 
@@ -439,13 +439,15 @@ fn trim_events_for_run_succeeds_after_snapshot_is_written() -> proptest::test_ru
 }
 
 #[test]
-fn trim_eligibility_diagnostic_reports_no_runs_when_empty() -> proptest::test_runner::TestCaseResult
-{
-    let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "test fixture unavailable",
-        ));
-    };
+fn trim_eligibility_diagnostic_reports_no_runs_when_empty() {
+    assert_eq!(
+        check_empty_trim_diagnostic().map_err(|error| error.to_string()),
+        Ok(())
+    );
+}
+
+fn check_empty_trim_diagnostic() -> proptest::test_runner::TestCaseResult {
+    let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
     let policy = vb_storage::TrimPolicy {
         skip_noop_runs: false,
         retain_last_n_terminal: 0,
@@ -1143,7 +1145,7 @@ fn drained_volatile_journal_snapshot_is_empty_after_no_appends()
 -> proptest::test_runner::TestCaseResult {
     let journal = super::VolatileRuntimeJournal::new();
     let snapshot = journal.snapshot()?;
-    proptest::prop_assert!(snapshot.is_empty());
+    proptest::prop_assert_eq!(snapshot.len(), 0);
     Ok(())
 }
 

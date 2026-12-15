@@ -127,7 +127,7 @@ fn list_active_runs_returns_lowest_run_ids_across_shards() -> proptest::test_run
     proptest::prop_assert!(runtime.tick_all()?);
     proptest::prop_assert!(runtime.tick_all()?);
 
-    proptest::prop_assert!(runtime.list_active_runs(0, None).is_empty());
+    proptest::prop_assert_eq!(runtime.list_active_runs(0, None).len(), 0);
     let limited: Vec<RunId> = runtime
         .list_active_runs(2, None)
         .into_iter()

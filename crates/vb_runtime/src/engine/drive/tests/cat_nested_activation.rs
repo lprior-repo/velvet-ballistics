@@ -139,7 +139,8 @@ fn drive_enter_inner(
     let source_before = wf.to_parts();
     let (mut run, mut store) =
         setup_run_and_store().map_err(proptest::test_runner::TestCaseError::fail)?;
-    write_source_list(&mut run, &mut store).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let source = write_source_list(&mut run, &mut store)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     run.write_slot_with_taint(SlotIdx::new(5), SlotValue::Bool(!take_inner), Taint::Clean)
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     let mut evidence = EvidenceCollector::new();
@@ -155,6 +156,7 @@ fn drive_enter_inner(
     .map_err(proptest::test_runner::TestCaseError::fail)?;
     proptest::prop_assert_eq!(run.pc(), StepIdx::new(2));
     proptest::prop_assert_eq!(wf.to_parts(), source_before);
+    assert_outer_entry_evidence(evidence.drain(), &run, &store, source)?;
     Ok((wf, run, store, evidence, collect))
 }
 
@@ -259,7 +261,6 @@ fn test_skipped_pending_nested_region_allows_outer_rearm() -> proptest::test_run
 fn test_entered_nested_start_activates_before_effects() -> proptest::test_runner::TestCaseResult {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 1)
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
@@ -271,7 +272,24 @@ fn test_entered_nested_start_activates_before_effects() -> proptest::test_runner
         StepState::Succeeded
     );
     proptest::prop_assert_eq!(wf.to_parts(), source_before);
-    proptest::prop_assert!(!evidence.drain().is_empty());
+    let slot = SlotIdx::new(3);
+    let step = StepIdx::new(2);
+    proptest::prop_assert_eq!(
+        evidence.drain(),
+        vec![
+            EvidenceEvent::StepStarted { step },
+            EvidenceEvent::SlotWritten {
+                slot,
+                value: *run.read_slot(slot)?,
+                taint: run.read_taint(slot)?,
+                extra: None,
+            },
+            EvidenceEvent::StepSucceeded {
+                step,
+                output: Some(slot)
+            },
+        ]
+    );
 
     Ok(())
 }
@@ -280,7 +298,6 @@ fn test_entered_nested_start_activates_before_effects() -> proptest::test_runner
 fn test_inner_body_and_control_activate() -> proptest::test_runner::TestCaseResult {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 7)
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
@@ -306,7 +323,6 @@ fn test_inner_body_and_control_activate() -> proptest::test_runner::TestCaseResu
 fn test_outer_rearm_resets_inner_region_between_items() -> proptest::test_runner::TestCaseResult {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 8)
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
@@ -333,7 +349,6 @@ fn test_outer_rearm_resets_inner_region_between_items() -> proptest::test_runner
 fn test_nested_loops_complete_once_per_outer_item() -> proptest::test_runner::TestCaseResult {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 100)
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
@@ -354,7 +369,6 @@ fn test_zero_budget_preserves_precedence_at_nested_start() -> proptest::test_run
 {
     let (wf, mut run, mut store, mut evidence, mut collect) = drive_enter_inner(true)?;
     let source_before = wf.to_parts();
-    proptest::prop_assert!(!evidence.drain().is_empty());
 
     let before = run.clone();
     let signal = drive_phase(&wf, &mut run, &mut store, &mut evidence, &mut collect, 0)
@@ -362,7 +376,7 @@ fn test_zero_budget_preserves_precedence_at_nested_start() -> proptest::test_run
     proptest::prop_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
     proptest::prop_assert_eq!(run, before);
     proptest::prop_assert_eq!(wf.to_parts(), source_before);
-    proptest::prop_assert!(evidence.drain().is_empty());
+    proptest::prop_assert_eq!(evidence.drain(), Vec::<EvidenceEvent>::new());
 
     Ok(())
 }

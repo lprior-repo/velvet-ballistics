@@ -100,6 +100,11 @@ fn journal_before_dispatch_full_journal_blocks_dispatch() -> proptest::test_runn
         0
     );
     proptest::prop_assert_eq!(events.len(), 3);
-    proptest::prop_assert!(shard.run_state_get_mut(run).is_some());
+    proptest::prop_assert_eq!(
+        shard
+            .run_state_get_mut(run)
+            .map(|state| state.frame.run_id()),
+        Some(run)
+    );
     Ok(())
 }

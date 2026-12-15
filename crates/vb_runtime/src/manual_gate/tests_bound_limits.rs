@@ -11,7 +11,7 @@ fn largest_attempt_is_a_valid_binding_for_deny_and_approve() -> proptest::test_r
         OperatorTrust::InProcessCaller,
         &input(GateDecision::Deny)?,
     )?;
-    proptest::prop_assert!(denied.bound_receipt.is_none());
+    proptest::prop_assert_eq!(denied.bound_receipt.as_ref(), None);
     let mut deny_journal = opened_journal(&gate)?;
     deny_journal.push(bound_gate_decision_event(
         gate.gate.run,

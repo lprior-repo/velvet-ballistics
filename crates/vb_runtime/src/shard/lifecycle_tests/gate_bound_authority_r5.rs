@@ -35,7 +35,7 @@ fn bound_open_rejects_binding_that_disagrees_with_live_admission()
                 }
             ))
         );
-        proptest::prop_assert!(journal.opened()?.is_empty());
+        proptest::prop_assert_eq!(journal.opened()?.len(), 0);
         proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
     }
     Ok(())
@@ -98,7 +98,7 @@ fn bound_open_rejects_unverified_policy_identity() -> proptest::test_runner::Tes
             }
         ))
     );
-    proptest::prop_assert!(journal.opened()?.is_empty());
+    proptest::prop_assert_eq!(journal.opened()?.len(), 0);
     proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
     Ok(())
 }

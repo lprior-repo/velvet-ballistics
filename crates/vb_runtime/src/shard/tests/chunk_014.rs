@@ -278,7 +278,7 @@ fn shard_action_completion_with_superseded_fencing_token_is_rejected()
         fencing_token: reissued_token,
         ..first
     };
-    proptest::prop_assert!(shard.pending_action_insert(run, reissued).is_ok());
+    proptest::prop_assert_eq!(shard.pending_action_insert(run, reissued), Ok(Some(first)));
 
     let output = vb_core::action::ActionOutputReady {
         output_slot: SlotIdx::new(0),

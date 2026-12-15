@@ -125,18 +125,11 @@ fn successful_shutdown_reports_suspended_authority_without_cancelling_run()
         0
     );
     let events = journal.events_for_run(run)?;
-    proptest::prop_assert!(!events.is_empty());
-    proptest::prop_assert!(
-        events
-            .iter()
-            .any(|event| matches!(event, JournalEvent::WaitScheduledEvent { .. })),
-        "assertion failed: {}",
-        stringify!(
-            events
-                .iter()
-                .any(|event| matches!(event, JournalEvent::WaitScheduledEvent { .. }))
-        )
-    );
+    let scheduled = events
+        .iter()
+        .filter(|event| matches!(event, JournalEvent::WaitScheduledEvent { .. }))
+        .count();
+    proptest::prop_assert_eq!(scheduled, 1);
     proptest::prop_assert!(
         !events.iter().any(|event| matches!(
             event,
@@ -187,7 +180,10 @@ fn full_command_queue_drains_exact_count_and_completes_real_runs()
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     accept_workflow(&journal, &workflow, &[])
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
-    proptest::prop_assert!(runtime.submit_direct(RunId::new(712), workflow).is_err());
+    proptest::prop_assert_eq!(
+        runtime.submit_direct(RunId::new(712), workflow),
+        Err(RuntimeError::QueueFull)
+    );
     proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(64).command_queue_depth(),
         2

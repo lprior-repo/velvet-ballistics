@@ -369,17 +369,14 @@ mod vb_3l40a_contract_validation_tests {
         let result =
             shard.validate_submit_admission_with_contracts(run, &workflow, granted, &[contract]);
 
-        proptest::prop_assert!(result.is_err());
-        let err = result
-            .err()
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
-        match err {
-            RuntimeError::AdmissionCapabilityDenied { required, .. } => {
+        match result {
+            Err(RuntimeError::AdmissionCapabilityDenied { required, .. }) => {
+                proptest::prop_assert_eq!(required, cap);
                 proptest::prop_assert_eq!(required.name(), "storage");
             }
-            _ => {
+            other => {
                 return Err(proptest::test_runner::TestCaseError::fail(format!(
-                    "expected AdmissionCapabilityDenied, got: {err:?}"
+                    "expected AdmissionCapabilityDenied, got: {other:?}"
                 )));
             }
         }
@@ -413,7 +410,7 @@ mod vb_3l40a_contract_validation_tests {
         let result =
             shard.validate_submit_admission_with_contracts(run, &workflow, granted, &[contract]);
 
-        proptest::prop_assert!(result.is_ok(), "expected Ok, got: {result:?}");
+        proptest::prop_assert_eq!(result, Ok(()));
         Ok(())
     }
 }

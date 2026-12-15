@@ -23,7 +23,14 @@ fn review_duplicate_submit_cannot_raise_active_run_queue_cap()
         runtime.pending_boundary_snapshot(8).command_queue_depth(),
         0
     );
-    proptest::prop_assert!(runtime.lookup_pending_action_ticket(run, 0).is_some());
+    let ticket = runtime
+        .lookup_pending_action_ticket(run, 0)
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("missing suspended action ticket")
+        })?;
+    proptest::prop_assert_eq!(ticket.run, run);
+    proptest::prop_assert_eq!(ticket.step, vb_core::ids::StepIdx::ZERO);
+    proptest::prop_assert_eq!(ticket.action, vb_core::ids::ActionId::new(0));
     submit_suspended_tenant(&runtime, run, workflow.clone(), tenant)?;
     proptest::prop_assert_eq!(
         runtime.pending_boundary_snapshot(8).command_queue_depth(),

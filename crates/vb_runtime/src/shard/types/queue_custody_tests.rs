@@ -42,7 +42,7 @@ fn dequeue_returns_custody_without_releasing_the_ledger() -> proptest::test_runn
     );
     proptest::prop_assert_eq!(queued.quota, Some(reserved));
     proptest::prop_assert_eq!(queue.pending_for(run), 0);
-    proptest::prop_assert!(queue.is_empty());
+    proptest::prop_assert_eq!((queue.len(), queue.is_empty()), (0, true));
     proptest::prop_assert_eq!(ledger.usage(), charged);
     proptest::prop_assert_eq!(ledger.global_usage(), 7);
     let custody = queued
@@ -51,7 +51,7 @@ fn dequeue_returns_custody_without_releasing_the_ledger() -> proptest::test_runn
     ledger.release(custody.tenant, custody.cost_units)?;
     proptest::prop_assert_eq!(ledger.usage(), empty);
     proptest::prop_assert_eq!(ledger.global_usage(), 0);
-    proptest::prop_assert!(queue.pop_queued().is_none());
+    proptest::prop_assert_eq!(queue.pop_queued().map(|queued| queued.command), None);
     Ok(())
 }
 

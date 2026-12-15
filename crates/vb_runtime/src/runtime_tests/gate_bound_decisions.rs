@@ -100,7 +100,13 @@ fn runtime_submit_bound_gate_decision_approves_open_bound_gate()
         decision.operator_trust,
         Some(OperatorTrust::InProcessCaller)
     );
-    proptest::prop_assert!(decision.bound_receipt.is_some());
+    let bound = decision.bound_receipt.as_ref().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("approved bound gate has no receipt")
+    })?;
+    proptest::prop_assert_eq!(bound.receipt.run, run);
+    proptest::prop_assert_eq!(bound.receipt.gate, GateId::new(7));
+    proptest::prop_assert_eq!(bound.receipt.decision, GateDecision::Approve);
+    proptest::prop_assert_eq!(bound.operator_trust, OperatorTrust::InProcessCaller);
     Ok(())
 }
 

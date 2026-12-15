@@ -119,7 +119,10 @@ const _MAX_CAPACITY_CHECK: () = {
 
 #[test]
 fn max_command_queue_capacity_is_positive() {
-    assert!(std::num::NonZeroUsize::new(MAX_COMMAND_QUEUE_CAPACITY).is_some());
+    assert_eq!(
+        std::num::NonZeroUsize::new(MAX_COMMAND_QUEUE_CAPACITY).map(std::num::NonZeroUsize::get),
+        Some(65_536)
+    );
 }
 
 #[test]

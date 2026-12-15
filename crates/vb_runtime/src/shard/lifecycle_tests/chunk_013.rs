@@ -17,7 +17,8 @@ fn single_shard_owner() -> proptest::test_runner::TestCaseResult {
 
     proptest::prop_assert!(owner.run_state_contains(run));
     proptest::prop_assert_eq!(owner.active_run_count(), 1);
-    proptest::prop_assert!(owner.pending_action_get(run).is_some());
+    let ticket = pending_ticket(&owner, run, StepIdx::ZERO, 1)?;
+    proptest::prop_assert_eq!(ticket.run, run);
     proptest::prop_assert!(!other.run_state_contains(run));
     proptest::prop_assert_eq!(other.active_run_count(), 0);
     proptest::prop_assert_eq!(other.runtime_state_get(run), None);

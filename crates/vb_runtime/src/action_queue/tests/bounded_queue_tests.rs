@@ -1,5 +1,5 @@
-use crate::action_queue::BoundedActionCompletionQueue;
 use crate::action_queue::{ActionQueueCapacity, ActionQueueError, InvalidActionQueueCapacity};
+use crate::action_queue::{BackpressureWarning, BoundedActionCompletionQueue};
 use vb_core::action::ActionTicket;
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
 
@@ -79,7 +79,7 @@ fn bounded_action_queue_new_is_empty() -> proptest::test_runner::TestCaseResult 
     let queue = BoundedActionCompletionQueue::new(5)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     proptest::prop_assert_eq!(queue.len(), 0);
-    proptest::prop_assert!(queue.is_empty());
+    proptest::prop_assert_eq!((queue.is_empty(), queue.dequeue()), (true, None));
     Ok(())
 }
 
@@ -304,10 +304,10 @@ fn bounded_action_queue_dequeue_decrements_len() -> proptest::test_runner::TestC
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     proptest::prop_assert_eq!(queue.len(), 2);
 
-    proptest::prop_assert!(queue.dequeue().is_some());
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(0)));
     proptest::prop_assert_eq!(queue.len(), 1);
 
-    proptest::prop_assert!(queue.dequeue().is_some());
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(1)));
     proptest::prop_assert_eq!(queue.len(), 0);
     Ok(())
 }
@@ -326,14 +326,7 @@ fn bounded_action_queue_dequeue_from_full_queue_returns_item()
     proptest::prop_assert!(queue.is_full());
 
     let result = queue.dequeue();
-    proptest::prop_assert!(result.is_some());
-    proptest::prop_assert_eq!(
-        result
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?
-            .seq
-            .get(),
-        0
-    );
+    proptest::prop_assert_eq!(result, Some(make_ticket(0)));
     Ok(())
 }
 
@@ -355,14 +348,7 @@ fn bounded_action_queue_dequeue_allows_re_enqueue() -> proptest::test_runner::Te
     proptest::prop_assert_eq!(queue.len(), 1);
 
     let result = queue.dequeue();
-    proptest::prop_assert!(result.is_some());
-    proptest::prop_assert_eq!(
-        result
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?
-            .seq
-            .get(),
-        1
-    );
+    proptest::prop_assert_eq!(result, Some(make_ticket(1)));
     Ok(())
 }
 
@@ -379,7 +365,7 @@ fn bounded_action_queue_dequeue_from_empty_returns_none() -> proptest::test_runn
 fn bounded_action_queue_is_empty_true_when_new() -> proptest::test_runner::TestCaseResult {
     let queue = BoundedActionCompletionQueue::new(5)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert!(queue.is_empty());
+    proptest::prop_assert_eq!((queue.is_empty(), queue.dequeue()), (true, None));
     Ok(())
 }
 
@@ -390,7 +376,7 @@ fn bounded_action_queue_is_empty_false_after_enqueue() -> proptest::test_runner:
     queue
         .enqueue(make_ticket(0))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert!(!queue.is_empty());
+    proptest::prop_assert_eq!((queue.is_empty(), queue.len()), (false, 1));
     Ok(())
 }
 
@@ -404,9 +390,9 @@ fn bounded_action_queue_is_empty_true_after_drain() -> proptest::test_runner::Te
     queue
         .enqueue(make_ticket(1))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert!(queue.dequeue().is_some());
-    proptest::prop_assert!(queue.dequeue().is_some());
-    proptest::prop_assert!(queue.is_empty());
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(0)));
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(1)));
+    proptest::prop_assert_eq!((queue.is_empty(), queue.dequeue()), (true, None));
     Ok(())
 }
 
@@ -518,7 +504,7 @@ fn bounded_action_queue_remaining_capacity_increments_after_dequeue()
     queue
         .enqueue(make_ticket(2))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert!(queue.dequeue().is_some());
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(0)));
     proptest::prop_assert_eq!(queue.remaining_capacity(), 6);
     Ok(())
 }
@@ -552,8 +538,8 @@ fn bounded_action_queue_remaining_capacity_after_drain_equals_capacity()
     queue
         .enqueue(make_ticket(1))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert!(queue.dequeue().is_some());
-    proptest::prop_assert!(queue.dequeue().is_some());
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(0)));
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(1)));
     proptest::prop_assert_eq!(queue.remaining_capacity(), 5);
     Ok(())
 }
@@ -571,9 +557,7 @@ fn bounded_action_queue_emits_backpressure_warning_at_80_percent_capacity()
     queue
         .enqueue(make_ticket(7))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    let warning = rx.recv_timeout(std::time::Duration::from_millis(100));
-    proptest::prop_assert!(warning.is_ok());
-    let w = warning?;
+    let w = rx.recv_timeout(std::time::Duration::from_millis(100))?;
     proptest::prop_assert_eq!(w.depth, 8);
     proptest::prop_assert_eq!(w.capacity, 10);
     Ok(())
@@ -590,13 +574,17 @@ fn bounded_action_queue_emits_backpressure_warning_just_above_80_percent()
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     }
     let drained_warning = rx.try_recv();
-    proptest::prop_assert!(drained_warning.is_ok());
+    proptest::prop_assert_eq!(
+        drained_warning,
+        Ok(BackpressureWarning {
+            depth: 8,
+            capacity: 10
+        })
+    );
     queue
         .enqueue(make_ticket(8))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    let warning = rx.recv_timeout(std::time::Duration::from_millis(100));
-    proptest::prop_assert!(warning.is_ok());
-    let w = warning?;
+    let w = rx.recv_timeout(std::time::Duration::from_millis(100))?;
     proptest::prop_assert_eq!(w.depth, 9);
     proptest::prop_assert_eq!(w.capacity, 10);
     Ok(())
@@ -616,7 +604,13 @@ fn bounded_action_queue_does_not_emit_warning_below_80_percent()
         .enqueue(make_ticket(7))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     let threshold_warning = rx.try_recv();
-    proptest::prop_assert!(threshold_warning.is_ok());
+    proptest::prop_assert_eq!(
+        threshold_warning,
+        Ok(BackpressureWarning {
+            depth: 8,
+            capacity: 10
+        })
+    );
     let (queue2, rx2) = BoundedActionCompletionQueue::with_backpressure(10)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     for i in 0..7 {
@@ -642,9 +636,7 @@ fn bounded_action_queue_backpressure_warning_contains_depth_and_capacity()
     queue
         .enqueue(make_ticket(4))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    let warning = rx.recv_timeout(std::time::Duration::from_millis(100));
-    proptest::prop_assert!(warning.is_ok());
-    let w = warning?;
+    let w = rx.recv_timeout(std::time::Duration::from_millis(100))?;
     proptest::prop_assert_eq!(w.depth, 4);
     proptest::prop_assert_eq!(w.capacity, 5);
     Ok(())
@@ -679,7 +671,13 @@ fn bounded_action_queue_backpressure_threshold_is_exclusive()
         .enqueue(make_ticket(3))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     let warning = rx.recv_timeout(std::time::Duration::from_millis(100));
-    proptest::prop_assert!(warning.is_ok());
+    proptest::prop_assert_eq!(
+        warning,
+        Ok(BackpressureWarning {
+            depth: 4,
+            capacity: 5
+        })
+    );
     Ok(())
 }
 
@@ -693,13 +691,11 @@ fn bounded_action_queue_len_is_zero_after_draining_all_items()
             .enqueue(make_ticket(i))
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     }
-    proptest::prop_assert!(queue.dequeue().is_some());
-    proptest::prop_assert!(queue.dequeue().is_some());
-    proptest::prop_assert!(queue.dequeue().is_some());
-    proptest::prop_assert!(queue.dequeue().is_some());
-    proptest::prop_assert!(queue.dequeue().is_some());
+    for seq in 0..5 {
+        proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(seq)));
+    }
     proptest::prop_assert_eq!(queue.len(), 0);
-    proptest::prop_assert!(queue.is_empty());
+    proptest::prop_assert_eq!((queue.is_empty(), queue.dequeue()), (true, None));
     proptest::prop_assert_eq!(queue.remaining_capacity(), 5);
     Ok(())
 }
@@ -712,7 +708,7 @@ fn bounded_action_queue_dequeue_returns_none_after_empty() -> proptest::test_run
     queue
         .enqueue(make_ticket(0))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert!(queue.dequeue().is_some());
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(0)));
     let result = queue.dequeue();
     proptest::prop_assert_eq!(result, None);
     Ok(())
@@ -741,7 +737,7 @@ fn bounded_action_queue_multiple_enqueue_dequeue_cycles() -> proptest::test_runn
     proptest::prop_assert_eq!(queue.dequeue().map(|t| t.seq.get()), Some(2));
     proptest::prop_assert_eq!(queue.dequeue().map(|t| t.seq.get()), Some(3));
 
-    proptest::prop_assert!(queue.is_empty());
+    proptest::prop_assert_eq!((queue.is_empty(), queue.dequeue()), (true, None));
     Ok(())
 }
 
@@ -799,14 +795,7 @@ fn bounded_action_queue_capacity_one_dequeue_returns_item() -> proptest::test_ru
         .enqueue(make_ticket(42))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     let result = queue.dequeue();
-    proptest::prop_assert!(result.is_some());
-    proptest::prop_assert_eq!(
-        result
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?
-            .seq
-            .get(),
-        42
-    );
+    proptest::prop_assert_eq!(result, Some(make_ticket(42)));
     Ok(())
 }
 
@@ -821,7 +810,7 @@ fn bounded_action_queue_capacity_one_dequeue_then_requeue() -> proptest::test_ru
     queue
         .dequeue()
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
-    proptest::prop_assert!(queue.is_empty());
+    proptest::prop_assert_eq!((queue.is_empty(), queue.dequeue()), (true, None));
     proptest::prop_assert!(!queue.is_full());
 
     queue
@@ -869,7 +858,13 @@ fn bounded_action_queue_large_capacity_backpressure_fires_at_80_percent()
         .enqueue(make_ticket(79))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     let warning = rx.recv_timeout(std::time::Duration::from_millis(100));
-    proptest::prop_assert!(warning.is_ok());
+    proptest::prop_assert_eq!(
+        warning,
+        Ok(BackpressureWarning {
+            depth: 80,
+            capacity: 100
+        })
+    );
     Ok(())
 }
 
@@ -909,7 +904,7 @@ fn bounded_action_queue_invariant_len_plus_remaining_equals_capacity_after_deque
     queue
         .enqueue(make_ticket(1))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert!(queue.dequeue().is_some());
+    proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(0)));
     proptest::prop_assert_eq!(queue.len() + queue.remaining_capacity(), 7);
     Ok(())
 }
@@ -986,14 +981,7 @@ fn bounded_action_queue_enqueue_dequeue_roundtrip_single_item()
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
 
     let dequeued = queue.dequeue();
-    proptest::prop_assert!(dequeued.is_some());
-    proptest::prop_assert_eq!(
-        dequeued
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?
-            .seq
-            .get(),
-        123
-    );
+    proptest::prop_assert_eq!(dequeued, Some(make_ticket(123)));
     Ok(())
 }
 
@@ -1010,17 +998,10 @@ fn bounded_action_queue_enqueue_dequeue_roundtrip_multiple_items()
 
     for i in 0..5 {
         let dequeued = queue.dequeue();
-        proptest::prop_assert!(dequeued.is_some());
-        proptest::prop_assert_eq!(
-            dequeued
-                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?
-                .seq
-                .get(),
-            i as u64
-        );
+        proptest::prop_assert_eq!(dequeued, Some(make_ticket(i)));
     }
 
-    proptest::prop_assert!(queue.is_empty());
+    proptest::prop_assert_eq!((queue.is_empty(), queue.dequeue()), (true, None));
     Ok(())
 }
 

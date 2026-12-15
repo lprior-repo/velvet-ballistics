@@ -150,8 +150,8 @@ mod tests {
         struct Item(u32);
         let mut stage = MigrationCustody::try_new(2, 2)
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-        proptest::prop_assert!(stage.push_back(Item(11)).is_ok());
-        proptest::prop_assert!(stage.push_back(Item(22)).is_ok());
+        proptest::prop_assert_eq!(stage.push_back(Item(11)).map_err(|item| item.0), Ok(()));
+        proptest::prop_assert_eq!(stage.push_back(Item(22)).map_err(|item| item.0), Ok(()));
         proptest::prop_assert_eq!(stage.transfer_front(Err), TransferProgress::Refused);
         proptest::prop_assert_eq!(stage.in_flight().map(|item| item.0), Some(11));
         proptest::prop_assert_eq!(stage.len(), 2);

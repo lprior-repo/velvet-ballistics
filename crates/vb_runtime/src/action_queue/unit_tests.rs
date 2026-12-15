@@ -31,7 +31,7 @@ mod unit_tests {
         let queue = BoundedActionCompletionQueue::new(5)
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         proptest::prop_assert_eq!(queue.len(), 0);
-        proptest::prop_assert!(queue.is_empty());
+        proptest::prop_assert_eq!((queue.is_empty(), queue.dequeue()), (true, None));
         Ok(())
     }
 
@@ -113,7 +113,7 @@ mod unit_tests {
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         let ticket = make_ticket(0);
         let result = queue.enqueue(ticket);
-        proptest::prop_assert!(result.is_ok());
+        proptest::prop_assert_eq!(result, Ok(()));
         Ok(())
     }
 
@@ -501,7 +501,7 @@ mod unit_tests {
             })?;
         }
         let (result, outcome) = queue.enqueue_with_backpressure_warning_outcome(make_ticket(7));
-        proptest::prop_assert!(result.is_ok());
+        proptest::prop_assert_eq!(result, Ok(()));
         proptest::prop_assert_eq!(outcome, BackpressureWarningOutcome::Delivered);
         let warning = rx.try_recv()?;
         proptest::prop_assert_eq!(warning.depth, 8);
@@ -514,7 +514,7 @@ mod unit_tests {
         let (queue, _rx) = BoundedActionCompletionQueue::with_backpressure(10)
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         let (result, outcome) = queue.enqueue_with_backpressure_warning_outcome(make_ticket(0));
-        proptest::prop_assert!(result.is_ok());
+        proptest::prop_assert_eq!(result, Ok(()));
         proptest::prop_assert_eq!(outcome, BackpressureWarningOutcome::NotSent);
         Ok(())
     }
@@ -529,7 +529,7 @@ mod unit_tests {
             })?;
         }
         let (result, outcome) = queue.enqueue_with_backpressure_warning_outcome(make_ticket(3));
-        proptest::prop_assert!(result.is_ok());
+        proptest::prop_assert_eq!(result, Ok(()));
         proptest::prop_assert_eq!(outcome, BackpressureWarningOutcome::NotSent);
         Ok(())
     }
@@ -546,7 +546,7 @@ mod unit_tests {
             })?;
         }
         let (result, outcome) = queue.enqueue_with_backpressure_warning_outcome(make_ticket(7));
-        proptest::prop_assert!(result.is_ok());
+        proptest::prop_assert_eq!(result, Ok(()));
         proptest::prop_assert_eq!(outcome, BackpressureWarningOutcome::ChannelDisconnected);
         Ok(())
     }
@@ -569,11 +569,11 @@ mod unit_tests {
         }
         let (first, first_outcome) =
             queue.enqueue_with_backpressure_warning_outcome(make_ticket(7));
-        proptest::prop_assert!(first.is_ok());
+        proptest::prop_assert_eq!(first, Ok(()));
         proptest::prop_assert_eq!(first_outcome, BackpressureWarningOutcome::Delivered);
         let (second, second_outcome) =
             queue.enqueue_with_backpressure_warning_outcome(make_ticket(8));
-        proptest::prop_assert!(second.is_ok());
+        proptest::prop_assert_eq!(second, Ok(()));
         proptest::prop_assert_eq!(second_outcome, BackpressureWarningOutcome::ChannelFull);
         Ok(())
     }
@@ -591,10 +591,10 @@ mod unit_tests {
             seq += 1;
         }
         let mut outcome = BackpressureWarningOutcome::Delivered;
-        for _ in 0..10 {
-            proptest::prop_assert!(queue.dequeue().is_some());
+        for expected in 0..10 {
+            proptest::prop_assert_eq!(queue.dequeue(), Some(make_ticket(expected)));
             let (result, next) = queue.enqueue_with_backpressure_warning_outcome(make_ticket(seq));
-            proptest::prop_assert!(result.is_ok());
+            proptest::prop_assert_eq!(result, Ok(()));
             outcome = next;
             seq += 1;
         }
@@ -613,7 +613,12 @@ mod unit_tests {
             .enqueue(make_ticket(1))
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         let (result, outcome) = queue.enqueue_with_backpressure_warning_outcome(make_ticket(2));
-        proptest::prop_assert!(result.is_err());
+        proptest::prop_assert_eq!(
+            result,
+            Err(ActionQueueError::QueueFull {
+                capacity: ActionQueueCapacity(2)
+            })
+        );
         proptest::prop_assert_eq!(outcome, BackpressureWarningOutcome::NotSent);
         Ok(())
     }

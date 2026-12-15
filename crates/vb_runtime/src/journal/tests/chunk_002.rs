@@ -245,7 +245,7 @@ fn queued_storage_resume_persists_run_resumed_not_run_failed()
         ),
         Ok(())
     );
-    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     proptest::prop_assert!(
         matches!(adapter.flush_batch(), Ok(report) if report.drained == 1 && report.written == 1)
     );
@@ -300,7 +300,7 @@ fn journaled_invalid_resumed_timestamp_returns_typed_error_without_synthetic_fai
             })
         ))
     );
-    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     Ok(())
 }
 
@@ -384,7 +384,7 @@ fn invalid_resumed_timestamp_returns_typed_error_without_synthetic_failure()
     );
 
     let events = journal.events_for_run(run)?;
-    proptest::prop_assert!(events.is_empty());
+    proptest::prop_assert_eq!(events.len(), 0);
     Ok(())
 }
 
@@ -556,7 +556,7 @@ fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavio
         volatile.append(RuntimeJournalEvent::RunSubmitted { run, workflow }),
         Ok(())
     );
-    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     proptest::prop_assert!(matches!(
         volatile_queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 0 && counts.strict == 0
@@ -651,17 +651,15 @@ fn shared_journal_returns_unsupported_durability_profile_error_for_future_varian
         ));
     };
 
-    let result = RuntimeJournalConfig::new(DurabilityProfile::Volatile)
-        .shared_journal(journal.clone(), queue.clone());
-    proptest::prop_assert!(result.is_ok(), "Volatile profile must still resolve");
-
-    let result = RuntimeJournalConfig::new(DurabilityProfile::Journaled)
-        .shared_journal(journal.clone(), queue.clone());
-    proptest::prop_assert!(result.is_ok(), "Journaled profile must still resolve");
-
-    let result =
-        RuntimeJournalConfig::new(DurabilityProfile::Strict).shared_journal(journal.clone(), queue);
-    proptest::prop_assert!(result.is_ok(), "Strict profile must still resolve");
+    for profile in [
+        DurabilityProfile::Volatile,
+        DurabilityProfile::Journaled,
+        DurabilityProfile::Strict,
+    ] {
+        let resolved =
+            RuntimeJournalConfig::new(profile).shared_journal(journal.clone(), queue.clone())?;
+        proptest::prop_assert_eq!(resolved.durability_profile(), Some(profile));
+    }
 
     let err = RuntimeError::UnsupportedDurabilityProfile {
         profile_debug: "FutureProfile".to_owned(),

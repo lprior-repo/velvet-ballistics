@@ -108,7 +108,7 @@ fn submit_with_contracts_empty_caps_denied() -> proptest::test_runner::TestCaseR
     );
 
     let events = journal.snapshot()?;
-    proptest::prop_assert!(events.is_empty());
+    proptest::prop_assert_eq!(events.len(), 0);
     proptest::prop_assert_eq!(shard.active_run_count(), 0);
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 0);
 
@@ -222,7 +222,7 @@ fn submit_with_inputs_no_fabrication() -> proptest::test_runner::TestCaseResult 
 
     proptest::prop_assert_eq!(state.frame.read_slot(SlotIdx::ZERO), Ok(&SlotValue::I64(7)));
 
-    proptest::prop_assert!(state.action_contracts.is_empty());
+    proptest::prop_assert_eq!(state.action_contracts.len(), 0);
 
     proptest::prop_assert_eq!(
         state

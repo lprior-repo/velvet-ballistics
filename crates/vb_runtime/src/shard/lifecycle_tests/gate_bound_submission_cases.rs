@@ -36,10 +36,10 @@ fn open_bound_gate_rejects_each_zero_digest_before_journal() -> proptest::test_r
             })?;
         proptest::prop_assert!(matches!(err, RuntimeError::InvalidGateOpenedRecord));
         proptest::prop_assert_eq!(shard.command_queue_len(), 0);
-        proptest::prop_assert!(journal.opened()?.is_empty());
+        proptest::prop_assert_eq!(journal.opened()?.len(), 0);
         proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
-        proptest::prop_assert!(shard.pending_action_get(run).is_none());
-        proptest::prop_assert!(shard.bound_open_gates.is_empty());
+        proptest::prop_assert_eq!(shard.pending_action_get(run), None);
+        proptest::prop_assert_eq!(shard.bound_open_gates.len(), 0);
     }
     Ok(())
 }
@@ -63,7 +63,7 @@ fn resume_rejects_bound_gate_without_decision() -> proptest::test_runner::TestCa
         ))
     );
     proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Resumable));
-    proptest::prop_assert!(journal.decisions()?.is_empty(), "resume must not journal");
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0, "resume must not journal");
     proptest::prop_assert!(shard.bound_open_gates.contains_key(&GateId::new(7)));
     Ok(())
 }
@@ -224,7 +224,7 @@ fn bound_deny_fails_run_without_receipt() -> proptest::test_runner::TestCaseResu
         .first()
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("decision record missing"))?;
     proptest::prop_assert_eq!(record.record.outcome, GateOutcome::Denied);
-    proptest::prop_assert!(record.bound_receipt.is_none());
+    proptest::prop_assert_eq!(record.bound_receipt, None);
     proptest::prop_assert!(!shard.run_state_contains(run));
     proptest::prop_assert!(shard.terminal_runs_contains(run));
     proptest::prop_assert!(!shard.bound_open_gates.contains_key(&GateId::new(7)));

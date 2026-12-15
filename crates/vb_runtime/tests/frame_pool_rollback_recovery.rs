@@ -41,7 +41,7 @@ fn repeated_refusals_preserve_the_returned_frame_and_clear_it_on_success()
     let frame = pool.take(RunId::new(3), StepIdx::ZERO)?;
     proptest::prop_assert_eq!(frame.run_id(), RunId::new(3));
     proptest::prop_assert!(frame.slots_snapshot().iter().all(Option::is_none));
-    proptest::prop_assert!(pool.is_empty());
+    proptest::prop_assert_eq!((pool.available(), pool.is_empty()), (0, true));
     pool.release(frame);
     proptest::prop_assert_eq!(pool.available(), 1);
     Ok(())

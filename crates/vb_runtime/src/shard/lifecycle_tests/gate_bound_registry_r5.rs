@@ -7,7 +7,7 @@ fn cancel_retires_bound_registry_without_erasing_gate_history()
     shard.handle_cancel(run, Some("operator cancelled".to_string()))?;
     proptest::prop_assert!(!shard.bound_open_gates.contains_key(&GateId::new(7)));
     proptest::prop_assert_eq!(journal.opened()?.len(), 1);
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     Ok(())
 }
 
@@ -20,6 +20,6 @@ fn kill_retires_bound_registry_without_erasing_gate_history()
     shard.handle_kill(run, None)?;
     proptest::prop_assert!(!shard.bound_open_gates.contains_key(&GateId::new(7)));
     proptest::prop_assert_eq!(journal.opened()?.len(), 1);
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     Ok(())
 }

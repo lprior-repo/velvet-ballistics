@@ -269,11 +269,11 @@ fn future_owned_origin_is_rejected_before_durable_admission_for_every_policy()
                 })
             ))
         );
-        proptest::prop_assert!(journal.run_header(run)?.is_none());
-        proptest::prop_assert!(journal.run_inputs(run)?.is_none());
-        proptest::prop_assert!(journal.workflow_source(source_digest)?.is_none());
-        proptest::prop_assert!(journal.compiled_ir(artifact_digest)?.is_none());
-        proptest::prop_assert!(journal.events_for_run_full(run)?.is_empty());
+        proptest::prop_assert_eq!(journal.run_header(run)?, None);
+        proptest::prop_assert_eq!(journal.run_inputs(run)?, None);
+        proptest::prop_assert_eq!(journal.workflow_source(source_digest)?, None);
+        proptest::prop_assert_eq!(journal.compiled_ir(artifact_digest)?, None);
+        proptest::prop_assert_eq!(journal.events_for_run_full(run)?.len(), 0);
     }
     Ok(())
 }

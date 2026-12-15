@@ -410,8 +410,8 @@ fn collect_start_with_time_limit_stores_limit_in_state() -> proptest::test_runne
         Some(60000),
     );
     proptest::prop_assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    let state = states.entries.values().next();
-    proptest::prop_assert!(state.is_some());
+    proptest::prop_assert_eq!(states.entries.len(), 1);
+    let state = states.capture_state(run.run_id(), collector);
     proptest::prop_assert_eq!(
         state
             .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?

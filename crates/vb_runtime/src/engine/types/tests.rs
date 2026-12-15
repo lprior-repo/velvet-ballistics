@@ -18,8 +18,7 @@ fn evidence_collector_default_is_empty() {
 fn evidence_collector_push_step_started_increments_len() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
     collector.push_step_started(StepIdx::new(0))?;
-    proptest::prop_assert!(!collector.is_empty());
-    proptest::prop_assert_eq!(collector.len(), 1);
+    proptest::prop_assert_eq!((collector.len(), collector.is_empty()), (1, false));
     Ok(())
 }
 
@@ -51,7 +50,7 @@ fn evidence_collector_drain_returns_all_events() -> proptest::test_runner::TestC
 
     let events = collector.drain();
     proptest::prop_assert_eq!(events.len(), 3);
-    proptest::prop_assert!(collector.is_empty());
+    proptest::prop_assert_eq!((collector.len(), collector.is_empty()), (0, true));
     Ok(())
 }
 
@@ -61,8 +60,7 @@ fn evidence_collector_drain_leaves_empty() -> proptest::test_runner::TestCaseRes
     collector.push_step_started(StepIdx::new(0))?;
     let drained = collector.drain();
     proptest::prop_assert_eq!(drained.len(), 1);
-    proptest::prop_assert_eq!(collector.len(), 0);
-    proptest::prop_assert!(collector.is_empty());
+    proptest::prop_assert_eq!((collector.len(), collector.is_empty()), (0, true));
     Ok(())
 }
 
@@ -74,7 +72,7 @@ fn evidence_collector_double_drain_second_returns_nothing() -> proptest::test_ru
     let first = collector.drain();
     proptest::prop_assert_eq!(first.len(), 1);
     let second = collector.drain();
-    proptest::prop_assert!(second.is_empty());
+    proptest::prop_assert_eq!(second, Vec::<EvidenceEvent>::new());
     Ok(())
 }
 
@@ -327,7 +325,7 @@ fn evidence_collector_returns_typed_error_at_capacity() -> proptest::test_runner
 fn evidence_collector_slot_written_typed_error_at_capacity() -> proptest::test_runner::TestCaseResult
 {
     let mut collector = EvidenceCollector::with_capacity(1);
-    proptest::prop_assert!(collector.push_step_started(StepIdx::new(0)).is_ok());
+    proptest::prop_assert_eq!(collector.push_step_started(StepIdx::new(0)), Ok(()));
     let err = collector
         .push_slot_written(SlotIdx::new(0), SlotValue::I64(1))
         .err()
@@ -353,7 +351,7 @@ fn evidence_collector_slot_written_typed_error_at_capacity() -> proptest::test_r
 fn evidence_collector_step_succeeded_typed_error_at_capacity()
 -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::with_capacity(1);
-    proptest::prop_assert!(collector.push_step_started(StepIdx::new(0)).is_ok());
+    proptest::prop_assert_eq!(collector.push_step_started(StepIdx::new(0)), Ok(()));
     let err = collector
         .push_step_succeeded(StepIdx::new(0), None)
         .err()

@@ -171,7 +171,7 @@ fn for_each_start_returns_error_when_input_is_not_list() -> proptest::test_runne
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
-    proptest::prop_assert!(run.write_slot(input, SlotValue::I64(42)).is_ok());
+    proptest::prop_assert_eq!(run.write_slot(input, SlotValue::I64(42)), Ok(()));
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -301,7 +301,7 @@ fn for_each_next_returns_error_when_iterator_is_not_list() -> proptest::test_run
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     let output_slot = SlotIdx::new(1);
-    proptest::prop_assert!(run.write_slot(iterator_slot, SlotValue::Bool(true)).is_ok());
+    proptest::prop_assert_eq!(run.write_slot(iterator_slot, SlotValue::Bool(true)), Ok(()));
     let result = for_each_next(
         &mut run,
         &mut store,
@@ -468,7 +468,7 @@ fn for_each_start_null_input_returns_type_mismatch() -> proptest::test_runner::T
     let mut run = fresh_frame()?;
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
-    proptest::prop_assert!(run.write_slot(input, SlotValue::Null).is_ok());
+    proptest::prop_assert_eq!(run.write_slot(input, SlotValue::Null), Ok(()));
     let result = for_each_start(
         &mut run,
         &mut store,

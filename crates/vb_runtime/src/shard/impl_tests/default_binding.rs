@@ -74,7 +74,12 @@ mod default_binding {
             .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run frame missing"))?;
         match expected {
             Some(value) => proptest::prop_assert_eq!(state.frame.read_slot(SlotIdx::ZERO)?, &value),
-            None => proptest::prop_assert!(state.frame.read_slot(SlotIdx::ZERO).is_err()),
+            None => proptest::prop_assert_eq!(
+                state.frame.read_slot(SlotIdx::ZERO),
+                Err(vb_core::errors::CoreError::SlotUninitialized {
+                    slot: SlotIdx::ZERO
+                })
+            ),
         }
         proptest::prop_assert!(state.journal_bytes_written > 0);
         Ok(())

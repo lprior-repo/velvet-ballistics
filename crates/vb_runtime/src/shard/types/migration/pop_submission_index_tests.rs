@@ -110,12 +110,13 @@ mod pop_submission_index_tests {
             proptest::prop_assert_eq!(ledger.global_usage(), quota.cost_units);
         }
         proptest::prop_assert_eq!(queue.pending_for(run), 0);
-        proptest::prop_assert!(
+        proptest::prop_assert_eq!(
             ShardCommandQueue::lock_or_recover(&queue.admitted_depth)
                 .get(&run)
-                .is_none()
+                .copied(),
+            None
         );
-        proptest::prop_assert!(queue.is_empty());
+        proptest::prop_assert_eq!((queue.len(), queue.is_empty()), (0, true));
         let held = first.quota.ok_or_else(|| {
             proptest::test_runner::TestCaseError::fail("missing returned custody")
         })?;
@@ -211,12 +212,13 @@ mod pop_submission_index_tests {
         proptest::prop_assert_eq!(second.quota, Some(quota));
         assert_submission_count(&queue, run, None);
         proptest::prop_assert_eq!(queue.pending_for(run), 0);
-        proptest::prop_assert!(
+        proptest::prop_assert_eq!(
             ShardCommandQueue::lock_or_recover(&queue.admitted_depth)
                 .get(&run)
-                .is_none()
+                .copied(),
+            None
         );
-        proptest::prop_assert!(queue.is_empty());
+        proptest::prop_assert_eq!((queue.len(), queue.is_empty()), (0, true));
         proptest::prop_assert_eq!(ledger.global_usage(), twice);
         for envelope in [first, second] {
             let custody = envelope.quota.ok_or_else(|| {

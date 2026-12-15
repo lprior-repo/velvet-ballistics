@@ -38,13 +38,14 @@ fn assert_open_rejected_as_deadline_overflow(
             source: crate::manual_gate::GateError::DeadlineOverflow,
         })
     );
-    proptest::prop_assert!(
+    proptest::prop_assert_eq!(
         journal
             .bound_opened
             .lock()
             .map_err(|_| "journal lock poisoned")
             .map_err(proptest::test_runner::TestCaseError::fail)?
-            .is_empty()
+            .len(),
+        0
     );
     let shard = runtime
         .shards
@@ -52,7 +53,7 @@ fn assert_open_rejected_as_deadline_overflow(
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("single shard"))?;
     proptest::prop_assert_eq!(shard.command_queue_len(), queued_before);
     proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
-    proptest::prop_assert!(shard.pending_action_get(run).is_none());
+    proptest::prop_assert_eq!(shard.pending_action_get(run), None);
     proptest::prop_assert_eq!(shard.open_gate_for(run), None);
     Ok(())
 }
@@ -149,7 +150,7 @@ fn runtime_open_bound_gate_accepts_exact_deadline_fit() -> proptest::test_runner
         .first()
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("single shard"))?;
     proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Resumable));
-    proptest::prop_assert!(shard.open_gate_for(run).is_some());
+    proptest::prop_assert_eq!(shard.open_gate_for(run), Some(GateId::new(7)));
     Ok(())
 }
 

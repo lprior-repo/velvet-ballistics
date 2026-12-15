@@ -127,7 +127,10 @@ mod tests {
             action_abi_digest: abi,
         }];
         let result = pending_action_ticket_from_events(&seed, &events, &workflow, &[(action, abi)]);
-        proptest::prop_assert!(result.is_err());
+        proptest::prop_assert_eq!(
+            result,
+            Err(super::validate::cannot_resume_error("pending_actions"))
+        );
         Ok(())
     }
 

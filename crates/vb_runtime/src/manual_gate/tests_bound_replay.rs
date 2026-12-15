@@ -160,7 +160,7 @@ fn legacy_approval_cannot_close_a_bound_gate_during_recovery()
         ),
         gate_decision_event(bound.gate.run, vb_storage::EventSeq::new(2), legacy),
     ];
-    proptest::prop_assert!(replay_bound_gate_history(&events)?.is_empty());
+    proptest::prop_assert_eq!(replay_bound_gate_history(&events)?.len(), 0);
     let restored = crate::manual_gate::reconstruct_bound_open_gates(&events)?;
     proptest::prop_assert_eq!(restored.len(), 1);
     let open = restored.first().ok_or_else(|| {
@@ -288,7 +288,10 @@ fn bound_events_round_trip_and_legacy_replay_ignores_them() -> proptest::test_ru
         let decoded: vb_storage::JournalEvent = postcard::from_bytes(&bytes)?;
         proptest::prop_assert_eq!(&decoded, event);
     }
-    proptest::prop_assert!(replay_gate_history(&[opened.clone(), decision.clone()])?.is_empty());
+    proptest::prop_assert_eq!(
+        replay_gate_history(&[opened.clone(), decision.clone()])?.len(),
+        0
+    );
     let bound = replay_bound_gate_history(&[opened, decision])?;
     proptest::prop_assert_eq!(bound.len(), 1);
     let replay = bound

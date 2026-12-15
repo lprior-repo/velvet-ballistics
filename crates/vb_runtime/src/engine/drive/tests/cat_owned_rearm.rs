@@ -5,7 +5,9 @@ mod fixture;
 
 use super::common::mkr;
 use crate::engine::drive::drive_deterministic_full;
-use crate::engine::types::{EvidenceCollector, RetryPolicy, RuntimeEngineError, RuntimeSignal};
+use crate::engine::types::{
+    EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeEngineError, RuntimeSignal,
+};
 use crate::primitives::collect::CollectStates;
 use fixture::{FAMILIES, Family, build};
 use vb_core::capability::CapabilitySet;
@@ -88,7 +90,16 @@ impl Scenario {
                 StepState::Pending
             );
         }
-        proptest::prop_assert!(!self.evidence.drain().is_empty());
+        let started: Vec<_> = self
+            .evidence
+            .drain()
+            .into_iter()
+            .filter_map(|event| match event {
+                EvidenceEvent::StepStarted { step } => Some(step),
+                _ => None,
+            })
+            .collect();
+        proptest::prop_assert_eq!(started, vec![StepIdx::ZERO, StepIdx::new(1)]);
         checked(self.run.mark_running(StepIdx::new(2)))
             .map_err(proptest::test_runner::TestCaseError::fail)?;
         checked(self.run.mark_waiting(StepIdx::new(2)))

@@ -30,7 +30,7 @@ fn deny_and_more_evidence_carry_no_receipt() -> proptest::test_runner::TestCaseR
     ] {
         let record = evaluate_decision(&gate, 0, &person("bob")?, &input(decision)?)?;
         proptest::prop_assert_eq!(record.outcome, outcome);
-        proptest::prop_assert!(record.receipt.is_none());
+        proptest::prop_assert_eq!(record.receipt.as_ref(), None);
         proptest::prop_assert!(record.is_structurally_valid());
     }
     Ok(())
@@ -152,7 +152,7 @@ fn delegate_requires_target_distinct_from_approver() -> proptest::test_runner::T
     let record = evaluate_decision(&gate, 0, &person("bob")?, &ok_input)?;
     proptest::prop_assert_eq!(record.outcome, GateOutcome::Delegated);
     proptest::prop_assert_eq!(record.delegated_to, Some(person("carol")?));
-    proptest::prop_assert!(record.receipt.is_none());
+    proptest::prop_assert_eq!(record.receipt.as_ref(), None);
     Ok(())
 }
 
@@ -176,7 +176,11 @@ fn break_glass_requires_permission_and_justification_and_audits()
         record.break_glass_justification,
         Some("prod is down".to_string())
     );
-    proptest::prop_assert!(record.receipt.is_some());
+    let receipt = record.receipt.as_ref().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("break-glass approval missing receipt")
+    })?;
+    proptest::prop_assert_eq!(receipt.decision, GateDecision::BreakGlass);
+    proptest::prop_assert!(verify_receipt(receipt, &gate)?);
 
     let mut disallowed = gate.clone();
     disallowed.break_glass_allowed = false;
@@ -216,7 +220,8 @@ fn decision_after_deadline_is_rejected_and_timeout_escalates()
     );
 
     late.decided_at_ms = 1_000;
-    proptest::prop_assert!(evaluate_decision(&gate, 0, &person("bob")?, &late).is_ok());
+    let at_deadline = evaluate_decision(&gate, 0, &person("bob")?, &late)?;
+    proptest::prop_assert_eq!(at_deadline.outcome, GateOutcome::Approved);
 
     let err = evaluate_timeout(&gate, &person("bob")?, 0, 1_000)
         .err()
@@ -226,7 +231,7 @@ fn decision_after_deadline_is_rejected_and_timeout_escalates()
     let record = evaluate_timeout(&gate, &person("bob")?, 0, 1_001)?;
     proptest::prop_assert_eq!(record.outcome, GateOutcome::Escalated);
     proptest::prop_assert_eq!(record.decision, None);
-    proptest::prop_assert!(record.receipt.is_none());
+    proptest::prop_assert_eq!(record.receipt.as_ref(), None);
     proptest::prop_assert_eq!(
         record.escalation_policy_digest,
         gate.escalation_policy_digest

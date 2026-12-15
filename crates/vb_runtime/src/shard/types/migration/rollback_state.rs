@@ -160,7 +160,7 @@ mod tests {
             TransferProgress::Refused
         );
         proptest::prop_assert_eq!(target.len(), 1);
-        proptest::prop_assert!(restored_source.is_empty());
+        proptest::prop_assert_eq!(restored_source.len(), 0);
         proptest::prop_assert_eq!(step_ok!(), TransferProgress::Accepted);
         proptest::prop_assert_eq!(step_ok!(), TransferProgress::Empty);
         proptest::prop_assert_eq!(
@@ -182,7 +182,11 @@ mod tests {
         let mut target = MigrationCustody::try_new(1, 1)
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
         proptest::prop_assert_eq!(target.push_back(10), Ok(()));
-        proptest::prop_assert!(MigrationRollback::prepare(&target, 2).is_none());
+        proptest::prop_assert_eq!(
+            MigrationRollback::prepare(&target, 2)
+                .map(|rollback| rollback.target_original_remaining),
+            None
+        );
         proptest::prop_assert_eq!(target.entries().copied().collect::<Vec<_>>(), vec![10]);
         Ok(())
     }

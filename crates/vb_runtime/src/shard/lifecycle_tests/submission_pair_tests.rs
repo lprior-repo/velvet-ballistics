@@ -140,10 +140,10 @@ fn submission_pair_one_free_queue_slot_publishes_neither_event()
     assert_submit_pair_refused(&shard, run);
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
     proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 1);
-    proptest::prop_assert!(journal.events_for_run(run)?.is_empty());
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     let report = adapter.flush_batch()?;
     proptest::prop_assert_eq!((report.drained, report.written), (1, 1));
-    proptest::prop_assert!(journal.events_for_run(run)?.is_empty());
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     Ok(())
 }
 
@@ -229,7 +229,7 @@ fn submission_pair_flush_is_indivisible_at_batch_size_one() -> proptest::test_ru
         vb_storage::EventSeq::new(4)
     );
     proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 4);
-    proptest::prop_assert!(journal.events_for_run(run)?.is_empty());
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     let state = shard.run_state_get(run).ok_or_else(|| {
         proptest::test_runner::TestCaseError::fail(
             "run state missing after current admission submission",
@@ -241,7 +241,7 @@ fn submission_pair_flush_is_indivisible_at_batch_size_one() -> proptest::test_ru
         .run_started_millis
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing recorded run origin"))?;
     let events_before_flush = journal.events_for_run(run)?;
-    proptest::prop_assert!(events_before_flush.is_empty());
+    proptest::prop_assert_eq!(events_before_flush.len(), 0);
     proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 4);
     let expected_events = vec![
         vb_storage::JournalEvent::RunAccepted {

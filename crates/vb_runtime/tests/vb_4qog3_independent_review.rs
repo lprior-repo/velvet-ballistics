@@ -457,7 +457,12 @@ fn d_independent_cross_run_checkpoint_rejected() -> proptest::test_runner::TestC
     })?;
 
     let result = runtime.recover_retry(run2, checkpoint, next_seq);
-    proptest::prop_assert!(result.is_err(), "Cross-run checkpoint should be rejected");
+    proptest::prop_assert_eq!(
+        result,
+        Err(vb_runtime::RuntimeError::Recovery {
+            error: "retry checkpoint run identity mismatch".to_owned()
+        })
+    );
 
     let events = journal.events_for_run(run2).map_err(|e| {
         proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))
@@ -624,7 +629,12 @@ fn cross_independent_no_mutation_on_rejected_retry() -> proptest::test_runner::T
         c
     };
     let result1 = runtime.recover_retry(run, tampered_attempt, next_seq);
-    proptest::prop_assert!(result1.is_err(), "Tampered run_attempt should be rejected");
+    proptest::prop_assert_eq!(
+        result1,
+        Err(vb_runtime::RuntimeError::Recovery {
+            error: "retry checkpoint does not match durable RetryCheckpoint evidence".to_owned()
+        })
+    );
 
     let tampered_prior = {
         let mut c = checkpoint.clone();
@@ -634,7 +644,12 @@ fn cross_independent_no_mutation_on_rejected_retry() -> proptest::test_runner::T
         c
     };
     let result2 = runtime.recover_retry(run, tampered_prior, next_seq);
-    proptest::prop_assert!(result2.is_err(), "Tampered prior_seq should be rejected");
+    proptest::prop_assert_eq!(
+        result2,
+        Err(vb_runtime::RuntimeError::Recovery {
+            error: "retry checkpoint does not match durable RetryCheckpoint evidence".to_owned()
+        })
+    );
 
     let events_after = journal.events_for_run(run).map_err(|e| {
         proptest::test_runner::TestCaseError::fail(format!("events_for_run failed: {e}"))

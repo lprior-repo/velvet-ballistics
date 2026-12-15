@@ -170,7 +170,7 @@ fn submit_drive_queue_full_after_admission_leaves_resumable_retry()
         vec![TraceEvent::RunSubmitted { run }]
     );
     proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 5);
-    proptest::prop_assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
 
     let header_flush = adapter
         .flush_batch()

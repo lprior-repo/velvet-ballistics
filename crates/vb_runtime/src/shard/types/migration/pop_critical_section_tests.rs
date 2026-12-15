@@ -66,7 +66,7 @@ mod pop_critical_section_tests {
             ShardCommandQueue::lock_or_recover(&queue.admitted_depth).capacity(),
             admitted_capacity
         );
-        proptest::prop_assert!(queue.is_empty());
+        proptest::prop_assert_eq!((queue.len(), queue.is_empty()), (0, true));
         Ok(())
     }
 
@@ -75,15 +75,43 @@ mod pop_critical_section_tests {
     {
         let queue = ShardCommandQueue::new(1)?;
         let mut observed = false;
-        proptest::prop_assert!(
+        proptest::prop_assert_eq!(
             queue
                 .pop_unfenced_queued_observed(|| observed = true)
-                .is_none()
+                .map(|queued| queued.command),
+            None
         );
         proptest::prop_assert!(!observed);
-        proptest::prop_assert!(queue.pending.try_lock().is_ok());
-        proptest::prop_assert!(queue.admitted_depth.try_lock().is_ok());
-        proptest::prop_assert!(queue.pending_submissions.try_lock().is_ok());
+        proptest::prop_assert_eq!(
+            queue
+                .pending
+                .try_lock()
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(format!(
+                    "pending lock unavailable: {error}"
+                )))?
+                .len(),
+            0
+        );
+        proptest::prop_assert_eq!(
+            queue
+                .admitted_depth
+                .try_lock()
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(format!(
+                    "admitted_depth lock unavailable: {error}"
+                )))?
+                .len(),
+            0
+        );
+        proptest::prop_assert_eq!(
+            queue
+                .pending_submissions
+                .try_lock()
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(format!(
+                    "pending_submissions lock unavailable: {error}"
+                )))?
+                .len(),
+            0
+        );
         queue.enqueue(inspect(3))?;
         proptest::prop_assert_eq!(queue.pop(), Some(inspect(3)));
         Ok(())

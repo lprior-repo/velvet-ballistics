@@ -64,16 +64,9 @@ fn resume_pre001_run_id_not_found_returns_error() -> proptest::test_runner::Test
 
     let result = shard.handle_resume(run_id);
 
-    proptest::prop_assert!(result.is_err(), "resume of non-existent run_id must fail");
-    let Err(err) = result else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "expected resume error",
-        ));
-    };
-    proptest::prop_assert!(
-        matches!(err, vb_runtime::shard::ResumeError::RunIdNotFound { run_id: found } if found == run_id),
-        "error must be RunIdNotFound, got: {:?}",
-        err
+    proptest::prop_assert_eq!(
+        result,
+        Err(vb_runtime::shard::ResumeError::RunIdNotFound { run_id })
     );
     Ok(())
 }
@@ -87,16 +80,9 @@ fn resume_pre002_nonexistent_run_returns_run_id_not_found() -> proptest::test_ru
     let run_id = RunId::new(101);
 
     let result = shard.handle_resume(run_id);
-    proptest::prop_assert!(result.is_err(), "resume of non-existent run_id must fail");
-    let Err(err) = result else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "expected resume error",
-        ));
-    };
-    proptest::prop_assert!(
-        matches!(err, vb_runtime::shard::ResumeError::RunIdNotFound { run_id: found } if found == run_id),
-        "error for non-existent run must be RunIdNotFound, got: {:?}",
-        err
+    proptest::prop_assert_eq!(
+        result,
+        Err(vb_runtime::shard::ResumeError::RunIdNotFound { run_id })
     );
     Ok(())
 }
@@ -292,7 +278,10 @@ fn resume_post001_journal_appended_before_success() -> proptest::test_runner::Te
     let len_before = events_before.len();
 
     let result = shard.handle_resume(run_id);
-    proptest::prop_assert!(result.is_ok(), "resume must succeed");
+    proptest::prop_assert_eq!(
+        result.map(|resumed| (resumed.run_id, resumed.status)),
+        Ok((run_id, ResumeStatus::Resumed))
+    );
 
     let events_after = journal.snapshot()?;
     let len_after = events_after.len();
@@ -347,8 +336,6 @@ fn resume_post002_result_contains_required_fields() -> proptest::test_runner::Te
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    proptest::prop_assert!(result.is_ok(), "resume must succeed");
-
     let result =
         result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     proptest::prop_assert_eq!(
@@ -409,7 +396,10 @@ fn resume_post004_resumed_event_is_durable() -> proptest::test_runner::TestCaseR
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    proptest::prop_assert!(result.is_ok(), "resume must succeed");
+    proptest::prop_assert_eq!(
+        result.map(|resumed| (resumed.run_id, resumed.status)),
+        Ok((run_id, ResumeStatus::Resumed))
+    );
 
     let events = journal.snapshot()?;
     let has_resumed = events
@@ -426,7 +416,12 @@ fn resume_inv001_only_resumable_permits_resume() -> proptest::test_runner::TestC
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
 
     let result = shard.handle_resume(RunId::new(9999));
-    proptest::prop_assert!(result.is_err(), "non-existent run resume must fail");
+    proptest::prop_assert_eq!(
+        result,
+        Err(vb_runtime::shard::ResumeError::RunIdNotFound {
+            run_id: RunId::new(9999)
+        })
+    );
 
     Ok(())
 }
@@ -459,19 +454,11 @@ fn resume_inv001_no_invalid_transitions() -> proptest::test_runner::TestCaseResu
     let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
 
     let result = shard.handle_resume(RunId::new(9999));
-    proptest::prop_assert!(result.is_err(), "non-existent run must fail");
-    let Err(err) = result else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "expected resume error",
-        ));
-    };
-    proptest::prop_assert!(
-        matches!(
-            err,
-            vb_runtime::shard::ResumeError::RunIdNotFound { run_id: _ }
-        ),
-        "non-existent run must return RunIdNotFound, got: {:?}",
-        err
+    proptest::prop_assert_eq!(
+        result,
+        Err(vb_runtime::shard::ResumeError::RunIdNotFound {
+            run_id: RunId::new(9999)
+        })
     );
     Ok(())
 }
@@ -521,8 +508,6 @@ fn resume_inv003_result_fields_are_present() -> proptest::test_runner::TestCaseR
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    proptest::prop_assert!(result.is_ok(), "resume must succeed");
-
     let result =
         result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     proptest::prop_assert_eq!(
@@ -555,7 +540,6 @@ fn resume_inv004_failed_run_not_resumable() -> proptest::test_runner::TestCaseRe
     shard.tick()?;
 
     let result = shard.handle_resume(run_id);
-    proptest::prop_assert!(result.is_ok(), "Resumable run must be resumed successfully");
     let result =
         result.map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
     proptest::prop_assert_eq!(result.run_id, run_id, "run_id must be preserved");

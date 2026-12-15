@@ -68,7 +68,7 @@ fn current_bound_admission_roundtrips_all_ten_fields() -> proptest::test_runner:
         RunInputBinding::Digest(test_workflow_digest())
     );
     proptest::prop_assert_eq!(decoded.budget(), admission.budget());
-    proptest::prop_assert!(decoded.budget().is_some());
+    proptest::prop_assert_eq!(decoded.budget(), Some(requested_budget_77_18(200, 5)));
     proptest::prop_assert_eq!(decoded.policy_pin(), admission.policy_pin());
     proptest::prop_assert!(matches!(
         decoded.policy_pin(),
@@ -93,7 +93,7 @@ fn current_bound_admission_with_budget_roundtrips() -> proptest::test_runner::Te
 
     proptest::prop_assert_eq!(&decoded, &admission);
     proptest::prop_assert_eq!(decoded.budget(), admission.budget());
-    proptest::prop_assert!(decoded.budget().is_some());
+    proptest::prop_assert_eq!(decoded.budget(), Some(requested_budget_77_18(200, 5)));
     Ok(())
 }
 

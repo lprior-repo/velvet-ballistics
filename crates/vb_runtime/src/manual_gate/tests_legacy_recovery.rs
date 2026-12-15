@@ -193,6 +193,6 @@ fn reconstruct_preserves_legacy_requester_divergence() -> proptest::test_runner:
     record.requester = person("mallory")?;
     proptest::prop_assert!(record.is_structurally_valid());
     let decision = gate_decision_event(gate.run, vb_storage::EventSeq::new(2), record);
-    proptest::prop_assert!(reconstruct_open_gates(&[opened, decision])?.is_empty());
+    proptest::prop_assert_eq!(reconstruct_open_gates(&[opened, decision])?.len(), 0);
     Ok(())
 }

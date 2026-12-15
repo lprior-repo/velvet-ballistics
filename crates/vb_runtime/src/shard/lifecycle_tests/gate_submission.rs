@@ -660,7 +660,11 @@ fn submit_approve_resumes_run() -> proptest::test_runner::TestCaseResult {
     let record = shard.submit_gate_decision(run, test_input(7, GateDecision::Approve)?)?;
 
     proptest::prop_assert_eq!(record.outcome, GateOutcome::Approved);
-    proptest::prop_assert!(record.receipt.is_some(), "approval must carry a receipt");
+    proptest::prop_assert_eq!(
+        record.receipt.as_ref().map(|receipt| receipt.run),
+        Some(run),
+        "approval must carry a receipt"
+    );
     proptest::prop_assert!(record.is_structurally_valid());
     proptest::prop_assert_eq!(
         shard.open_gate_for(run),
@@ -696,7 +700,7 @@ fn submit_deny_fails_run() -> proptest::test_runner::TestCaseResult {
     let record = shard.submit_gate_decision(run, test_input(7, GateDecision::Deny)?)?;
 
     proptest::prop_assert_eq!(record.outcome, GateOutcome::Denied);
-    proptest::prop_assert!(record.receipt.is_none(), "denial must carry no receipt");
+    proptest::prop_assert_eq!(record.receipt, None, "denial must carry no receipt");
     proptest::prop_assert_eq!(shard.open_gate_for(run), None, "gate must close on denial");
     proptest::prop_assert!(
         !shard.run_state_contains(run),
@@ -731,7 +735,7 @@ fn submit_more_evidence_keeps_gate_open() -> proptest::test_runner::TestCaseResu
         shard.submit_gate_decision(run, test_input(7, GateDecision::RequestMoreEvidence)?)?;
 
     proptest::prop_assert_eq!(record.outcome, GateOutcome::MoreEvidenceRequested);
-    proptest::prop_assert!(record.receipt.is_none());
+    proptest::prop_assert_eq!(record.receipt, None);
     proptest::prop_assert_eq!(
         shard.open_gate_for(run),
         Some(GateId::new(7)),
@@ -941,7 +945,7 @@ fn escalate_timed_out_gate_fails_run() -> proptest::test_runner::TestCaseResult 
 
     proptest::prop_assert_eq!(record.outcome, GateOutcome::Escalated);
     proptest::prop_assert_eq!(record.decision, None);
-    proptest::prop_assert!(record.receipt.is_none());
+    proptest::prop_assert_eq!(record.receipt, None);
     proptest::prop_assert_eq!(
         shard.open_gate_for(run),
         None,
@@ -1081,7 +1085,11 @@ fn submit_break_glass_approves_without_role() -> proptest::test_runner::TestCase
 
     proptest::prop_assert_eq!(record.outcome, GateOutcome::BreakGlassApproved);
     proptest::prop_assert!(record.break_glass);
-    proptest::prop_assert!(record.receipt.is_some(), "break-glass must carry a receipt");
+    proptest::prop_assert_eq!(
+        record.receipt.as_ref().map(|receipt| receipt.run),
+        Some(run),
+        "break-glass must carry a receipt"
+    );
     proptest::prop_assert_eq!(
         shard.open_gate_for(run),
         None,

@@ -165,8 +165,9 @@ fn validate_contracts_accepts_valid_do_contract() -> proptest::test_runner::Test
         CapabilitySet::empty(),
         &[contract],
     );
-    proptest::prop_assert!(
-        result.is_ok(),
+    proptest::prop_assert_eq!(
+        &result,
+        &Ok(()),
         "valid Do contract must be accepted: {:?}",
         result
     );
@@ -293,8 +294,9 @@ fn validate_contracts_accepts_with_capability() -> proptest::test_runner::TestCa
     };
     let result =
         shard.validate_submit_admission_with_contracts(RunId::new(1), &workflow, caps, &[contract]);
-    proptest::prop_assert!(
-        result.is_ok(),
+    proptest::prop_assert_eq!(
+        &result,
+        &Ok(()),
         "contract with satisfied capability must be accepted: {:?}",
         result
     );
@@ -315,7 +317,13 @@ fn validate_contracts_rejection_is_non_mutating() -> proptest::test_runner::Test
         CapabilitySet::empty(),
         &[contract],
     );
-    proptest::prop_assert!(result.is_err());
+    proptest::prop_assert_eq!(
+        result,
+        Err(crate::RuntimeError::ContractValidationError {
+            action: ActionId::new(999),
+            error: "contract at index 0 has ID 999 (expected 0)".to_string()
+        })
+    );
     proptest::prop_assert!(
         !shard.run_state_contains(run),
         "rejection must not mutate run state"
@@ -373,8 +381,9 @@ fn validate_contracts_accepts_reused_action_ids() -> proptest::test_runner::Test
         CapabilitySet::empty(),
         &[contract],
     );
-    proptest::prop_assert!(
-        result.is_ok(),
+    proptest::prop_assert_eq!(
+        &result,
+        &Ok(()),
         "reused action IDs must be accepted: {:?}",
         result
     );
@@ -475,8 +484,9 @@ fn validate_contracts_accepts_multiple_distinct_action_ids() -> proptest::test_r
         CapabilitySet::empty(),
         &[contract0, contract1],
     );
-    proptest::prop_assert!(
-        result.is_ok(),
+    proptest::prop_assert_eq!(
+        &result,
+        &Ok(()),
         "multiple distinct action IDs must be accepted: {:?}",
         result
     );
@@ -528,8 +538,9 @@ fn validate_contracts_accepts_unused_dense_entries() -> proptest::test_runner::T
         CapabilitySet::empty(),
         &[contract0, contract1, contract2],
     );
-    proptest::prop_assert!(
-        result.is_ok(),
+    proptest::prop_assert_eq!(
+        &result,
+        &Ok(()),
         "unused dense entries must be accepted: {:?}",
         result
     );

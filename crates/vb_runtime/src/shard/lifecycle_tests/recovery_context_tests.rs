@@ -75,7 +75,7 @@ fn recover_seeds_nonzero_journal_sequence() -> proptest::test_runner::TestCaseRe
     let run = vb_core::ids::RunId::new(42);
     let seq = vb_storage::EventSeq::new(100);
     let result = shard.seed_journal_sequence(run, seq);
-    proptest::prop_assert!(result.is_ok(), "seeding a journal sequence must succeed");
+    proptest::prop_assert_eq!(result, Ok(()), "seeding a journal sequence must succeed");
     Ok(())
 }
 
@@ -97,8 +97,11 @@ fn recover_handles_pending_action_boundary() -> proptest::test_runner::TestCaseR
     let mut shard = recovery_context_test_shard()?;
 
     let result = shard.reinject_pending_action(run, ticket);
-    proptest::prop_assert!(result.is_err(), "reinject for non-existent run must fail");
-    proptest::prop_assert_eq!(result, Err(crate::RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(
+        result,
+        Err(crate::RuntimeError::RunNotFound),
+        "reinject for non-existent run must fail"
+    );
     Ok(())
 }
 

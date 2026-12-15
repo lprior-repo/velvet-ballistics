@@ -360,7 +360,12 @@ fn runtime_submit_gate_decision_approves_open_gate() -> proptest::test_runner::T
         proptest::test_runner::TestCaseError::fail("one decision must be journaled")
     })?;
     proptest::prop_assert_eq!(decision.outcome, GateOutcome::Approved);
-    proptest::prop_assert!(decision.receipt.is_some(), "approval must carry a receipt");
+    let receipt = decision.receipt.ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("approval must carry a receipt")
+    })?;
+    proptest::prop_assert_eq!(receipt.run, run);
+    proptest::prop_assert_eq!(receipt.gate, GateId::new(7));
+    proptest::prop_assert_eq!(receipt.decision, GateDecision::Approve);
     Ok(())
 }
 
@@ -607,8 +612,15 @@ fn runtime_list_events_finds_run_on_migrated_shard() -> proptest::test_runner::T
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
-    let result = runtime.list_events(run);
-    proptest::prop_assert!(result.is_ok());
+    let trace = runtime
+        .shards
+        .get(destination)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing migration destination"))?
+        .trace_ring();
+    proptest::prop_assert_eq!(
+        runtime.list_events(run)?,
+        trace.snapshot_for_run(run, trace.capacity())
+    );
     Ok(())
 }
 

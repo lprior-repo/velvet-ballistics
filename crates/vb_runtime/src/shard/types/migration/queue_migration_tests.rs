@@ -24,7 +24,7 @@ fn staged_queue_fences_access_and_restores_fifo_and_indices()
     queue.stage_migration_source()?;
     proptest::prop_assert_eq!(queue.len(), 2);
     proptest::prop_assert_eq!(queue.pending_for(RunId::new(91)), 2);
-    proptest::prop_assert!(queue.pop_queued().is_none());
+    proptest::prop_assert_eq!(queue.pop_queued().map(|queued| queued.command), None);
     proptest::prop_assert_eq!(
         queue.enqueue(inspect(92, 33)),
         Err(RuntimeError::UnsupportedOperation {
@@ -49,7 +49,7 @@ fn index_commit_keeps_destination_prefix_and_source_depth_history()
     source.stage_migration_source()?;
     target.prepare_migration_target(&source)?;
     target.transfer_staged_migration(&mut source)?;
-    proptest::prop_assert!(source.is_empty());
+    proptest::prop_assert_eq!((source.len(), source.is_empty()), (0, true));
     proptest::prop_assert_eq!(source.pending_for(RunId::new(91)), 0);
     proptest::prop_assert_eq!(target.pending_for(RunId::new(91)), 2);
     proptest::prop_assert_eq!(
@@ -196,7 +196,13 @@ fn empty_fenced_destination_refuses_tick_and_shutdown_before_empty_success()
     for _ in 0..2 {
         assert_fenced_shard_refuses_progress(&mut shard);
         proptest::prop_assert_eq!(shard.command_queue.len(), 0);
-        proptest::prop_assert!(shard.command_queue.inner.is_empty());
+        proptest::prop_assert_eq!(
+            (
+                shard.command_queue.inner.len(),
+                shard.command_queue.inner.is_empty()
+            ),
+            (0, true)
+        );
         proptest::prop_assert_eq!(shard.command_queue.migration.stage.len(), 0);
         proptest::prop_assert_eq!(shard.global_cost_usage(), 7);
         proptest::prop_assert_eq!(shard.charged_quotas.get(&run), Some(&(tenant, 7)));
@@ -241,7 +247,13 @@ fn partially_staged_source_tick_and_shutdown_preserve_envelope_custody()
             .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing staged envelope"))?;
         proptest::prop_assert_eq!(&staged.command, &inspect(91, 11));
         proptest::prop_assert_eq!(staged.quota, Some(quota));
-        proptest::prop_assert!(shard.command_queue.pop_queued().is_none());
+        proptest::prop_assert_eq!(
+            shard
+                .command_queue
+                .pop_queued()
+                .map(|queued| queued.command),
+            None
+        );
         proptest::prop_assert_eq!(
             shard.command_queue.restore_migration_source(),
             Err(RuntimeError::UnsupportedOperation {

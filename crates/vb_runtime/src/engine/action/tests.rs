@@ -225,8 +225,13 @@ fn resolve_contract_finds_matching_contract_by_index_and_id()
 #[test]
 fn resolve_contract_rejects_id_mismatch() -> proptest::test_runner::TestCaseResult {
     let contracts = vec![make_contract(0)?];
-    let result = resolve_contract(ActionId::new(99), &contracts);
-    proptest::prop_assert!(result.is_err());
+    let action = ActionId::new(99);
+    proptest::prop_assert_eq!(
+        resolve_contract(action, &contracts),
+        Err(RuntimeEngineError::Action(ActionError::UnknownAction {
+            action
+        }))
+    );
     Ok(())
 }
 
@@ -236,10 +241,12 @@ fn resolve_contract_rejects_when_index_matches_but_id_differs()
     let mut c = make_contract(5)?;
     c.id = ActionId::new(5);
     let contracts = vec![c];
-    let result = resolve_contract(ActionId::new(0), &contracts);
-    proptest::prop_assert!(
-        result.is_err(),
-        "expected error when id at index does not match requested action"
+    let action = ActionId::new(0);
+    proptest::prop_assert_eq!(
+        resolve_contract(action, &contracts),
+        Err(RuntimeEngineError::Action(ActionError::UnknownAction {
+            action
+        }))
     );
     Ok(())
 }
@@ -247,16 +254,22 @@ fn resolve_contract_rejects_when_index_matches_but_id_differs()
 #[test]
 fn resolve_contract_returns_first_contract() -> proptest::test_runner::TestCaseResult {
     let contracts = vec![make_contract(0)?];
-    let result = resolve_contract(ActionId::new(0), &contracts);
-    proptest::prop_assert!(result.is_ok());
+    let expected = make_contract(0)?;
+    proptest::prop_assert_eq!(
+        resolve_contract(ActionId::new(0), &contracts),
+        Ok(&expected)
+    );
     Ok(())
 }
 
 #[test]
 fn resolve_contract_returns_last_contract() -> proptest::test_runner::TestCaseResult {
     let contracts = vec![make_contract(0)?, make_contract(1)?, make_contract(2)?];
-    let result = resolve_contract(ActionId::new(2), &contracts);
-    proptest::prop_assert!(result.is_ok());
+    let expected = make_contract(2)?;
+    proptest::prop_assert_eq!(
+        resolve_contract(ActionId::new(2), &contracts),
+        Ok(&expected)
+    );
     Ok(())
 }
 
@@ -305,20 +318,13 @@ fn execute_do_returns_capability_denied_when_required_capability_not_granted()
         1,
     );
 
-    proptest::prop_assert!(result.is_err());
-    let err = result
-        .err()
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
-    proptest::prop_assert!(
-        matches!(
-            err,
-            RuntimeEngineError::Core(vb_core::errors::EngineError::CapabilityDenied { .. })
-        ),
-        "assertion failed: {}",
-        stringify!(matches!(
-            err,
-            RuntimeEngineError::Core(vb_core::errors::EngineError::CapabilityDenied { .. })
-        ))
+    proptest::prop_assert_eq!(
+        result,
+        Err(RuntimeEngineError::Core(EngineError::CapabilityDenied {
+            action,
+            required: Capability::new("secrets".into(), action),
+            granted,
+        }))
     );
     Ok(())
 }
@@ -349,8 +355,21 @@ fn execute_do_succeeds_when_required_capability_is_granted() -> proptest::test_r
         1,
     );
 
-    proptest::prop_assert!(result.is_ok());
-    proptest::prop_assert!(matches!(result?, RuntimeSignal::AwaitingAction(_)));
+    let seq = SeqNo::new(1);
+    proptest::prop_assert_eq!(
+        result,
+        Ok(RuntimeSignal::AwaitingAction(ActionTicket {
+            run: run.run_id(),
+            step: StepIdx::ZERO,
+            seq,
+            action,
+            run_attempt: 1,
+            attempt: 1,
+            idempotency_key: compute_idempotency_key(run.run_id(), 1, seq, action),
+            capacity: RetryPolicy::DEFAULT.max_attempts,
+            fencing_token: 0,
+        }))
+    );
     Ok(())
 }
 

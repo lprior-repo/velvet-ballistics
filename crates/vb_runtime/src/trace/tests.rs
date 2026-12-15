@@ -1105,7 +1105,10 @@ fn trace_capacity_layout_boundary_is_checked_without_allocation()
     let overflow = maximum.checked_add(1).ok_or_else(|| {
         proptest::test_runner::TestCaseError::fail("trace layout boundary must have a successor")
     })?;
-    proptest::prop_assert!(overflow.checked_mul(2).is_some());
+    proptest::prop_assert_eq!(
+        overflow.checked_mul(2),
+        Some(overflow.saturating_add(overflow))
+    );
     proptest::prop_assert_eq!(
         super::validate_trace_capacity(overflow),
         Err(crate::RuntimeError::TraceCapacityOverflow {

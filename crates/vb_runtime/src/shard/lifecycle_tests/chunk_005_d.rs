@@ -344,8 +344,9 @@ fn empty_evidence_fail_over_budget_returns_state_unjournaled()
     proptest::prop_assert_eq!(state.journal_bytes_written, 0);
     proptest::prop_assert!(!shard.terminal_runs_contains(run));
     let events = require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
-    proptest::prop_assert!(
-        events.is_empty(),
+    proptest::prop_assert_eq!(
+        events.len(),
+        0,
         "nothing must be journaled over budget: {events:?}"
     );
     Ok(())
@@ -383,8 +384,9 @@ fn empty_evidence_await_timer_over_budget_returns_state_unjournaled()
     };
     proptest::prop_assert_eq!(state.journal_bytes_written, 0);
     let events = require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
-    proptest::prop_assert!(
-        events.is_empty(),
+    proptest::prop_assert_eq!(
+        events.len(),
+        0,
         "nothing must be journaled over budget: {events:?}"
     );
     Ok(())
@@ -1385,8 +1387,26 @@ fn await_action_journal_failure_preserves_fencing_and_step_counters()
 
     journal.set_refuse(true);
     let mut evidence = EvidenceCollector::new();
+    // Include the step so the checked-out state supplies the contract to the journaled path.
+    proptest::prop_assert_eq!(evidence.push_step_started(first_ticket.step), Ok(()));
     let result = shard.commit_awaiting_action(run, state, first_ticket, &mut evidence);
-    proptest::prop_assert!(result.is_err(), "refusing journal must fail await_action");
+    let error = match result {
+        Err(super::DriveApplyFailure::BeforeCommit(error)) => error,
+        Err(super::DriveApplyFailure::AfterCommit(error)) => {
+            return Err(proptest::test_runner::TestCaseError::fail(format!(
+                "unexpected post-commit failure: {error:?}"
+            )));
+        }
+        Ok(()) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "refusing journal must fail await_action",
+            ));
+        }
+    };
+    proptest::prop_assert_eq!(
+        error,
+        RuntimeError::from(vb_storage::JournalError::QueueFull)
+    );
     proptest::prop_assert_eq!(shard.counters().snapshot().steps_executed, steps_before);
     proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
     proptest::prop_assert!(

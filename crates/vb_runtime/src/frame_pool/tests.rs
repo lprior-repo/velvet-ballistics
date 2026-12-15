@@ -124,21 +124,22 @@ fn frame_pool_new_preallocates_capacity_frames() {
 }
 
 #[test]
-fn frame_pool_no_runtime_allocation_after_construction() -> proptest::test_runner::TestCaseResult {
+fn frame_pool_no_runtime_allocation_after_construction() {
     let mut pool = new_pool(2, 1, 4);
+    let storage = pool.frames.as_ptr();
     for i in 1u64..=100 {
-        let frame = match pool.take(RunId::new(i), StepIdx::new(0)) {
-            Ok(f) => f,
-            Err(e) => {
-                return Err(proptest::test_runner::TestCaseError::fail(format!(
-                    "take should never fail when pool not exhausted: {e}"
-                )));
-            }
-        };
-        pool.release(frame);
+        let run = RunId::new(i);
+        assert_eq!(recycle_frame(&mut pool, run), Ok(run));
+        assert_eq!(pool.frames.as_ptr(), storage);
+        assert_eq!(pool.available(), 4);
     }
-    proptest::prop_assert_eq!(pool.available(), 4);
-    Ok(())
+}
+
+fn recycle_frame(pool: &mut FramePool, run: RunId) -> vb_core::errors::CoreResult<RunId> {
+    let frame = pool.take(run, StepIdx::new(0))?;
+    let acquired = frame.run_id();
+    pool.release(frame);
+    Ok(acquired)
 }
 
 #[test]

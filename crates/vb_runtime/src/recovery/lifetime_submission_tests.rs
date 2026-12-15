@@ -396,6 +396,9 @@ fn requested_lifetime_cap_is_durable_and_recovers_unchanged()
             Err(RuntimeError::AdmissionArtifactInvalid { .. })
         ))
     );
-    proptest::prop_assert!(reopened.events_for_run_full(over_cap_run)?.is_empty());
+    proptest::prop_assert_eq!(
+        reopened.events_for_run_full(over_cap_run)?,
+        Vec::<vb_storage::JournalEvent>::new()
+    );
     Ok(())
 }

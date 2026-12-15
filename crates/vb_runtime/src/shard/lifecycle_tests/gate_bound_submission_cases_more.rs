@@ -94,8 +94,9 @@ fn bound_decision_before_opening_is_rejected_before_journal()
             }
         ))
     );
-    proptest::prop_assert!(
-        journal.decisions()?.is_empty(),
+    proptest::prop_assert_eq!(
+        journal.decisions()?.len(),
+        0,
         "pre-open decision is not journaled"
     );
     proptest::prop_assert!(shard.bound_open_gates.contains_key(&GateId::new(7)));
@@ -164,8 +165,8 @@ fn bound_timeout_escalation_fails_run_without_trust_or_receipt()
         proptest::test_runner::TestCaseError::fail("expected one escalation record")
     })?;
     proptest::prop_assert_eq!(record.record.outcome, GateOutcome::Escalated);
-    proptest::prop_assert!(record.operator_trust.is_none());
-    proptest::prop_assert!(record.bound_receipt.is_none());
+    proptest::prop_assert_eq!(record.operator_trust, None);
+    proptest::prop_assert_eq!(record.bound_receipt, None);
     proptest::prop_assert!(!shard.run_state_contains(run));
     proptest::prop_assert!(shard.terminal_runs_contains(run));
     proptest::prop_assert!(!shard.bound_open_gates.contains_key(&GateId::new(7)));
@@ -205,7 +206,7 @@ fn bound_break_glass_requires_evidence_before_journal() -> proptest::test_runner
             }
         ))
     );
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert!(shard.bound_open_gates.contains_key(&GateId::new(7)));
     Ok(())
 }
@@ -229,9 +230,9 @@ fn open_bound_gate_rejects_zero_attempt_before_journal() -> proptest::test_runne
         })?;
     proptest::prop_assert!(matches!(err, RuntimeError::InvalidGateOpenedRecord));
     proptest::prop_assert_eq!(shard.command_queue_len(), 0);
-    proptest::prop_assert!(journal.opened()?.is_empty());
+    proptest::prop_assert_eq!(journal.opened()?.len(), 0);
     proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
-    proptest::prop_assert!(shard.bound_open_gates.is_empty());
+    proptest::prop_assert_eq!(shard.bound_open_gates.len(), 0);
     Ok(())
 }
 
@@ -269,8 +270,8 @@ fn open_bound_gate_rejects_deadline_overflow_at_max_opened_at_before_journal()
         ))
     );
     proptest::prop_assert_eq!(shard.command_queue_len(), 0);
-    proptest::prop_assert!(journal.opened()?.is_empty());
-    proptest::prop_assert!(shard.bound_open_gates.is_empty());
+    proptest::prop_assert_eq!(journal.opened()?.len(), 0);
+    proptest::prop_assert_eq!(shard.bound_open_gates.len(), 0);
     Ok(())
 }
 
@@ -312,8 +313,9 @@ fn bound_decision_stamped_after_runtime_clock_is_rejected_by_precheck()
         ))
     );
     proptest::prop_assert_eq!(shard.command_queue_len(), 0);
-    proptest::prop_assert!(
-        journal.decisions()?.is_empty(),
+    proptest::prop_assert_eq!(
+        journal.decisions()?.len(),
+        0,
         "future-stamped decision is not journaled"
     );
     proptest::prop_assert!(shard.bound_open_gates.contains_key(&GateId::new(7)));
@@ -360,7 +362,7 @@ fn bound_escalation_stamped_in_future_is_rejected_before_journal()
             })
         ))
     );
-    proptest::prop_assert!(journal.decisions()?.is_empty());
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
     proptest::prop_assert!(shard.bound_open_gates.contains_key(&GateId::new(7)));
     proptest::prop_assert!(shard.run_state_contains(run));
     Ok(())

@@ -214,8 +214,16 @@ fn bh_shd_07_frame_pool_bounded_no_fresh_alloc() -> proptest::test_runner::TestC
     let mut pool = crate::frame_pool::FramePool::new(2, 1, 2)?;
     let f1 = pool.take(super::RunId::new(1), vb_core::ids::StepIdx::ZERO);
     let f2 = pool.take(super::RunId::new(2), vb_core::ids::StepIdx::ZERO);
-    proptest::prop_assert!(f1.is_ok(), "BH-SHD-07: f1 should succeed (within capacity)");
-    proptest::prop_assert!(f2.is_ok(), "BH-SHD-07: f2 should succeed (within capacity)");
+    proptest::prop_assert_eq!(
+        f1?.run_id(),
+        super::RunId::new(1),
+        "BH-SHD-07: f1 should succeed (within capacity)"
+    );
+    proptest::prop_assert_eq!(
+        f2?.run_id(),
+        super::RunId::new(2),
+        "BH-SHD-07: f2 should succeed (within capacity)"
+    );
     let f3 = pool.take(super::RunId::new(3), vb_core::ids::StepIdx::ZERO);
     proptest::prop_assert!(
         matches!(f3, Err(vb_core::errors::CoreError::AllocationFailed)),

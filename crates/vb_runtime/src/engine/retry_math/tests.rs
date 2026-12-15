@@ -231,7 +231,7 @@ fn cursors_size_hint_is_exact() -> proptest::test_runner::TestCaseResult {
     let _second = iter.next();
     let _third = iter.next();
     proptest::prop_assert_eq!(iter.len(), 0);
-    proptest::prop_assert!(iter.next().is_none());
+    proptest::prop_assert_eq!(iter.next(), None);
     Ok(())
 }
 

@@ -201,7 +201,12 @@ fn assert_public_origin_refusal(
             .map_err(proptest::test_runner::TestCaseError::fail)?,
         &raw_before
     );
-    proptest::prop_assert!(runtime.recover_and_resume(run).is_err());
+    let Err(expected) = result else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "invalid origin produced a recovery product",
+        ));
+    };
+    proptest::prop_assert_eq!(runtime.recover_and_resume(run), Err(expected));
     proptest::prop_assert_eq!(runtime.pending_boundary_snapshot(8), pending);
     proptest::prop_assert_eq!(
         raw_run_rows(reopened.as_ref(), run, last_seq)

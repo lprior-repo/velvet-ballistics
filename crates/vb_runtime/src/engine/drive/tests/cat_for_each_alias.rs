@@ -76,7 +76,25 @@ fn forward_distinct_for_each_next_emits_actual_writes() -> proptest::test_runner
     proptest::prop_assert_eq!(r1, Ok(RuntimeSignal::StepBudgetExhausted));
     proptest::prop_assert_eq!(run.pc(), StepIdx::new(1));
     let setup = evidence.drain();
-    proptest::prop_assert!(!setup.is_empty());
+    let slot = SlotIdx::new(2);
+    proptest::prop_assert_eq!(
+        setup,
+        vec![
+            EvidenceEvent::StepStarted {
+                step: StepIdx::ZERO
+            },
+            EvidenceEvent::SlotWritten {
+                slot,
+                value: *run.read_slot(slot)?,
+                taint: Taint::Secret,
+                extra: None,
+            },
+            EvidenceEvent::StepSucceeded {
+                step: StepIdx::ZERO,
+                output: Some(slot)
+            },
+        ]
+    );
 
     let r2 = drive_deterministic_full(
         &workflow,

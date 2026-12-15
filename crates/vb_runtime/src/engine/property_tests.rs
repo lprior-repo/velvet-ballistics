@@ -46,7 +46,7 @@ fn evidence_collector_zero_capacity_returns_typed_error_for_every_push() {
 fn evidence_collector_capacity_one_first_succeeds_second_is_typed_error()
 -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::with_capacity(1);
-    proptest::prop_assert!(collector.push_step_started(StepIdx::ZERO).is_ok());
+    proptest::prop_assert_eq!(collector.push_step_started(StepIdx::ZERO), Ok(()));
     proptest::prop_assert_eq!(collector.len(), 1);
     let err = collector
         .push_step_started(StepIdx::new(1))

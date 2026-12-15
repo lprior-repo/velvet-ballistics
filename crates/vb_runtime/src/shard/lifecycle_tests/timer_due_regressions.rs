@@ -44,11 +44,12 @@ fn timer_due_regression_set_deadline(
     let mut timer = shard
         .pending_timer_get(run)
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("owned timer must exist"))?;
+    let original = timer;
     timer.deadline = deadline;
     let previous = shard
         .pending_timer_insert(run, timer)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert!(previous.is_some());
+    proptest::prop_assert_eq!(previous, Some(original));
     Ok(timer)
 }
 

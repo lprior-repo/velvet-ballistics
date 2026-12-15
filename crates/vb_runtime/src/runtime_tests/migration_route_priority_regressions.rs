@@ -123,11 +123,7 @@ fn mutable_route_matches_unique_and_ambiguous_pending_placement()
             .map_err(proptest::test_runner::TestCaseError::fail)?,
         2
     );
-    proptest::prop_assert!(runtime.lookup_pending_action_ticket(run, 0).is_none());
-    proptest::prop_assert!(
-        runtime
-            .lookup_pending_ask_ticket(run, StepIdx::ZERO)
-            .is_none()
-    );
+    proptest::prop_assert_eq!(runtime.lookup_pending_action_ticket(run, 0), None);
+    proptest::prop_assert_eq!(runtime.lookup_pending_ask_ticket(run, StepIdx::ZERO), None);
     Ok(())
 }

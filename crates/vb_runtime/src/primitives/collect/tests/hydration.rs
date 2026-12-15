@@ -757,9 +757,20 @@ fn collect_hydration_finalization_marker_only_removes_named_collector()
             proptest::test_runner::TestCaseError::fail(format!("hydrate finalization: {e:?}"))
         })?;
 
-    proptest::prop_assert!(states.capture_state(run_id, kept).is_some());
+    proptest::prop_assert_eq!(
+        states.capture_state(run_id, kept),
+        Some(qi37_3_valid_state(run_id, kept, ListId::new(10), page))
+    );
     proptest::prop_assert_eq!(states.capture_state(run_id, finalized), None);
-    proptest::prop_assert!(states.capture_state(other_run, finalized).is_some());
+    proptest::prop_assert_eq!(
+        states.capture_state(other_run, finalized),
+        Some(qi37_3_valid_state(
+            other_run,
+            finalized,
+            ListId::new(10),
+            page
+        ))
+    );
     Ok(())
 }
 

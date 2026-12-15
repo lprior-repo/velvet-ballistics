@@ -115,7 +115,7 @@ fn recover_runtime_summary_handles_empty_journal() -> proptest::test_runner::Tes
 
     let journal = open_journal(&dir)?;
     let result = recover_runtime_summary(&journal, run);
-    proptest::prop_assert!(result.is_err(), "empty journal should return error");
+    proptest::prop_assert_eq!(result, Err(RecoveryError::NoRecoveryData { run }));
     Ok(())
 }
 
@@ -264,7 +264,10 @@ fn recover_all_incomplete_runs_excludes_finished_runs() -> proptest::test_runner
 
     let journal = open_journal(&dir)?;
     let result = recover_runtime_summary(&journal, run);
-    proptest::prop_assert!(result.is_ok(), "finished run should be recoverable");
+    let summary = result?.summary();
+    proptest::prop_assert_eq!(summary.run, run);
+    proptest::prop_assert_eq!(summary.steps_succeeded, 1);
+    proptest::prop_assert_eq!(summary.terminal, None);
     Ok(())
 }
 
@@ -571,7 +574,10 @@ fn run_failed_event_sets_terminal_state() -> proptest::test_runner::TestCaseResu
     }
 
     let result = recover_runtime_summary(&open_journal(&dir)?, run);
-    proptest::prop_assert!(result.is_ok(), "run failed event should be recoverable");
+    proptest::prop_assert_eq!(
+        result?.summary().terminal,
+        Some(RecoveryTerminalState::Failed)
+    );
     Ok(())
 }
 
@@ -607,15 +613,12 @@ fn run_finished_event_sets_terminal_state_with_result() -> proptest::test_runner
     }
 
     let result = recover_runtime_summary(&open_journal(&dir)?, run);
-    proptest::prop_assert!(result.is_ok(), "run finished should be recoverable");
-    let summary = result?.summary();
-    proptest::prop_assert!(summary.terminal.is_some(), "terminal should be present");
-    if let Some(terminal) = summary.terminal {
-        proptest::prop_assert!(
-            matches!(terminal, RecoveryTerminalState::Finished { .. }),
-            "terminal should be Finished"
-        );
-    }
+    proptest::prop_assert_eq!(
+        result?.summary().terminal,
+        Some(RecoveryTerminalState::Finished {
+            result: SlotIdx::new(3)
+        })
+    );
     Ok(())
 }
 
@@ -645,15 +648,10 @@ fn run_cancelled_event_sets_terminal_state() -> proptest::test_runner::TestCaseR
     }
 
     let result = recover_runtime_summary(&open_journal(&dir)?, run);
-    proptest::prop_assert!(result.is_ok(), "run cancelled should be recoverable");
-    let summary = result?.summary();
-    proptest::prop_assert!(summary.terminal.is_some(), "terminal should be present");
-    if let Some(terminal) = summary.terminal {
-        proptest::prop_assert!(
-            matches!(terminal, RecoveryTerminalState::Cancelled),
-            "terminal should be Cancelled"
-        );
-    }
+    proptest::prop_assert_eq!(
+        result?.summary().terminal,
+        Some(RecoveryTerminalState::Cancelled)
+    );
     Ok(())
 }
 
@@ -808,7 +806,7 @@ fn check_compiled_ir_digest_accepts_matching_digest() -> proptest::test_runner::
 
     let digest = test_digest(0xD1);
     let result = check_compiled_ir_digest(digest, digest);
-    proptest::prop_assert!(result.is_ok(), "matching digests should succeed");
+    proptest::prop_assert_eq!(result, Ok(()));
     Ok(())
 }
 
@@ -849,7 +847,11 @@ fn recover_runtime_summary_returns_recovery_hydration() -> proptest::test_runner
 
     let journal = open_journal(&dir)?;
     let result = recover_runtime_summary(&journal, run);
-    proptest::prop_assert!(result.is_ok(), "should return RecoveryHydration");
+    let summary = result?.summary();
+    proptest::prop_assert_eq!(summary.run, run);
+    proptest::prop_assert_eq!(summary.workflow, Some(digest));
+    proptest::prop_assert_eq!(summary.steps_started, 1);
+    proptest::prop_assert_eq!(summary.terminal, None);
     Ok(())
 }
 
@@ -884,7 +886,9 @@ fn snapshot_plus_tail_with_empty_taint_preserves_empty_taint()
     ];
 
     let result = hydrate_run_frame(&snapshot, &tail, run);
-    proptest::prop_assert!(result.is_ok(), "empty taint should remain empty");
+    let frame = result?;
+    proptest::prop_assert_eq!(frame.run_id(), run);
+    proptest::prop_assert_eq!(frame.taint_snapshot(), Vec::<vb_core::Taint>::new());
     Ok(())
 }
 

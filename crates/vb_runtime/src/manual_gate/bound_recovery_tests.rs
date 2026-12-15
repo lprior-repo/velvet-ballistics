@@ -41,7 +41,7 @@ fn assert_closed_after_replay(
     proptest::prop_assert_eq!(outcome.decision, Some(expected_decision));
     proptest::prop_assert_eq!(outcome.bound_receipt_digest, Some(expected_digest));
 
-    proptest::prop_assert!(reconstruct_bound_open_gates(recovered)?.is_empty());
+    proptest::prop_assert_eq!(reconstruct_bound_open_gates(recovered)?.len(), 0);
     proptest::prop_assert_eq!(replay_bound_gate_history(recovered)?, replay);
     Ok(())
 }

@@ -25,7 +25,7 @@ fn escalation_stamped_past_deadline_replays_as_recorded() -> proptest::test_runn
         replays.first().map(|r| r.outcome),
         Some(GateOutcome::Escalated)
     );
-    proptest::prop_assert!(reconstruct_bound_open_gates(&journal)?.is_empty());
+    proptest::prop_assert_eq!(reconstruct_bound_open_gates(&journal)?.len(), 0);
     Ok(())
 }
 
@@ -66,7 +66,7 @@ fn escalation_after_delegation_replays_without_delegate_approver()
         replays.iter().map(|r| r.outcome).collect::<Vec<_>>(),
         vec![GateOutcome::Delegated, GateOutcome::Escalated]
     );
-    proptest::prop_assert!(reconstruct_bound_open_gates(&journal)?.is_empty());
+    proptest::prop_assert_eq!(reconstruct_bound_open_gates(&journal)?.len(), 0);
     Ok(())
 }
 

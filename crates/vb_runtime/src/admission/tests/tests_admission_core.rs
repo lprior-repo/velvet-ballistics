@@ -516,7 +516,9 @@ fn admit_artifact_run_does_not_invent_executor_attestation() -> proptest::test_r
         CapabilitySet::empty(),
     );
 
-    proptest::prop_assert!(matches!(admission, Ok(run) if run.idempotency_attested().is_empty()));
+    let run = admission?;
+    let expected: &[ActionId] = &[];
+    proptest::prop_assert_eq!(run.idempotency_attested(), expected);
     Ok(())
 }
 

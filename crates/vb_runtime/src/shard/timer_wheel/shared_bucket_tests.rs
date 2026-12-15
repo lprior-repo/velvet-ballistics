@@ -78,6 +78,6 @@ fn replacement_into_full_peer_bucket_reserves_before_commit_and_preserves_due_or
     proptest::prop_assert!(wheel.cancel(replacement.run));
     proptest::prop_assert_eq!(wheel.due_peek(shared_deadline), Some(peer_high));
     proptest::prop_assert_eq!(wheel.fire_expired(shared_deadline), vec![peer_high]);
-    proptest::prop_assert!(wheel.is_empty());
+    proptest::prop_assert_eq!((wheel.len(), wheel.is_empty()), (0, true));
     Ok(())
 }

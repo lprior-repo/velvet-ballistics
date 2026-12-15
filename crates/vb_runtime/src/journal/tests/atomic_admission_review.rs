@@ -75,8 +75,8 @@ fn durable_default_port_fails_closed_and_volatile_default_remains_nonpersistent(
         ),
         "{result:?}"
     );
-    proptest::prop_assert!(journal.events_for_run(run)?.is_empty());
-    proptest::prop_assert!(journal.run_inputs(run)?.is_none());
+    proptest::prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
+    proptest::prop_assert_eq!(journal.run_inputs(run)?, None);
 
     let volatile = VolatileRuntimeJournal::new();
     volatile.append_admission_batch(&events, EventSeq::new(0), inputs)?;

@@ -311,7 +311,7 @@ fn stale_old_ticket_rejected_after_durable_retry() -> proptest::test_runner::Tes
         new_ticket,
         action_output(SlotValue::I64(42)).map_err(proptest::test_runner::TestCaseError::fail)?,
     );
-    proptest::prop_assert!(result.is_ok(), "new ticket completion must succeed");
+    proptest::prop_assert_eq!(result, Ok(()), "new ticket completion must succeed");
     runtime
         .tick_all()
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tick failed: {e}")))?;

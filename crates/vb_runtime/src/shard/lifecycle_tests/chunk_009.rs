@@ -124,7 +124,8 @@ fn terminal_transition_clears_active_and_pending_boundaries()
         workflow,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    proptest::prop_assert!(shard.pending_action_get(run).is_some());
+    let ticket = pending_ticket(&shard, run, StepIdx::ZERO, 1)?;
+    proptest::prop_assert_eq!(ticket.run, run);
     proptest::prop_assert_eq!(
         shard.pending_timer_insert(run, guard_test_timer(PendingTimerKind::Wait)),
         Ok(None)
@@ -154,12 +155,13 @@ fn failed_terminal_parity_clears_boundaries_and_runtime_state()
         workflow,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    proptest::prop_assert!(shard.pending_action_get(run).is_some());
+    let ticket = pending_ticket(&shard, run, StepIdx::ZERO, 1)?;
+    proptest::prop_assert_eq!(ticket.run, run);
     proptest::prop_assert_eq!(
         shard.pending_timer_insert(run, guard_test_timer(PendingTimerKind::Wait)),
         Ok(None)
     );
-    proptest::prop_assert!(shard.runtime_state_get(run).is_some());
+    proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Resumable));
     let state = shard.take_run_state(run).map_err(|error| {
         proptest::test_runner::TestCaseError::fail(format!("take_run_state failed: {error:?}"))
     })?;
@@ -212,7 +214,8 @@ fn kill_terminal_path_clears_boundaries_and_runtime_state() -> proptest::test_ru
         workflow,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    proptest::prop_assert!(shard.pending_action_get(run).is_some());
+    let ticket = pending_ticket(&shard, run, StepIdx::ZERO, 1)?;
+    proptest::prop_assert_eq!(ticket.run, run);
     proptest::prop_assert_eq!(
         shard.pending_timer_insert(run, guard_test_timer(PendingTimerKind::Wait)),
         Ok(None)
@@ -244,7 +247,7 @@ fn terminal_membership_clears_runtime_state_immediately() -> proptest::test_runn
         workflow,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    proptest::prop_assert!(shard.runtime_state_get(run).is_some());
+    proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Resumable));
     let state = shard.take_run_state(run).map_err(|error| {
         proptest::test_runner::TestCaseError::fail(format!("take_run_state failed: {error:?}"))
     })?;
@@ -274,26 +277,25 @@ fn assert_checked_out_terminal_apply_clears_runtime_state(
         workflow,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    proptest::prop_assert_eq!(
-        shard.pending_timer_insert(run, guard_test_timer(PendingTimerKind::Wait)),
-        Ok(None)
-    );
+    let timer = guard_test_timer(PendingTimerKind::Wait);
+    proptest::prop_assert_eq!(shard.pending_timer_insert(run, timer), Ok(None));
     let state = shard.take_run_state(run).map_err(|error| {
         proptest::test_runner::TestCaseError::fail(format!("take_run_state failed: {error:?}"))
     })?;
 
     proptest::prop_assert!(shard.checked_out_run_contains(run));
-    proptest::prop_assert!(shard.pending_action_get(run).is_some());
-    proptest::prop_assert!(shard.pending_timer_get(run).is_some());
-    proptest::prop_assert!(shard.runtime_state_get(run).is_some());
+    let ticket = pending_ticket(&shard, run, StepIdx::ZERO, 1)?;
+    proptest::prop_assert_eq!(ticket.run, run);
+    proptest::prop_assert_eq!(shard.pending_timer_get(run), Some(timer));
+    proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Resumable));
     shard.apply(run, event).map_err(|error| {
         proptest::test_runner::TestCaseError::fail(format!("terminal apply failed: {error:?}"))
     })?;
 
     proptest::prop_assert_eq!(shard.runtime_state_get(run), None);
     proptest::prop_assert!(shard.checked_out_run_contains(run));
-    proptest::prop_assert!(shard.pending_action_get(run).is_some());
-    proptest::prop_assert!(shard.pending_timer_get(run).is_some());
+    proptest::prop_assert_eq!(shard.pending_action_get(run), Some(ticket));
+    proptest::prop_assert_eq!(shard.pending_timer_get(run), Some(timer));
     shard.release_frame(state.frame);
     Ok(())
 }
@@ -486,14 +488,15 @@ fn pending_action_aggregate_only_tracks_active_owner() -> proptest::test_runner:
     );
     proptest::prop_assert!(shard.terminal_runs_contains(terminal_run));
     proptest::prop_assert_eq!(shard.pending_action_len(), 1);
-    proptest::prop_assert!(shard.pending_action_get(active_run).is_some());
+    let ticket = pending_ticket(&shard, active_run, StepIdx::ZERO, 1)?;
+    proptest::prop_assert_eq!(ticket.run, active_run);
 
     proptest::prop_assert_eq!(
         shard.pending_action_insert(terminal_run, make_ticket(terminal_run, StepIdx::ZERO, 1),),
         Err(RuntimeError::RunNotFound)
     );
     proptest::prop_assert_eq!(shard.pending_action_len(), 1);
-    proptest::prop_assert!(shard.pending_action_get(active_run).is_some());
+    proptest::prop_assert_eq!(shard.pending_action_get(active_run), Some(ticket));
     proptest::prop_assert_eq!(shard.pending_action_get(terminal_run), None);
     Ok(())
 }
@@ -511,14 +514,15 @@ fn terminal_membership_rejects_live_run_state_owner() -> proptest::test_runner::
     );
 
     proptest::prop_assert_eq!(shard.active_run_count(), 1);
-    proptest::prop_assert!(shard.pending_action_get(run).is_some());
+    let ticket = pending_ticket(&shard, run, StepIdx::ZERO, 1)?;
+    proptest::prop_assert_eq!(ticket.run, run);
     proptest::prop_assert_eq!(
         shard.terminal_runs_insert(run),
         Err(RuntimeError::RunAlreadyExists)
     );
     proptest::prop_assert!(!shard.terminal_runs_contains(run));
     proptest::prop_assert_eq!(shard.active_run_count(), 1);
-    proptest::prop_assert!(shard.pending_action_get(run).is_some());
+    proptest::prop_assert_eq!(shard.pending_action_get(run), Some(ticket));
     Ok(())
 }
 

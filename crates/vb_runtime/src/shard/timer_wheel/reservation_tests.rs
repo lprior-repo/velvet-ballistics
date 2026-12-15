@@ -72,7 +72,7 @@ fn exact_commit_reuses_prepared_storage_and_preserves_supplied_generation()
         .by_deadline
         .get(&entry.deadline)
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("prepared bucket"))?;
-    proptest::prop_assert!(prepared.is_empty());
+    proptest::prop_assert_eq!(prepared.len(), 0);
     let bucket_pointer = prepared.as_ptr();
     let bucket_capacity = prepared.capacity();
     let run_capacity = wheel.by_run.capacity();
@@ -134,7 +134,7 @@ fn same_deadline_replacement_reuses_bucket_and_removes_old_authority_once()
     proptest::prop_assert_eq!(wheel.fire_expired(old.deadline), Vec::<TimerEntry>::new());
     proptest::prop_assert_eq!(wheel.get_entry(old.run), None);
     proptest::prop_assert_eq!(wheel.next_deadline(), None);
-    proptest::prop_assert!(wheel.by_run.is_empty());
-    proptest::prop_assert!(wheel.by_deadline.is_empty());
+    proptest::prop_assert_eq!(wheel.by_run.len(), 0);
+    proptest::prop_assert_eq!(wheel.by_deadline.len(), 0);
     Ok(())
 }

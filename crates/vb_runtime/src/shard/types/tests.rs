@@ -102,7 +102,7 @@ mod tests {
         match result {
             Ok(q) => {
                 proptest::prop_assert_eq!(q.capacity(), 64);
-                proptest::prop_assert!(q.is_empty());
+                proptest::prop_assert_eq!((q.len(), q.is_empty()), (0, true));
                 proptest::prop_assert!(!q.is_full());
             }
             Err(_e) => {
@@ -134,9 +134,11 @@ mod tests {
     #[test]
     fn command_queue_new_rejects_exceeding_max() -> proptest::test_runner::TestCaseResult {
         let result = ShardCommandQueue::new(MAX_COMMAND_QUEUE_CAPACITY + 1);
-        proptest::prop_assert!(result.is_err());
         match result {
-            Err(RuntimeError::CommandQueueCapacityExceeded { .. }) => {}
+            Err(RuntimeError::CommandQueueCapacityExceeded { capacity, max }) => {
+                proptest::prop_assert_eq!(capacity, MAX_COMMAND_QUEUE_CAPACITY + 1);
+                proptest::prop_assert_eq!(max, MAX_COMMAND_QUEUE_CAPACITY);
+            }
             _other => {
                 return Err(proptest::test_runner::TestCaseError::fail(
                     "unexpected result constructing queue",
@@ -187,7 +189,7 @@ mod tests {
         proptest::prop_assert_eq!(q.enqueue(cmd2.clone()), Ok(()));
         proptest::prop_assert_eq!(q.pop(), Some(cmd1));
         proptest::prop_assert_eq!(q.pop(), Some(cmd2));
-        proptest::prop_assert!(q.is_empty());
+        proptest::prop_assert_eq!((q.len(), q.is_empty()), (0, true));
         Ok(())
     }
 

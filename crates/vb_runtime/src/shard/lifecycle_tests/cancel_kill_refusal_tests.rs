@@ -218,7 +218,12 @@ fn tenant_submissions_validate_inputs_and_probe_journal_at_enqueue()
         caps: CapabilitySet::empty(),
         tenant,
     });
-    proptest::prop_assert!(missing_scoped.is_err());
+    proptest::prop_assert_eq!(
+        missing_scoped,
+        Err(RuntimeError::UnsupportedOperation {
+            operation: "input_schema_mismatch"
+        })
+    );
     let missing_with_inputs = healthy.enqueue(ShardCommand::SubmitTenantWithInputsAndContracts {
         run: RunId::new(50_162),
         workflow: required_workflow.clone(),
@@ -227,7 +232,12 @@ fn tenant_submissions_validate_inputs_and_probe_journal_at_enqueue()
         action_contracts: Box::default(),
         tenant,
     });
-    proptest::prop_assert!(missing_with_inputs.is_err());
+    proptest::prop_assert_eq!(
+        missing_with_inputs,
+        Err(RuntimeError::UnsupportedOperation {
+            operation: "input_schema_mismatch"
+        })
+    );
     proptest::prop_assert_eq!(healthy.command_queue_len(), 0);
     proptest::prop_assert_eq!(healthy.global_cost_usage(), 0);
 

@@ -9,7 +9,6 @@ fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
 #[test]
 fn retry_policy_new_succeeds_with_valid_params() -> proptest::test_runner::TestCaseResult {
     let policy = RetryPolicy::new(3, 100, 2, DelayStrategy::ExponentialBackoff);
-    proptest::prop_assert!(policy.is_ok());
     let policy =
         policy.map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     proptest::prop_assert_eq!(policy.max_attempts(), 3);
@@ -57,7 +56,6 @@ fn retry_policy_default_policy_matches_default_trait() {
 #[test]
 fn retry_policy_new_with_max_u16_attempts() -> proptest::test_runner::TestCaseResult {
     let policy = RetryPolicy::new(u16::MAX, 1000, 1, DelayStrategy::None);
-    proptest::prop_assert!(policy.is_ok());
     proptest::prop_assert_eq!(
         policy
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?
@@ -234,7 +232,7 @@ fn retry_state_write_read_slot_roundtrip() -> proptest::test_runner::TestCaseRes
         current_delay_ms: 0,
     };
     let write_result = state.write_to_slot(&mut frame, slot);
-    proptest::prop_assert!(write_result.is_ok());
+    proptest::prop_assert_eq!(write_result, Ok(()));
     let read_state = RetryState::read_from_slot(&frame, slot)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     proptest::prop_assert_eq!(read_state.current_attempt(), 1);
@@ -684,7 +682,7 @@ fn retry_start_writes_initial_state() -> proptest::test_runner::TestCaseResult {
     let policy = RetryPolicy::new(3, 100, 1, DelayStrategy::Fixed)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     let result = retry_start(&mut frame, &policy, slot);
-    proptest::prop_assert!(result.is_ok());
+    proptest::prop_assert_eq!(result, Ok(()));
     let state = RetryState::read_from_slot(&frame, slot)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     proptest::prop_assert_eq!(state.current_attempt(), 1);
@@ -1164,7 +1162,6 @@ fn retry_policy_with_max_attempts_handles_boundary() -> proptest::test_runner::T
 #[test]
 fn retry_policy_with_none_strategy_succeeds() -> proptest::test_runner::TestCaseResult {
     let policy = RetryPolicy::new(5, 0, 1, DelayStrategy::None);
-    proptest::prop_assert!(policy.is_ok());
     let policy =
         policy.map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     proptest::prop_assert_eq!(policy.strategy(), DelayStrategy::None);
@@ -1174,7 +1171,6 @@ fn retry_policy_with_none_strategy_succeeds() -> proptest::test_runner::TestCase
 #[test]
 fn retry_policy_with_exponential_backoff_succeeds() -> proptest::test_runner::TestCaseResult {
     let policy = RetryPolicy::new(10, 200, 3, DelayStrategy::ExponentialBackoff);
-    proptest::prop_assert!(policy.is_ok());
     let policy =
         policy.map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     proptest::prop_assert_eq!(policy.backoff_multiplier(), 3);

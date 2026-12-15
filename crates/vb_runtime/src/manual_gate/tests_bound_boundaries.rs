@@ -10,15 +10,15 @@ fn deny_is_terminal_without_approval_receipt() -> proptest::test_runner::TestCas
         &input(GateDecision::Deny)?,
     )?;
     proptest::prop_assert_eq!(denied.record.outcome, GateOutcome::Denied);
-    proptest::prop_assert!(denied.record.receipt.is_none());
-    proptest::prop_assert!(denied.bound_receipt.is_none());
+    proptest::prop_assert_eq!(denied.record.receipt.as_ref(), None);
+    proptest::prop_assert_eq!(denied.bound_receipt.as_ref(), None);
     let mut journal = opened_journal(&gate)?;
     journal.push(bound_gate_decision_event(
         gate.gate.run,
         vb_storage::EventSeq::new(2),
         denied,
     ));
-    proptest::prop_assert!(reconstruct_bound_open_gates(&journal)?.is_empty());
+    proptest::prop_assert_eq!(reconstruct_bound_open_gates(&journal)?.len(), 0);
     let replay = replay_bound_gate_history(&journal)?;
     proptest::prop_assert_eq!(replay.len(), 1);
     let outcome = replay
@@ -42,8 +42,8 @@ fn request_more_evidence_keeps_gate_pending_without_receipt()
         &input(GateDecision::RequestMoreEvidence)?,
     )?;
     proptest::prop_assert_eq!(more.record.outcome, GateOutcome::MoreEvidenceRequested);
-    proptest::prop_assert!(more.record.receipt.is_none());
-    proptest::prop_assert!(more.bound_receipt.is_none());
+    proptest::prop_assert_eq!(more.record.receipt.as_ref(), None);
+    proptest::prop_assert_eq!(more.bound_receipt.as_ref(), None);
     let mut journal = opened_journal(&gate)?;
     journal.push(bound_gate_decision_event(
         gate.gate.run,
@@ -76,8 +76,8 @@ fn delegate_records_target_but_leaves_no_approval_receipt() -> proptest::test_ru
         &delegation,
     )?;
     proptest::prop_assert_eq!(delegated.record.outcome, GateOutcome::Delegated);
-    proptest::prop_assert!(delegated.record.receipt.is_none());
-    proptest::prop_assert!(delegated.bound_receipt.is_none());
+    proptest::prop_assert_eq!(delegated.record.receipt.as_ref(), None);
+    proptest::prop_assert_eq!(delegated.bound_receipt.as_ref(), None);
     let mut journal = opened_journal(&gate)?;
     journal.push(bound_gate_decision_event(
         gate.gate.run,
@@ -196,7 +196,7 @@ fn foreign_role_approval_is_rejected_and_gate_stays_pending()
     );
     let journal = opened_journal(&gate)?;
     assert_opening_still_pending(&journal)?;
-    proptest::prop_assert!(replay_bound_gate_history(&journal)?.is_empty());
+    proptest::prop_assert_eq!(replay_bound_gate_history(&journal)?.len(), 0);
     Ok(())
 }
 

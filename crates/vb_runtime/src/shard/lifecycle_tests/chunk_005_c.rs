@@ -212,7 +212,7 @@ fn queued_retry_flushes_emitted_prefix_and_resumes_drive() -> TestCaseResult {
         retry_workflow().map_err(TestCaseError::fail)?,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    prop_assert!(journal.events_for_run(run)?.is_empty());
+    prop_assert_eq!(journal.events_for_run(run)?.len(), 0);
     prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: pending_ticket(&shard, run, StepIdx::new(1), 1)?,
@@ -221,7 +221,13 @@ fn queued_retry_flushes_emitted_prefix_and_resumes_drive() -> TestCaseResult {
         Ok(())
     );
     prop_assert_eq!(shard.tick(), Ok(true));
-    prop_assert!(!journal.events_for_run(run)?.is_empty());
+    prop_assert_eq!(
+        journal
+            .events_for_run(run)?
+            .first()
+            .map(vb_storage::JournalEvent::run_id),
+        Some(run)
+    );
     let state = shard
         .run_state_get(run)
         .ok_or_else(|| TestCaseError::fail("run should exist after queued retry"))?;

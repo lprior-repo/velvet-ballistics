@@ -220,7 +220,7 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        proptest::prop_assert!(result.is_ok(), "drive should succeed: {result:?}");
+        proptest::prop_assert_eq!(result, Ok(RuntimeSignal::Finished(SlotValue::I64(1))));
         let events = evidence.drain();
         proptest::prop_assert!(
             events.len() > 1,
@@ -318,7 +318,7 @@ mod blackhat_engine {
             &CapabilitySet::empty(),
             1,
         );
-        proptest::prop_assert!(result.is_ok(), "expected Ok, got {result:?}");
+        proptest::prop_assert_eq!(result, Ok(RuntimeSignal::Continue));
         proptest::prop_assert_eq!(
             run.pc(),
             StepIdx::new(1),
