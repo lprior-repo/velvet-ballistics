@@ -1,7 +1,7 @@
 //   - `crates/vb_runtime/src/shard/types/runtime_state.rs:3-47`      (RuntimeState, RuntimeEvent)
-//   - `crates/vb_runtime/src/shard/types/shard.rs:49-68`      (ShardStatus, ShardHealth)
+//   - `crates/vb_runtime/src/shard/types/shard.rs:59-82`      (ShardStatus, ShardHealth)
 //   - `crates/vb_runtime/src/shard/types/pending_timer.rs:5-8`, `crates/vb_runtime/src/shard/types/command_queue.rs:1`, `crates/vb_runtime/src/shard/types/command_queue.rs:9-16` (PendingTimerKind,
-//   - `crates/vb_runtime/src/shard/timer_wheel.rs:15-135`   (TimerEntry, TimerWheel)
+//   - `crates/vb_runtime/src/shard/timer_wheel.rs:15-130`   (TimerEntry, TimerWheel)
 //   - `crates/vb_core/src/policy.rs:128-132`                (RuntimePolicy)
 //   - `crates/vb_runtime/src/admission/parts/chunk_002_records.rs:2-13` (RunAdmission)
 //   - `MirrorRuntimeEvent` (9-variant enum)            <- crates/vb_runtime/src/shard/types/runtime_state.rs:20-30
@@ -9,10 +9,10 @@
 //   - `MirrorRuntimeEvent::is_resumable()`             <- crates/vb_runtime/src/shard/types/runtime_state.rs:42-47
 //   - `MirrorRuntimeState` (5-variant enum)            <- crates/vb_runtime/src/shard/types/runtime_state.rs:3-9
 //   - `MirrorRuntimeState::is_resumable()`             <- crates/vb_runtime/src/shard/types/runtime_state.rs:13-15
-//   - `MirrorShardStatus` (11-field struct)            <- crates/vb_runtime/src/shard/types/shard.rs:49-61
-//   - `MirrorShardHealth` (2-variant enum)             <- crates/vb_runtime/src/shard/types/shard.rs:65-68
+//   - `MirrorShardStatus` (13-field struct)            <- crates/vb_runtime/src/shard/types/shard.rs:59-75
+//   - `MirrorShardHealth` (2-variant enum)             <- crates/vb_runtime/src/shard/types/shard.rs:79-82
 //   - `MirrorTimerWheel::len / get_kind / cancel / fire_expired`
-//                                                     <- crates/vb_runtime/src/shard/timer_wheel.rs:122, 127, 75, 88
+//                                                     <- crates/vb_runtime/src/shard/timer_wheel.rs:123, 128, 75, 88
 //   - `MAX_COMMAND_QUEUE_CAPACITY = 65_536`            <- crates/vb_runtime/src/shard/types/command_queue.rs:1
 #[path = "extern_ipc_runtime_transitions.rs"]
 mod production;
@@ -105,39 +105,84 @@ pub const MIRROR_RUNTIME_STATE_RESUMING_TAG: u8 = 3;
 #[allow(non_snake_case)]
 pub const MIRROR_RUNTIME_STATE_FAILED_TAG: u8 = 4;
 
-// `crates/vb_runtime/src/shard/types/shard.rs:65-68`.
+// `crates/vb_runtime/src/shard/types/shard.rs:79-82`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum MirrorShardHealth {
-    // Production variant 0: `ShardHealth::Running` (crates/vb_runtime/src/shard/types/shard.rs:66).
+    // Production variant 0: `ShardHealth::Running` (crates/vb_runtime/src/shard/types/shard.rs:80).
     Running,
-    // Production variant 1: `ShardHealth::ShuttingDown` (crates/vb_runtime/src/shard/types/shard.rs:67).
+    // Production variant 1: `ShardHealth::ShuttingDown` (crates/vb_runtime/src/shard/types/shard.rs:81).
     ShuttingDown,
 }
 
-// `crates/vb_runtime/src/shard/types/shard.rs:49-61`.
+// `crates/vb_runtime/src/shard/types/shard.rs:59-75`.
 pub struct MirrorShardStatus {
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:50): health label.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:60): health label.
     pub health: MirrorShardHealth,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:51): shard can continue ticks.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:61): shard can continue ticks.
     pub running: bool,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:52): graceful shutdown has begun.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:62): graceful shutdown has begun.
     pub shutting_down: bool,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:53): command queue depth.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:63): command queue depth.
     pub command_queue_depth: usize,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:54): command queue capacity.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:64): command queue capacity.
     pub command_queue_capacity: usize,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:55): active runs owned by shard.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:65): active runs owned by shard.
     pub active_runs: usize,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:56): active-run ceiling.
+    // Current reservations (crates/vb_runtime/src/shard/types/shard.rs:67).
+    pub active_usage: production::AggregateResourceUsage,
+    // Independent shard ceiling (crates/vb_runtime/src/shard/types/shard.rs:69).
+    pub aggregate_capacity: Option<production::AggregateResourceCapacity>,
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:70): active-run ceiling.
     pub max_active_runs: usize,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:57): trace ring capacity.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:71): trace ring capacity.
     pub trace_capacity: usize,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:58): trace events dropped on overflow.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:72): trace events dropped on overflow.
     pub trace_dropped: u64,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:59): max steps attempted per tick.
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:73): max steps attempted per tick.
     pub step_budget_per_tick: u64,
-    // Production field (crates/vb_runtime/src/shard/types/shard.rs:60): runtime admission policy.
-    pub runtime_policy: u8,
+    // Production field (crates/vb_runtime/src/shard/types/shard.rs:74): runtime admission policy.
+    pub runtime_policy: production::RuntimePolicy,
+}
+
+// Preserve the ledger snapshot without conflating current usage with the
+// configured ceiling. This projection operates on the structural mirror.
+pub exec fn project_shard_status(status: production::ShardStatus) -> (out: MirrorShardStatus)
+    ensures
+        out.health == match status.health {
+            production::ShardHealth::Running => MirrorShardHealth::Running,
+            production::ShardHealth::ShuttingDown => MirrorShardHealth::ShuttingDown,
+        },
+        out.command_queue_depth == status.command_queue_depth,
+        out.command_queue_capacity == status.command_queue_capacity,
+        out.active_runs == status.active_runs,
+        out.max_active_runs == status.max_active_runs,
+        out.trace_capacity == status.trace_capacity,
+        out.trace_dropped == status.trace_dropped,
+        out.step_budget_per_tick == status.step_budget_per_tick,
+        out.runtime_policy == status.runtime_policy,
+        out.active_usage == status.active_usage,
+        out.aggregate_capacity == status.aggregate_capacity,
+        out.running == status.running,
+        out.shutting_down == status.shutting_down,
+{
+    MirrorShardStatus {
+        health: match status.health {
+            production::ShardHealth::Running => MirrorShardHealth::Running,
+            production::ShardHealth::ShuttingDown => MirrorShardHealth::ShuttingDown,
+        },
+        running: status.running,
+        shutting_down: status.shutting_down,
+        command_queue_depth: status.command_queue_depth,
+        command_queue_capacity: status.command_queue_capacity,
+        active_runs: status.active_runs,
+        active_usage: status.active_usage,
+        aggregate_capacity: status.aggregate_capacity,
+        max_active_runs: status.max_active_runs,
+        trace_capacity: status.trace_capacity,
+        trace_dropped: status.trace_dropped,
+        step_budget_per_tick: status.step_budget_per_tick,
+        runtime_policy: status.runtime_policy,
+    }
 }
 
 pub open spec fn none_terminal(state: int) -> bool {
@@ -156,7 +201,7 @@ pub open spec fn terminal_state(state: int) -> bool {
     completed_terminal(state) || cancelled_terminal(state)
 }
 
-// `crates/vb_runtime/src/shard/transitions.rs:33-44`): terminal
+// `crates/vb_runtime/src/shard/transitions.rs:33-55`): terminal
 pub open spec fn legal_terminal_transition(before: int, after: int) -> bool {
     (none_terminal(before) && terminal_state(after)) || (terminal_state(before) && after == before)
 }
@@ -167,7 +212,7 @@ pub open spec fn timer_eligible(run_exists: bool, terminal: int, cancelled: bool
     run_exists && none_terminal(terminal) && !cancelled
 }
 
-// `crates/vb_runtime/src/shard/types/shard.rs:52`): when `shutting_down
+// `crates/vb_runtime/src/shard/types/shard.rs:62`): when `shutting_down
 pub open spec fn admission_open(state: int) -> bool {
     state == 0
 }
@@ -631,4 +676,4 @@ pub assume_specification[ production::runtime_state_is_resumable ](
 fn main() {
 }
 
-}
+} // verus!

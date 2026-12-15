@@ -1,5 +1,5 @@
 //   - `crates/vb_runtime/src/shard/types/runtime_state.rs:3-47`      (`RuntimeState`,
-//   - `crates/vb_runtime/src/shard/types/shard.rs:49-68`      (`ShardStatus`,
+//   - `crates/vb_runtime/src/shard/types/shard.rs:59-82`      (`ShardStatus`,
 //   - `crates/vb_runtime/src/shard/types/pending_timer.rs:5-8` (`PendingTimerKind`)
 //   - `crates/vb_runtime/src/shard/types/command_queue.rs:1,9-16` (`ShardCommandQueue`,
 //   - `crates/vb_runtime/src/shard/timer_wheel.rs:14-130`   (`TimerEntry`,
@@ -13,16 +13,16 @@
 //   - `RuntimeState` (5-variant enum)                 <- crates/vb_runtime/src/shard/types/runtime_state.rs:3-9
 // Production `crates/vb_runtime/src/shard/types/runtime_state.rs:3-9`
 //   - `RuntimeState::is_resumable()`                  <- crates/vb_runtime/src/shard/types/runtime_state.rs:13-15
-//   - `ShardStatus` (11-field struct)                 <- crates/vb_runtime/src/shard/types/shard.rs:49-61
-// Production `crates/vb_runtime/src/shard/types/shard.rs:49-61`
-//   - `ShardHealth` (2-variant enum)                  <- crates/vb_runtime/src/shard/types/shard.rs:65-68
-// Production `crates/vb_runtime/src/shard/types/shard.rs:65-68`
+//   - `ShardStatus` (13-field struct)                 <- crates/vb_runtime/src/shard/types/shard.rs:59-75
+// Production `crates/vb_runtime/src/shard/types/shard.rs:59-75`
+//   - `ShardHealth` (2-variant enum)                  <- crates/vb_runtime/src/shard/types/shard.rs:79-82
+// Production `crates/vb_runtime/src/shard/types/shard.rs:79-82`
 //   - `MAX_COMMAND_QUEUE_CAPACITY = 65_536`           <- crates/vb_runtime/src/shard/types/command_queue.rs:1
 //   - `ShardCommandQueue` (capacity/depth struct)     <- crates/vb_runtime/src/shard/types/command_queue.rs:9-16
 //   - `PendingTimerKind` (2-variant enum)             <- crates/vb_runtime/src/shard/types/pending_timer.rs:5-8
 // Production `crates/vb_runtime/src/shard/types/pending_timer.rs:5-8`
 //   - `TimerEntry` (4-field struct)                   <- crates/vb_runtime/src/shard/timer_wheel.rs:15-20
-//   - `TimerWheel`                                    <- crates/vb_runtime/src/shard/timer_wheel.rs:28-31
+//   - `TimerWheel`                                    <- crates/vb_runtime/src/shard/timer_wheel.rs:28-33
 //   - `RuntimePolicy` (3 known variants plus mirror fallback)                <- crates/vb_core/src/policy.rs:128-132
 // Production `crates/vb_core/src/policy.rs:128-132`
 //   - `RunAdmission` (current ten-field admission record with direct Serde encoding)
@@ -112,43 +112,93 @@ pub fn runtime_state_is_resumable(state: RuntimeState) -> bool {
     matches!(state, RuntimeState::Resumable)
 }
 
-// Mirror of production `ShardHealth` (shard/types/shard.rs:65-68)
+// Mirror of production `ShardHealth` (shard/types/shard.rs:79-82)
 
-// `crates/vb_runtime/src/shard/types/shard.rs:65-68`. Discriminant set
+// `crates/vb_runtime/src/shard/types/shard.rs:79-82`. Discriminant set
 #[derive(Clone, Copy)]
 pub enum ShardHealth {
-    // Production variant 0: `ShardHealth::Running` (types/shard.rs:66).
+    // Production variant 0: `ShardHealth::Running` (types/shard.rs:80).
     Running,
-    // Production variant 1: `ShardHealth::ShuttingDown` (types/shard.rs:67).
+    // Production variant 1: `ShardHealth::ShuttingDown` (types/shard.rs:81).
     ShuttingDown,
 }
 
-// Mirror of production `ShardStatus` (shard/types/shard.rs:49-61)
+// Production `crates/vb_core/src/budget/aggregate.rs:43-70`
+#[derive(Clone, Copy)]
+pub struct AggregateResourceCapacity {
+    pub max_steps_executable: u64,
+    pub max_action_tickets: u64,
+    pub max_parallel_in_flight: u32,
+    pub max_gather_pages: u64,
+    pub max_gather_items: u64,
+    pub max_result_bytes: u64,
+    pub max_total_slots_written: u64,
+    pub max_timer_entries: u64,
+    pub max_trace_events: u64,
+    pub max_active_runs: u64,
+    pub max_queue_depth: u64,
+    pub max_journal_batch_bytes: u64,
+    pub max_ipc_payload_bytes: u64,
+    pub max_blob_bytes: u64,
+    pub max_input_bytes: u64,
+    pub max_step_budget_per_tick: u64,
+    pub max_transitions_per_tick: u64,
+    pub max_open_gates: u64,
+    pub max_signal_subscriptions: u64,
+    pub max_incident_emissions: u64,
+    pub max_transitions: u64,
+    pub max_journal_bytes_total: u64,
+    pub max_value_store_entries: u64,
+    pub max_cost_units: u64,
+    pub tenant_quota_cost_units: u64,
+    pub global_quota_cost_units: u64,
+}
 
-// `crates/vb_runtime/src/shard/types/shard.rs:49-61`. Field names and
+// Production `crates/vb_core/src/budget/aggregate.rs:73-98`
+#[derive(Clone, Copy)]
+pub struct AggregateResourceUsage {
+    pub max_steps_executable: u64,
+    pub max_action_tickets: u64,
+    pub max_parallel_in_flight: u64,
+    pub max_gather_pages: u64,
+    pub max_gather_items: u64,
+    pub max_result_bytes: u64,
+    pub max_total_slots_written: u64,
+    pub max_timer_entries: u64,
+    pub max_trace_events: u64,
+    pub max_active_runs: u64,
+    pub max_queue_depth: u64,
+    pub max_journal_batch_bytes: u64,
+    pub max_ipc_payload_bytes: u64,
+    pub max_blob_bytes: u64,
+    pub max_input_bytes: u64,
+    pub max_step_budget_per_tick: u64,
+    pub max_transitions_per_tick: u64,
+    pub max_open_gates: u64,
+    pub max_signal_subscriptions: u64,
+    pub max_incident_emissions: u64,
+    pub max_transitions: u64,
+    pub max_journal_bytes_total: u64,
+    pub max_value_store_entries: u64,
+    pub max_cost_units: u64,
+}
+
 #[derive(Clone, Copy)]
 pub struct ShardStatus {
-    // Production field (types/shard.rs:50).
     pub health: ShardHealth,
-    // Production field (types/shard.rs:51).
     pub running: bool,
-    // Production field (types/shard.rs:52).
     pub shutting_down: bool,
-    // Production field (types/shard.rs:53).
     pub command_queue_depth: usize,
-    // Production field (types/shard.rs:54).
     pub command_queue_capacity: usize,
-    // Production field (types/shard.rs:55).
     pub active_runs: usize,
-    // Production field (types/shard.rs:56).
+    /// Current reservations. Graceful shutdown releases these even if run state remains.
+    pub active_usage: AggregateResourceUsage,
+    /// Shard-local limits, configured independently of the shared cost ledger.
+    pub aggregate_capacity: Option<AggregateResourceCapacity>,
     pub max_active_runs: usize,
-    // Production field (types/shard.rs:57).
     pub trace_capacity: usize,
-    // Production field (types/shard.rs:58).
     pub trace_dropped: u64,
-    // Production field (types/shard.rs:59).
     pub step_budget_per_tick: u64,
-    // Production field (types/shard.rs:60).
     pub runtime_policy: RuntimePolicy,
 }
 
@@ -206,7 +256,7 @@ pub struct TimerEntry {
     pub kind: PendingTimerKind,
 }
 
-// at `crates/vb_runtime/src/shard/timer_wheel.rs:28-31`.
+// at `crates/vb_runtime/src/shard/timer_wheel.rs:28-33`.
 #[derive(Clone)]
 pub struct TimerWheel {
     pub pending: usize,
@@ -214,7 +264,7 @@ pub struct TimerWheel {
 }
 
 impl TimerWheel {
-    // Production `TimerWheel::new` at timer_wheel.rs:36-40.
+    // Production `TimerWheel::new` at timer_wheel.rs:37-44.
     #[verifier::external]
     pub fn new() -> Self {
         Self {
@@ -223,19 +273,19 @@ impl TimerWheel {
         }
     }
 
-    // Production `TimerWheel::len` at timer_wheel.rs:117-119.
+    // Production `TimerWheel::len` at timer_wheel.rs:123-125.
     #[verifier::external]
     pub fn len(&self) -> usize {
         self.pending
     }
 
-    // Production `TimerWheel::get_kind` at timer_wheel.rs:122-124.
+    // Production `TimerWheel::get_kind` at timer_wheel.rs:128-130.
     #[verifier::external]
     pub fn get_kind(&self, run: u64) -> Option<PendingTimerKind> {
         self.kinds.get(&run).copied()
     }
 
-    // Production `TimerWheel::cancel` at timer_wheel.rs:74-82.
+    // Production `TimerWheel::cancel` at timer_wheel.rs:75-86.
     #[verifier::external]
     pub fn cancel(&mut self, run: u64) -> bool {
         if self.kinds.remove(&run).is_some() {
@@ -246,7 +296,7 @@ impl TimerWheel {
         }
     }
 
-    // Production `TimerWheel::fire_expired` at timer_wheel.rs:87-103.
+    // Production `TimerWheel::fire_expired` at timer_wheel.rs:88-108.
     #[verifier::external]
     pub fn fire_expired(&mut self, _now: u64) -> Vec<TimerEntry> {
         Vec::new()
