@@ -35,11 +35,13 @@ path_target_is_proof_kernels() {
 verify_queue_selection() {
     local proof="$1" writer="$REPO_ROOT/crates/vb_storage/src/queue/writer/group"
     local body="$writer/selection.rs"
+    local queue="$REPO_ROOT/crates/vb_storage/src/queue"
+    check_binding writer "$queue/mod.rs" "$queue/writer.rs" "$queue/writer/flush.rs" || return 1
     # Pin the small, unverified caller as a drift check. Normalize indentation and line breaks.
     # Only selection.rs and the proof itself are checked by Verus.
     check_binding source queue "$writer.rs" "$proof" "$body" || return 1
     verify_production_body queue "$proof" "$body" \
-        initial commit retire restart selection::select_group select_and_commit
+        initial commit retire restart selection::select_group select_and_commit mixed_run_projection
 }
 
 verify_shard_reservations() {

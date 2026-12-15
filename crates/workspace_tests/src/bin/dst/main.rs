@@ -19,12 +19,13 @@ const HELP: &str = "cargo dst [check|release|verify]
   plan WORKERS             print seed allocations as JSON
   shard WORKERS WORKER     run the selected zero-based worker's seeded tests
   schedule SEED            replay a virtual-clock ordering in the model
-  example                  emit a synthetic queue trace
+  example [storage]        emit a synthetic or two-run Fjall trace
   replay [WRITER]          replay a queue trace from stdin
   minimize WRITER          reduce a failing queue trace from stdin
 
-WRITER is correct (default), duplicate or competing. The last two inject
-synthetic faults. Use VB_DST_SEED, VB_DST_CASES and VB_DST_WORKFLOW_CASES
+WRITER is correct (default), duplicate, competing or storage. Duplicate
+and competing inject synthetic faults. Storage runs a fresh temporary
+Fjall database with two runs, and only accepts storage traces. Use VB_DST_SEED, VB_DST_CASES and VB_DST_WORKFLOW_CASES
 for check, plan and shard. Use VB_DST_WORKFLOW_SEED for an independent
 workflow start when planning or sharding.";
 
@@ -65,6 +66,7 @@ fn plan(workers: u64, release: bool, independent: bool) -> Result<seedplan::Plan
 fn trace_command(command: &str, fault: &str) -> Result<(), String> {
     let mode = match fault {
         "correct" => traces::Writer::Correct,
+        "storage" => traces::Writer::Storage,
         "duplicate" => traces::Writer::Duplicate,
         "competing" => traces::Writer::Competing,
         _ => return Err("unknown writer".into()),
@@ -74,9 +76,15 @@ fn trace_command(command: &str, fault: &str) -> Result<(), String> {
         .take(8193)
         .read_to_string(&mut text)
         .map_err(|_| "invalid trace input")?;
-    let ops = traces::parse(&text).map_err(|e| format!("trace {e:?}"))?;
+    let ops = traces::parse(&text, mode).map_err(|e| format!("trace {e:?}"))?;
     if command == "minimize" {
-        let reduced = traces::minimize(&ops, mode, 4096).map_err(|e| format!("reduction {e:?}"))?;
+        let budget = if mode == traces::Writer::Storage {
+            128
+        } else {
+            4096
+        };
+        let reduced =
+            traces::minimize(&ops, mode, budget).map_err(|e| format!("reduction {e:?}"))?;
         writeln!(
             std::io::stderr().lock(),
             "{} replay attempts, {:?}",
@@ -87,7 +95,7 @@ fn trace_command(command: &str, fault: &str) -> Result<(), String> {
         write!(
             std::io::stdout().lock(),
             "{}",
-            traces::encode(&reduced.ops).map_err(|e| format!("{e:?}"))?
+            traces::encode(&reduced.ops, mode).map_err(|e| format!("{e:?}"))?
         )
         .map_err(|e| e.to_string())?;
     } else {
@@ -127,11 +135,16 @@ fn run(args: &[&str]) -> Result<(), String> {
             writeln!(std::io::stdout().lock(), "{history:?}").map_err(|e| e.to_string())?;
             Ok(())
         }
-        ["example"] => {
+        ["example"] | ["example", "storage"] => {
+            let (ops, writer) = if args.len() == 2 {
+                (traces::STORAGE_EXAMPLE, traces::Writer::Storage)
+            } else {
+                (traces::EXAMPLE, traces::Writer::Correct)
+            };
             write!(
                 std::io::stdout().lock(),
                 "{}",
-                traces::encode(traces::EXAMPLE).map_err(|e| format!("{e:?}"))?
+                traces::encode(ops, writer).map_err(|e| format!("{e:?}"))?
             )
             .map_err(|e| e.to_string())?;
             Ok(())

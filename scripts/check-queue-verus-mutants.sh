@@ -9,6 +9,7 @@ trap 'rm -rf -- "$work"' EXIT
 rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 audit="$PWD/scripts/check-verus-production-binding.sh"
 manifest="$PWD/Cargo.toml"
+queue=crates/vb_storage/src/queue
 group=crates/vb_storage/src/queue/writer/group
 proof=verification/verus/queue_crash.rs
 budget=crates/vb_core/src/budget
@@ -17,6 +18,9 @@ mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
 cp "$budget.rs" "$work/$budget.rs"
 cp "$budget/dimension.rs" "$work/$budget/dimension.rs"
 cp "$reservations" "$work/$reservations"
+cp "$queue/mod.rs" "$work/$queue/mod.rs"
+cp "$queue/writer.rs" "$work/$queue/writer.rs"
+cp "$queue/writer/flush.rs" "$work/$queue/writer/flush.rs"
 cp "$group.rs" "$work/$group.rs"
 cp "$group/selection.rs" "$work/$group/selection.rs"
 cp "$proof" "$work/$proof"
@@ -46,6 +50,8 @@ postcondition_mutant() {
 
 postcondition_mutant "$proof" "$group/selection.rs" \
     'selected > 0 && candidate > limit' 'candidate > limit' 'oversized first group rejected'
+postcondition_mutant "$proof" "$proof" \
+    '(73 + row % 2, row / 2)' '(73, row / 2)' 'mixed run keys alias'
 postcondition_mutant "$reservations" "$budget/dimension.rs" \
     'current.checked_add(requested)' 'current.checked_sub(requested)' 'reservation subtracts'
 postcondition_mutant "$reservations" "$budget/dimension.rs" \
@@ -66,6 +72,38 @@ expect_rejected_binding() {
 }
 
 # Change only the production writer. Each probe must fail for the intended reason.
+# A separate group module can satisfy its own imports while bypassing the verified file.
+mkdir -p "$queue/writer/shadow"
+cp "$group.rs" "$queue/writer/shadow/group.rs"
+cp "$group/selection.rs" "$queue/writer/shadow/selection.rs"
+cp "$queue/writer.rs" original.rs
+replace_once "$queue/writer.rs" 'mod group;' '#[path = "writer/shadow/group.rs"] mod group;'
+expect_rejected_binding 'writer redirects group module' 'queue parent module mismatch'
+mv original.rs "$queue/writer.rs"
+
+cp "$queue/writer/flush.rs" original.rs
+replace_once "$queue/writer/flush.rs" 'selected_flush_len(&state, self.batch_size)?' \
+    'selected_flush_len(&state, usize::MAX)?'
+expect_rejected_binding 'flush ignores batch limit' 'queue flush selection wiring mismatch'
+mv original.rs "$queue/writer/flush.rs"
+
+cp "$queue/writer/flush.rs" original.rs
+replace_once "$queue/writer/flush.rs" 'if length == 0 {' \
+    'let length = length.min(1); if length == 0 {'
+expect_rejected_binding 'flush shadows selected length' 'queue selected length use mismatch'
+mv original.rs "$queue/writer/flush.rs"
+
+cp "$queue/writer/flush.rs" original.rs
+replace_once "$queue/writer/flush.rs" 'if length == 0 {' 'if length > 0 {'
+expect_rejected_binding 'flush inverts empty check' 'queue selected length use mismatch'
+mv original.rs "$queue/writer/flush.rs"
+
+cp "$queue/writer/flush.rs" original.rs
+replace_once "$queue/writer/flush.rs" 'commit_prepared(prepared, journal)?;' \
+    '#[cfg(test)] commit_prepared(prepared, journal)?;'
+expect_rejected_binding 'commit limited to tests' 'queue selected length use mismatch'
+mv original.rs "$queue/writer/flush.rs"
+
 writer_mutant() {
     cp "$group.rs" original.rs
     replace_once "$group.rs" "$1" "$2"

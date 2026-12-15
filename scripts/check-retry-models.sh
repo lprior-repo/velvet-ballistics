@@ -13,11 +13,109 @@ specs=$(cd "$(dirname "$0")/../specs" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
+# Check the exact configs passed to TLC. Dropping a property can leave every
+# graph count unchanged. Ignore indentation and blank lines only.
+for cfg in RetryFSM RetryFSM_test RetryJournal RetryJournal_test ResumeStateMachine; do
+    cp "$specs/$cfg.cfg" "$work/"
+    printf '[%s]\n' "$cfg" >> "$work/configs"
+    awk 'NF {$1=$1; print}' "$work/$cfg.cfg" >> "$work/configs"
+done
+diff -u - "$work/configs" <<'CONFIGS'
+[RetryFSM]
+SPECIFICATION Spec
+CONSTANT
+RunId = {1, 2}
+StepId = {1, 2}
+MaxAttemptsValue = 2
+INVARIANT
+TypeOK
+INVARIANT
+NoDoubleRetryAfterExhaustion
+INVARIANT
+RetryExhaustionIsTyped
+INVARIANT
+NoSilentSaturation
+INVARIANT
+FramePCResetOnRetry
+PROPERTY
+EventuallyTerminalOrExhausted
+CHECK_DEADLOCK FALSE
+[RetryFSM_test]
+SPECIFICATION Spec
+CONSTANT
+RunId = {1}
+StepId = {1, 2}
+MaxAttemptsValue = 3
+INVARIANT
+NoDoubleRetryAfterExhaustion
+[RetryJournal]
+SPECIFICATION Spec
+CONSTANT
+RunId = {1}
+SeqId = {0, 1}
+StepId = {1}
+AttemptId = {0, 1}
+INVARIANT TypeOK
+INVARIANT StoredEventsHaveTheirOwnKey
+INVARIANT AbsentKeysAreNull
+INVARIANT InsertedCountEqualsStoredKeyCount
+INVARIANT AcceptedQueuedDuplicateDoesNotInsert
+INVARIANT AcceptedDuplicateMatchesStoredEvent
+INVARIANT HistoryMatchesStoredKeys
+INVARIANT SameStepAttemptDifferentSeqCanCoexist
+CONSTRAINT StateConstraint
+CHECK_DEADLOCK FALSE
+[RetryJournal_test]
+SPECIFICATION Spec
+CONSTANT
+RunId = {1}
+SeqId = {0, 1}
+StepId = {1, 2}
+AttemptId = {0, 1}
+INVARIANT
+TypeOK
+StoredEventsHaveTheirOwnKey
+AcceptedQueuedDuplicateDoesNotInsert
+AcceptedDuplicateMatchesStoredEvent
+HistoryMatchesStoredKeys
+CONSTRAINT StateConstraint
+CHECK_DEADLOCK FALSE
+[ResumeStateMachine]
+SPECIFICATION Spec
+CONSTANTS
+RunIds = {r1, r2}
+MaxJournalLength = 5
+MaxOpLogLength = 10
+INVARIANT TypeOK
+INVARIANT ResumingImpliesResumedJournal
+INVARIANT SuccessfulResumeHasResumedJournal
+INVARIANT DriveFailureLeavesResumedJournal
+INVARIANT RecordedDriveFailuresHaveResumedJournal
+INVARIANT AppendFailureRollsBackToResumable
+INVARIANT DriveContinueAfterResumedAppend
+INVARIANT JournalMatchesLog
+CONSTRAINT StateConstraint
+CHECK_DEADLOCK FALSE
+CONFIGS
+
 check_model() {
-    local model=$1 cfg=$2 variant=$3 invariant=${4:-}
-    local dir="$work/$cfg-$variant" status=0
+    local model=$1 cfg=$2 variant=$3 property=${4:-}
+    local dir="$work/$cfg-$variant" status=0 generated distinct
+    local expected=12 diagnostic="Invariant $property is violated."
+    if [[ $variant == no-fairness ]]; then
+        expected=13
+        diagnostic="Temporal property $property was violated."
+    fi
+    case "$cfg" in
+        RetryFSM) generated=10713 distinct=1764 ;;
+        RetryFSM_test) generated=289 distinct=72 ;;
+        RetryJournal) generated=13713 distinct=857 ;;
+        RetryJournal_test) generated=173601 distinct=5425 ;;
+        ResumeStateMachine) generated=36221 distinct=12552 ;;
+        *) echo "Unknown TLC configuration $cfg" >&2; exit 1 ;;
+    esac
     mkdir "$dir"
-    cp "$specs/$cfg.cfg" "$dir/"
+    cp "$work/$cfg.cfg" "$dir/"
     cp "$work/$variant/$model.tla" "$dir/"
     printf '%s.cfg (%s)\n' "$cfg" "$variant"
     (
@@ -26,14 +124,15 @@ check_model() {
             -workers 1 -seed 0 -fp 0 -config "$cfg.cfg" "$model"
     ) >"$dir/tlc.log" 2>&1 || status=$?
     if [[ "$variant" == baseline ]]; then
-        # Reject a vacuous check that never left the initial state.
+        # Losing all StartStep edges still leaves multiple AddRun states.
         if [[ $status == 0 ]] &&
-            grep -Fq 'Model checking completed. No error has been found.' "$dir/tlc.log" &&
-            grep -E '^[0-9]+ states generated, ([2-9]|[1-9][0-9]+) distinct states found, 0 states left on queue\.$' "$dir/tlc.log"; then
+            grep -Fxq 'Model checking completed. No error has been found.' "$dir/tlc.log" &&
+            { [[ $cfg != RetryFSM ]] || grep -Fq 'Finished checking temporal properties' "$dir/tlc.log"; } &&
+            grep -Fx "$generated states generated, $distinct distinct states found, 0 states left on queue." "$dir/tlc.log"; then
             return
         fi
-    elif [[ $status == 12 ]] && grep -Fxq "Error: Invariant $invariant is violated." "$dir/tlc.log"; then
-        printf 'Mutant caught by %s\n' "$invariant"
+    elif [[ $status == "$expected" ]] && grep -Fxq "Error: $diagnostic" "$dir/tlc.log"; then
+        printf 'Mutant caught by %s\n' "$property"
         return
     fi
     cat "$dir/tlc.log" >&2
@@ -43,6 +142,16 @@ check_model() {
 
 mkdir "$work"/{baseline,accept-all,ignore-action,write-on-refusal}
 cp "$specs"/{RetryFSM,RetryJournal,ResumeStateMachine}.tla "$work/baseline/"
+
+# Re-enter Running on exhaustion. The primary and reduced configurations
+# must both reach the attempt bound and reject that transition.
+mkdir "$work"/{retry-exhausted,no-fairness}
+fsm="$work/baseline/RetryFSM.tla"
+sed '/error |-> "RetryExhausted"/s/state |-> "Failed"/state |-> "Running"/' \
+    "$fsm" > "$work/retry-exhausted/RetryFSM.tla"
+# With no fairness obligation a running step can stutter forever.
+sed '/^Spec ==/s/ Fairness$/ TRUE/' "$fsm" > "$work/no-fairness/RetryFSM.tla"
+
 journal="$work/baseline/RetryJournal.tla"
 if [[ $(grep -Fc 'ELSE IF events[k] = e THEN' "$journal") != 1 ]]; then
     echo 'Expected one queued duplicate equality check in RetryJournal.tla' >&2
@@ -72,3 +181,7 @@ for variant in accept-all ignore-action; do
         check_model RetryJournal "$cfg" "$variant" AcceptedDuplicateMatchesStoredEvent
     done
 done
+for cfg in RetryFSM RetryFSM_test; do
+    check_model RetryFSM "$cfg" retry-exhausted NoDoubleRetryAfterExhaustion
+done
+check_model RetryFSM RetryFSM no-fairness EventuallyTerminalOrExhausted

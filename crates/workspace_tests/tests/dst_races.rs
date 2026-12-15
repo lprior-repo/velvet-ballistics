@@ -4,6 +4,8 @@
 
 #[path = "../src/bin/dst/clock/driver.rs"]
 pub mod driver;
+#[path = "dst_races/multi.rs"]
+mod multi;
 use driver::{Clock, Decision, Driver};
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::action::{

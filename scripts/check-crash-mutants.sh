@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check journal group boundaries across process death and optional WAL sync.
+# Check journal group boundaries, optional WAL sync and lost-report replay.
 set -euo pipefail
 
 if [[ $# -gt 1 || ($# == 1 && $1 != --wal-sync) ]]; then
@@ -57,11 +57,12 @@ check_group_mutant split_group \
 check_group_mutant overflush \
     'Selection::Stop => break,' 'Selection::Stop => return Ok(state.pending.len()),' \
     'crash schedule group=0 phase=86 split retry group 0..1 limit=2'
+cp group.original "$group"
 
 if [[ ${1:-} == --wal-sync ]]; then
-    cp group.original "$group"
     scripts/check-wal-sync.sh
     flush=crates/vb_storage/src/queue/writer/flush.rs
+    cp "$flush" flush.original
     ./replace-once "$flush" "$flush" "Some(fjall::PersistMode::SyncAll)" "Some(fjall::PersistMode::Buffer)"
     status=0
     scripts/check-wal-sync.sh >buffer.log 2>&1 || status=$?
@@ -71,4 +72,46 @@ if [[ ${1:-} == --wal-sync ]]; then
         exit 1
     fi
     echo 'Killed: buffer_without_sync'
+    cp flush.original "$flush"
 fi
+
+# Exercise the production queue through the private DST binary. The only
+# change between builds is refusal of an identical, already durable event.
+build_dst() {
+    cargo build --locked --quiet -p velvet-ballistics-workspace-tests --bin dst
+}
+
+dst="$CARGO_TARGET_DIR/debug/dst"
+build_dst
+"$dst" example storage > full.trace
+printf '%s\n' 'storage-v1 runs73+74-groups121 empty' submit ack drop restart submit ack > expected.trace
+for trace in full expected; do
+    "$dst" replay storage < "$trace.trace"
+done
+echo 'Baseline passed: storage replay'
+
+stage=crates/vb_storage/src/queue/writer/stage.rs
+./replace-once "$stage" "$stage" 'if existing == *event {
+            return Ok(());
+        }' 'drop(existing);'
+build_dst
+
+require_duplicate_refusal() {
+    local trace=$1 status=0
+    local refusal='Failure \{[^{}]*operation: Ack, [^{}]*actual: DuplicateRefusal\(74, 0\) \}'
+    "$dst" replay storage < "$trace.trace" > "$trace.out" 2> "$trace.err" || status=$?
+    # Match the first failure itself. Step counts change during reduction.
+    if [[ $status != 1 ]] ||
+        ! grep -Eo "$refusal" "$trace.out" > "$trace.failure"; then
+        cat "$trace.out" "$trace.err" >&2
+        echo "Expected DuplicateRefusal(74, 0) on Ack during $trace replay" >&2
+        exit 1
+    fi
+}
+
+require_duplicate_refusal full
+"$dst" minimize storage < full.trace > reduced.trace
+diff -u expected.trace reduced.trace
+require_duplicate_refusal reduced
+diff -u full.failure reduced.failure
+echo 'Killed: reject_identical_redelivery'

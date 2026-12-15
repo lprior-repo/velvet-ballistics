@@ -1,6 +1,9 @@
 //! Validate caller wiring and Verus JSON for the production binding gates.
 #![forbid(unsafe_code)]
 
+#[path = "dst-verus/writer.rs"]
+mod writer;
+
 use regex::Regex;
 use serde::Deserialize;
 use std::io::Write;
@@ -178,18 +181,42 @@ fn report(label: &str, proof: &str, names: &[String]) -> Check {
     }
 }
 
+fn postcondition_at(diagnostic: &str, body: &str) -> bool {
+    let marker = format!("{body}:");
+    let mut lines = diagnostic.lines();
+    while let Some(message) = lines.next() {
+        if message != "error: postcondition not satisfied" {
+            continue;
+        }
+        let Some(location) = lines
+            .next()
+            .and_then(|line| line.trim().strip_prefix("--> "))
+        else {
+            continue;
+        };
+        let Some((parent, _)) = location.rsplit_once(&marker) else {
+            continue;
+        };
+        if !parent.is_empty() && !parent.ends_with('/') {
+            continue;
+        }
+        if !body.ends_with("/queue_crash.rs") {
+            return true;
+        }
+        // Reject an unrelated failed lemma even when the error total is one.
+        if lines
+            .clone()
+            .take_while(|line| !line.is_empty())
+            .any(|line| line.contains("pub proof fn mixed_run_projection("))
+        {
+            return true;
+        }
+    }
+    false
+}
 fn failure(body: &str) -> Check {
     let diagnostic = fs::read_to_string("failure.log")?;
-    let target = format!("/{body}:");
-    if !diagnostic
-        .lines()
-        .zip(diagnostic.lines().skip(1))
-        .any(|(msg, loc)| {
-            msg == "error: postcondition not satisfied"
-                && loc.trim().starts_with("--> ")
-                && loc.contains(&target)
-        })
-    {
+    if !postcondition_at(&diagnostic, body) {
         return Err(diagnostic.into());
     }
     let report: Report = serde_json::from_reader(io::stdin().lock())?;
@@ -197,7 +224,7 @@ fn failure(body: &str) -> Check {
     let expected = if body.ends_with("/dimension.rs") {
         4
     } else {
-        5
+        6
     };
     if !status.success
         && !status.encountered_vir_error
@@ -213,6 +240,7 @@ fn failure(body: &str) -> Check {
 
 fn run(args: &[String]) -> Check {
     match args {
+        [cmd, queue, parent, flush] if cmd == "writer" => writer::check(queue, parent, flush),
         [cmd, label, caller, proof, body] if cmd == "source" => source(label, caller, proof, body),
         [cmd, label, proof, names @ ..] if cmd == "report" => report(label, proof, names),
         [cmd, body] if cmd == "failure" => failure(body),

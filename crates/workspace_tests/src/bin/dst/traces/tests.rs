@@ -3,6 +3,13 @@ use super::*;
 use Op::*;
 use Writer::*;
 
+fn parse(text: &str) -> Result<Vec<Op>, Error> {
+    super::parse(text, Correct)
+}
+fn encode(ops: &[Op]) -> Result<String, Error> {
+    super::encode(ops, Correct)
+}
+
 const REDUCED: &[Op] = &[Submit, Ack, Drop, Restart, Submit, SyncFail, Ack];
 const WRONG: &[Op] = &[Submit, Ack, Drop, Restart, Submit, Ack];
 
@@ -127,6 +134,21 @@ fn changing_confirmation_rejected() {
         replay(ops, if count == 1 { Duplicate } else { Correct })
     });
     assert_eq!(unstable, Err(Error::Unstable));
+
+    // The reference reduction takes 39 calls including initial replay,
+    // prerequisite checks, trial evaluations and their confirmations.
+    for fail_at in 1..=39 {
+        let mut attempts = 0usize;
+        let result = reduce(EXAMPLE, 256, |ops| {
+            attempts = attempts.saturating_add(1);
+            if attempts == fail_at {
+                return Err(Error::Storage);
+            }
+            replay(ops, Competing)
+        });
+        assert_eq!(result, Err(Error::Storage), "backend call {fail_at}");
+        assert_eq!(attempts, fail_at);
+    }
 }
 
 #[test]

@@ -13,7 +13,7 @@ pub(super) fn reduce(
     }
     let original = run(ops)?;
     let failure = original.failure.ok_or(Error::NoFailure)?;
-    if run(ops) != Ok(original) {
+    if run(ops)? != original {
         return Err(Error::Unstable);
     }
     // Replay stops at first divergence, so both initial runs exercised exactly this prefix.
@@ -32,11 +32,17 @@ pub(super) fn reduce(
             let mut trial = best.ops.clone();
             trial.drain(start..start.saturating_add(width));
             best.attempts = best.attempts.saturating_add(1);
-            if let Ok(observed) = run(&trial)
-                && observed.failure == Some(failure)
-            {
+            // Deletion may remove a prerequisite or the entire trace. A backend
+            // error means the candidate was never tested and must reach the caller.
+            let observed = match run(&trial) {
+                Ok(outcome) => Some(outcome),
+                Err(Error::Prerequisite) => None,
+                Err(Error::Size) if trial.is_empty() => None,
+                Err(error) => return Err(error),
+            };
+            if let Some(observed) = observed.filter(|outcome| outcome.failure == Some(failure)) {
                 best.attempts = best.attempts.saturating_add(1);
-                if run(&trial) == Ok(observed) {
+                if run(&trial)? == observed {
                     trial.truncate(observed.steps);
                     best.ops = trial;
                     start = 0;

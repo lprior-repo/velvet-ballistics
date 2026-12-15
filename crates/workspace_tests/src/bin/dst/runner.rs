@@ -228,6 +228,14 @@ pub(super) fn campaign(plan: &Plan) -> Result<(), String> {
         &["poisoned_writer_stops_both_flush_modes_before_staging_or_retirement"],
     )?;
     run.test("vb_storage", &["--lib"], &["_dst"])?;
+    run.test(
+        "vb_storage",
+        &["--lib"],
+        &[
+            "journal::tests::persist_corrupt_snapshot_survives_reopen_and_fails_closed",
+            "--exact",
+        ],
+    )?;
     for long in [
         "replay_survives_second_crash",
         "torn_tail::every_buffered_tail_prefix_recovers_whole_groups",

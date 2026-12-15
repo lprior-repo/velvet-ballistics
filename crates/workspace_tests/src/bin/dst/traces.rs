@@ -1,4 +1,4 @@
-//! Synthetic in-memory lost-acknowledgement reducer. No production storage or wire formats.
+//! Bounded lost-acknowledgement traces with separate synthetic and Fjall backends.
 //! Synthetic run 73 commits the groups `[0]`, `[1, 2]` and `[3]`.
 //! Replay stops at the first divergence and reports the processed prefix length.
 
@@ -34,6 +34,7 @@ pub(crate) enum Writer {
     Correct,
     Duplicate,
     Competing,
+    Storage,
 }
 
 /// A closed vocabulary keeps diagnostics independent of untrusted input values.
@@ -46,6 +47,7 @@ pub(crate) enum Error {
     Budget,
     NoFailure,
     Unstable,
+    Storage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +55,7 @@ pub(crate) enum Invariant {
     DurableRows,
     ClientAck,
     PendingGroups,
+    FlushReport,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,6 +66,9 @@ pub(crate) enum Class {
     Advanced,
     Stale,
     ExactQueue,
+    ExactReport,
+    DuplicateRefusal(u64, u64),
+    Premature,
 }
 
 /// Identity excludes the step number and mutable counters.
@@ -99,49 +105,10 @@ fn check_size(n: usize) -> Result<(), Error> {
     }
 }
 
-/// Parse only synthetic operation names, with one command per line.
-pub(crate) fn parse(text: &str) -> Result<Vec<Op>, Error> {
-    if text.len() > MAX_BYTES {
-        return Err(Error::Size);
-    }
-    let mut lines = text.lines();
-    if lines.next() != Some(HEADER) {
-        return Err(Error::Header);
-    }
-    let mut ops = Vec::new();
-    for line in lines {
-        if ops.len() == MAX_OPS {
-            return Err(Error::Size);
-        }
-        ops.push(match line {
-            "submit" => Op::Submit,
-            "ack" => Op::Ack,
-            "drop" => Op::Drop,
-            "restart" => Op::Restart,
-            "sync_fail" => Op::SyncFail,
-            "inspect" => Op::Inspect,
-            _ => return Err(Error::Operation),
-        });
-    }
-    check_size(ops.len())?;
-    Ok(ops)
-}
-
-pub(crate) fn encode(ops: &[Op]) -> Result<String, Error> {
-    check_size(ops.len())?;
-    let mut text = format!("{HEADER}\n");
-    for op in ops {
-        text.push_str(match op {
-            Op::Submit => "submit\n",
-            Op::Ack => "ack\n",
-            Op::Drop => "drop\n",
-            Op::Restart => "restart\n",
-            Op::SyncFail => "sync_fail\n",
-            Op::Inspect => "inspect\n",
-        });
-    }
-    Ok(text)
-}
+mod codec;
+pub(crate) use codec::{encode, parse};
+mod storage;
+pub(crate) use storage::STORAGE_EXAMPLE;
 
 #[derive(Default)]
 struct Oracle {
@@ -262,6 +229,9 @@ impl Worker {
 
 pub(crate) fn replay(ops: &[Op], writer: Writer) -> Result<Outcome, Error> {
     check_size(ops.len())?;
+    if writer == Writer::Storage {
+        return storage::replay(ops);
+    }
     let mut oracle = Oracle::default();
     let mut worker = Worker::default();
     let mut failure = None;

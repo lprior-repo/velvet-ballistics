@@ -58,14 +58,60 @@ It repeats candidate failures and rejects traces that lose a prerequisite.
 The replay format belongs to the test tool and never enters serialized V1 events.
 
 `schedule` enumerates 24 permutations of cancellation, completion, a lost
-reply and restart in a virtual-clock model. The reducer uses a synthetic queue.
-The production paths are exercised separately. `dst_races` checks both
-delivery orders at three delays with the shared scheduling driver, real runtime and a volatile journal.
+reply and restart in a virtual-clock model. The default trace uses a synthetic
+queue. `dst_races` checks both delivery orders at three delays with the
+shared scheduling driver, real runtime and a volatile journal. Four more
+histories keep two workflows live on one shard. The surviving workflow must
+retain its entire frame, action ticket and reservations through stale and
+wrong-fence completions. Each history runs twice.
 `dst_lostack` restarts five storage workers, withholds a report, rejects a
 conflicting retry and checks identical redelivery. A separate Rust model
 predicts queue observations, client reports and durable prefixes, including
 the encoded record bytes. The workers follow fixed schedules.
 A shared clock spanning IPC, retries and durable recovery remains future work.
+
+### Two-run queue replay
+
+The mixed-run trace keeps the three atomic groups from `specs/QueueCrash.tla`. The following table maps its one-based rows to journal keys and shows the only legal durable prefixes. Each pair is a run ID and an event sequence number.
+
+| Committed groups | Newly committed model rows | Newly committed keys | Run 73 length | Run 74 length |
+|---|---|---|---|---|
+| 0 | none | none | 0 | 0 |
+| 1 | 1 | (73, 0) | 1 | 0 |
+| 2 | 2 and 3 | (74, 0) and (73, 1) | 2 | 1 |
+| 3 | 4 | (74, 1) | 2 | 2 |
+
+`AtomicPrefix` and `NoDuplicates` exclude half of the mixed pair and repeated rows. `PrefixMonotonic` rules out rollback across crashes. `AcknowledgedRowsCommitted` covers the writer's retirement cursor. A client can still miss a reply after retirement. The client ledger in `dst_lostack.rs` checks that separate failure mode for one run.
+
+PO-VERUS-032 in `verification/verus/queue_crash.rs` connects production `select_group` at target one to `commit`. The `retire` and `restart` lemmas preserve `valid` for the zero-based boundaries `[0, 1, 3, 4]`. The additional `mixed_run_projection` lemma proves that the four logical keys are distinct, each run has the indicated prefix and every retired row belongs to the durable set.
+
+The table describes durable states. QueueCrash permits up to two crashes
+and restarts the writer at the first group. The Verus restart lemma
+also resets the writer to the first group. The Rust example performs three orderly reopens and keeps the
+client's acknowledgement count. It resends only the outstanding suffix.
+Each operation checks decoded rows, queued counts, high-water marks and
+client progress. A retry can report two rows written while inserting zero
+new keys. The proof assumes immutable rows and atomic durable commits.
+It does not establish byte encoding, physical write order or client delivery.
+
+```sh
+cargo dst example storage > /tmp/vb-storage.trace
+cargo dst replay storage < /tmp/vb-storage.trace
+```
+
+The header `storage-v1 runs73+74-groups121 empty` selects this fixture.
+A trace can contain at most 128 operations. Reduction allows up to 128 replay attempts. Each attempt opens a fresh temporary Fjall journal.
+Only the synthetic backend accepts `sync_fail`. The private storage tests
+cover injected persistence failures separately. The campaign enumerates
+16 combinations of three restart positions and a lost mixed-group reply.
+
+If replay reports an invariant failure, run
+`cargo dst minimize storage < /tmp/vb-storage.trace > /tmp/vb-reduced.trace`.
+The reducer rejects passing traces and propagates backend errors.
+`scripts/check-crash-mutants.sh` builds a private copy that refuses
+identical redelivery. Both the original and the reduced six-operation
+trace must hit the same refusal at run 74, sequence 0. The original
+writer must pass both traces.
 
 ## What each test checks
 
@@ -227,7 +273,9 @@ uses Rust to regenerate the prefix table and checks five mutations covering
 split groups, duplicates, lost rows, premature acknowledgement and stalled restart.
 
 `scripts/check-retry-models.sh` runs both configurations of
-RetryFSM and RetryJournal and checks that accepting every duplicate or ignoring the
+RetryFSM and RetryJournal. It pins the five normalized configurations and
+their graph counts, rejects retry after exhaustion and checks that removing
+fairness breaks eventual progress. Accepting every duplicate or ignoring the
 action ID violates `AcceptedDuplicateMatchesStoredEvent`. The Rust journal matrix
 uses 1 and 2 for the two action and attempt values labeled 0 and 1 in the model.
 The comparison covers occupied keys with one event per retry batch. The two-row
@@ -252,7 +300,9 @@ production `select_group` body for overflow, queue bounds and batch limits.
 For the crash harness target of one, it connects selection of the whole
 first group to a proof of durable key membership and acknowledgement
 coverage. The binding audit runs Verus and checks the writer source. The
-mutation script exercises the oversized first group and broken bindings.
+mutation script exercises the oversized first group, aliased run keys,
+redirected modules, a changed batch limit, shadowed length, an inverted
+empty-batch guard and a commit call enabled only during tests.
 
 The proof assumes correct group spans, fixed boundaries, one writer, atomic
 durable commits and persistence across restart. Its set model omits order,

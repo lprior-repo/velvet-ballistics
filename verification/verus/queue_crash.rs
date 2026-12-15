@@ -149,4 +149,41 @@ pub proof fn restart(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
     assert(b[cursor] <= b[groups]);
 }
 
+// Row order for groups [(73,0)], [(74,0),(73,1)], [(74,1)].
+pub open spec fn mixed_key(row: int) -> (int, int) {
+    (73 + row % 2, row / 2)
+}
+
+pub open spec fn run_prefix_length(groups: int, run: int) -> int {
+    if run == 73 {
+        if groups < 2 {
+            groups
+        } else {
+            2
+        }
+    } else if run == 74 && groups >= 2 {
+        groups - 1
+    } else {
+        0
+    }
+}
+
+// Logical keys only. This does not verify the journal encoding or storage.
+pub proof fn mixed_run_projection(durable: ISet<int>, groups: int, cursor: int, i: int, j: int)
+    requires
+        valid(seq![0int, 1, 3, 4], durable, groups, cursor),
+        0 <= i < 4,
+        0 <= j < 4,
+    ensures
+        mixed_key(0) == (73, 0),
+        mixed_key(1) == (74, 0),
+        mixed_key(2) == (73, 1),
+        mixed_key(3) == (74, 1),
+        (mixed_key(i) == mixed_key(j)) <==> i == j,
+        durable.contains(i) <==> mixed_key(i).1 < run_prefix_length(groups, mixed_key(i).0),
+        durable.contains(1) <==> durable.contains(2),
+        mixed_key(i).1 < run_prefix_length(cursor, mixed_key(i).0) ==> durable.contains(i),
+{
+}
+
 } // verus!

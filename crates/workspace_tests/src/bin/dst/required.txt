@@ -41,3 +41,9 @@ traces::tests::shorter_wrong_failure_is_rejected
 lost_acknowledgement_preserves_atomic_prefix
 oracle::tests::rejects_torn_pair_at_reopen
 cancellation_and_completion_obey_fifo_at_each_delivery_tick
+multi::interleaved_workflows_preserve_ticket_and_reservation_ownership
+traces::storage::tests::mixed_group_survives_lost_report_and_retry
+traces::storage::tests::storage_trace_rejects_simulated_faults_and_wrong_backend
+journal::tests::persist_corrupt_snapshot_survives_reopen_and_fails_closed
+traces::tests::changing_confirmation_rejected
+traces::storage::tests::every_group_boundary_reopens_with_or_without_a_lost_reply
