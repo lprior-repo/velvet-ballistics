@@ -16,17 +16,18 @@ Counts above are tree counts at main `5dd3025e` (2026-11-13). Kani is a count of
 
 ## CI Baseline
 
-### Kani (8 harnesses, `moon run :kani-baseline`)
+### Kani (8 filter groups, `moon run :kani-baseline`)
 
 **`vb_core`** — `cargo kani --lib -p vb_core --all-features`, logs to
-`.evidence/kani/baseline/vb_core.log`:
+`.evidence/kani/baseline/vb_core.log` for the first three groups and
+`.evidence/kani/baseline/vb_core_workflows.log` for the fourth. Each group of commands has a 60-minute limit.
 
 | # | Harness filter | Claim class | Inventory under filter |
 | - | --- | --- | --- |
 | 1 | `kani_step_budget_try_take_arbitrary::kani_step_budget_try_take_arbitrary` | arithmetic / no-overflow | 1 |
 | 2 | `kani_idempotency_gates::` (12 named harnesses) | idempotency / contract | 12 |
 | 3 | `kani_taint::` | taint / lattice-no-panic | 6 |
-| 4 | `kani_workflow_budget_harnesses::` | workflow-budget / bounded-compute | 4 |
+| 4 | `kani_workflow_budget_harnesses::` | workflow-budget / bounded-compute | 51 |
 
 **`vb_validate`** — `cargo kani --lib -p vb_validate --all-features`, logs to
 `.evidence/kani/baseline/vb_validate.log`:
@@ -38,7 +39,7 @@ Counts above are tree counts at main `5dd3025e` (2026-11-13). Kani is a count of
 | 7 | `kani_gate_08_arbitrary_parts_symbol_oob_rejected` | gate-08 / structural-symbol-oob-rejection | 1 |
 | 8 | `kani_step_primitives::` | step-primitives / constant-content | 4 |
 
-Heavy split (`kani-baseline-heavy`, separate CBMC invocation to avoid cumulative OOM): 3 more `kani_idempotency_gates::` harnesses by name — `verify_idempotency_symbolic_key_taints_are_classified`, `validate_action_outcome_symbolic_completion_matrix`, `verify_idempotency_retry_policy_matrix_is_total`. Baseline total: 33 harnesses (23 `vb_core` + 7 `vb_validate` + 3 heavy).
+Heavy split (`kani-baseline-heavy`, separate CBMC invocation to avoid cumulative OOM): 3 more `kani_idempotency_gates::` harnesses by name — `verify_idempotency_symbolic_key_taints_are_classified`, `validate_action_outcome_symbolic_completion_matrix`, `verify_idempotency_retry_policy_matrix_is_total`. Baseline covers 80 harnesses (70 `vb_core` + 7 `vb_validate` + 3 heavy).
 
 Baseline is fail-closed: each per-package log must contain
 `VERIFICATION:- SUCCESSFUL`; absence is BLOCKER.
@@ -94,7 +95,7 @@ Per-crate totals: `vb_core` 312, `vb_storage` 167, `vb_runtime` 118, `vb_validat
 
 - **681 of 714 harnesses are exploratory.** Only 33 short-circuit the PR gate; the rest depend on developer invocation of `cargo kani --harness <name>` per package.
 - **Seven of the nine crates with harnesses have zero harnesses in `kani-baseline`.** Only `vb_core` and `vb_validate` are gated; `vb_expr`, `vb_ipc`, `vb_runtime`, `vb_storage`, `vb_yaml`, `velvet_ballistics`, and `workspace_tests` have none in the baseline. The single-filter `cargo kani --harness <name>` form used in `.moon/tasks/kani.yml` (legacy `verify-kani` / `verify-kani-vb-validate`) is not in `ci:` either.
-- **Module-level filters remain for three modules.** `kani_taint::` (6), `kani_workflow_budget_harnesses::` (4), and `kani_step_primitives::` (4) are gated as whole modules; `kani_idempotency_gates::` is now enumerated per function (12 in `kani-baseline`, 3 in `kani-baseline-heavy`), leaving 1 of its 16 harnesses outside the baseline. The heavy harnesses were split into `kani-baseline-heavy` because each generates 390K–1.3M GOTO steps and cumulative runs OOM (per `.moon/tasks/kani.yml`).
+- **Module-level filters remain for three modules.** `kani_taint::` (6), `kani_workflow_budget_harnesses::` (51), and `kani_step_primitives::` (4) are gated as whole modules; `kani_idempotency_gates::` is now enumerated per function (12 in `kani-baseline`, 3 in `kani-baseline-heavy`), leaving 1 of its 16 harnesses outside the baseline. The heavy harnesses were split into `kani-baseline-heavy` because each generates 390K–1.3M GOTO steps and cumulative runs OOM (per `.moon/tasks/kani.yml`).
 - **Orphan harness — resolved.** `kani_step_primitives::` is wired: `crates/vb_validate/src/verification/mod.rs:24` declares `#[cfg(kani)] pub mod kani_step_primitives;`, its 4 harnesses are in `kani-baseline`, and the baseline reaches all of its listed filters.
 
 ### TLA+

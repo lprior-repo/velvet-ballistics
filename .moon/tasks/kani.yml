@@ -51,7 +51,7 @@ tasks:
         env -u RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= \
             TMPDIR="$PWD/target/kani-tmp" \
             RUSTFLAGS="-Dwarnings" \
-            CARGO_TARGET_DIR=target/kani-baseline-vb-core \
+            CARGO_TARGET_DIR=target/kani-baseline-gates-vb-core \
         timeout 60m rustup run nightly-2026-04-28 \
           cargo kani --lib -p vb_core --all-features -j 1 \
             --harness 'kani_step_budget_try_take_arbitrary::kani_step_budget_try_take_arbitrary' \
@@ -68,9 +68,18 @@ tasks:
             --harness 'kani_idempotency_gates::verify_idempotency_duplicate_invocation_is_stable' \
             --harness 'kani_idempotency_gates::verify_idempotency_required_taint_variants_have_witnesses' \
             --harness 'kani_taint::' \
-            --harness 'kani_workflow_budget_harnesses::' \
           2>&1 | tee .evidence/kani/baseline/vb_core.log \
         || { cat .evidence/kani/baseline/vb_core.log >&2; exit 1; }
+      # The 51 workflow proofs have an independent timeout and receipt.
+      flock --shared target/moon-locks/source-mutation.lock \
+        env -u RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= \
+            TMPDIR="$PWD/target/kani-tmp" \
+            RUSTFLAGS="-Dwarnings" \
+            CARGO_TARGET_DIR=target/kani-baseline-vb-core \
+        timeout 60m rustup run nightly-2026-04-28 \
+          cargo kani --lib -p vb_core --all-features -j 1 \
+            --harness 'kani_workflow_budget_harnesses::' \
+          2>&1 | tee .evidence/kani/baseline/vb_core_workflows.log
       flock --shared target/moon-locks/source-mutation.lock \
         env -u RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= \
             TMPDIR="$PWD/target/kani-tmp" \
@@ -84,7 +93,7 @@ tasks:
             --harness 'kani_step_primitives::' \
           2>&1 | tee .evidence/kani/baseline/vb_validate.log \
         || { cat .evidence/kani/baseline/vb_validate.log >&2; exit 1; }
-      for pkg in vb_core vb_validate; do
+      for pkg in vb_core vb_core_workflows vb_validate; do
         log=".evidence/kani/baseline/${pkg}.log"
         if ! grep -q 'VERIFICATION:- SUCCESSFUL' "$log"; then
           printf 'kani-baseline: missing VERIFICATION:- SUCCESSFUL in %s\n' "$log" >&2
@@ -105,6 +114,7 @@ tasks:
       - '.moon/tasks/kani.yml'
     outputs:
       - '.evidence/kani/baseline/vb_core.log'
+      - '.evidence/kani/baseline/vb_core_workflows.log'
       - '.evidence/kani/baseline/vb_validate.log'
     options:
       runInCI: true
