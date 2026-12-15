@@ -67,22 +67,35 @@ fn check_historic_layout<T: serde::Serialize>(
     kind: RecordKind,
     legacy_payload: &T,
     current_event: &JournalEvent,
-) -> Result<(), vb_storage::JournalError> {
+) -> Result<(), Box<dyn std::error::Error>> {
     let legacy_bytes = encode_envelope(kind, legacy_payload)?;
     let current_bytes = encode_envelope(kind, current_event)?;
-    assert_eq!(legacy_bytes, current_bytes);
+    if legacy_bytes != current_bytes {
+        return Err(format!(
+            "legacy encoding differs for {kind:?}: {legacy_bytes:?} vs {current_bytes:?}"
+        )
+        .into());
+    }
     let (envelope, decoded) = decode_journal_event(
         &legacy_bytes,
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(envelope.record_kind, kind.id());
-    assert_eq!(decoded, *current_event);
+    if envelope.record_kind != kind.id() {
+        return Err(format!(
+            "expected {kind:?}, got record kind {}",
+            envelope.record_kind
+        )
+        .into());
+    }
+    if decoded != *current_event {
+        return Err(format!("expected {current_event:?}, decoded {decoded:?}").into());
+    }
     Ok(())
 }
 
 #[test]
-fn tag_24_unbound_preserves_historical_layout() -> Result<(), vb_storage::JournalError> {
+fn tag_24_unbound_preserves_historical_layout() -> Result<(), Box<dyn std::error::Error>> {
     let legacy_payload = (
         24_u8,
         &fixture_run(),
@@ -99,7 +112,7 @@ fn tag_24_unbound_preserves_historical_layout() -> Result<(), vb_storage::Journa
 }
 
 #[test]
-fn tag_36_bound_preserves_historical_layout() -> Result<(), vb_storage::JournalError> {
+fn tag_36_bound_preserves_historical_layout() -> Result<(), Box<dyn std::error::Error>> {
     let legacy_payload = (
         36_u8,
         &fixture_run(),

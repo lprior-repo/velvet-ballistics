@@ -3,6 +3,16 @@
 use vb_core::WorkflowDigest;
 use vb_storage::{BlobRecord, FjallJournal, JournalError};
 
+fn check_blob(actual: Option<BlobRecord>, expected: Option<&BlobRecord>) {
+    assert_eq!(actual.as_ref(), expected);
+}
+
+fn check_missing(result: Result<(), JournalError>, digest: [u8; 32]) {
+    assert!(
+        matches!(result, Err(JournalError::ArtifactNotFound { digest: actual }) if actual == WorkflowDigest::from_bytes(digest))
+    );
+}
+
 #[test]
 fn blob_point_reads_and_trim_preserve_other_digest_payloads()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -23,22 +33,20 @@ fn blob_point_reads_and_trim_preserve_other_digest_payloads()
         journal.put_blob(record)?;
     }
     for record in &records {
-        assert_eq!(journal.blob(record.digest)?, Some(record.clone()));
+        check_blob(journal.blob(record.digest)?, Some(record));
     }
     let target = records.get(1).ok_or("missing target fixture")?;
     journal.trim_blob(target.digest)?;
-    assert_eq!(journal.blob(target.digest)?, None);
+    check_blob(journal.blob(target.digest)?, None);
     let missing = *blake3::hash(b"never inserted").as_bytes();
     for digest in [target.digest, missing] {
-        assert!(
-            matches!(journal.trim_blob(digest), Err(JournalError::ArtifactNotFound { digest: actual }) if actual == WorkflowDigest::from_bytes(digest))
-        );
-        assert_eq!(journal.blob(digest)?, None);
+        check_missing(journal.trim_blob(digest), digest);
+        check_blob(journal.blob(digest)?, None);
         for record in records
             .iter()
             .filter(|record| record.digest != target.digest)
         {
-            assert_eq!(journal.blob(record.digest)?, Some(record.clone()));
+            check_blob(journal.blob(record.digest)?, Some(record));
         }
     }
     Ok(())
