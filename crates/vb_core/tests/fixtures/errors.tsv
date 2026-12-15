@@ -1,0 +1,6 @@
+1970-01-01T00:00:00Z	lifecycle storage unavailable: disk full	LifecycleStorageUnavailable { code: DiagnosticCode(5377), context: "disk full", timestamp: 1970-01-01T00:00:00Z, bead_id: Some(RunId(7)) }
+1969-12-31T23:59:59.999999999Z	lifecycle duplicate request: dup request	LifecycleDuplicateRequest { code: DiagnosticCode(5378), context: "dup request", timestamp: 1969-12-31T23:59:59.999999999Z, bead_id: Some(RunId(7)), command: Some("run") }
+2024-03-01T00:00:00.123456789+05:30	lifecycle stale request: stale	LifecycleStaleRequest { code: DiagnosticCode(5379), context: "stale", timestamp: 2024-02-29T18:30:00.123456789Z, bead_id: Some(RunId(7)), command: None }
+2016-12-31T23:59:60.500000001Z	lifecycle invalid transition: bad state	LifecycleInvalidTransition { code: DiagnosticCode(5380), context: "bad state", timestamp: 2016-12-31T23:59:60.500000001Z, bead_id: Some(RunId(7)), command: Some("step") }
++010000-01-01T00:00:00Z	journal write failed: io fail	JournalWriteFailure { code: DiagnosticCode(5381), context: "io fail", timestamp: +10000-01-01T00:00:00Z, bead_id: Some(RunId(7)) }
++262142-12-31T23:59:59.999999999Z	replay corruption: checksum fail	ReplayCorruption { code: DiagnosticCode(5382), context: "checksum fail", timestamp: +262142-12-31T23:59:59.999999999Z, bead_id: Some(RunId(7)) }
