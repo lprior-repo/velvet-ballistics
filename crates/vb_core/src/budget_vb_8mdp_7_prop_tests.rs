@@ -301,12 +301,28 @@ proptest! {
         usage in arb_usage(),
         budget in arb_budget(),
     ) {
+        let budget = AggregateResourceBudget {
+            max_steps_executable: budget.max_steps_executable.max(1),
+            ..budget
+        };
+        let safe = AggregateResourceUsage {
+            max_steps_executable: u64::MAX.saturating_sub(u64::from(budget.max_steps_executable)),
+            ..usage
+        };
+        prop_assert_eq!(safe.try_add_budget(&budget)?.max_steps_executable, u64::MAX);
+
+        let usage = AggregateResourceUsage {
+            max_steps_executable: safe.max_steps_executable.saturating_add(1),
+            ..safe
+        };
         let original = usage;
-        let result = original.try_add_budget(&budget);
-        if result.is_err() {
-            prop_assert_eq!(original, usage,
-                "original usage must be unchanged on Overflow");
-        }
+        prop_assert_eq!(
+            original.try_add_budget(&budget),
+            Err(crate::budget::AggregateBudgetError::Overflow {
+                resource: "max_steps_executable",
+            })
+        );
+        prop_assert_eq!(original, usage, "original usage must be unchanged on Overflow");
     }
 
     #[test]

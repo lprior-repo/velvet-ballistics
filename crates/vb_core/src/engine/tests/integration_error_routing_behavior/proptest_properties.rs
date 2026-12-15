@@ -1,11 +1,11 @@
 use proptest::prelude::*;
 
-use crate::engine::ErrorSlotData;
 use crate::engine::error_routing::route_error_handler;
+use crate::engine::{ErrorHandlerOutcome, ErrorSlotData};
 use crate::errors::EngineError;
 use crate::frame::RunFrame;
 use crate::ids::{ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
-use crate::value::ConstValue;
+use crate::value::{ConstValue, SlotValue};
 use crate::workflow::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node, node_with_handler,
 };
@@ -128,8 +128,16 @@ proptest! {
             workflow.node_count(),
             workflow.slot_count(),
         )?;
-        let result = route_error_handler(&workflow, &mut run, StepIdx::new(0), &error);
-        prop_assert!(result.is_ok(), "error route failed: {:?}", result);
+        let failed_step = StepIdx::new(0);
+        let result = route_error_handler(&workflow, &mut run, failed_step, &error)?;
+        prop_assert_eq!(result, ErrorHandlerOutcome::Routed);
+        prop_assert_eq!(run.pc(), StepIdx::new(2));
+        prop_assert_eq!(run.executed(), 1);
+        // The handler slot stores the failed step index, not the formatted diagnostic.
+        prop_assert_eq!(
+            run.read_slot(SlotIdx::new(1))?,
+            &SlotValue::I64(i64::from(failed_step.get()))
+        );
     }
 
     #[test]

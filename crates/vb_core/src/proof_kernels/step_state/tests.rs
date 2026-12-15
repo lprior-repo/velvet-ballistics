@@ -1,5 +1,11 @@
 use super::*;
 
+// Exercise Clone independently of the separate Copy tests.
+fn clone_pair<T: Clone>(original: T) -> (T, T) {
+    let cloned = original.clone();
+    (original, cloned)
+}
+
 #[test]
 fn test_pending_valid_transitions() {
     let next = next_states(StepState::Pending);
@@ -141,103 +147,93 @@ fn test_is_terminal_skipped() {
 #[test]
 fn test_validate_transition_pending_to_running_ok() {
     let result = validate_transition(StepState::Pending, StepState::Running);
-    assert_eq!(result.unwrap(), StepState::Running);
+    assert_eq!(result, Ok(StepState::Running));
 }
 
 #[test]
 fn test_validate_transition_pending_to_succeeded_ok() {
     let result = validate_transition(StepState::Pending, StepState::Succeeded);
-    assert_eq!(result.unwrap(), StepState::Succeeded);
+    assert_eq!(result, Ok(StepState::Succeeded));
 }
 
 #[test]
 fn test_validate_transition_pending_to_failed_ok() {
     let result = validate_transition(StepState::Pending, StepState::Failed);
-    assert_eq!(result.unwrap(), StepState::Failed);
+    assert_eq!(result, Ok(StepState::Failed));
 }
 
 #[test]
 fn test_validate_transition_running_to_waiting_ok() {
     let result = validate_transition(StepState::Running, StepState::Waiting);
-    assert_eq!(result.unwrap(), StepState::Waiting);
+    assert_eq!(result, Ok(StepState::Waiting));
 }
 
 #[test]
 fn test_validate_transition_running_to_asking_ok() {
     let result = validate_transition(StepState::Running, StepState::Asking);
-    assert_eq!(result.unwrap(), StepState::Asking);
+    assert_eq!(result, Ok(StepState::Asking));
 }
 
 #[test]
 fn test_validate_transition_waiting_to_running_ok() {
     let result = validate_transition(StepState::Waiting, StepState::Running);
-    assert_eq!(result.unwrap(), StepState::Running);
+    assert_eq!(result, Ok(StepState::Running));
 }
 
 #[test]
 fn test_validate_transition_asking_to_running_ok() {
     let result = validate_transition(StepState::Asking, StepState::Running);
-    assert_eq!(result.unwrap(), StepState::Running);
+    assert_eq!(result, Ok(StepState::Running));
 }
 
 #[test]
 fn test_validate_transition_terminal_idempotent() {
     assert_eq!(
-        validate_transition(StepState::Succeeded, StepState::Succeeded).unwrap(),
-        StepState::Succeeded
+        validate_transition(StepState::Succeeded, StepState::Succeeded),
+        Ok(StepState::Succeeded)
     );
     assert_eq!(
-        validate_transition(StepState::Failed, StepState::Failed).unwrap(),
-        StepState::Failed
+        validate_transition(StepState::Failed, StepState::Failed),
+        Ok(StepState::Failed)
     );
     assert_eq!(
-        validate_transition(StepState::Cancelled, StepState::Cancelled).unwrap(),
-        StepState::Cancelled
+        validate_transition(StepState::Cancelled, StepState::Cancelled),
+        Ok(StepState::Cancelled)
     );
     assert_eq!(
-        validate_transition(StepState::Skipped, StepState::Skipped).unwrap(),
-        StepState::Skipped
+        validate_transition(StepState::Skipped, StepState::Skipped),
+        Ok(StepState::Skipped)
     );
 }
 
 #[test]
 fn test_validate_transition_invalid_pending_to_waiting() {
     let result = validate_transition(StepState::Pending, StepState::Waiting);
-    assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert_eq!(err, "invalid_state_transition");
+    assert_eq!(result, Err("invalid_state_transition"));
 }
 
 #[test]
 fn test_validate_transition_invalid_running_to_pending() {
     let result = validate_transition(StepState::Running, StepState::Pending);
-    assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert_eq!(err, "invalid_state_transition");
+    assert_eq!(result, Err("invalid_state_transition"));
 }
 
 #[test]
 fn test_validate_transition_invalid_terminal_to_non_terminal() {
     let result = validate_transition(StepState::Succeeded, StepState::Running);
-    assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert_eq!(err, "invalid_state_transition");
+    assert_eq!(result, Err("invalid_state_transition"));
 }
 
 #[test]
 fn test_validate_transition_invalid_waiting_to_succeeded() {
     let result = validate_transition(StepState::Waiting, StepState::Succeeded);
-    assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert_eq!(err, "invalid_state_transition");
+    assert_eq!(result, Err("invalid_state_transition"));
 }
 
 #[test]
 fn test_validate_transition_invalid_asking_to_failed() {
     let result = validate_transition(StepState::Asking, StepState::Failed);
-    assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert_eq!(err, "invalid_state_transition");
+    assert_eq!(result, Err("invalid_state_transition"));
 }
 
 #[test]
@@ -275,8 +271,7 @@ fn test_step_state_debug() {
 
 #[test]
 fn test_step_state_clone() {
-    let state = StepState::Running;
-    let cloned = state.clone();
+    let (state, cloned) = clone_pair(StepState::Running);
     assert_eq!(cloned, state);
 }
 
@@ -354,7 +349,7 @@ fn test_next_states_terminal_unique() {
             assert!(next.contains(&StepState::Pending));
         } else {
             assert_eq!(next.len(), 1);
-            assert_eq!(next[0], terminal);
+            assert_eq!(next.first(), Some(&terminal));
         }
     }
 }

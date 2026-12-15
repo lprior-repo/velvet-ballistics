@@ -604,9 +604,19 @@ fn reopen_preserves_decision_rule_and_schema_digests() -> Result<(), Box<dyn std
                 [0xABu8; 32],
                 [0xCDu8; 32],
             );
-            if let Err(super::CompatGateError::Journal(error)) = outcome {
-                return Err(error.into());
-            }
+            let admission = match outcome {
+                Ok(decision) => Ok((decision.boundary, decision.class)),
+                Err(CompatGateError::Compat(error)) => Err(error),
+                Err(CompatGateError::Journal(error)) => return Err(error.into()),
+            };
+            let expected = match boundary {
+                CompatBoundary::IrVersion => Ok((boundary, CompatibilityClass::Identical)),
+                CompatBoundary::ActionAbi => Err(CompatError::MigrationRequired { boundary }),
+                CompatBoundary::SdkAbi => Ok((boundary, CompatibilityClass::ReplayOnly)),
+                CompatBoundary::ArtifactEnvelope => Err(CompatError::Rejected { boundary }),
+                _ => return Err(format!("missing admission expectation for {boundary:?}").into()),
+            };
+            check_assert_eq!(admission, expected);
         }
     }
     let reopened = FjallJournal::open(temp.path(), None)?;

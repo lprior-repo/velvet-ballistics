@@ -1,5 +1,11 @@
 use super::*;
 
+// Exercise Clone independently of the separate Copy tests.
+fn clone_pair<T: Clone>(original: T) -> (T, T) {
+    let cloned = original.clone();
+    (original, cloned)
+}
+
 #[test]
 fn test_valid_magic() {
     let header = EnvelopeHeader::new();
@@ -265,8 +271,7 @@ fn test_validation_error_eq_positive_negative() {
 
 #[test]
 fn test_validation_error_clone() {
-    let err = ValidationError::InvalidMagic;
-    let cloned = err.clone();
+    let (err, cloned) = clone_pair(ValidationError::InvalidMagic);
     assert_eq!(err, cloned);
 }
 
@@ -337,8 +342,7 @@ fn test_envelope_header_debug() {
 
 #[test]
 fn test_envelope_header_clone() {
-    let header = EnvelopeHeader::new();
-    let cloned = header.clone();
+    let (header, cloned) = clone_pair(EnvelopeHeader::new());
     assert_eq!(header, cloned);
 }
 
@@ -377,8 +381,7 @@ fn test_envelope_header_eq() {
 
 #[test]
 fn test_validation_error_clone_positive() {
-    let err = ValidationError::HeaderCrcMismatch;
-    let cloned = err.clone();
+    let (err, cloned) = clone_pair(ValidationError::HeaderCrcMismatch);
     assert_eq!(err, cloned);
 }
 
