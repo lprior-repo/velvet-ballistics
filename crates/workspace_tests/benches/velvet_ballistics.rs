@@ -839,18 +839,17 @@ fn i64_inputs(count: u16) -> Box<[vb_core::CompiledInputSlot]> {
         .collect()
 }
 
-fn choose_100_workflow() -> Option<CompiledWorkflow> {
-    // Only the last branch matches. A premature match or fallthrough returns false.
-    let mut branches = vec![
-        SlotBranch {
-            condition: SlotIdx::ZERO,
-            target: StepIdx::new(3),
-        };
-        99
-    ];
-    branches.push(SlotBranch {
-        condition: SlotIdx::new(1),
+fn choose_100_workflow() -> CompiledWorkflow {
+    // The default policy permits 64 branches per choice. Scan 100 conditions
+    // across two choices, with only the last condition returning true.
+    let miss = SlotBranch {
+        condition: SlotIdx::ZERO,
         target: StepIdx::new(4),
+    };
+    let mut second = vec![miss; 49];
+    second.push(SlotBranch {
+        condition: SlotIdx::new(1),
+        target: StepIdx::new(5),
     });
     let nodes = vec![
         node(
@@ -872,7 +871,7 @@ fn choose_100_workflow() -> Option<CompiledWorkflow> {
         node(
             StepIdx::new(2),
             CompiledNodeKind::ChooseSlot {
-                branches: branches.into_boxed_slice(),
+                branches: Box::new([miss; 50]),
                 otherwise: Some(StepIdx::new(3)).into(),
             },
             None,
@@ -880,8 +879,9 @@ fn choose_100_workflow() -> Option<CompiledWorkflow> {
         ),
         node(
             StepIdx::new(3),
-            CompiledNodeKind::Finish {
-                result: SlotIdx::ZERO,
+            CompiledNodeKind::ChooseSlot {
+                branches: second.into_boxed_slice(),
+                otherwise: Some(StepIdx::new(4)).into(),
             },
             None,
             None,
@@ -889,20 +889,29 @@ fn choose_100_workflow() -> Option<CompiledWorkflow> {
         node(
             StepIdx::new(4),
             CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
+            None,
+            None,
+        ),
+        node(
+            StepIdx::new(5),
+            CompiledNodeKind::Finish {
                 result: SlotIdx::new(1),
             },
             None,
             None,
         ),
     ];
-    compiled_from_nodes(
+    let parts = ir_parts(
         "bench_choose_100",
         nodes,
         Box::new([
             vb_core::ConstValue::Bool(false),
             vb_core::ConstValue::Bool(true),
         ]),
-    )
+    );
+    require_ir(CompiledWorkflow::try_from_parts(parts))
 }
 
 fn expression_workflow() -> Option<CompiledWorkflow> {
@@ -1132,7 +1141,7 @@ fn ir_execution_benches(c: &mut Criterion) {
         |b| {
             checked_success_iter(b, "ir_execution_choose_100", || {
                 run_ir_case(
-                    choose_100_workflow.as_ref(),
+                    Some(&choose_100_workflow),
                     RunId::new(102),
                     StepBudget::MAX,
                     None,
