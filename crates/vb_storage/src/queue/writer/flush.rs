@@ -48,6 +48,12 @@ impl JournalWriterQueue {
             });
         }
         let pending_bytes = pending_bytes_after_retirement(&state, length)?;
+        // Queue state only serializes this queue. Protect the absence checks
+        // through commit against other queues, public batches and direct writes.
+        let _write_guard = journal
+            .write_lock
+            .lock()
+            .map_err(|_| JournalError::WriteLockPoisoned)?;
         let prepared = prepare_batch(
             &state,
             journal,

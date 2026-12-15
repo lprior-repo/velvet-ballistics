@@ -1,16 +1,16 @@
 #![forbid(unsafe_code)]
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 
-use crate::constants::JOURNAL_KEY_BYTES;
 use crate::journal::FjallJournal;
+use crate::types::EventSeq;
+use vb_core::RunId;
 
 pub const DEFAULT_JOURNAL_BATCH_BYTE_LIMIT: u64 = 1_048_576;
 
 pub struct JournalWriteBatch<'j> {
     pub(super) inner: fjall::OwnedWriteBatch,
     pub(super) journal: &'j FjallJournal,
-    #[allow(dead_code)]
-    pub(super) staged_event_keys: HashSet<[u8; JOURNAL_KEY_BYTES]>,
+    pub(super) staged_event_keys: BTreeSet<(RunId, EventSeq)>,
     pub(super) aborted: bool,
     pub(super) strict: bool,
     pub(super) staged_bytes: u64,
@@ -23,7 +23,7 @@ impl<'j> JournalWriteBatch<'j> {
         Self {
             inner: journal.database.batch(),
             journal,
-            staged_event_keys: HashSet::new(),
+            staged_event_keys: BTreeSet::new(),
             aborted: false,
             strict: false,
             staged_bytes: 0,

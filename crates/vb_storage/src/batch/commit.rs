@@ -9,7 +9,36 @@ impl<'j> JournalWriteBatch<'j> {
         self
     }
 
+    /// A staged event does not reserve its key. Reject the entire batch if
+    /// another writer committed any of its events since staging.
     pub fn commit(self) -> Result<(), JournalError> {
+        if self.aborted {
+            return Err(JournalError::BatchAborted);
+        }
+        let guard = self
+            .journal
+            .write_lock
+            .lock()
+            .map_err(|_| JournalError::WriteLockPoisoned)?;
+        // Run/sequence order makes the reported conflict reproducible.
+        for &(run, seq) in &self.staged_event_keys {
+            if self
+                .journal
+                .events
+                .contains_key(crate::keys::run_event_key(run, seq)?)?
+            {
+                return Err(JournalError::DuplicateEvent { run, seq });
+            }
+        }
+        self.commit_locked(&guard)
+    }
+
+    // Internal writers that already held this journal's lock while checking
+    // and staging each row can commit without re-entering the mutex.
+    pub(crate) fn commit_locked(
+        self,
+        _guard: &std::sync::MutexGuard<'_, ()>,
+    ) -> Result<(), JournalError> {
         if self.aborted {
             return Err(JournalError::BatchAborted);
         }

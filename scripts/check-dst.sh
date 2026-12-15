@@ -2,6 +2,12 @@
 # VB_DST_SEED and VB_DST_CASES select runtime schedules. Storage is exhaustive.
 set -euo pipefail
 cd "$(dirname -- "$0")/.."
+revision=$(git rev-parse --verify HEAD 2>/dev/null || printf 'unavailable')
+if [ "$revision" != unavailable ] && ! git diff --quiet HEAD -- crates scripts/check-dst.sh Cargo.toml Cargo.lock; then
+    revision="$revision-dirty"
+fi
+printf 'DST revision=%s seed=%s runtime_cases=%s workflow_cases=%s\n' \
+    "$revision" "${VB_DST_SEED-0}" "${VB_DST_CASES-128}" "${VB_DST_WORKFLOW_CASES-8}"
 log=$(mktemp)
 trap 'rm -f -- "$log"' EXIT
 cargo test --locked -p vb_core --test aggregate_usage_dimensions -- --format pretty --color never --test-threads=2 | tee "$log"
@@ -15,6 +21,9 @@ cargo test --locked -p vb_runtime --test action_queue_dst --test timer_wheel_dst
     -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_runtime --lib migrated_submission_checks_destination_capacity \
     -- --format pretty --color never --test-threads=2 | tee -a "$log"
+cargo test --locked -p vb_storage --test stale_batch -- --format pretty --color never --test-threads=2 | tee -a "$log"
+cargo test --locked -p vb_storage --lib poisoned_writer_stops_both_flush_modes_before_staging_or_retirement \
+    -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib _dst -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib queue::writer::crash_dst::replay_survives_second_crash \
     -- --ignored --exact --format pretty --color never --test-threads=2 | tee -a "$log"
@@ -27,6 +36,8 @@ cargo test --locked -p velvet-ballistics-workspace-tests --test vopr_determinist
 
 # A disconnected module or renamed test can silently leave only RNG checks.
 for test_name in \
+    stale_batch_rejects_lowest_conflict_without_partial_writes \
+    queue::writer::queue_failure_tests::poisoned_writer_stops_both_flush_modes_before_staging_or_retirement \
     queue::writer::queue_bytes_tests::grouped_flush_dst_preserves_prefix_and_exact_byte_reservations \
     queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary \
     queue::writer::crash_dst::replay_survives_second_crash \

@@ -12,7 +12,7 @@ impl FjallJournal {
         if !event.is_valid() {
             return Err(JournalError::InvalidEvent);
         }
-        let _guard = self
+        let guard = self
             .write_lock
             .lock()
             .map_err(|_| JournalError::WriteLockPoisoned)?;
@@ -25,14 +25,14 @@ impl FjallJournal {
         }
         let mut batch = self.batch();
         batch.append_event(event)?;
-        batch.strict().commit()
+        batch.strict().commit_locked(&guard)
     }
 
     pub fn append_strict_batch(&self, events: &[JournalEvent]) -> Result<(), JournalError> {
         if events.is_empty() {
             return Ok(());
         }
-        let _guard = self
+        let guard = self
             .write_lock
             .lock()
             .map_err(|_| JournalError::WriteLockPoisoned)?;
@@ -40,7 +40,7 @@ impl FjallJournal {
         for event in events {
             batch.append_event(event)?;
         }
-        batch.strict().commit()
+        batch.strict().commit_locked(&guard)
     }
     pub fn append_runtime_admission_batch(
         &self,
@@ -52,7 +52,7 @@ impl FjallJournal {
             return Err(JournalError::InvalidEvent);
         }
         crate::inputs::validate_admission_inputs(events, inputs)?;
-        let _guard = self
+        let guard = self
             .write_lock
             .lock()
             .map_err(|_| JournalError::WriteLockPoisoned)?;
@@ -67,9 +67,9 @@ impl FjallJournal {
         }
         batch.put_run_inputs(inputs)?;
         if profile == DurabilityProfile::Strict {
-            batch.strict().commit()
+            batch.strict().commit_locked(&guard)
         } else {
-            batch.commit()
+            batch.commit_locked(&guard)
         }
     }
 }

@@ -319,3 +319,81 @@ fn probe_accepting_writes_rejects_when_pending_bytes_at_limit() -> TestResult {
     )?;
     Ok(())
 }
+
+fn poison_journal_writer(lock: &std::sync::Mutex<()>) {
+    struct InterruptedWriter;
+    let outcome = std::thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                if let Ok(_guard) = lock.lock() {
+                    std::panic::resume_unwind(Box::new(InterruptedWriter));
+                }
+            })
+            .join()
+    });
+    assert!(matches!(outcome, Err(payload) if payload.is::<InterruptedWriter>()));
+    assert!(lock.is_poisoned());
+}
+
+#[test]
+fn poisoned_writer_stops_both_flush_modes_before_staging_or_retirement() -> TestResult {
+    let queued = checkpoint(0, 16);
+    let bytes = record_bytes(&queued)?;
+    let run = queued.run_id();
+    // A conflicting row would produce DuplicateEvent if preparation ran
+    // before taking the journal lock. A vacant key would permit a write.
+    for occupied in [false, true] {
+        let dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(dir.path(), None)?;
+        let queue = JournalWriterQueue::new(1, 1, StorageLimits::DEFAULT)?;
+        queue.enqueue_journaled(queued.clone())?;
+        let mut expected = Vec::new();
+        if occupied {
+            let competing = checkpoint(0, 24);
+            journal.append_strict(&competing)?;
+            expected.push(competing);
+        }
+        poison_journal_writer(&journal.write_lock);
+        for flush in [
+            JournalWriterQueue::flush_batch,
+            JournalWriterQueue::flush_batch_durable,
+        ] {
+            match flush(&queue, &journal) {
+                Err(JournalError::WriteLockPoisoned) => {}
+                other => return Err(format!("expected poisoned writer, got {other:?}").into()),
+            }
+            check_assert_eq!(journal.events_for_run(run)?, expected);
+            check_assert_eq!(
+                queue.pending_profile_counts()?,
+                JournalWriterQueueProfileCounts {
+                    journaled: 1,
+                    strict: 0
+                }
+            );
+            check_assert_eq!(pending_bytes(&queue)?, bytes);
+        }
+
+        // The interrupted writer acquired the lock but never changed the store.
+        journal.write_lock.clear_poison();
+        if occupied {
+            match queue.flush_batch_durable(&journal) {
+                Err(JournalError::DuplicateEvent { run: id, seq }) => {
+                    check_assert_eq!((id, seq), (run, queued.seq()));
+                }
+                other => return Err(format!("expected conflicting event, got {other:?}").into()),
+            }
+        } else {
+            check_assert_eq!(
+                queue.flush_batch_durable(&journal)?,
+                JournalWriterFlushReport {
+                    drained: 1,
+                    written: 1
+                }
+            );
+            check_assert_eq!(pending_bytes(&queue)?, 0);
+            expected.push(queued.clone());
+        }
+        check_assert_eq!(journal.events_for_run(run)?, expected);
+    }
+    Ok(())
+}

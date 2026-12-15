@@ -12,7 +12,8 @@ impl<'j> JournalWriteBatch<'j> {
         if !event.is_valid() {
             return Err(JournalError::InvalidEvent);
         }
-        if self.staged_event_keys.contains(&key) {
+        let identity = (event.run_id(), event.seq());
+        if self.staged_event_keys.contains(&identity) {
             return Err(JournalError::DuplicateStagedKey {
                 run: event.run_id(),
                 seq: event.seq(),
@@ -63,7 +64,7 @@ impl<'j> JournalWriteBatch<'j> {
             .stage_recovery_index_ops(&mut self.inner, event)?;
         self.inner.insert(&self.journal.events, key, value);
         self.staged_bytes = next_staged_bytes;
-        self.staged_event_keys.insert(key);
+        self.staged_event_keys.insert(identity);
         Ok(())
     }
 }

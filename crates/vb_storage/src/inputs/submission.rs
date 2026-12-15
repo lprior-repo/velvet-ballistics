@@ -136,15 +136,20 @@ impl RunSubmission {
         Ok(())
     }
 
-    fn commit(&self, journal: &FjallJournal, policy: RuntimePolicy) -> Result<(), JournalError> {
+    fn commit(
+        &self,
+        journal: &FjallJournal,
+        policy: RuntimePolicy,
+        guard: &std::sync::MutexGuard<'_, ()>,
+    ) -> Result<(), JournalError> {
         let (next, issued) = self.prepare_issued(journal)?;
         let mut batch = journal.batch();
         batch.put_artifact_sequence(next)?;
         issued.stage(&mut batch)?;
         issued.stage_acceptance(&mut batch, policy)?;
         match policy {
-            RuntimePolicy::Strict => batch.strict().commit(),
-            _ => batch.commit(),
+            RuntimePolicy::Strict => batch.strict().commit_locked(guard),
+            _ => batch.commit_locked(guard),
         }
     }
 
@@ -243,7 +248,7 @@ impl FjallJournal {
         policy: RuntimePolicy,
         catalog: Option<&crate::executor::ExecutorCatalog>,
     ) -> Result<(), JournalError> {
-        let _guard = self
+        let guard = self
             .write_lock
             .lock()
             .map_err(|_| JournalError::WriteLockPoisoned)?;
@@ -260,7 +265,7 @@ impl FjallJournal {
         {
             return Err(JournalError::RunAlreadyExists);
         }
-        submission.commit(self, policy)
+        submission.commit(self, policy, &guard)
     }
 }
 

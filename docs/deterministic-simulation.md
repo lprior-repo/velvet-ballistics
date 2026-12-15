@@ -9,7 +9,9 @@ VB_DST_SEED=73 VB_DST_CASES=1 VB_DST_WORKFLOW_CASES=1 scripts/check-dst.sh
 ```
 
 The first command runs 128 consecutive runtime seeds starting at zero. The second expands
-the campaign. The third replays seed 73. Record the Git revision with a failing seed.
+the campaign. The third replays seed 73. Save the first line of the log
+with the results. It records the revision when available, starting seed and both
+case counts. A dirty suffix indicates tracked changes in the checked paths.
 Use the same test version for replay because adding a random draw changes later choices.
 On assertion failure the harness prints the seed and draw count. Keep the entire capacity
 loop when replaying the queue because the capacities share a stream.
@@ -37,6 +39,7 @@ VB_DST_SEED=73 VB_DST_WORKFLOW_CASES=1 cargo test --locked -p velvet-ballistics-
 | Shard reservations | Admit two pending actions, refuse a tighter capacity and a third action, release one and retry. Generate 64 more changes to the step limit or the four run IDs. Compare all 24 usage counters to independent checked products of the fixture budget and live count after each command. Verify per-run ownership and drain. |
 | Timer wheel | Drive 256 operations on eight run IDs. Compare replacement, cancellation, generation and firing order with a stable insertion log, then drain. One Instant supplies the origin. All changes use virtual offsets. |
 | Retry authority | Enumerate 512 masks over nine schedule fields. Require rejection of modified requests, retention of authority, one valid retry with a fresh fence, rejection of stale completion and idempotent duplicates. |
+| Competing writers | Stage a batch and pause it while a direct append, another batch or a queue claims one or three keys. Across 12 schedules, require the lowest conflicting key, no partial writes and the winning records after reopen. With a poisoned writer lock, both queue flush modes must keep reservations and leave the journal unchanged. |
 | Journal | Compare eight stored payloads against eight candidates at two sequence numbers through direct append and queued flush. Inject commit and persistence failures, check retained queue entries, then reopen Fjall and read both rows for each run. |
 
 ## Shard capacity and recovery

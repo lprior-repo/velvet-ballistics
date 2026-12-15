@@ -15,13 +15,13 @@ pub use scan::RunHeaderScanError;
 
 impl FjallJournal {
     pub fn put_run_header(&self, record: &RunHeaderRecord) -> Result<(), JournalError> {
-        let _guard = self
+        let guard = self
             .write_lock
             .lock()
             .map_err(|_| JournalError::WriteLockPoisoned)?;
         let mut batch = self.batch();
         batch.put_run_header(record)?;
-        batch.strict().commit()
+        batch.strict().commit_locked(&guard)
     }
 
     pub fn run_header(&self, run: vb_core::RunId) -> Result<Option<RunHeaderRecord>, JournalError> {
