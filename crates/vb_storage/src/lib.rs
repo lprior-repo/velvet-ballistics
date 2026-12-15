@@ -210,6 +210,8 @@ pub mod recovery;
 pub mod security_tests;
 pub mod slot_extra;
 pub mod snapshots;
+#[cfg(test)]
+mod test_checks;
 pub mod tests;
 pub mod trimming;
 pub mod types;

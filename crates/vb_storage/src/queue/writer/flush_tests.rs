@@ -1,5 +1,6 @@
 use super::*;
 use crate::EventSeq;
+use crate::test_checks::{compare, require};
 use vb_core::{RunId, StepIdx, WorkflowDigest};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -26,15 +27,15 @@ fn pending_high_water_tracks_per_run_queued_prefix() -> TestResult {
     queue.enqueue_journaled(event_for_run(900, 0))?;
     queue.enqueue_journaled(event_for_run(901, 0))?;
     queue.enqueue_journaled(event_for_run(900, 1))?;
-    assert_eq!(
+    compare(
         queue.pending_high_water_for_run(RunId::new(900))?,
-        Some(EventSeq::new(1))
-    );
-    assert_eq!(
+        Some(EventSeq::new(1)),
+    )?;
+    compare(
         queue.pending_high_water_for_run(RunId::new(901))?,
-        Some(EventSeq::new(0))
-    );
-    assert_eq!(queue.pending_high_water_for_run(RunId::new(902))?, None);
+        Some(EventSeq::new(0)),
+    )?;
+    compare(queue.pending_high_water_for_run(RunId::new(902))?, None)?;
     Ok(())
 }
 
@@ -47,18 +48,18 @@ fn durable_service_respects_batch_limit_and_fifo() -> TestResult {
         queue.enqueue_journaled(event(seq))?;
     }
     let first = queue.flush_batch_durable(&journal)?;
-    assert_eq!((first.written, first.drained), (2, 2));
-    assert_eq!(
+    compare((first.written, first.drained), (2, 2))?;
+    compare(
         journal.events_for_run(RunId::new(900))?,
-        vec![event(0), event(1)]
-    );
-    assert_eq!(queue.pending_profile_counts()?.journaled, 1);
+        vec![event(0), event(1)],
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 1)?;
     let last = queue.flush_batch_durable(&journal)?;
-    assert_eq!((last.written, last.drained), (1, 1));
-    assert_eq!(
+    compare((last.written, last.drained), (1, 1))?;
+    compare(
         journal.events_for_run(RunId::new(900))?,
-        vec![event(0), event(1), event(2)]
-    );
+        vec![event(0), event(1), event(2)],
+    )?;
     Ok(())
 }
 
@@ -71,18 +72,22 @@ fn commit_failure_preserves_entire_batch_and_retry_commits_once() -> TestResult 
     queue.enqueue_journaled(event(1))?;
     journal.fail_next_batch_commit_for_test();
     let result = queue.flush_batch_durable(&journal);
-    assert!(
-        matches!(result, Err(JournalError::Fjall(fjall::Error::Io(error))) if error.kind() == std::io::ErrorKind::Other)
-    );
-    assert_eq!(queue.pending_profile_counts()?.journaled, 2);
-    assert!(journal.events_for_run(RunId::new(900))?.is_empty());
+    require(
+        matches!(result, Err(JournalError::Fjall(fjall::Error::Io(error))) if error.kind() == std::io::ErrorKind::Other),
+        "expected Fjall with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 2)?;
+    require(
+        journal.events_for_run(RunId::new(900))?.is_empty(),
+        "failed flush left visible rows",
+    )?;
     let retry = queue.flush_batch_durable(&journal)?;
-    assert_eq!((retry.drained, retry.written), (2, 2));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(
+    compare((retry.drained, retry.written), (2, 2))?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    compare(
         journal.events_for_run(RunId::new(900))?,
-        vec![event(0), event(1)]
-    );
+        vec![event(0), event(1)],
+    )?;
     Ok(())
 }
 
@@ -94,16 +99,19 @@ fn idempotent_visible_event_requires_barrier_before_durable_drain() -> TestResul
     journal.append_journaled(&event(0))?;
     queue.enqueue_journaled(event(0))?;
     journal.fail_next_persist_for_test();
-    assert!(matches!(
-        queue.flush_batch_durable(&journal),
-        Err(JournalError::StrictDurabilityFailed)
-    ));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 1);
-    assert_eq!(journal.events_for_run(RunId::new(900))?, vec![event(0)]);
+    require(
+        matches!(
+            queue.flush_batch_durable(&journal),
+            Err(JournalError::StrictDurabilityFailed)
+        ),
+        "expected StrictDurabilityFailed with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 1)?;
+    compare(journal.events_for_run(RunId::new(900))?, vec![event(0)])?;
     let retry = queue.flush_batch_durable(&journal)?;
-    assert_eq!((retry.drained, retry.written), (1, 1));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(journal.events_for_run(RunId::new(900))?, vec![event(0)]);
+    compare((retry.drained, retry.written), (1, 1))?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    compare(journal.events_for_run(RunId::new(900))?, vec![event(0)])?;
     Ok(())
 }
 
@@ -116,24 +124,33 @@ fn shutdown_commit_failure_retains_batch_closes_admission_and_retries() -> TestR
         queue.enqueue_journaled(event(seq))?;
     }
     journal.fail_next_batch_commit_for_test();
-    assert!(matches!(
-        queue.shutdown_durable(&journal),
-        Err(JournalError::Fjall(_))
-    ));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 3);
-    assert!(journal.events_for_run(RunId::new(900))?.is_empty());
-    assert!(matches!(
-        queue.enqueue_journaled(event(3)),
-        Err(JournalError::QueueShutdown)
-    ));
+    require(
+        matches!(
+            queue.shutdown_durable(&journal),
+            Err(JournalError::Fjall(_))
+        ),
+        "expected Fjall with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 3)?;
+    require(
+        journal.events_for_run(RunId::new(900))?.is_empty(),
+        "failed flush left visible rows",
+    )?;
+    require(
+        matches!(
+            queue.enqueue_journaled(event(3)),
+            Err(JournalError::QueueShutdown)
+        ),
+        "expected QueueShutdown with matching error details",
+    )?;
     let retry = queue.shutdown_durable(&journal)?;
-    assert_eq!((retry.drained, retry.written), (3, 3));
-    assert_eq!(
+    compare((retry.drained, retry.written), (3, 3))?;
+    compare(
         journal.events_for_run(RunId::new(900))?,
-        vec![event(0), event(1), event(2)]
-    );
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(queue.shutdown_durable(&journal)?.drained, 0);
+        vec![event(0), event(1), event(2)],
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    compare(queue.shutdown_durable(&journal)?.drained, 0)?;
     Ok(())
 }
 
@@ -146,19 +163,22 @@ fn shutdown_idempotent_barrier_failure_retains_ownership_for_retry() -> TestResu
     queue.enqueue_journaled(event(0))?;
     queue.enqueue_journaled(event(1))?;
     journal.fail_next_persist_for_test();
-    assert!(matches!(
-        queue.shutdown_durable(&journal),
-        Err(JournalError::StrictDurabilityFailed)
-    ));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 2);
-    assert_eq!(journal.events_for_run(RunId::new(900))?, vec![event(0)]);
+    require(
+        matches!(
+            queue.shutdown_durable(&journal),
+            Err(JournalError::StrictDurabilityFailed)
+        ),
+        "expected StrictDurabilityFailed with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 2)?;
+    compare(journal.events_for_run(RunId::new(900))?, vec![event(0)])?;
     let retry = queue.shutdown_durable(&journal)?;
-    assert_eq!((retry.drained, retry.written), (2, 2));
-    assert_eq!(
+    compare((retry.drained, retry.written), (2, 2))?;
+    compare(
         journal.events_for_run(RunId::new(900))?,
-        vec![event(0), event(1)]
-    );
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+        vec![event(0), event(1)],
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
     Ok(())
 }
 
@@ -185,17 +205,20 @@ fn oversized_payload_rejected_at_enqueue_leaves_queue_draining() -> TestResult {
     let journal = FjallJournal::open(dir.path(), None)?;
     let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
     let max = max_payload_bytes()?;
-    let oversized = checkpoint(0, max + 1);
+    let oversized = checkpoint(0, max.checked_add(1).ok_or("payload overflow")?);
     let size = u32::try_from(postcard::experimental::serialized_size(&oversized)?)?;
-    assert!(matches!(
-        queue.enqueue_journaled(oversized),
-        Err(JournalError::PayloadTooLarge { len, max: limit })
-            if len == size && limit == crate::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES
-    ));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+    require(
+        matches!(
+            queue.enqueue_journaled(oversized),
+            Err(JournalError::PayloadTooLarge { len, max: limit })
+                if len == size && limit == crate::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES
+        ),
+        "expected PayloadTooLarge with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
     queue.enqueue_journaled(event(1))?;
     let report = queue.flush_batch_durable(&journal)?;
-    assert_eq!((report.written, report.drained), (1, 1));
+    compare((report.written, report.drained), (1, 1))?;
     Ok(())
 }
 
@@ -208,17 +231,23 @@ fn payload_gate_matches_flush_boundary_exactly() -> TestResult {
     let empty_size = postcard::experimental::serialized_size(&checkpoint(0, 0))?;
     let exact_fit = max - empty_size - 2;
     let fitting = checkpoint(1, exact_fit);
-    assert_eq!(postcard::experimental::serialized_size(&fitting)?, max);
+    compare(postcard::experimental::serialized_size(&fitting)?, max)?;
     queue.enqueue_journaled(fitting)?;
     let report = queue.flush_batch_durable(&journal)?;
-    assert_eq!((report.written, report.drained), (1, 1));
+    compare((report.written, report.drained), (1, 1))?;
 
     let one_over = checkpoint(2, exact_fit + 1);
-    assert_eq!(postcard::experimental::serialized_size(&one_over)?, max + 1);
-    assert!(matches!(
-        queue.enqueue_journaled(one_over),
-        Err(JournalError::PayloadTooLarge { .. })
-    ));
+    compare(
+        postcard::experimental::serialized_size(&one_over)?,
+        max.checked_add(1).ok_or("payload overflow")?,
+    )?;
+    require(
+        matches!(
+            queue.enqueue_journaled(one_over),
+            Err(JournalError::PayloadTooLarge { .. })
+        ),
+        "expected PayloadTooLarge with matching error details",
+    )?;
     Ok(())
 }
 
@@ -226,9 +255,16 @@ fn payload_gate_matches_flush_boundary_exactly() -> TestResult {
 fn oversized_batch_member_rejects_whole_batch_without_partial_push() -> TestResult {
     let queue = JournalWriterQueue::new(8, 4, StorageLimits::DEFAULT)?;
     let max = max_payload_bytes()?;
-    let result = queue.enqueue_journaled_batch(vec![event(0), checkpoint(1, max + 1), event(2)]);
-    assert!(matches!(result, Err(JournalError::PayloadTooLarge { .. })));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+    let result = queue.enqueue_journaled_batch(vec![
+        event(0),
+        checkpoint(1, max.checked_add(1).ok_or("payload overflow")?),
+        event(2),
+    ]);
+    require(
+        matches!(result, Err(JournalError::PayloadTooLarge { .. })),
+        "expected PayloadTooLarge with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
     Ok(())
 }
 
@@ -237,15 +273,21 @@ fn payload_check_runs_before_capacity_check() -> TestResult {
     let queue = JournalWriterQueue::new(2, 2, StorageLimits::DEFAULT)?;
     queue.enqueue_journaled(event(0))?;
     queue.enqueue_journaled(event(1))?;
-    assert!(matches!(
-        queue.enqueue_journaled(event(2)),
-        Err(JournalError::QueueFull)
-    ));
+    require(
+        matches!(
+            queue.enqueue_journaled(event(2)),
+            Err(JournalError::QueueFull)
+        ),
+        "expected QueueFull with matching error details",
+    )?;
     let max = max_payload_bytes()?;
-    assert!(matches!(
-        queue.enqueue_journaled(checkpoint(3, max + 1)),
-        Err(JournalError::PayloadTooLarge { .. })
-    ));
+    require(
+        matches!(
+            queue.enqueue_journaled(checkpoint(3, max.checked_add(1).ok_or("payload overflow")?)),
+            Err(JournalError::PayloadTooLarge { .. })
+        ),
+        "expected PayloadTooLarge with matching error details",
+    )?;
     Ok(())
 }
 
@@ -256,9 +298,12 @@ fn shutdown_check_runs_before_payload_check() -> TestResult {
     let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
     queue.shutdown(&journal)?;
     let max = max_payload_bytes()?;
-    assert!(matches!(
-        queue.enqueue_journaled(checkpoint(0, max + 1)),
-        Err(JournalError::QueueShutdown)
-    ));
+    require(
+        matches!(
+            queue.enqueue_journaled(checkpoint(0, max.checked_add(1).ok_or("payload overflow")?)),
+            Err(JournalError::QueueShutdown)
+        ),
+        "expected QueueShutdown with matching error details",
+    )?;
     Ok(())
 }

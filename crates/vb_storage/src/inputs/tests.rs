@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_checks::{compare, require};
 use vb_core::workflow::node;
 use vb_core::{
     CompiledInputConstraint, CompiledInputSlot, CompiledNodeKind, InputSlotKind, StepIdx,
@@ -65,10 +66,13 @@ fn retained_mapping_rejects_duplicate_undeclared_out_of_range_and_wrong_kind() -
         Box::from([(SlotIdx::new(0), SlotValue::Bool(true))]),
     ];
     for inputs in invalid {
-        assert!(matches!(
-            record(&workflow, inputs),
-            Err(JournalError::InputSchemaMismatch)
-        ));
+        require(
+            matches!(
+                record(&workflow, inputs),
+                Err(JournalError::InputSchemaMismatch)
+            ),
+            "expected JournalError::InputSchemaMismatch",
+        )?;
     }
     Ok(())
 }
@@ -81,9 +85,12 @@ fn retained_mapping_preserves_extreme_values_and_empty_mapping() -> TestResult {
             Box::from([(SlotIdx::new(0), SlotValue::I64(value))]);
         let retained = record(&workflow, expected.clone())?;
         retained.validate_workflow(&workflow)?;
-        assert_eq!(retained.inputs(), expected.as_ref());
+        compare(retained.inputs(), expected.as_ref())?;
     }
-    assert!(record(&workflow, Box::new([]))?.inputs().is_empty());
+    require(
+        record(&workflow, Box::new([]))?.inputs().is_empty(),
+        "empty mapping produced values",
+    )?;
     Ok(())
 }
 
@@ -106,45 +113,61 @@ fn retained_record_envelope_rejects_kind_sequence_trailing_bytes_and_checksum_co
     let valid = encode(RecordKind::RunInputs, 7)?;
     let (_, decoded): (_, RunInputsRecord) =
         crate::decode_record(&valid, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
-    assert_eq!(decoded, retained);
-    assert!(matches!(
-        crate::decode_record::<RunInputsRecord>(
-            &encode(RecordKind::RunHeader, 7)?,
-            MAGIC_INDEX_RECORD,
-            MAX_RUN_INPUT_BYTES
+    compare(&decoded, &retained)?;
+    require(
+        matches!(
+            crate::decode_record::<RunInputsRecord>(
+                &encode(RecordKind::RunHeader, 7)?,
+                MAGIC_INDEX_RECORD,
+                MAX_RUN_INPUT_BYTES
+            ),
+            Err(JournalError::RecordKindPayloadMismatch {
+                envelope_kind: 3,
+                payload_kind: 4
+            })
         ),
-        Err(JournalError::RecordKindPayloadMismatch {
-            envelope_kind: 3,
-            payload_kind: 4
-        })
-    ));
-    assert!(matches!(
-        crate::decode_record::<RunInputsRecord>(
-            &encode(RecordKind::RunInputs, 8)?,
-            MAGIC_INDEX_RECORD,
-            MAX_RUN_INPUT_BYTES
+        "expected JournalError::RecordKindPayloadMismatch",
+    )?;
+    require(
+        matches!(
+            crate::decode_record::<RunInputsRecord>(
+                &encode(RecordKind::RunInputs, 8)?,
+                MAGIC_INDEX_RECORD,
+                MAX_RUN_INPUT_BYTES
+            ),
+            Err(JournalError::PayloadDigestMismatch)
         ),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
     let mut trailing = valid.clone();
     trailing.push(0);
-    assert!(matches!(
-        crate::decode_record::<RunInputsRecord>(&trailing, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES),
-        Err(JournalError::PostcardDecodeFailed(
-            postcard::Error::DeserializeBadEncoding
-        ))
-    ));
+    require(
+        matches!(
+            crate::decode_record::<RunInputsRecord>(
+                &trailing,
+                MAGIC_INDEX_RECORD,
+                MAX_RUN_INPUT_BYTES
+            ),
+            Err(JournalError::PostcardDecodeFailed(
+                postcard::Error::DeserializeBadEncoding
+            ))
+        ),
+        "expected JournalError::PostcardDecodeFailed",
+    )?;
     let mut corrupted = valid;
     let last = corrupted.last_mut().ok_or("empty encoding")?;
     *last ^= 1;
-    assert!(matches!(
-        crate::decode_record::<RunInputsRecord>(
-            &corrupted,
-            MAGIC_INDEX_RECORD,
-            MAX_RUN_INPUT_BYTES
+    require(
+        matches!(
+            crate::decode_record::<RunInputsRecord>(
+                &corrupted,
+                MAGIC_INDEX_RECORD,
+                MAX_RUN_INPUT_BYTES
+            ),
+            Err(JournalError::PayloadDigestMismatch)
         ),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
     Ok(())
 }
 
@@ -163,20 +186,26 @@ fn retained_mapping_rejects_unbacked_arena_handles_and_zero_run() -> TestResult 
         SlotValue::Blob(vb_core::BlobId::new(0)),
         SlotValue::Symbol(vb_core::SymbolId::new(0)),
     ] {
-        assert!(matches!(
-            record(&workflow, Box::from([(SlotIdx::new(0), value)])),
-            Err(JournalError::InputSchemaMismatch)
-        ));
+        require(
+            matches!(
+                record(&workflow, Box::from([(SlotIdx::new(0), value)])),
+                Err(JournalError::InputSchemaMismatch)
+            ),
+            "expected JournalError::InputSchemaMismatch",
+        )?;
     }
-    assert!(matches!(
-        RunInputsRecord::new(
-            RunId::ZERO,
-            WorkflowDigest::from_bytes([0; 32]),
-            WorkflowDigest::from_bytes([0; 32]),
-            &workflow,
-            Box::new([])
-        ), Err(JournalError::InvalidRunId { run }) if run == RunId::ZERO
-    ));
+    require(
+        matches!(
+            RunInputsRecord::new(
+                RunId::ZERO,
+                WorkflowDigest::from_bytes([0; 32]),
+                WorkflowDigest::from_bytes([0; 32]),
+                &workflow,
+                Box::new([])
+            ), Err(JournalError::InvalidRunId { run }) if run == RunId::ZERO
+        ),
+        "expected JournalError::InvalidRunId",
+    )?;
     Ok(())
 }
 
@@ -204,7 +233,7 @@ proptest::proptest! {
 fn journal_input_read_rejects_wrong_run_and_legacy_absence_is_explicit() -> TestResult {
     let directory = tempfile::tempdir()?;
     let journal = FjallJournal::open(directory.path(), None)?;
-    assert_eq!(journal.run_inputs(RunId::new(7))?, None);
+    compare(journal.run_inputs(RunId::new(7))?, None)?;
     let retained = record(
         &workflow()?,
         Box::from([(SlotIdx::new(0), SlotValue::I64(8))]),
@@ -219,11 +248,15 @@ fn journal_input_read_rejects_wrong_run_and_legacy_absence_is_explicit() -> Test
     journal
         .run_inputs
         .insert(crate::keys::run_header_key(RunId::new(8))?, bytes)?;
-    assert!(matches!(journal.run_inputs(RunId::new(8)),
-        Err(JournalError::WrongRun { expected, actual }) if expected == RunId::new(8) && actual == RunId::new(7)));
-    assert!(
-        matches!(journal.run_inputs(RunId::ZERO), Err(JournalError::InvalidRunId { run }) if run == RunId::ZERO)
-    );
+    require(
+        matches!(journal.run_inputs(RunId::new(8)),
+        Err(JournalError::WrongRun { expected, actual }) if expected == RunId::new(8) && actual == RunId::new(7)),
+        "expected JournalError::WrongRun",
+    )?;
+    require(
+        matches!(journal.run_inputs(RunId::ZERO), Err(JournalError::InvalidRunId { run }) if run == RunId::ZERO),
+        "expected JournalError::InvalidRunId",
+    )?;
     Ok(())
 }
 
@@ -262,12 +295,15 @@ fn required_number() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
 #[test]
 fn required_input_missing_is_rejected_before_acceptance() -> TestResult {
     let workflow = required_number()?;
-    assert!(matches!(
-        record(&workflow, Box::new([])),
-        Err(JournalError::InputSchemaMismatch)
-    ));
+    require(
+        matches!(
+            record(&workflow, Box::new([])),
+            Err(JournalError::InputSchemaMismatch)
+        ),
+        "expected JournalError::InputSchemaMismatch",
+    )?;
     let retained = record(&workflow, Box::from([(SlotIdx::new(0), SlotValue::I64(3))]))?;
-    assert_eq!(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(3))]);
+    compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(3))])?;
     Ok(())
 }
 
@@ -276,7 +312,7 @@ fn optional_input_missing_is_accepted() -> TestResult {
     let workflow =
         constrained_workflow(InputSlotKind::I64, CompiledInputConstraint::unconstrained())?;
     let retained = record(&workflow, Box::new([]))?;
-    assert!(retained.inputs().is_empty());
+    require(retained.inputs().is_empty(), "expected no retained values")?;
     Ok(())
 }
 
@@ -289,19 +325,22 @@ fn scalar_default_is_filled_and_bound_to_identity() -> TestResult {
     };
     let workflow = constrained_workflow(InputSlotKind::I64, constraint)?;
     let retained = record(&workflow, Box::new([]))?;
-    assert_eq!(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(7))]);
+    compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(7))])?;
     let retained = record(&workflow, Box::from([(SlotIdx::new(0), SlotValue::I64(9))]))?;
-    assert_eq!(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(9))]);
+    compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(9))])?;
     Ok(())
 }
 
 #[test]
 fn null_accepted_only_when_nullable() -> TestResult {
     let strict = required_number()?;
-    assert!(matches!(
-        record(&strict, Box::from([(SlotIdx::new(0), SlotValue::Null)])),
-        Err(JournalError::InputSchemaMismatch)
-    ));
+    require(
+        matches!(
+            record(&strict, Box::from([(SlotIdx::new(0), SlotValue::Null)])),
+            Err(JournalError::InputSchemaMismatch)
+        ),
+        "expected JournalError::InputSchemaMismatch",
+    )?;
     let nullable = constrained_workflow(
         InputSlotKind::I64,
         CompiledInputConstraint {
@@ -311,7 +350,7 @@ fn null_accepted_only_when_nullable() -> TestResult {
         },
     )?;
     let retained = record(&nullable, Box::from([(SlotIdx::new(0), SlotValue::Null)]))?;
-    assert_eq!(retained.inputs(), &[(SlotIdx::new(0), SlotValue::Null)]);
+    compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::Null)])?;
     Ok(())
 }
 
@@ -327,7 +366,7 @@ fn integer_range_bounds_are_enforced() -> TestResult {
         },
     )?;
     for value in [i64::MIN, 0, 11, i64::MAX] {
-        assert!(
+        require(
             matches!(
                 record(
                     &bounded,
@@ -335,18 +374,18 @@ fn integer_range_bounds_are_enforced() -> TestResult {
                 ),
                 Err(JournalError::InputSchemaMismatch)
             ),
-            "out-of-range value {value} must be rejected"
-        );
+            format_args!("out-of-range value {value} must be rejected"),
+        )?;
     }
     for value in [1, 5, 10] {
         let retained = record(
             &bounded,
             Box::from([(SlotIdx::new(0), SlotValue::I64(value))]),
         )?;
-        assert_eq!(
+        compare(
             retained.inputs(),
-            &[(SlotIdx::new(0), SlotValue::I64(value))]
-        );
+            &[(SlotIdx::new(0), SlotValue::I64(value))],
+        )?;
     }
     Ok(())
 }
@@ -360,10 +399,13 @@ fn corrupted_constraint_identity_fails_revalidation() -> TestResult {
     slot.constraint.min = Some(100);
     parts.digest = WorkflowDigest::from_bytes([0; 32]);
     parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
-    assert!(matches!(
-        retained.validate_workflow(&CompiledWorkflow::try_from_parts(parts)?),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+    require(
+        matches!(
+            retained.validate_workflow(&CompiledWorkflow::try_from_parts(parts)?),
+            Err(JournalError::PayloadDigestMismatch)
+        ),
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
     Ok(())
 }
 
@@ -375,10 +417,13 @@ fn retained_mapping_rejects_workflow_digest_drift_before_execution() -> TestResu
     parts.name = "other_artifact".into();
     parts.digest = WorkflowDigest::from_bytes([0; 32]);
     parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
-    assert!(matches!(
-        retained.validate_workflow(&CompiledWorkflow::try_from_parts(parts)?),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+    require(
+        matches!(
+            retained.validate_workflow(&CompiledWorkflow::try_from_parts(parts)?),
+            Err(JournalError::PayloadDigestMismatch)
+        ),
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
     Ok(())
 }
 
@@ -411,8 +456,17 @@ fn owned_run_inputs_debug_redacts_secret_roots_and_checkpoint() -> TestResult {
         &workflow,
     )?;
     let debug = format!("{owned:?}");
-    assert!(debug.contains("OwnedRunInputsRecordV1"));
-    assert!(debug.contains("<redacted>"));
-    assert!(!debug.contains("super_secret_token_value"));
+    require(
+        debug.contains("OwnedRunInputsRecordV1"),
+        "debug output missing type name",
+    )?;
+    require(
+        debug.contains("<redacted>"),
+        "debug output missing redaction marker",
+    )?;
+    require(
+        !debug.contains("super_secret_token_value"),
+        "debug output disclosed secret data",
+    )?;
     Ok(())
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_checks::{compare, require};
 use crate::{EventSeq, JournalEvent};
 use vb_core::{CapabilitySet, RuntimePolicy};
 
@@ -55,19 +56,28 @@ fn canonical_input_digest_binds_slots_values_and_types_without_order_dependency(
     let first = (SlotIdx::new(0), SlotValue::I64(9));
     let second = (SlotIdx::new(1), SlotValue::Bool(true));
     let digest = compute_input_digest(&[first, second])?;
-    assert_eq!(digest, compute_input_digest(&[second, first])?);
+    compare(digest, compute_input_digest(&[second, first])?)?;
     for changed in [
         [(SlotIdx::new(2), SlotValue::I64(9)), second],
         [(SlotIdx::new(0), SlotValue::I64(10)), second],
         [(SlotIdx::new(0), SlotValue::Bool(true)), second],
     ] {
-        assert_ne!(digest, compute_input_digest(&changed)?);
+        require(
+            digest != compute_input_digest(&changed)?,
+            "input change did not change digest",
+        )?;
     }
-    assert_ne!(digest, compute_input_digest(&[])?);
-    assert!(matches!(
-        compute_input_digest(&[first, first]),
-        Err(JournalError::InputSchemaMismatch)
-    ));
+    require(
+        digest != compute_input_digest(&[])?,
+        "input change did not change digest",
+    )?;
+    require(
+        matches!(
+            compute_input_digest(&[first, first]),
+            Err(JournalError::InputSchemaMismatch)
+        ),
+        "expected JournalError::InputSchemaMismatch",
+    )?;
     Ok(())
 }
 
@@ -76,12 +86,13 @@ fn retained_input_receipt_rejects_legacy_digest_artifact_and_run_mismatch() -> T
     let record = retained()?;
     let current = receipt(&record)?;
     record.validate_admission(&current)?;
-    let recovered = crate::recovery::replay::recover_run_admission_from_events(&[current.clone()])
-        .ok_or("missing admission summary")?;
-    assert_eq!(
+    let recovered =
+        crate::recovery::replay::recover_run_admission_from_events(std::slice::from_ref(&current))
+            .ok_or("missing admission summary")?;
+    compare(
         recovered.input_digest,
-        RunInputBinding::Digest(record.input_digest())
-    );
+        RunInputBinding::Digest(record.input_digest()),
+    )?;
     let mut bad_digest = current.clone();
     if let JournalEvent::RunAdmissionBudget { input_digest, .. } = &mut bad_digest {
         *input_digest = RunInputBinding::Digest(WorkflowDigest::from_bytes([9; 32]));
@@ -106,15 +117,21 @@ fn retained_input_receipt_rejects_legacy_digest_artifact_and_run_mismatch() -> T
         *run = RunId::new(8);
     }
     for event in [bad_digest, legacy, unverified, bad_artifact, bad_run] {
-        assert!(matches!(
-            record.validate_admission(&event),
-            Err(JournalError::PayloadDigestMismatch)
-        ));
+        require(
+            matches!(
+                record.validate_admission(&event),
+                Err(JournalError::PayloadDigestMismatch)
+            ),
+            "expected JournalError::PayloadDigestMismatch",
+        )?;
     }
-    assert!(matches!(
-        record.validate_admission(&unbudgeted_receipt(&record)?),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+    require(
+        matches!(
+            record.validate_admission(&unbudgeted_receipt(&record)?),
+            Err(JournalError::PayloadDigestMismatch)
+        ),
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
     Ok(())
 }
 
@@ -122,10 +139,13 @@ fn retained_input_receipt_rejects_legacy_digest_artifact_and_run_mismatch() -> T
 fn retained_value_tampering_with_recomputed_envelope_checksum_is_rejected() -> TestResult {
     let mut record = retained()?;
     record.inputs = Box::from([(SlotIdx::new(0), SlotValue::I64(10))]);
-    assert!(matches!(
-        record.validate_workflow(&super::tests::workflow()?),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+    require(
+        matches!(
+            record.validate_workflow(&super::tests::workflow()?),
+            Err(JournalError::PayloadDigestMismatch)
+        ),
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
     let bytes = crate::encode_record(
         MAGIC_INDEX_RECORD,
         RecordKind::RunInputs,
@@ -133,16 +153,26 @@ fn retained_value_tampering_with_recomputed_envelope_checksum_is_rejected() -> T
         &record,
         MAX_RUN_INPUT_BYTES,
     )?;
-    assert!(matches!(
-        crate::decode_record::<RunInputsRecord>(&bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+    require(
+        matches!(
+            crate::decode_record::<RunInputsRecord>(
+                &bytes,
+                MAGIC_INDEX_RECORD,
+                MAX_RUN_INPUT_BYTES
+            ),
+            Err(JournalError::PayloadDigestMismatch)
+        ),
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
     let original = retained()?;
     record.input_digest = compute_input_digest(&record.inputs)?;
-    assert!(matches!(
-        record.validate_admission(&receipt(&original)?),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+    require(
+        matches!(
+            record.validate_admission(&receipt(&original)?),
+            Err(JournalError::PayloadDigestMismatch)
+        ),
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
     Ok(())
 }
 
@@ -153,19 +183,25 @@ fn validate_admission_rejects_self_inconsistent_and_duplicate_slot_records() -> 
 
     let mut tampered = original.clone();
     tampered.inputs = Box::from([(SlotIdx::new(0), SlotValue::I64(10))]);
-    assert!(matches!(
-        tampered.validate_admission(&valid_receipt),
-        Err(JournalError::PayloadDigestMismatch)
-    ));
+    require(
+        matches!(
+            tampered.validate_admission(&valid_receipt),
+            Err(JournalError::PayloadDigestMismatch)
+        ),
+        "expected JournalError::PayloadDigestMismatch",
+    )?;
 
     let mut duplicate = original;
     duplicate.inputs = Box::from([
         (SlotIdx::new(0), SlotValue::I64(9)),
         (SlotIdx::new(0), SlotValue::I64(9)),
     ]);
-    assert!(matches!(
-        duplicate.validate_admission(&valid_receipt),
-        Err(JournalError::InputSchemaMismatch)
-    ));
+    require(
+        matches!(
+            duplicate.validate_admission(&valid_receipt),
+            Err(JournalError::InputSchemaMismatch)
+        ),
+        "expected JournalError::InputSchemaMismatch",
+    )?;
     Ok(())
 }

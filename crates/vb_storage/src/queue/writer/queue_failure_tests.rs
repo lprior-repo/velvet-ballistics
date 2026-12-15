@@ -1,5 +1,6 @@
 use super::*;
 use crate::EventSeq;
+use crate::test_checks::{compare, require};
 use vb_core::{RunId, StepIdx};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -48,25 +49,25 @@ fn partial_flush_releases_exact_atomic_batch_bytes() -> TestResult {
 
     queue.enqueue_journaled_batch(vec![first.clone(), second.clone()])?;
     queue.enqueue_journaled(trailing.clone())?;
-    assert_eq!(pending_bytes(&queue)?, all_bytes);
+    compare(pending_bytes(&queue)?, all_bytes)?;
 
     let batch_report = queue.flush_batch_durable(&journal)?;
-    assert_eq!((batch_report.written, batch_report.drained), (2, 2));
-    assert_eq!(pending_bytes(&queue)?, record_bytes(&trailing)?);
-    assert_eq!(queue.pending_profile_counts()?.journaled, 1);
-    assert_eq!(
+    compare((batch_report.written, batch_report.drained), (2, 2))?;
+    compare(pending_bytes(&queue)?, record_bytes(&trailing)?)?;
+    compare(queue.pending_profile_counts()?.journaled, 1)?;
+    compare(
         journal.events_for_run(RunId::new(900))?,
-        vec![first, second]
-    );
+        vec![first, second],
+    )?;
 
     let trailing_report = queue.flush_batch_durable(&journal)?;
-    assert_eq!((trailing_report.written, trailing_report.drained), (1, 1));
-    assert_eq!(pending_bytes(&queue)?, 0);
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(
+    compare((trailing_report.written, trailing_report.drained), (1, 1))?;
+    compare(pending_bytes(&queue)?, 0)?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    compare(
         journal.events_for_run(RunId::new(900))?,
-        vec![checkpoint(0, 16), checkpoint(1, 24), trailing]
-    );
+        vec![checkpoint(0, 16), checkpoint(1, 24), trailing],
+    )?;
     Ok(())
 }
 
@@ -88,29 +89,32 @@ fn staging_failure_preserves_reservation_until_repaired_retry() -> TestResult {
     queue.enqueue_journaled(queued.clone())?;
     let expected_bytes = record_bytes(&queued)?;
 
-    assert!(matches!(
-        queue.flush_batch_durable(&journal),
-        Err(JournalError::PostcardDecodeFailed(
-            postcard::Error::DeserializeUnexpectedEnd
-        ))
-    ));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 1);
-    assert_eq!(pending_bytes(&queue)?, expected_bytes);
-    assert_eq!(
+    require(
+        matches!(
+            queue.flush_batch_durable(&journal),
+            Err(JournalError::PostcardDecodeFailed(
+                postcard::Error::DeserializeUnexpectedEnd
+            ))
+        ),
+        "expected PostcardDecodeFailed with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 1)?;
+    compare(pending_bytes(&queue)?, expected_bytes)?;
+    compare(
         journal
             .events
             .get(key.as_slice())?
             .ok_or("injected record missing")?
             .as_ref(),
-        corrupt.as_slice()
-    );
+        corrupt.as_slice(),
+    )?;
 
     journal.events.remove(key.as_slice())?;
     let report = queue.flush_batch_durable(&journal)?;
-    assert_eq!((report.written, report.drained), (1, 1));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(pending_bytes(&queue)?, 0);
-    assert_eq!(journal.events_for_run(RunId::new(900))?, vec![queued]);
+    compare((report.written, report.drained), (1, 1))?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    compare(pending_bytes(&queue)?, 0)?;
+    compare(journal.events_for_run(RunId::new(900))?, vec![queued])?;
     Ok(())
 }
 
@@ -122,12 +126,15 @@ fn shutdown_precedes_payload_validation_for_batch_enqueue() -> TestResult {
     let queue = JournalWriterQueue::new(2, 1, limits)?;
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(queue.shutdown_durable(&journal)?.drained, 0);
+    compare(queue.shutdown_durable(&journal)?.drained, 0)?;
 
     let result = queue.enqueue_journaled_batch(vec![checkpoint(0, 64)]);
-    assert!(matches!(result, Err(JournalError::QueueShutdown)));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(pending_bytes(&queue)?, 0);
+    require(
+        matches!(result, Err(JournalError::QueueShutdown)),
+        "expected QueueShutdown with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    compare(pending_bytes(&queue)?, 0)?;
     Ok(())
 }
 
@@ -145,27 +152,36 @@ fn invalid_run_id_rejected_at_enqueue_without_poisoning_queue() -> TestResult {
         payload: Vec::new(),
     };
 
-    assert!(matches!(
-        queue.enqueue_journaled(invalid.clone()),
-        Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
-    ));
-    assert!(matches!(
-        queue.enqueue_strict(invalid.clone()),
-        Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
-    ));
-    assert!(matches!(
-        queue.enqueue_journaled_batch(vec![checkpoint(0, 8), invalid]),
-        Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
-    ));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(queue.pending_profile_counts()?.strict, 0);
-    assert_eq!(pending_bytes(&queue)?, 0);
+    require(
+        matches!(
+            queue.enqueue_journaled(invalid.clone()),
+            Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
+        ),
+        "expected InvalidRunId with matching error details",
+    )?;
+    require(
+        matches!(
+            queue.enqueue_strict(invalid.clone()),
+            Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
+        ),
+        "expected InvalidRunId with matching error details",
+    )?;
+    require(
+        matches!(
+            queue.enqueue_journaled_batch(vec![checkpoint(0, 8), invalid]),
+            Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
+        ),
+        "expected InvalidRunId with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    compare(queue.pending_profile_counts()?.strict, 0)?;
+    compare(pending_bytes(&queue)?, 0)?;
 
     let healthy = checkpoint(0, 8);
     queue.enqueue_journaled(healthy.clone())?;
     let report = queue.flush_batch_durable(&journal)?;
-    assert_eq!((report.written, report.drained), (1, 1));
-    assert_eq!(journal.events_for_run(RunId::new(900))?, vec![healthy]);
+    compare((report.written, report.drained), (1, 1))?;
+    compare(journal.events_for_run(RunId::new(900))?, vec![healthy])?;
     Ok(())
 }
 
@@ -175,19 +191,28 @@ fn reserved_seq_max_rejected_at_flush_with_sequence_overflow() -> TestResult {
     let journal = FjallJournal::open(dir.path(), None)?;
     let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
     queue.enqueue_journaled(checkpoint(u64::MAX, 8))?;
-    assert!(matches!(
-        queue.flush_batch_durable(&journal),
-        Err(JournalError::SequenceOverflow)
-    ));
-    assert_eq!(queue.pending_profile_counts()?.journaled, 1);
-    assert!(journal.events_for_run(RunId::new(900))?.is_empty());
+    require(
+        matches!(
+            queue.flush_batch_durable(&journal),
+            Err(JournalError::SequenceOverflow)
+        ),
+        "expected SequenceOverflow with matching error details",
+    )?;
+    compare(queue.pending_profile_counts()?.journaled, 1)?;
+    require(
+        journal.events_for_run(RunId::new(900))?.is_empty(),
+        "failed flush left visible rows",
+    )?;
     Ok(())
 }
 
 #[test]
 fn probe_accepting_writes_rejects_when_pending_bytes_at_limit() -> TestResult {
     let queue = JournalWriterQueue::new(2, 1, StorageLimits::DEFAULT)?;
-    assert!(queue.probe_accepting_writes().is_ok());
+    require(
+        queue.probe_accepting_writes().is_ok(),
+        "empty queue refused admission",
+    )?;
 
     {
         let mut state = queue
@@ -197,9 +222,9 @@ fn probe_accepting_writes_rejects_when_pending_bytes_at_limit() -> TestResult {
         state.pending_bytes = queue.max_pending_bytes;
     }
 
-    assert!(matches!(
-        queue.probe_accepting_writes(),
-        Err(JournalError::QueueFull)
-    ));
+    require(
+        matches!(queue.probe_accepting_writes(), Err(JournalError::QueueFull)),
+        "expected QueueFull with matching error details",
+    )?;
     Ok(())
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_checks::{compare, require};
 use crate::{EventSeq, JournalEvent, JournalWriterQueue, StorageLimits};
 use vb_core::{AggregateResourceBudget, CapabilitySet, RuntimePolicy};
 
@@ -79,7 +80,7 @@ fn accepted(record: &RunInputsRecord, seq: u64, workflow: WorkflowDigest) -> Jou
 }
 
 fn workflow() -> Result<vb_core::CompiledWorkflow, Box<dyn std::error::Error>> {
-    super::tests::workflow().map_err(Into::into)
+    super::tests::workflow()
 }
 
 fn artifact() -> Result<crate::AcceptedArtifact, Box<dyn std::error::Error>> {
@@ -106,7 +107,7 @@ fn hostile_record(
     let mut carrier: InputsCarrier = postcard::from_bytes(&valid_bytes)?;
 
     let roundtrip_bytes = postcard::to_allocvec(&carrier)?;
-    assert_eq!(roundtrip_bytes, valid_bytes);
+    compare(roundtrip_bytes, valid_bytes)?;
 
     carrier.inputs.first_mut().ok_or("missing input slot")?.1 = mutated_value;
     let hostile_bytes = postcard::to_allocvec(&carrier)?;
@@ -131,16 +132,22 @@ fn a_hostile_decoded_record_carries_mismatched_input_digest() -> TestResult {
     let valid = record(801, Box::from([(SlotIdx::new(0), SlotValue::I64(11))]))?;
     let hostile = hostile_record(&valid, SlotValue::I64(22))?;
 
-    assert_eq!(hostile.run(), valid.run());
-    assert_eq!(hostile.artifact_digest(), valid.artifact_digest());
-    assert_eq!(hostile.workflow_digest(), valid.workflow_digest());
-    assert_eq!(hostile.source_digest(), valid.source_digest());
-    assert_eq!(hostile.input_digest(), valid.input_digest());
-    assert_eq!(hostile.inputs(), &[(SlotIdx::new(0), SlotValue::I64(22))]);
+    compare(hostile.run(), valid.run())?;
+    compare(hostile.artifact_digest(), valid.artifact_digest())?;
+    compare(hostile.workflow_digest(), valid.workflow_digest())?;
+    compare(hostile.source_digest(), valid.source_digest())?;
+    compare(hostile.input_digest(), valid.input_digest())?;
+    compare(hostile.inputs(), &[(SlotIdx::new(0), SlotValue::I64(22))])?;
 
     let recomputed = compute_input_digest(hostile.inputs())?;
-    assert_ne!(recomputed, hostile.input_digest());
-    assert_ne!(recomputed, valid.input_digest());
+    require(
+        recomputed != hostile.input_digest(),
+        "modified input did not change digest",
+    )?;
+    require(
+        recomputed != valid.input_digest(),
+        "modified input did not change digest",
+    )?;
     Ok(())
 }
 
@@ -161,21 +168,24 @@ fn b_direct_fjall_append_rejects_self_inconsistent_digest_with_no_writes() -> Te
         &hostile,
         crate::types::DurabilityProfile::Strict,
     );
-    assert!(
+    require(
         matches!(result, Err(JournalError::PayloadDigestMismatch)),
-        "{result:?}"
-    );
+        format_args!("{result:?}"),
+    )?;
 
-    assert!(journal.events_for_run(hostile.run())?.is_empty());
-    assert_eq!(journal.run_inputs(hostile.run())?, None);
+    require(
+        journal.events_for_run(hostile.run())?.is_empty(),
+        "unexpected persisted events",
+    )?;
+    compare(journal.run_inputs(hostile.run())?, None)?;
 
     let key = crate::keys::run_header_key(hostile.run())?;
     let raw = journal.run_inputs.get(key)?;
-    assert!(raw.is_none(), "raw row unexpectedly written");
+    require(raw.is_none(), "raw row unexpectedly written")?;
 
     let seq_key = crate::keys::run_event_key(hostile.run(), EventSeq::new(0))?;
     let raw_event = journal.events.get(seq_key.as_slice())?;
-    assert!(raw_event.is_none(), "raw event unexpectedly written");
+    require(raw_event.is_none(), "raw event unexpectedly written")?;
     Ok(())
 }
 
@@ -195,23 +205,26 @@ fn c_queued_enqueue_rejects_self_inconsistent_digest_before_queue_mutation() -> 
     let counts_before = queue.pending_profile_counts()?;
     let state_before = format!("{queue:?}");
     let result = queue.enqueue_journaled_admission_batch(events, hostile.clone());
-    assert!(
+    require(
         matches!(result, Err(JournalError::PayloadDigestMismatch)),
-        "{result:?}"
-    );
+        format_args!("{result:?}"),
+    )?;
 
     let counts_after = queue.pending_profile_counts()?;
-    assert_eq!(counts_before, counts_after);
+    compare(counts_before, counts_after)?;
     let state_after = format!("{queue:?}");
-    assert_eq!(state_before, state_after);
+    compare(state_before, state_after)?;
 
     let flush_result = queue.flush_batch_durable(&journal)?;
-    assert_eq!((flush_result.drained, flush_result.written), (0, 0));
-    assert!(journal.events_for_run(hostile.run())?.is_empty());
-    assert_eq!(journal.run_inputs(hostile.run())?, None);
+    compare((flush_result.drained, flush_result.written), (0, 0))?;
+    require(
+        journal.events_for_run(hostile.run())?.is_empty(),
+        "unexpected persisted events",
+    )?;
+    compare(journal.run_inputs(hostile.run())?, None)?;
     let key = crate::keys::run_header_key(hostile.run())?;
     let raw = journal.run_inputs.get(key)?;
-    assert!(raw.is_none());
+    require(raw.is_none(), "unexpected stored row")?;
     Ok(())
 }
 
@@ -239,25 +252,28 @@ fn c2_queued_enqueue_with_preloaded_valid_batch_rejects_hostile() -> TestResult 
     let counts_before = queue.pending_profile_counts()?;
     let state_before = format!("{queue:?}");
     let result = queue.enqueue_journaled_admission_batch(hostile_events, hostile.clone());
-    assert!(
+    require(
         matches!(result, Err(JournalError::PayloadDigestMismatch)),
-        "{result:?}"
-    );
+        format_args!("{result:?}"),
+    )?;
 
     let counts_after = queue.pending_profile_counts()?;
-    assert_eq!(counts_before, counts_after);
+    compare(counts_before, counts_after)?;
     let state_after = format!("{queue:?}");
-    assert_eq!(state_before, state_after);
+    compare(state_before, state_after)?;
 
     let report = queue.flush_batch_durable(&journal)?;
-    assert_eq!((report.drained, report.written), (2, 2));
-    assert_eq!(journal.events_for_run(valid.run())?, valid_events);
-    assert_eq!(journal.run_inputs(valid.run())?, Some(valid));
-    assert!(journal.events_for_run(hostile.run())?.is_empty());
-    assert_eq!(journal.run_inputs(hostile.run())?, None);
+    compare((report.drained, report.written), (2, 2))?;
+    compare(journal.events_for_run(valid.run())?, valid_events)?;
+    compare(journal.run_inputs(valid.run())?, Some(valid))?;
+    require(
+        journal.events_for_run(hostile.run())?.is_empty(),
+        "unexpected persisted events",
+    )?;
+    compare(journal.run_inputs(hostile.run())?, None)?;
     let hostile_key = crate::keys::run_header_key(hostile.run())?;
     let raw = journal.run_inputs.get(hostile_key)?;
-    assert!(raw.is_none());
+    require(raw.is_none(), "unexpected stored row")?;
     Ok(())
 }
 
@@ -277,8 +293,8 @@ fn d_valid_record_commits_through_direct_api() -> TestResult {
         crate::types::DurabilityProfile::Strict,
     )?;
 
-    assert_eq!(journal.events_for_run(valid.run())?, events);
-    assert_eq!(journal.run_inputs(valid.run())?, Some(valid));
+    compare(journal.events_for_run(valid.run())?, events)?;
+    compare(journal.run_inputs(valid.run())?, Some(valid))?;
     Ok(())
 }
 
@@ -295,16 +311,16 @@ fn d2_valid_record_commits_through_queued_api() -> TestResult {
     ];
     queue.enqueue_journaled_admission_batch(events, valid.clone())?;
     let report = queue.flush_batch_durable(&journal)?;
-    assert_eq!((report.drained, report.written), (2, 2));
+    compare((report.drained, report.written), (2, 2))?;
 
-    assert_eq!(
+    compare(
         journal.events_for_run(valid.run())?,
         vec![
             accepted(&valid, 0, valid.workflow_digest()),
             receipt(&valid, 1)?,
-        ]
-    );
-    assert_eq!(journal.run_inputs(valid.run())?, Some(valid));
+        ],
+    )?;
+    compare(journal.run_inputs(valid.run())?, Some(valid))?;
     Ok(())
 }
 
@@ -325,12 +341,15 @@ fn e_duplicate_slots_surfaces_input_schema_mismatch() -> TestResult {
         &duplicate,
         crate::types::DurabilityProfile::Strict,
     );
-    assert!(
+    require(
         matches!(result, Err(JournalError::InputSchemaMismatch)),
-        "{result:?}"
-    );
-    assert!(journal.events_for_run(duplicate.run())?.is_empty());
-    assert_eq!(journal.run_inputs(duplicate.run())?, None);
+        format_args!("{result:?}"),
+    )?;
+    require(
+        journal.events_for_run(duplicate.run())?.is_empty(),
+        "unexpected persisted events",
+    )?;
+    compare(journal.run_inputs(duplicate.run())?, None)?;
     Ok(())
 }
 
@@ -373,23 +392,29 @@ fn g_atomic_apis_reject_unbudgeted_unbound_and_unverified_authority_without_muta
             &inputs,
             crate::types::DurabilityProfile::Strict,
         );
-        assert!(
+        require(
             matches!(result, Err(JournalError::AdmissionRequired)),
-            "{result:?}"
-        );
-        assert!(journal.events_for_run(inputs.run())?.is_empty());
-        assert_eq!(journal.run_inputs(inputs.run())?, None);
+            format_args!("{result:?}"),
+        )?;
+        require(
+            journal.events_for_run(inputs.run())?.is_empty(),
+            "unexpected persisted events",
+        )?;
+        compare(journal.run_inputs(inputs.run())?, None)?;
 
         let queue_before = format!("{queue:?}");
         let queued = queue.enqueue_journaled_admission_batch(events, inputs.clone());
-        assert!(
+        require(
             matches!(queued, Err(JournalError::AdmissionRequired)),
-            "{queued:?}"
-        );
-        assert_eq!(queue.pending_profile_counts()?.journaled, 0);
-        assert_eq!(format!("{queue:?}"), queue_before);
-        assert!(journal.events_for_run(inputs.run())?.is_empty());
-        assert_eq!(journal.run_inputs(inputs.run())?, None);
+            format_args!("{queued:?}"),
+        )?;
+        compare(queue.pending_profile_counts()?.journaled, 0)?;
+        compare(format!("{queue:?}"), queue_before)?;
+        require(
+            journal.events_for_run(inputs.run())?.is_empty(),
+            "unexpected persisted events",
+        )?;
+        compare(journal.run_inputs(inputs.run())?, None)?;
     }
     Ok(())
 }
@@ -431,18 +456,21 @@ fn f_cold_reopen_recovers_valid_admitted_run_inputs() -> TestResult {
         &workflow()?,
         valid.inputs().to_vec().into_boxed_slice(),
     )?;
-    assert!(reopened.compiled_ir(valid.artifact_digest())?.is_some());
+    require(
+        reopened.compiled_ir(valid.artifact_digest())?.is_some(),
+        "missing compiled artifact after reopen",
+    )?;
     let durable_events = reopened.events_for_run(valid.run())?;
-    assert!(!durable_events.is_empty());
+    require(!durable_events.is_empty(), "missing durable events")?;
 
     let admission = crate::recovery::replay::recover_run_admission_from_events(&durable_events)
         .ok_or("admission recovery failed")?;
-    assert_eq!(
+    compare(
         admission.input_digest,
-        RunInputBinding::Digest(valid.input_digest())
-    );
-    assert_eq!(admission.artifact_digest, valid.artifact_digest());
-    assert_eq!(admission.run_id, valid.run());
+        RunInputBinding::Digest(valid.input_digest()),
+    )?;
+    compare(admission.artifact_digest, valid.artifact_digest())?;
+    compare(admission.run_id, valid.run())?;
 
     let workflow = workflow()?;
     let retained = reopened.retained_run_inputs_for_recovery(
@@ -452,7 +480,7 @@ fn f_cold_reopen_recovers_valid_admitted_run_inputs() -> TestResult {
     )?;
     match retained {
         Some(RetainedRunInputs::Scalar(record)) => {
-            assert_eq!(record, valid);
+            compare(&record, &valid)?;
             let admission_event = durable_events
                 .iter()
                 .find(|e| matches!(e, JournalEvent::RunAdmissionBudget { .. }))
@@ -468,7 +496,7 @@ fn f_cold_reopen_recovers_valid_admitted_run_inputs() -> TestResult {
             )?;
             match admitted {
                 Some(RetainedRunInputs::Scalar(admitted_record)) => {
-                    assert_eq!(admitted_record, valid);
+                    compare(&admitted_record, &valid)?;
                 }
                 other => {
                     return Err(format!("expected scalar retained inputs, got {other:?}").into());
