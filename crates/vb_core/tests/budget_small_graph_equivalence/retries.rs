@@ -49,7 +49,7 @@ fn nop_error_only_delayed_retry_retains_general_timer() {
 #[test]
 fn retry_timers_are_additive_to_wait_and_ask_timers_on_normal_routes() {
     for tag in 0..6 {
-        let own = u32::from(matches!(tag, 2 | 3 | 4));
+        let own = u32::from(matches!(tag, 2..=4));
         for retry in policies() {
             let mut first = make_node(0, tag, Some(1), None);
             first.retry = retry;

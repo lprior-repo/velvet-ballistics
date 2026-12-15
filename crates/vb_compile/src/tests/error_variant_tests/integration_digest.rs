@@ -1,4 +1,3 @@
-
 #[test]
 fn workflow_with_input_reference_parses() {
     let source = br#"version: velvet-ballistics/v1
@@ -18,7 +17,6 @@ steps:
     let result = YamlCompiler::default().parse_ast(source);
     assert!(result.is_ok(), "workflow with reference should parse");
 }
-
 
 #[test]
 fn compiled_digest_is_deterministic() {
@@ -61,21 +59,22 @@ steps:
     assert_ne!(digest1, digest2);
 }
 
-
 #[test]
-fn parse_error_returns_first_error() {
+fn parse_error_returns_first_error() -> Result<(), Box<dyn std::error::Error>> {
     let source = UNKNOWN_STEP_FIELD_SOURCE;
-    let error = parse_error(source).expect("expected error");
-    assert!(matches!(error, CompileError::UnknownStepField { .. }));
+    let error = parse_error(source)?;
+    check_condition!(matches!(error, CompileError::UnknownStepField { .. }));
+    Ok(())
 }
 
 #[test]
-fn compile_errors_iter_count_matches_len() {
+fn compile_errors_iter_count_matches_len() -> Result<(), Box<dyn std::error::Error>> {
     let source = UNKNOWN_STEP_FIELD_SOURCE;
-    let Err(CompileErrors(errors)) = YamlCompiler::default().parse_ast(source) else {
-        panic!("expected error");
+    let Err(errors) = YamlCompiler::default().parse_ast(source) else {
+        return Err("expected error".into());
     };
-    assert_eq!(errors.iter().count(), errors.len());
+    check_assert_eq!(errors.iter().count(), errors.len());
+    Ok(())
 }
 
 #[test]
@@ -86,7 +85,6 @@ fn yaml_limits_max_sequence_defaults_correctly() {
     assert_eq!(limits.max_mapping_entries, 1_024);
     assert_eq!(limits.max_scalar_bytes, 65_536);
 }
-
 
 #[test]
 fn compute_compiled_digest_determinism() {
@@ -106,9 +104,8 @@ steps:
     assert_eq!(digest2, digest3, "second and third call must match");
 }
 
-
 #[test]
-fn artifact_digest_depends_on_source() {
+fn artifact_digest_depends_on_source() -> Result<(), Box<dyn std::error::Error>> {
     use crate::compile_workflow;
     use crate::emit_compiled_artifact;
 
@@ -131,23 +128,24 @@ steps:
      result: 0
 "#;
 
-    let workflow1 = compile_workflow(source1).expect("source1 should compile");
-    let workflow2 = compile_workflow(source2).expect("source2 should compile");
+    let workflow1 = compile_workflow(source1)?;
+    let workflow2 = compile_workflow(source2)?;
 
-    let artifact1 = emit_compiled_artifact(&workflow1).expect("workflow1 should emit");
-    let artifact2 = emit_compiled_artifact(&workflow2).expect("workflow2 should emit");
+    let artifact1 = emit_compiled_artifact(&workflow1)?;
+    let artifact2 = emit_compiled_artifact(&workflow2)?;
 
     let source_digest1 = crate::compute_compiled_digest(source1);
     let source_digest2 = crate::compute_compiled_digest(source2);
-    assert_ne!(
-        source_digest1, source_digest2,
+    check_assert_ne!(
+        source_digest1,
+        source_digest2,
         "different sources have different digests"
     );
 
-    assert_ne!(
+    check_assert_ne!(
         artifact1.as_ref(),
         artifact2.as_ref(),
         "artifact bytes differ when source differs"
     );
+    Ok(())
 }
-

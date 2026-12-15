@@ -15,7 +15,7 @@ fn valid_singleton_and_distinct_groups_use_the_concurrent_constructor() -> TestR
 #[test]
 fn legacy_facade_is_not_an_acceptance_control_for_concurrent_graphs() -> TestResult {
     for kind in [Group::Together, Group::FirstSuccess] {
-        assert_eq!(
+        check_assert_eq!(
             CompiledWorkflow::try_from_parts(f::group(kind, 1)?).map(|_| ()),
             Err(WorkflowError::ConcurrentProfileRequired {
                 step: StepIdx::new(0)

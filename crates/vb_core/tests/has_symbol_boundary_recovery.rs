@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::engine::eval_expr_with_store;
 use vb_core::value_store::{ObjectField, ValueStore};
 use vb_core::{
@@ -50,7 +54,7 @@ fn numeric_has_rejects_dangling_symbol() -> Result<(), Box<dyn std::error::Error
     let key = SymbolId::new(u32::MAX);
     let result = evaluate_has(object, key, &mut store);
     let error = result.err().ok_or("expected dangling symbol failure")?;
-    assert_eq!(
+    check_assert_eq!(
         error.downcast_ref::<EngineError>(),
         Some(&EngineError::SymbolOutOfBounds { symbol: key })
     );
@@ -64,11 +68,11 @@ fn numeric_has_distinguishes_present_and_valid_missing_keys()
     let present = store.insert_symbol("present")?;
     let missing = store.insert_symbol("missing")?;
     let object = store.insert_object([ObjectField::clean(present, SlotValue::I64(7))])?;
-    assert_eq!(
+    check_assert_eq!(
         evaluate_has(object, present, &mut store)?,
         (SlotValue::Bool(true), Taint::Clean)
     );
-    assert_eq!(
+    check_assert_eq!(
         evaluate_has(object, missing, &mut store)?,
         (SlotValue::Bool(false), Taint::Clean)
     );

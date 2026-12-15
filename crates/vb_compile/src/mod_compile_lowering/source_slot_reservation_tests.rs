@@ -12,35 +12,35 @@ fn source(steps: &str) -> Result<WorkflowSource, crate::YamlError> {
 #[test]
 fn allocations_and_reservations_are_monotonic() -> TestResult {
     let mut builder = SlotCompiler::new();
-    assert_eq!(builder.allocate_slot()?, SlotIdx::new(0));
+    check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(0));
     builder.reserve_slots(8)?;
     builder.reserve_slots(0)?;
     builder.reserve_slots(3)?;
-    assert_eq!(builder.slot_count()?, 8);
-    assert_eq!(builder.allocate_slot()?, SlotIdx::new(8));
+    check_assert_eq!(builder.slot_count()?, 8);
+    check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(8));
     builder.record_slot(SlotIdx::new(20));
-    assert_eq!(builder.allocate_slot()?, SlotIdx::new(21));
-    assert_eq!(builder.slot_count()?, 22);
+    check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(21));
+    check_assert_eq!(builder.slot_count()?, 22);
     Ok(())
 }
 
 #[test]
 fn allocation_checks_every_representable_count_before_mutation() -> TestResult {
-    assert_eq!(MAX_SOURCE_STEPS, usize::from(u16::MAX));
+    check_assert_eq!(MAX_SOURCE_STEPS, usize::from(u16::MAX));
     for count in 0..=u16::MAX {
         let mut builder = SlotCompiler::new();
         builder.reserve_slots(count)?;
         let before = builder.max_slot;
         let result = builder.allocate_slot();
         if let Some(next) = count.checked_add(1) {
-            assert_eq!(result?, SlotIdx::new(count));
-            assert_eq!(builder.slot_count()?, next);
+            check_assert_eq!(result?, SlotIdx::new(count));
+            check_assert_eq!(builder.slot_count()?, next);
         } else {
-            assert!(matches!(
+            check_condition!(matches!(
                 result,
                 Err(CompileError::SlotIndexOutOfRange { .. })
             ));
-            assert_eq!(builder.max_slot, before);
+            check_assert_eq!(builder.max_slot, before);
         }
     }
     Ok(())
@@ -66,8 +66,8 @@ fn positional_outputs_preserve_holes_and_ignore_literals() -> TestResult {
     )?;
     let mut builder = SlotCompiler::new();
     reserve_source_slots(&source, &mut builder)?;
-    assert_eq!(builder.slot_count()?, 3);
-    assert_eq!(builder.allocate_slot()?, SlotIdx::new(3));
+    check_assert_eq!(builder.slot_count()?, 3);
+    check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(3));
     Ok(())
 }
 
@@ -98,7 +98,7 @@ fn numeric_read_fields_reserve_but_non_slot_numbers_do_not() -> TestResult {
         let source = source(&format!("  - id: probe\n{primitive}"))?;
         let mut builder = SlotCompiler::new();
         reserve_source_slots(&source, &mut builder)?;
-        assert_eq!(builder.slot_count()?, count, "{primitive}");
+        check_assert_eq!(builder.slot_count()?, count, "{primitive}");
     }
     Ok(())
 }
@@ -110,7 +110,7 @@ fn nested_branch_and_loop_reads_are_reserved_before_scratch() -> TestResult {
     )?;
     let mut builder = SlotCompiler::new();
     reserve_source_slots(&source, &mut builder)?;
-    assert_eq!(builder.allocate_slot()?, SlotIdx::new(64));
+    check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(64));
     Ok(())
 }
 
@@ -130,7 +130,7 @@ fn each_scoped_body_is_walked_without_reserving_its_set_literals() -> TestResult
         let source = source(&format!("  - id: scope\n    {primitive}\n"))?;
         let mut builder = SlotCompiler::new();
         reserve_source_slots(&source, &mut builder)?;
-        assert_eq!(builder.allocate_slot()?, SlotIdx::new(32));
+        check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(32));
     }
     Ok(())
 }
@@ -143,11 +143,11 @@ fn invalid_late_reference_leaves_previous_reservation_unchanged() -> TestResult 
         ))?;
         let mut builder = SlotCompiler::new();
         builder.reserve_slots(3)?;
-        assert!(matches!(
+        check_condition!(matches!(
             reserve_source_slots(&source, &mut builder),
             Err(CompileError::SlotIndexOutOfRange { .. })
         ));
-        assert_eq!(builder.slot_count()?, 3);
+        check_assert_eq!(builder.slot_count()?, 3);
     }
     Ok(())
 }
@@ -157,8 +157,8 @@ fn highest_valid_reference_is_reserved_without_wrapping() -> TestResult {
     let source = source("  - id: done\n    finish: {result: 65534}\n")?;
     let mut builder = SlotCompiler::new();
     reserve_source_slots(&source, &mut builder)?;
-    assert_eq!(builder.slot_count()?, u16::MAX);
-    assert!(builder.allocate_slot().is_err());
-    assert_eq!(builder.slot_count()?, u16::MAX);
+    check_assert_eq!(builder.slot_count()?, u16::MAX);
+    check_condition!(builder.allocate_slot().is_err());
+    check_assert_eq!(builder.slot_count()?, u16::MAX);
     Ok(())
 }

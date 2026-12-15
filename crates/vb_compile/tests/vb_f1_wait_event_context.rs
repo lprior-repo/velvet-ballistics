@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{CompileError, YamlError, compile_workflow, parse_workflow_source};
 use vb_core::{InputDefaultValue, InputSlotKind};
 
@@ -10,7 +14,7 @@ fn empty_event_spelling_in_comments_is_not_a_wait_declaration()
         "{HEADER}# event: \"\"\nsteps:\n  - id: save_value\n    save: {{output: saved, value: '1'}}\n  - id: done\n    finish: {{result: saved}}\n"
     );
     let workflow = compile_workflow(source.as_bytes())?;
-    assert_eq!(workflow.input_slots(), &[]);
+    check_assert_eq!(workflow.input_slots(), &[]);
     Ok(())
 }
 
@@ -23,8 +27,8 @@ fn empty_event_spelling_in_default_text_is_preserved() -> Result<(), Box<dyn std
     let [input] = workflow.input_slots() else {
         return Err("expected exactly one input".into());
     };
-    assert_eq!(input.kind, InputSlotKind::Symbol);
-    assert_eq!(
+    check_assert_eq!(input.kind, InputSlotKind::Symbol);
+    check_assert_eq!(
         input.constraint.default_cold,
         Some(InputDefaultValue::Text("event: \"\"".into()))
     );

@@ -168,8 +168,8 @@ result: {answer: 42}
             if matches!(workflow.constant(value), Some(vb_core::ConstValue::I64(11 | 12))))
         })
         .collect();
-    assert_eq!(authored.len(), 2);
-    assert_eq!(
+    check_assert_eq!(authored.len(), 2);
+    check_assert_eq!(
         authored.first().and_then(|node| node.routing.next.step()),
         authored.get(1).map(|node| node.id)
     );

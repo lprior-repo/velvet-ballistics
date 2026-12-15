@@ -5,7 +5,7 @@ use vb_core::budget::compute_max_parallel_in_flight;
 use vb_core::ids::{SlotIdx, StepIdx};
 
 #[test]
-fn sequential_groups_release_reservations() -> Result<(), WorkflowError> {
+fn sequential_groups_release_reservations() -> Result<(), Box<dyn std::error::Error>> {
     let mut nodes = group(None, 1);
     nodes.truncate(4);
     nodes.extend([
@@ -16,7 +16,7 @@ fn sequential_groups_release_reservations() -> Result<(), WorkflowError> {
         finish(8),
     ]);
     let budget = compute(&nodes)?;
-    assert_eq!(
+    check_assert_eq!(
         (
             budget.max_total_steps,
             budget.max_action_tickets,
@@ -24,15 +24,15 @@ fn sequential_groups_release_reservations() -> Result<(), WorkflowError> {
         ),
         (17, 6, 4)
     );
-    assert_eq!(compute_max_parallel_in_flight(nodes.iter())?, 4);
+    check_assert_eq!(compute_max_parallel_in_flight(nodes.iter())?, 4);
     Ok(())
 }
 
 #[test]
-fn first_success_budgets_every_branch() -> Result<(), WorkflowError> {
+fn first_success_budgets_every_branch() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = first_success_nodes();
     let budget = compute(&nodes)?;
-    assert_eq!(
+    check_assert_eq!(
         (
             budget.max_total_steps,
             budget.max_action_tickets,
@@ -44,9 +44,9 @@ fn first_success_budgets_every_branch() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn legacy_outer_loop_multiplies_new_group() -> Result<(), WorkflowError> {
+fn legacy_outer_loop_multiplies_new_group() -> Result<(), Box<dyn std::error::Error>> {
     let budget = compute(&outer_legacy()?)?;
-    assert_eq!(
+    check_assert_eq!(
         (
             budget.max_total_steps,
             budget.max_action_tickets,
@@ -54,15 +54,15 @@ fn legacy_outer_loop_multiplies_new_group() -> Result<(), WorkflowError> {
         ),
         (42, 15, 4)
     );
-    assert_eq!(budget.max_for_each_iterations, 18);
-    assert_eq!(budget.max_nesting_depth, 2);
+    check_assert_eq!(budget.max_for_each_iterations, 18);
+    check_assert_eq!(budget.max_nesting_depth, 2);
     Ok(())
 }
 
 #[test]
-fn new_group_multiplies_legacy_inner_loop() -> Result<(), WorkflowError> {
+fn new_group_multiplies_legacy_inner_loop() -> Result<(), Box<dyn std::error::Error>> {
     let budget = compute(&inner_legacy()?)?;
-    assert_eq!(
+    check_assert_eq!(
         (
             budget.max_total_steps,
             budget.max_action_tickets,
@@ -70,20 +70,20 @@ fn new_group_multiplies_legacy_inner_loop() -> Result<(), WorkflowError> {
         ),
         (42, 15, 2)
     );
-    assert_eq!(budget.max_for_each_iterations, 18);
-    assert_eq!(budget.max_nesting_depth, 2);
+    check_assert_eq!(budget.max_for_each_iterations, 18);
+    check_assert_eq!(budget.max_nesting_depth, 2);
     Ok(())
 }
 
 #[test]
-fn legacy_latch_requires_matching_state_slot() -> Result<(), WorkflowError> {
+fn legacy_latch_requires_matching_state_slot() -> Result<(), Box<dyn std::error::Error>> {
     let mut nodes = inner_legacy()?;
     nodes.get_mut(3).ok_or(WorkflowError::EmptyNodes)?.kind = K::ForEachNext {
         iterator_slot: SlotIdx::new(99),
         body: StepIdx::new(2),
         done: StepIdx::new(4),
     };
-    assert!(matches!(
+    check_condition!(matches!(
         compute(&nodes),
         Err(WorkflowError::JumpCycle { .. })
     ));
@@ -110,10 +110,10 @@ fn first_success_nodes() -> Vec<vb_core::workflow::CompiledNode> {
 }
 
 #[test]
-fn heterogeneous_lanes_weight_only_the_nested_branch() -> Result<(), WorkflowError> {
+fn heterogeneous_lanes_weight_only_the_nested_branch() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = super::heterogeneous::graph();
     let budget = compute(&nodes)?;
-    assert_eq!(
+    check_assert_eq!(
         (
             budget.max_total_steps,
             budget.max_action_tickets,
@@ -121,14 +121,14 @@ fn heterogeneous_lanes_weight_only_the_nested_branch() -> Result<(), WorkflowErr
         ),
         (16, 5, 6)
     );
-    assert_eq!(compute_max_parallel_in_flight(nodes.iter())?, 6);
+    check_assert_eq!(compute_max_parallel_in_flight(nodes.iter())?, 6);
     Ok(())
 }
 
 #[test]
-fn concurrent_foreach_scales_collect_metrics() -> Result<(), WorkflowError> {
+fn concurrent_foreach_scales_collect_metrics() -> Result<(), Box<dyn std::error::Error>> {
     let budget = compute(&super::legacy_families::collect()?)?;
-    assert_eq!(
+    check_assert_eq!(
         (
             budget.max_total_steps,
             budget.max_action_tickets,
@@ -136,13 +136,13 @@ fn concurrent_foreach_scales_collect_metrics() -> Result<(), WorkflowError> {
         ),
         (42, 15, 2)
     );
-    assert_eq!((budget.max_gather_pages, budget.max_gather_items), (9, 15));
+    check_assert_eq!((budget.max_gather_pages, budget.max_gather_items), (9, 15));
     Ok(())
 }
 #[test]
-fn concurrent_foreach_scales_reduce_work() -> Result<(), WorkflowError> {
+fn concurrent_foreach_scales_reduce_work() -> Result<(), Box<dyn std::error::Error>> {
     let budget = compute(&super::legacy_families::reduce()?)?;
-    assert_eq!(
+    check_assert_eq!(
         (
             budget.max_total_steps,
             budget.max_action_tickets,
@@ -153,9 +153,10 @@ fn concurrent_foreach_scales_reduce_work() -> Result<(), WorkflowError> {
     Ok(())
 }
 #[test]
-fn concurrent_foreach_scales_repeat_and_timer_reservations() -> Result<(), WorkflowError> {
+fn concurrent_foreach_scales_repeat_and_timer_reservations()
+-> Result<(), Box<dyn std::error::Error>> {
     let budget = compute(&super::legacy_families::repeat()?)?;
-    assert_eq!(
+    check_assert_eq!(
         (
             budget.max_total_steps,
             budget.max_action_tickets,
@@ -163,7 +164,7 @@ fn concurrent_foreach_scales_repeat_and_timer_reservations() -> Result<(), Workf
         ),
         (42, 15, 2)
     );
-    assert_eq!(
+    check_assert_eq!(
         (budget.max_repeat_attempts, budget.max_timer_entries),
         (5, 2)
     );
@@ -171,14 +172,14 @@ fn concurrent_foreach_scales_repeat_and_timer_reservations() -> Result<(), Workf
 }
 
 #[test]
-fn parallel_api_rejects_rootless_new_graph() -> Result<(), WorkflowError> {
+fn parallel_api_rejects_rootless_new_graph() -> Result<(), Box<dyn std::error::Error>> {
     let mut nodes = group(None, 1);
     nodes
         .first_mut()
         .ok_or(WorkflowError::EmptyNodes)?
         .routing
         .next = Some(StepIdx::new(0)).into();
-    assert!(matches!(
+    check_condition!(matches!(
         compute_max_parallel_in_flight(nodes.iter()),
         Err(WorkflowError::JumpCycle { .. })
     ));

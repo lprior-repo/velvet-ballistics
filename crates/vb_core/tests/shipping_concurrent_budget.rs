@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::budget::{BoundednessPolicy, BudgetError, WholeWorkflowBudget};
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{
@@ -57,10 +61,10 @@ fn compute(nodes: &[CompiledNode]) -> Result<WholeWorkflowBudget, WorkflowError>
 }
 
 #[test]
-fn five_node_regression() -> Result<(), WorkflowError> {
+fn five_node_regression() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = group(None, 2);
     let b = compute(&nodes)?;
-    assert!(
+    check_condition!(
         !(b.max_total_steps != 5 || b.max_action_tickets != 1 || b.max_parallel_in_flight != 1)
     );
     let mut alt = nodes.clone();
@@ -70,20 +74,20 @@ fn five_node_regression() -> Result<(), WorkflowError> {
             join: StepIdx::new(3),
         };
     } else {
-        return Err(WorkflowError::EmptyNodes);
+        return Err(WorkflowError::EmptyNodes.into());
     }
     let b2 = compute(&alt)?;
-    assert!(
+    check_condition!(
         !(b2.max_total_steps != 5 || b2.max_action_tickets != 1 || b2.max_parallel_in_flight != 1)
     );
     Ok(())
 }
 
 #[test]
-fn foreach_limit3_cap2() -> Result<(), WorkflowError> {
+fn foreach_limit3_cap2() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = group(Some(3), 2);
     let b = compute(&nodes)?;
-    assert!(
+    check_condition!(
         !(b.max_total_steps != 9
             || b.max_action_tickets != 3
             || b.max_parallel_in_flight != 2
@@ -94,10 +98,10 @@ fn foreach_limit3_cap2() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn zero_limit_cap2() -> Result<(), WorkflowError> {
+fn zero_limit_cap2() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = group(Some(0), 2);
     let b = compute(&nodes)?;
-    assert!(
+    check_condition!(
         !(b.max_total_steps != 3
             || b.max_action_tickets != 0
             || b.max_parallel_in_flight != 0
@@ -107,10 +111,10 @@ fn zero_limit_cap2() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn zero_limit_cap65_fails_validate() -> Result<(), WorkflowError> {
+fn zero_limit_cap65_fails_validate() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = group(Some(0), 65);
     let b = compute(&nodes)?;
-    assert_eq!(
+    check_assert_eq!(
         BoundednessPolicy::DEFAULT.validate(&b),
         Err(BudgetError::FanoutExceeded {
             actual: 65,
@@ -121,7 +125,7 @@ fn zero_limit_cap65_fails_validate() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn first_success_variant() -> Result<(), WorkflowError> {
+fn first_success_variant() -> Result<(), Box<dyn std::error::Error>> {
     let mut nodes = group(None, 2);
     if let Some(first) = nodes.first_mut() {
         first.kind = K::FirstSuccessStart {
@@ -129,20 +133,20 @@ fn first_success_variant() -> Result<(), WorkflowError> {
             join: StepIdx::new(3),
         };
     } else {
-        return Err(WorkflowError::EmptyNodes);
+        return Err(WorkflowError::EmptyNodes.into());
     }
     let b = compute(&nodes)?;
-    assert!(
+    check_condition!(
         !(b.max_total_steps != 5 || b.max_action_tickets != 1 || b.max_parallel_in_flight != 1)
     );
     Ok(())
 }
 
 #[test]
-fn derived_dimensions_foreach3_cap2() -> Result<(), WorkflowError> {
+fn derived_dimensions_foreach3_cap2() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = group(Some(3), 2);
     let b = compute(&nodes)?;
-    assert!(
+    check_condition!(
         !(b.max_trace_events != 9
             || b.max_incident_emissions != 9
             || b.max_run_time_seconds != 2_592_000
@@ -154,8 +158,8 @@ fn derived_dimensions_foreach3_cap2() -> Result<(), WorkflowError> {
     let expected_value = 9u64
         .checked_add(u64::from(contract.max_slots))
         .and_then(|v| v.checked_add(u64::from(contract.max_constants)));
-    assert!(!(Some(b.max_value_store_entries) != expected_value));
-    assert!(!(b.max_steps_executable != WholeWorkflowBudget::MAX_STEPS_EXECUTABLE));
+    check_condition!(!(Some(b.max_value_store_entries) != expected_value));
+    check_condition!(!(b.max_steps_executable != WholeWorkflowBudget::MAX_STEPS_EXECUTABLE));
     copied_dimensions(&b, &contract);
     Ok(())
 }

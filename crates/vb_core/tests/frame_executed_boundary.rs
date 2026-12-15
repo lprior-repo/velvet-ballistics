@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::frame::RunFrame;
 use vb_core::{CoreError, RunId, SlotIdx, SlotValue, StepIdx, Taint};
 
@@ -21,13 +25,13 @@ fn increment_executed_preserves_frame_at_success_and_overflow_boundaries()
         let result = run.increment_executed();
         match expected {
             Ok(executed) => {
-                assert_eq!(result, Ok(()));
+                check_assert_eq!(result, Ok(()));
                 checkpoint.executed = executed;
-                assert_eq!(run.checkpoint_v1(), checkpoint);
+                check_assert_eq!(run.checkpoint_v1(), checkpoint);
             }
             Err(error) => {
-                assert_eq!(result, Err(error));
-                assert_eq!(run.checkpoint_v1(), checkpoint);
+                check_assert_eq!(result, Err(error));
+                check_assert_eq!(run.checkpoint_v1(), checkpoint);
             }
         }
     }

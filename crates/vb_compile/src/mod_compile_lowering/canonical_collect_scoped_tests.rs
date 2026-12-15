@@ -51,13 +51,13 @@ fn top_level_collect_layout_caps_and_continuation() -> Result<(), String> {
     let body = collect_body("x_val", "$batch");
     let workflow = compile(&top_collect("pages: 2", "items: 3", &body))?;
     let parts = workflow.to_parts();
-    assert_eq!(parts.nodes.len(), 6);
+    check_assert_eq!(parts.nodes.len(), 6);
     for (i, n) in parts.nodes.iter().enumerate() {
-        assert_eq!(n.id.as_usize(), i);
+        check_assert_eq!(n.id.as_usize(), i);
     }
     let collector = output(&workflow, 1)?;
     let finish_slot = output(&workflow, 4)?;
-    assert_ne!(collector, finish_slot);
+    check_assert_ne!(collector, finish_slot);
     let CompiledNodeKind::CollectStart {
         source,
         limit,
@@ -68,11 +68,11 @@ fn top_level_collect_layout_caps_and_continuation() -> Result<(), String> {
     else {
         return Err("node 1 is not CollectStart".to_owned());
     };
-    assert_eq!(*limit, FanoutLimit::new(6));
-    assert_eq!(*page_size, 3);
-    assert_eq!(*body, StepIdx::new(2));
-    assert_eq!(*done, StepIdx::new(4));
-    assert_eq!(
+    check_assert_eq!(*limit, FanoutLimit::new(6));
+    check_assert_eq!(*page_size, 3);
+    check_assert_eq!(*body, StepIdx::new(2));
+    check_assert_eq!(*done, StepIdx::new(4));
+    check_assert_eq!(
         node(&workflow, 3)?.kind,
         CompiledNodeKind::CollectNext {
             collector_slot: collector,
@@ -80,14 +80,14 @@ fn top_level_collect_layout_caps_and_continuation() -> Result<(), String> {
             done: StepIdx::new(4)
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 4)?.kind,
         CompiledNodeKind::CollectFinish {
             collector_slot: collector
         }
     );
     let _ = source;
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 4)?.routing.next,
         NodeContinuation::Step(StepIdx::new(5))
     );
@@ -201,10 +201,10 @@ fn nested_collect_in_repeat_preserves_continuation() -> Result<(), String> {
         "{HEADER}{INPUTS}steps:\n  - id: seed\n    set: {{output: seed, value: '1'}}\n  - id: outer\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: inner\n          collect:\n            variable: batch2\n            source: '$input.items'\n            pages: 1\n            items: 2\n            steps:\n              - id: use_page\n                set: {{output: out_val, value: '$batch2'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let workflow = compile(&text)?;
-    assert_eq!(workflow.to_parts().nodes.len(), 10);
+    check_assert_eq!(workflow.to_parts().nodes.len(), 10);
     let collector = output(&workflow, 2)?;
     let finish = output(&workflow, 5)?;
-    assert_ne!(collector, finish);
+    check_assert_ne!(collector, finish);
     let CompiledNodeKind::CollectStart {
         body,
         done,
@@ -215,11 +215,11 @@ fn nested_collect_in_repeat_preserves_continuation() -> Result<(), String> {
     else {
         return Err("node 2 is not CollectStart".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         (body.get(), done.get(), *limit, *page_size),
         (3, 5, FanoutLimit::new(2), 2)
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 4)?.kind,
         CompiledNodeKind::CollectNext {
             collector_slot: collector,
@@ -227,16 +227,16 @@ fn nested_collect_in_repeat_preserves_continuation() -> Result<(), String> {
             done: StepIdx::new(5)
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 5)?.routing.next,
         NodeContinuation::Step(StepIdx::new(6))
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 6)?.kind,
         CompiledNodeKind::Copy { source: finish }
     );
-    assert_ne!(output(&workflow, 6)?, finish);
-    assert_eq!(
+    check_assert_ne!(output(&workflow, 6)?, finish);
+    check_assert_eq!(
         node(&workflow, 6)?.routing.next,
         NodeContinuation::Step(StepIdx::new(7))
     );
@@ -249,13 +249,13 @@ fn nested_collect_in_collection_keeps_two_distinct_collectors() -> Result<(), St
         "{HEADER}{INPUTS}steps:\n  - id: seed\n    set: {{output: seed, value: '1'}}\n  - id: outer_c\n    collect:\n      variable: outer_batch\n      source: '$input.items'\n      pages: 1\n      items: 1\n      steps:\n        - id: inner_c\n          collect:\n            variable: inner_batch\n            source: '$input.items'\n            pages: 1\n            items: 1\n            steps:\n              - id: leaf\n                set: {{output: out_v, value: '$inner_batch'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let workflow = compile(&text)?;
-    assert_eq!(workflow.to_parts().nodes.len(), 9);
+    check_assert_eq!(workflow.to_parts().nodes.len(), 9);
     let outer_collector = output(&workflow, 1)?;
     let inner_collector = output(&workflow, 2)?;
-    assert_ne!(outer_collector, inner_collector);
+    check_assert_ne!(outer_collector, inner_collector);
     let CompiledNodeKind::CollectStart { body, done, .. } = &node(&workflow, 1)?.kind else {
         return Err("outer not CollectStart".to_owned());
     };
-    assert_eq!((body.get(), done.get()), (2, 7));
+    check_assert_eq!((body.get(), done.get()), (2, 7));
     Ok(())
 }

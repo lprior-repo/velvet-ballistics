@@ -27,31 +27,34 @@ proptest! {
 
         if result.is_ok() {
             let nodes = builder.nodes;
+            let [start, body, advance, finish] = nodes.as_slice() else {
+                return Err(proptest::test_runner::TestCaseError::fail("expected exactly four lowered nodes"));
+            };
 
             prop_assert_eq!(nodes.len(), 4,
                 "lower_canonical_collect must emit exactly 4 nodes for a single-step body");
 
-            prop_assert_eq!(nodes[0].id.get(), current_id.get(),
+            prop_assert_eq!(start.id.get(), current_id.get(),
                 "node[0] must be at id");
             prop_assert!(
-                matches!(&nodes[0].kind, CompiledNodeKind::CollectStart { .. }),
+                matches!(&start.kind, CompiledNodeKind::CollectStart { .. }),
                 "node[0] must be CollectStart"
             );
 
-            prop_assert_eq!(nodes[1].id.get(), current_id.get().saturating_add(1),
+            prop_assert_eq!(body.id.get(), current_id.get().saturating_add(1),
                 "node[1] must be at id+1");
 
-            prop_assert_eq!(nodes[2].id.get(), current_id.get().saturating_add(2),
+            prop_assert_eq!(advance.id.get(), current_id.get().saturating_add(2),
                 "node[2] must be at id+2");
             prop_assert!(
-                matches!(&nodes[2].kind, CompiledNodeKind::CollectNext { .. }),
+                matches!(&advance.kind, CompiledNodeKind::CollectNext { .. }),
                 "node[2] must be CollectNext"
             );
 
-            prop_assert_eq!(nodes[3].id.get(), current_id.get().saturating_add(3),
+            prop_assert_eq!(finish.id.get(), current_id.get().saturating_add(3),
                 "node[3] must be at id+3");
             prop_assert!(
-                matches!(&nodes[3].kind, CompiledNodeKind::CollectFinish { .. }),
+                matches!(&finish.kind, CompiledNodeKind::CollectFinish { .. }),
                 "node[3] must be CollectFinish"
             );
         }
@@ -73,16 +76,19 @@ proptest! {
 
         if result.is_ok() {
             let nodes = &builder.nodes;
+            let [start, _, advance, finish] = nodes.as_slice() else {
+                return Err(proptest::test_runner::TestCaseError::fail("expected exactly four lowered nodes"));
+            };
 
             prop_assert!(
-                matches!(&nodes[0].kind, CompiledNodeKind::CollectStart { .. }),
+                matches!(&start.kind, CompiledNodeKind::CollectStart { .. }),
                 "node[0] must be CollectStart"
             );
 
             if let (
                 CompiledNodeKind::CollectNext { collector_slot: next_collector, .. },
                 CompiledNodeKind::CollectFinish { collector_slot: finish_collector },
-            ) = (&nodes[2].kind, &nodes[3].kind) {
+            ) = (&advance.kind, &finish.kind) {
                 prop_assert_eq!(*next_collector, *finish_collector,
                     "CollectNext.collector_slot must match CollectFinish.collector_slot");
             } else {
@@ -107,7 +113,7 @@ proptest! {
         );
 
         if result.is_ok() {
-            match &builder.nodes[0].kind {
+            match &builder.nodes.first().ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing CollectStart"))?.kind {
                 CompiledNodeKind::CollectStart { limit, page_size, .. } => {
                     match input.pages.unwrap_or(1).checked_mul(input.items.unwrap_or(1)) {
                         Some(expected) => {

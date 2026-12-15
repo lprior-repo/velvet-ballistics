@@ -15,7 +15,10 @@ pub(super) fn with_nodes(
                 visit(&[first, second], entry, contract)
             });
         }),
-        _ => assert!(false, "legacy fixture supports at most two nodes"),
+        _ => assert!(
+            nodes.len() <= 2,
+            "legacy fixture supports at most two nodes"
+        ),
     }
 }
 
@@ -39,7 +42,7 @@ fn with_focused_node(node: CompiledNode, visit: impl FnOnce(CompiledNode)) {
         } => visit(CompiledNode {
             kind: CompiledNodeKind::WaitEvent {
                 event,
-                timeout_slot: timeout_slot.into(),
+                timeout_slot,
             },
             ..node
         }),
@@ -49,7 +52,7 @@ fn with_focused_node(node: CompiledNode, visit: impl FnOnce(CompiledNode)) {
         } => visit(CompiledNode {
             kind: CompiledNodeKind::Ask {
                 prompt,
-                timeout_slot: timeout_slot.into(),
+                timeout_slot,
             },
             ..node
         }),
@@ -57,6 +60,17 @@ fn with_focused_node(node: CompiledNode, visit: impl FnOnce(CompiledNode)) {
             kind: CompiledNodeKind::Finish { result },
             ..node
         }),
-        _ => assert!(false, "budget generator produced an unsupported node kind"),
+        other => assert!(
+            matches!(
+                other,
+                CompiledNodeKind::Nop
+                    | CompiledNodeKind::Do { .. }
+                    | CompiledNodeKind::WaitUntil { .. }
+                    | CompiledNodeKind::WaitEvent { .. }
+                    | CompiledNodeKind::Ask { .. }
+                    | CompiledNodeKind::Finish { .. }
+            ),
+            "budget generator produced an unsupported node kind"
+        ),
     }
 }

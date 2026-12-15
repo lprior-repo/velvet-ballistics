@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::workflow::{CompiledInputConstraint, CompiledInputSlot, ContractResource, node};
 use vb_core::{
     CompiledNodeKind as K, CompiledWorkflow, ConstIdx, ConstValue, InputSlotKind, ResourceContract,
@@ -77,7 +81,7 @@ fn parts(limit: u32) -> WorkflowParts {
 fn reduce_limits_above_the_hard_list_cap_are_rejected() -> TestResult {
     let max = u32::try_from(vb_core::limits::MAX_LIST_ITEMS_PER_VALUE)?;
     for limit in [max.checked_add(1).ok_or("limit overflow")?, u32::MAX] {
-        assert_eq!(
+        check_assert_eq!(
             CompiledWorkflow::try_from_parts(parts(limit)).map(|_| ()),
             Err(WorkflowError::ResourceContractExceeded {
                 resource: ContractResource::ListItems
@@ -104,7 +108,7 @@ fn reduce_budget_uses_the_compiled_limit() -> TestResult {
         let parts = workflow.to_parts();
         vb_core::WholeWorkflowBudget::compute(&parts.nodes, parts.entry, &parts.resource_contract)
     };
-    assert_eq!(budget(&small)?.max_total_steps, 7);
-    assert_eq!(budget(&larger)?.max_total_steps, 9);
+    check_assert_eq!(budget(&small)?.max_total_steps, 7);
+    check_assert_eq!(budget(&larger)?.max_total_steps, 9);
     Ok(())
 }

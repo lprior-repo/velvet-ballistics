@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use proptest::prelude::*;
 use vb_core as frame_seed_core;
 use vb_core::{
@@ -38,8 +42,8 @@ fn equivalent(run: u64, steps: u16, pc: u16, entries: &[(SlotValue, Taint)]) -> 
         entries.iter().copied(),
     )
     .map_err(|error| format!("checked seed rejected: {error:?}"))?;
-    assert_eq!(restored, original);
-    assert_eq!(restored.checkpoint_v1(), original.checkpoint_v1());
+    check_assert_eq!(restored, original);
+    check_assert_eq!(restored.checkpoint_v1(), original.checkpoint_v1());
     Ok(())
 }
 

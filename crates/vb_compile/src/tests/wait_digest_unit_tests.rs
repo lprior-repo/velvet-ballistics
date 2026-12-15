@@ -14,7 +14,7 @@ fn try_digest_step(
 
 #[test]
 fn digest_step_wait_includes_wait_label_when_wait_primitive_is_hashed()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let wait = StepPrimitive::Wait {
         event: Some("0".into()),
         timeout: Some("30".into()),
@@ -26,8 +26,9 @@ fn digest_step_wait_includes_wait_label_when_wait_primitive_is_hashed()
     hasher_catch_all.update(b"wait");
     let digest_catch_all = hasher_catch_all.finalize();
 
-    assert_ne!(
-        digest_wait, digest_catch_all,
+    check_assert_ne!(
+        digest_wait,
+        digest_catch_all,
         "Wait arm must hash field bytes beyond just the primitive name 'wait'; \
          pre-fix catch-all hash checked only the name"
     );
@@ -36,7 +37,7 @@ fn digest_step_wait_includes_wait_label_when_wait_primitive_is_hashed()
 
 #[test]
 fn event_field_affects_hasher_state_when_event_values_differ()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let wait_a = StepPrimitive::Wait {
         event: Some("0".into()),
         timeout: Some("30".into()),
@@ -50,8 +51,9 @@ fn event_field_affects_hasher_state_when_event_values_differ()
 
     let digest_b = try_digest_step(&wait_b)?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "Wait primitives with different event values must produce different hasher states"
     );
     Ok(())
@@ -59,7 +61,7 @@ fn event_field_affects_hasher_state_when_event_values_differ()
 
 #[test]
 fn timeout_field_affects_hasher_state_when_timeout_values_differ()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let wait_a = StepPrimitive::Wait {
         event: Some("0".into()),
         timeout: Some("10".into()),
@@ -73,16 +75,16 @@ fn timeout_field_affects_hasher_state_when_timeout_values_differ()
 
     let digest_b = try_digest_step(&wait_b)?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "Wait primitives with different timeout values must produce different hasher states"
     );
     Ok(())
 }
 
 #[test]
-fn none_event_uses_none_sentinel_when_event_is_absent()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+fn none_event_uses_none_sentinel_when_event_is_absent() -> Result<(), Box<dyn std::error::Error>> {
     let wait_until = StepPrimitive::Wait {
         event: None,
         timeout: Some("30".into()),
@@ -96,8 +98,9 @@ fn none_event_uses_none_sentinel_when_event_is_absent()
 
     let digest_probe = try_digest_step(&wait_event_probe)?;
 
-    assert_ne!(
-        digest_until, digest_probe,
+    check_assert_ne!(
+        digest_until,
+        digest_probe,
         "event=None must produce a different digest than \
          event=Some(\"none_sentinel_probe\"); sentinel b\"none\" must be unambiguous"
     );
@@ -105,8 +108,8 @@ fn none_event_uses_none_sentinel_when_event_is_absent()
 }
 
 #[test]
-fn none_timeout_uses_none_sentinel_when_timeout_is_absent()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+fn none_timeout_uses_none_sentinel_when_timeout_is_absent() -> Result<(), Box<dyn std::error::Error>>
+{
     let wait_unbounded = StepPrimitive::Wait {
         event: Some("0".into()),
         timeout: None,
@@ -120,8 +123,9 @@ fn none_timeout_uses_none_sentinel_when_timeout_is_absent()
 
     let digest_probe = try_digest_step(&wait_probe)?;
 
-    assert_ne!(
-        digest_unbounded, digest_probe,
+    check_assert_ne!(
+        digest_unbounded,
+        digest_probe,
         "timeout=None must produce a different digest than \
          timeout=Some(\"none_sentinel_probe\"); sentinel b\"none\" must be unambiguous"
     );
@@ -130,7 +134,7 @@ fn none_timeout_uses_none_sentinel_when_timeout_is_absent()
 
 #[test]
 fn digest_step_wait_arm_is_deterministic_when_same_input_hashed_twice()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let wait = StepPrimitive::Wait {
         event: Some("42".into()),
         timeout: Some("99".into()),
@@ -140,8 +144,9 @@ fn digest_step_wait_arm_is_deterministic_when_same_input_hashed_twice()
 
     let digest2 = try_digest_step(&wait)?;
 
-    assert_eq!(
-        digest1, digest2,
+    check_assert_eq!(
+        digest1,
+        digest2,
         "Same Wait primitive hashed twice must produce identical digests"
     );
     Ok(())
@@ -149,7 +154,7 @@ fn digest_step_wait_arm_is_deterministic_when_same_input_hashed_twice()
 
 #[test]
 fn digest_step_wait_vs_catch_all_never_collides_when_explicit_arm_is_active()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let wait = StepPrimitive::Wait {
         event: Some("0".into()),
         timeout: Some("5".into()),
@@ -161,8 +166,9 @@ fn digest_step_wait_vs_catch_all_never_collides_when_explicit_arm_is_active()
     hasher_catch_all.update(b"wait");
     let digest_catch_all = hasher_catch_all.finalize();
 
-    assert_ne!(
-        digest_explicit, digest_catch_all,
+    check_assert_ne!(
+        digest_explicit,
+        digest_catch_all,
         "Explicit Wait arm must produce a different hash than the pre-fix catch-all \
          which only hashed the primitive name b\"wait\""
     );
@@ -171,7 +177,7 @@ fn digest_step_wait_vs_catch_all_never_collides_when_explicit_arm_is_active()
 
 #[test]
 fn digest_step_wait_no_panic_for_three_legal_shapes_when_any_wait_configuration_used()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let shapes: [StepPrimitive; 3] = [
         StepPrimitive::Wait {
             event: None,
@@ -189,7 +195,7 @@ fn digest_step_wait_no_panic_for_three_legal_shapes_when_any_wait_configuration_
 
     for shape in &shapes {
         let digest = try_digest_step(shape)?;
-        assert!(
+        check_condition!(
             !digest.as_bytes().iter().all(|b| *b == 0),
             "digest_step_primitive must produce non-zero hash output for legal Wait shape"
         );
@@ -199,7 +205,7 @@ fn digest_step_wait_no_panic_for_three_legal_shapes_when_any_wait_configuration_
 
 #[test]
 fn wait_until_hashes_label_sentinel_and_timeout_when_event_is_absent()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let until_a = StepPrimitive::Wait {
         event: None,
         timeout: Some("5".into()),
@@ -213,8 +219,9 @@ fn wait_until_hashes_label_sentinel_and_timeout_when_event_is_absent()
 
     let digest_b = try_digest_step(&until_b)?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "WaitUntil with different timeouts must produce different digests; \
          timeout field must be included in hasher state"
     );
@@ -223,7 +230,7 @@ fn wait_until_hashes_label_sentinel_and_timeout_when_event_is_absent()
 
 #[test]
 fn digest_step_primitive_discriminates_wait_until_from_wait_event_when_event_position_differs()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let wait_until = StepPrimitive::Wait {
         event: None,
         timeout: Some("5".into()),
@@ -237,8 +244,9 @@ fn digest_step_primitive_discriminates_wait_until_from_wait_event_when_event_pos
 
     let digest_event = try_digest_step(&wait_event)?;
 
-    assert_ne!(
-        digest_until, digest_event,
+    check_assert_ne!(
+        digest_until,
+        digest_event,
         "digest_step_primitive must discriminate WaitUntil from WaitEvent via \
          positional b\"none\" sentinel (DD-4); WaitUntil hashes \
          b\"wait\"+b\"none\"+timeout while WaitEvent hashes \
@@ -249,7 +257,7 @@ fn digest_step_primitive_discriminates_wait_until_from_wait_event_when_event_pos
 
 #[test]
 fn digest_step_primitive_uses_exact_b_none_sentinel_when_event_is_absent()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let wait_until = StepPrimitive::Wait {
         event: None,
         timeout: Some("30".into()),
@@ -272,8 +280,9 @@ fn digest_step_primitive_uses_exact_b_none_sentinel_when_event_is_absent()
     hasher_ref.update(timeout_bytes);
     let digest_ref = hasher_ref.finalize();
 
-    assert_eq!(
-        digest_until, digest_ref,
+    check_assert_eq!(
+        digest_until,
+        digest_ref,
         "WaitUntil (event=None) must use TAG_NONE sentinel with length-prefixed timeout"
     );
     Ok(())
@@ -281,7 +290,7 @@ fn digest_step_primitive_uses_exact_b_none_sentinel_when_event_is_absent()
 
 #[test]
 fn digest_step_primitive_uses_exact_b_none_sentinel_when_timeout_is_absent()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+-> Result<(), Box<dyn std::error::Error>> {
     let wait_unbounded = StepPrimitive::Wait {
         event: Some("0".into()),
         timeout: None,
@@ -304,15 +313,17 @@ fn digest_step_primitive_uses_exact_b_none_sentinel_when_timeout_is_absent()
     hasher_ref.update(&[0x11]);
     let digest_ref = hasher_ref.finalize();
 
-    assert_eq!(
-        digest_unbounded, digest_ref,
+    check_assert_eq!(
+        digest_unbounded,
+        digest_ref,
         "WaitEvent unbounded (timeout=None) must use TAG_NONE sentinel with tagged event"
     );
     Ok(())
 }
 
 #[test]
-fn canonical_primitive_name_returns_wait_when_primitive_is_wait() {
+fn canonical_primitive_name_returns_wait_when_primitive_is_wait()
+-> Result<(), Box<dyn std::error::Error>> {
     let wait_until = StepPrimitive::Wait {
         event: None,
         timeout: Some("5".into()),
@@ -326,25 +337,27 @@ fn canonical_primitive_name_returns_wait_when_primitive_is_wait() {
         timeout: Some("30".into()),
     };
 
-    assert_eq!(
-        canonical_primitive_name(&wait_until).expect("known variant"),
+    check_assert_eq!(
+        canonical_primitive_name(&wait_until)?,
         "wait",
         "canonical_primitive_name must return 'wait' for WaitUntil"
     );
-    assert_eq!(
-        canonical_primitive_name(&wait_event_unbounded).expect("known variant"),
+    check_assert_eq!(
+        canonical_primitive_name(&wait_event_unbounded)?,
         "wait",
         "canonical_primitive_name must return 'wait' for WaitEvent unbounded"
     );
-    assert_eq!(
-        canonical_primitive_name(&wait_event_bounded).expect("known variant"),
+    check_assert_eq!(
+        canonical_primitive_name(&wait_event_bounded)?,
         "wait",
         "canonical_primitive_name must return 'wait' for WaitEvent bounded"
     );
+    Ok(())
 }
 
 #[test]
-fn canonical_primitive_name_returns_non_empty_distinct_name_for_every_variant() {
+fn canonical_primitive_name_returns_non_empty_distinct_name_for_every_variant()
+-> Result<(), Box<dyn std::error::Error>> {
     let variants: [(&str, StepPrimitive); 12] = [
         (
             "set",
@@ -370,7 +383,7 @@ fn canonical_primitive_name_returns_non_empty_distinct_name_for_every_variant() 
             "choose",
             StepPrimitive::Choose {
                 branches: vec![],
-                otherwise: None.into(),
+                otherwise: None,
             },
         ),
         (
@@ -434,15 +447,15 @@ fn canonical_primitive_name_returns_non_empty_distinct_name_for_every_variant() 
     let mut seen_names: Vec<&str> = Vec::with_capacity(variants.len());
 
     for (expected_name, variant) in &variants {
-        let actual = canonical_primitive_name(variant).expect("known variant");
+        let actual = canonical_primitive_name(variant)?;
 
-        assert!(
+        check_condition!(
             !actual.is_empty(),
             "canonical_primitive_name must return non-empty string for {}",
             expected_name
         );
 
-        assert_eq!(
+        check_assert_eq!(
             actual,
             *expected_name,
             "canonical_primitive_name for {:?} must return {:?}",
@@ -450,7 +463,7 @@ fn canonical_primitive_name_returns_non_empty_distinct_name_for_every_variant() 
             expected_name
         );
 
-        assert!(
+        check_condition!(
             !seen_names.contains(&actual),
             "canonical_primitive_name must return distinct names; duplicate: '{}'",
             actual
@@ -458,6 +471,7 @@ fn canonical_primitive_name_returns_non_empty_distinct_name_for_every_variant() 
 
         seen_names.push(actual);
     }
+    Ok(())
 }
 
 proptest! {

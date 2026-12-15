@@ -179,7 +179,7 @@ mod tests {
             body: StepIdx::new(1),
             join: StepIdx::new(3),
         });
-        assert!(matches!(
+        check_condition!(matches!(
             audit.check_node(&bad_start),
             Err(CompileError::PossiblySkippedReference {
                 slot,
@@ -191,7 +191,7 @@ mod tests {
             owner: StepIdx::new(0),
             result: Some(skipped),
         });
-        assert!(matches!(
+        check_condition!(matches!(
             audit.check_node(&bad_lane_end),
             Err(CompileError::PossiblySkippedReference {
                 slot,
@@ -232,7 +232,7 @@ steps:
 ";
         let workflow = compile_workflow(source.as_bytes())
             .map_err(|err| format!("expected concurrent workflow to compile: {err}"))?;
-        assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+        check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
         Ok(())
     }
 }

@@ -1,7 +1,8 @@
 use super::*;
 
 #[test]
-fn lower_canonical_choose_empty_branches_without_otherwise_returns_empty_branch_table_error() {
+fn lower_canonical_choose_empty_branches_without_otherwise_returns_empty_branch_table_error()
+-> Result<(), Box<dyn std::error::Error>> {
     let branches: Vec<crate::ChooseBranch> = vec![];
     let step_names: [Box<str>; 1] = [Box::from("pick")];
     let mut builder = crate::SlotCompiler::new();
@@ -16,7 +17,7 @@ fn lower_canonical_choose_empty_branches_without_otherwise_returns_empty_branch_
     );
     match result {
         Err(crate::CompileErrors(errors)) => {
-            assert!(
+            check_condition!(
                 errors.iter().any(|e| matches!(
                     e,
                     crate::CompileError::Workflow(vb_core::WorkflowError::EmptyBranchTable)
@@ -24,12 +25,13 @@ fn lower_canonical_choose_empty_branches_without_otherwise_returns_empty_branch_
                 "empty branches without otherwise must return EmptyBranchTable, got: {errors:?}"
             );
         }
-        other => panic!("expected EmptyBranchTable error, got {other:?}"),
+        other => return Err(format!("expected EmptyBranchTable error, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn lower_canonical_choose_accepts_exactly_64_branches() {
+fn lower_canonical_choose_accepts_exactly_64_branches() -> Result<(), Box<dyn std::error::Error>> {
     let branches: Vec<crate::ChooseBranch> = (0..64)
         .map(|i| crate::ChooseBranch {
             when: i.to_string(),
@@ -47,26 +49,31 @@ fn lower_canonical_choose_accepts_exactly_64_branches() {
         &step_names,
         &mut builder,
     );
-    result.expect("64 branches is the maximum allowed, must succeed");
-    match &builder.nodes[0].kind {
+    result?;
+    match &builder
+        .nodes
+        .first()
+        .ok_or("missing builder.nodes[0]")?
+        .kind
+    {
         vb_core::CompiledNodeKind::ChooseSlot {
             branches: slot_branches,
             ..
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 slot_branches.len(),
                 64,
                 "ChooseSlot must contain exactly 64 branches, got {}",
                 slot_branches.len()
             );
         }
-        other => panic!("expected ChooseSlot node, got {other:?}"),
+        other => return Err(format!("expected ChooseSlot node, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn direct_digest_collect_body_set_id_changes_digest()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+fn direct_digest_collect_body_set_id_changes_digest() -> Result<(), Box<dyn std::error::Error>> {
     let body_a = vec![StepAst {
         id: "step_a".to_string(),
         name: None,
@@ -81,7 +88,7 @@ fn direct_digest_collect_body_set_id_changes_digest()
         then: None,
     }];
     let mut body_b = body_a.clone();
-    body_b[0].id = "step_b".to_string();
+    body_b.first_mut().ok_or("missing body_b[0]")?.id = "step_b".to_string();
 
     let prim_a = make_collect("x", "items", Some(10), Some(50), body_a);
     let prim_b = make_collect("x", "items", Some(10), Some(50), body_b);
@@ -89,13 +96,13 @@ fn direct_digest_collect_body_set_id_changes_digest()
     let digest_a = try_digest_primitive(&prim_a)?;
     let digest_b = try_digest_primitive(&prim_b)?;
 
-    assert_ne!(digest_a, digest_b, "Set step id changes Collect digest");
+    check_assert_ne!(digest_a, digest_b, "Set step id changes Collect digest");
     Ok(())
 }
 
 #[test]
-fn direct_digest_collect_body_set_output_changes_digest()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+fn direct_digest_collect_body_set_output_changes_digest() -> Result<(), Box<dyn std::error::Error>>
+{
     let body_a = vec![StepAst {
         id: "step_a".to_string(),
         name: None,
@@ -110,7 +117,7 @@ fn direct_digest_collect_body_set_output_changes_digest()
         then: None,
     }];
     let mut body_b = body_a.clone();
-    body_b[0].primitive = StepPrimitive::Set {
+    body_b.first_mut().ok_or("missing body_b[0]")?.primitive = StepPrimitive::Set {
         output: "y".to_string(),
         value: "1".to_string(),
     };
@@ -121,13 +128,12 @@ fn direct_digest_collect_body_set_output_changes_digest()
     let digest_a = try_digest_primitive(&prim_a)?;
     let digest_b = try_digest_primitive(&prim_b)?;
 
-    assert_ne!(digest_a, digest_b, "Set output changes Collect digest");
+    check_assert_ne!(digest_a, digest_b, "Set output changes Collect digest");
     Ok(())
 }
 
 #[test]
-fn direct_digest_collect_body_set_value_changes_digest()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+fn direct_digest_collect_body_set_value_changes_digest() -> Result<(), Box<dyn std::error::Error>> {
     let body_a = vec![StepAst {
         id: "step_a".to_string(),
         name: None,
@@ -142,7 +148,7 @@ fn direct_digest_collect_body_set_value_changes_digest()
         then: None,
     }];
     let mut body_b = body_a.clone();
-    body_b[0].primitive = StepPrimitive::Set {
+    body_b.first_mut().ok_or("missing body_b[0]")?.primitive = StepPrimitive::Set {
         output: "x".to_string(),
         value: "2".to_string(),
     };
@@ -153,13 +159,12 @@ fn direct_digest_collect_body_set_value_changes_digest()
     let digest_a = try_digest_primitive(&prim_a)?;
     let digest_b = try_digest_primitive(&prim_b)?;
 
-    assert_ne!(digest_a, digest_b, "Set value changes Collect digest");
+    check_assert_ne!(digest_a, digest_b, "Set value changes Collect digest");
     Ok(())
 }
 
 #[test]
-fn direct_digest_reduce_body_set_id_changes_digest()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+fn direct_digest_reduce_body_set_id_changes_digest() -> Result<(), Box<dyn std::error::Error>> {
     let body_a = vec![StepAst {
         id: "step_a".to_string(),
         name: None,
@@ -174,7 +179,7 @@ fn direct_digest_reduce_body_set_id_changes_digest()
         then: None,
     }];
     let mut body_b = body_a.clone();
-    body_b[0].id = "step_b".to_string();
+    body_b.first_mut().ok_or("missing body_b[0]")?.id = "step_b".to_string();
 
     let prim_a = make_reduce("acc", "items", "0", body_a);
     let prim_b = make_reduce("acc", "items", "0", body_b);
@@ -182,13 +187,12 @@ fn direct_digest_reduce_body_set_id_changes_digest()
     let digest_a = try_digest_primitive(&prim_a)?;
     let digest_b = try_digest_primitive(&prim_b)?;
 
-    assert_ne!(digest_a, digest_b, "Set step id changes Aggregate digest");
+    check_assert_ne!(digest_a, digest_b, "Set step id changes Aggregate digest");
     Ok(())
 }
 
 #[test]
-fn direct_digest_reduce_body_set_output_changes_digest()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+fn direct_digest_reduce_body_set_output_changes_digest() -> Result<(), Box<dyn std::error::Error>> {
     let body_a = vec![StepAst {
         id: "step_a".to_string(),
         name: None,
@@ -203,7 +207,7 @@ fn direct_digest_reduce_body_set_output_changes_digest()
         then: None,
     }];
     let mut body_b = body_a.clone();
-    body_b[0].primitive = StepPrimitive::Set {
+    body_b.first_mut().ok_or("missing body_b[0]")?.primitive = StepPrimitive::Set {
         output: "y".to_string(),
         value: "1".to_string(),
     };
@@ -214,13 +218,12 @@ fn direct_digest_reduce_body_set_output_changes_digest()
     let digest_a = try_digest_primitive(&prim_a)?;
     let digest_b = try_digest_primitive(&prim_b)?;
 
-    assert_ne!(digest_a, digest_b, "Set output changes Aggregate digest");
+    check_assert_ne!(digest_a, digest_b, "Set output changes Aggregate digest");
     Ok(())
 }
 
 #[test]
-fn direct_digest_reduce_body_set_value_changes_digest()
--> Result<(), crate::mod_compile_errors::CompileErrors> {
+fn direct_digest_reduce_body_set_value_changes_digest() -> Result<(), Box<dyn std::error::Error>> {
     let body_a = vec![StepAst {
         id: "step_a".to_string(),
         name: None,
@@ -235,7 +238,7 @@ fn direct_digest_reduce_body_set_value_changes_digest()
         then: None,
     }];
     let mut body_b = body_a.clone();
-    body_b[0].primitive = StepPrimitive::Set {
+    body_b.first_mut().ok_or("missing body_b[0]")?.primitive = StepPrimitive::Set {
         output: "x".to_string(),
         value: "2".to_string(),
     };
@@ -246,6 +249,6 @@ fn direct_digest_reduce_body_set_value_changes_digest()
     let digest_a = try_digest_primitive(&prim_a)?;
     let digest_b = try_digest_primitive(&prim_b)?;
 
-    assert_ne!(digest_a, digest_b, "Set value changes Aggregate digest");
+    check_assert_ne!(digest_a, digest_b, "Set value changes Aggregate digest");
     Ok(())
 }

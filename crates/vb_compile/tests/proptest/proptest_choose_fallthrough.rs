@@ -43,10 +43,10 @@ proptest! {
             let mut found_choose = false;
             for i in 0..nc {
                 let node = workflow.node(StepIdx::new(i));
-                if let Some(n) = node {
-                    if matches!(n.kind, CompiledNodeKind::ChooseSlot { .. }) {
+                if let Some(n) = node
+                    && matches!(n.kind, CompiledNodeKind::ChooseSlot { .. }) {
                         found_choose = true;
-                        for j in (i+1)..nc {
+                        for j in i.saturating_add(1)..nc {
                             if let Some(bn) = workflow.node(StepIdx::new(j)) {
                                 match &bn.kind {
                                     CompiledNodeKind::Finish { .. } => break,
@@ -59,7 +59,6 @@ proptest! {
                         }
                         break;
                     }
-                }
             }
             prop_assert!(found_choose, "must find ChooseSlot node");
         }

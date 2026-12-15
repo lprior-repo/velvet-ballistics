@@ -272,9 +272,9 @@ fn nested_empty_exits_do_not_initialize_inner_body_outputs() -> TestResult {
     let result = vb_core::workflow::validate_slot_flow(&nested_for_each(6));
     match result {
         Err(error) => {
-            assert_eq!(error.step, step(5));
-            assert_eq!(error.slot, Some(slot(6)));
-            assert_eq!(error.reason, SlotFlowFailure::UninitializedRead);
+            check_assert_eq!(error.step, step(5));
+            check_assert_eq!(error.slot, Some(slot(6)));
+            check_assert_eq!(error.reason, SlotFlowFailure::UninitializedRead);
         }
         Ok(()) => return Err("nested empty exits initialized body output".into()),
     }

@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn lower_canonical_choose_emits_no_yaml_strings() {
+fn lower_canonical_choose_emits_no_yaml_strings() -> Result<(), Box<dyn std::error::Error>> {
     let branches = vec![crate::ChooseBranch {
         when: "5".to_string(),
         steps: vec![choose_body_set_step("body_a", "42")],
@@ -16,26 +16,34 @@ fn lower_canonical_choose_emits_no_yaml_strings() {
         Some(vb_core::ids::StepIdx::new(2)),
         &step_names,
         &mut builder,
-    )
-    .expect("choose must lower");
-    match &builder.nodes[0].kind {
+    )?;
+    match &builder
+        .nodes
+        .first()
+        .ok_or("missing builder.nodes[0]")?
+        .kind
+    {
         vb_core::CompiledNodeKind::ChooseSlot {
             branches: slot_branches,
             ..
         } => {
-            assert!(!slot_branches.is_empty(), "must have at least one branch");
-            assert_eq!(
-                slot_branches[0].condition,
+            check_condition!(!slot_branches.is_empty(), "must have at least one branch");
+            check_assert_eq!(
+                slot_branches
+                    .first()
+                    .ok_or("missing slot_branches[0]")?
+                    .condition,
                 vb_core::ids::SlotIdx::new(5),
                 "condition must be SlotIdx(5), parsed from when string '5'"
             );
         }
-        other => panic!("expected ChooseSlot, got {other:?}"),
+        other => return Err(format!("expected ChooseSlot, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn slot_compiler_records_unique_indices() {
+fn slot_compiler_records_unique_indices() -> Result<(), Box<dyn std::error::Error>> {
     let branches = vec![crate::ChooseBranch {
         when: "1".to_string(),
         steps: vec![choose_body_set_step("body_a", "7")],
@@ -50,29 +58,44 @@ fn slot_compiler_records_unique_indices() {
         Some(vb_core::ids::StepIdx::new(2)),
         &step_names,
         &mut builder,
-    )
-    .expect("choose must lower");
-    assert!(
-        builder.nodes[1].output.slot().is_some(),
+    )?;
+    check_condition!(
+        builder
+            .nodes
+            .get(1)
+            .ok_or("missing builder.nodes[1]")?
+            .output
+            .slot()
+            .is_some(),
         "body Set node must have an output slot assigned"
     );
-    match &builder.nodes[0].kind {
+    match &builder
+        .nodes
+        .first()
+        .ok_or("missing builder.nodes[0]")?
+        .kind
+    {
         vb_core::CompiledNodeKind::ChooseSlot {
             branches: slot_branches,
             ..
         } => {
-            assert_eq!(
-                slot_branches[0].condition,
+            check_assert_eq!(
+                slot_branches
+                    .first()
+                    .ok_or("missing slot_branches[0]")?
+                    .condition,
                 vb_core::ids::SlotIdx::new(1),
                 "condition must be SlotIdx(1) from when string '1'"
             );
         }
-        other => panic!("expected ChooseSlot, got {other:?}"),
+        other => return Err(format!("expected ChooseSlot, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn lower_canonical_choose_slots_disjoint_from_conditions() {
+fn lower_canonical_choose_slots_disjoint_from_conditions() -> Result<(), Box<dyn std::error::Error>>
+{
     let branches = vec![crate::ChooseBranch {
         when: "99".to_string(),
         steps: vec![choose_body_set_step("body_a", "42")],
@@ -87,41 +110,57 @@ fn lower_canonical_choose_slots_disjoint_from_conditions() {
         Some(vb_core::ids::StepIdx::new(2)),
         &step_names,
         &mut builder,
-    )
-    .expect("choose must lower");
+    )?;
     let condition_slot = vb_core::ids::SlotIdx::new(99);
-    let body_output_slot = builder.nodes[1]
+    let body_output_slot = builder
+        .nodes
+        .get(1)
+        .ok_or("missing builder.nodes[1]")?
         .output
         .slot()
-        .expect("body Set node must have an output slot");
-    assert_ne!(
-        condition_slot, body_output_slot,
+        .ok_or("body Set node must have an output slot")?;
+    check_assert_ne!(
+        condition_slot,
+        body_output_slot,
         "condition slot ({condition_slot:?}) must be disjoint from body output slot ({body_output_slot:?})"
     );
-    match &builder.nodes[0].kind {
+    match &builder
+        .nodes
+        .first()
+        .ok_or("missing builder.nodes[0]")?
+        .kind
+    {
         vb_core::CompiledNodeKind::ChooseSlot {
             branches: slot_branches,
             ..
         } => {
-            assert_eq!(
-                slot_branches[0].condition, condition_slot,
+            check_assert_eq!(
+                slot_branches
+                    .first()
+                    .ok_or("missing slot_branches[0]")?
+                    .condition,
+                condition_slot,
                 "condition must be SlotIdx(99)"
             );
         }
-        other => panic!("expected ChooseSlot, got {other:?}"),
+        other => return Err(format!("expected ChooseSlot, got {other:?}").into()),
     }
-    assert_eq!(builder.nodes[1].id, vb_core::ids::StepIdx::new(1));
-    assert!(
+    check_assert_eq!(
+        builder.nodes.get(1).ok_or("missing builder.nodes[1]")?.id,
+        vb_core::ids::StepIdx::new(1)
+    );
+    check_condition!(
         matches!(
-            &builder.nodes[1].kind,
+            &builder.nodes.get(1).ok_or("missing builder.nodes[1]")?.kind,
             vb_core::CompiledNodeKind::SetConst { .. }
         ),
         "body node must be SetConst"
     );
+    Ok(())
 }
 
 #[test]
-fn lower_canonical_choose_otherwise_target_past_body() {
+fn lower_canonical_choose_otherwise_target_past_body() -> Result<(), Box<dyn std::error::Error>> {
     let branches = vec![crate::ChooseBranch {
         when: "0".to_string(),
         steps: vec![
@@ -144,29 +183,32 @@ fn lower_canonical_choose_otherwise_target_past_body() {
         Some(vb_core::ids::StepIdx::new(3)),
         &step_names,
         &mut builder,
-    )
-    .expect("choose with otherwise must lower");
-    match &builder.nodes[0].kind {
+    )?;
+    match &builder
+        .nodes
+        .first()
+        .ok_or("missing builder.nodes[0]")?
+        .kind
+    {
         vb_core::CompiledNodeKind::ChooseSlot { otherwise, .. } => {
-            let target = otherwise
-                .step()
-                .expect("otherwise must be set when label is provided");
-            assert_eq!(
+            let target = otherwise.step().ok_or("expected otherwise step")?;
+            check_assert_eq!(
                 target,
                 vb_core::ids::StepIdx::new(3),
                 "otherwise must target node at StepIdx(3) past body span, got {target:?}"
             );
-            assert_ne!(
+            check_assert_ne!(
                 target,
                 vb_core::ids::StepIdx::new(1),
                 "otherwise must not target first body node"
             );
-            assert_ne!(
+            check_assert_ne!(
                 target,
                 vb_core::ids::StepIdx::new(2),
                 "otherwise must not target last body node"
             );
         }
-        other => panic!("expected ChooseSlot, got {other:?}"),
+        other => return Err(format!("expected ChooseSlot, got {other:?}").into()),
     }
+    Ok(())
 }

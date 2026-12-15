@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::{
     ActionId, CompiledNode, CompiledNodeKind as K, ResourceContract, SlotIdx, StepIdx,
     WholeWorkflowBudget, WorkflowError,
@@ -51,14 +55,14 @@ fn error_only_handler_matches_general_step_and_timer_budget() -> TestResult {
         ),
     ];
     let reference = general(&nodes, 0)?;
-    assert_eq!(
+    check_assert_eq!(
         (reference.max_total_steps, reference.max_timer_entries),
         (2, 1)
     );
     let actual = compute(&nodes, 0)?;
-    assert_eq!((actual.max_total_steps, actual.max_timer_entries), (2, 1));
-    assert_eq!(actual.max_action_tickets, 1);
-    assert_eq!(actual, reference);
+    check_assert_eq!((actual.max_total_steps, actual.max_timer_entries), (2, 1));
+    check_assert_eq!(actual.max_action_tickets, 1);
+    check_assert_eq!(actual, reference);
     Ok(())
 }
 
@@ -77,10 +81,10 @@ fn normal_and_error_join_count_the_shared_handler_once() -> TestResult {
         ),
     ];
     let actual = compute(&nodes, 0)?;
-    assert_eq!(actual, general(&nodes, 0)?);
-    assert_eq!((actual.max_total_steps, actual.max_timer_entries), (2, 1));
-    assert_eq!(actual.max_action_tickets, 1);
-    assert_eq!(actual.max_signal_subscriptions, 1);
+    check_assert_eq!(actual, general(&nodes, 0)?);
+    check_assert_eq!((actual.max_total_steps, actual.max_timer_entries), (2, 1));
+    check_assert_eq!(actual.max_action_tickets, 1);
+    check_assert_eq!(actual.max_signal_subscriptions, 1);
     Ok(())
 }
 
@@ -138,15 +142,15 @@ fn all_simple_normal_pairs_preserve_the_complete_general_budget() -> TestResult 
                 simple(1, second, None, None),
             ];
             let actual = compute(&nodes, 0)?;
-            assert_eq!(actual, general(&nodes, 0)?);
-            assert_eq!(actual.max_total_steps, 2);
-            assert_eq!(
+            check_assert_eq!(actual, general(&nodes, 0)?);
+            check_assert_eq!(actual.max_total_steps, 2);
+            check_assert_eq!(
                 actual.max_action_tickets,
                 actions.saturating_add(more_actions)
             );
-            assert_eq!(actual.max_timer_entries, timers.saturating_add(more_timers));
-            assert_eq!(actual.max_open_gates, gates.saturating_add(more_gates));
-            assert_eq!(
+            check_assert_eq!(actual.max_timer_entries, timers.saturating_add(more_timers));
+            check_assert_eq!(actual.max_open_gates, gates.saturating_add(more_gates));
+            check_assert_eq!(
                 actual.max_signal_subscriptions,
                 signals.saturating_add(more_signals)
             );
@@ -172,12 +176,12 @@ fn forward_and_backward_error_handlers_reserve_all_resource_kinds() -> TestResul
                 ]
             };
             let actual = compute(&nodes, entry)?;
-            assert_eq!(actual, general(&nodes, entry)?);
-            assert_eq!(actual.max_total_steps, 2);
-            assert_eq!(actual.max_action_tickets, actions.saturating_add(1));
-            assert_eq!(actual.max_timer_entries, timers);
-            assert_eq!(actual.max_open_gates, gates);
-            assert_eq!(actual.max_signal_subscriptions, signals);
+            check_assert_eq!(actual, general(&nodes, entry)?);
+            check_assert_eq!(actual.max_total_steps, 2);
+            check_assert_eq!(actual.max_action_tickets, actions.saturating_add(1));
+            check_assert_eq!(actual.max_timer_entries, timers);
+            check_assert_eq!(actual.max_open_gates, gates);
+            check_assert_eq!(actual.max_signal_subscriptions, signals);
         }
     }
     Ok(())
@@ -198,9 +202,9 @@ fn error_self_edge_and_unreachable_handler_keep_once_only_metrics() -> TestResul
             ),
         ];
         let actual = compute(&nodes, 0)?;
-        assert_eq!(actual, general(&nodes, 0)?);
-        assert_eq!((actual.max_total_steps, actual.max_timer_entries), (1, 0));
-        assert_eq!(actual.max_action_tickets, 1);
+        check_assert_eq!(actual, general(&nodes, 0)?);
+        check_assert_eq!((actual.max_total_steps, actual.max_timer_entries), (1, 0));
+        check_assert_eq!(actual.max_action_tickets, 1);
     }
     Ok(())
 }

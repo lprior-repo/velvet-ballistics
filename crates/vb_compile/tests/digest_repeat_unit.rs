@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{
     CompileError, CompileErrors, compile_source, compile_workflow, parse_workflow_source,
 };
@@ -60,7 +64,7 @@ fn test_repeat_max_attempts_changes_digest() -> Result<(), String> {
     let wf3 = compile_workflow_from_steps(steps_3)?;
     let wf5 = compile_workflow_from_steps(steps_5)?;
 
-    assert_ne!(
+    check_assert_ne!(
         wf3.digest(),
         wf5.digest(),
         "repeat max_attempts 3 vs 5 must produce different WorkflowDigest"
@@ -77,7 +81,7 @@ fn test_repeat_max_attempts_changes_digest_compile_source() -> Result<(), String
     let wf3 = compile_source_from_steps(steps_3)?;
     let wf5 = compile_source_from_steps(steps_5)?;
 
-    assert_ne!(
+    check_assert_ne!(
         wf3.digest(),
         wf5.digest(),
         "repeat max_attempts 3 vs 5 must produce different WorkflowDigest (compile_source)"
@@ -94,7 +98,7 @@ fn test_repeat_body_changes_digest() -> Result<(), String> {
     let wf_set = compile_workflow_from_steps(steps_set)?;
     let wf_diff = compile_workflow_from_steps(steps_diff)?;
 
-    assert_ne!(
+    check_assert_ne!(
         wf_set.digest(),
         wf_diff.digest(),
         "repeat body with different Set values must produce different WorkflowDigest"
@@ -111,7 +115,7 @@ fn test_repeat_body_changes_digest_compile_source() -> Result<(), String> {
     let wf_set = compile_source_from_steps(steps_set)?;
     let wf_diff = compile_source_from_steps(steps_diff)?;
 
-    assert_ne!(
+    check_assert_ne!(
         wf_set.digest(),
         wf_diff.digest(),
         "repeat body with different Set values must produce different WorkflowDigest (compile_source)"
@@ -128,7 +132,7 @@ fn test_repeat_max_attempts_two_differs_from_one() -> Result<(), String> {
     let wf2 = compile_workflow_from_steps(steps_two)?;
     let wf1 = compile_workflow_from_steps(steps_one)?;
 
-    assert_ne!(
+    check_assert_ne!(
         wf2.digest(),
         wf1.digest(),
         "repeat max_attempts 2 vs 1 must produce different WorkflowDigest"
@@ -145,7 +149,7 @@ fn test_repeat_max_attempts_max_differs_from_one() -> Result<(), String> {
     let wf_max = compile_workflow_from_steps(steps_max)?;
     let wf1 = compile_workflow_from_steps(steps_one)?;
 
-    assert_ne!(
+    check_assert_ne!(
         wf_max.digest(),
         wf1.digest(),
         "repeat max_attempts u16::MAX vs 1 must produce different WorkflowDigest"
@@ -162,7 +166,7 @@ fn test_repeat_max_attempts_two_differs_from_max() -> Result<(), String> {
     let wf2 = compile_workflow_from_steps(steps_two)?;
     let wf_max = compile_workflow_from_steps(steps_max)?;
 
-    assert_ne!(
+    check_assert_ne!(
         wf2.digest(),
         wf_max.digest(),
         "repeat max_attempts 2 vs u16::MAX must produce different WorkflowDigest"
@@ -176,10 +180,10 @@ fn test_repeat_multi_step_body_compiles_and_changes_digest()
     let steps_multi = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a\n          set:\n            output: out1\n            value: \"10\"\n        - id: b\n          set:\n            output: out2\n            value: \"20\"\n        - id: c\n          set:\n            output: out3\n            value: \"30\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let workflow = compile_workflow_from_steps(steps_multi)?;
-    assert_eq!(workflow.node_count(), 8);
+    check_assert_eq!(workflow.node_count(), 8);
 
     let source_workflow = compile_source_from_steps(steps_multi)?;
-    assert_eq!(workflow.to_parts(), source_workflow.to_parts());
+    check_assert_eq!(workflow.to_parts(), source_workflow.to_parts());
 
     check_repeat_start(&workflow)?;
     check_set_a(&workflow)?;
@@ -191,10 +195,10 @@ fn test_repeat_multi_step_body_compiles_and_changes_digest()
 
     let variant = steps_multi.replace("\"30\"", "\"31\"");
     let workflow_variant = compile_workflow_from_steps(&variant)?;
-    assert_ne!(workflow.digest(), workflow_variant.digest());
+    check_assert_ne!(workflow.digest(), workflow_variant.digest());
 
     let workflow_again = compile_workflow_from_steps(steps_multi)?;
-    assert_eq!(workflow.digest(), workflow_again.digest());
+    check_assert_eq!(workflow.digest(), workflow_again.digest());
 
     Ok(())
 }
@@ -212,9 +216,9 @@ fn check_repeat_start(
             body,
             done,
         } => {
-            assert_eq!(max_attempts.get(), 3);
-            assert_eq!(*body, StepIdx::new(1));
-            assert_eq!(*done, StepIdx::new(6));
+            check_assert_eq!(max_attempts.get(), 3);
+            check_assert_eq!(*body, StepIdx::new(1));
+            check_assert_eq!(*done, StepIdx::new(6));
         }
         other => return Err(format!("expected RepeatStart at 0, got {:?}", other).into()),
     }
@@ -283,25 +287,25 @@ fn check_set_links_and_outputs(
     let set_b = workflow.node(StepIdx::new(2)).ok_or("missing Set at 2")?;
     let set_c = workflow.node(StepIdx::new(3)).ok_or("missing Set at 3")?;
 
-    assert_eq!(
+    check_assert_eq!(
         set_a.routing.next,
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(2))
     );
-    assert_eq!(
+    check_assert_eq!(
         set_b.routing.next,
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(3))
     );
-    assert_eq!(
+    check_assert_eq!(
         set_c.routing.next,
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(4))
     );
 
-    assert!(set_a.output.slot().is_some());
-    assert!(set_b.output.slot().is_some());
-    assert!(set_c.output.slot().is_some());
-    assert_ne!(set_a.output, set_b.output);
-    assert_ne!(set_b.output, set_c.output);
-    assert_ne!(set_a.output, set_c.output);
+    check_condition!(set_a.output.slot().is_some());
+    check_condition!(set_b.output.slot().is_some());
+    check_condition!(set_c.output.slot().is_some());
+    check_assert_ne!(set_a.output, set_b.output);
+    check_assert_ne!(set_b.output, set_c.output);
+    check_assert_ne!(set_a.output, set_c.output);
     Ok(())
 }
 
@@ -315,18 +319,18 @@ fn check_repeat_check(
     let check = workflow
         .node(StepIdx::new(5))
         .ok_or("missing RepeatCheck at 5")?;
-    assert_eq!(
+    check_assert_eq!(
         check.routing.next,
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(1))
     );
-    assert_eq!(check.output, start.output);
+    check_assert_eq!(check.output, start.output);
     match &check.kind {
         CompiledNodeKind::RepeatCheck { attempt_slot, done } => {
-            assert_eq!(
+            check_assert_eq!(
                 *attempt_slot,
                 start.output.slot().ok_or("missing start output")?
             );
-            assert_eq!(*done, StepIdx::new(6));
+            check_assert_eq!(*done, StepIdx::new(6));
         }
         other => return Err(format!("expected RepeatCheck at 5, got {:?}", other).into()),
     }
@@ -344,25 +348,25 @@ fn check_repeat_finish_and_terminal(
     let copy = workflow
         .node(StepIdx::new(4))
         .ok_or("missing result Copy")?;
-    assert_eq!(
+    check_assert_eq!(
         copy.kind,
         CompiledNodeKind::Copy {
             source: set_c.output.slot().ok_or("missing set_c output")?
         }
     );
-    assert_ne!(copy.output, set_c.output);
-    assert_eq!(
+    check_assert_ne!(copy.output, set_c.output);
+    check_assert_eq!(
         copy.routing.next,
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(5))
     );
     match &repeat_finish.kind {
         CompiledNodeKind::RepeatFinish { result } => {
-            assert_eq!(*result, copy.output.slot().ok_or("missing result output")?);
-            assert_eq!(repeat_finish.output, copy.output);
+            check_assert_eq!(*result, copy.output.slot().ok_or("missing result output")?);
+            check_assert_eq!(repeat_finish.output, copy.output);
         }
         other => return Err(format!("expected RepeatFinish at 6, got {:?}", other).into()),
     }
-    assert_eq!(
+    check_assert_eq!(
         repeat_finish.routing.next,
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(7))
     );
@@ -372,11 +376,11 @@ fn check_repeat_finish_and_terminal(
         .ok_or("missing Finish at 7")?;
     match &terminal.kind {
         CompiledNodeKind::Finish { result } => {
-            assert_eq!(*result, SlotIdx::new(0));
+            check_assert_eq!(*result, SlotIdx::new(0));
         }
         other => return Err(format!("expected Finish at 7, got {:?}", other).into()),
     }
-    assert_eq!(
+    check_assert_eq!(
         terminal.routing.next,
         vb_core::workflow::NodeContinuation::End
     );
@@ -390,7 +394,7 @@ fn test_repeat_same_config_same_digest() -> Result<(), String> {
     let wf1 = compile_workflow_from_steps(steps)?;
     let wf2 = compile_workflow_from_steps(steps)?;
 
-    assert_eq!(
+    check_assert_eq!(
         wf1.digest(),
         wf2.digest(),
         "identical repeat config must produce identical WorkflowDigest"
@@ -405,7 +409,7 @@ fn test_repeat_same_config_same_digest_compile_source() -> Result<(), String> {
     let wf1 = compile_source_from_steps(steps)?;
     let wf2 = compile_source_from_steps(steps)?;
 
-    assert_eq!(
+    check_assert_eq!(
         wf1.digest(),
         wf2.digest(),
         "identical repeat config must produce identical WorkflowDigest (compile_source)"
@@ -422,7 +426,7 @@ fn test_repeat_different_set_output_changes_digest() -> Result<(), String> {
     let wf_out1 = compile_workflow_from_steps(steps_out1)?;
     let wf_out2 = compile_workflow_from_steps(steps_out2)?;
 
-    assert_ne!(
+    check_assert_ne!(
         wf_out1.digest(),
         wf_out2.digest(),
         "different Set output fields in repeat body must produce different WorkflowDigest"
@@ -441,7 +445,7 @@ fn test_repeat_empty_body_rejected_with_step_field_shape() -> Result<(), String>
             step,
             field,
             expected,
-        } => assert_eq!((*step, *field, *expected), (0, "steps", "non-empty body")),
+        } => check_assert_eq!((*step, *field, *expected), (0, "steps", "non-empty body")),
         other => {
             return Err(format!(
                 "expected StepFieldShape for empty repeat body, got {other:?}"
@@ -458,7 +462,7 @@ fn test_repeat_same_config_same_digest_cross_path() -> Result<(), String> {
     let wf_wf = compile_workflow_from_steps(steps)?;
     let wf_src = compile_source_from_steps(steps)?;
 
-    assert_eq!(
+    check_assert_eq!(
         wf_wf.digest(),
         wf_src.digest(),
         "compile_workflow and compile_source must produce identical digest for same input"

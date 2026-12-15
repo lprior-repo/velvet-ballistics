@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx};
 use vb_core::value::ConstValue;
 use vb_core::workflow::{
@@ -156,12 +160,12 @@ fn together_group_constructs_with_cached_frame_and_group_peaks()
 -> Result<(), Box<dyn std::error::Error>> {
     let workflow = CompiledWorkflow::try_from_concurrent_parts(parts(together_nodes(), 3))?;
 
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
     let requirements = workflow
         .concurrent_requirements()
         .ok_or("missing concurrent cache")?;
-    assert_eq!(requirements.frames(), 3);
-    assert_eq!(requirements.groups(), 1);
+    check_assert_eq!(requirements.frames(), 3);
+    check_assert_eq!(requirements.groups(), 1);
     Ok(())
 }
 
@@ -173,8 +177,8 @@ fn zero_work_foreach_constructs_with_root_frame_and_group() -> Result<(), Box<dy
     let requirements = workflow
         .concurrent_requirements()
         .ok_or("missing concurrent cache")?;
-    assert_eq!(requirements.frames(), 1);
-    assert_eq!(requirements.groups(), 1);
+    check_assert_eq!(requirements.frames(), 1);
+    check_assert_eq!(requirements.groups(), 1);
     Ok(())
 }
 
@@ -381,8 +385,8 @@ fn nested_concurrent_group_multiplies_frame_and_group_peaks()
     let requirements = workflow
         .concurrent_requirements()
         .ok_or("missing concurrent cache")?;
-    assert_eq!(requirements.frames(), 7);
-    assert_eq!(requirements.groups(), 3);
+    check_assert_eq!(requirements.frames(), 7);
+    check_assert_eq!(requirements.groups(), 3);
     Ok(())
 }
 
@@ -393,8 +397,8 @@ fn legacy_loop_inside_lane_keeps_one_lane_frame() -> Result<(), Box<dyn std::err
     let requirements = workflow
         .concurrent_requirements()
         .ok_or("missing concurrent cache")?;
-    assert_eq!(requirements.frames(), 3);
-    assert_eq!(requirements.groups(), 1);
+    check_assert_eq!(requirements.frames(), 3);
+    check_assert_eq!(requirements.groups(), 1);
     Ok(())
 }
 
@@ -433,8 +437,8 @@ fn serial_workflow_stays_legacy_and_has_no_concurrent_cache()
     ]);
     let workflow = CompiledWorkflow::try_from_parts(parts(nodes, 2))?;
 
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::LegacyV2);
-    assert_eq!(workflow.concurrent_requirements(), None);
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::LegacyV2);
+    check_assert_eq!(workflow.concurrent_requirements(), None);
     Ok(())
 }
 
@@ -446,7 +450,7 @@ fn lane_end_with_foreign_owner_is_rejected() -> Result<(), Box<dyn std::error::E
         result: None,
     };
 
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts(nodes, 3)),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(5)
@@ -462,7 +466,7 @@ fn join_owner_mismatch_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
         owner: StepIdx::new(1),
     };
 
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts(nodes, 3)),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(5)
@@ -479,7 +483,7 @@ fn branch_entry_at_or_after_join_is_rejected() -> Result<(), Box<dyn std::error:
         join: StepIdx::new(5),
     };
 
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts(nodes, 3)),
         Err(WorkflowError::LoopRegionCrossing {
             control: StepIdx::new(0),
@@ -502,7 +506,7 @@ fn zero_at_once_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
         join: StepIdx::new(2),
     };
 
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts(nodes, 3)),
         Err(WorkflowError::ResourceContractExceeded {
             resource: vb_core::workflow::ContractResource::BranchCount

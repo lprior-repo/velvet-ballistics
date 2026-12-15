@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::canonical_digest;
 use vb_compile::{WorkflowSource, parse_workflow_source};
 
@@ -57,7 +61,7 @@ fn compiled_workflow_digest_matches_canonical_digest_for_ask_workflow() -> Resul
     let source = parse_fixture(ASK_YAML)?;
     let direct_digest =
         canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         direct_digest.as_bytes().len(),
         32,
         "Direct canonical_digest must produce valid 32-byte digest for Ask workflow"
@@ -71,8 +75,9 @@ fn compiled_workflow_digest_is_deterministic_across_parses() -> Result<(), Strin
     let source_b = parse_fixture(ASK_YAML)?;
     let digest_a = canonical_digest(&source_a).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_b = canonical_digest(&source_b).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
-        digest_a, digest_b,
+    check_assert_eq!(
+        digest_a,
+        digest_b,
         "Same YAML parsed twice must produce identical canonical digests"
     );
     Ok(())
@@ -84,8 +89,9 @@ fn compiled_workflow_digests_differ_when_ask_prompt_differs_in_yaml() -> Result<
     let source_b = parse_fixture(ASK_DIFFERENT_PROMPT_YAML)?;
     let digest_a = canonical_digest(&source_a).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_b = canonical_digest(&source_b).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "Different Ask prompts in YAML must produce distinct canonical digests"
     );
     Ok(())
@@ -97,8 +103,9 @@ fn compiled_workflow_digests_differ_when_workflow_name_differs_in_yaml() -> Resu
     let source_b = parse_fixture(DIFFERENT_NAME_YAML)?;
     let digest_a = canonical_digest(&source_a).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_b = canonical_digest(&source_b).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "Different workflow names in YAML must produce distinct canonical digests"
     );
     Ok(())
@@ -108,15 +115,16 @@ fn compiled_workflow_digests_differ_when_workflow_name_differs_in_yaml() -> Resu
 fn compiled_workflow_digest_unchanged_for_set_finish_workflow() -> Result<(), String> {
     let source = parse_fixture(SET_FINISH_YAML)?;
     let digest = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         digest.as_bytes().len(),
         32,
         "Set+Finish workflow must produce valid 32-byte canonical digest"
     );
     let source2 = parse_fixture(SET_FINISH_YAML)?;
     let digest2 = canonical_digest(&source2).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
-        digest, digest2,
+    check_assert_eq!(
+        digest,
+        digest2,
         "Set+Finish workflow digest must be deterministic across parses"
     );
     Ok(())

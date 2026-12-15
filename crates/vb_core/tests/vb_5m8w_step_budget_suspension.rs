@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use proptest::prelude::*;
 use vb_core::engine::{EngineSignal, StepBudget, run_until_blocked};
 use vb_core::frame::{RunFrame, StepState};
@@ -81,8 +85,8 @@ fn given_zero_budget_when_try_take_called_then_returns_false_without_mutation() 
 
     let taken = budget.try_take().map_err(|error| error.to_string())?;
 
-    assert_eq!(taken, false);
-    assert_eq!(budget.remaining(), before_remaining);
+    check_assert_eq!(taken, false);
+    check_assert_eq!(budget.remaining(), before_remaining);
     Ok(())
 }
 
@@ -93,8 +97,8 @@ fn given_positive_budget_when_try_take_called_then_remaining_decrements_by_one()
 
     let taken = budget.try_take().map_err(|error| error.to_string())?;
 
-    assert_eq!(taken, true);
-    assert_eq!(budget.remaining(), MAX_STEP_BUDGET.saturating_sub(1));
+    check_assert_eq!(taken, true);
+    check_assert_eq!(budget.remaining(), MAX_STEP_BUDGET.saturating_sub(1));
     Ok(())
 }
 
@@ -104,8 +108,8 @@ fn given_try_take_repeated_after_zero_then_budget_does_not_underflow() -> Result
 
     for attempt in 0..=1024u16 {
         let taken = budget.try_take().map_err(|error| error.to_string())?;
-        assert_eq!(taken, false, "attempt {attempt} must report exhausted");
-        assert_eq!(
+        check_assert_eq!(taken, false, "attempt {attempt} must report exhausted");
+        check_assert_eq!(
             budget.remaining(),
             0,
             "attempt {attempt} must preserve zero"
@@ -124,12 +128,12 @@ fn given_zero_budget_when_run_until_blocked_then_signal_is_step_budget_exhausted
     let signal = run_until_blocked(&workflow, &mut run, StepBudget::new(0), &mut store)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(signal, EngineSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(0));
-    assert_eq!(run.executed(), 0);
-    assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Pending));
-    assert_eq!(
-        run.read_slot(SlotIdx::new(0)).map(|value| *value),
+    check_assert_eq!(signal, EngineSignal::StepBudgetExhausted);
+    check_assert_eq!(run.pc(), StepIdx::new(0));
+    check_assert_eq!(run.executed(), 0);
+    check_assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Pending));
+    check_assert_eq!(
+        run.read_slot(SlotIdx::new(0)).copied(),
         Err(vb_core::CoreError::SlotUninitialized {
             slot: SlotIdx::new(0)
         })
@@ -146,25 +150,25 @@ fn given_one_step_completed_when_next_budget_exhausts_then_completed_step_remain
 
     let first_signal = run_until_blocked(&workflow, &mut run, StepBudget::new(1), &mut store)
         .map_err(|error| error.to_string())?;
-    assert_eq!(first_signal, EngineSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(1));
-    assert_eq!(run.executed(), 1);
-    assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
-    assert_eq!(
-        run.read_slot(SlotIdx::new(0)).map(|value| *value),
+    check_assert_eq!(first_signal, EngineSignal::StepBudgetExhausted);
+    check_assert_eq!(run.pc(), StepIdx::new(1));
+    check_assert_eq!(run.executed(), 1);
+    check_assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
+    check_assert_eq!(
+        run.read_slot(SlotIdx::new(0)).copied(),
         Ok(SlotValue::I64(42))
     );
 
     let second_signal = run_until_blocked(&workflow, &mut run, StepBudget::new(0), &mut store)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(second_signal, EngineSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(1));
-    assert_eq!(run.executed(), 1);
-    assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
-    assert_eq!(run.step_state(StepIdx::new(1)), Ok(StepState::Pending));
-    assert_eq!(
-        run.read_slot(SlotIdx::new(0)).map(|value| *value),
+    check_assert_eq!(second_signal, EngineSignal::StepBudgetExhausted);
+    check_assert_eq!(run.pc(), StepIdx::new(1));
+    check_assert_eq!(run.executed(), 1);
+    check_assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
+    check_assert_eq!(run.step_state(StepIdx::new(1)), Ok(StepState::Pending));
+    check_assert_eq!(
+        run.read_slot(SlotIdx::new(0)).copied(),
         Ok(SlotValue::I64(42))
     );
     Ok(())
@@ -179,20 +183,20 @@ fn given_budget_suspended_run_when_fresh_budget_scheduled_then_run_resumes_from_
 
     let first_signal = run_until_blocked(&workflow, &mut run, StepBudget::new(1), &mut store)
         .map_err(|error| error.to_string())?;
-    assert_eq!(first_signal, EngineSignal::StepBudgetExhausted);
-    assert_eq!(run.pc(), StepIdx::new(1));
+    check_assert_eq!(first_signal, EngineSignal::StepBudgetExhausted);
+    check_assert_eq!(run.pc(), StepIdx::new(1));
 
     let resumed_signal = run_until_blocked(&workflow, &mut run, StepBudget::new(1), &mut store)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(
+    check_assert_eq!(
         resumed_signal,
         EngineSignal::Finished(SlotValue::I64(7), Taint::Clean)
     );
-    assert_eq!(run.pc(), StepIdx::new(1));
-    assert_eq!(run.executed(), 2);
-    assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
-    assert_eq!(run.step_state(StepIdx::new(1)), Ok(StepState::Succeeded));
+    check_assert_eq!(run.pc(), StepIdx::new(1));
+    check_assert_eq!(run.executed(), 2);
+    check_assert_eq!(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded));
+    check_assert_eq!(run.step_state(StepIdx::new(1)), Ok(StepState::Succeeded));
     Ok(())
 }
 

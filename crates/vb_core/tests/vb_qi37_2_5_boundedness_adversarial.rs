@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use bytes::Bytes;
 use proptest::prelude::*;
 use vb_core::workflow::node;
@@ -251,10 +255,10 @@ fn given_public_constructors_when_adversarial_workflow_built_then_no_private_inv
 
     let workflow = CompiledWorkflow::try_from_parts(parts).map_err(|error| error.to_string())?;
 
-    assert_eq!(workflow.name(), "vb-qi37-2-5-public-nested");
-    assert_eq!(workflow.entry(), StepIdx::new(0));
-    assert_eq!(workflow.node_count(), 7);
-    assert_eq!(workflow.resource_contract(), ResourceContract::DEFAULT);
+    check_assert_eq!(workflow.name(), "vb-qi37-2-5-public-nested");
+    check_assert_eq!(workflow.entry(), StepIdx::new(0));
+    check_assert_eq!(workflow.node_count(), 7);
+    check_assert_eq!(workflow.resource_contract(), ResourceContract::DEFAULT);
     Ok(())
 }
 
@@ -297,9 +301,9 @@ fn given_explicit_step_budget_when_workflow_runs_then_step_budget_exhausted_is_r
 
     let result = run_until_blocked(&workflow, &mut run, StepBudget::new(1), &mut store);
 
-    assert_eq!(result, Ok(EngineSignal::StepBudgetExhausted));
-    assert_eq!(run.executed(), 1);
-    assert_eq!(run.pc(), StepIdx::new(1));
+    check_assert_eq!(result, Ok(EngineSignal::StepBudgetExhausted));
+    check_assert_eq!(run.executed(), 1);
+    check_assert_eq!(run.pc(), StepIdx::new(1));
     Ok(())
 }
 
@@ -312,9 +316,9 @@ fn given_runaway_loop_when_budget_reaches_zero_then_execution_returns_step_budge
 
     let result = run_until_blocked(&workflow, &mut run, StepBudget::new(0), &mut store);
 
-    assert_eq!(result, Ok(EngineSignal::StepBudgetExhausted));
-    assert_eq!(run.executed(), 0);
-    assert_eq!(run.pc(), StepIdx::new(0));
+    check_assert_eq!(result, Ok(EngineSignal::StepBudgetExhausted));
+    check_assert_eq!(run.executed(), 0);
+    check_assert_eq!(run.pc(), StepIdx::new(0));
     Ok(())
 }
 
@@ -323,14 +327,14 @@ fn given_any_u64_budget_when_step_budget_new_then_remaining_is_clamped_and_try_t
 -> Result<(), String> {
     let mut budget = StepBudget::new(u64::MAX);
 
-    assert_eq!(budget.remaining(), MAX_STEP_BUDGET);
-    assert_eq!(budget.try_take().map_err(|error| error.to_string())?, true);
-    assert_eq!(budget.remaining(), MAX_STEP_BUDGET.saturating_sub(1));
+    check_assert_eq!(budget.remaining(), MAX_STEP_BUDGET);
+    check_assert_eq!(budget.try_take().map_err(|error| error.to_string())?, true);
+    check_assert_eq!(budget.remaining(), MAX_STEP_BUDGET.saturating_sub(1));
 
     let mut zero = StepBudget::new(0);
-    assert_eq!(zero.remaining(), 0);
-    assert_eq!(zero.try_take().map_err(|error| error.to_string())?, false);
-    assert_eq!(zero.remaining(), 0);
+    check_assert_eq!(zero.remaining(), 0);
+    check_assert_eq!(zero.try_take().map_err(|error| error.to_string())?, false);
+    check_assert_eq!(zero.remaining(), 0);
     Ok(())
 }
 
@@ -457,13 +461,13 @@ fn given_finite_nested_composition_when_budget_computed_then_each_growth_dimensi
 -> Result<(), String> {
     let budget = finite_nested_budget(3).map_err(|error| error.to_string())?;
 
-    assert_eq!(budget.max_gather_pages, 2);
-    assert_eq!(budget.max_gather_items, 3);
-    assert_eq!(budget.max_fanout, 2);
-    assert_eq!(budget.max_parallel_in_flight, 2);
-    assert_eq!(budget.max_together_branches, 2);
-    assert_eq!(budget.max_repeat_attempts, 2);
-    assert_eq!(budget.max_nesting_depth, 3);
+    check_assert_eq!(budget.max_gather_pages, 2);
+    check_assert_eq!(budget.max_gather_items, 3);
+    check_assert_eq!(budget.max_fanout, 2);
+    check_assert_eq!(budget.max_parallel_in_flight, 2);
+    check_assert_eq!(budget.max_together_branches, 2);
+    check_assert_eq!(budget.max_repeat_attempts, 2);
+    check_assert_eq!(budget.max_nesting_depth, 3);
     Ok(())
 }
 
@@ -484,7 +488,7 @@ fn given_nested_repeat_together_collect_exceeds_policy_when_verified_then_typed_
         ..BoundednessPolicy::DEFAULT
     };
 
-    assert_eq!(
+    check_assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::FanoutExceeded {
             actual: 2,
@@ -499,17 +503,17 @@ fn given_bounded_workflow_within_policy_when_computed_and_validated_then_budget_
 -> Result<(), String> {
     let budget = finite_nested_budget(3).map_err(|error| error.to_string())?;
 
-    assert_eq!(budget.max_total_steps, 20);
-    assert_eq!(
+    check_assert_eq!(budget.max_total_steps, 20);
+    check_assert_eq!(
         budget.max_total_slots,
         u64::from(ResourceContract::DEFAULT.max_slots)
     );
-    assert_eq!(
+    check_assert_eq!(
         budget.max_steps_executable,
         WholeWorkflowBudget::MAX_STEPS_EXECUTABLE
     );
-    assert_eq!(budget.max_steps_executable, 32_768);
-    assert_eq!(BoundednessPolicy::DEFAULT.validate(&budget), Ok(()));
+    check_assert_eq!(budget.max_steps_executable, 32_768);
+    check_assert_eq!(BoundednessPolicy::DEFAULT.validate(&budget), Ok(()));
     Ok(())
 }
 
@@ -541,19 +545,19 @@ fn given_each_adversarial_failure_path_when_executed_then_result_is_typed_not_pa
     let empty_nodes: Box<[CompiledNode]> = Box::from([]);
     let overflow_nodes = step_count_overflow_nodes();
 
-    assert_eq!(
+    check_assert_eq!(
         WholeWorkflowBudget::compute(&empty_nodes, StepIdx::new(0), &ResourceContract::DEFAULT),
         Err(WorkflowError::EntryOutOfBounds {
             entry: StepIdx::new(0),
         })
     );
-    assert_eq!(
+    check_assert_eq!(
         WholeWorkflowBudget::compute(&overflow_nodes, StepIdx::new(0), &ResourceContract::DEFAULT),
         Err(WorkflowError::StepCountOverflow {
             actual: 4_294_967_297
         })
     );
-    assert_eq!(
+    check_assert_eq!(
         BoundednessPolicy::DEFAULT.validate(&WholeWorkflowBudget {
             max_total_steps: BoundednessPolicy::DEFAULT.max_total_steps.saturating_add(1),
             ..policy_limit_budget(BoundednessPolicy::DEFAULT)
@@ -563,15 +567,15 @@ fn given_each_adversarial_failure_path_when_executed_then_result_is_typed_not_pa
             limit: BoundednessPolicy::DEFAULT.max_total_steps,
         })
     );
-    assert_eq!(store.insert_symbol("one"), Ok(vb_core::SymbolId::new(0)));
-    assert_eq!(
+    check_assert_eq!(store.insert_symbol("one"), Ok(vb_core::SymbolId::new(0)));
+    check_assert_eq!(
         store.insert_symbol("two"),
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",
             limit: 1,
         })
     );
-    assert_eq!(
+    check_assert_eq!(
         run_until_blocked(&workflow, &mut run, StepBudget::new(0), &mut store),
         Ok(EngineSignal::StepBudgetExhausted)
     );
@@ -592,40 +596,40 @@ fn given_capped_value_store_when_insertions_hit_cap_then_budget_exceeded_preserv
 fn given_value_growth_at_cap_when_next_insert_attempted_then_budget_exceeded_and_count_stays_capped()
 -> Result<(), String> {
     let mut symbol_store = ValueStore::with_max_slots(1);
-    assert_eq!(
+    check_assert_eq!(
         symbol_store.insert_symbol("first"),
         Ok(vb_core::SymbolId::new(0))
     );
-    assert_eq!(
+    check_assert_eq!(
         symbol_store.insert_symbol("second"),
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",
             limit: 1,
         })
     );
-    assert_eq!(symbol_store.total_arena_count(), 1);
+    check_assert_eq!(symbol_store.total_arena_count(), 1);
 
     let mut list_store = ValueStore::with_max_slots(1);
-    assert_eq!(
+    check_assert_eq!(
         list_store.insert_list(Box::from([SlotValue::I64(1)])),
         Ok(vb_core::ListId::new(0))
     );
-    assert_eq!(
+    check_assert_eq!(
         list_store.insert_list(Box::from([SlotValue::I64(2)])),
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",
             limit: 1,
         })
     );
-    assert_eq!(list_store.total_arena_count(), 1);
+    check_assert_eq!(list_store.total_arena_count(), 1);
 
     let mut tainted_list_store = ValueStore::with_max_slots(1);
-    assert_eq!(
+    check_assert_eq!(
         tainted_list_store
             .insert_list_with_taint(Box::from([SlotValue::I64(1)]), Box::from([Taint::Clean]),),
         Ok(vb_core::ListId::new(0))
     );
-    assert_eq!(
+    check_assert_eq!(
         tainted_list_store
             .insert_list_with_taint(Box::from([SlotValue::I64(2)]), Box::from([Taint::Clean]),),
         Err(CoreError::BudgetExceeded {
@@ -633,36 +637,36 @@ fn given_value_growth_at_cap_when_next_insert_attempted_then_budget_exceeded_and
             limit: 1,
         })
     );
-    assert_eq!(tainted_list_store.total_arena_count(), 1);
+    check_assert_eq!(tainted_list_store.total_arena_count(), 1);
 
     let mut object_store = ValueStore::with_max_slots(1);
     let field = ObjectField::clean(vb_core::SymbolId::new(0), SlotValue::I64(1));
-    assert_eq!(
+    check_assert_eq!(
         object_store.insert_object(Box::from([field])),
         Ok(vb_core::ObjectId::new(0))
     );
-    assert_eq!(
+    check_assert_eq!(
         object_store.insert_object(Box::from([field])),
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",
             limit: 1,
         })
     );
-    assert_eq!(object_store.total_arena_count(), 1);
+    check_assert_eq!(object_store.total_arena_count(), 1);
 
     let mut blob_store = ValueStore::with_max_slots(1);
-    assert_eq!(
+    check_assert_eq!(
         blob_store.insert_blob(Bytes::from_static(b"a")),
         Ok(vb_core::BlobId::new(0))
     );
-    assert_eq!(
+    check_assert_eq!(
         blob_store.insert_blob(Bytes::from_static(b"b")),
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",
             limit: 1,
         })
     );
-    assert_eq!(blob_store.total_arena_count(), 1);
+    check_assert_eq!(blob_store.total_arena_count(), 1);
     Ok(())
 }
 
@@ -740,21 +744,21 @@ fn given_larger_nested_dimensions_when_budget_computed_then_aggregate_bound_does
     let smaller = finite_nested_budget(2).map_err(|error| error.to_string())?;
     let larger = finite_nested_budget(3).map_err(|error| error.to_string())?;
 
-    assert_eq!(larger.max_total_steps >= smaller.max_total_steps, true);
-    assert_eq!(larger.max_total_slots >= smaller.max_total_slots, true);
-    assert_eq!(larger.max_fanout >= smaller.max_fanout, true);
-    assert_eq!(larger.max_nesting_depth >= smaller.max_nesting_depth, true);
-    assert_eq!(
+    check_assert_eq!(larger.max_total_steps >= smaller.max_total_steps, true);
+    check_assert_eq!(larger.max_total_slots >= smaller.max_total_slots, true);
+    check_assert_eq!(larger.max_fanout >= smaller.max_fanout, true);
+    check_assert_eq!(larger.max_nesting_depth >= smaller.max_nesting_depth, true);
+    check_assert_eq!(
         larger.max_parallel_in_flight >= smaller.max_parallel_in_flight,
         true
     );
-    assert_eq!(
+    check_assert_eq!(
         larger.max_action_tickets >= smaller.max_action_tickets,
         true
     );
-    assert_eq!(larger.max_gather_pages >= smaller.max_gather_pages, true);
-    assert_eq!(larger.max_gather_items >= smaller.max_gather_items, true);
-    assert_eq!(
+    check_assert_eq!(larger.max_gather_pages >= smaller.max_gather_pages, true);
+    check_assert_eq!(larger.max_gather_items >= smaller.max_gather_items, true);
+    check_assert_eq!(
         larger.max_steps_executable >= smaller.max_steps_executable,
         true
     );
@@ -777,7 +781,11 @@ fn given_malformed_resource_budget_bytes_when_fuzzed_then_no_panic_and_input_sta
         });
         match expected {
             Ok(budget) => {
-                assert_eq!(budget.max_steps_executable <= u32::MAX, true);
+                assert_eq!(
+                    postcard::to_allocvec(&budget)
+                        .and_then(|bytes| postcard::from_bytes::<AggregateResourceBudget>(&bytes)),
+                    Ok(budget)
+                );
             }
             Err(error) => {
                 assert_eq!(

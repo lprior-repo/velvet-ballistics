@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use core::str::FromStr;
 
 use vb_core::diagnostic::{Diagnostic, DiagnosticCode, Severity};
@@ -148,17 +152,17 @@ fn diagnostics_parse_display_and_own_messages() -> Result<(), Box<dyn std::error
     )
     .ok_or("0x0101 should be registered in CODE_REGISTRY")?;
 
-    assert_eq!(code.code(), 0x0101);
-    assert_eq!(code.to_string(), "E0101");
-    assert_eq!(DiagnosticCode::from_str("E0101"), Ok(code));
-    assert!(matches!(
+    check_assert_eq!(code.code(), 0x0101);
+    check_assert_eq!(code.to_string(), "E0101");
+    check_assert_eq!(DiagnosticCode::from_str("E0101"), Ok(code));
+    check_condition!(matches!(
         DiagnosticCode::from_str("E9999"),
         Err(vb_core::diagnostic::DiagnosticCodeParseError::UnsupportedCode)
     ));
-    assert_eq!(diagnostic.severity, Severity::Error);
-    assert_ne!(Severity::Warning, Severity::Error);
-    assert_ne!(Severity::Info, Severity::Warning);
-    assert_eq!(diagnostic.message.as_ref(), "invalid program counter");
+    check_assert_eq!(diagnostic.severity, Severity::Error);
+    check_assert_ne!(Severity::Warning, Severity::Error);
+    check_assert_ne!(Severity::Info, Severity::Warning);
+    check_assert_eq!(diagnostic.message.as_ref(), "invalid program counter");
     Ok(())
 }
 

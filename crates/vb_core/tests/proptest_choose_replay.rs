@@ -56,13 +56,7 @@ proptest! {
         match result {
             Ok(ReplayAction::Continue(target)) => {
                 let first_true_idx = branches.iter()
-                    .position(|b| {
-                        if let Some(_cond_idx) = true_slots.iter().find(|&&s| s == b.condition.get()) {
-                            true
-                        } else {
-                            false
-                        }
-                    });
+                    .position(|b| true_slots.contains(&b.condition.get()));
 
                 if let Some(idx) = first_true_idx {
                     let Some(branch) = branches.get(idx) else {

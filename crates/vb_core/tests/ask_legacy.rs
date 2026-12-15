@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 #[path = "slot_flow_support/mod.rs"]
 mod support;
 use support::*;
@@ -31,9 +35,9 @@ fn rejected_at(p: vb_core::WorkflowParts, at: u16, read: u16) -> TestResult {
     let error = vb_core::workflow::validate_slot_flow(&p)
         .err()
         .ok_or("slot flow accepted absent answer")?;
-    assert_eq!(error.step, step(at));
-    assert_eq!(error.slot, Some(slot(read)));
-    assert_eq!(error.reason, SlotFlowFailure::UninitializedRead);
+    check_assert_eq!(error.step, step(at));
+    check_assert_eq!(error.slot, Some(slot(read)));
+    check_assert_eq!(error.reason, SlotFlowFailure::UninitializedRead);
     rejected(p, SlotFlowFailure::UninitializedRead)
 }
 

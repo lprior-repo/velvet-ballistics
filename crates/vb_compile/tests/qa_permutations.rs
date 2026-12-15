@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{CompileError, compile_workflow};
 
 fn workflow(body: &str) -> String {
@@ -13,13 +17,13 @@ fn compile(body: &str) -> Result<vb_core::CompiledWorkflow, String> {
 fn qa_nested_step_ids_are_lexically_scoped() -> Result<(), String> {
     let body = "steps:\n  - id: a\n    set: {output: x, value: '1'}\n  - id: r\n    choose:\n      branches: [{when: 'true', steps: [{id: a, set: {output: y1, value: '2'}}]}]\n      otherwise: done\n  - id: done\n    finish: {result: x}\n";
     let result = compile(body);
-    assert_eq!(result.is_ok(), true, "scoped shadow rejected: {result:?}");
+    check_assert_eq!(result.is_ok(), true, "scoped shadow rejected: {result:?}");
     let dup_top =
         "steps:\n  - id: a\n    set: {output: x, value: '1'}\n  - id: a\n    finish: {result: x}\n";
     let Err(err) = compile(dup_top) else {
         return Err("top-level duplicate must fail".to_owned());
     };
-    assert!(err.contains("duplicate step id: a"), "got {err}");
+    check_condition!(err.contains("duplicate step id: a"), "got {err}");
     Ok(())
 }
 
@@ -29,7 +33,7 @@ fn qa_set_output_shadowing_input_rejected() -> Result<(), String> {
     let Err(err) = compile(body) else {
         return Err("shadow must fail".to_owned());
     };
-    assert!(err.contains("shadows declared input"), "got {err}");
+    check_condition!(err.contains("shadows declared input"), "got {err}");
     Ok(())
 }
 
@@ -37,10 +41,10 @@ fn qa_set_output_shadowing_input_rejected() -> Result<(), String> {
 fn qa_choose_empty_branches_rules() -> Result<(), String> {
     let no_otherwise =
         "steps:\n  - id: pick\n    choose: {branches: []}\n  - id: done\n    finish: {result: 0}\n";
-    assert_eq!(compile(no_otherwise).is_err(), true);
+    check_assert_eq!(compile(no_otherwise).is_err(), true);
     let with_otherwise = "steps:\n  - id: pick\n    choose: {branches: [], otherwise: done}\n  - id: done\n    finish: {result: 0}\n";
     let result = compile(with_otherwise);
-    assert_eq!(
+    check_assert_eq!(
         result.is_ok(),
         true,
         "else-only choose rejected: {result:?}"
@@ -61,13 +65,13 @@ fn qa_constant_faults_rejected_at_compile() -> Result<(), String> {
         let Err(err) = compile(&body) else {
             return Err("constant fault must fail".to_owned());
         };
-        assert!(
+        check_condition!(
             err.contains("constant expression"),
             "value {value} got {err}"
         );
     }
     let ok = "steps:\n  - id: first\n    set: {output: x, value: '1 + 2'}\n  - id: done\n    finish: {result: x}\n";
-    assert_eq!(compile(ok).is_ok(), true);
+    check_assert_eq!(compile(ok).is_ok(), true);
     Ok(())
 }
 
@@ -79,7 +83,7 @@ fn qa_integer_overflow_scalar_not_float_error() -> Result<(), String> {
         return Err("overflow must fail".to_owned());
     };
     let text = errors.to_string();
-    assert!(
+    check_condition!(
         errors
             .0
             .iter()
@@ -87,7 +91,7 @@ fn qa_integer_overflow_scalar_not_float_error() -> Result<(), String> {
             || text.contains("i64 range"),
         "got {errors:?}"
     );
-    assert!(
+    check_condition!(
         !text.contains("floating-point"),
         "float misdiagnosis: {text}"
     );
@@ -100,7 +104,7 @@ fn qa_repeat_zero_attempts_value_message() -> Result<(), String> {
     let Err(err) = compile(body) else {
         return Err("zero attempts must fail".to_owned());
     };
-    assert!(err.contains("at least 1 (got 0)"), "got {err}");
+    check_condition!(err.contains("at least 1 (got 0)"), "got {err}");
     Ok(())
 }
 
@@ -111,11 +115,11 @@ fn qa_vars_non_scalar_names_field() -> Result<(), Box<dyn std::error::Error>> {
     let body =
         "vars:\n  items: [1, 2]\nsteps:\n  - id: done\n    finish: {result: '$vars.items'}\n";
     let parts = compile(body)?.to_parts();
-    assert_eq!(
+    check_assert_eq!(
         parts.constants.as_ref(),
         [ConstValue::I64(1), ConstValue::I64(2)]
     );
-    assert_eq!(
+    check_assert_eq!(
         parts
             .nodes
             .iter()
@@ -143,7 +147,7 @@ fn qa_vars_non_scalar_names_field() -> Result<(), Box<dyn std::error::Error>> {
         let errors = compile_workflow(yaml.as_bytes())
             .err()
             .ok_or("non-mapping vars accepted")?;
-        assert_eq!(
+        check_assert_eq!(
             errors.0,
             [CompileError::CanonicalYaml {
                 category: "field_shape",
@@ -158,11 +162,11 @@ fn qa_vars_non_scalar_names_field() -> Result<(), Box<dyn std::error::Error>> {
 fn qa_core_tags_consistent_across_apis() -> Result<(), String> {
     let yaml = "version: !!str velvet-ballistics/v1\nname: qa_wf\nwhen:\n  manual: {}\nsteps:\n  - id: first\n    set: {output: x, value: '1'}\n  - id: done\n    finish: {result: x}\n";
     let compiled = compile_workflow(yaml.as_bytes());
-    assert_eq!(compiled.is_ok(), true, "compile_workflow: {compiled:?}");
+    check_assert_eq!(compiled.is_ok(), true, "compile_workflow: {compiled:?}");
     let compiler = vb_compile::YamlCompiler::default();
     let parsed = compiler.parse_ast(yaml.as_bytes());
     if let Err(errors) = &parsed {
-        assert!(
+        check_condition!(
             !errors
                 .0
                 .iter()
@@ -171,7 +175,7 @@ fn qa_core_tags_consistent_across_apis() -> Result<(), String> {
         );
     }
     let custom = yaml.replace("!!str", "!mytag");
-    assert_eq!(compile_workflow(custom.as_bytes()).is_err(), true);
-    assert_eq!(compiler.parse_ast(custom.as_bytes()).is_err(), true);
+    check_assert_eq!(compile_workflow(custom.as_bytes()).is_err(), true);
+    check_assert_eq!(compiler.parse_ast(custom.as_bytes()).is_err(), true);
     Ok(())
 }

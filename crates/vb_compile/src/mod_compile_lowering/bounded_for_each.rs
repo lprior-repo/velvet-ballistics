@@ -179,7 +179,7 @@ steps:
         let Err(errors) = compile_workflow(source.as_bytes()) else {
             return Err("expected InvalidInputSchema error for list max > u32::MAX".to_owned());
         };
-        assert!(
+        check_condition!(
             errors.0.iter().any(|err| matches!(
                 err,
                 CompileError::InvalidInputSchema {

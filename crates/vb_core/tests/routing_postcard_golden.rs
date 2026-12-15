@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{
     CompiledNode, CompiledNodeKind, ErrorRouting, NodeContinuation, NodeOutput, NodeRouting,
@@ -53,7 +57,7 @@ fn legacy_slot_without_handler_decodes_to_none() -> Result<(), String> {
     let legacy: Vec<u8> = [encode(&None::<StepIdx>), encode(&Some(SlotIdx::new(4)))].concat();
     let decoded: ErrorRouting =
         postcard::from_bytes(&legacy).map_err(|error| format!("decode: {error:?}"))?;
-    assert_eq!(decoded, ErrorRouting::None);
+    check_assert_eq!(decoded, ErrorRouting::None);
     Ok(())
 }
 
@@ -72,7 +76,7 @@ fn error_routing_roundtrip_preserves_value() -> Result<(), String> {
     ] {
         let decoded: ErrorRouting = postcard::from_bytes(&encode(&routing))
             .map_err(|error| format!("decode: {error:?}"))?;
-        assert_eq!(decoded, routing);
+        check_assert_eq!(decoded, routing);
     }
     Ok(())
 }

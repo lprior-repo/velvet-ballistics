@@ -47,20 +47,20 @@ fn flat_repeat_layout_uses_actual_width_and_private_outputs() -> Result<(), Stri
     for attempts in [1, 3] {
         let workflow = compile(&source("", TWO_SETS, "answer", attempts))?;
         let parts = workflow.to_parts();
-        assert_eq!(parts.nodes.len(), 8);
+        check_assert_eq!(parts.nodes.len(), 8);
         for (index, node) in parts.nodes.iter().enumerate() {
-            assert_eq!(node.id.as_usize(), index);
+            check_assert_eq!(node.id.as_usize(), index);
         }
         let counter = output(&workflow, 1)?;
         let first = output(&workflow, 2)?;
         let last = output(&workflow, 3)?;
         let parent = output(&workflow, 0)?;
         let result = output(&workflow, 4)?;
-        assert_eq!(
+        check_assert_eq!(
             std::collections::HashSet::from([parent, counter, first, last, result]).len(),
             5
         );
-        assert_eq!(
+        check_assert_eq!(
             node(&workflow, 1)?.kind,
             CompiledNodeKind::RepeatStart {
                 max_attempts: attempts.into(),
@@ -68,44 +68,44 @@ fn flat_repeat_layout_uses_actual_width_and_private_outputs() -> Result<(), Stri
                 done: StepIdx::new(6),
             }
         );
-        assert_eq!(
+        check_assert_eq!(
             node(&workflow, 2)?.routing.next,
             NodeContinuation::Step(StepIdx::new(3))
         );
-        assert_eq!(
+        check_assert_eq!(
             node(&workflow, 3)?.routing.next,
             NodeContinuation::Step(StepIdx::new(4))
         );
-        assert_eq!(
+        check_assert_eq!(
             node(&workflow, 4)?.kind,
             CompiledNodeKind::Copy { source: last }
         );
-        assert_eq!(
+        check_assert_eq!(
             node(&workflow, 4)?.routing.next,
             NodeContinuation::Step(StepIdx::new(5))
         );
-        assert_eq!(node(&workflow, 5)?.output, NodeOutput::Slot(counter));
-        assert_eq!(
+        check_assert_eq!(node(&workflow, 5)?.output, NodeOutput::Slot(counter));
+        check_assert_eq!(
             node(&workflow, 5)?.routing.next,
             NodeContinuation::Step(StepIdx::new(2))
         );
-        assert_eq!(
+        check_assert_eq!(
             node(&workflow, 5)?.kind,
             CompiledNodeKind::RepeatCheck {
                 attempt_slot: counter,
                 done: StepIdx::new(6),
             }
         );
-        assert_eq!(
+        check_assert_eq!(
             node(&workflow, 6)?.kind,
             CompiledNodeKind::RepeatFinish { result }
         );
-        assert_eq!(node(&workflow, 6)?.output, NodeOutput::Slot(result));
-        assert_eq!(
+        check_assert_eq!(node(&workflow, 6)?.output, NodeOutput::Slot(result));
+        check_assert_eq!(
             node(&workflow, 6)?.routing.next,
             NodeContinuation::Step(StepIdx::new(7))
         );
-        assert_eq!(
+        check_assert_eq!(
             node(&workflow, 7)?.kind,
             CompiledNodeKind::Finish { result: parent }
         );
@@ -122,8 +122,8 @@ fn repeat_expressions_bind_input_vars_and_prior_local_step() -> Result<(), Strin
         "answer",
         3,
     ))?;
-    assert_eq!(workflow.to_parts().nodes.len(), 9);
-    assert_eq!(workflow.input_slots().len(), 1);
+    check_assert_eq!(workflow.to_parts().nodes.len(), 9);
+    check_assert_eq!(workflow.input_slots().len(), 1);
     let input = workflow
         .input_slots()
         .first()
@@ -133,8 +133,8 @@ fn repeat_expressions_bind_input_vars_and_prior_local_step() -> Result<(), Strin
     let CompiledNodeKind::SetConst { value } = &node(&workflow, 0)?.kind else {
         return Err("missing variable prelude".to_owned());
     };
-    assert_eq!(workflow.constant(*value), Some(&ConstValue::I64(2)));
-    assert_eq!(
+    check_assert_eq!(workflow.constant(*value), Some(&ConstValue::I64(2)));
+    check_assert_eq!(
         expression_ops(&workflow, 3)?,
         [
             ExprOp::LoadSlot(input),
@@ -164,8 +164,8 @@ fn assert_add_one(workflow: &CompiledWorkflow, id: u16, slot: SlotIdx) -> Result
     else {
         return Err(format!("node {id} is not exactly a slot plus one"));
     };
-    assert_eq!(*actual, slot);
-    assert_eq!(workflow.constant(*constant), Some(&ConstValue::I64(1)));
+    check_assert_eq!(*actual, slot);
+    check_assert_eq!(workflow.constant(*constant), Some(&ConstValue::I64(1)));
     Ok(())
 }
 
@@ -173,22 +173,22 @@ fn assert_add_one(workflow: &CompiledWorkflow, id: u16, slot: SlotIdx) -> Result
 fn repeat_do_reads_prior_local_and_feeds_following_expression() -> Result<(), String> {
     let body = "        - id: body_first\n          set: {output: inside, value: '7'}\n        - id: invoke\n          do: {action: '7', input: '$step.body_first'}\n        - id: body_second\n          set: {output: final_value, value: '$step.invoke + 1'}\n";
     let workflow = compile(&source("", body, "answer", 3))?;
-    assert_eq!(workflow.to_parts().nodes.len(), 9);
+    check_assert_eq!(workflow.to_parts().nodes.len(), 9);
     let first = output(&workflow, 2)?;
     let action_output = output(&workflow, 3)?;
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 3)?.kind,
         CompiledNodeKind::Do {
             action: vb_core::ActionId::new(7),
             input: first,
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 3)?.routing.next,
         NodeContinuation::Step(StepIdx::new(4))
     );
-    assert_ne!(action_output, first);
-    assert_ne!(action_output, output(&workflow, 1)?);
+    check_assert_ne!(action_output, first);
+    check_assert_ne!(action_output, output(&workflow, 1)?);
     assert_add_one(&workflow, 4, action_output)
 }
 
@@ -235,31 +235,31 @@ fn repeat_body_guard_lowers_to_boolean_branch() -> Result<(), String> {
     else {
         return Err("guard did not lower to Choose".to_owned());
     };
-    assert_eq!(branches.len(), 1);
-    assert_eq!(
+    check_assert_eq!(branches.len(), 1);
+    check_assert_eq!(
         branches.first().ok_or("guard branch")?.target,
         StepIdx::new(3)
     );
-    assert_eq!(otherwise.step(), Some(StepIdx::new(4)));
-    assert!(matches!(
+    check_assert_eq!(otherwise.step(), Some(StepIdx::new(4)));
+    check_condition!(matches!(
         node(&workflow, 3)?.kind,
         CompiledNodeKind::SetConst { .. }
     ));
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 3)?.routing.next,
         NodeContinuation::Step(StepIdx::new(4))
     );
     let final_value = output(&workflow, 4)?;
-    assert!(
+    check_condition!(
         matches!(node(&workflow, 4)?.kind, CompiledNodeKind::SetConst { value } if workflow.constant(value) == Some(&ConstValue::I64(9)))
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 5)?.kind,
         CompiledNodeKind::Copy {
             source: final_value
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 7)?.kind,
         CompiledNodeKind::RepeatFinish {
             result: output(&workflow, 5)?
@@ -278,12 +278,12 @@ fn nested_repeat_has_separate_validated_regions() -> Result<(), String> {
         .iter()
         .filter(|node| matches!(node.kind, CompiledNodeKind::RepeatCheck { .. }))
         .collect();
-    assert_eq!(controls.len(), 2);
+    check_assert_eq!(controls.len(), 2);
     for control in controls {
         let region = workflow
             .loop_region(control.id)
             .ok_or("missing loop region")?;
-        assert_eq!(region.control(), control.id);
+        check_assert_eq!(region.control(), control.id);
     }
     Ok(())
 }

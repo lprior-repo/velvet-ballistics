@@ -25,7 +25,7 @@ fn reduce_limit_tracks_declared_input_through_copies() -> TestResult {
         ));
     }
     for slot in [0, 1, 2] {
-        assert_eq!(input_limit(SlotIdx::new(slot), &builder)?, 2);
+        check_assert_eq!(input_limit(SlotIdx::new(slot), &builder)?, 2);
     }
     Ok(())
 }
@@ -34,7 +34,7 @@ fn reduce_limit_tracks_declared_input_through_copies() -> TestResult {
 fn unknown_or_overwritten_reduce_origin_keeps_the_hard_cap() -> TestResult {
     let max = u32::try_from(vb_core::limits::MAX_LIST_ITEMS_PER_VALUE)?;
     let mut builder = SlotCompiler::new();
-    assert_eq!(input_limit(SlotIdx::new(0), &builder)?, max);
+    check_assert_eq!(input_limit(SlotIdx::new(0), &builder)?, max);
     builder.record_input_slot(
         SlotIdx::new(0),
         InputSlotKind::List,
@@ -50,7 +50,7 @@ fn unknown_or_overwritten_reduce_origin_keeps_the_hard_cap() -> TestResult {
         Some(SlotIdx::new(0)),
         None,
     ));
-    assert_eq!(input_limit(SlotIdx::new(0), &builder)?, max);
+    check_assert_eq!(input_limit(SlotIdx::new(0), &builder)?, max);
     Ok(())
 }
 
@@ -76,7 +76,7 @@ fn canonical_reduce_emits_declared_bound_and_unknown_fallback() -> TestResult {
                 _ => None,
             })
             .collect();
-        assert_eq!(limits, vec![expected]);
+        check_assert_eq!(limits, vec![expected]);
     }
     Ok(())
 }
@@ -94,7 +94,7 @@ fn legacy_reduce_lowering_keeps_the_hard_cap() -> TestResult {
         &mut builder,
     )?;
     let start = nodes.first().ok_or("missing reduce start")?;
-    assert!(
+    check_condition!(
         matches!(start.kind, CompiledNodeKind::ReduceStart { limit, .. }
         if usize::try_from(limit)? == vb_core::limits::MAX_LIST_ITEMS_PER_VALUE)
     );

@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::ResourceContract;
 use vb_core::workflow::{SecretResultPolicy, node};
 
@@ -75,8 +79,8 @@ fn compiled_workflow_accepts_17_field_resource_contract() -> Result<(), Box<dyn 
     };
 
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(workflow.resource_contract().max_transitions_per_tick, 100);
-    assert_eq!(
+    check_assert_eq!(workflow.resource_contract().max_transitions_per_tick, 100);
+    check_assert_eq!(
         workflow.resource_contract().allows_secret_results,
         SecretResultPolicy::Allow
     );
@@ -117,34 +121,39 @@ fn compiled_workflow_resource_contract_returns_full_17_field_contract()
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     let returned = workflow.resource_contract();
 
-    assert_eq!(returned.max_steps, 42, "max_steps roundtrip");
-    assert_eq!(returned.max_slots, 7, "max_slots roundtrip");
-    assert_eq!(
-        returned.max_step_budget_per_tick, 999,
+    check_assert_eq!(returned.max_steps, 42, "max_steps roundtrip");
+    check_assert_eq!(returned.max_slots, 7, "max_slots roundtrip");
+    check_assert_eq!(
+        returned.max_step_budget_per_tick,
+        999,
         "max_step_budget_per_tick roundtrip"
     );
-    assert_eq!(
-        returned.max_transitions_per_tick, 888,
+    check_assert_eq!(
+        returned.max_transitions_per_tick,
+        888,
         "max_transitions_per_tick roundtrip"
     );
-    assert_eq!(
+    check_assert_eq!(
         returned.allows_secret_results,
         SecretResultPolicy::Allow,
         "allows_secret_results roundtrip"
     );
-    assert_eq!(
-        returned.max_input_bytes, c.max_input_bytes,
+    check_assert_eq!(
+        returned.max_input_bytes,
+        c.max_input_bytes,
         "max_input_bytes roundtrip"
     );
-    assert_eq!(
-        returned.max_output_bytes, c.max_output_bytes,
+    check_assert_eq!(
+        returned.max_output_bytes,
+        c.max_output_bytes,
         "max_output_bytes roundtrip"
     );
-    assert_eq!(
-        returned.max_retry_attempts, c.max_retry_attempts,
+    check_assert_eq!(
+        returned.max_retry_attempts,
+        c.max_retry_attempts,
         "max_retry_attempts roundtrip"
     );
-    assert_eq!(returned.max_fanout, c.max_fanout, "max_fanout roundtrip");
+    check_assert_eq!(returned.max_fanout, c.max_fanout, "max_fanout roundtrip");
     Ok(())
 }
 

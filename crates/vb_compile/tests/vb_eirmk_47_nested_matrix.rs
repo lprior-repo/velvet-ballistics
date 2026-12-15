@@ -197,10 +197,10 @@ fn assert_ownership(workflow: &CompiledWorkflow) -> Result<(), String> {
     for name in OUTERS.iter().chain(["wait", "ask", "do"].iter()) {
         let mut slots: Vec<SlotIdx> = Vec::new();
         for node in &parts.nodes {
-            if kind_matches(&node.kind, name) {
-                if let Some(slot) = node.output.slot() {
-                    slots.push(slot);
-                }
+            if kind_matches(&node.kind, name)
+                && let Some(slot) = node.output.slot()
+            {
+                slots.push(slot);
             }
         }
         for (index, slot) in slots.iter().enumerate() {
@@ -223,25 +223,21 @@ fn assert_bounds(
     }
     for node in &workflow.to_parts().nodes {
         match (&node.kind, family) {
-            (CompiledNodeKind::ForEachStart { limit, .. }, "foreach") => {
-                if limit.get() != 4 {
-                    return Err(format!("foreach limit {} != 4", limit.get()));
-                }
+            (CompiledNodeKind::ForEachStart { limit, .. }, "foreach") if limit.get() != 4 => {
+                return Err(format!("foreach limit {} != 4", limit.get()));
             }
             (
                 CompiledNodeKind::CollectStart {
                     limit, page_size, ..
                 },
                 "collect",
-            ) => {
-                if limit.get() != 1 || *page_size != 1 {
-                    return Err(format!("collect limit/page {} != 1/1", limit.get()));
-                }
+            ) if (limit.get() != 1 || *page_size != 1) => {
+                return Err(format!("collect limit/page {} != 1/1", limit.get()));
             }
-            (CompiledNodeKind::RepeatStart { max_attempts, .. }, "repeat") => {
-                if max_attempts.get() != 2 {
-                    return Err(format!("repeat attempts {} != 2", max_attempts.get()));
-                }
+            (CompiledNodeKind::RepeatStart { max_attempts, .. }, "repeat")
+                if max_attempts.get() != 2 =>
+            {
+                return Err(format!("repeat attempts {} != 2", max_attempts.get()));
             }
             _ => {}
         }

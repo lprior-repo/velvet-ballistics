@@ -93,7 +93,7 @@ pub(super) fn dispatch(
     let _symbol = store.insert_symbol("preserved boundary store")?;
     let before = store.clone();
     let action = replay_step(node, run, &mut store, plan);
-    assert_eq!(store, before);
+    check_assert_eq!(store, before);
     match action {
         Ok(ReplayAction::Continue(target)) => Ok(Ok(target)),
         Err(error) => Ok(Err(error)),

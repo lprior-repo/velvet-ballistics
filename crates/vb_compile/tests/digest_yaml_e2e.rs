@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::canonical_digest;
 use vb_compile::parse_workflow_source;
 
@@ -29,8 +33,9 @@ steps:
     let s60 = parse_workflow_source(yaml_60s.trim()).map_err(|e| format!("parse: {e:?}"))?;
     let digest_10s = canonical_digest(&s10).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_60s = canonical_digest(&s60).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_ne!(
-        digest_10s, digest_60s,
+    check_assert_ne!(
+        digest_10s,
+        digest_60s,
         "E2E: different Ask timeouts must produce distinct canonical digests"
     );
     Ok(())
@@ -65,8 +70,9 @@ steps:
         canonical_digest(&s1).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_with_timeout =
         canonical_digest(&s2).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_ne!(
-        digest_no_timeout, digest_with_timeout,
+    check_assert_ne!(
+        digest_no_timeout,
+        digest_with_timeout,
         "E2E: Ask with no timeout vs with timeout must produce distinct digests"
     );
     Ok(())
@@ -86,7 +92,7 @@ steps:
 "#;
     let source = parse_workflow_source(yaml.trim()).map_err(|e| format!("parse: {e:?}"))?;
     let digest = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         digest.as_bytes().len(),
         32,
         "E2E: single-char prompt must produce valid 32-byte digest"
@@ -120,8 +126,9 @@ steps:
     let s2 = parse_workflow_source(yaml_b.trim()).map_err(|e| format!("parse: {e:?}"))?;
     let digest_a = canonical_digest(&s1).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_b = canonical_digest(&s2).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "E2E: different Ask prompts must produce distinct digests"
     );
     Ok(())
@@ -144,11 +151,12 @@ steps:
     let s2 = parse_workflow_source(yaml.trim()).map_err(|e| format!("parse: {e:?}"))?;
     let digest_a = canonical_digest(&s1).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_b = canonical_digest(&s2).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
-        digest_a, digest_b,
+    check_assert_eq!(
+        digest_a,
+        digest_b,
         "E2E: Set+Finish workflow digest must be deterministic"
     );
-    assert_eq!(
+    check_assert_eq!(
         digest_a.as_bytes().len(),
         32,
         "E2E: Set+Finish workflow must produce valid 32-byte digest"
@@ -174,8 +182,9 @@ steps:
     let s2 = parse_workflow_source(yaml.trim()).map_err(|e| format!("parse: {e:?}"))?;
     let digest_a = canonical_digest(&s1).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_b = canonical_digest(&s2).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
-        digest_a, digest_b,
+    check_assert_eq!(
+        digest_a,
+        digest_b,
         "E2E: multi-step Ask workflow digest must be deterministic"
     );
     Ok(())
@@ -208,8 +217,9 @@ steps:
     let s2 = parse_workflow_source(yaml_spacious.trim()).map_err(|e| format!("parse: {e:?}"))?;
     let digest_compact = canonical_digest(&s1).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_spacious = canonical_digest(&s2).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
-        digest_compact, digest_spacious,
+    check_assert_eq!(
+        digest_compact,
+        digest_spacious,
         "E2E: YAML formatting differences must not affect canonical digest"
     );
     Ok(())

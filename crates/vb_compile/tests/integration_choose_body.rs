@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::compile_workflow;
 use vb_core::{CompiledNodeKind, StepIdx};
 
@@ -38,14 +42,14 @@ fn compile_workflow_choose_body_set_success() -> Result<(), String> {
     let wf = compile_workflow(&yaml)
         .map_err(|e| format!("must compile valid choose with Set body: {e:?}"))?;
     let node_count = wf.node_count();
-    assert!(
+    check_condition!(
         node_count >= 4,
         "workflow must have at least 4 nodes (setup + ChooseSlot + body + finish), got {node_count}"
     );
     let choose_node = wf
         .node(StepIdx::new(1))
         .ok_or_else(|| "node at index 1 must exist".to_owned())?;
-    assert!(
+    check_condition!(
         matches!(choose_node.kind, CompiledNodeKind::ChooseSlot { .. }),
         "node at index 1 must be ChooseSlot, got {:?}",
         choose_node.kind
@@ -53,12 +57,12 @@ fn compile_workflow_choose_body_set_success() -> Result<(), String> {
     let body_node = wf
         .node(StepIdx::new(2))
         .ok_or_else(|| "body node must exist".to_owned())?;
-    assert!(
+    check_condition!(
         matches!(body_node.kind, CompiledNodeKind::SetConst { .. }),
         "body node must be SetConst, got {:?}",
         body_node.kind
     );
-    assert_eq!(
+    check_assert_eq!(
         body_node.routing.next,
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(3)),
         "body node must chain to finish node at index 3"
@@ -68,12 +72,12 @@ fn compile_workflow_choose_body_set_success() -> Result<(), String> {
             let first = branches
                 .first()
                 .ok_or_else(|| "must have at least one branch".to_owned())?;
-            assert_eq!(
+            check_assert_eq!(
                 first.target,
                 StepIdx::new(2),
                 "branch target must point to body node"
             );
-            assert_eq!(
+            check_assert_eq!(
                 first.condition.get(),
                 0,
                 "condition must be slot 0 (setup output)"
@@ -95,14 +99,14 @@ fn compile_workflow_choose_body_do_success() -> Result<(), String> {
     let wf = compile_workflow(&yaml)
         .map_err(|e| format!("must compile valid choose with Do body: {e:?}"))?;
     let node_count = wf.node_count();
-    assert!(
+    check_condition!(
         node_count >= 4,
         "workflow must have at least 4 nodes (setup + ChooseSlot + body + finish), got {node_count}"
     );
     let choose_node = wf
         .node(StepIdx::new(1))
         .ok_or_else(|| "node at index 1 must exist".to_owned())?;
-    assert!(
+    check_condition!(
         matches!(choose_node.kind, CompiledNodeKind::ChooseSlot { .. }),
         "node at index 1 must be ChooseSlot, got {:?}",
         choose_node.kind
@@ -110,12 +114,12 @@ fn compile_workflow_choose_body_do_success() -> Result<(), String> {
     let body_node = wf
         .node(StepIdx::new(2))
         .ok_or_else(|| "body node must exist".to_owned())?;
-    assert!(
+    check_condition!(
         matches!(body_node.kind, CompiledNodeKind::Do { .. }),
         "body node must be Do, got {:?}",
         body_node.kind
     );
-    assert_eq!(
+    check_assert_eq!(
         body_node.routing.next,
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(3)),
         "Do body node must chain to finish node at index 3"
@@ -125,12 +129,12 @@ fn compile_workflow_choose_body_do_success() -> Result<(), String> {
             let first = branches
                 .first()
                 .ok_or_else(|| "must have at least one branch".to_owned())?;
-            assert_eq!(
+            check_assert_eq!(
                 first.target,
                 StepIdx::new(2),
                 "branch target must point to Do body node"
             );
-            assert_eq!(
+            check_assert_eq!(
                 first.condition.get(),
                 0,
                 "condition must be slot 0 (setup output)"

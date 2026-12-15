@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::{ids, workflow};
 
 #[path = "../src/verification/kani/kani_workflow_budget_partition/word.rs"]
@@ -63,7 +67,7 @@ fn all_ordered_words_have_exactly_one_partition() -> Result<(), String> {
             check(&[node(left.clone()), node(right.clone())], expected);
         }
     }
-    assert_eq!(expected, 42);
+    check_assert_eq!(expected, 42);
     Ok(())
 }
 

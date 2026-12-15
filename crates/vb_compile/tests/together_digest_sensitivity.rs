@@ -64,7 +64,7 @@ proptest! {
             (&l2, &o2, &v2),
         ]);
         let yaml_2 = together_workflow_yaml(&branches_2);
-        let d2 = compile_and_digest(&yaml_2).map_err(|e| TestCaseError::fail(e))?;
+        let d2 = compile_and_digest(&yaml_2).map_err(TestCaseError::fail)?;
 
         let branches_3 = together_branch_yaml(&[
             (&l1, &o1, &v1),
@@ -72,7 +72,7 @@ proptest! {
             (&l3, &o3, &v3),
         ]);
         let yaml_3 = together_workflow_yaml(&branches_3);
-        let d3 = compile_and_digest(&yaml_3).map_err(|e| TestCaseError::fail(e))?;
+        let d3 = compile_and_digest(&yaml_3).map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(d2, d3,
             "2-branch and 3-branch together workflows must produce different digests");
@@ -102,9 +102,9 @@ proptest! {
         ]);
 
         let da = compile_and_digest(&together_workflow_yaml(&branches_a))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let db = compile_and_digest(&together_workflow_yaml(&branches_b))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(da, db,
             "different branch labels must produce different digests");
@@ -131,9 +131,9 @@ proptest! {
         ]);
 
         let da = compile_and_digest(&together_workflow_yaml(&branches_a))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let db = compile_and_digest(&together_workflow_yaml(&branches_b))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(da, db,
             "different sub-step set values must produce different digests");
@@ -159,9 +159,9 @@ proptest! {
         ]);
 
         let da = compile_and_digest(&together_workflow_yaml(&branches_a))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let db = compile_and_digest(&together_workflow_yaml(&branches_b))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(da, db,
             "different sub-step output names must produce different digests");
@@ -189,9 +189,9 @@ proptest! {
         ]);
 
         let dab = compile_and_digest(&together_workflow_yaml(&branches_ab))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let dba = compile_and_digest(&together_workflow_yaml(&branches_ba))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(dab, dba,
             "reordered branches must produce different digests");
@@ -213,8 +213,8 @@ proptest! {
         ]);
         let yaml = together_workflow_yaml(&branches);
 
-        let d1 = compile_and_digest(&yaml).map_err(|e| TestCaseError::fail(e))?;
-        let d2 = compile_and_digest(&yaml).map_err(|e| TestCaseError::fail(e))?;
+        let d1 = compile_and_digest(&yaml).map_err(TestCaseError::fail)?;
+        let d2 = compile_and_digest(&yaml).map_err(TestCaseError::fail)?;
 
         prop_assert_eq!(d1, d2,
             "same together workflow must produce same digest (determinism)");
@@ -234,13 +234,13 @@ proptest! {
             ));
         }
         let yaml = together_workflow_yaml(&branches_yaml);
-        let d1 = compile_and_digest(&yaml).map_err(|e| TestCaseError::fail(e))?;
+        let d1 = compile_and_digest(&yaml).map_err(TestCaseError::fail)?;
 
         let is_all_zero = d1.as_bytes().iter().all(|&b| b == 0);
         prop_assert!(!is_all_zero,
             "digest for {}-branch together must not be all zeros", count);
 
-        let d2 = compile_and_digest(&yaml).map_err(|e| TestCaseError::fail(e))?;
+        let d2 = compile_and_digest(&yaml).map_err(TestCaseError::fail)?;
         prop_assert_eq!(d1, d2,
             "digest for {}-branch together must be deterministic", count);
 
@@ -253,7 +253,7 @@ proptest! {
             ));
         }
         let yaml_more = together_workflow_yaml(&more_yaml);
-        let d_more = compile_and_digest(&yaml_more).map_err(|e| TestCaseError::fail(e))?;
+        let d_more = compile_and_digest(&yaml_more).map_err(TestCaseError::fail)?;
         let more_count = count.saturating_add(1);
         prop_assert_ne!(d1, d_more,
             "{}-branch and {}-branch digests must differ", count, more_count);
@@ -281,9 +281,9 @@ proptest! {
         ]);
 
         let da = compile_and_digest(&together_workflow_yaml(&branches_a))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let db = compile_and_digest(&together_workflow_yaml(&branches_b))
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(da, db,
             "workflows with different branch label sets (long labels) must produce different digests");

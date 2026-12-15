@@ -181,17 +181,17 @@ mod tests {
     #[test]
     fn parse_u16_field_accepts_boundary_values() -> Result<(), String> {
         let zero_node = parse_yaml("max_attempts: 0")?;
-        assert_eq!(parse_u16_field(&zero_node, 0, "max_attempts"), Ok(0));
+        check_assert_eq!(parse_u16_field(&zero_node, 0, "max_attempts"), Ok(0));
 
         let max_node = parse_yaml("max_attempts: 65535")?;
-        assert_eq!(parse_u16_field(&max_node, 0, "max_attempts"), Ok(u16::MAX));
+        check_assert_eq!(parse_u16_field(&max_node, 0, "max_attempts"), Ok(u16::MAX));
         Ok(())
     }
 
     #[test]
     fn parse_u16_field_rejects_over_max() -> Result<(), String> {
         let over_node = parse_yaml("max_attempts: 65536")?;
-        assert!(matches!(
+        check_condition!(matches!(
             parse_u16_field(&over_node, 0, "max_attempts"),
             Err(CompileError::PrimitiveLoweringLimitExceeded { .. })
         ));
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn parse_u16_field_rejects_negative_integer() -> Result<(), String> {
         let neg_node = parse_yaml("max_attempts: -1")?;
-        assert!(matches!(
+        check_condition!(matches!(
             parse_u16_field(&neg_node, 0, "max_attempts"),
             Err(CompileError::PrimitiveLoweringLimitExceeded { .. })
         ));
@@ -211,7 +211,7 @@ mod tests {
     #[test]
     fn parse_u16_field_rejects_non_integer() -> Result<(), String> {
         let str_node = parse_yaml("max_attempts: hello")?;
-        assert!(matches!(
+        check_condition!(matches!(
             parse_u16_field(&str_node, 0, "max_attempts"),
             Err(CompileError::StepFieldShape { .. })
         ));
@@ -221,7 +221,7 @@ mod tests {
     #[test]
     fn parse_step_idx_reports_owning_step_index() -> Result<(), String> {
         let str_node = parse_yaml("not_an_index")?;
-        assert!(matches!(
+        check_condition!(matches!(
             parse_step_idx(&str_node, 3),
             Err(CompileError::StepFieldShape {
                 step: 3,
@@ -235,7 +235,7 @@ mod tests {
     #[test]
     fn parse_value_fields_reports_owning_step_index() -> Result<(), String> {
         let scalar_node = parse_yaml("123")?;
-        assert!(matches!(
+        check_condition!(matches!(
             parse_value_fields(&scalar_node, 4),
             Err(CompileError::StepFieldShape {
                 step: 4,

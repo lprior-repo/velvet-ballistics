@@ -29,11 +29,11 @@ proptest! {
             "field",
         );
 
-        let expected_sum = u32::from(id) + u32::from(offset);
+        let expected_sum = u32::from(id).saturating_add(u32::from(offset));
 
         if expected_sum <= u32::from(u16::MAX) {
             prop_assert!(result.is_ok(), "id + offset should succeed when <= u16::MAX");
-            let new_id = result.unwrap();
+            let new_id = result?;
             prop_assert_eq!(u32::from(new_id.get()), expected_sum, "new_id = id + offset");
         } else {
             prop_assert!(result.is_err(), "id + offset should error when > u16::MAX");
@@ -51,12 +51,14 @@ proptest! {
             "done",
         );
 
-        let sum = u32::from(id) + u32::from(offset);
+        let sum = u32::from(id).saturating_add(u32::from(offset));
 
         if sum > u32::from(u16::MAX) {
             prop_assert!(result.is_err(), "overflow must return error");
 
-            let err = result.unwrap_err();
+            let Err(err) = result else {
+            return Err(proptest::test_runner::TestCaseError::fail("expected a lowering error"));
+        };
             prop_assert!(
                 matches!(err, CompileError::PrimitiveLoweringLimitExceeded { .. }),
                 "error is PrimitiveLoweringLimitExceeded"
@@ -77,7 +79,7 @@ proptest! {
         );
 
         prop_assert!(result.is_ok(), "id=u16::MAX-3, offset=3 should succeed");
-        prop_assert_eq!(result.unwrap().get(), u16::MAX, "result = u16::MAX");
+        prop_assert_eq!(result?.get(), u16::MAX, "result = u16::MAX");
     }
 
     #[test]

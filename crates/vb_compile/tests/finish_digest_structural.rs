@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::ScalarValue;
 use vb_compile::parse_workflow_source;
 use vb_core::ids::WorkflowDigest;
@@ -9,7 +13,7 @@ fn scalarvalue_exhaustiveness_in_digest() -> Result<(), String> {
     let sv_string = ScalarValue::String("test_output".to_string());
     match &sv_string {
         ScalarValue::String(s) => {
-            assert!(!s.is_empty(), "String variant exists and is usable");
+            check_condition!(!s.is_empty(), "String variant exists and is usable");
         }
         ScalarValue::Integer(_) => {
             return Err("expected String variant".to_owned());
@@ -28,7 +32,7 @@ fn scalarvalue_exhaustiveness_in_digest() -> Result<(), String> {
             return Err("expected Integer variant".to_owned());
         }
         ScalarValue::Integer(i) => {
-            assert_eq!(*i, 42, "Integer variant exists and is usable");
+            check_assert_eq!(*i, 42, "Integer variant exists and is usable");
         }
         _ => {
             return Err(
@@ -70,12 +74,12 @@ steps:
         .map_err(|e| format!("Integer workflow must compile: {e:?}"))?;
 
     let zero = WorkflowDigest::from_bytes([0u8; 32]);
-    assert_ne!(
+    check_assert_ne!(
         c1.digest(),
         zero,
         "String Finish result produces non-zero digest"
     );
-    assert_ne!(
+    check_assert_ne!(
         c2.digest(),
         zero,
         "Integer Finish result produces non-zero digest"
@@ -106,9 +110,9 @@ steps:
     let digest1 = compiled1.digest();
     let digest2 = compiled2.digest();
 
-    assert_eq!(digest1, digest2, "canonical_digest must be deterministic");
+    check_assert_eq!(digest1, digest2, "canonical_digest must be deterministic");
 
-    assert_ne!(
+    check_assert_ne!(
         digest1,
         WorkflowDigest::from_bytes([0u8; 32]),
         "digest must be non-trivial for a valid source"
@@ -118,7 +122,7 @@ steps:
 
     let compiled3 = vb_compile::compile_source(&source)
         .map_err(|e| format!("same source must compile again: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         compiled_digest,
         compiled3.digest(),
         "compiled digest must be stable across compilations"
@@ -163,7 +167,7 @@ steps:
     let compiled_b = vb_compile::compile_source(&source_b)
         .map_err(|e| format!("valid source must compile: {e:?}"))?;
 
-    assert_ne!(
+    check_assert_ne!(
         compiled_a.digest(),
         compiled_b.digest(),
         "digest must reflect step primitive differences"

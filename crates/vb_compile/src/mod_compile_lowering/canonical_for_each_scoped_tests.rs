@@ -54,7 +54,7 @@ fn nested_body(inner_steps: &str) -> String {
 fn nested_layout_limits_and_slots() -> Result<(), String> {
     let body = "            steps:\n              - id: leaf\n                set: {output: picked, value: '$entry'}\n";
     let wf = compile(&nested_body(body))?;
-    assert_eq!(wf.to_parts().nodes.len(), 15);
+    check_assert_eq!(wf.to_parts().nodes.len(), 15);
     let CompiledNodeKind::ForEachStart {
         item_slot: outer_item,
         body: outer_body,
@@ -65,7 +65,7 @@ fn nested_layout_limits_and_slots() -> Result<(), String> {
     else {
         return Err("node 3 not outer ForEachStart".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         (*outer_body, *outer_done, outer_limit.get()),
         (StepIdx::new(4), StepIdx::new(13), 4)
     );
@@ -79,11 +79,11 @@ fn nested_layout_limits_and_slots() -> Result<(), String> {
     else {
         return Err("node 6 not inner ForEachStart".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         (*inner_body, *inner_done, inner_limit.get()),
         (StepIdx::new(7), StepIdx::new(10), 4)
     );
-    assert_ne!(outer_item, inner_item);
+    check_assert_ne!(outer_item, inner_item);
     Ok(())
 }
 
@@ -91,17 +91,17 @@ fn nested_layout_limits_and_slots() -> Result<(), String> {
 fn nested_empty_single_multiple_bodies() -> Result<(), String> {
     let empty = nested_body("            steps: []\n");
     let wf_empty = compile(&empty)?;
-    assert_eq!(wf_empty.to_parts().nodes.len(), 14);
+    check_assert_eq!(wf_empty.to_parts().nodes.len(), 14);
     let single = nested_body(
         "            steps:\n              - id: leaf\n                set: {output: picked, value: '$sub'}\n",
     );
     let wf_single = compile(&single)?;
-    assert_eq!(wf_single.to_parts().nodes.len(), 15);
+    check_assert_eq!(wf_single.to_parts().nodes.len(), 15);
     let multi = nested_body(
         "            steps:\n              - id: pre\n                set: {output: pre_val, value: '$sub'}\n              - id: leaf\n                set: {output: picked, value: '$sub'}\n",
     );
     let wf_multi = compile(&multi)?;
-    assert_eq!(wf_multi.to_parts().nodes.len(), 16);
+    check_assert_eq!(wf_multi.to_parts().nodes.len(), 16);
     Ok(())
 }
 
@@ -111,14 +111,14 @@ fn sibling_top_level_loops_isolated() -> Result<(), String> {
         "  - id: seed\n    set: {output: base, value: '1'}\n  - id: first\n    for_each:\n      input: '$input.outer_items'\n      variable: a_var\n      steps:\n        - id: leaf\n          set: {output: x_val, value: '$a_var'}\n  - id: second\n    for_each:\n      input: '$input.inner_items'\n      variable: b_var\n      steps:\n        - id: leaf2\n          set: {output: y_val, value: '$b_var'}\n",
     ) + finish_tail();
     let wf = compile(&text)?;
-    assert_eq!(wf.to_parts().nodes.len(), 16);
+    check_assert_eq!(wf.to_parts().nodes.len(), 16);
     let mut starts = 0;
     for node in wf.to_parts().nodes.iter() {
         if matches!(node.kind, CompiledNodeKind::ForEachStart { .. }) {
             starts += 1;
         }
     }
-    assert_eq!(starts, 2);
+    check_assert_eq!(starts, 2);
     Ok(())
 }
 
@@ -126,8 +126,8 @@ fn sibling_top_level_loops_isolated() -> Result<(), String> {
 fn suspending_do_in_nested_for_each() -> Result<(), String> {
     let body = "            steps:\n              - id: act\n                do: {action: '0', input: '$sub'}\n";
     let wf = compile(&nested_body(body))?;
-    assert_eq!(wf.to_parts().nodes.len(), 15);
-    assert!(matches!(&node(&wf, 7)?.kind, CompiledNodeKind::Do { .. }));
+    check_assert_eq!(wf.to_parts().nodes.len(), 15);
+    check_condition!(matches!(&node(&wf, 7)?.kind, CompiledNodeKind::Do { .. }));
     Ok(())
 }
 
@@ -156,7 +156,7 @@ fn at_once_preserved_and_zero_rejected() -> Result<(), String> {
             "  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: outer\n    for_each:\n      input: '$input.outer_items'\n      variable: entry\n      at_once: {at_once}\n      steps:\n        - id: leaf\n          set: {{output: picked, value: '$entry'}}\n"
         )) + finish_tail();
         let wf = compile(&text)?;
-        assert_eq!(wf.to_parts().nodes.len(), expected);
+        check_assert_eq!(wf.to_parts().nodes.len(), expected);
     }
     let zero = source(
         "  - id: seed\n    set: {output: base, value: '1'}\n  - id: outer\n    for_each:\n      input: '$input.outer_items'\n      variable: entry\n      at_once: 0\n      steps:\n        - id: leaf\n          set: {output: picked, value: '$entry'}\n",
@@ -198,10 +198,10 @@ fn taint_append_if_and_item_slots() -> Result<(), String> {
                 .any(|op| matches!(op, vb_core::ExprOp::AppendIf))
         })
         .count();
-    assert_eq!(taint_exprs, 2);
+    check_assert_eq!(taint_exprs, 2);
     let outer = output(&wf, 3)?;
     let inner = output(&wf, 6)?;
-    assert_ne!(outer, inner);
+    check_assert_ne!(outer, inner);
     Ok(())
 }
 
@@ -212,8 +212,8 @@ fn exact_budgets_nested_declared() -> Result<(), String> {
     let parts = wf.to_parts();
     let budget = WholeWorkflowBudget::compute(&parts.nodes, parts.entry, &parts.resource_contract)
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(budget.max_for_each_iterations, 8);
-    assert_eq!(budget.max_total_steps, 78);
+    check_assert_eq!(budget.max_for_each_iterations, 8);
+    check_assert_eq!(budget.max_total_steps, 78);
     Ok(())
 }
 
@@ -223,7 +223,7 @@ fn source_handle_and_ordered_outputs() -> Result<(), String> {
         "  - id: seed\n    set: {output: base, value: '1'}\n  - id: first\n    for_each:\n      variable: entry\n      input: $input.outer_items\n      steps:\n        - id: projected\n          set: {output: projected, value: '$entry'}\n  - id: loop\n    for_each:\n      variable: next_entry\n      input: $step.first\n      steps:\n        - id: previous\n          set: {output: previous, value: '$next_entry'}\n        - id: last\n          set: {output: last_value, value: '7'}\n",
     ) + "  - id: done\n    finish: {result: '$seed'}\n";
     let wf = compile(&text)?;
-    assert!(
+    check_condition!(
         wf.to_parts()
             .nodes
             .iter()
@@ -233,7 +233,7 @@ fn source_handle_and_ordered_outputs() -> Result<(), String> {
         "  - id: seed\n    set: {output: base, value: '1'}\n  - id: outer\n    for_each:\n      input: '$input.outer_items'\n      variable: row\n      steps:\n        - id: inner\n          for_each:\n            input: '$row'\n            variable: cell\n            steps:\n              - id: proj\n                set: {output: proj, value: '$cell'}\n",
     ) + finish_tail();
     let wf2 = compile(&row_text)?;
-    assert_eq!(wf2.to_parts().nodes.len(), 15);
+    check_assert_eq!(wf2.to_parts().nodes.len(), 15);
     Ok(())
 }
 
@@ -243,7 +243,7 @@ fn deterministic_slots_nested() -> Result<(), String> {
     let text = nested_body(body);
     let a = compile(&text)?;
     let b = compile(&text)?;
-    assert_eq!(a.to_parts().nodes, b.to_parts().nodes);
-    assert_eq!(a.to_parts().slot_count, b.to_parts().slot_count);
+    check_assert_eq!(a.to_parts().nodes, b.to_parts().nodes);
+    check_assert_eq!(a.to_parts().slot_count, b.to_parts().slot_count);
     Ok(())
 }

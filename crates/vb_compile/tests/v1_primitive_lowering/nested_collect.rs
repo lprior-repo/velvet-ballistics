@@ -9,7 +9,7 @@ fn compile_workflow_reports_missing_nested_collect_steps() -> Result<(), String>
     let first = first_compile_error(&errors)?;
     match first {
         CompileError::MissingStepField { step, field } => {
-            assert_eq!((*step, *field), (0, "collect.steps"));
+            check_assert_eq!((*step, *field), (0, "collect.steps"));
             Ok(())
         }
         other => Err(format!(
@@ -25,7 +25,7 @@ fn compile_workflow_accepts_nested_collect_body() -> Result<(), String> {
     );
     let workflow = compile_yaml(&yaml)?;
     let nodes = workflow.to_parts().nodes;
-    assert_eq!(nodes.len(), 8, "nested collect must emit 8 nodes");
+    check_assert_eq!(nodes.len(), 8, "nested collect must emit 8 nodes");
     let specs = [
         (
             0u16,

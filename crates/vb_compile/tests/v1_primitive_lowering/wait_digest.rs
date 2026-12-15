@@ -38,9 +38,9 @@ proptest! {
         let source_b = wait_workflow_source(&event_b, &timeout_b)?;
 
         let digest_a = canonical_digest_compat(&source_a)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let digest_b = canonical_digest_compat(&source_b)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(digest_a, digest_b,
             "different wait fields must produce different digests: ({:?},{:?}) vs ({:?},{:?})",
@@ -56,9 +56,9 @@ proptest! {
         let event_source = wait_workflow_source(&Some(event_text), &Some(timeout_text))?;
 
         let digest_until = canonical_digest_compat(&until_source)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let digest_event = canonical_digest_compat(&event_source)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(digest_until, digest_event,
             "WaitUntil and WaitEvent must produce different digests");
@@ -76,9 +76,9 @@ proptest! {
         let source_b = wait_workflow_source(&Some(event_text), &Some(timeout_b))?;
 
         let digest_a = canonical_digest_compat(&source_a)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let digest_b = canonical_digest_compat(&source_b)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(digest_a, digest_b,
             "different timeout values must produce different digests");
@@ -128,9 +128,9 @@ proptest! {
         let source2 = wait_workflow_source(&w2.0, &w2.1)?;
 
         let digest1 = canonical_digest_compat(&source1)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let digest2 = canonical_digest_compat(&source2)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(digest1, digest2,
             "distinct Wait shapes must produce distinct digests");
@@ -295,8 +295,9 @@ fn wait_event_sensitivity_to_event_field_change_through_compile_source_when_even
         .map_err(|errors| format!("compile B failed: {}", format_compile_errors(&errors)))?
         .digest();
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "WaitEvent workflows with different event values must produce different digests"
     );
     Ok(())
@@ -318,8 +319,9 @@ fn wait_event_sensitivity_to_timeout_field_change_through_compile_source_when_ti
         .map_err(|errors| format!("compile B failed: {}", format_compile_errors(&errors)))?
         .digest();
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "WaitEvent workflows with different timeout values must produce different digests"
     );
     Ok(())
@@ -341,8 +343,9 @@ fn wait_until_timeout_change_produces_distinct_digest_through_compile_source_whe
         .map_err(|errors| format!("compile B failed: {}", format_compile_errors(&errors)))?
         .digest();
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "WaitUntil workflows with different timeout values must produce different digests"
     );
     Ok(())
@@ -364,10 +367,12 @@ fn wait_until_vs_wait_event_produce_distinct_digests_through_compile_source_when
         .map_err(|errors| format!("compile event failed: {}", format_compile_errors(&errors)))?
         .digest();
 
-    assert_ne!(
-        digest_until, digest_event,
+    check_assert_ne!(
+        digest_until,
+        digest_event,
         "WaitUntil ({:?}) and WaitEvent ({:?}) must produce distinct digests",
-        digest_until, digest_event
+        digest_until,
+        digest_event
     );
     Ok(())
 }
@@ -398,8 +403,9 @@ fn wait_event_no_timeout_vs_with_timeout_produce_distinct_digests_through_compil
         })?
         .digest();
 
-    assert_ne!(
-        digest_no_timeout, digest_with_timeout,
+    check_assert_ne!(
+        digest_no_timeout,
+        digest_with_timeout,
         "WaitEvent with timeout=None must differ from timeout=Some; sentinel must be unambiguous"
     );
     Ok(())
@@ -421,12 +427,14 @@ fn wait_digest_is_deterministic_through_compile_source_when_same_source_compiled
         .map_err(|errors| format!("compile #3 failed: {}", format_compile_errors(&errors)))?
         .digest();
 
-    assert_eq!(
-        digest1, digest2,
+    check_assert_eq!(
+        digest1,
+        digest2,
         "first two compilations must produce equal digests"
     );
-    assert_eq!(
-        digest2, digest3,
+    check_assert_eq!(
+        digest2,
+        digest3,
         "second and third compilations must produce equal digests"
     );
     Ok(())
@@ -444,8 +452,9 @@ fn wait_workflow_digest_roundtrips_through_parts_after_compile_source_when_wait_
     let parts = compiled.to_parts();
     let digest_from_parts = parts.digest;
 
-    assert_eq!(
-        digest_from_compiled, digest_from_parts,
+    check_assert_eq!(
+        digest_from_compiled,
+        digest_from_parts,
         "WorkflowParts::digest must match CompiledWorkflow::digest()"
     );
     Ok(())
@@ -472,8 +481,9 @@ fn wait_workflow_with_mixed_steps_digests_differ_from_non_wait_workflow_when_wai
         .map_err(|errors| format!("compile no-wait failed: {}", format_compile_errors(&errors)))?
         .digest();
 
-    assert_ne!(
-        digest_with_wait, digest_no_wait,
+    check_assert_ne!(
+        digest_with_wait,
+        digest_no_wait,
         "Adding a Wait step to a workflow must change the canonical digest"
     );
     Ok(())
@@ -491,9 +501,9 @@ fn wait_invalid_shape_event_none_timeout_none_rejected_with_step_field_shape_whe
             field,
             expected,
         } => {
-            assert_eq!(*step, 0, "StepFieldShape must reference step 0");
-            assert_eq!(*field, "wait", "StepFieldShape must reference field 'wait'");
-            assert!(
+            check_assert_eq!(*step, 0, "StepFieldShape must reference step 0");
+            check_assert_eq!(*field, "wait", "StepFieldShape must reference field 'wait'");
+            check_condition!(
                 !expected.is_empty(),
                 "StepFieldShape must have a non-empty expected message"
             );

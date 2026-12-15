@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::workflow::CompiledNodeKind;
 
 fn structural_fixtures() -> &'static [(&'static str, &'static [u8])] {
@@ -75,9 +79,9 @@ fn legacy_kind_literals_reencode_at_pinned_producer() -> Result<(), Box<dyn std:
         let (name, literal) = fixture;
         let kind = postcard::from_bytes::<CompiledNodeKind>(literal)?;
         let tag = format!("{kind:?}");
-        assert!(tag.starts_with(name));
+        check_condition!(tag.starts_with(name));
         let wire = postcard::to_allocvec(&kind)?;
-        assert_eq!(wire.as_slice(), *literal);
+        check_assert_eq!(wire.as_slice(), *literal);
         println!("LEGACY_KIND {name} {literal:?}");
     }
     Ok(())

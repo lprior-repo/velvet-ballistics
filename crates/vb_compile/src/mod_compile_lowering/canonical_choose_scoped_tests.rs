@@ -51,7 +51,7 @@ fn choose_multi_branches_layout_and_skip() -> Result<(), String> {
         "            - id: b\n              set: {output: yb, value: '2'}\n",
     );
     let wf = compile(&top_choose(branches, Some("done")))?;
-    assert_eq!(wf.to_parts().nodes.len(), 6);
+    check_assert_eq!(wf.to_parts().nodes.len(), 6);
     let CompiledNodeKind::Choose {
         branches,
         otherwise,
@@ -60,11 +60,17 @@ fn choose_multi_branches_layout_and_skip() -> Result<(), String> {
         return Err("node 2 not Choose".to_owned());
     };
     let branches = branches.as_ref();
-    assert_eq!(branches.len(), 2);
-    assert_eq!(branches[0].target, StepIdx::new(3));
-    assert_eq!(branches[1].target, StepIdx::new(4));
-    assert_eq!(otherwise.step(), Some(StepIdx::new(5)));
-    assert_eq!(
+    check_assert_eq!(branches.len(), 2);
+    check_assert_eq!(
+        branches.first().ok_or("missing branches[0]")?.target,
+        StepIdx::new(3)
+    );
+    check_assert_eq!(
+        branches.get(1).ok_or("missing branches[1]")?.target,
+        StepIdx::new(4)
+    );
+    check_assert_eq!(otherwise.step(), Some(StepIdx::new(5)));
+    check_assert_eq!(
         node(&wf, 3)?.routing.next,
         NodeContinuation::Step(StepIdx::new(5))
     );
@@ -78,7 +84,7 @@ fn choose_empty_branch_skips_to_common_next() -> Result<(), String> {
     let CompiledNodeKind::Choose { otherwise, .. } = &node(&wf, 2)?.kind else {
         return Err("node 2 not Choose".to_owned());
     };
-    assert_eq!(otherwise.step(), Some(StepIdx::new(3)));
+    check_assert_eq!(otherwise.step(), Some(StepIdx::new(3)));
     Ok(())
 }
 
@@ -129,17 +135,17 @@ fn together_multi_branches_layout_and_join() -> Result<(), String> {
         "            - id: only_b\n              set: {output: yb, value: '2'}\n",
     );
     let wf = compile(&top_together(branches))?;
-    assert_eq!(wf.to_parts().nodes.len(), 10);
+    check_assert_eq!(wf.to_parts().nodes.len(), 10);
     let CompiledNodeKind::TogetherStart { branches, join } = &node(&wf, 1)?.kind else {
         return Err("node 1 not TogetherStart".to_owned());
     };
-    assert_eq!(branches.as_ref(), &[StepIdx::new(2), StepIdx::new(5)]);
-    assert_eq!(*join, StepIdx::new(8));
+    check_assert_eq!(branches.as_ref(), &[StepIdx::new(2), StepIdx::new(5)]);
+    check_assert_eq!(*join, StepIdx::new(8));
     let CompiledNodeKind::TogetherJoin { branch_count, .. } = &node(&wf, 8)?.kind else {
         return Err("node 8 not TogetherJoin".to_owned());
     };
-    assert_eq!(branch_count.get(), 2);
-    assert_ne!(output(&wf, 1)?, output(&wf, 8)?);
+    check_assert_eq!(branch_count.get(), 2);
+    check_assert_ne!(output(&wf, 1)?, output(&wf, 8)?);
     Ok(())
 }
 
@@ -154,9 +160,9 @@ fn together_empty_branch_writes_null_and_joins() -> Result<(), String> {
     let CompiledNodeKind::TogetherStart { branches, join } = &node(&wf, 1)?.kind else {
         return Err("node 1 not TogetherStart".to_owned());
     };
-    assert_eq!(branches.as_ref(), &[StepIdx::new(2), StepIdx::new(4)]);
-    assert_eq!(*join, StepIdx::new(7));
-    assert!(matches!(
+    check_assert_eq!(branches.as_ref(), &[StepIdx::new(2), StepIdx::new(4)]);
+    check_assert_eq!(*join, StepIdx::new(7));
+    check_condition!(matches!(
         &node(&wf, 3)?.kind,
         CompiledNodeKind::SetConst { .. } | CompiledNodeKind::Copy { .. }
     ));
@@ -234,7 +240,7 @@ fn together_in_choose_and_choose_in_together_allowed() -> Result<(), String> {
         "{HEADER}steps:\n  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: pick\n    choose:\n      branches:\n        - when: 'true'\n          steps:\n            - id: fan\n              together:\n                branches:\n                  - label: a\n                    steps:\n                      - id: only_a\n                        set: {{output: xa, value: '1'}}\n      otherwise: done\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let wf = compile(&together_in_choose)?;
-    assert!(matches!(
+    check_condition!(matches!(
         &node(&wf, 1)?.kind,
         CompiledNodeKind::Choose { .. }
     ));
@@ -242,7 +248,7 @@ fn together_in_choose_and_choose_in_together_allowed() -> Result<(), String> {
         "{HEADER}steps:\n  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: fan\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: pick\n              choose:\n                branches:\n                  - when: 'true'\n                    steps:\n                      - id: inner\n                        set: {{output: xa, value: '1'}}\n                otherwise: after_pick\n            - id: after_pick\n              set: {{output: after_val, value: '2'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let wf2 = compile(&choose_in_together)?;
-    assert!(
+    check_condition!(
         wf2.to_parts()
             .nodes
             .iter()
@@ -257,12 +263,12 @@ fn suspending_do_in_choose_and_together_compiles() -> Result<(), String> {
         "{HEADER}steps:\n  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: pick\n    choose:\n      branches:\n        - when: 'true'\n          steps:\n            - id: act\n              do: {{action: '1', input: '0'}}\n      otherwise: done\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let wf = compile(&choose_do)?;
-    assert!(matches!(&node(&wf, 2)?.kind, CompiledNodeKind::Do { .. }));
+    check_condition!(matches!(&node(&wf, 2)?.kind, CompiledNodeKind::Do { .. }));
     let together_do = format!(
         "{HEADER}steps:\n  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: fan\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: act_a\n              do: {{action: '1', input: '0'}}\n        - label: b\n          steps:\n            - id: act_b\n              do: {{action: '2', input: '0'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let wf2 = compile(&together_do)?;
-    assert!(matches!(&node(&wf2, 3)?.kind, CompiledNodeKind::Do { .. }));
+    check_condition!(matches!(&node(&wf2, 3)?.kind, CompiledNodeKind::Do { .. }));
     Ok(())
 }
 
@@ -272,13 +278,13 @@ fn deterministic_slots_choose_and_together() -> Result<(), String> {
     let text = top_choose(branches, Some("done"));
     let a = compile(&text)?;
     let b = compile(&text)?;
-    assert_eq!(a.to_parts().nodes, b.to_parts().nodes);
-    assert_eq!(a.to_parts().slot_count, b.to_parts().slot_count);
+    check_assert_eq!(a.to_parts().nodes, b.to_parts().nodes);
+    check_assert_eq!(a.to_parts().slot_count, b.to_parts().slot_count);
     let together_text = top_together(
         "        - label: a\n          steps:\n            - id: only_a\n              set: {output: xa, value: '1'}\n",
     );
     let c = compile(&together_text)?;
     let d = compile(&together_text)?;
-    assert_eq!(c.to_parts().nodes, d.to_parts().nodes);
+    check_assert_eq!(c.to_parts().nodes, d.to_parts().nodes);
     Ok(())
 }

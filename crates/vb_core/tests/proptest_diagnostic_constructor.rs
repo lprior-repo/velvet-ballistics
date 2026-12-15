@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::diagnostic::{CODE_REGISTRY, Diagnostic, DiagnosticCode, Severity, SymbolicCode};
 use vb_core::span::Span;
 
@@ -19,11 +23,11 @@ fn diagnostic_new_preserves_symbolic_numeric_invariant_for_all_registered_codes(
             Span::ZERO,
             None,
         );
-        assert_eq!(diagnostic.code, symbolic);
-        assert_eq!(diagnostic.numeric_code, DiagnosticCode::new(entry.numeric));
-        assert_eq!(diagnostic.message.as_ref(), "test message");
-        assert_eq!(diagnostic.severity, Severity::Error);
-        assert_eq!(diagnostic.span, Span::ZERO);
+        check_assert_eq!(diagnostic.code, symbolic);
+        check_assert_eq!(diagnostic.numeric_code, DiagnosticCode::new(entry.numeric));
+        check_assert_eq!(diagnostic.message.as_ref(), "test message");
+        check_assert_eq!(diagnostic.severity, Severity::Error);
+        check_assert_eq!(diagnostic.span, Span::ZERO);
 
         let numeric = diagnostic.numeric_code;
         let symbolic_back = numeric.symbolic_code().ok_or_else(|| {
@@ -34,7 +38,7 @@ fn diagnostic_new_preserves_symbolic_numeric_invariant_for_all_registered_codes(
         })?;
 
         let reconstructed = SymbolicCode::from_static(symbolic_back.as_str());
-        assert!(
+        check_condition!(
             reconstructed.is_some(),
             "from_static should work for result of symbolic_code() on 0x{:04X}",
             entry.numeric
@@ -61,7 +65,7 @@ fn diagnostic_new_never_panics_for_all_registered_codes() -> Result<(), String> 
             None,
         );
     }
-    assert!(
+    check_condition!(
         !seen.is_empty(),
         "should iterate at least one symbolic code"
     );
@@ -77,8 +81,9 @@ fn diagnostic_new_preserves_severity() -> Result<(), String> {
         (Severity::Info, "Info"),
     ] {
         let diagnostic = Diagnostic::new(code, Box::<str>::from("test"), *sev, Span::ZERO, None);
-        assert_eq!(
-            diagnostic.severity, *sev,
+        check_assert_eq!(
+            diagnostic.severity,
+            *sev,
             "severity should be {:?} for {name}",
             sev
         );
@@ -95,7 +100,7 @@ fn diagnostic_new_preserves_message() -> Result<(), String> {
         Span::ZERO,
         None,
     );
-    assert_eq!(diagnostic.message.as_ref(), "custom diagnostic message");
+    check_assert_eq!(diagnostic.message.as_ref(), "custom diagnostic message");
     Ok(())
 }
 
@@ -109,7 +114,7 @@ fn diagnostic_new_preserves_span() -> Result<(), String> {
         span,
         None,
     );
-    assert_eq!(diagnostic.span, span);
+    check_assert_eq!(diagnostic.span, span);
     Ok(())
 }
 
@@ -125,7 +130,7 @@ fn diagnostic_identity_property_code_round_trip() -> Result<(), String> {
             Span::ZERO,
             None,
         );
-        assert_eq!(
+        check_assert_eq!(
             diagnostic.numeric_code.code(),
             entry.numeric,
             "diagnostic.numeric_code.code() should match entry.numeric for '{}'",

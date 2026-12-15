@@ -1,4 +1,8 @@
 #![forbid(unsafe_code)]
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::workflow::ContractResource;
 use vb_core::{CompiledNodeKind as K, CompiledWorkflow, WorkflowError, WorkflowParts};
 
@@ -24,25 +28,23 @@ fn together() -> Result<CompiledWorkflow, String> {
 #[test]
 fn ordinary_foreach_checked_profiles_enforce_declared_item_limit() -> Result<(), String> {
     let workflow = ordinary_foreach()?;
-    assert!(
+    check_condition!(
         workflow
             .to_parts()
             .nodes
             .iter()
             .any(|node| matches!(node.kind, K::ForEachStart { limit, .. } if limit.get() == 4))
     );
-    let outcomes: Vec<_> = constructors()
-        .into_iter()
-        .map(|checked| {
-            assert!(checked(workflow.to_parts()).is_ok());
-            let mut exact = workflow.to_parts();
-            exact.resource_contract.max_collect_items = 4;
-            assert!(checked(exact.clone()).is_ok());
-            exact.resource_contract.max_collect_items = 3;
-            checked(exact).map(|_| ())
-        })
-        .collect();
-    assert_eq!(
+    let mut outcomes = Vec::new();
+    for checked in constructors() {
+        check_condition!(checked(workflow.to_parts()).is_ok());
+        let mut exact = workflow.to_parts();
+        exact.resource_contract.max_collect_items = 4;
+        check_condition!(checked(exact.clone()).is_ok());
+        exact.resource_contract.max_collect_items = 3;
+        outcomes.push(checked(exact).map(|_| ()));
+    }
+    check_assert_eq!(
         outcomes,
         vec![
             Err(WorkflowError::ResourceContractExceeded {
@@ -59,21 +61,19 @@ fn ordinary_foreach_checked_profiles_enforce_declared_item_limit() -> Result<(),
 #[test]
 fn collect_checked_profiles_bound_total_items_not_source_page_count() -> Result<(), String> {
     let workflow = collect()?;
-    assert!(workflow.to_parts().nodes.iter().any(
+    check_condition!(workflow.to_parts().nodes.iter().any(
         |node| matches!(node.kind, K::CollectStart { limit, page_size: 3, .. } if limit.get() == 6)
     ));
-    let outcomes: Vec<_> = constructors()
-        .into_iter()
-        .map(|checked| {
-            assert!(checked(workflow.to_parts()).is_ok());
-            let mut exact = workflow.to_parts();
-            exact.resource_contract.max_collect_items = 6;
-            assert!(checked(exact.clone()).is_ok());
-            exact.resource_contract.max_collect_items = 5;
-            checked(exact).map(|_| ())
-        })
-        .collect();
-    assert_eq!(
+    let mut outcomes = Vec::new();
+    for checked in constructors() {
+        check_condition!(checked(workflow.to_parts()).is_ok());
+        let mut exact = workflow.to_parts();
+        exact.resource_contract.max_collect_items = 6;
+        check_condition!(checked(exact.clone()).is_ok());
+        exact.resource_contract.max_collect_items = 5;
+        outcomes.push(checked(exact).map(|_| ()));
+    }
+    check_assert_eq!(
         outcomes,
         vec![
             Err(WorkflowError::ResourceContractExceeded {
@@ -90,24 +90,22 @@ fn collect_checked_profiles_bound_total_items_not_source_page_count() -> Result<
 #[test]
 fn ordinary_together_checked_profiles_enforce_declared_branch_limit() -> Result<(), String> {
     let workflow = together()?;
-    assert!(workflow.to_parts().nodes.iter().any(
+    check_condition!(workflow.to_parts().nodes.iter().any(
         |node| matches!(&node.kind, K::TogetherStart { branches, .. } if branches.len() == 2)
     ));
-    assert!(workflow.to_parts().nodes.iter().any(
+    check_condition!(workflow.to_parts().nodes.iter().any(
         |node| matches!(node.kind, K::TogetherJoin { branch_count, .. } if branch_count.get() == 2)
     ));
-    let outcomes: Vec<_> = constructors()
-        .into_iter()
-        .map(|checked| {
-            assert!(checked(workflow.to_parts()).is_ok());
-            let mut exact = workflow.to_parts();
-            exact.resource_contract.max_fanout = 2;
-            assert!(checked(exact.clone()).is_ok());
-            exact.resource_contract.max_fanout = 1;
-            checked(exact).map(|_| ())
-        })
-        .collect();
-    assert_eq!(
+    let mut outcomes = Vec::new();
+    for checked in constructors() {
+        check_condition!(checked(workflow.to_parts()).is_ok());
+        let mut exact = workflow.to_parts();
+        exact.resource_contract.max_fanout = 2;
+        check_condition!(checked(exact.clone()).is_ok());
+        exact.resource_contract.max_fanout = 1;
+        outcomes.push(checked(exact).map(|_| ()));
+    }
+    check_assert_eq!(
         outcomes,
         vec![
             Err(WorkflowError::ResourceContractExceeded {
@@ -132,13 +130,13 @@ fn concurrent_foreach() -> Result<CompiledWorkflow, String> {
 #[test]
 fn concurrent_foreach_checked_profile_enforces_same_iteration_item_bound() -> Result<(), String> {
     let workflow = concurrent_foreach()?;
-    assert!(workflow.to_parts().nodes.iter().any(|node| matches!(node.kind, K::ForEachConcurrentStart { limit, at_once, .. } if limit.get() == 4 && at_once.get() == 2)));
+    check_condition!(workflow.to_parts().nodes.iter().any(|node| matches!(node.kind, K::ForEachConcurrentStart { limit, at_once, .. } if limit.get() == 4 && at_once.get() == 2)));
     let mut exact = workflow.to_parts();
     exact.resource_contract.max_collect_items = 4;
     exact.resource_contract.max_fanout = 2;
-    assert!(CompiledWorkflow::try_from_concurrent_parts(exact.clone()).is_ok());
+    check_condition!(CompiledWorkflow::try_from_concurrent_parts(exact.clone()).is_ok());
     exact.resource_contract.max_collect_items = 3;
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(exact).map(|_| ()),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::CollectItems
@@ -151,7 +149,7 @@ fn concurrent_foreach_checked_profile_enforces_same_iteration_item_bound() -> Re
 fn concurrent_foreach_keeps_independent_parallelism_bound_and_profile_barrier() -> Result<(), String>
 {
     let workflow = concurrent_foreach()?;
-    assert!(matches!(
+    check_condition!(matches!(
         CompiledWorkflow::try_from_parts(workflow.to_parts()),
         Err(WorkflowError::ConcurrentProfileRequired { .. })
     ));
@@ -166,7 +164,7 @@ fn concurrent_foreach_keeps_independent_parallelism_bound_and_profile_barrier() 
                 resource: ContractResource::Fanout,
             })
         };
-        assert_eq!(result, expected);
+        check_assert_eq!(result, expected);
     }
     Ok(())
 }
@@ -179,12 +177,12 @@ fn unused_zero_caps_stay_valid_and_used_zero_caps_are_refused() -> Result<(), St
         unused.resource_contract.max_collect_items = 0;
         unused.resource_contract.max_fanout = 0;
         unused.resource_contract.max_retry_attempts = 0;
-        assert!(checked(unused).is_ok());
+        check_condition!(checked(unused).is_ok());
         let mut serial = ordinary_foreach()?.to_parts();
         serial.resource_contract.max_fanout = 0;
-        assert!(checked(serial.clone()).is_ok());
+        check_condition!(checked(serial.clone()).is_ok());
         serial.resource_contract.max_collect_items = 0;
-        assert_eq!(
+        check_assert_eq!(
             checked(serial).map(|_| ()),
             Err(WorkflowError::ResourceContractExceeded {
                 resource: ContractResource::CollectItems
@@ -192,7 +190,7 @@ fn unused_zero_caps_stay_valid_and_used_zero_caps_are_refused() -> Result<(), St
         );
         let mut gather = collect()?.to_parts();
         gather.resource_contract.max_collect_items = 0;
-        assert_eq!(
+        check_assert_eq!(
             checked(gather).map(|_| ()),
             Err(WorkflowError::ResourceContractExceeded {
                 resource: ContractResource::CollectItems
@@ -200,7 +198,7 @@ fn unused_zero_caps_stay_valid_and_used_zero_caps_are_refused() -> Result<(), St
         );
         let mut branches = together()?.to_parts();
         branches.resource_contract.max_fanout = 0;
-        assert_eq!(
+        check_assert_eq!(
             checked(branches).map(|_| ()),
             Err(WorkflowError::ResourceContractExceeded {
                 resource: ContractResource::Fanout
@@ -221,16 +219,16 @@ fn compiler_retains_unknown_source_bound_and_binds_truthful_contract_to_digest()
     let mut parts = workflow.to_parts();
     let fallback = u32::try_from(vb_core::limits::MAX_LIST_ITEMS_PER_VALUE)
         .map_err(|e| format!("u32 list cap: {e:?}"))?;
-    assert!(
+    check_condition!(
         parts.nodes.iter().any(
             |node| matches!(node.kind, K::ForEachStart {limit, ..} if limit.get() == fallback)
         )
     );
-    assert_eq!(parts.resource_contract.max_collect_items, fallback);
+    check_assert_eq!(parts.resource_contract.max_collect_items, fallback);
     let digest = parts.digest;
     parts.digest = vb_core::WorkflowDigest::from_bytes([0; 32]);
     let bytes = postcard::to_allocvec(&parts).map_err(|e| format!("encode digest input: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         digest,
         vb_core::WorkflowDigest::from_bytes(blake3::hash(&bytes).into())
     );
@@ -238,18 +236,18 @@ fn compiler_retains_unknown_source_bound_and_binds_truthful_contract_to_digest()
         vb_core::ResourceContract::DEFAULT.max_collect_items;
     let old_bytes =
         postcard::to_allocvec(&parts).map_err(|e| format!("old declared cap bytes: {e:?}"))?;
-    assert_ne!(blake3::hash(&old_bytes), blake3::hash(&bytes));
+    check_assert_ne!(blake3::hash(&old_bytes), blake3::hash(&bytes));
     let old: WorkflowParts =
         postcard::from_bytes(&old_bytes).map_err(|e| format!("unchanged parts format: {e:?}"))?;
     for checked in constructors() {
-        assert_eq!(
+        check_assert_eq!(
             checked(old.clone()).map(|_| ()),
             Err(WorkflowError::ResourceContractExceeded {
                 resource: ContractResource::CollectItems
             })
         );
     }
-    assert_eq!(
+    check_assert_eq!(
         ordinary_foreach()?.resource_contract().max_collect_items,
         vb_core::ResourceContract::DEFAULT.max_collect_items
     );
@@ -264,12 +262,12 @@ fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals
     );
     let supported = vb_compile::compile_workflow(collect.replace("1048577", "1025").as_bytes())
         .map_err(|e| format!("supported item requirement above default: {e:?}"))?;
-    assert_eq!(supported.resource_contract().max_collect_items, 1025);
-    assert!(supported.to_parts().nodes.iter().any(|node| matches!(node.kind, K::CollectStart { limit, page_size: 1, .. } if limit.get() == 1025)));
+    check_assert_eq!(supported.resource_contract().max_collect_items, 1025);
+    check_condition!(supported.to_parts().nodes.iter().any(|node| matches!(node.kind, K::CollectStart { limit, page_size: 1, .. } if limit.get() == 1025)));
     let Err(errors) = vb_compile::compile_workflow(collect.as_bytes()) else {
         return Err("hard item ceiling".to_owned());
     };
-    assert!(matches!(
+    check_condition!(matches!(
         errors.0.as_slice(),
         [vb_compile::CompileError::Workflow(
             WorkflowError::ResourceContractTooLarge {
@@ -283,7 +281,7 @@ fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals
     let Err(errors) = vb_compile::compile_workflow(nested.as_bytes()) else {
         return Err("whole workflow policy".to_owned());
     };
-    assert!(matches!(
+    check_condition!(matches!(
         errors.0.as_slice(),
         [vb_compile::CompileError::UnboundedWorkflow {
             detail: vb_core::budget::BudgetDimension::TotalSteps
@@ -292,7 +290,9 @@ fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals
     for error in errors.iter() {
         assert_unbounded(error, vb_core::budget::BudgetDimension::TotalSteps);
     }
-    assert!(vb_compile::compile_workflow(nested.replace("max: 1024", "max: 4").as_bytes()).is_ok());
+    check_condition!(
+        vb_compile::compile_workflow(nested.replace("max: 1024", "max: 4").as_bytes()).is_ok()
+    );
     Ok(())
 }
 

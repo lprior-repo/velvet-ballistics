@@ -11,8 +11,8 @@ fn compile_error_locates_bad_version_without_echoing_value() -> Result<(), Strin
         .iter()
         .find(|d| d.code == "INVALID_VERSION")
         .ok_or("missing version error")?;
-    assert_eq!(diagnostic.path, "$.version");
-    assert_eq!(
+    check_assert_eq!(diagnostic.path, "$.version");
+    check_assert_eq!(
         diagnostic.span,
         DiagnosticSpan {
             line_start: 2,
@@ -21,13 +21,13 @@ fn compile_error_locates_bad_version_without_echoing_value() -> Result<(), Strin
             column_end: 22
         }
     );
-    assert_eq!(diagnostic.repair.kind, "set_value");
-    assert_eq!(
+    check_assert_eq!(diagnostic.repair.kind, "set_value");
+    check_assert_eq!(
         diagnostic.repair.value.as_deref(),
         Some("velvet-ballistics/v1")
     );
-    assert!(!diagnostic.message.is_empty());
-    assert!(!format!("{diagnostic:?}").contains("private-token"));
+    check_condition!(!diagnostic.message.is_empty());
+    check_condition!(!format!("{diagnostic:?}").contains("private-token"));
     Ok(())
 }
 
@@ -50,8 +50,8 @@ fn repeated_fields_use_the_correct_step_and_unicode_columns() -> Result<(), Stri
     let [bad, missing] = diagnostics.as_slice() else {
         return Err("diagnostic count".into());
     };
-    assert_eq!(bad.path, "$.steps[1].set.value");
-    assert_eq!(
+    check_assert_eq!(bad.path, "$.steps[1].set.value");
+    check_assert_eq!(
         bad.span,
         DiagnosticSpan {
             line_start: 5,
@@ -60,11 +60,11 @@ fn repeated_fields_use_the_correct_step_and_unicode_columns() -> Result<(), Stri
             column_end: 21
         }
     );
-    assert_eq!(bad.repair.value.as_deref(), Some("integer"));
-    assert_eq!(missing.path, "$.steps[0].set");
-    assert_eq!(missing.repair.path, "$.steps[0].set.output");
-    assert_eq!(missing.repair.kind, "add_field");
-    assert_eq!(missing.span.line_start, 3);
+    check_assert_eq!(bad.repair.value.as_deref(), Some("integer"));
+    check_assert_eq!(missing.path, "$.steps[0].set");
+    check_assert_eq!(missing.repair.path, "$.steps[0].set.output");
+    check_assert_eq!(missing.repair.kind, "add_field");
+    check_assert_eq!(missing.span.line_start, 3);
     Ok(())
 }
 

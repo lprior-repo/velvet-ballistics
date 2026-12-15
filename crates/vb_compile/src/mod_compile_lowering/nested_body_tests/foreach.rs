@@ -7,9 +7,9 @@ fn foreach_outer_variable_visible_two_levels() -> Result<(), String> {
     ) + finish_tail();
     let workflow = compile(&text)?;
     let parts = workflow.to_parts();
-    assert_eq!(parts.nodes.len(), 15);
+    check_assert_eq!(parts.nodes.len(), 15);
     for (index, node) in parts.nodes.iter().enumerate() {
-        assert_eq!(node.id.as_usize(), index);
+        check_assert_eq!(node.id.as_usize(), index);
     }
     let CompiledNodeKind::ForEachStart {
         item_slot: outer_item,
@@ -21,7 +21,7 @@ fn foreach_outer_variable_visible_two_levels() -> Result<(), String> {
     else {
         return Err("node 3 is not the outer ForEachStart".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         (*outer_body, *outer_done, *outer_limit),
         (StepIdx::new(4), StepIdx::new(13), FanoutLimit::new(4))
     );
@@ -35,11 +35,11 @@ fn foreach_outer_variable_visible_two_levels() -> Result<(), String> {
     else {
         return Err("node 6 is not the inner ForEachStart".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         (*inner_body, *inner_done, *inner_limit),
         (StepIdx::new(7), StepIdx::new(10), FanoutLimit::new(4))
     );
-    assert_ne!(outer_item, inner_item);
+    check_assert_ne!(outer_item, inner_item);
     let CompiledNodeKind::EvalExpr { expr } = &node(&workflow, 7)?.kind else {
         return Err("node 7 is not the leaf expression".to_owned());
     };
@@ -47,7 +47,7 @@ fn foreach_outer_variable_visible_two_levels() -> Result<(), String> {
         .expression(*expr)
         .ok_or("missing expression program")?;
     let ops: &[ExprOp] = &program.ops;
-    assert_eq!(ops, [ExprOp::LoadSlot(*outer_item)]);
+    check_assert_eq!(ops, [ExprOp::LoadSlot(*outer_item)]);
     Ok(())
 }
 
@@ -110,7 +110,7 @@ fn foreach_at_once_hardened() -> Result<(), String> {
         } else {
             let workflow = compile(&text)?;
             let expected = if at_once == "1" { 9 } else { 6 };
-            assert_eq!(workflow.to_parts().nodes.len(), expected);
+            check_assert_eq!(workflow.to_parts().nodes.len(), expected);
         }
     }
     let nested = source(
@@ -126,7 +126,7 @@ fn foreach_at_once_hardened() -> Result<(), String> {
             _ => None,
         })
         .collect();
-    assert_eq!(limits, vec![FanoutLimit::new(4)]);
+    check_assert_eq!(limits, vec![FanoutLimit::new(4)]);
     let concurrent_at_once: Vec<_> = nested_workflow
         .to_parts()
         .nodes
@@ -136,12 +136,12 @@ fn foreach_at_once_hardened() -> Result<(), String> {
             _ => None,
         })
         .collect();
-    assert_eq!(concurrent_at_once, vec![BranchCount::new(3)]);
+    check_assert_eq!(concurrent_at_once, vec![BranchCount::new(3)]);
     let single = source(
         "  - id: seed\n    set: {output: base, value: '1'}\n  - id: outer\n    for_each:\n      input: '$input.outer_items'\n      variable: entry\n      at_once: 1\n      steps:\n        - id: leaf\n          set: {output: picked, value: '$entry'}\n",
     ) + finish_tail();
     let workflow = compile(&single)?;
-    assert_eq!(workflow.to_parts().nodes.len(), 9);
+    check_assert_eq!(workflow.to_parts().nodes.len(), 9);
     Ok(())
 }
 

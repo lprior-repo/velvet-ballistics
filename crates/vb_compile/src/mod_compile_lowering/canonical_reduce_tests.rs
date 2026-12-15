@@ -50,9 +50,9 @@ fn rejects(text: &str, predicate: impl Fn(&CompileError) -> bool) -> Result<(), 
 fn multi_step_reduce_layout_writes_final_step_into_accumulator() -> Result<(), String> {
     let workflow = compile(&source("10", TWO_STEPS))?;
     let parts = workflow.to_parts();
-    assert_eq!(parts.nodes.len(), 8);
+    check_assert_eq!(parts.nodes.len(), 8);
     for (index, node) in parts.nodes.iter().enumerate() {
-        assert_eq!(node.id.as_usize(), index);
+        check_assert_eq!(node.id.as_usize(), index);
     }
     let accumulator = output(&workflow, 6)?;
     let CompiledNodeKind::ReduceStart {
@@ -65,29 +65,29 @@ fn multi_step_reduce_layout_writes_final_step_into_accumulator() -> Result<(), S
     else {
         return Err("missing ReduceStart".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 0)?.kind,
         CompiledNodeKind::Copy {
             source: SlotIdx::new(8)
         }
     );
-    assert_eq!(input, output(&workflow, 0)?);
-    assert_eq!(workflow.constant(initial), Some(&ConstValue::I64(10)));
-    assert_eq!(body, StepIdx::new(2));
-    assert_eq!(done, StepIdx::new(6));
-    assert_ne!(output(&workflow, 3)?, accumulator);
-    assert_eq!(
+    check_assert_eq!(input, output(&workflow, 0)?);
+    check_assert_eq!(workflow.constant(initial), Some(&ConstValue::I64(10)));
+    check_assert_eq!(body, StepIdx::new(2));
+    check_assert_eq!(done, StepIdx::new(6));
+    check_assert_ne!(output(&workflow, 3)?, accumulator);
+    check_assert_eq!(
         node(&workflow, 4)?.kind,
         CompiledNodeKind::Copy {
             source: output(&workflow, 3)?
         }
     );
-    assert_eq!(output(&workflow, 4)?, accumulator);
-    assert_eq!(
+    check_assert_eq!(output(&workflow, 4)?, accumulator);
+    check_assert_eq!(
         node(&workflow, 4)?.routing.next,
         NodeContinuation::Step(StepIdx::new(5))
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 5)?.kind,
         CompiledNodeKind::ReduceNext {
             iterator_slot: output(&workflow, 1)?,
@@ -96,11 +96,11 @@ fn multi_step_reduce_layout_writes_final_step_into_accumulator() -> Result<(), S
             done: StepIdx::new(6),
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 6)?.kind,
         CompiledNodeKind::ReduceFinish { accumulator }
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 3)?.routing.next,
         NodeContinuation::Step(StepIdx::new(4))
     );
@@ -110,8 +110,8 @@ fn multi_step_reduce_layout_writes_final_step_into_accumulator() -> Result<(), S
 #[test]
 fn single_step_reduce_has_no_update_copy() -> Result<(), String> {
     let workflow = compile(&source("10", SINGLE_STEP))?;
-    assert_eq!(workflow.to_parts().nodes.len(), 6);
-    assert_eq!(
+    check_assert_eq!(workflow.to_parts().nodes.len(), 6);
+    check_assert_eq!(
         node(&workflow, 3)?.kind,
         CompiledNodeKind::ReduceNext {
             iterator_slot: output(&workflow, 1)?,
@@ -155,7 +155,7 @@ fn parse_typed_initial_variants() -> Result<(), String> {
     ];
     for (text, constant, ty) in cases {
         let parsed = parse_typed_initial(text, 0).map_err(|e| format!("{text}: {e:?}"))?;
-        assert_eq!(parsed, (constant, ty), "initial {text}");
+        check_assert_eq!(parsed, (constant, ty), "initial {text}");
     }
     for text in [
         "$increment",
@@ -180,7 +180,7 @@ fn parse_typed_initial_variants() -> Result<(), String> {
                 }
             ))
         );
-        assert!(
+        check_condition!(
             ok,
             "initial {text} must fail with the canonical initial-shape error: {rejected:?}"
         );
@@ -210,7 +210,7 @@ fn parse_typed_initial_whitespace_padded_negatives() -> Result<(), String> {
     ];
     for (text, constant, ty) in cases {
         let parsed = parse_typed_initial(text, 0).map_err(|e| format!("{text:?}: {e:?}"))?;
-        assert_eq!(parsed, (constant, ty), "initial {text:?}");
+        check_assert_eq!(parsed, (constant, ty), "initial {text:?}");
     }
     Ok(())
 }
@@ -222,7 +222,7 @@ fn padded_neg_i64_initial_pins_reduce_start_constant() -> Result<(), String> {
         let CompiledNodeKind::ReduceStart { initial, .. } = node(&workflow, 1)?.kind else {
             return Err("missing ReduceStart".to_owned());
         };
-        assert_eq!(
+        check_assert_eq!(
             workflow.constant(initial),
             Some(&ConstValue::I64(-5)),
             "initial {initial_text:?}"
@@ -239,13 +239,13 @@ fn typed_constants_reach_reduce_start() -> Result<(), String> {
         let CompiledNodeKind::ReduceStart { initial, .. } = node(&workflow, 1)?.kind else {
             return Err("missing ReduceStart".to_owned());
         };
-        assert_eq!(workflow.constant(initial), Some(&constant));
+        check_assert_eq!(workflow.constant(initial), Some(&constant));
     }
     let workflow = compile(&source("0.5", IDENTITY))?;
     let CompiledNodeKind::ReduceStart { initial, .. } = node(&workflow, 1)?.kind else {
         return Err("missing ReduceStart".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         workflow.constant(initial),
         Some(&ConstValue::F64(
             vb_core::FiniteF64::new(0.5).map_err(|e| e.to_string())?
@@ -317,8 +317,8 @@ fn step_id_alias_rejected() -> Result<(), String> {
 fn nested_container_in_multi_body_compiles() -> Result<(), String> {
     let body = "        - id: loop\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: inner\n                set: {output: tmp_value, value: '6'}\n        - id: update\n          set: {output: local_value, value: '$total + $steps.loop'}\n";
     let workflow = compile(&source("10", body))?;
-    assert_eq!(workflow.to_parts().nodes.len(), 12);
-    assert_eq!(
+    check_assert_eq!(workflow.to_parts().nodes.len(), 12);
+    check_assert_eq!(
         node(&workflow, 2)?.kind,
         CompiledNodeKind::RepeatStart {
             max_attempts: 1.into(),
@@ -326,21 +326,24 @@ fn nested_container_in_multi_body_compiles() -> Result<(), String> {
             done: StepIdx::new(6),
         }
     );
-    assert_ne!(output(&workflow, 7)?, output(&workflow, 10)?);
-    assert_eq!(
+    check_assert_ne!(output(&workflow, 7)?, output(&workflow, 10)?);
+    check_assert_eq!(
         node(&workflow, 8)?.kind,
         CompiledNodeKind::Copy {
             source: output(&workflow, 7)?
         }
     );
-    assert_eq!(output(&workflow, 8)?, output(&workflow, 10)?);
+    check_assert_eq!(output(&workflow, 8)?, output(&workflow, 10)?);
     Ok(())
 }
 
 #[test]
 fn deep_set_output_alias_rejected() -> Result<(), String> {
     rejects(
-        &source("10", "        - id: loop\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: inner\n                set: {output: total, value: '6'}\n        - id: update\n          set: {output: local_value, value: '$total + $steps.loop'}\n".into()),
+        &source(
+            "10",
+            "        - id: loop\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: inner\n                set: {output: total, value: '6'}\n        - id: update\n          set: {output: local_value, value: '$total + $steps.loop'}\n",
+        ),
         |e| matches!(e, CompileError::DuplicateOutputName { name, .. } if name.as_ref() == "total"),
     )
 }
@@ -377,26 +380,26 @@ fn width_overflow_pins_exact_step_index() {
 fn do_in_multi_body_layout() -> Result<(), String> {
     let body = "        - id: tmp_step\n          set: {output: tmp_value, value: '2'}\n        - id: update\n          do:\n            action: '0'\n            input: '1'\n";
     let workflow = compile(&source("10", body))?;
-    assert_eq!(workflow.to_parts().nodes.len(), 8);
-    assert_eq!(
+    check_assert_eq!(workflow.to_parts().nodes.len(), 8);
+    check_assert_eq!(
         node(&workflow, 3)?.kind,
         CompiledNodeKind::Do {
             action: vb_core::ActionId::new(0),
             input: SlotIdx::new(1),
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         node(&workflow, 3)?.routing.next,
         NodeContinuation::Step(StepIdx::new(4))
     );
-    assert_ne!(output(&workflow, 3)?, output(&workflow, 6)?);
-    assert_eq!(
+    check_assert_ne!(output(&workflow, 3)?, output(&workflow, 6)?);
+    check_assert_eq!(
         node(&workflow, 4)?.kind,
         CompiledNodeKind::Copy {
             source: output(&workflow, 3)?
         }
     );
-    assert_eq!(output(&workflow, 4)?, output(&workflow, 6)?);
+    check_assert_eq!(output(&workflow, 4)?, output(&workflow, 6)?);
     Ok(())
 }
 
@@ -416,7 +419,7 @@ fn dynamic_reduce_result_preserves_zero_iteration_type_join() -> Result<(), Stri
     let CompiledNodeKind::ReduceStart { initial, .. } = node(&workflow, 1)?.kind else {
         return Err("missing ReduceStart".to_owned());
     };
-    assert_eq!(workflow.constant(initial), Some(&ConstValue::I64(10)));
+    check_assert_eq!(workflow.constant(initial), Some(&ConstValue::I64(10)));
     Ok(())
 }
 
@@ -424,16 +427,16 @@ fn dynamic_reduce_result_preserves_zero_iteration_type_join() -> Result<(), Stri
 fn final_nested_container_contributes_the_accumulator_value() -> Result<(), String> {
     let body = "        - id: tmp_step\n          set: {output: tmp_value, value: '2'}\n        - id: loop\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: inner\n                set: {output: inner_value, value: '6'}\n";
     let workflow = compile(&source("10", body))?;
-    assert_eq!(workflow.node_count(), 12);
+    check_assert_eq!(workflow.node_count(), 12);
     let accumulator = output(&workflow, 10)?;
     let result = output(&workflow, 7)?;
-    assert_ne!(result, accumulator);
-    assert_eq!(
+    check_assert_ne!(result, accumulator);
+    check_assert_eq!(
         node(&workflow, 8)?.kind,
         CompiledNodeKind::Copy { source: result }
     );
-    assert_eq!(output(&workflow, 8)?, accumulator);
-    assert_eq!(
+    check_assert_eq!(output(&workflow, 8)?, accumulator);
+    check_assert_eq!(
         node(&workflow, 9)?.kind,
         CompiledNodeKind::ReduceNext {
             iterator_slot: output(&workflow, 1)?,
@@ -467,13 +470,13 @@ fn final_nested_container_contributes_the_accumulator_value() -> Result<(), Stri
                 && matches!(node.kind, CompiledNodeKind::Copy { .. })
         })
         .ok_or("missing accumulator Copy")?;
-    assert_eq!(
+    check_assert_eq!(
         update.kind,
         CompiledNodeKind::Copy {
             source: output(&workflow, 2)?
         }
     );
-    assert!(
+    check_condition!(
         parts
             .nodes
             .iter()
@@ -531,16 +534,16 @@ fn reduce_do_repeat_cross_lane_layout() -> Result<(), String> {
     let workflow = compile(&source("10", body))?;
     let parts = workflow.to_parts();
     for (index, node) in parts.nodes.iter().enumerate() {
-        assert_eq!(node.id.as_usize(), index);
+        check_assert_eq!(node.id.as_usize(), index);
     }
     let do_ids: Vec<u16> = parts
         .nodes
         .iter()
         .filter(|n| matches!(n.kind, CompiledNodeKind::Do { .. }))
-        .map(|n| n.id.as_usize() as u16)
+        .map(|n| n.id.get())
         .collect();
-    assert_eq!(do_ids.len(), 2);
-    let final_do = do_ids[1];
+    check_assert_eq!(do_ids.len(), 2);
+    let final_do = *do_ids.get(1).ok_or("missing do_ids[1]")?;
     let accumulator = output(
         &workflow,
         workflow
@@ -549,15 +552,15 @@ fn reduce_do_repeat_cross_lane_layout() -> Result<(), String> {
             .ok_or_else(|| "reduce workflow too small".to_owned())?,
     )?;
     let copy = final_do.checked_add(1).ok_or("copy index overflow")?;
-    assert_ne!(output(&workflow, final_do)?, accumulator);
-    assert_eq!(
+    check_assert_ne!(output(&workflow, final_do)?, accumulator);
+    check_assert_eq!(
         node(&workflow, copy)?.kind,
         CompiledNodeKind::Copy {
             source: output(&workflow, final_do)?
         }
     );
-    assert_eq!(output(&workflow, copy)?, accumulator);
-    assert_eq!(
+    check_assert_eq!(output(&workflow, copy)?, accumulator);
+    check_assert_eq!(
         node(&workflow, final_do)?.routing.next,
         NodeContinuation::Step(StepIdx::new(copy))
     );
@@ -610,27 +613,27 @@ mod generic_body_regressions {
         );
         let workflow = compile(&text)?;
         let parts = workflow.to_parts();
-        assert_eq!(parts.nodes.len(), 9);
+        check_assert_eq!(parts.nodes.len(), 9);
         for (index, node) in parts.nodes.iter().enumerate() {
-            assert_eq!(node.id.as_usize(), index);
+            check_assert_eq!(node.id.as_usize(), index);
         }
         let start = node(&workflow, 2)?;
-        assert!(
+        check_condition!(
             matches!(start.kind, CompiledNodeKind::ReduceStart { .. }),
             "expected ReduceStart at node 2"
         );
         let next = node(&workflow, 6)?;
-        assert!(
+        check_condition!(
             matches!(next.kind, CompiledNodeKind::ReduceNext { .. }),
             "expected ReduceNext at node 6"
         );
         let finish = node(&workflow, 7)?;
-        assert!(
+        check_condition!(
             matches!(finish.kind, CompiledNodeKind::ReduceFinish { .. }),
             "expected ReduceFinish at node 7"
         );
         let copy = node(&workflow, 5)?;
-        assert!(
+        check_condition!(
             matches!(copy.kind, CompiledNodeKind::Copy { .. }),
             "expected accumulator Copy at node 5"
         );
@@ -644,12 +647,12 @@ mod generic_body_regressions {
         );
         let workflow = compile(&text)?;
         let parts = workflow.to_parts();
-        assert_eq!(parts.nodes.len(), 7);
+        check_assert_eq!(parts.nodes.len(), 7);
         for (index, node) in parts.nodes.iter().enumerate() {
-            assert_eq!(node.id.as_usize(), index);
+            check_assert_eq!(node.id.as_usize(), index);
         }
         let start = node(&workflow, 2)?;
-        assert!(
+        check_condition!(
             matches!(start.kind, CompiledNodeKind::ReduceStart { .. }),
             "expected ReduceStart at node 2"
         );
@@ -706,7 +709,7 @@ mod generic_body_regressions {
         let errors = compile_workflow(text.as_bytes())
             .err()
             .ok_or("wait-only reduce body was accepted")?;
-        assert_eq!(
+        check_assert_eq!(
             errors.0,
             [CompileError::StepFieldShape {
                 step: 0,

@@ -54,7 +54,9 @@ proptest! {
                 Ok((ConstValue::I64(i64::MIN), vb_expr::expr_typecheck::ExprType::I64))
             ),
             _ => {
-                let errors = parsed.expect_err("overflow, non-finite, and non-literal initials must fail");
+                let Err(errors) = parsed else {
+            return Err(proptest::test_runner::TestCaseError::fail("overflow, non-finite, and non-literal initials must fail"));
+        };
                 prop_assert!(initial_shape_rejection(&errors), "initial {text} wrong diagnostic: {errors:?}");
             }
         }
@@ -69,7 +71,7 @@ proptest! {
 
     #[test]
     fn checked_width_n_shrinks_at_u16_boundary(offset in 0..=4usize) {
-        let Some(width) = (u16::MAX as usize).checked_add(offset) else {
+        let Some(width) = usize::from(u16::MAX).checked_add(offset) else {
             return Err(proptest::test_runner::TestCaseError::reject("width overflow"));
         };
         let result = checked_width_n(width);

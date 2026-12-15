@@ -112,7 +112,7 @@ fn slot_at_u16_max_fails_with_slot_index_out_of_range() -> Result<(), String> {
 
 #[test]
 fn slot_5000_fails_with_max_slots_error() -> Result<(), String> {
-    let yaml = yaml_with_steps(&format!("  - id: step_a\n    finish:\n      result: 5000"));
+    let yaml = yaml_with_steps("  - id: step_a\n    finish:\n      result: 5000");
     compile_and_expect_max_slots_error(&yaml)
         .map_err(|e| format!("slot 5000 must produce max_slots error: {}", e))
 }

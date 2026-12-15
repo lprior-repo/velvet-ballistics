@@ -171,12 +171,12 @@ fn projected_domain_rejects_fields_that_broad_predicate_allows() {
     use workflow::{CompiledNodeKind, CompiledRetryPolicy};
     let node = constructors::nop(0, fields(false));
     assert!(domain::original_projection(
-        &[node.clone()],
+        std::slice::from_ref(&node),
         StepIdx::new(0)
     ));
     assert!(!domain::original_projection(&[], StepIdx::new(u16::MAX)));
     assert!(!domain::original_projection(
-        &[node.clone()],
+        std::slice::from_ref(&node),
         StepIdx::new(1)
     ));
     let mut wrong_id = node.clone();

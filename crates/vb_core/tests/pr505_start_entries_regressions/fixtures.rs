@@ -195,8 +195,8 @@ pub(super) fn body(parts: &mut WorkflowParts, value: u16) -> TestResult {
 
 pub(super) fn accepts(parts: WorkflowParts) -> TestResult {
     let workflow = CompiledWorkflow::try_from_concurrent_parts(parts)?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert!(workflow.concurrent_requirements().is_some());
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_condition!(workflow.concurrent_requirements().is_some());
     Ok(())
 }
 

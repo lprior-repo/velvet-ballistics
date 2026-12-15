@@ -99,22 +99,22 @@ fn refusal(context: &VerifiedCompilation, bytes: &[u8], error: RetryPlanningErro
 fn independent_wire_golden_and_legacy_decoder_separation() -> TestResult {
     let context = checked(false, 1000, "retry_plan")?;
     let bytes = golden(&context);
-    assert_eq!(bytes.len(), 82);
-    assert_eq!(encode_retry_planning(&context, &[policy(2, 1, 3)?])?, bytes);
+    check_assert_eq!(bytes.len(), 82);
+    check_assert_eq!(encode_retry_planning(&context, &[policy(2, 1, 3)?])?, bytes);
     let view = decode_retry_planning(&context, &bytes)?;
-    assert!(std::ptr::eq(view.compilation(), &context));
-    assert_eq!(view.policies(), &[policy(2, 1, 3)?]);
+    check_condition!(std::ptr::eq(view.compilation(), &context));
+    check_assert_eq!(view.policies(), &[policy(2, 1, 3)?]);
     let entry = view.policies().first().ok_or("missing policy")?;
-    assert_eq!(
+    check_assert_eq!(
         (entry.owner(), entry.action(), entry.total_attempts()),
         (StepIdx::new(2), ActionId::new(1), 3)
     );
     let legacy: WorkflowParts = postcard::from_bytes(context.payload())?;
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(legacy)?.to_parts(),
         context.workflow().to_parts()
     );
-    assert!(postcard::from_bytes::<WorkflowParts>(&bytes).is_err());
+    check_condition!(postcard::from_bytes::<WorkflowParts>(&bytes).is_err());
     refusal(&context, context.payload(), RetryPlanningError::Magic);
     Ok(())
 }
@@ -123,10 +123,10 @@ fn independent_wire_golden_and_legacy_decoder_separation() -> TestResult {
 fn strict_header_and_representable_count_bounds() -> TestResult {
     let context = checked(false, 1000, "retry_plan")?;
     let valid = golden(&context);
-    assert!(decode_retry_planning(&context, &valid).is_ok());
+    check_condition!(decode_retry_planning(&context, &valid).is_ok());
     for length in 0..valid.len() {
         let bytes = valid.get(..length).ok_or("missing prefix")?;
-        assert!(decode_retry_planning(&context, bytes).is_err());
+        check_condition!(decode_retry_planning(&context, bytes).is_err());
     }
     let mut bytes = valid.clone();
     *bytes.first_mut().ok_or("missing magic")? = 2;
@@ -152,7 +152,7 @@ fn strict_header_and_representable_count_bounds() -> TestResult {
     let mut bytes = valid;
     replace(&mut bytes, 10, 2)?;
     refusal(&context, &bytes, RetryPlanningError::Length);
-    assert_eq!(
+    check_assert_eq!(
         encode_retry_planning(&context, &[]),
         Err(RetryPlanningError::Count)
     );
@@ -166,15 +166,15 @@ fn bindings_are_independent_and_policy_edits_are_not_authentication() -> TestRes
     let contracts_before = context.contracts().to_vec();
     let bytes = golden(&context);
     let other_payload = checked(false, 1000, "different_name")?;
-    assert_ne!(context.payload_digest(), other_payload.payload_digest());
-    assert_eq!(
+    check_assert_ne!(context.payload_digest(), other_payload.payload_digest());
+    check_assert_eq!(
         context.action_contract_digest(),
         other_payload.action_contract_digest()
     );
     refusal(&other_payload, &bytes, RetryPlanningError::Binding);
     let other_contracts = checked(false, 1001, "retry_plan")?;
-    assert_eq!(context.payload_digest(), other_contracts.payload_digest());
-    assert_ne!(
+    check_assert_eq!(context.payload_digest(), other_contracts.payload_digest());
+    check_assert_ne!(
         context.action_contract_digest(),
         other_contracts.action_contract_digest()
     );
@@ -187,12 +187,12 @@ fn bindings_are_independent_and_policy_edits_are_not_authentication() -> TestRes
     }
     let mut changed = bytes;
     replace(&mut changed, 80, 2)?;
-    assert_eq!(
+    check_assert_eq!(
         decode_retry_planning(&context, &changed)?.policies(),
         &[policy(2, 1, 2)?]
     );
-    assert_eq!(context.payload(), payload_before);
-    assert_eq!(context.contracts(), contracts_before);
+    check_assert_eq!(context.payload(), payload_before);
+    check_assert_eq!(context.contracts(), contracts_before);
     Ok(())
 }
 
@@ -201,14 +201,14 @@ fn policy_bounds_and_owner_action_identity_are_enforced() -> TestResult {
     let context = checked(false, 1000, "retry_plan")?;
     for total in [1, 10] {
         let record = policy(2, 1, total)?;
-        assert_eq!(
+        check_assert_eq!(
             decode_retry_planning(&context, &encode_retry_planning(&context, &[record])?)?
                 .policies(),
             &[record]
         );
     }
     for total in [0, 11, u16::MAX] {
-        assert_eq!(
+        check_assert_eq!(
             policy(2, 1, total),
             Err(RetryPlanningError::TotalAttempts(total))
         );
@@ -225,14 +225,14 @@ fn policy_bounds_and_owner_action_identity_are_enforced() -> TestResult {
             &bytes,
             RetryPlanningError::Owner(StepIdx::new(owner)),
         );
-        assert_eq!(
+        check_assert_eq!(
             encode_retry_planning(&context, &[policy(owner, action, 3)?]),
             Err(RetryPlanningError::Owner(StepIdx::new(owner)))
         );
     }
     let ordered = [policy(1, 0, 1)?, policy(2, 1, 10)?];
     let valid = encode_retry_planning(&context, &ordered)?;
-    assert_eq!(
+    check_assert_eq!(
         decode_retry_planning(&context, &valid)?.policies(),
         &ordered
     );
@@ -240,7 +240,7 @@ fn policy_bounds_and_owner_action_identity_are_enforced() -> TestResult {
         [policy(2, 1, 10)?, policy(1, 0, 1)?],
         [policy(1, 0, 1)?, policy(1, 0, 1)?],
     ] {
-        assert_eq!(
+        check_assert_eq!(
             encode_retry_planning(&context, &records),
             Err(RetryPlanningError::Owners)
         );
@@ -262,7 +262,7 @@ fn policy_bounds_and_owner_action_identity_are_enforced() -> TestResult {
 fn genuinely_checked_wait_profile_is_refused_before_planning() -> TestResult {
     let context = checked(true, 1000, "retry_plan")?;
     let record = policy(3, 1, 3)?;
-    assert_eq!(
+    check_assert_eq!(
         encode_retry_planning(&context, &[record]),
         Err(RetryPlanningError::Profile)
     );
@@ -281,7 +281,7 @@ fn bounded_single_byte_mutations_either_refuse_or_reencode_exactly() -> TestResu
             let mut bytes = golden.clone();
             *bytes.get_mut(offset).ok_or("missing mutation byte")? = value;
             if let Ok(view) = decode_retry_planning(&context, &bytes) {
-                assert_eq!(encode_retry_planning(&context, view.policies())?, bytes);
+                check_assert_eq!(encode_retry_planning(&context, view.policies())?, bytes);
             }
         }
     }
@@ -292,10 +292,10 @@ fn bounded_single_byte_mutations_either_refuse_or_reencode_exactly() -> TestResu
 fn checked_historical_retry_check_profile_is_refused_by_both_planning_paths() -> TestResult {
     let ordinary = checked(false, 1000, "retry_plan")?;
     let record = policy(2, 1, 3)?;
-    assert!(encode_retry_planning(&ordinary, &[record]).is_ok());
-    assert!(decode_retry_planning(&ordinary, &golden(&ordinary)).is_ok());
+    check_condition!(encode_retry_planning(&ordinary, &[record]).is_ok());
+    check_condition!(decode_retry_planning(&ordinary, &golden(&ordinary)).is_ok());
     let historical_kind: CompiledNodeKind = postcard::from_bytes(&[30, 0, 2, 2])?;
-    assert_eq!(
+    check_assert_eq!(
         historical_kind,
         CompiledNodeKind::RetryCheck {
             policy_slot: SlotIdx::new(0),
@@ -344,11 +344,11 @@ fn checked_historical_retry_check_profile_is_refused_by_both_planning_paths() ->
     parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     let legacy = verify_compiled_artifact(&workflow, ordinary.contracts())?;
-    assert!(
+    check_condition!(
         matches!(legacy.workflow().node(record.owner()).map(|node| &node.kind),
         Some(CompiledNodeKind::Do { action, .. }) if *action == record.action())
     );
-    assert_eq!(
+    check_assert_eq!(
         encode_retry_planning(&legacy, &[record]),
         Err(RetryPlanningError::Profile)
     );

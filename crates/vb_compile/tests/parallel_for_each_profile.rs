@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow, WorkflowIrProfile};
 use vb_core::{SlotIdx, StepIdx};
@@ -29,7 +33,7 @@ fn nodes(workflow: &CompiledWorkflow) -> Vec<&CompiledNode> {
         .collect()
 }
 
-fn find<'a, F>(workflow: &'a CompiledWorkflow, predicate: F) -> Option<&'a CompiledNode>
+fn find<F>(workflow: &CompiledWorkflow, predicate: F) -> Option<&CompiledNode>
 where
     F: Fn(&CompiledNodeKind) -> bool,
 {
@@ -56,18 +60,18 @@ fn serial_default_and_explicit_one_keep_legacy_profile() -> Result<(), String> {
     let default = compile(&source(None)).map_err(|errors| format!("{errors:?}"))?;
     let explicit = compile(&source(Some("1"))).map_err(|errors| format!("{errors:?}"))?;
 
-    assert_eq!(default.ir_profile(), WorkflowIrProfile::LegacyV2);
-    assert_eq!(explicit.ir_profile(), WorkflowIrProfile::LegacyV2);
-    assert_eq!(default.digest(), explicit.digest());
-    assert_eq!(nodes(&default).len(), 9);
-    assert!(
+    check_assert_eq!(default.ir_profile(), WorkflowIrProfile::LegacyV2);
+    check_assert_eq!(explicit.ir_profile(), WorkflowIrProfile::LegacyV2);
+    check_assert_eq!(default.digest(), explicit.digest());
+    check_assert_eq!(nodes(&default).len(), 9);
+    check_condition!(
         find(&default, |kind| matches!(
             kind,
             CompiledNodeKind::ForEachStart { .. }
         ))
         .is_some()
     );
-    assert!(
+    check_condition!(
         find(&default, |kind| matches!(
             kind,
             CompiledNodeKind::ForEachConcurrentStart { .. }
@@ -81,9 +85,9 @@ fn serial_default_and_explicit_one_keep_legacy_profile() -> Result<(), String> {
 fn at_once_two_selects_concurrent_profile_and_geometry() -> Result<(), String> {
     let workflow = compile(&source(Some("2"))).map_err(|errors| format!("{errors:?}"))?;
 
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(nodes(&workflow).len(), 6);
-    assert!(
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(nodes(&workflow).len(), 6);
+    check_condition!(
         find(&workflow, |kind| matches!(
             kind,
             CompiledNodeKind::ForEachStart { .. }
@@ -95,27 +99,27 @@ fn at_once_two_selects_concurrent_profile_and_geometry() -> Result<(), String> {
     })
     .ok_or("missing concurrent start")?;
     let (_, at_once, body, join) = concurrent_start(start).ok_or("start kind")?;
-    assert_eq!(at_once, 2);
-    assert_eq!(body, StepIdx::new(2));
-    assert_eq!(join, StepIdx::new(4));
+    check_assert_eq!(at_once, 2);
+    check_assert_eq!(body, StepIdx::new(2));
+    check_assert_eq!(join, StepIdx::new(4));
 
     let body_node = workflow.node(body).ok_or("missing body")?;
     let body_output = body_node.output.slot().ok_or("missing body output")?;
     let lane_end = workflow.node(StepIdx::new(3)).ok_or("missing lane end")?;
-    assert_eq!(
+    check_assert_eq!(
         lane_end.kind,
         CompiledNodeKind::ConcurrentLaneEnd {
             owner: start.id,
             result: Some(body_output),
         }
     );
-    assert_eq!(lane_end.routing.next.step(), Some(join));
+    check_assert_eq!(lane_end.routing.next.step(), Some(join));
     let group_join = workflow.node(join).ok_or("missing join")?;
-    assert_eq!(
+    check_assert_eq!(
         group_join.kind,
         CompiledNodeKind::ConcurrentGroupJoin { owner: start.id }
     );
-    assert_eq!(group_join.routing.next.step(), Some(StepIdx::new(5)));
+    check_assert_eq!(group_join.routing.next.step(), Some(StepIdx::new(5)));
     Ok(())
 }
 
@@ -124,15 +128,15 @@ fn raw_at_once_stays_in_digest_while_capacity_clamps_to_contract() -> Result<(),
     let trimmed = compile(&source(Some("65"))).map_err(|errors| format!("{errors:?}"))?;
     let raw_max = compile(&source(Some("4294967295"))).map_err(|errors| format!("{errors:?}"))?;
 
-    assert_ne!(trimmed.digest(), raw_max.digest());
+    check_assert_ne!(trimmed.digest(), raw_max.digest());
     for workflow in [&trimmed, &raw_max] {
-        assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+        check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
         let start = find(workflow, |kind| {
             matches!(kind, CompiledNodeKind::ForEachConcurrentStart { .. })
         })
         .ok_or("missing concurrent start")?;
         let (_, at_once, _, _) = concurrent_start(start).ok_or("start kind")?;
-        assert_eq!(at_once, 64);
+        check_assert_eq!(at_once, 64);
     }
     Ok(())
 }
@@ -141,7 +145,7 @@ fn raw_at_once_stays_in_digest_while_capacity_clamps_to_contract() -> Result<(),
 fn nested_parallel_for_each_lowers_at_its_own_position() -> Result<(), String> {
     let workflow = compile(&nested_source("3")).map_err(|errors| format!("{errors:?}"))?;
 
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
     let serial = find(&workflow, |kind| {
         matches!(kind, CompiledNodeKind::ForEachStart { .. })
     })
@@ -150,9 +154,9 @@ fn nested_parallel_for_each_lowers_at_its_own_position() -> Result<(), String> {
         matches!(kind, CompiledNodeKind::ForEachConcurrentStart { .. })
     })
     .ok_or("missing concurrent inner")?;
-    assert!(concurrent.id > serial.id);
+    check_condition!(concurrent.id > serial.id);
     let (_, at_once, _, _) = concurrent_start(concurrent).ok_or("start kind")?;
-    assert_eq!(at_once, 3);
+    check_assert_eq!(at_once, 3);
     Ok(())
 }
 
@@ -162,7 +166,7 @@ fn zero_at_once_keeps_exact_shape_diagnostic() -> Result<(), String> {
         return Err("zero at_once must fail".to_owned());
     };
 
-    assert!(errors.0.iter().any(|error| matches!(
+    check_condition!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::StepFieldShape {
             field: "for_each.at_once",

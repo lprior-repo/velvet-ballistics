@@ -44,9 +44,9 @@ fn handler_preserves_possible_partial_overwrite_types() -> Result<(), WorkflowEr
 }
 
 #[test]
-fn checked_constructor_rejects_recovery_wait_fixture() -> Result<(), WorkflowError> {
+fn checked_constructor_rejects_recovery_wait_fixture() -> Result<(), Box<dyn std::error::Error>> {
     let parts = partial()?;
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::ConcurrentLaneSuspension {
             owner: StepIdx::new(0),
@@ -85,26 +85,26 @@ fn missing() -> SlotFlowError {
     }
 }
 #[test]
-fn raw_flow_does_not_open_constructor() -> Result<(), WorkflowError> {
+fn raw_flow_does_not_open_constructor() -> Result<(), Box<dyn std::error::Error>> {
     let original = f::foreach(3, 3);
     validate_slot_flow(&original)?;
     let workflow = CompiledWorkflow::try_from_concurrent_parts(original.clone())?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(
         workflow
             .concurrent_requirements()
             .map(|r| (r.frames(), r.groups())),
         Some((3, 1))
     );
-    assert_eq!(workflow.to_parts(), original);
+    check_assert_eq!(workflow.to_parts(), original);
     Ok(())
 }
 
 #[test]
-fn checked_foreach_constructor_rejects_non_list_input() -> Result<(), SlotFlowError> {
+fn checked_foreach_constructor_rejects_non_list_input() -> Result<(), Box<dyn std::error::Error>> {
     let mut malformed = f::foreach(3, 3);
     malformed.input_slots.first_mut().ok_or_else(missing)?.kind = InputSlotKind::I64;
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(malformed).map(|_| ()),
         Err(WorkflowError::SlotFlow(SlotFlowError {
             step: StepIdx::new(0),

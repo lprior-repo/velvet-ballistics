@@ -1,5 +1,5 @@
+use super::compute;
 use super::fixtures::{action, end, finish, foreach, join};
-use super::{WorkflowError, compute};
 use vb_core::workflow::CompiledNode;
 
 fn graph() -> Vec<CompiledNode> {
@@ -19,12 +19,12 @@ fn graph() -> Vec<CompiledNode> {
 }
 
 #[test]
-fn zero_items_do_not_execute_overflowing_descendants() -> Result<(), WorkflowError> {
+fn zero_items_do_not_execute_overflowing_descendants() -> Result<(), Box<dyn std::error::Error>> {
     let budget = compute(&graph())?;
-    assert_eq!(budget.max_total_steps, 3);
-    assert_eq!(budget.max_action_tickets, 0);
-    assert_eq!(budget.max_parallel_in_flight, 0);
-    assert_eq!(budget.max_fanout, 1);
-    assert_eq!(budget.max_nesting_depth, 3);
+    check_assert_eq!(budget.max_total_steps, 3);
+    check_assert_eq!(budget.max_action_tickets, 0);
+    check_assert_eq!(budget.max_parallel_in_flight, 0);
+    check_assert_eq!(budget.max_fanout, 1);
+    check_assert_eq!(budget.max_nesting_depth, 3);
     Ok(())
 }

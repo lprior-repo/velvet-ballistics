@@ -29,7 +29,7 @@ fn static_ok(c: &ActionContract) -> bool {
 }
 
 fn compile_ok(c: &ActionContract) -> bool {
-    check_idempotency_gates(&[c.clone()]).is_ok()
+    check_idempotency_gates(std::slice::from_ref(c)).is_ok()
 }
 
 #[test]

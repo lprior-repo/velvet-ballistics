@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 #[path = "shipping_ir_profile/fixtures.rs"]
 mod fixtures;
 
@@ -11,13 +15,14 @@ use vb_core::workflow::{
 };
 
 #[test]
-fn ordinary_legacy_parts_preserve_profile_and_projection() -> Result<(), WorkflowError> {
+fn ordinary_legacy_parts_preserve_profile_and_projection() -> Result<(), Box<dyn std::error::Error>>
+{
     let original = parts(0);
     let workflow = CompiledWorkflow::try_from_parts(original.clone())?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::LegacyV2);
-    assert_eq!(workflow.to_parts(), original);
-    assert_eq!(workflow.symbol_payloads(), None);
-    assert_eq!(
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::LegacyV2);
+    check_assert_eq!(workflow.to_parts(), original);
+    check_assert_eq!(workflow.symbol_payloads(), None);
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V1(original)
     );
@@ -25,13 +30,14 @@ fn ordinary_legacy_parts_preserve_profile_and_projection() -> Result<(), Workflo
 }
 
 #[test]
-fn ordinary_concurrent_parts_preserve_profile_and_projection() -> Result<(), WorkflowError> {
+fn ordinary_concurrent_parts_preserve_profile_and_projection()
+-> Result<(), Box<dyn std::error::Error>> {
     let original = parts(0);
     let workflow = CompiledWorkflow::try_from_concurrent_parts(original.clone())?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(workflow.to_parts(), original);
-    assert_eq!(workflow.symbol_payloads(), None);
-    assert_eq!(
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(workflow.to_parts(), original);
+    check_assert_eq!(workflow.symbol_payloads(), None);
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V1(original)
     );
@@ -43,8 +49,8 @@ fn reject_new_under_legacy(literal: &[u8]) -> Result<(), Box<dyn std::error::Err
     let expected = Err(WorkflowError::ConcurrentProfileRequired {
         step: StepIdx::ZERO,
     });
-    assert_eq!(CompiledWorkflow::try_from_parts(original.clone()), expected);
-    assert_eq!(
+    check_assert_eq!(CompiledWorkflow::try_from_parts(original.clone()), expected);
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts_with_symbols(original, Box::new([])),
         expected
     );
@@ -113,14 +119,14 @@ fn concurrent_bound_projection_preserves_ordered_source() -> Result<(), Box<dyn 
     let table = fixtures::payloads(&["z", "é", ""]);
     let workflow =
         CompiledWorkflow::try_from_concurrent_parts_with_symbols(original.clone(), table.clone())?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(workflow.to_parts(), original);
-    assert_eq!(
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(workflow.to_parts(), original);
+    check_assert_eq!(
         workflow.source_metadata(),
         original.source_metadata.as_deref()
     );
-    assert_eq!(workflow.symbol_payloads(), Some(table.as_ref()));
-    assert_eq!(
+    check_assert_eq!(workflow.symbol_payloads(), Some(table.as_ref()));
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V2(WorkflowIrV2 {
             wire_version: 2,
@@ -248,13 +254,13 @@ fn concurrent_bound_preserves_executable_secret_metadata() -> Result<(), Box<dyn
     let table = fixtures::payloads(&["alias", "REQ_A"]);
     let workflow =
         CompiledWorkflow::try_from_concurrent_parts_with_symbols(original.clone(), table.clone())?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(
         workflow.source_metadata(),
         original.source_metadata.as_deref()
     );
-    assert_eq!(workflow.to_parts(), original);
-    assert_eq!(
+    check_assert_eq!(workflow.to_parts(), original);
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V2(WorkflowIrV2 {
             wire_version: 2,

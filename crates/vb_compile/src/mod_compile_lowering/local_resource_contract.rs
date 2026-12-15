@@ -72,9 +72,12 @@ mod tests {
             "version: velvet-ballistics/v1\nname: together_fanout\nwhen: {manual: {}}\nsteps:\n  - id: fanout\n    together:\n      branches:\n",
         );
         for index in 0..branches {
-            let _ = writeln!(
-                yaml,
-                "        - label: b{index}\n          steps:\n            - id: s{index}\n              set: {{output: v{index}, value: '1'}}"
+            assert_eq!(
+                writeln!(
+                    yaml,
+                    "        - label: b{index}\n          steps:\n            - id: s{index}\n              set: {{output: v{index}, value: '1'}}"
+                ),
+                Ok(())
             );
         }
         yaml.push_str("  - id: done\n    finish: {result: '$step.fanout'}\n");

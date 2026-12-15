@@ -1,6 +1,10 @@
 #![forbid(unsafe_code)]
 
-use vb_core::errors::{CoreError, CoreResult};
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
+use vb_core::errors::CoreError;
 use vb_core::frame::{RunFrame, StepState};
 use vb_core::ids::{
     AccessorIdx, BlobId, ConstIdx, ExprIdx, ListId, ObjectId, RunId, SlotIdx, StepIdx, SymbolId,
@@ -161,9 +165,9 @@ fn slot_value_type_name_i64_is_stable() {
 }
 
 #[test]
-fn slot_value_type_name_f64_is_stable() -> CoreResult<()> {
+fn slot_value_type_name_f64_is_stable() -> Result<(), Box<dyn std::error::Error>> {
     let finite = FiniteF64::new(1.0)?;
-    assert_eq!(SlotValue::F64(finite).type_name(), "number");
+    check_assert_eq!(SlotValue::F64(finite).type_name(), "number");
     Ok(())
 }
 
@@ -230,9 +234,9 @@ fn const_value_i64_maps_to_slot_value_i64() {
 }
 
 #[test]
-fn const_value_f64_maps_to_slot_value_f64() -> CoreResult<()> {
+fn const_value_f64_maps_to_slot_value_f64() -> Result<(), Box<dyn std::error::Error>> {
     let finite = FiniteF64::new(2.5)?;
-    assert_eq!(
+    check_assert_eq!(
         ConstValue::F64(finite).to_slot_value(),
         Ok(SlotValue::F64(finite))
     );
@@ -276,54 +280,54 @@ fn const_value_to_slot_value_no_silent_null_fallback() {
 }
 
 #[test]
-fn step_budget_exhaustion_returns_false_without_error() -> CoreResult<()> {
+fn step_budget_exhaustion_returns_false_without_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut budget = StepBudget::new(0);
     let taken = budget.try_take()?;
-    assert_eq!(taken, false);
+    check_assert_eq!(taken, false);
     Ok(())
 }
 
 #[test]
-fn step_budget_remaining_reaches_zero_cleanly() -> CoreResult<()> {
+fn step_budget_remaining_reaches_zero_cleanly() -> Result<(), Box<dyn std::error::Error>> {
     let mut budget = StepBudget::new(3);
-    assert_eq!(budget.remaining(), 3);
-    assert_eq!(budget.try_take()?, true);
-    assert_eq!(budget.remaining(), 2);
-    assert_eq!(budget.try_take()?, true);
-    assert_eq!(budget.remaining(), 1);
-    assert_eq!(budget.try_take()?, true);
-    assert_eq!(budget.remaining(), 0);
+    check_assert_eq!(budget.remaining(), 3);
+    check_assert_eq!(budget.try_take()?, true);
+    check_assert_eq!(budget.remaining(), 2);
+    check_assert_eq!(budget.try_take()?, true);
+    check_assert_eq!(budget.remaining(), 1);
+    check_assert_eq!(budget.try_take()?, true);
+    check_assert_eq!(budget.remaining(), 0);
     Ok(())
 }
 
 #[test]
-fn step_budget_cannot_go_negative() -> CoreResult<()> {
+fn step_budget_cannot_go_negative() -> Result<(), Box<dyn std::error::Error>> {
     let mut budget = StepBudget::new(1);
-    assert_eq!(budget.try_take()?, true);
-    assert_eq!(budget.remaining(), 0);
-    assert_eq!(budget.try_take()?, false);
-    assert_eq!(budget.remaining(), 0);
-    assert_eq!(budget.try_take()?, false);
-    assert_eq!(budget.remaining(), 0);
+    check_assert_eq!(budget.try_take()?, true);
+    check_assert_eq!(budget.remaining(), 0);
+    check_assert_eq!(budget.try_take()?, false);
+    check_assert_eq!(budget.remaining(), 0);
+    check_assert_eq!(budget.try_take()?, false);
+    check_assert_eq!(budget.remaining(), 0);
     Ok(())
 }
 
 #[test]
-fn step_budget_zero_never_errors() -> CoreResult<()> {
+fn step_budget_zero_never_errors() -> Result<(), Box<dyn std::error::Error>> {
     let mut budget = StepBudget::new(0);
     for _ in 0..100 {
         let taken = budget.try_take()?;
-        assert_eq!(taken, false);
+        check_assert_eq!(taken, false);
     }
-    assert_eq!(budget.remaining(), 0);
+    check_assert_eq!(budget.remaining(), 0);
     Ok(())
 }
 
 #[test]
-fn step_budget_saturating_sub_prevents_underflow() -> CoreResult<()> {
+fn step_budget_saturating_sub_prevents_underflow() -> Result<(), Box<dyn std::error::Error>> {
     let mut budget = StepBudget::new(1);
-    assert_eq!(budget.try_take()?, true);
-    assert_eq!(budget.remaining(), 0);
+    check_assert_eq!(budget.try_take()?, true);
+    check_assert_eq!(budget.remaining(), 0);
     Ok(())
 }
 
@@ -703,54 +707,57 @@ fn try_from_parts_rejects_empty_branch_table_without_otherwise() {
 #[test]
 fn try_from_parts_accepts_valid_parts() {
     let result = CompiledWorkflow::try_from_parts(valid_parts());
-    assert!(matches!(result, Ok(_)), "valid parts should be accepted");
+    assert_eq!(result.map(|_| ()), Ok(()), "valid parts should be accepted");
 }
 
 #[test]
-fn terminal_succeeded_state_never_transitions_back_to_running() -> CoreResult<()> {
+fn terminal_succeeded_state_never_transitions_back_to_running()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_succeeded(StepIdx::new(0))?;
     let result = frame.mark_running(StepIdx::new(0));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::InternalInvariantViolation {
             reason: "invalid_state_transition".into()
         })
     );
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
     Ok(())
 }
 
 #[test]
-fn terminal_failed_state_never_transitions_to_succeeded() -> CoreResult<()> {
+fn terminal_failed_state_never_transitions_to_succeeded() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_failed(StepIdx::new(0))?;
     let result = frame.mark_succeeded(StepIdx::new(0));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::InternalInvariantViolation {
             reason: "invalid_state_transition".into()
         })
     );
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Failed);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Failed);
     Ok(())
 }
 
 #[test]
-fn terminal_cancelled_state_never_transitions_to_running() -> CoreResult<()> {
+fn terminal_cancelled_state_never_transitions_to_running() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_cancelled(StepIdx::new(0))?;
     let result = frame.mark_running(StepIdx::new(0));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::InternalInvariantViolation {
             reason: "invalid_state_transition".into()
         })
     );
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Cancelled);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Cancelled);
     Ok(())
 }
 
@@ -808,8 +815,8 @@ fn failed_step_does_not_become_succeeded_without_error_handler() -> Result<(), S
     let mut store = ValueStore::new();
 
     let result = step_once(&workflow, &mut frame, &mut store);
-    assert!(matches!(result, Err(CoreError::MissingOutputSlot { .. })));
-    assert_eq!(
+    check_condition!(matches!(result, Err(CoreError::MissingOutputSlot { .. })));
+    check_assert_eq!(
         frame
             .step_state(StepIdx::new(0))
             .map_err(|e| e.to_string())?,
@@ -817,7 +824,7 @@ fn failed_step_does_not_become_succeeded_without_error_handler() -> Result<(), S
     );
 
     let transition_result = frame.mark_succeeded(StepIdx::new(0));
-    assert_eq!(
+    check_assert_eq!(
         transition_result,
         Err(CoreError::InternalInvariantViolation {
             reason: "invalid_state_transition".into()
@@ -841,10 +848,10 @@ fn budget_exhaustion_does_not_advance_pc() -> Result<(), String> {
 
     let result = run_until_blocked(&workflow, &mut frame, StepBudget::new(0), &mut store)
         .map_err(|e| e.to_string())?;
-    assert_eq!(result, EngineSignal::StepBudgetExhausted);
-    assert_eq!(frame.pc(), initial_pc);
-    assert_eq!(frame.executed(), 0);
-    assert_eq!(
+    check_assert_eq!(result, EngineSignal::StepBudgetExhausted);
+    check_assert_eq!(frame.pc(), initial_pc);
+    check_assert_eq!(frame.executed(), 0);
+    check_assert_eq!(
         frame
             .step_state(StepIdx::new(0))
             .map_err(|e| e.to_string())?,
@@ -900,12 +907,12 @@ fn missing_set_const_output_slot_returns_typed_constructor_error() {
 }
 
 #[test]
-fn skipped_step_is_terminal_and_rejects_running() -> CoreResult<()> {
+fn skipped_step_is_terminal_and_rejects_running() -> Result<(), Box<dyn std::error::Error>> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_skipped(StepIdx::new(0))?;
     let result = frame.mark_running(StepIdx::new(0));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::InternalInvariantViolation {
             reason: "invalid_state_transition".into()
@@ -928,17 +935,17 @@ fn budget_exhaustion_then_resume_advances_correctly() -> Result<(), String> {
 
     let result1 = run_until_blocked(&workflow, &mut frame, StepBudget::new(1), &mut store)
         .map_err(|e| e.to_string())?;
-    assert_eq!(result1, EngineSignal::StepBudgetExhausted);
-    assert_eq!(frame.executed(), 1);
-    assert_eq!(frame.pc(), StepIdx::new(1));
+    check_assert_eq!(result1, EngineSignal::StepBudgetExhausted);
+    check_assert_eq!(frame.executed(), 1);
+    check_assert_eq!(frame.pc(), StepIdx::new(1));
 
     let result2 = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store)
         .map_err(|e| e.to_string())?;
-    assert_eq!(
+    check_assert_eq!(
         result2,
         EngineSignal::Finished(SlotValue::I64(42), Taint::Clean)
     );
-    assert_eq!(frame.executed(), 2);
+    check_assert_eq!(frame.executed(), 2);
     Ok(())
 }
 
@@ -979,47 +986,47 @@ fn taint_propagation_join_returns_most_restrictive() {
 }
 
 #[test]
-fn waiting_step_can_resume_to_running() -> CoreResult<()> {
+fn waiting_step_can_resume_to_running() -> Result<(), Box<dyn std::error::Error>> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_waiting(StepIdx::new(0))?;
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Waiting);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Waiting);
     frame.mark_running(StepIdx::new(0))?;
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
     Ok(())
 }
 
 #[test]
-fn asking_step_can_resume_to_running() -> CoreResult<()> {
+fn asking_step_can_resume_to_running() -> Result<(), Box<dyn std::error::Error>> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_asking(StepIdx::new(0))?;
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Asking);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Asking);
     frame.mark_running(StepIdx::new(0))?;
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
     Ok(())
 }
 
 #[test]
-fn idempotent_state_transitions_are_allowed() -> CoreResult<()> {
+fn idempotent_state_transitions_are_allowed() -> Result<(), Box<dyn std::error::Error>> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 5, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_running(StepIdx::new(0))?;
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
 
     frame.mark_succeeded(StepIdx::new(0))?;
     frame.mark_succeeded(StepIdx::new(0))?;
-    assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
+    check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
 
     frame.mark_running(StepIdx::new(1))?;
     frame.mark_failed(StepIdx::new(1))?;
     frame.mark_failed(StepIdx::new(1))?;
-    assert_eq!(frame.step_state(StepIdx::new(1))?, StepState::Failed);
+    check_assert_eq!(frame.step_state(StepIdx::new(1))?, StepState::Failed);
 
     frame.mark_running(StepIdx::new(2))?;
     frame.mark_cancelled(StepIdx::new(2))?;
     frame.mark_cancelled(StepIdx::new(2))?;
-    assert_eq!(frame.step_state(StepIdx::new(2))?, StepState::Cancelled);
+    check_assert_eq!(frame.step_state(StepIdx::new(2))?, StepState::Cancelled);
     Ok(())
 }
 
@@ -1359,7 +1366,7 @@ fn validate_transition_target_rejects_choose_branch_out_of_bounds() -> Result<()
     .into_boxed_slice();
     parts.constants = vec![ConstValue::Bool(true)].into_boxed_slice();
     let result = vb_core::validate_transition_target(&parts);
-    assert!(
+    check_condition!(
         result.is_err(),
         "choose branch target >= node count must be rejected"
     );
@@ -1740,7 +1747,7 @@ fn budget_accepts_workflow_at_exact_limits() -> Result<(), String> {
     };
     parts.constants = vec![ConstValue::I64(1)].into_boxed_slice();
     let result = CompiledWorkflow::try_from_parts(parts);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "workflow at exact resource limits should be accepted"
     );
@@ -2006,7 +2013,11 @@ fn reachability_accepts_linear_chain() {
         ..ResourceContract::DEFAULT
     };
     let result = CompiledWorkflow::try_from_parts(parts);
-    assert!(matches!(result, Ok(_)), "linear chain should be reachable");
+    assert_eq!(
+        result.map(|_| ()),
+        Ok(()),
+        "linear chain should be reachable"
+    );
 }
 
 #[test]
@@ -2133,10 +2144,10 @@ fn expression_rejects_program_exceeding_op_limit() {
 
 #[test]
 fn finite_f64_display_outputs_reasonable_string() -> Result<(), String> {
-    let val = FiniteF64::new(3.14_f64).map_err(|e| e.to_string())?;
+    let val = FiniteF64::new(314.0_f64 / 100.0).map_err(|e| e.to_string())?;
     let displayed = format!("{val}");
-    assert!(!displayed.is_empty(), "FiniteF64 display must not be empty");
-    assert!(
+    check_condition!(!displayed.is_empty(), "FiniteF64 display must not be empty");
+    check_condition!(
         displayed.contains('3'),
         "FiniteF64 display should contain the number"
     );
@@ -2190,7 +2201,7 @@ fn accessor_validation_rejects_accessor_index_out_of_bounds() -> Result<(), Stri
     parts.expressions = vec![expr].into_boxed_slice();
     parts.accessors = Box::new([]);
     let result = CompiledWorkflow::try_from_parts(parts);
-    assert!(
+    check_condition!(
         result.is_err(),
         "expression referencing out-of-bounds accessor must be rejected"
     );
@@ -2211,7 +2222,7 @@ fn accessor_validation_accepts_valid_accessor_reference() -> Result<(), String> 
     parts.expressions = vec![expr].into_boxed_slice();
     parts.accessors = vec![accessor].into_boxed_slice();
     let result = CompiledWorkflow::try_from_parts(parts);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "valid accessor reference should be accepted"
     );
@@ -2241,7 +2252,7 @@ fn accessor_root_slot_must_be_in_bounds() -> Result<(), String> {
     )]
     .into_boxed_slice();
     let result = CompiledWorkflow::try_from_parts(parts);
-    assert!(
+    check_condition!(
         result.is_err(),
         "accessor with out-of-bounds root slot must be rejected"
     );

@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::ids::ConstIdx;
 use vb_core::workflow::{ContractResource, SecretResultPolicy, node};
 use vb_core::{
@@ -192,7 +196,7 @@ fn validation_rejects_expressions_exceeding_max_expressions_contract()
         contract(10, 10, 10, 10, 0, 10),
         vec![expr].into_boxed_slice(),
     );
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Expressions,
@@ -221,7 +225,7 @@ fn validation_rejects_expr_stack_exceeding_max_expr_stack_contract()
         contract(10, 10, 10, 10, 1, 1),
         vec![expr].into_boxed_slice(),
     );
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::ExprStack,
@@ -304,7 +308,7 @@ fn validation_rejects_accessors_exceeding_hard_limit() -> Result<(), Box<dyn std
     use vb_core::limits::MAX_ACCESSORS;
     let over: u16 = u16::try_from(MAX_ACCESSORS)?.saturating_add(1);
     let parts = accessor_parts(contract(10, 10, 10, over, 10, 10), Box::new([]));
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Accessors,
@@ -327,7 +331,7 @@ fn validation_rejects_expressions_exceeding_hard_limit() -> Result<(), Box<dyn s
     use vb_core::limits::MAX_EXPRESSIONS;
     let over: u16 = u16::try_from(MAX_EXPRESSIONS)?.saturating_add(1);
     let parts = expr_parts(contract(10, 10, 10, 10, over, 10), Box::new([]));
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Expressions,
@@ -346,7 +350,7 @@ fn validation_rejects_exceeded_contract_when_declared_at_hard_limit_for_constant
         contract(10, 10, hard_const, 10, 10, 10),
         constants.into_boxed_slice(),
     );
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Constants,
@@ -375,7 +379,7 @@ fn resource_contract_preserves_max_transitions_per_tick_field()
     c.max_transitions_per_tick = 42;
     let parts = nop_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         workflow.resource_contract().max_transitions_per_tick,
         42,
         "max_transitions_per_tick must be preserved through try_from_parts"
@@ -390,7 +394,7 @@ fn resource_contract_preserves_max_transitions_per_tick_at_hard_limit()
     c.max_transitions_per_tick = vb_core::limits::MAX_STEP_BUDGET;
     let parts = nop_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         workflow.resource_contract().max_transitions_per_tick,
         vb_core::limits::MAX_STEP_BUDGET,
         "hard-limit max_transitions_per_tick must be preserved"
@@ -405,7 +409,7 @@ fn resource_contract_preserves_max_step_budget_per_tick_field()
     c.max_step_budget_per_tick = 500;
     let parts = nop_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         workflow.resource_contract().max_step_budget_per_tick,
         500,
         "max_step_budget_per_tick must be preserved through try_from_parts"
@@ -457,7 +461,7 @@ fn resource_contract_preserves_allows_secret_results_field()
     c.allows_secret_results = SecretResultPolicy::Allow;
     let parts = nop_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         workflow.resource_contract().allows_secret_results,
         SecretResultPolicy::Allow,
         "allows_secret_results must be preserved through try_from_parts"
@@ -472,7 +476,7 @@ fn resource_contract_preserves_allows_secret_results_false()
     c.allows_secret_results = SecretResultPolicy::Deny;
     let parts = nop_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         workflow.resource_contract().allows_secret_results,
         SecretResultPolicy::Deny,
         "allows_secret_results=false must be preserved through try_from_parts"

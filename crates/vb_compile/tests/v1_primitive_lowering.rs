@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 #[path = "v1_primitive_lowering/for_each.rs"]
 mod for_each_contract;
 use for_each_contract::{PRIMITIVE_CASES, node_kind_names};
@@ -90,19 +94,21 @@ fn compile_workflow_emits_supported_ir_when_each_scoped_primitive_is_valid() -> 
         let parts = workflow.to_parts();
         let actual_kinds = node_kind_names(parts.nodes.as_ref());
 
-        assert_eq!(
-            actual_kinds, case.expected_kinds,
+        check_assert_eq!(
+            actual_kinds,
+            case.expected_kinds,
             "primitive {} emitted wrong node kind sequence",
             case.name
         );
-        assert_eq!(
+        check_assert_eq!(
             parts.entry,
             StepIdx::new(0),
             "primitive {} entry must be dense zero",
             case.name
         );
-        assert_eq!(
-            parts.slot_count, case.expected_slot_count,
+        check_assert_eq!(
+            parts.slot_count,
+            case.expected_slot_count,
             "primitive {} slot_count must exactly cover primitive references",
             case.name
         );
@@ -121,14 +127,15 @@ fn compile_source_emits_supported_ir_when_each_scoped_primitive_is_valid() -> Re
         let workflow = compile_source(&source).map_err(|errors| format_compile_errors(&errors))?;
         let parts = workflow.to_parts();
 
-        assert_eq!(
+        check_assert_eq!(
             node_kind_names(parts.nodes.as_ref()),
             case.expected_kinds,
             "primitive {} compile_source node sequence",
             case.name
         );
-        assert_eq!(
-            parts.slot_count, case.expected_slot_count,
+        check_assert_eq!(
+            parts.slot_count,
+            case.expected_slot_count,
             "primitive {} compile_source slot_count",
             case.name
         );
@@ -148,14 +155,15 @@ fn yaml_compiler_compile_emits_supported_ir_when_each_scoped_primitive_is_valid(
             .map_err(|errors| format_compile_errors(&errors))?;
         let parts = workflow.to_parts();
 
-        assert_eq!(
+        check_assert_eq!(
             node_kind_names(parts.nodes.as_ref()),
             case.expected_kinds,
             "primitive {} YamlCompiler::compile node sequence",
             case.name
         );
-        assert_eq!(
-            parts.slot_count, case.expected_slot_count,
+        check_assert_eq!(
+            parts.slot_count,
+            case.expected_slot_count,
             "primitive {} YamlCompiler::compile slot_count",
             case.name
         );
@@ -172,18 +180,19 @@ fn public_compile_apis_preserve_set_and_terminal_finish_regression() -> Result<(
         let workflow = compile_steps_with_api(yaml_steps, *api_path)?;
         let parts = workflow.to_parts();
 
-        assert_eq!(
+        check_assert_eq!(
             node_kind_names(parts.nodes.as_ref()),
             ["SetConst", "Finish"],
             "api {api_path:?} Set/Finish node sequence"
         );
-        assert_eq!(
+        check_assert_eq!(
             parts.entry,
             StepIdx::new(0),
             "api {api_path:?} Set/Finish entry"
         );
-        assert_eq!(
-            parts.slot_count, 1,
+        check_assert_eq!(
+            parts.slot_count,
+            1,
             "api {api_path:?} Set/Finish exact slot_count"
         );
         assert_set_const_node(
@@ -208,7 +217,7 @@ fn public_compile_apis_accept_step_name_metadata() -> Result<(), String> {
             *api_path,
         )?;
         let parts = workflow.to_parts();
-        assert_eq!(node_kind_names(&parts.nodes), ["SetConst", "Finish"]);
+        check_assert_eq!(node_kind_names(&parts.nodes), ["SetConst", "Finish"]);
         assert_set_const_node(&parts.nodes, &parts.constants, 0, Some(0), Some(1), 0, 1)?;
         assert_finish_node(&parts.nodes, 1, 0)?;
     }
@@ -225,8 +234,8 @@ fn compile_workflow_emits_exact_wait_until_shape_when_wait_has_deadline_only() -
     let parts = workflow.to_parts();
     let actual_kinds = node_kind_names(parts.nodes.as_ref());
 
-    assert_eq!(actual_kinds, ["WaitUntil", "Finish"]);
-    assert_eq!(parts.slot_count, 1);
+    check_assert_eq!(actual_kinds, ["WaitUntil", "Finish"]);
+    check_assert_eq!(parts.slot_count, 1);
     assert_dense_node_ids(&workflow, "wait_until")?;
     assert_all_targets_in_range(&workflow, "wait_until")
 }
@@ -329,7 +338,7 @@ fn compile_workflow_accepts_multi_step_scoped_bodies() -> Result<(), String> {
         } else {
             let workflow = compile_yaml(&yaml)?;
             let parts = workflow.to_parts();
-            assert_eq!(
+            check_assert_eq!(
                 node_kind_names(&parts.nodes),
                 [
                     "Copy",
@@ -344,22 +353,22 @@ fn compile_workflow_accepts_multi_step_scoped_bodies() -> Result<(), String> {
             );
             assert_dense_node_ids(&workflow, case_name)?;
             assert_all_targets_in_range(&workflow, case_name)?;
-            assert_eq!(parts.slot_count, 7);
-            assert_eq!(parts.entry, StepIdx::ZERO);
-            assert_eq!(parts.constants.len(), 3);
-            assert_eq!(parts.constants.first(), Some(&ConstValue::I64(10)));
+            check_assert_eq!(parts.slot_count, 7);
+            check_assert_eq!(parts.entry, StepIdx::ZERO);
+            check_assert_eq!(parts.constants.len(), 3);
+            check_assert_eq!(parts.constants.first(), Some(&ConstValue::I64(10)));
             assert_finish_node(&parts.nodes, 7, 0)?;
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 0)?.kind,
                 CompiledNodeKind::Copy {
                     source: SlotIdx::ZERO
                 }
             );
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 0)?.output,
                 NodeOutput::Slot(SlotIdx::new(1))
             );
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 0)?.routing.next,
                 NodeContinuation::Step(StepIdx::new(1))
             );
@@ -374,7 +383,7 @@ fn compile_workflow_accepts_multi_step_scoped_bodies() -> Result<(), String> {
             else {
                 return Err("expected ReduceStart".to_owned());
             };
-            assert_eq!(
+            check_assert_eq!(
                 (
                     input.get(),
                     accumulator.get(),
@@ -384,11 +393,11 @@ fn compile_workflow_accepts_multi_step_scoped_bodies() -> Result<(), String> {
                 ),
                 (1, 4, 0, 2, 6)
             );
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 1)?.output,
                 NodeOutput::Slot(SlotIdx::new(3))
             );
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 5)?.kind,
                 CompiledNodeKind::ReduceNext {
                     iterator_slot: SlotIdx::new(3),
@@ -397,21 +406,21 @@ fn compile_workflow_accepts_multi_step_scoped_bodies() -> Result<(), String> {
                     done: StepIdx::new(6),
                 }
             );
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 5)?.output,
                 NodeOutput::Slot(SlotIdx::new(2))
             );
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 6)?.output,
                 NodeOutput::Slot(SlotIdx::new(4))
             );
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 6)?.routing.next,
                 NodeContinuation::Step(StepIdx::new(7))
             );
             assert_set_const_node(&parts.nodes, &parts.constants, 2, Some(5), Some(3), 1, 1)?;
             assert_set_const_node(&parts.nodes, &parts.constants, 3, Some(6), Some(4), 2, 2)?;
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 4)?,
                 &node(
                     StepIdx::new(4),
@@ -422,7 +431,7 @@ fn compile_workflow_accepts_multi_step_scoped_bodies() -> Result<(), String> {
                     Some(StepIdx::new(5))
                 )
             );
-            assert_eq!(
+            check_assert_eq!(
                 node_at(&parts.nodes, 6)?.kind,
                 CompiledNodeKind::ReduceFinish {
                     accumulator: SlotIdx::new(4)
@@ -544,7 +553,7 @@ fn assert_expected_shape_error(
             CompileError::CanonicalYaml { category, message },
             ExpectedShapeError::CanonicalYamlMessage(expected_message),
         ) => {
-            assert_eq!(
+            check_assert_eq!(
                 (*category, message.as_ref()),
                 ("field_shape", expected_message),
                 "primitive {primitive} returned wrong canonical field-shape payload"
@@ -559,7 +568,7 @@ fn assert_expected_shape_error(
             },
             ExpectedShapeError::CompileStepField(expected_field),
         ) => {
-            assert_eq!(
+            check_assert_eq!(
                 (*step, *field, *expected),
                 (0, expected_field, "a value of at least 1 (got 0)"),
                 "primitive {primitive} returned wrong compile field-shape payload"
@@ -581,7 +590,7 @@ fn compile_workflow_rejects_unknown_primitive() -> Result<(), String> {
         "  - id: test\n    clearly_unsupported_primitive:\n      field: value\n  - id: done\n    finish:\n      result: 0\n",
     );
     let result = compile_workflow(yaml.as_bytes());
-    assert!(
+    check_condition!(
         result.is_err(),
         "expected failure for unsupported primitive, got Ok"
     );
@@ -593,7 +602,7 @@ fn public_compile_apis_reject_unknown_primitive() -> Result<(), String> {
     for api_path in PUBLIC_API_PATHS {
         let yaml_steps = "  - id: test\n    clearly_unsupported_primitive:\n      field: value\n  - id: done\n    finish:\n      result: 0\n";
         let result = compile_steps_with_api(yaml_steps, *api_path);
-        assert!(
+        check_condition!(
             result.is_err(),
             "api {api_path:?} expected failure for unsupported primitive, got Ok"
         );
@@ -731,8 +740,8 @@ fn assert_repeat_raw_allocation_contract() -> Result<(), String> {
             return Err("finish output mismatch".to_string());
         }
 
-        assert_eq!(builder.slot_count().map_err(|e| e.to_string())?, count);
-        assert_eq!(
+        check_assert_eq!(builder.slot_count().map_err(|e| e.to_string())?, count);
+        check_assert_eq!(
             start.kind,
             CompiledNodeKind::RepeatStart {
                 max_attempts: 1.into(),
@@ -740,7 +749,7 @@ fn assert_repeat_raw_allocation_contract() -> Result<(), String> {
                 done: StepIdx::MAX,
             }
         );
-        assert_eq!(
+        check_assert_eq!(
             attempt.kind,
             CompiledNodeKind::RepeatAttempt {
                 attempt_slot: SlotIdx::new(counter),
@@ -748,7 +757,7 @@ fn assert_repeat_raw_allocation_contract() -> Result<(), String> {
                 done: StepIdx::MAX,
             }
         );
-        assert_eq!(
+        check_assert_eq!(
             finish.kind,
             CompiledNodeKind::RepeatFinish {
                 result: SlotIdx::new(counter),
@@ -835,7 +844,7 @@ fn public_helpers_return_exact_step_index_slot_index_limit_and_flow_error_varian
             value,
             limit,
         }) => {
-            assert_eq!(
+            check_assert_eq!(
                 (primitive, field, value, limit),
                 ("ask", "resume_step", 65_535, 65_535)
             );
@@ -885,8 +894,8 @@ fn yaml_compiler_compile_returns_canonical_yaml_when_source_parse_fails() -> Res
 
     match first {
         CompileError::CanonicalYaml { category, message } => {
-            assert_eq!(*category, "field_shape");
-            assert_eq!(
+            check_assert_eq!(*category, "field_shape");
+            check_assert_eq!(
                 message.as_ref(),
                 "field shape error: step.id expected non-empty string"
             );
@@ -912,7 +921,7 @@ fn public_lowering_helpers_return_exact_range_and_flow_errors() -> Result<(), St
             value,
             limit,
         }) => {
-            assert_eq!(
+            check_assert_eq!(
                 (primitive, field, value, limit),
                 ("together", "branches", 65_536, 65_535)
             );
@@ -948,7 +957,7 @@ fn assert_exact_flow_error(error: &CompileError, found: &str) -> Result<(), Stri
         expected: "valid compiled slot flow".into(),
         found: found.into(),
     });
-    assert_eq!(error, &expected);
+    check_assert_eq!(error, &expected);
     Ok(())
 }
 
@@ -976,7 +985,7 @@ fn lower_choose_rejects_more_than_64_branches() -> Result<(), String> {
             value,
             limit,
         }) => {
-            assert_eq!(
+            check_assert_eq!(
                 (primitive, field, value, limit),
                 ("choose", "branches", 65, 64)
             );
@@ -1011,8 +1020,8 @@ fn lower_choose_accepts_valid_otherwise_target() -> Result<(), String> {
             branches,
             otherwise,
         } => {
-            assert_eq!(branches.len(), 1);
-            assert_eq!(otherwise.step(), Some(StepIdx::new(2)));
+            check_assert_eq!(branches.len(), 1);
+            check_assert_eq!(otherwise.step(), Some(StepIdx::new(2)));
         }
         other => {
             return Err(format!("expected ChooseSlot node, got {other:?}"));
@@ -1039,8 +1048,8 @@ fn lower_choose_accepts_empty_branches_with_otherwise() -> Result<(), String> {
             branches,
             otherwise,
         } => {
-            assert_eq!(branches.len(), 0);
-            assert_eq!(otherwise.step(), Some(StepIdx::new(2)));
+            check_assert_eq!(branches.len(), 0);
+            check_assert_eq!(otherwise.step(), Some(StepIdx::new(2)));
         }
         other => {
             return Err(format!("expected ChooseSlot node, got {other:?}"));
@@ -1099,7 +1108,7 @@ fn assert_expected_compile_error(
             CompileError::DuplicateStepId { id },
             ExpectedCompileError::DuplicateStepId(expected_id),
         ) => {
-            assert_eq!(
+            check_assert_eq!(
                 id.as_ref(),
                 expected_id,
                 "case {case_name} duplicate step id"
@@ -1110,7 +1119,7 @@ fn assert_expected_compile_error(
             CompileError::DuplicateOutputName { name },
             ExpectedCompileError::DuplicateOutputName(expected_name),
         ) => {
-            assert_eq!(
+            check_assert_eq!(
                 name.as_ref(),
                 expected_name,
                 "case {case_name} duplicate output name"
@@ -1121,7 +1130,7 @@ fn assert_expected_compile_error(
             CompileError::UnknownOutputName { name },
             ExpectedCompileError::UnknownOutputName(expected_name),
         ) => {
-            assert_eq!(
+            check_assert_eq!(
                 name.as_ref(),
                 expected_name,
                 "case {case_name} unknown output name"
@@ -1140,7 +1149,7 @@ fn assert_expected_compile_error(
                 expected: expected_expected,
             },
         ) => {
-            assert_eq!(
+            check_assert_eq!(
                 (*step, *field, *expected),
                 (expected_step, expected_field, expected_expected),
                 "case {case_name} step field shape payload"
@@ -1153,8 +1162,9 @@ fn assert_expected_compile_error(
                 value: expected_value,
             },
         ) => {
-            assert_eq!(
-                *value, expected_value,
+            check_assert_eq!(
+                *value,
+                expected_value,
                 "case {case_name} slot range payload"
             );
             Ok(())
@@ -1171,7 +1181,7 @@ fn assert_expected_compile_error(
                 identifier: expected_identifier,
             },
         ) => {
-            assert_eq!(
+            check_assert_eq!(
                 (expression.as_ref(), *index, identifier.as_ref()),
                 (expected_expression, expected_index, expected_identifier),
                 "case {case_name} expression unknown identifier payload"
@@ -1203,8 +1213,9 @@ fn proptest_non_wait_workflows_digests_are_deterministic_after_wait_fix() -> Res
         let digest1_digest = compile_case(case)?.digest();
         let digest2_digest = compile_case(case)?.digest();
 
-        assert_eq!(
-            digest1_digest, digest2_digest,
+        check_assert_eq!(
+            digest1_digest,
+            digest2_digest,
             "non-Wait primitive '{}' must produce deterministic digests after Wait fix",
             case.name
         );
@@ -1344,7 +1355,7 @@ fn assert_exact_together(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
     assert_set_const_node(nodes, constants, 5, Some(4), Some(6), 1, 2)?;
     assert_finish_node(nodes, 8, 0)?;
     for (id, source, next) in [(3, 3, 4), (6, 4, 7)] {
-        assert_eq!(
+        check_assert_eq!(
             node_at(nodes, usize::from(id))?,
             &node(
                 StepIdx::new(id),
@@ -1361,13 +1372,13 @@ fn assert_exact_together(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
     match &node0.kind {
         CompiledNodeKind::TogetherStart { branches, join } => {
             let actual: Vec<u16> = branches.iter().map(|b| b.get()).collect();
-            assert_eq!(actual, [1, 4]);
-            assert_eq!(join.get(), 7);
+            check_assert_eq!(actual, [1, 4]);
+            check_assert_eq!(join.get(), 7);
         }
         other => return Err(format!("expected TogetherStart, got {other:?}")),
     }
-    assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(1)));
-    assert_eq!(node0.routing.next, NodeContinuation::End);
+    check_assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(1)));
+    check_assert_eq!(node0.routing.next, NodeContinuation::End);
 
     let node5 = node_at(nodes, 7)?;
     match &node5.kind {
@@ -1375,15 +1386,15 @@ fn assert_exact_together(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
             branch_count,
             accumulator,
         } => {
-            assert_eq!((branch_count.get(), accumulator.get()), (2, 1));
+            check_assert_eq!((branch_count.get(), accumulator.get()), (2, 1));
         }
         other => return Err(format!("expected TogetherJoin, got {other:?}")),
     }
-    assert_eq!(node5.output, NodeOutput::Slot(SlotIdx::new(2)));
-    assert_eq!(node5.routing.next, NodeContinuation::Step(StepIdx::new(8)));
+    check_assert_eq!(node5.output, NodeOutput::Slot(SlotIdx::new(2)));
+    check_assert_eq!(node5.routing.next, NodeContinuation::Step(StepIdx::new(8)));
 
     let node1 = node_at(nodes, 1)?;
-    assert_eq!(node1.output, NodeOutput::Discard);
+    check_assert_eq!(node1.output, NodeOutput::Discard);
     match &node1.kind {
         CompiledNodeKind::TogetherBranch {
             branch,
@@ -1391,7 +1402,7 @@ fn assert_exact_together(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
             join,
             accumulator,
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 (branch.get(), entry.get(), join.get(), accumulator.get()),
                 (0, 2, 7, 1)
             );
@@ -1400,7 +1411,7 @@ fn assert_exact_together(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
     }
 
     let node3 = node_at(nodes, 4)?;
-    assert_eq!(node3.output, NodeOutput::Slot(SlotIdx::new(2)));
+    check_assert_eq!(node3.output, NodeOutput::Slot(SlotIdx::new(2)));
     match &node3.kind {
         CompiledNodeKind::TogetherBranch {
             branch,
@@ -1408,7 +1419,7 @@ fn assert_exact_together(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
             join,
             accumulator,
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 (branch.get(), entry.get(), join.get(), accumulator.get()),
                 (1, 5, 7, 1)
             );
@@ -1432,7 +1443,7 @@ fn assert_exact_collect(nodes: &[CompiledNode], constants: &[ConstValue]) -> Res
             body,
             done,
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 (
                     source.get(),
                     limit.get(),
@@ -1445,8 +1456,8 @@ fn assert_exact_collect(nodes: &[CompiledNode], constants: &[ConstValue]) -> Res
         }
         other => return Err(format!("expected CollectStart, got {other:?}")),
     }
-    assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(1)));
-    assert_eq!(node0.routing.next, NodeContinuation::End);
+    check_assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(1)));
+    check_assert_eq!(node0.routing.next, NodeContinuation::End);
 
     let node2 = node_at(nodes, 2)?;
     match &node2.kind {
@@ -1455,7 +1466,7 @@ fn assert_exact_collect(nodes: &[CompiledNode], constants: &[ConstValue]) -> Res
             body,
             done,
         } => {
-            assert_eq!((collector_slot.get(), body.get(), done.get()), (1, 1, 3));
+            check_assert_eq!((collector_slot.get(), body.get(), done.get()), (1, 1, 3));
         }
         other => return Err(format!("expected CollectNext, got {other:?}")),
     }
@@ -1463,30 +1474,30 @@ fn assert_exact_collect(nodes: &[CompiledNode], constants: &[ConstValue]) -> Res
     let node3 = node_at(nodes, 3)?;
     match &node3.kind {
         CompiledNodeKind::CollectFinish { collector_slot } => {
-            assert_eq!(collector_slot.get(), 1);
+            check_assert_eq!(collector_slot.get(), 1);
         }
         other => return Err(format!("expected CollectFinish, got {other:?}")),
     }
-    assert_eq!(node3.output, NodeOutput::Slot(SlotIdx::new(2)));
-    assert_eq!(node3.routing.next, NodeContinuation::Step(StepIdx::new(4)));
+    check_assert_eq!(node3.output, NodeOutput::Slot(SlotIdx::new(2)));
+    check_assert_eq!(node3.routing.next, NodeContinuation::Step(StepIdx::new(4)));
 
     Ok(())
 }
 
 fn assert_exact_reduce(nodes: &[CompiledNode], constants: &[ConstValue]) -> Result<(), String> {
-    assert_eq!(constants.get(0), Some(&ConstValue::I64(10)));
+    check_assert_eq!(constants.first(), Some(&ConstValue::I64(10)));
     assert_set_const_node(nodes, constants, 2, Some(4), Some(3), 1, 1)?;
     assert_finish_node(nodes, 5, 0)?;
 
     let node0 = node_at(nodes, 0)?;
     match &node0.kind {
         CompiledNodeKind::Copy { source } => {
-            assert_eq!(source.get(), 0);
+            check_assert_eq!(source.get(), 0);
         }
         other => return Err(format!("expected Copy, got {other:?}")),
     }
-    assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(1)));
-    assert_eq!(node0.routing.next, NodeContinuation::Step(StepIdx::new(1)));
+    check_assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(1)));
+    check_assert_eq!(node0.routing.next, NodeContinuation::Step(StepIdx::new(1)));
 
     let node1 = node_at(nodes, 1)?;
     match &node1.kind {
@@ -1498,7 +1509,7 @@ fn assert_exact_reduce(nodes: &[CompiledNode], constants: &[ConstValue]) -> Resu
             done,
             ..
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 (
                     input.get(),
                     accumulator.get(),
@@ -1511,7 +1522,7 @@ fn assert_exact_reduce(nodes: &[CompiledNode], constants: &[ConstValue]) -> Resu
         }
         other => return Err(format!("expected ReduceStart, got {other:?}")),
     }
-    assert_eq!(node1.output, NodeOutput::Slot(SlotIdx::new(3)));
+    check_assert_eq!(node1.output, NodeOutput::Slot(SlotIdx::new(3)));
 
     let node3 = node_at(nodes, 3)?;
     match &node3.kind {
@@ -1521,7 +1532,7 @@ fn assert_exact_reduce(nodes: &[CompiledNode], constants: &[ConstValue]) -> Resu
             body,
             done,
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 (
                     iterator_slot.get(),
                     accumulator.get(),
@@ -1533,17 +1544,17 @@ fn assert_exact_reduce(nodes: &[CompiledNode], constants: &[ConstValue]) -> Resu
         }
         other => return Err(format!("expected ReduceNext, got {other:?}")),
     }
-    assert_eq!(node3.output, NodeOutput::Slot(SlotIdx::new(2)));
+    check_assert_eq!(node3.output, NodeOutput::Slot(SlotIdx::new(2)));
 
     let node4 = node_at(nodes, 4)?;
     match &node4.kind {
         CompiledNodeKind::ReduceFinish { accumulator } => {
-            assert_eq!(accumulator.get(), 4);
+            check_assert_eq!(accumulator.get(), 4);
         }
         other => return Err(format!("expected ReduceFinish, got {other:?}")),
     }
-    assert_eq!(node4.output, NodeOutput::Slot(SlotIdx::new(4)));
-    assert_eq!(node4.routing.next, NodeContinuation::Step(StepIdx::new(5)));
+    check_assert_eq!(node4.output, NodeOutput::Slot(SlotIdx::new(4)));
+    check_assert_eq!(node4.routing.next, NodeContinuation::Step(StepIdx::new(5)));
 
     Ok(())
 }
@@ -1559,14 +1570,14 @@ fn assert_exact_repeat(nodes: &[CompiledNode], constants: &[ConstValue]) -> Resu
             body,
             done,
         } => {
-            assert_eq!((max_attempts.get(), body.get(), done.get()), (3, 1, 4));
+            check_assert_eq!((max_attempts.get(), body.get(), done.get()), (3, 1, 4));
         }
         other => return Err(format!("expected RepeatStart, got {other:?}")),
     }
-    assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(1)));
-    assert_eq!(node0.routing.next, NodeContinuation::End);
+    check_assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(1)));
+    check_assert_eq!(node0.routing.next, NodeContinuation::End);
 
-    assert_eq!(
+    check_assert_eq!(
         node_at(nodes, 2)?,
         &node(
             StepIdx::new(2),
@@ -1580,22 +1591,22 @@ fn assert_exact_repeat(nodes: &[CompiledNode], constants: &[ConstValue]) -> Resu
     let check = node_at(nodes, 3)?;
     match &check.kind {
         CompiledNodeKind::RepeatCheck { attempt_slot, done } => {
-            assert_eq!((attempt_slot.get(), done.get()), (1, 4));
+            check_assert_eq!((attempt_slot.get(), done.get()), (1, 4));
         }
         other => return Err(format!("expected RepeatCheck, got {other:?}")),
     }
-    assert_eq!(check.output, NodeOutput::Slot(SlotIdx::new(1)));
-    assert_eq!(check.routing.next, NodeContinuation::Step(StepIdx::new(1)));
+    check_assert_eq!(check.output, NodeOutput::Slot(SlotIdx::new(1)));
+    check_assert_eq!(check.routing.next, NodeContinuation::Step(StepIdx::new(1)));
 
     let finish = node_at(nodes, 4)?;
     match &finish.kind {
         CompiledNodeKind::RepeatFinish { result } => {
-            assert_eq!(result.get(), 3);
+            check_assert_eq!(result.get(), 3);
         }
         other => return Err(format!("expected RepeatFinish, got {other:?}")),
     }
-    assert_eq!(finish.output, NodeOutput::Slot(SlotIdx::new(3)));
-    assert_eq!(finish.routing.next, NodeContinuation::Step(StepIdx::new(5)));
+    check_assert_eq!(finish.output, NodeOutput::Slot(SlotIdx::new(3)));
+    check_assert_eq!(finish.routing.next, NodeContinuation::Step(StepIdx::new(5)));
 
     Ok(())
 }
@@ -1610,7 +1621,7 @@ fn assert_exact_wait_event(nodes: &[CompiledNode]) -> Result<(), String> {
             let timeout = timeout_slot
                 .slot()
                 .ok_or_else(|| String::from("missing wait timeout slot"))?;
-            assert_eq!((event.get(), timeout.get()), (0, 1));
+            check_assert_eq!((event.get(), timeout.get()), (0, 1));
         }
         other => return Err(format!("expected WaitEvent, got {other:?}")),
     }
@@ -1627,12 +1638,12 @@ fn assert_exact_ask(nodes: &[CompiledNode]) -> Result<(), String> {
             let timeout = timeout_slot
                 .slot()
                 .ok_or_else(|| String::from("missing ask timeout slot"))?;
-            assert_eq!((prompt.get(), timeout.get()), (0, 1));
+            check_assert_eq!((prompt.get(), timeout.get()), (0, 1));
         }
         other => return Err(format!("expected Ask, got {other:?}")),
     }
     match &node_at(nodes, 1)?.kind {
-        CompiledNodeKind::AskResume { answer } => assert_eq!(answer.get(), 2),
+        CompiledNodeKind::AskResume { answer } => check_assert_eq!(answer.get(), 2),
         other => return Err(format!("expected AskResume, got {other:?}")),
     }
     Ok(())
@@ -1648,19 +1659,19 @@ fn assert_set_const_node(
     expected_i64: i64,
 ) -> Result<(), String> {
     let node = node_at(nodes, index)?;
-    assert_eq!(
+    check_assert_eq!(
         node.output.slot().map(|slot| slot.get()),
         expected_output,
         "SetConst node {index} output slot"
     );
-    assert_eq!(
+    check_assert_eq!(
         node.routing.next.step().map(|step| step.get()),
         expected_next,
         "SetConst node {index} next target"
     );
     match &node.kind {
         CompiledNodeKind::SetConst { value } => {
-            assert_eq!(
+            check_assert_eq!(
                 value.get(),
                 expected_const_idx,
                 "SetConst node {index} const index"
@@ -1669,7 +1680,7 @@ fn assert_set_const_node(
                 let constant = constants
                     .get(value.as_usize())
                     .ok_or_else(|| format!("missing constant at index {}", value.get()))?;
-                assert_eq!(
+                check_assert_eq!(
                     constant,
                     &ConstValue::I64(expected_i64),
                     "SetConst node {index} const payload"
@@ -1687,18 +1698,18 @@ fn assert_finish_node(
     expected_result_slot: u16,
 ) -> Result<(), String> {
     let node = node_at(nodes, index)?;
-    assert_eq!(
+    check_assert_eq!(
         node.output,
         NodeOutput::Discard,
         "Finish node {index} must not write output"
     );
-    assert_eq!(
+    check_assert_eq!(
         node.routing.next,
         NodeContinuation::End,
         "Finish node {index} must not fall through"
     );
     match &node.kind {
-        CompiledNodeKind::Finish { result } => assert_eq!(
+        CompiledNodeKind::Finish { result } => check_assert_eq!(
             result.get(),
             expected_result_slot,
             "Finish node {index} result slot"
@@ -1712,7 +1723,7 @@ fn assert_dense_node_ids(workflow: &CompiledWorkflow, case_name: &str) -> Result
     let parts = workflow.to_parts();
     for (index, node) in parts.nodes.iter().enumerate() {
         let expected = u16::try_from(index).map_err(|error| error.to_string())?;
-        assert_eq!(
+        check_assert_eq!(
             node.id.get(),
             expected,
             "case {case_name} node id must equal position"
@@ -1756,7 +1767,7 @@ fn assert_target(
     field: &str,
 ) -> Result<(), String> {
     let target_index = target.as_usize();
-    assert_eq!(
+    check_assert_eq!(
         target_index < node_count,
         true,
         "case {case_name} target field {field} must be in range"
@@ -1874,7 +1885,7 @@ fn compile_workflow_rejects_empty_body_in_scoped_primitives() -> Result<(), Stri
         let errors = compile_yaml_error(&yaml)?;
         let first = first_compile_error(&errors)?;
         if case_name == "for_each with empty body" {
-            assert_eq!(
+            check_assert_eq!(
                 first,
                 &CompileError::InvalidName {
                     field: "for_each.variable",
@@ -1883,7 +1894,7 @@ fn compile_workflow_rejects_empty_body_in_scoped_primitives() -> Result<(), Stri
             );
             let accepted = compile_yaml(&yaml.replace("variable: item", "variable: entry"))?;
             let parts = accepted.to_parts();
-            assert_eq!(
+            check_assert_eq!(
                 node_kind_names(&parts.nodes),
                 [
                     "BuildList",
@@ -1895,14 +1906,14 @@ fn compile_workflow_rejects_empty_body_in_scoped_primitives() -> Result<(), Stri
                     "Finish"
                 ]
             );
-            assert_eq!(
+            check_assert_eq!(
                 parts.constants.as_ref(),
                 &[ConstValue::Bool(false), ConstValue::Null]
             );
             let CompiledNodeKind::EvalExpr { expr } = node_at(&parts.nodes, 3)?.kind else {
                 return Err("empty append".into());
             };
-            assert_eq!(
+            check_assert_eq!(
                 parts
                     .expressions
                     .get(expr.as_usize())
@@ -1930,11 +1941,7 @@ fn compile_workflow_rejects_empty_body_in_scoped_primitives() -> Result<(), Stri
                 expected: exp,
                 ..
             } => {
-                assert_eq!(
-                    (*step, field.as_ref(), exp.as_ref()),
-                    expected,
-                    "case {case_name}"
-                );
+                check_assert_eq!((*step, *field, *exp), expected, "case {case_name}");
             }
             other => {
                 return Err(format!(
@@ -1978,7 +1985,7 @@ fn compile_workflow_rejects_terminal_only_scoped_bodies() -> Result<(), String> 
         let yaml = workflow_yaml(yaml_steps);
         let errors = compile_yaml_error(&yaml)?;
         let first = first_compile_error(&errors)?;
-        assert_eq!(first, &expected, "case {case_name}");
+        check_assert_eq!(first, &expected, "case {case_name}");
     }
     Ok(())
 }
@@ -2000,7 +2007,7 @@ fn compile_workflow_accepts_multi_step_together_branch() -> Result<(), String> {
     );
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
-    assert_eq!(
+    check_assert_eq!(
         node_kind_names(&parts.nodes),
         [
             "TogetherStart",
@@ -2015,15 +2022,15 @@ fn compile_workflow_accepts_multi_step_together_branch() -> Result<(), String> {
             "Finish"
         ]
     );
-    assert_eq!(parts.slot_count, 6);
+    check_assert_eq!(parts.slot_count, 6);
     assert_set_const_node(&parts.nodes, &parts.constants, 2, Some(3), Some(3), 0, 1)?;
     assert_set_const_node(&parts.nodes, &parts.constants, 3, Some(4), Some(4), 1, 2)?;
     assert_set_const_node(&parts.nodes, &parts.constants, 6, Some(5), Some(7), 2, 3)?;
-    assert!(
+    check_condition!(
         matches!(&node_at(&parts.nodes, 0)?.kind, CompiledNodeKind::TogetherStart { branches, join } if branches.as_ref() == [StepIdx::new(1), StepIdx::new(5)] && *join == StepIdx::new(8))
     );
     for (id, source, next) in [(4, 4, 5), (7, 5, 8)] {
-        assert_eq!(
+        check_assert_eq!(
             node_at(&parts.nodes, usize::from(id))?,
             &node(
                 StepIdx::new(id),
@@ -2035,7 +2042,7 @@ fn compile_workflow_accepts_multi_step_together_branch() -> Result<(), String> {
             )
         );
     }
-    assert_eq!(
+    check_assert_eq!(
         node_at(&parts.nodes, 8)?,
         &node(
             StepIdx::new(8),
@@ -2059,7 +2066,7 @@ fn compile_workflow_choose_two_branches_with_otherwise() -> Result<(), String> {
     );
     let workflow = compile_yaml(&yaml)?;
     let kinds = node_kind_names(workflow.to_parts().nodes.as_ref());
-    assert_eq!(
+    check_assert_eq!(
         kinds,
         vec!["EvalExpr", "ChooseSlot", "Finish"],
         "boolean setup and two-branch choose must compile to EvalExpr, ChooseSlot, Finish"
@@ -2075,7 +2082,7 @@ fn compile_workflow_choose_branch_body_emits_dense_order() -> Result<(), String>
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
     let kinds = node_kind_names(parts.nodes.as_ref());
-    assert_eq!(
+    check_assert_eq!(
         kinds,
         vec!["ChooseSlot", "SetConst", "Finish"],
         "choose body must preserve StepIdx-indexed node order"
@@ -2093,7 +2100,7 @@ fn compile_workflow_choose_rejects_unknown_otherwise_label() -> Result<(), Strin
     let first = first_compile_error(&errors)?;
     match first {
         CompileError::UnknownStepLabel { step, label } => {
-            assert_eq!(
+            check_assert_eq!(
                 (*step, label.as_ref()),
                 (0, "missing_label"),
                 "unknown otherwise label must report the actual label text"
@@ -2127,7 +2134,7 @@ fn compile_workflow_choose_rejects_65_branches() -> Result<(), String> {
             value,
             limit,
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 (*primitive, *field, *value, *limit),
                 ("choose", "branches", 65, 64),
                 "65-branch choose must fail with exact fanout limit error"
@@ -2154,17 +2161,17 @@ fn compile_workflow_choose_64_branches_accepted() -> Result<(), String> {
     ));
     let workflow = compile_yaml(&yaml)?;
     let kinds = node_kind_names(workflow.to_parts().nodes.as_ref());
-    assert_eq!(
+    check_assert_eq!(
         kinds.len(),
         2,
         "64-branch choose must compile to exactly 2 nodes (ChooseSlot + Finish)"
     );
-    assert_eq!(
+    check_assert_eq!(
         kinds.first().copied(),
         Some("ChooseSlot"),
         "first node must be ChooseSlot"
     );
-    assert_eq!(
+    check_assert_eq!(
         kinds.get(1).copied(),
         Some("Finish"),
         "second node must be Finish"
@@ -2194,11 +2201,11 @@ fn assert_two_set_collect_contract(workflow: &CompiledWorkflow) -> Result<(), St
 
     assert_dense_node_ids(workflow, "two_set_collect")?;
 
-    assert_set_const_node(&nodes, &constants, 1, Some(3), Some(2), 0, 1)?;
-    assert_set_const_node(&nodes, &constants, 2, Some(4), Some(3), 1, 2)?;
-    assert_finish_node(&nodes, 5, 0)?;
+    assert_set_const_node(nodes, constants, 1, Some(3), Some(2), 0, 1)?;
+    assert_set_const_node(nodes, constants, 2, Some(4), Some(3), 1, 2)?;
+    assert_finish_node(nodes, 5, 0)?;
 
-    let node0 = node_at(&nodes, 0)?;
+    let node0 = node_at(nodes, 0)?;
     match &node0.kind {
         CompiledNodeKind::CollectStart {
             source,
@@ -2225,7 +2232,7 @@ fn assert_two_set_collect_contract(workflow: &CompiledWorkflow) -> Result<(), St
         return Err("node0.next mismatch".to_string());
     }
 
-    let node3 = node_at(&nodes, 3)?;
+    let node3 = node_at(nodes, 3)?;
     match &node3.kind {
         CompiledNodeKind::CollectNext {
             collector_slot,
@@ -2239,7 +2246,7 @@ fn assert_two_set_collect_contract(workflow: &CompiledWorkflow) -> Result<(), St
         other => return Err(format!("expected CollectNext, got {other:?}")),
     }
 
-    let node4 = node_at(&nodes, 4)?;
+    let node4 = node_at(nodes, 4)?;
     match &node4.kind {
         CompiledNodeKind::CollectFinish { collector_slot } => {
             if collector_slot.get() != 1 {
@@ -2274,7 +2281,7 @@ fn assert_exact_for_each(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
             body,
             done,
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 (
                     input.get(),
                     item_slot.get(),
@@ -2287,8 +2294,8 @@ fn assert_exact_for_each(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
         }
         other => return Err(format!("expected ForEachStart, got {other:?}")),
     }
-    assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(2)));
-    assert_eq!(node0.routing.next, NodeContinuation::End);
+    check_assert_eq!(node0.output, NodeOutput::Slot(SlotIdx::new(2)));
+    check_assert_eq!(node0.routing.next, NodeContinuation::End);
 
     let node2 = node_at(nodes, 5)?;
     match &node2.kind {
@@ -2297,15 +2304,15 @@ fn assert_exact_for_each(nodes: &[CompiledNode], constants: &[ConstValue]) -> Re
             body,
             done,
         } => {
-            assert_eq!((iterator_slot.get(), body.get(), done.get()), (2, 3, 6));
+            check_assert_eq!((iterator_slot.get(), body.get(), done.get()), (2, 3, 6));
         }
         other => return Err(format!("expected ForEachNext, got {other:?}")),
     }
-    assert_eq!(node2.output, NodeOutput::Slot(SlotIdx::new(3)));
+    check_assert_eq!(node2.output, NodeOutput::Slot(SlotIdx::new(3)));
 
     let expected = for_each_contract::expected(false, &[1])?;
-    assert_eq!(nodes, expected.0.as_slice());
-    assert_eq!(constants, expected.1.as_slice());
+    check_assert_eq!(nodes, expected.0.as_slice());
+    check_assert_eq!(constants, expected.1.as_slice());
     Ok(())
 }
 
@@ -2314,7 +2321,7 @@ fn assert_two_set_for_each_contract(
     preamble: bool,
 ) -> Result<(), String> {
     let parts = workflow.to_parts();
-    assert_eq!(parts.entry, StepIdx::new(0), "entry must be step 0");
+    check_assert_eq!(parts.entry, StepIdx::new(0), "entry must be step 0");
     let nodes = &parts.nodes;
     let slot_count = parts.slot_count;
     let constants = &parts.constants;
@@ -2323,19 +2330,19 @@ fn assert_two_set_for_each_contract(
     assert_all_targets_in_range(workflow, "two_set_for_each")?;
 
     if preamble {
-        assert_eq!(nodes.len(), 10, "preamble layout must have 10 nodes");
-        assert_eq!(slot_count, 8, "preamble layout must have 8 slots");
-        assert_eq!(constants.len(), 4, "preamble layout must have 4 constants");
+        check_assert_eq!(nodes.len(), 10, "preamble layout must have 10 nodes");
+        check_assert_eq!(slot_count, 8, "preamble layout must have 8 slots");
+        check_assert_eq!(constants.len(), 4, "preamble layout must have 4 constants");
 
         assert_set_const_node(nodes, constants, 0, Some(0), Some(1), 0, 1)?;
 
         let node = node_at(nodes, 3)?;
-        assert_eq!(
+        check_assert_eq!(
             node.output.slot().map(|s| s.get()),
             Some(3),
             "Start output slot"
         );
-        assert_eq!(
+        check_assert_eq!(
             node.routing.next,
             NodeContinuation::End,
             "Start must not fall through"
@@ -2348,11 +2355,11 @@ fn assert_two_set_for_each_contract(
                 body,
                 done,
             } => {
-                assert_eq!(input.get(), 1, "Start input slot");
-                assert_eq!(item_slot.get(), 4, "Start item slot");
-                assert_eq!(limit.get(), 2, "Start limit slot");
-                assert_eq!(body.get(), 4, "Start body target");
-                assert_eq!(done.get(), 8, "Start done target");
+                check_assert_eq!(input.get(), 1, "Start input slot");
+                check_assert_eq!(item_slot.get(), 4, "Start item slot");
+                check_assert_eq!(limit.get(), 2, "Start limit slot");
+                check_assert_eq!(body.get(), 4, "Start body target");
+                check_assert_eq!(done.get(), 8, "Start done target");
             }
             other => return Err(format!("expected Start at node 1, got {other:?}")),
         }
@@ -2361,12 +2368,12 @@ fn assert_two_set_for_each_contract(
         assert_set_const_node(nodes, constants, 5, Some(7), Some(6), 3, 2)?;
 
         let node = node_at(nodes, 7)?;
-        assert_eq!(
+        check_assert_eq!(
             node.output.slot().map(|s| s.get()),
             Some(4),
             "Next output slot"
         );
-        assert_eq!(
+        check_assert_eq!(
             node.routing.next,
             NodeContinuation::End,
             "Next must not fall through"
@@ -2377,30 +2384,30 @@ fn assert_two_set_for_each_contract(
                 body,
                 done,
             } => {
-                assert_eq!(iterator_slot.get(), 3, "Next iterator slot");
-                assert_eq!(body.get(), 4, "Next body target");
-                assert_eq!(done.get(), 8, "Next done target");
+                check_assert_eq!(iterator_slot.get(), 3, "Next iterator slot");
+                check_assert_eq!(body.get(), 4, "Next body target");
+                check_assert_eq!(done.get(), 8, "Next done target");
             }
             other => return Err(format!("expected Next at node 4, got {other:?}")),
         }
 
         assert_finish_node(nodes, 9, 0)?;
     } else {
-        assert_eq!(nodes.len(), 9, "non-preamble layout must have 9 nodes");
-        assert_eq!(slot_count, 7, "non-preamble layout must have 7 slots");
-        assert_eq!(
+        check_assert_eq!(nodes.len(), 9, "non-preamble layout must have 9 nodes");
+        check_assert_eq!(slot_count, 7, "non-preamble layout must have 7 slots");
+        check_assert_eq!(
             constants.len(),
             3,
             "non-preamble layout must have 3 constants"
         );
 
         let node = node_at(nodes, 2)?;
-        assert_eq!(
+        check_assert_eq!(
             node.output.slot().map(|s| s.get()),
             Some(2),
             "Start output slot"
         );
-        assert_eq!(
+        check_assert_eq!(
             node.routing.next,
             NodeContinuation::End,
             "Start must not fall through"
@@ -2413,11 +2420,11 @@ fn assert_two_set_for_each_contract(
                 body,
                 done,
             } => {
-                assert_eq!(input.get(), 0, "Start input slot");
-                assert_eq!(item_slot.get(), 3, "Start item slot");
-                assert_eq!(limit.get(), 2, "Start limit slot");
-                assert_eq!(body.get(), 3, "Start body target");
-                assert_eq!(done.get(), 7, "Start done target");
+                check_assert_eq!(input.get(), 0, "Start input slot");
+                check_assert_eq!(item_slot.get(), 3, "Start item slot");
+                check_assert_eq!(limit.get(), 2, "Start limit slot");
+                check_assert_eq!(body.get(), 3, "Start body target");
+                check_assert_eq!(done.get(), 7, "Start done target");
             }
             other => return Err(format!("expected Start at node 0, got {other:?}")),
         }
@@ -2426,12 +2433,12 @@ fn assert_two_set_for_each_contract(
         assert_set_const_node(nodes, constants, 4, Some(6), Some(5), 2, 2)?;
 
         let node = node_at(nodes, 6)?;
-        assert_eq!(
+        check_assert_eq!(
             node.output.slot().map(|s| s.get()),
             Some(3),
             "Next output slot"
         );
-        assert_eq!(
+        check_assert_eq!(
             node.routing.next,
             NodeContinuation::End,
             "Next must not fall through"
@@ -2442,9 +2449,9 @@ fn assert_two_set_for_each_contract(
                 body,
                 done,
             } => {
-                assert_eq!(iterator_slot.get(), 2, "Next iterator slot");
-                assert_eq!(body.get(), 3, "Next body target");
-                assert_eq!(done.get(), 7, "Next done target");
+                check_assert_eq!(iterator_slot.get(), 2, "Next iterator slot");
+                check_assert_eq!(body.get(), 3, "Next body target");
+                check_assert_eq!(done.get(), 7, "Next done target");
             }
             other => return Err(format!("expected Next at node 3, got {other:?}")),
         }
@@ -2454,11 +2461,11 @@ fn assert_two_set_for_each_contract(
 
     let (expected_nodes, expected_constants, expected_slots) =
         for_each_contract::expected(preamble, &[1, 2])?;
-    assert_eq!(parts.nodes.as_ref(), expected_nodes.as_slice());
-    assert_eq!(parts.constants.as_ref(), expected_constants.as_slice());
-    assert_eq!(parts.slot_count, expected_slots);
-    assert_eq!(parts.expressions.len(), 2);
-    assert_eq!(
+    check_assert_eq!(parts.nodes.as_ref(), expected_nodes.as_slice());
+    check_assert_eq!(parts.constants.as_ref(), expected_constants.as_slice());
+    check_assert_eq!(parts.slot_count, expected_slots);
+    check_assert_eq!(parts.expressions.len(), 2);
+    check_assert_eq!(
         parts
             .expressions
             .iter()

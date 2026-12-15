@@ -1,4 +1,3 @@
-
 #[test]
 fn parse_helper_contains() {
     use crate::expression::ExpressionHelper;
@@ -99,7 +98,6 @@ fn parse_helper_unknown_returns_none() {
     assert_eq!(parse_helper("unknown_helper"), None);
 }
 
-
 #[test]
 fn expression_literal_null() {
     use crate::expression::ExpressionLiteral;
@@ -129,23 +127,22 @@ fn expression_literal_i64() {
 }
 
 #[test]
-fn expression_literal_text() {
+fn expression_literal_text() -> Result<(), Box<dyn std::error::Error>> {
     use crate::expression::ExpressionLiteral;
     let lit = ExpressionLiteral::Text(Box::from("hello"));
     if let ExpressionLiteral::Text(s) = lit {
-        assert_eq!(s.as_ref(), "hello");
+        check_assert_eq!(s.as_ref(), "hello");
     } else {
-        panic!("expected text literal");
+        return Err("expected text literal".into());
     }
+    Ok(())
 }
-
 
 #[test]
 fn workflow_digest_from_bytes_creates_digest() {
     use vb_core::WorkflowDigest;
     let _digest = WorkflowDigest::from_bytes([0u8; 32]);
 }
-
 
 #[test]
 fn compile_error_source_too_large_code() {
@@ -171,7 +168,6 @@ fn compile_error_unknown_reference_root_code() {
     assert_eq!(error.code().as_str(), "UNKNOWN_REFERENCE");
 }
 
-
 #[test]
 fn yaml_limits_default() {
     use crate::YamlLimits;
@@ -195,4 +191,3 @@ fn yaml_limits_custom() {
     assert_eq!(limits.max_source_bytes, 100);
     assert_eq!(limits.max_depth, 10);
 }
-

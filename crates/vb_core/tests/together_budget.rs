@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::budget::{BudgetDimension, WholeWorkflowBudget};
 use vb_core::workflow::node;
 use vb_core::{
@@ -145,18 +149,18 @@ fn parts(scopes: Vec<Body>) -> TestResult<WorkflowParts> {
 fn check(scopes: Vec<Body>, parallel: u16, fanout: u16) -> TestResult {
     let parts = parts(scopes)?;
     let budget = WholeWorkflowBudget::compute(&parts.nodes, parts.entry, &parts.resource_contract)?;
-    assert_eq!(budget.max_parallel_in_flight, parallel);
-    assert_eq!(budget.max_fanout, fanout);
-    assert_eq!(budget.max_together_branches, fanout);
+    check_assert_eq!(budget.max_parallel_in_flight, parallel);
+    check_assert_eq!(budget.max_fanout, fanout);
+    check_assert_eq!(budget.max_together_branches, fanout);
     let workflow = CompiledWorkflow::try_from_parts(parts.clone())?;
-    assert_eq!(workflow.resource_contract(), ResourceContract::DEFAULT);
-    assert_eq!(
+    check_assert_eq!(workflow.resource_contract(), ResourceContract::DEFAULT);
+    check_assert_eq!(
         vb_core::budget::compute_max_parallel_in_flight(
             (0..workflow.node_count()).filter_map(|index| workflow.node(StepIdx::new(index))),
         )?,
         parallel,
     );
-    assert_eq!(workflow.to_parts(), parts);
+    check_assert_eq!(workflow.to_parts(), parts);
     Ok(())
 }
 
@@ -181,8 +185,8 @@ fn nested_parallel_policy_boundary_stays_enforced() -> TestResult {
     check(vec![nested(&[64, 64, 64, 64])], 256, 64)?;
     let parts = parts(vec![nested(&[64, 64, 64, 64, 64])])?;
     let budget = WholeWorkflowBudget::compute(&parts.nodes, parts.entry, &parts.resource_contract)?;
-    assert_eq!(budget.max_parallel_in_flight, 320);
-    assert_eq!(
+    check_assert_eq!(budget.max_parallel_in_flight, 320);
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::BudgetPolicyExceeded {
             detail: BudgetDimension::Parallel,

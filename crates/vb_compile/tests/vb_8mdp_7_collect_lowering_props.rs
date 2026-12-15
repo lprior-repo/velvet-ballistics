@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use proptest::prelude::*;
 use vb_compile::compile_workflow;
 use vb_core::workflow::NodeContinuation;
@@ -216,17 +220,18 @@ fn collect_defaults_missing_items_to_one() -> Result<(), String> {
         CompiledNodeKind::CollectStart {
             limit, page_size, ..
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 limit.get(),
                 1,
                 "default limit (pages) should be 1 when omitted"
             );
-            assert_eq!(
-                *page_size, 1,
+            check_assert_eq!(
+                *page_size,
+                1,
                 "default page_size (items) should be 1 when omitted"
             );
         }
-        other => assert!(false, "expected CollectStart, got {other:?}"),
+        other => return Err(format!("expected CollectStart, got {other:?}")),
     }
     Ok(())
 }
@@ -279,39 +284,39 @@ fn collect_two_step_body_scales_edges() -> Result<(), String> {
 
     let result = compile_workflow(yaml.as_bytes());
     let wf = result.map_err(|e| format!("two-step collect should compile: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         wf.node_count(),
         6,
         "N=2 body emits 5 collect nodes + finish"
     );
 
     let start = node_at(&wf, 0).ok_or_else(|| "CollectStart must exist at id 0".to_owned())?;
-    assert!(matches!(&start.kind, CompiledNodeKind::CollectStart { .. }));
+    check_condition!(matches!(&start.kind, CompiledNodeKind::CollectStart { .. }));
     let advance = node_at(&wf, 3).ok_or_else(|| "CollectNext must exist at id 3".to_owned())?;
-    assert!(matches!(
+    check_condition!(matches!(
         &advance.kind,
         CompiledNodeKind::CollectNext { .. }
     ));
     let finish_node =
         node_at(&wf, 4).ok_or_else(|| "CollectFinish must exist at id 4".to_owned())?;
-    assert!(matches!(
+    check_condition!(matches!(
         &finish_node.kind,
         CompiledNodeKind::CollectFinish { .. }
     ));
 
     match &start.kind {
         CompiledNodeKind::CollectStart { body, done, .. } => {
-            assert_eq!(body.get(), 1, "body = id+1 = 1");
-            assert_eq!(done.get(), 4, "done = id+N+2 = 4");
+            check_assert_eq!(body.get(), 1, "body = id+1 = 1");
+            check_assert_eq!(done.get(), 4, "done = id+N+2 = 4");
         }
-        _ => assert!(false, "expected CollectStart"),
+        _ => return Err("expected CollectStart".into()),
     }
     match &advance.kind {
         CompiledNodeKind::CollectNext { body, done, .. } => {
-            assert_eq!(body.get(), 1, "advance body = id+1 = 1");
-            assert_eq!(done.get(), 4, "advance done = id+N+2 = 4");
+            check_assert_eq!(body.get(), 1, "advance body = id+1 = 1");
+            check_assert_eq!(done.get(), 4, "advance done = id+N+2 = 4");
         }
-        _ => assert!(false, "expected CollectNext"),
+        _ => return Err("expected CollectNext".into()),
     }
     Ok(())
 }
@@ -343,28 +348,28 @@ fn collect_with_moderate_preamble_has_correct_offsets() -> Result<(), String> {
         result.map_err(|e| format!("collect after 100-step preamble should compile: {e:?}"))?;
 
     let start = node_at(&wf, 100).ok_or_else(|| "CollectStart must exist at id 100".to_owned())?;
-    assert!(matches!(&start.kind, CompiledNodeKind::CollectStart { .. }));
-    assert_eq!(start.id.get(), 100);
+    check_condition!(matches!(&start.kind, CompiledNodeKind::CollectStart { .. }));
+    check_assert_eq!(start.id.get(), 100);
 
     let set_node = node_at(&wf, 101).ok_or_else(|| "SetConst must exist at id 101".to_owned())?;
-    assert!(matches!(&set_node.kind, CompiledNodeKind::SetConst { .. }));
+    check_condition!(matches!(&set_node.kind, CompiledNodeKind::SetConst { .. }));
 
     let page = node_at(&wf, 102).ok_or_else(|| "CollectNext must exist at id 102".to_owned())?;
-    assert!(matches!(&page.kind, CompiledNodeKind::CollectNext { .. }));
+    check_condition!(matches!(&page.kind, CompiledNodeKind::CollectNext { .. }));
 
     let finish_node =
         node_at(&wf, 103).ok_or_else(|| "CollectFinish must exist at id 103".to_owned())?;
-    assert!(matches!(
+    check_condition!(matches!(
         &finish_node.kind,
         CompiledNodeKind::CollectFinish { .. }
     ));
 
     match &start.kind {
         CompiledNodeKind::CollectStart { body, done, .. } => {
-            assert_eq!(body.get(), 101, "body = id+1 = 101");
-            assert_eq!(done.get(), 103, "done = id+3 = 103");
+            check_assert_eq!(body.get(), 101, "body = id+1 = 101");
+            check_assert_eq!(done.get(), 103, "done = id+3 = 103");
         }
-        _ => assert!(false, "expected CollectStart"),
+        _ => return Err("expected CollectStart".into()),
     }
     Ok(())
 }
@@ -540,7 +545,7 @@ fn canonical_collect_product_overflow_is_exact() -> Result<(), String> {
     let yaml = collect_yaml("0", Some(u32::MAX), Some(2), "42");
     match compile_workflow(yaml.as_bytes()) {
         Err(errors) => {
-            assert_eq!(
+            check_assert_eq!(
                 errors,
                 vb_compile::CompileErrors(vec![vb_compile::CompileError::StepFieldShape {
                     step: 0,

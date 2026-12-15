@@ -94,22 +94,23 @@ fn parts() -> WorkflowParts {
 }
 
 #[test]
-fn constructor_stays_closed_pending_ir_validation() -> Result<(), WorkflowError> {
+fn constructor_stays_closed_pending_ir_validation() -> Result<(), Box<dyn std::error::Error>> {
     let original = parts();
     let workflow = CompiledWorkflow::try_from_concurrent_parts(original.clone())?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(
+    check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(
         workflow
             .concurrent_requirements()
             .map(|r| (r.frames(), r.groups())),
         Some((2, 1))
     );
-    assert_eq!(workflow.to_parts(), original);
+    check_assert_eq!(workflow.to_parts(), original);
     Ok(())
 }
 
 #[test]
-fn checked_budget_constructor_rejects_missing_join_output() -> Result<(), WorkflowError> {
+fn checked_budget_constructor_rejects_missing_join_output() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut malformed = parts();
     malformed
         .nodes
@@ -118,7 +119,7 @@ fn checked_budget_constructor_rejects_missing_join_output() -> Result<(), Workfl
             step: StepIdx::new(3),
         })?
         .output = NodeOutput::Discard;
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(malformed).map(|_| ()),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(3)

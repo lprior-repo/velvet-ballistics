@@ -1,6 +1,6 @@
-
 #[test]
-fn canonical_primitive_name_together_returns_together_direct() {
+fn canonical_primitive_name_together_returns_together_direct()
+-> Result<(), Box<dyn std::error::Error>> {
     use crate::mod_compile_lowering::canonical_primitive_name;
     use crate::{StepPrimitive, TogetherBranch};
 
@@ -10,16 +10,18 @@ fn canonical_primitive_name_together_returns_together_direct() {
             steps: vec![],
         }],
     };
-    let name = canonical_primitive_name(&together).expect("known variant");
-    assert_eq!(
-        name, "together",
+    let name = canonical_primitive_name(&together)?;
+    check_assert_eq!(
+        name,
+        "together",
         "canonical_primitive_name(Together) must return 'together', not 'parallel'"
     );
+    Ok(())
 }
 
-
 #[test]
-fn canonical_primitive_name_returns_correct_names_for_all_variants() {
+fn canonical_primitive_name_returns_correct_names_for_all_variants()
+-> Result<(), Box<dyn std::error::Error>> {
     use crate::mod_compile_lowering::canonical_primitive_name;
     use crate::{ChooseBranch, ScalarValue, StepPrimitive, TogetherBranch};
 
@@ -50,7 +52,7 @@ fn canonical_primitive_name_returns_correct_names_for_all_variants() {
                     when: "true".into(),
                     steps: vec![],
                 }],
-                otherwise: None.into(),
+                otherwise: None,
             },
             "choose",
         ),
@@ -121,17 +123,19 @@ fn canonical_primitive_name_returns_correct_names_for_all_variants() {
     ];
 
     for (primitive, expected_name) in &cases {
-        let name = canonical_primitive_name(primitive).expect("known variant");
-        assert_eq!(
-            name, *expected_name,
+        let name = canonical_primitive_name(primitive)?;
+        check_assert_eq!(
+            name,
+            *expected_name,
             "canonical_primitive_name({expected_name}) should return \"{expected_name}\""
         );
     }
+    Ok(())
 }
 
-
 #[test]
-fn test_single_branch_together_produces_deterministic_digest() {
+fn test_single_branch_together_produces_deterministic_digest()
+-> Result<(), Box<dyn std::error::Error>> {
     let yaml = "\
 version: velvet-ballistics/v1
 name: single-branch-together
@@ -152,28 +156,29 @@ steps:
       result: 0
 ";
 
-    let source = crate::parse_workflow_source(yaml).expect("single-branch parse");
-    let workflow = crate::compile_source(&source).expect("single-branch compile");
+    let source = crate::parse_workflow_source(yaml)?;
+    let workflow = crate::compile_source(&source)?;
 
     let digest = workflow.digest();
     let is_all_zero = digest.as_bytes().iter().all(|&b| b == 0);
-    assert!(
+    check_condition!(
         !is_all_zero,
         "single-branch together digest must not be all zeros"
     );
 
-    let source2 = crate::parse_workflow_source(yaml).expect("parse 2");
-    let workflow2 = crate::compile_source(&source2).expect("compile 2");
-    assert_eq!(
+    let source2 = crate::parse_workflow_source(yaml)?;
+    let workflow2 = crate::compile_source(&source2)?;
+    check_assert_eq!(
         digest,
         workflow2.digest(),
         "single-branch together digest must be deterministic"
     );
+    Ok(())
 }
 
-
 #[test]
-fn test_many_branch_together_produces_deterministic_digest() {
+fn test_many_branch_together_produces_deterministic_digest()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut yaml = String::from(
         "version: velvet-ballistics/v1\nname: many-branch-test\nwhen:\n  manual: {}\nsteps:\n  - id: fanout\n    together:\n      branches:\n",
     );
@@ -184,28 +189,29 @@ fn test_many_branch_together_produces_deterministic_digest() {
     }
     yaml.push_str("  - id: done\n    finish:\n      result: 0\n");
 
-    let source = crate::parse_workflow_source(&yaml).expect("many-branch parse");
-    let workflow = crate::compile_source(&source).expect("many-branch compile");
+    let source = crate::parse_workflow_source(&yaml)?;
+    let workflow = crate::compile_source(&source)?;
 
     let digest = workflow.digest();
     let is_all_zero = digest.as_bytes().iter().all(|&b| b == 0);
-    assert!(
+    check_condition!(
         !is_all_zero,
         "many-branch (10) together digest must not be all zeros"
     );
 
-    let source2 = crate::parse_workflow_source(&yaml).expect("parse 2");
-    let workflow2 = crate::compile_source(&source2).expect("compile 2");
-    assert_eq!(
+    let source2 = crate::parse_workflow_source(&yaml)?;
+    let workflow2 = crate::compile_source(&source2)?;
+    check_assert_eq!(
         digest,
         workflow2.digest(),
         "many-branch together digest must be deterministic"
     );
+    Ok(())
 }
 
-
 #[test]
-fn test_empty_sub_steps_within_together_branch_produces_deterministic_digest() {
+fn test_empty_sub_steps_within_together_branch_produces_deterministic_digest()
+-> Result<(), Box<dyn std::error::Error>> {
     use crate::mod_compile_lowering::digest_step_primitive;
     use crate::{StepPrimitive, TogetherBranch};
     use vb_core::WorkflowDigest;
@@ -218,49 +224,49 @@ fn test_empty_sub_steps_within_together_branch_produces_deterministic_digest() {
     };
 
     let mut hasher1 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher1, &together).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher1, &together)?;
     let digest1 = WorkflowDigest::from_bytes(hasher1.finalize().into());
 
     let is_all_zero = digest1.as_bytes().iter().all(|&b| b == 0);
-    assert!(
+    check_condition!(
         !is_all_zero,
         "digest for empty branch must not be all zeros"
     );
 
     let mut hasher2 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher2, &together).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher2, &together)?;
     let digest2 = WorkflowDigest::from_bytes(hasher2.finalize().into());
-    assert_eq!(
-        digest1, digest2,
+    check_assert_eq!(
+        digest1,
+        digest2,
         "empty-branch digest must be deterministic"
     );
+    Ok(())
 }
 
-
 #[test]
-fn test_zero_branch_together_produces_deterministic_digest() {
+fn test_zero_branch_together_produces_deterministic_digest()
+-> Result<(), Box<dyn std::error::Error>> {
     use crate::StepPrimitive;
     use crate::mod_compile_lowering::digest_step_primitive;
     use vb_core::WorkflowDigest;
 
-    let together = StepPrimitive::Together {
-        branches: vec![],
-    };
+    let together = StepPrimitive::Together { branches: vec![] };
 
     let mut hasher1 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher1, &together).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher1, &together)?;
     let digest1 = WorkflowDigest::from_bytes(hasher1.finalize().into());
 
     let is_all_zero = digest1.as_bytes().iter().all(|&b| b == 0);
-    assert!(
+    check_condition!(
         !is_all_zero,
         "digest for zero-branch together must not be all zeros"
     );
 
     let mut hasher2 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher2, &together).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher2, &together)?;
     let digest2 = WorkflowDigest::from_bytes(hasher2.finalize().into());
-    assert_eq!(digest1, digest2, "zero-branch digest must be deterministic");
+    check_assert_eq!(digest1, digest2, "zero-branch digest must be deterministic");
 
     let single = StepPrimitive::Together {
         branches: vec![crate::TogetherBranch {
@@ -269,17 +275,19 @@ fn test_zero_branch_together_produces_deterministic_digest() {
         }],
     };
     let mut hasher3 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher3, &single).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher3, &single)?;
     let digest3 = WorkflowDigest::from_bytes(hasher3.finalize().into());
-    assert_ne!(
-        digest1, digest3,
+    check_assert_ne!(
+        digest1,
+        digest3,
         "zero-branch and single-branch digests must differ (branch count changed)"
     );
+    Ok(())
 }
 
-
 #[test]
-fn test_digest_step_primitive_with_for_each_sub_step_produces_deterministic_digest() {
+fn test_digest_step_primitive_with_for_each_sub_step_produces_deterministic_digest()
+-> Result<(), Box<dyn std::error::Error>> {
     use crate::mod_compile_lowering::digest_step_primitive;
     use crate::{StepAst, StepPrimitive, TogetherBranch};
     use vb_core::WorkflowDigest;
@@ -307,16 +315,16 @@ fn test_digest_step_primitive_with_for_each_sub_step_produces_deterministic_dige
     };
 
     let mut hasher1 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher1, &together).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher1, &together)?;
     let digest1 = WorkflowDigest::from_bytes(hasher1.finalize().into());
 
     let is_all_zero = digest1.as_bytes().iter().all(|&b| b == 0);
-    assert!(!is_all_zero, "foreach-sub digest must not be all zeros");
+    check_condition!(!is_all_zero, "foreach-sub digest must not be all zeros");
 
     let mut hasher2 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher2, &together).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher2, &together)?;
     let digest2 = WorkflowDigest::from_bytes(hasher2.finalize().into());
-    assert_eq!(digest1, digest2, "foreach-sub digest must be deterministic");
+    check_assert_eq!(digest1, digest2, "foreach-sub digest must be deterministic");
 
     let foreach_sub_diff_id = StepAst {
         id: "different-foreach-id".into(),
@@ -340,10 +348,11 @@ fn test_digest_step_primitive_with_for_each_sub_step_produces_deterministic_dige
         }],
     };
     let mut hasher3 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher3, &together_diff_id).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher3, &together_diff_id)?;
     let digest3 = WorkflowDigest::from_bytes(hasher3.finalize().into());
-    assert_ne!(
-        digest1, digest3,
+    check_assert_ne!(
+        digest1,
+        digest3,
         "different foreach sub-step ID must produce different digest"
     );
 
@@ -367,17 +376,19 @@ fn test_digest_step_primitive_with_for_each_sub_step_produces_deterministic_dige
         }],
     };
     let mut hasher4 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher4, &together_set).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher4, &together_set)?;
     let digest4 = WorkflowDigest::from_bytes(hasher4.finalize().into());
-    assert_ne!(
-        digest1, digest4,
+    check_assert_ne!(
+        digest1,
+        digest4,
         "ForEach vs Set sub-step must produce different digests (different primitive hash)"
     );
+    Ok(())
 }
 
-
 #[test]
-fn test_digest_step_primitive_other_arm_produces_deterministic_digest() {
+fn test_digest_step_primitive_other_arm_produces_deterministic_digest()
+-> Result<(), Box<dyn std::error::Error>> {
     use crate::mod_compile_lowering::digest_step_primitive;
     use crate::{ChooseBranch, ScalarValue, StepPrimitive};
     use vb_core::WorkflowDigest;
@@ -397,7 +408,7 @@ fn test_digest_step_primitive_other_arm_produces_deterministic_digest() {
                     when: "true".into(),
                     steps: vec![],
                 }],
-                otherwise: None.into(),
+                otherwise: None,
             },
         ),
         (
@@ -459,20 +470,21 @@ fn test_digest_step_primitive_other_arm_produces_deterministic_digest() {
 
     for (name, primitive) in &other_variants {
         let mut hasher = blake3::Hasher::new();
-        digest_step_primitive(&mut hasher, primitive).expect("test: branch count within u16");
+        digest_step_primitive(&mut hasher, primitive)?;
         let digest = WorkflowDigest::from_bytes(hasher.finalize().into());
 
         let is_all_zero = digest.as_bytes().iter().all(|&b| b == 0);
-        assert!(
+        check_condition!(
             !is_all_zero,
             "digest_step_primitive other arm for '{name}' must produce non-zero digest"
         );
 
         let mut hasher2 = blake3::Hasher::new();
-        digest_step_primitive(&mut hasher2, primitive).expect("test: branch count within u16");
+        digest_step_primitive(&mut hasher2, primitive)?;
         let digest2 = WorkflowDigest::from_bytes(hasher2.finalize().into());
-        assert_eq!(
-            digest, digest2,
+        check_assert_eq!(
+            digest,
+            digest2,
             "digest_step_primitive other arm for '{name}' must be deterministic"
         );
     }
@@ -480,21 +492,23 @@ fn test_digest_step_primitive_other_arm_produces_deterministic_digest() {
     let mut digests_seen: Vec<WorkflowDigest> = Vec::new();
     for (_name, primitive) in &other_variants {
         let mut hasher = blake3::Hasher::new();
-        digest_step_primitive(&mut hasher, primitive).expect("test: branch count within u16");
+        digest_step_primitive(&mut hasher, primitive)?;
         let digest = WorkflowDigest::from_bytes(hasher.finalize().into());
         for seen in &digests_seen {
-            assert_ne!(
-                digest, *seen,
+            check_assert_ne!(
+                digest,
+                *seen,
                 "different other-arm primitives must produce different digests"
             );
         }
         digests_seen.push(digest);
     }
+    Ok(())
 }
 
-
 #[test]
-fn test_digest_sub_step_produces_deterministic_nonzero_digest() {
+fn test_digest_sub_step_produces_deterministic_nonzero_digest()
+-> Result<(), Box<dyn std::error::Error>> {
     use crate::mod_compile_lowering::digest_step_primitive;
     use crate::{StepAst, StepPrimitive, TogetherBranch};
     use vb_core::WorkflowDigest;
@@ -520,20 +534,21 @@ fn test_digest_sub_step_produces_deterministic_nonzero_digest() {
     };
 
     let mut hasher1 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher1, &together).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher1, &together)?;
     let digest1 = WorkflowDigest::from_bytes(hasher1.finalize().into());
 
     let is_all_zero = digest1.as_bytes().iter().all(|&b| b == 0);
-    assert!(
+    check_condition!(
         !is_all_zero,
         "digest including sub-step must not be all zeros"
     );
 
     let mut hasher2 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher2, &together).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher2, &together)?;
     let digest2 = WorkflowDigest::from_bytes(hasher2.finalize().into());
-    assert_eq!(
-        digest1, digest2,
+    check_assert_eq!(
+        digest1,
+        digest2,
         "digest including sub-step must be deterministic"
     );
 
@@ -548,10 +563,11 @@ fn test_digest_sub_step_produces_deterministic_nonzero_digest() {
         }],
     };
     let mut hasher3 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher3, &together_diff).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher3, &together_diff)?;
     let digest3 = WorkflowDigest::from_bytes(hasher3.finalize().into());
-    assert_ne!(
-        digest1, digest3,
+    check_assert_ne!(
+        digest1,
+        digest3,
         "different sub-step ID must produce different digest (digest_sub_step hashes id)"
     );
 
@@ -569,10 +585,12 @@ fn test_digest_sub_step_produces_deterministic_nonzero_digest() {
         }],
     };
     let mut hasher4 = blake3::Hasher::new();
-    digest_step_primitive(&mut hasher4, &together_diff_val).expect("test: branch count within u16");
+    digest_step_primitive(&mut hasher4, &together_diff_val)?;
     let digest4 = WorkflowDigest::from_bytes(hasher4.finalize().into());
-    assert_ne!(
-        digest1, digest4,
+    check_assert_ne!(
+        digest1,
+        digest4,
         "different sub-step value must produce different digest (digest_sub_step hashes primitive)"
     );
+    Ok(())
 }

@@ -158,10 +158,10 @@ fn nested_join_result_must_be_definite() {
 #[test]
 fn zero_nested_for_each_still_returns_list() {
     let mut parts = nested(4);
-    if let Some(node) = parts.nodes.iter_mut().find(|n| n.id == StepIdx::new(0)) {
-        if let K::ForEachConcurrentStart { limit, .. } = &mut node.kind {
-            *limit = 0u32.into();
-        }
+    if let Some(node) = parts.nodes.iter_mut().find(|n| n.id == StepIdx::new(0))
+        && let K::ForEachConcurrentStart { limit, .. } = &mut node.kind
+    {
+        *limit = 0u32.into();
     }
     let result = validate_slot_flow(&parts);
     assert_eq!(result, Ok(()));

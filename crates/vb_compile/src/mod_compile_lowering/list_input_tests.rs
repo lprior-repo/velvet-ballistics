@@ -34,8 +34,8 @@ fn declared_bounds_and_numeric_elements_follow_proven_slot_copies() -> TestResul
         None,
     ));
     for raw in [0, 1, 2] {
-        assert_eq!(input_limit(SlotIdx::new(raw), &builder)?, 2);
-        assert_eq!(
+        check_assert_eq!(input_limit(SlotIdx::new(raw), &builder)?, 2);
+        check_assert_eq!(
             item_type(
                 SlotIdx::new(raw),
                 &builder,
@@ -89,8 +89,8 @@ fn static_lengths_and_homogeneous_or_mixed_element_types_are_exact() -> TestResu
             Some(output),
             None,
         ));
-        assert_eq!(input_limit(output, &builder)?, len);
-        assert_eq!(
+        check_assert_eq!(input_limit(output, &builder)?, len);
+        check_assert_eq!(
             item_type(
                 output,
                 &builder,
@@ -110,11 +110,11 @@ fn static_lengths_and_homogeneous_or_mixed_element_types_are_exact() -> TestResu
 #[test]
 fn unknown_origins_use_the_existing_global_cap_without_inventing_inputs() -> TestResult {
     let builder = SlotCompiler::new();
-    assert_eq!(
+    check_assert_eq!(
         input_limit(SlotIdx::new(9), &builder)?,
         u32::try_from(vb_core::limits::MAX_LIST_ITEMS_PER_VALUE)?
     );
-    assert_eq!(
+    check_assert_eq!(
         item_type(
             SlotIdx::new(9),
             &builder,
@@ -127,7 +127,7 @@ fn unknown_origins_use_the_existing_global_cap_without_inventing_inputs() -> Tes
         ),
         ExprType::Unknown
     );
-    assert_eq!(builder.input_slots.as_slice(), []);
+    check_assert_eq!(builder.input_slots.as_slice(), []);
     Ok(())
 }
 

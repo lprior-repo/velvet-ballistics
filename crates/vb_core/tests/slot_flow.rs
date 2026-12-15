@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 mod slot_flow_support;
 use slot_flow_support::*;
 use vb_core::workflow::{
@@ -132,8 +136,8 @@ fn assert_constructor_error(
     else {
         return Err("expected typed constructor slot-flow failure".into());
     };
-    assert_eq!(step, expected_step);
-    assert_eq!(slot, expected_slot);
-    assert_eq!(reason, expected_reason);
+    check_assert_eq!(step, expected_step);
+    check_assert_eq!(slot, expected_slot);
+    check_assert_eq!(reason, expected_reason);
     Ok(())
 }

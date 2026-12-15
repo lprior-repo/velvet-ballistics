@@ -130,7 +130,8 @@ mod tests {
     }
 
     #[test]
-    fn named_workflow_error_respects_prelude_prefix_offset() -> Result<(), CompileError> {
+    fn named_workflow_error_respects_prelude_prefix_offset()
+    -> Result<(), Box<dyn std::error::Error>> {
         let steps = [set_step("first"), set_step("second")];
         let layout = canonical_layout(&steps, 2)?;
         let error = named_workflow_error(
@@ -141,7 +142,7 @@ mod tests {
             &steps,
             &layout,
         );
-        assert!(matches!(
+        check_condition!(matches!(
             error,
             CompileError::BackwardEdgeNamed {
                 from: 3,
@@ -159,7 +160,7 @@ mod tests {
             &steps,
             &layout,
         );
-        assert!(matches!(
+        check_condition!(matches!(
             prelude_edge,
             CompileError::BackwardEdgeNamed {
                 from: 2,

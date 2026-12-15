@@ -138,27 +138,30 @@ proptest! {
 
         if result.is_ok() {
             let nodes = builder.nodes.as_slice();
+            let [start, body, advance, finish] = nodes else {
+                return Err(proptest::test_runner::TestCaseError::fail("expected exactly four lowered nodes"));
+            };
             prop_assert_eq!(nodes.len(), 4, "exactly 4 nodes emitted");
 
-            prop_assert_eq!(nodes[0].id.get(), id, "node 0 id = id");
-            prop_assert_eq!(nodes[1].id.get(), id + 1, "node 1 id = id+1");
-            prop_assert_eq!(nodes[2].id.get(), id + 2, "node 2 id = id+2");
-            prop_assert_eq!(nodes[3].id.get(), id + 3, "node 3 id = id+3");
+            prop_assert_eq!(start.id.get(), id, "node 0 id = id");
+            prop_assert_eq!(body.id.get(), id + 1, "node 1 id = id+1");
+            prop_assert_eq!(advance.id.get(), id + 2, "node 2 id = id+2");
+            prop_assert_eq!(finish.id.get(), id + 3, "node 3 id = id+3");
 
             prop_assert!(
-                matches!(&nodes[0].kind, vb_core::CompiledNodeKind::CollectStart { .. }),
+                matches!(&start.kind, vb_core::CompiledNodeKind::CollectStart { .. }),
                 "node 0 is CollectStart"
             );
             prop_assert!(
-                matches!(&nodes[1].kind, vb_core::CompiledNodeKind::SetConst { .. }),
+                matches!(&body.kind, vb_core::CompiledNodeKind::SetConst { .. }),
                 "node 1 is SetConst"
             );
             prop_assert!(
-                matches!(&nodes[2].kind, vb_core::CompiledNodeKind::CollectNext { .. }),
+                matches!(&advance.kind, vb_core::CompiledNodeKind::CollectNext { .. }),
                 "node 2 is CollectNext"
             );
             prop_assert!(
-                matches!(&nodes[3].kind, vb_core::CompiledNodeKind::CollectFinish { .. }),
+                matches!(&finish.kind, vb_core::CompiledNodeKind::CollectFinish { .. }),
                 "node 3 is CollectFinish"
             );
         }

@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use std::collections::BTreeSet;
 use vb_core::diagnostic::{
     CODE_REGISTRY, CodeCategory, SymbolicCode, numeric_to_symbolic, symbolic_to_numeric,
@@ -40,12 +44,13 @@ fn code_registry_category_matches_numeric_high_byte() -> Result<(), String> {
             _ => None,
         };
         if let Some((numeric, _)) = legacy {
-            assert_eq!(
-                entry.numeric, numeric,
+            check_assert_eq!(
+                entry.numeric,
+                numeric,
                 "legacy code for '{}'",
                 entry.symbolic
             );
-            assert_eq!(
+            check_assert_eq!(
                 entry.category,
                 CodeCategory::RuntimeBoundary,
                 "legacy category for '{}'",
@@ -80,10 +85,14 @@ fn code_registry_category_matches_numeric_high_byte() -> Result<(), String> {
                 ));
             }
         };
-        assert_eq!(
-            high, expected,
+        check_assert_eq!(
+            high,
+            expected,
             "category mismatch for '{}' (0x{:04X}): expected high byte 0x{:02X}, got 0x{:02X}",
-            entry.symbolic, entry.numeric, expected, high
+            entry.symbolic,
+            entry.numeric,
+            expected,
+            high
         );
     }
     Ok(())
@@ -101,7 +110,7 @@ fn code_registry_bijection_symbolic_to_numeric_round_trip() -> Result<(), String
             )
         })?;
         let num2 = symbolic_to_numeric(sym_str);
-        assert_eq!(
+        check_assert_eq!(
             num2,
             Some(num),
             "round-trip inconsistency: '{}' -> 0x{:04X} -> '{}' -> {:?}",
@@ -124,7 +133,7 @@ fn code_registry_from_static_reachable_for_all_numeric() -> Result<(), String> {
             )
         })?;
         let reconstructed = SymbolicCode::from_static(sym);
-        assert!(
+        check_condition!(
             reconstructed.is_some(),
             "from_static should work for numeric_to_symbolic result of {:#06X}",
             entry.numeric

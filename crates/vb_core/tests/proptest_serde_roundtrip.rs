@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
 
 #[test]
@@ -8,18 +12,21 @@ fn serde_round_trip_preserves_code_for_all_registered_strings()
             .ok_or_else(|| format!("'{}' must be registered", entry.symbolic))?;
         let json = serde_json::to_string(&code)?;
         let expected_json = format!("\"{}\"", entry.symbolic);
-        assert_eq!(
-            json, expected_json,
+        check_assert_eq!(
+            json,
+            expected_json,
             "serialized JSON for '{}' must be '\"{}\"'",
-            entry.symbolic, entry.symbolic
+            entry.symbolic,
+            entry.symbolic
         );
         let deserialized: SymbolicCode = serde_json::from_str(&json)?;
-        assert_eq!(
-            deserialized, code,
+        check_assert_eq!(
+            deserialized,
+            code,
             "serde round-trip must preserve identity for '{}'",
             entry.symbolic
         );
-        assert_eq!(deserialized.as_str(), entry.symbolic);
+        check_assert_eq!(deserialized.as_str(), entry.symbolic);
     }
     Ok(())
 }
@@ -30,7 +37,7 @@ fn serialize_produces_json_string_of_symbolic_name() -> Result<(), Box<dyn std::
         let code = SymbolicCode::from_static(name)
             .ok_or_else(|| format!("'{name}' must be registered"))?;
         let json = serde_json::to_string(&code)?;
-        assert_eq!(
+        check_assert_eq!(
             json,
             format!("\"{name}\""),
             "serialize for {name} must produce JSON string \"{name}\""

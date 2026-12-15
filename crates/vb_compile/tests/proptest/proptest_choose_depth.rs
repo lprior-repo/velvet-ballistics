@@ -45,11 +45,8 @@ proptest! {
     ) {
         let yaml = varied_choose_yaml(branch_count, max_body, has_otherwise);
         let result = vb_compile::compile_workflow(yaml.as_bytes());
-        match result {
-            Ok(wf) => {
-                let _nc = wf.node_count();
-            }
-            Err(_) => {   }
+        if let Ok(wf) = result {
+            let _nc = wf.node_count();
         }
     }
 }

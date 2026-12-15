@@ -72,14 +72,6 @@ fn make_collect(
     }
 }
 
-fn digest_primitive(primitive: &StepPrimitive) -> blake3::Hash {
-    let mut hasher = Hasher::new();
-    match digest_step_primitive(&mut hasher, primitive) {
-        Ok(()) => hasher.finalize(),
-        Err(error) => panic!("digest_step_primitive failed: {error:?}"),
-    }
-}
-
 fn make_set_step(id: &str, output: &str, value: &str) -> StepAst {
     StepAst {
         id: id.to_string(),
@@ -126,7 +118,6 @@ fn choose_body_set_step(id: &str, value: &str) -> crate::StepAst {
 }
 
 #[allow(dead_code)]
-
 fn choose_body_do_step(id: &str, action: &str, input: &str) -> crate::StepAst {
     crate::StepAst {
         id: id.to_string(),

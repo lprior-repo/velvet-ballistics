@@ -57,7 +57,7 @@ fn float_bits(value: SlotValue) -> Result<u64, String> {
 fn unary_negation_literal_zero_bits() -> Result<(), String> {
     for (source, expected) in [("-0.0", SIGN), ("--0.0", 0), ("-(-0.0)", 0)] {
         let value = evaluate(source, SlotValue::Null)?.map_err(|error| error.to_string())?;
-        assert_eq!(float_bits(value)?, expected, "{source}");
+        check_assert_eq!(float_bits(value)?, expected, "{source}");
     }
     Ok(())
 }
@@ -79,7 +79,7 @@ fn unary_negation_reference_float_bits() -> Result<(), String> {
         );
         for (source, expected) in [("-$steps.value", bits ^ SIGN), ("--$steps.value", bits)] {
             let value = evaluate(source, input)?.map_err(|error| error.to_string())?;
-            assert_eq!(float_bits(value)?, expected, "{source}, input {bits:#018x}");
+            check_assert_eq!(float_bits(value)?, expected, "{source}, input {bits:#018x}");
         }
     }
     Ok(())
@@ -94,17 +94,17 @@ fn unary_negation_integer_values_and_overflow() -> Result<(), String> {
         (i64::MAX, -i64::MAX),
         (-i64::MAX, i64::MAX),
     ] {
-        assert_eq!(
+        check_assert_eq!(
             evaluate("-$steps.value", SlotValue::I64(input))?,
             Ok(SlotValue::I64(expected))
         );
-        assert_eq!(
+        check_assert_eq!(
             evaluate("--$steps.value", SlotValue::I64(input))?,
             Ok(SlotValue::I64(input))
         );
     }
     for source in ["-$steps.value", "--$steps.value"] {
-        assert_eq!(
+        check_assert_eq!(
             evaluate(source, SlotValue::I64(i64::MIN))?,
             Err(EngineError::InvalidCompiledWorkflow {
                 reason: "integer arithmetic overflow",
@@ -116,7 +116,7 @@ fn unary_negation_integer_values_and_overflow() -> Result<(), String> {
 
 #[test]
 fn unary_negation_rejects_nonnumeric_operand() -> Result<(), String> {
-    assert_eq!(
+    check_assert_eq!(
         evaluate("-$steps.value", SlotValue::Bool(true))?,
         Err(EngineError::TypeMismatch {
             expected: "number",

@@ -1,38 +1,32 @@
 use super::*;
 
 #[test]
-fn slot_from_text_valid_integer() {
+fn slot_from_text_valid_integer() -> Result<(), Box<dyn std::error::Error>> {
     let result = slot_from_text("42", 0, "test.field");
-    assert_eq!(
-        result.expect("valid integer must parse"),
-        vb_core::ids::SlotIdx::new(42),
-    );
+    check_assert_eq!(result?, vb_core::ids::SlotIdx::new(42),);
+    Ok(())
 }
 
 #[test]
-fn slot_from_text_valid_zero_boundary() {
+fn slot_from_text_valid_zero_boundary() -> Result<(), Box<dyn std::error::Error>> {
     let result = slot_from_text("0", 0, "test.field");
-    assert_eq!(
-        result.expect("zero must parse"),
-        vb_core::ids::SlotIdx::new(0),
-    );
+    check_assert_eq!(result?, vb_core::ids::SlotIdx::new(0),);
+    Ok(())
 }
 
 #[test]
-fn slot_from_text_valid_u16_max_boundary() {
+fn slot_from_text_valid_u16_max_boundary() -> Result<(), Box<dyn std::error::Error>> {
     let result = slot_from_text("65535", 0, "test.field");
-    assert_eq!(
-        result.expect("u16 max must parse"),
-        vb_core::ids::SlotIdx::new(65535),
-    );
+    check_assert_eq!(result?, vb_core::ids::SlotIdx::new(65535),);
+    Ok(())
 }
 
 #[test]
-fn slot_from_text_out_of_range() {
+fn slot_from_text_out_of_range() -> Result<(), Box<dyn std::error::Error>> {
     let result = slot_from_text("65536", 0, "test.field");
     match result {
         Err(crate::CompileErrors(errors)) => {
-            assert!(
+            check_condition!(
                 errors.iter().any(|e| matches!(
                     e,
                     crate::CompileError::SlotIndexOutOfRange { value }
@@ -42,16 +36,19 @@ fn slot_from_text_out_of_range() {
                 errors
             );
         }
-        other => panic!("expected SlotIndexOutOfRange error, got: {:?}", other),
+        other => {
+            return Err(format!("expected SlotIndexOutOfRange error, got: {:?}", other).into());
+        }
     }
+    Ok(())
 }
 
 #[test]
-fn slot_from_text_non_integer() {
+fn slot_from_text_non_integer() -> Result<(), Box<dyn std::error::Error>> {
     let result = slot_from_text("abc", 1, "test");
     match result {
         Err(crate::CompileErrors(errors)) => {
-            assert!(
+            check_condition!(
                 errors.iter().any(|e| matches!(
                     e,
                     crate::CompileError::StepFieldShape { expected, .. }
@@ -61,16 +58,17 @@ fn slot_from_text_non_integer() {
                 errors
             );
         }
-        other => panic!("expected StepFieldShape error, got: {:?}", other),
+        other => return Err(format!("expected StepFieldShape error, got: {:?}", other).into()),
     }
+    Ok(())
 }
 
 #[test]
-fn slot_from_text_empty_string() {
+fn slot_from_text_empty_string() -> Result<(), Box<dyn std::error::Error>> {
     let result = slot_from_text("", 3, "choose.branches[].when");
     match result {
         Err(crate::CompileErrors(errors)) => {
-            assert!(
+            check_condition!(
                 errors.iter().any(|e| matches!(
                     e,
                     crate::CompileError::StepFieldShape { step, field, expected }
@@ -82,16 +80,17 @@ fn slot_from_text_empty_string() {
                 errors
             );
         }
-        other => panic!("expected StepFieldShape error, got: {:?}", other),
+        other => return Err(format!("expected StepFieldShape error, got: {:?}", other).into()),
     }
+    Ok(())
 }
 
 #[test]
-fn slot_from_text_negative() {
+fn slot_from_text_negative() -> Result<(), Box<dyn std::error::Error>> {
     let result = slot_from_text("-1", 0, "test");
     match result {
         Err(crate::CompileErrors(errors)) => {
-            assert!(
+            check_condition!(
                 errors.iter().any(|e| matches!(
                     e,
                     crate::CompileError::SlotIndexOutOfRange { value }
@@ -101,8 +100,11 @@ fn slot_from_text_negative() {
                 errors
             );
         }
-        other => panic!("expected SlotIndexOutOfRange error, got: {:?}", other),
+        other => {
+            return Err(format!("expected SlotIndexOutOfRange error, got: {:?}", other).into());
+        }
     }
+    Ok(())
 }
 
 #[test]

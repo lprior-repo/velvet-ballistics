@@ -1,4 +1,4 @@
-use super::{WorkflowError, compute, group};
+use super::{compute, group};
 use vb_core::budget::WholeWorkflowBudget;
 
 const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
@@ -35,7 +35,7 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
 };
 
 #[test]
-fn complete_budget_dimensions_match_contract() -> Result<(), WorkflowError> {
-    assert_eq!(compute(&group(Some(3), 2))?, EXPECTED);
+fn complete_budget_dimensions_match_contract() -> Result<(), Box<dyn std::error::Error>> {
+    check_assert_eq!(compute(&group(Some(3), 2))?, EXPECTED);
     Ok(())
 }

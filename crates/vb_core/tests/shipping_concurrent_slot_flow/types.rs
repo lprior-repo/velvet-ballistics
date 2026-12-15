@@ -103,7 +103,8 @@ fn dynamic_foreach_item_retains_runtime_check() -> Result<(), SlotFlowError> {
 }
 
 #[test]
-fn checked_constructor_rejects_dynamic_foreach_wait_fixture() -> Result<(), WorkflowError> {
+fn checked_constructor_rejects_dynamic_foreach_wait_fixture()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut p = fixtures::foreach(3, 3);
     p.nodes.get_mut(1).ok_or_else(missing)?.kind = K::WaitUntil {
         deadline_slot: SlotIdx::new(1),
@@ -113,7 +114,7 @@ fn checked_constructor_rejects_dynamic_foreach_wait_fixture() -> Result<(), Work
         owner: StepIdx::new(0),
         result: Some(SlotIdx::new(1)),
     };
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(p).map(|_| ()),
         Err(WorkflowError::ConcurrentLaneSuspension {
             owner: StepIdx::new(0),

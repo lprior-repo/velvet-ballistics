@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 #[path = "shipping_concurrent_slot_flow/fixtures.rs"]
 mod fixtures;
 

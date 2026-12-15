@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::compile_workflow;
 use vb_core::CompiledNodeKind as K;
 
@@ -20,8 +24,8 @@ fn nested_finish_preserves_bare_and_dollar_outer_aliases() -> Result<(), String>
                 _ => None,
             })
             .collect();
-        assert_eq!(results.len(), 2);
-        assert_eq!(results.first(), results.last(), "alias {name}");
+        check_assert_eq!(results.len(), 2);
+        check_assert_eq!(results.first(), results.last(), "alias {name}");
     }
     Ok(())
 }
@@ -43,7 +47,7 @@ fn nested_finish_preserves_bare_and_dollar_loop_variables() -> Result<(), String
                 _ => None,
             })
             .ok_or("missing loop item")?;
-        assert!(
+        check_condition!(
             parts
                 .nodes
                 .iter()

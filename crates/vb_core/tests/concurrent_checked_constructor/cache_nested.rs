@@ -43,11 +43,11 @@ fn deep_foreach_bridge_rejects_nested_together_exactly() {
     let mut submitted = support::deep(GroupMode::ForEachOrdered);
     let mut configured = false;
     for (index, node) in submitted.nodes.iter_mut().enumerate() {
-        if index == 1 {
-            if let CompiledNodeKind::ForEachConcurrentStart { at_once, .. } = &mut node.kind {
-                *at_once = BranchCount::new(2);
-                configured = true;
-            }
+        if index == 1
+            && let CompiledNodeKind::ForEachConcurrentStart { at_once, .. } = &mut node.kind
+        {
+            *at_once = BranchCount::new(2);
+            configured = true;
         }
     }
     assert!(configured);

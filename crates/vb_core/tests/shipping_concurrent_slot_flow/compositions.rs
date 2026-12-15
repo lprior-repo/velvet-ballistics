@@ -234,8 +234,8 @@ fn around_repeat() -> WorkflowParts {
         repeat_check(),
         f::finish(6, 3),
     ];
-    let parts = f::parts(nodes, 4);
-    parts
+
+    f::parts(nodes, 4)
 }
 
 #[test]

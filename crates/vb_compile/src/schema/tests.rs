@@ -154,7 +154,7 @@ fn vb_yd5x_valid_workflow_passes_both_paths() {
 
 #[test]
 fn vb_yd5x_legacy_slot_ref_shape_fails_canonical_compile() -> Result<(), String> {
-    assert_eq!(
+    check_assert_eq!(
         first_compile_code(VB_YD5X_MALFORMED_SLOT_REF)?.as_str(),
         "MISSING_REQUIRED_FIELD"
     );
@@ -163,7 +163,7 @@ fn vb_yd5x_legacy_slot_ref_shape_fails_canonical_compile() -> Result<(), String>
 
 #[test]
 fn vb_yd5x_legacy_loop_body_shape_fails_canonical_compile() -> Result<(), String> {
-    assert_eq!(
+    check_assert_eq!(
         first_compile_code(VB_YD5X_MALFORMED_LOOP_BODY)?.as_str(),
         "TYPE_MISMATCH"
     );
@@ -172,7 +172,7 @@ fn vb_yd5x_legacy_loop_body_shape_fails_canonical_compile() -> Result<(), String
 
 #[test]
 fn vb_yd5x_legacy_duplicate_id_shape_fails_canonical_compile() -> Result<(), String> {
-    assert_eq!(
+    check_assert_eq!(
         first_compile_code(VB_YD5X_MALFORMED_DUPLICATE_ID)?.as_str(),
         "MISSING_REQUIRED_FIELD"
     );
@@ -181,7 +181,7 @@ fn vb_yd5x_legacy_duplicate_id_shape_fails_canonical_compile() -> Result<(), Str
 
 #[test]
 fn vb_yd5x_legacy_unknown_ref_shape_fails_canonical_compile() -> Result<(), String> {
-    assert_eq!(
+    check_assert_eq!(
         first_compile_code(VB_YD5X_MALFORMED_UNKNOWN_REF)?.as_str(),
         "UNKNOWN_TOP_LEVEL_FIELD"
     );
@@ -197,7 +197,7 @@ fn vb_yd5x_legacy_diagnostic_codes_remain_stable() -> Result<(), String> {
         (VB_YD5X_MALFORMED_UNKNOWN_REF, "UNKNOWN_TOP_LEVEL_FIELD"),
     ];
     for (source, expected_code) in test_cases {
-        assert_eq!(first_compile_code(source)?.as_str(), expected_code);
+        check_assert_eq!(first_compile_code(source)?.as_str(), expected_code);
     }
     Ok(())
 }
@@ -228,6 +228,6 @@ fn input_schema_rejects_excessive_nesting_depth() -> Result<(), String> {
     inputs.push_str("leaf: text\n");
 
     let result = validate_inputs(&inputs);
-    assert!(matches!(result, Err(CompileError::DepthLimit { .. })));
+    check_condition!(matches!(result, Err(CompileError::DepthLimit { .. })));
     Ok(())
 }

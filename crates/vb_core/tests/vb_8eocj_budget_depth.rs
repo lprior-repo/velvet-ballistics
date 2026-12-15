@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::budget::{BoundednessPolicy, BudgetDimension, BudgetError, WholeWorkflowBudget};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowError};
 use vb_core::{ConstIdx, SlotIdx, StepIdx};
@@ -207,12 +211,12 @@ fn ten_sibling_branches_have_one_scope_and_ten_way_fanout() -> TestResult {
     append_together(&mut nodes, 10)?;
     finish(&mut nodes)?;
     let actual = budget(&nodes)?;
-    assert_eq!(actual.max_nesting_depth, 1);
-    assert_eq!(actual.max_fanout, 10);
-    assert_eq!(actual.max_together_branches, 10);
-    assert_eq!(actual.max_parallel_in_flight, 10);
-    assert_eq!(actual.max_total_steps, 23);
-    assert_eq!(BoundednessPolicy::DEFAULT.validate(&actual), Ok(()));
+    check_assert_eq!(actual.max_nesting_depth, 1);
+    check_assert_eq!(actual.max_fanout, 10);
+    check_assert_eq!(actual.max_together_branches, 10);
+    check_assert_eq!(actual.max_parallel_in_flight, 10);
+    check_assert_eq!(actual.max_total_steps, 23);
+    check_assert_eq!(BoundednessPolicy::DEFAULT.validate(&actual), Ok(()));
     Ok(())
 }
 
@@ -224,9 +228,9 @@ fn ten_sequential_together_groups_do_not_accumulate_depth() -> TestResult {
     }
     finish(&mut nodes)?;
     let actual = budget(&nodes)?;
-    assert_eq!(actual.max_nesting_depth, 1);
-    assert_eq!(actual.max_total_steps, 61);
-    assert_eq!(BoundednessPolicy::DEFAULT.validate(&actual), Ok(()));
+    check_assert_eq!(actual.max_nesting_depth, 1);
+    check_assert_eq!(actual.max_total_steps, 61);
+    check_assert_eq!(BoundednessPolicy::DEFAULT.validate(&actual), Ok(()));
     Ok(())
 }
 
@@ -243,7 +247,7 @@ fn sequential_loop_and_together_scopes_reset_in_both_orders() -> TestResult {
                 append_loop(&mut nodes, kind)?;
             }
             finish(&mut nodes)?;
-            assert_eq!(budget(&nodes)?.max_nesting_depth, 1);
+            check_assert_eq!(budget(&nodes)?.max_nesting_depth, 1);
         }
     }
     Ok(())
@@ -255,7 +259,7 @@ fn loop_continuation_headers_do_not_add_nesting() -> TestResult {
         let mut nodes = Vec::new();
         append_loop(&mut nodes, kind)?;
         finish(&mut nodes)?;
-        assert_eq!(budget(&nodes)?.max_nesting_depth, 1);
+        check_assert_eq!(budget(&nodes)?.max_nesting_depth, 1);
     }
     Ok(())
 }
@@ -281,7 +285,7 @@ fn loops_nested_inside_together_remain_two_scopes() -> TestResult {
             Some(StepIdx::new(6)),
         ));
         finish(&mut nodes)?;
-        assert_eq!(budget(&nodes)?.max_nesting_depth, 2);
+        check_assert_eq!(budget(&nodes)?.max_nesting_depth, 2);
     }
     Ok(())
 }
@@ -303,7 +307,7 @@ fn together_nested_inside_loops_remains_two_scopes() -> TestResult {
             Some(StepIdx::new(9)),
         ));
         finish(&mut nodes)?;
-        assert_eq!(budget(&nodes)?.max_nesting_depth, 2);
+        check_assert_eq!(budget(&nodes)?.max_nesting_depth, 2);
     }
     Ok(())
 }
@@ -375,8 +379,8 @@ fn deeper_revisit_preserves_nesting_without_double_counting_timers() -> TestResu
         ];
         finish(&mut nodes)?;
         let actual = budget(&nodes)?;
-        assert_eq!(actual.max_nesting_depth, 2);
-        assert_eq!(actual.max_timer_entries, 1);
+        check_assert_eq!(actual.max_nesting_depth, 2);
+        check_assert_eq!(actual.max_timer_entries, 1);
     }
     Ok(())
 }
@@ -420,16 +424,16 @@ fn nested_together_nodes(depth: u16) -> TestResult<Vec<CompiledNode>> {
 #[test]
 fn genuine_nested_together_at_policy_boundary_is_accepted() -> TestResult {
     let actual = budget(&nested_together_nodes(8)?)?;
-    assert_eq!(actual.max_nesting_depth, 8);
-    assert_eq!(BoundednessPolicy::DEFAULT.validate(&actual), Ok(()));
+    check_assert_eq!(actual.max_nesting_depth, 8);
+    check_assert_eq!(BoundednessPolicy::DEFAULT.validate(&actual), Ok(()));
     Ok(())
 }
 
 #[test]
 fn genuine_nested_together_above_policy_boundary_is_rejected() -> TestResult {
     let actual = budget(&nested_together_nodes(9)?)?;
-    assert_eq!(actual.max_nesting_depth, 9);
-    assert_eq!(
+    check_assert_eq!(actual.max_nesting_depth, 9);
+    check_assert_eq!(
         BoundednessPolicy::DEFAULT.validate(&actual),
         Err(BudgetError::NestingDepthExceeded {
             actual: 9,
@@ -517,7 +521,7 @@ fn joining_first_sibling_does_not_erase_later_nested_scope() -> TestResult {
         ),
     ];
     finish(&mut nodes)?;
-    assert_eq!(budget(&nodes)?.max_nesting_depth, 2);
+    check_assert_eq!(budget(&nodes)?.max_nesting_depth, 2);
     Ok(())
 }
 
@@ -556,7 +560,7 @@ fn nested_owners_with_shared_exit_restore_outermost_parent() -> TestResult {
     ];
     append_together(&mut nodes, 10)?;
     finish(&mut nodes)?;
-    assert_eq!(budget(&nodes)?.max_nesting_depth, 2);
+    check_assert_eq!(budget(&nodes)?.max_nesting_depth, 2);
     Ok(())
 }
 
@@ -567,7 +571,7 @@ fn fanout_policy_limit_is_not_relaxed() -> TestResult {
         append_together(&mut nodes, count)?;
         finish(&mut nodes)?;
         let actual = budget(&nodes)?;
-        assert_eq!(actual.max_nesting_depth, 1);
+        check_assert_eq!(actual.max_nesting_depth, 1);
         let expected = if count == 64 {
             Ok(())
         } else {
@@ -576,7 +580,7 @@ fn fanout_policy_limit_is_not_relaxed() -> TestResult {
                 limit: 64,
             })
         };
-        assert_eq!(BoundednessPolicy::DEFAULT.validate(&actual), expected);
+        check_assert_eq!(BoundednessPolicy::DEFAULT.validate(&actual), expected);
     }
     Ok(())
 }
@@ -608,7 +612,7 @@ fn unrepresentable_fanout_preserves_typed_overflow() -> TestResult {
             None,
         ),
     ];
-    assert!(matches!(
+    check_condition!(matches!(
         WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &ResourceContract::DEFAULT),
         Err(WorkflowError::StepCountOverflow { actual: 65_536 })
     ));
@@ -805,9 +809,9 @@ fn shared_body_with_different_owner_exits_is_order_independent() -> TestResult {
     for short_owner_first in [true, false] {
         let nodes = shared_body_owner_nodes(short_owner_first);
         let actual = budget(&nodes)?;
-        assert_eq!(actual.max_nesting_depth, 2);
-        assert_eq!(actual.max_for_each_iterations, 2);
-        assert_eq!(actual.max_timer_entries, 1);
+        check_assert_eq!(actual.max_nesting_depth, 2);
+        check_assert_eq!(actual.max_for_each_iterations, 2);
+        check_assert_eq!(actual.max_timer_entries, 1);
         let workflow = vb_core::CompiledWorkflow::try_from_parts(workflow_parts(
             nodes,
             &[
@@ -819,7 +823,7 @@ fn shared_body_with_different_owner_exits_is_order_independent() -> TestResult {
             ],
         ))
         .map_err(|error| format!("valid shared-body constructor rejected: {error:?}"))?;
-        assert_eq!(workflow.entry(), StepIdx::new(0));
+        check_assert_eq!(workflow.entry(), StepIdx::new(0));
     }
     Ok(())
 }
@@ -851,15 +855,15 @@ fn genuinely_nested_loop_constructor_preserves_depth_policy() -> TestResult {
                 candidate.output = Some(SlotIdx::new(0)).into();
             }
         }
-        assert_eq!(budget(&nodes)?.max_nesting_depth, depth);
+        check_assert_eq!(budget(&nodes)?.max_nesting_depth, depth);
         let result = vb_core::CompiledWorkflow::try_from_parts(workflow_parts(
             nodes,
             &[(0, vb_core::workflow::InputSlotKind::List)],
         ));
         if depth == 8 {
-            assert!(result.is_ok(), "depth 8 constructor failed: {result:?}");
+            check_condition!(result.is_ok(), "depth 8 constructor failed: {result:?}");
         } else {
-            assert!(matches!(
+            check_condition!(matches!(
                 result,
                 Err(WorkflowError::BudgetPolicyExceeded {
                     detail: BudgetDimension::NestingDepth
@@ -882,8 +886,8 @@ fn unreachable_owners_do_not_affect_structural_depth() -> TestResult {
     append_together(&mut nodes, 10)?;
     finish(&mut nodes)?;
     let actual = budget(&nodes)?;
-    assert_eq!(actual.max_nesting_depth, 0);
-    assert_eq!(actual.max_fanout, 0);
+    check_assert_eq!(actual.max_nesting_depth, 0);
+    check_assert_eq!(actual.max_fanout, 0);
     Ok(())
 }
 

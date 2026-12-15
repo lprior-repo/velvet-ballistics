@@ -50,8 +50,8 @@ proptest! {
             let nc = workflow.node_count();
             let mut found_choose = false;
             for i in 0..nc {
-                if let Some(node) = workflow.node(StepIdx::new(i)) {
-                    if let CompiledNodeKind::ChooseSlot { otherwise, .. } = &node.kind {
+                if let Some(node) = workflow.node(StepIdx::new(i))
+                    && let CompiledNodeKind::ChooseSlot { otherwise, .. } = &node.kind {
                         found_choose = true;
                         prop_assert!(otherwise.step().is_some(), "otherwise must be set");
                         if let Some(target) = otherwise.step() {
@@ -61,7 +61,6 @@ proptest! {
                             );
                         }
                     }
-                }
             }
             prop_assert!(found_choose, "must find ChooseSlot");
         }

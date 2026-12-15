@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{CompileError, CompileErrors, YamlCompiler};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,7 +50,7 @@ fn strict_yaml_rejected_when_duplicate_top_level_key_present() -> Result<(), Str
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(
+    check_assert_eq!(
         rejection,
         StrictYamlRejection::DuplicateKey {
             key: "name".to_owned()
@@ -61,9 +65,9 @@ fn validate_and_compile_yaml_returns_artifact_when_minimal_yaml_is_valid() -> Re
 
     let workflow = compile_yaml(source).map_err(|errors| errors.to_string())?;
 
-    assert_eq!(workflow.digest(), workflow.to_parts().digest);
-    assert_eq!(workflow.name(), "valid_minimal");
-    assert_eq!(workflow.node_count(), 2);
+    check_assert_eq!(workflow.digest(), workflow.to_parts().digest);
+    check_assert_eq!(workflow.name(), "valid_minimal");
+    check_assert_eq!(workflow.node_count(), 2);
     Ok(())
 }
 
@@ -74,7 +78,7 @@ fn validate_and_compile_yaml_rejects_duplicate_keys_with_strict_yaml_rejected() 
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(
+    check_assert_eq!(
         rejection,
         StrictYamlRejection::DuplicateKey {
             key: "name".to_owned()
@@ -89,7 +93,7 @@ fn strict_yaml_rejected_when_anchor_present() -> Result<(), String> {
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(rejection, StrictYamlRejection::AnchorForbidden);
+    check_assert_eq!(rejection, StrictYamlRejection::AnchorForbidden);
     Ok(())
 }
 
@@ -100,7 +104,7 @@ fn validate_and_compile_yaml_rejects_aliases_and_anchors_with_strict_yaml_reject
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(rejection, StrictYamlRejection::AnchorForbidden);
+    check_assert_eq!(rejection, StrictYamlRejection::AnchorForbidden);
     Ok(())
 }
 
@@ -110,7 +114,7 @@ fn strict_yaml_rejected_when_explicit_tag_present() -> Result<(), String> {
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(rejection, StrictYamlRejection::TagForbidden);
+    check_assert_eq!(rejection, StrictYamlRejection::TagForbidden);
     Ok(())
 }
 
@@ -121,7 +125,7 @@ fn validate_and_compile_yaml_rejects_explicit_tags_with_strict_yaml_rejected() -
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(rejection, StrictYamlRejection::TagForbidden);
+    check_assert_eq!(rejection, StrictYamlRejection::TagForbidden);
     Ok(())
 }
 
@@ -131,7 +135,7 @@ fn strict_yaml_rejected_when_multi_document_stream_present() -> Result<(), Strin
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(rejection, StrictYamlRejection::DocumentCount { count: 2 });
+    check_assert_eq!(rejection, StrictYamlRejection::DocumentCount { count: 2 });
     Ok(())
 }
 
@@ -142,7 +146,7 @@ fn validate_and_compile_yaml_rejects_multi_document_stream_with_strict_yaml_reje
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(rejection, StrictYamlRejection::DocumentCount { count: 2 });
+    check_assert_eq!(rejection, StrictYamlRejection::DocumentCount { count: 2 });
     Ok(())
 }
 
@@ -152,6 +156,6 @@ fn strict_yaml_rejected_when_top_level_shape_is_sequence() -> Result<(), String>
 
     let rejection = classify(first_error(source)?);
 
-    assert_eq!(rejection, StrictYamlRejection::TopLevelNotMapping);
+    check_assert_eq!(rejection, StrictYamlRejection::TopLevelNotMapping);
     Ok(())
 }

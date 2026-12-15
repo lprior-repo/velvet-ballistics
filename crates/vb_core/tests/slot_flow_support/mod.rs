@@ -81,7 +81,9 @@ pub(crate) fn declare(p: &mut WorkflowParts, raw: u16, kind: InputSlotKind) {
 
 pub(crate) fn rejected(p: WorkflowParts, reason: vb_core::workflow::SlotFlowFailure) -> TestResult {
     match vb_core::workflow::CompiledWorkflow::try_from_parts(p) {
-        Err(vb_core::workflow::WorkflowError::SlotFlow(error)) => assert_eq!(error.reason, reason),
+        Err(vb_core::workflow::WorkflowError::SlotFlow(error)) => {
+            check_assert_eq!(error.reason, reason)
+        }
         other => return Err(format!("expected slot-flow failure, got {other:?}").into()),
     }
     Ok(())

@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 mod common;
 use common::{
     ask_source, empty_source, finish_source_integer, finish_source_string, set_finish_source,
@@ -19,8 +23,9 @@ fn digest_step_primitive_ask_produces_different_result_than_catch_all_would() ->
     let digest_a = canonical_digest(&source_a).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_b = canonical_digest(&source_b).map_err(|e| format!("valid test input: {e:?}"))?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "TC-001: Ask must use explicit arm that hashes prompt — different prompts must yield different digests"
     );
     Ok(())
@@ -34,8 +39,9 @@ fn digest_step_primitive_ask_hashes_prompt_proving_explicit_arm() -> Result<(), 
     let digest_a = canonical_digest(&source_a).map_err(|e| format!("valid test input: {e:?}"))?;
     let digest_b = canonical_digest(&source_b).map_err(|e| format!("valid test input: {e:?}"))?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "TC-001: prompt content must affect digest (explicit arm), not catch-all which ignores prompt"
     );
     Ok(())
@@ -45,7 +51,7 @@ fn digest_step_primitive_ask_hashes_prompt_proving_explicit_arm() -> Result<(), 
 fn digest_step_primitive_accepts_empty_prompt_without_panic_none_timeout() -> Result<(), String> {
     let source = ask_source("", None);
     let digest = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         digest.as_bytes().len(),
         32,
         "TC-003: empty prompt with None timeout must produce valid 32-byte digest"
@@ -58,7 +64,7 @@ fn digest_step_primitive_accepts_empty_prompt_without_panic_some_empty_timeout()
 -> Result<(), String> {
     let source = ask_source("", Some(""));
     let digest = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         digest.as_bytes().len(),
         32,
         "TC-003: empty prompt with Some(\"\") timeout must produce valid 32-byte digest"
@@ -71,7 +77,7 @@ fn digest_step_primitive_accepts_empty_prompt_without_panic_some_nonempty_timeou
 -> Result<(), String> {
     let source = ask_source("", Some("30s"));
     let digest = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         digest.as_bytes().len(),
         32,
         "TC-003: empty prompt with Some(30s) timeout must produce valid 32-byte digest"
@@ -89,8 +95,9 @@ fn digest_step_primitive_uses_distinct_sentinel_for_none_timeout() -> Result<(),
     let digest_some_empty =
         canonical_digest(&source_some_empty).map_err(|e| format!("valid test input: {e:?}"))?;
 
-    assert_ne!(
-        digest_none, digest_some_empty,
+    check_assert_ne!(
+        digest_none,
+        digest_some_empty,
         "TC-004: None timeout sentinel (b\"no_timeout\") must differ from Some(\"\") (b\"timeout\" + b\"\")"
     );
     Ok(())
@@ -121,7 +128,7 @@ fn digest_step_primitive_does_not_panic_for_ask_large_prompt() -> Result<(), Str
 #[test]
 fn digest_step_primitive_does_not_panic_for_ask_prompt_with_all_visible_controls()
 -> Result<(), String> {
-    let prompt: String = (0u8..=127).map(|c| c as char).collect();
+    let prompt: String = (0u8..=127).map(char::from).collect();
     let source = ask_source(&prompt, None);
     let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
     Ok(())

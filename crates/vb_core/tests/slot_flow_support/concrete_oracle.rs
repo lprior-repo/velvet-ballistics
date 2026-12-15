@@ -50,8 +50,9 @@ fn branch_assignment_matches_concrete_execution_for_each_input() -> TestResult {
                     all_executions_finish &=
                         matches!(result, Ok(EngineSignal::Finished(SlotValue::I64(1), _)));
                 }
-                assert_eq!(
-                    accepted, all_executions_finish,
+                check_assert_eq!(
+                    accepted,
+                    all_executions_finish,
                     "initialized={initialized}, true_writes={true_writes}, false_writes={false_writes}"
                 );
             }

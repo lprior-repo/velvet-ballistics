@@ -26,7 +26,7 @@ fn single_set_step(step_id: &str, output: &str, value: &str) -> StepAst {
 }
 
 #[test]
-fn per_side_defaults_apply() {
+fn per_side_defaults_apply() -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = SlotCompiler::new();
     let maps = ScopeMaps::default();
     let body = vec![single_set_step("s", "x", "42")];
@@ -37,27 +37,28 @@ fn per_side_defaults_apply() {
         scoped_collect("0", None, Some(3), &body, None, &maps),
         &mut builder,
     );
-    assert!(
+    check_condition!(
         result.is_ok(),
         "one-sided default collect should compile: {result:?}"
     );
 
     let nodes = &builder.nodes;
-    assert_eq!(nodes.len(), 4);
+    check_assert_eq!(nodes.len(), 4);
 
-    match &nodes[0].kind {
+    match &nodes.first().ok_or("missing nodes[0]")?.kind {
         CompiledNodeKind::CollectStart {
             limit, page_size, ..
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 *limit,
                 FanoutLimit::new(3),
                 "absent pages defaults to 1, so limit is 1 * 3"
             );
-            assert_eq!(*page_size, 3, "explicit items (page_size) should be 3");
+            check_assert_eq!(*page_size, 3, "explicit items (page_size) should be 3");
         }
-        other => assert!(false, "expected CollectStart, got {other:?}"),
+        other => return Err(format!("expected CollectStart, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
@@ -76,7 +77,7 @@ fn missing_bounds_are_rejected() {
 }
 
 #[test]
-fn explicit_pages_and_items_multiply_to_limit() {
+fn explicit_pages_and_items_multiply_to_limit() -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = SlotCompiler::new();
     let maps = ScopeMaps::default();
     let body = vec![single_set_step("s", "x", "1")];
@@ -87,31 +88,32 @@ fn explicit_pages_and_items_multiply_to_limit() {
         scoped_collect("0", Some(5), Some(10), &body, None, &maps),
         &mut builder,
     );
-    assert!(
+    check_condition!(
         result.is_ok(),
         "explicit collect should compile: {result:?}"
     );
 
     let nodes = &builder.nodes;
-    assert_eq!(nodes.len(), 4);
+    check_assert_eq!(nodes.len(), 4);
 
-    match &nodes[0].kind {
+    match &nodes.first().ok_or("missing nodes[0]")?.kind {
         CompiledNodeKind::CollectStart {
             limit, page_size, ..
         } => {
-            assert_eq!(
+            check_assert_eq!(
                 *limit,
                 FanoutLimit::new(50),
                 "limit is the total bound 5 * 10"
             );
-            assert_eq!(*page_size, 10, "explicit items (page_size) should be 10");
+            check_assert_eq!(*page_size, 10, "explicit items (page_size) should be 10");
         }
-        other => assert!(false, "expected CollectStart, got {other:?}"),
+        other => return Err(format!("expected CollectStart, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn collect_finish_preserves_next() {
+fn collect_finish_preserves_next() -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = SlotCompiler::new();
     let maps = ScopeMaps::default();
     let body = vec![single_set_step("s", "x", "1")];
@@ -123,28 +125,29 @@ fn collect_finish_preserves_next() {
         scoped_collect("0", Some(1), Some(1), &body, Some(next_step), &maps),
         &mut builder,
     );
-    assert!(
+    check_condition!(
         result.is_ok(),
         "collect with next should compile: {result:?}"
     );
 
     let nodes = &builder.nodes;
-    assert_eq!(nodes.len(), 4);
+    check_assert_eq!(nodes.len(), 4);
 
-    match &nodes[3].kind {
+    match &nodes.get(3).ok_or("missing nodes[3]")?.kind {
         CompiledNodeKind::CollectFinish { .. } => {
-            assert_eq!(
-                nodes[3].routing.next,
+            check_assert_eq!(
+                nodes.get(3).ok_or("missing nodes[3]")?.routing.next,
                 NodeContinuation::Step(next_step),
                 "CollectFinish routing.next must preserve the given next step"
             );
         }
-        other => assert!(false, "expected CollectFinish, got {other:?}"),
+        other => return Err(format!("expected CollectFinish, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn node_ids_are_consecutive_from_step_idx() {
+fn node_ids_are_consecutive_from_step_idx() -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = SlotCompiler::new();
     let maps = ScopeMaps::default();
     let body = vec![single_set_step("s", "x", "5")];
@@ -156,17 +159,34 @@ fn node_ids_are_consecutive_from_step_idx() {
         scoped_collect("0", Some(1), Some(1), &body, None, &maps),
         &mut builder,
     );
-    assert!(result.is_ok(), "collect compile: {result:?}");
+    check_condition!(result.is_ok(), "collect compile: {result:?}");
 
     let nodes = &builder.nodes;
-    assert_eq!(nodes[0].id.get(), 42, "node 0 at start");
-    assert_eq!(nodes[1].id.get(), 43, "node 1 at start+1");
-    assert_eq!(nodes[2].id.get(), 44, "node 2 at start+2");
-    assert_eq!(nodes[3].id.get(), 45, "node 3 at start+3");
+    check_assert_eq!(
+        nodes.first().ok_or("missing nodes[0]")?.id.get(),
+        42,
+        "node 0 at start"
+    );
+    check_assert_eq!(
+        nodes.get(1).ok_or("missing nodes[1]")?.id.get(),
+        43,
+        "node 1 at start+1"
+    );
+    check_assert_eq!(
+        nodes.get(2).ok_or("missing nodes[2]")?.id.get(),
+        44,
+        "node 2 at start+2"
+    );
+    check_assert_eq!(
+        nodes.get(3).ok_or("missing nodes[3]")?.id.get(),
+        45,
+        "node 3 at start+3"
+    );
+    Ok(())
 }
 
 #[test]
-fn two_step_body_emits_five_nodes_with_scaled_edges() {
+fn two_step_body_emits_five_nodes_with_scaled_edges() -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = SlotCompiler::new();
     let maps = ScopeMaps::default();
     let body = vec![
@@ -181,24 +201,47 @@ fn two_step_body_emits_five_nodes_with_scaled_edges() {
         scoped_collect("0", Some(1), Some(1), &body, None, &maps),
         &mut builder,
     );
-    assert!(result.is_ok(), "two-step collect compile: {result:?}");
+    check_condition!(result.is_ok(), "two-step collect compile: {result:?}");
 
     let nodes = &builder.nodes;
-    assert_eq!(nodes.len(), 5, "N=2 body must emit N+3 nodes");
-    assert_eq!(nodes[0].id.get(), 10, "start at id");
-    assert_eq!(nodes[1].id.get(), 11, "first body step at id+1");
-    assert_eq!(nodes[2].id.get(), 12, "second body step at id+2");
-    assert_eq!(nodes[3].id.get(), 13, "advance at id+N+1");
-    assert_eq!(nodes[4].id.get(), 14, "finish at id+N+2");
+    check_assert_eq!(nodes.len(), 5, "N=2 body must emit N+3 nodes");
+    check_assert_eq!(
+        nodes.first().ok_or("missing nodes[0]")?.id.get(),
+        10,
+        "start at id"
+    );
+    check_assert_eq!(
+        nodes.get(1).ok_or("missing nodes[1]")?.id.get(),
+        11,
+        "first body step at id+1"
+    );
+    check_assert_eq!(
+        nodes.get(2).ok_or("missing nodes[2]")?.id.get(),
+        12,
+        "second body step at id+2"
+    );
+    check_assert_eq!(
+        nodes.get(3).ok_or("missing nodes[3]")?.id.get(),
+        13,
+        "advance at id+N+1"
+    );
+    check_assert_eq!(
+        nodes.get(4).ok_or("missing nodes[4]")?.id.get(),
+        14,
+        "finish at id+N+2"
+    );
 
-    match &nodes[0].kind {
+    match &nodes.first().ok_or("missing nodes[0]")?.kind {
         CompiledNodeKind::CollectStart { body, done, .. } => {
-            assert_eq!(*body, StepIdx::new(11), "CollectStart.body must be id+1");
-            assert_eq!(*done, StepIdx::new(14), "CollectStart.done must be id+N+2");
+            check_assert_eq!(*body, StepIdx::new(11), "CollectStart.body must be id+1");
+            check_assert_eq!(*done, StepIdx::new(14), "CollectStart.done must be id+N+2");
         }
-        other => assert!(false, "expected CollectStart, got {other:?}"),
+        other => return Err(format!("expected CollectStart, got {other:?}").into()),
     }
-    match (&nodes[3].kind, &nodes[4].kind) {
+    match (
+        &nodes.get(3).ok_or("missing nodes[3]")?.kind,
+        &nodes.get(4).ok_or("missing nodes[4]")?.kind,
+    ) {
         (
             CompiledNodeKind::CollectNext {
                 collector_slot: next_collector,
@@ -209,16 +252,19 @@ fn two_step_body_emits_five_nodes_with_scaled_edges() {
                 collector_slot: finish_collector,
             },
         ) => {
-            assert_eq!(*body, StepIdx::new(11), "CollectNext.body must be id+1");
-            assert_eq!(*done, StepIdx::new(14), "CollectNext.done must be id+N+2");
-            assert_eq!(
-                *next_collector, *finish_collector,
+            check_assert_eq!(*body, StepIdx::new(11), "CollectNext.body must be id+1");
+            check_assert_eq!(*done, StepIdx::new(14), "CollectNext.done must be id+N+2");
+            check_assert_eq!(
+                *next_collector,
+                *finish_collector,
                 "advance and finish must share the collector slot"
             );
         }
-        (next, finish) => assert!(
-            false,
-            "expected CollectNext/CollectFinish, got {next:?}/{finish:?}"
-        ),
+        (next, finish) => {
+            return Err(
+                format!("expected CollectNext/CollectFinish, got {next:?}/{finish:?}").into(),
+            );
+        }
     }
+    Ok(())
 }

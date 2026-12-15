@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{YamlCompiler, compile_workflow, lower_set, lower_steps_to_ir};
 use vb_core::ids::{ConstIdx, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::workflow::{CompiledNodeKind, WorkflowParts, node};
@@ -72,8 +76,9 @@ fn vb_a001_for_each_node_kind_sequence() -> Result<(), Box<dyn std::error::Error
         "ForEachJoin",
         "Finish",
     ];
-    assert_eq!(
-        kinds, expected,
+    check_assert_eq!(
+        kinds,
+        expected,
         "for_each node kinds must match expected sequence"
     );
     Ok(())
@@ -87,24 +92,24 @@ fn vb_a001_body_setconst_next_points_to_foreachnext() -> Result<(), Box<dyn std:
     let CompiledNodeKind::ForEachStart { body, done, .. } = start.kind else {
         return Err("expected ForEachStart".into());
     };
-    assert_eq!(body, StepIdx::new(3));
-    assert_eq!(done, StepIdx::new(6));
-    assert_eq!(start.routing.next.step(), None);
+    check_assert_eq!(body, StepIdx::new(3));
+    check_assert_eq!(done, StepIdx::new(6));
+    check_assert_eq!(start.routing.next.step(), None);
     let body = parts.nodes.get(3).ok_or("body")?;
     let CompiledNodeKind::SetConst { value } = body.kind else {
         return Err("expected body SetConst".into());
     };
-    assert_eq!(value, ConstIdx::new(1));
-    assert_eq!(
+    check_assert_eq!(value, ConstIdx::new(1));
+    check_assert_eq!(
         parts.constants.get(value.as_usize()),
         Some(&vb_core::ConstValue::I64(1))
     );
-    assert_eq!(body.routing.next.step(), Some(StepIdx::new(4)));
+    check_assert_eq!(body.routing.next.step(), Some(StepIdx::new(4)));
     let append = parts.nodes.get(4).ok_or("append")?;
     let CompiledNodeKind::EvalExpr { expr } = append.kind else {
         return Err("expected append".into());
     };
-    assert_eq!(
+    check_assert_eq!(
         parts
             .expressions
             .get(expr.as_usize())
@@ -117,23 +122,23 @@ fn vb_a001_body_setconst_next_points_to_foreachnext() -> Result<(), Box<dyn std:
             vb_core::ExprOp::Append
         ]
     );
-    assert_eq!(append.routing.next.step(), Some(StepIdx::new(5)));
+    check_assert_eq!(append.routing.next.step(), Some(StepIdx::new(5)));
     let next = parts.nodes.get(5).ok_or("next")?;
     let CompiledNodeKind::ForEachNext { body, done, .. } = next.kind else {
         return Err("expected ForEachNext".into());
     };
-    assert_eq!(body, StepIdx::new(3));
-    assert_eq!(done, StepIdx::new(6));
+    check_assert_eq!(body, StepIdx::new(3));
+    check_assert_eq!(done, StepIdx::new(6));
     let join = parts.nodes.get(6).ok_or("join")?;
-    assert_eq!(
+    check_assert_eq!(
         join.kind,
         CompiledNodeKind::ForEachJoin {
             output: SlotIdx::new(1)
         }
     );
-    assert_eq!(join.output.slot(), Some(SlotIdx::new(4)));
-    assert_eq!(join.routing.next.step(), Some(StepIdx::new(7)));
-    assert_eq!(
+    check_assert_eq!(join.output.slot(), Some(SlotIdx::new(4)));
+    check_assert_eq!(join.routing.next.step(), Some(StepIdx::new(7)));
+    check_assert_eq!(
         parts.nodes.get(7).ok_or("finish")?.kind,
         CompiledNodeKind::Finish {
             result: SlotIdx::new(0)
@@ -204,7 +209,7 @@ fn vb_a001_lower_steps_to_ir_accepts_connected_foreach() -> Result<(), Box<dyn s
         WorkflowDigest::from_bytes([1; 32]),
     );
 
-    assert_eq!(result?.to_parts().nodes.as_ref(), nodes.as_slice());
+    check_assert_eq!(result?.to_parts().nodes.as_ref(), nodes.as_slice());
     Ok(())
 }
 
@@ -265,7 +270,7 @@ fn vb_a001_lower_steps_to_ir_rejects_disconnected_body() -> Result<(), Box<dyn s
     );
 
     let errors = result.err().ok_or("disconnected body was accepted")?;
-    assert_eq!(
+    check_assert_eq!(
         errors.0,
         [vb_compile::CompileError::Workflow(
             vb_core::WorkflowError::UnreachableNode {
@@ -284,11 +289,12 @@ fn vb_a001_all_compile_apis_agree_on_foreach_topology() -> Result<(), Box<dyn st
     let kinds1 = node_kind_names(&w1.to_parts());
     let kinds2 = node_kind_names(&w2.to_parts());
 
-    assert_eq!(
-        kinds1, kinds2,
+    check_assert_eq!(
+        kinds1,
+        kinds2,
         "compile_workflow and YamlCompiler::compile must produce same node kinds"
     );
-    assert_eq!(
+    check_assert_eq!(
         w1.to_parts().slot_count,
         w2.to_parts().slot_count,
         "slot_count must agree across APIs"
@@ -299,7 +305,7 @@ fn vb_a001_all_compile_apis_agree_on_foreach_topology() -> Result<(), Box<dyn st
 #[test]
 fn vb_a001_for_each_slots_have_distinct_roles() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
-    assert_eq!(workflow.to_parts().slot_count, 6);
+    check_assert_eq!(workflow.to_parts().slot_count, 6);
 
     let start = workflow.node(StepIdx::new(2)).ok_or("missing start")?;
     let body = workflow.node(StepIdx::new(3)).ok_or("missing body")?;
@@ -311,26 +317,26 @@ fn vb_a001_for_each_slots_have_distinct_roles() -> Result<(), Box<dyn std::error
         } => (*input, *item_slot),
         _ => return Err("expected ForEachStart".into()),
     };
-    assert_eq!(actual_input, SlotIdx::new(0));
-    assert_eq!(actual_item_slot, SlotIdx::new(3));
+    check_assert_eq!(actual_input, SlotIdx::new(0));
+    check_assert_eq!(actual_item_slot, SlotIdx::new(3));
 
     let start_output = start.output.slot().ok_or("missing start output")?;
-    assert_eq!(start_output, SlotIdx::new(2));
+    check_assert_eq!(start_output, SlotIdx::new(2));
 
     let body_output = body.output.slot().ok_or("missing body output")?;
-    assert_eq!(body_output, SlotIdx::new(5));
+    check_assert_eq!(body_output, SlotIdx::new(5));
 
     let actual_iterator_slot = match &next.kind {
         CompiledNodeKind::ForEachNext { iterator_slot, .. } => *iterator_slot,
         _ => return Err("expected ForEachNext".into()),
     };
-    assert_eq!(actual_iterator_slot, SlotIdx::new(2));
+    check_assert_eq!(actual_iterator_slot, SlotIdx::new(2));
 
     let next_output = next.output.slot().ok_or("missing next output")?;
-    assert_eq!(next_output, SlotIdx::new(3));
+    check_assert_eq!(next_output, SlotIdx::new(3));
 
-    assert_eq!(next_output, actual_item_slot);
-    assert_eq!(actual_iterator_slot, start_output);
+    check_assert_eq!(next_output, actual_item_slot);
+    check_assert_eq!(actual_iterator_slot, start_output);
 
     let mut slots = std::collections::BTreeSet::new();
     slots.insert(actual_input);
@@ -345,11 +351,11 @@ fn vb_a001_for_each_slots_have_distinct_roles() -> Result<(), Box<dyn std::error
         .node(StepIdx::new(6))
         .and_then(|node| node.output.slot())
         .ok_or("aggregate")?;
-    assert_eq!(accumulator, SlotIdx::new(1));
-    assert_eq!(result, SlotIdx::new(4));
+    check_assert_eq!(accumulator, SlotIdx::new(1));
+    check_assert_eq!(result, SlotIdx::new(4));
     slots.insert(accumulator);
     slots.insert(result);
-    assert_eq!(slots.len(), 6);
+    check_assert_eq!(slots.len(), 6);
 
     Ok(())
 }
@@ -368,14 +374,14 @@ fn vb_a001_foreachstart_fields_valid() -> Result<(), Box<dyn std::error::Error>>
             body,
             done,
         } => {
-            assert!(limit.get() > 0, "limit must be positive");
-            assert!(body.as_usize() < parts.nodes.len(), "body in-range");
-            assert!(done.as_usize() < parts.nodes.len(), "done in-range");
-            assert!(
+            check_condition!(limit.get() > 0, "limit must be positive");
+            check_condition!(body.as_usize() < parts.nodes.len(), "body in-range");
+            check_condition!(done.as_usize() < parts.nodes.len(), "done in-range");
+            check_condition!(
                 input.as_usize() < usize::from(parts.slot_count),
                 "input slot in-range"
             );
-            assert!(
+            check_condition!(
                 item_slot.as_usize() < usize::from(parts.slot_count),
                 "item_slot in-range"
             );
@@ -393,11 +399,11 @@ fn vb_a001_foreachnext_targets_in_bounds() -> Result<(), Box<dyn std::error::Err
     let node5 = parts.nodes.get(5).ok_or("missing node 5")?;
     match &node5.kind {
         CompiledNodeKind::ForEachNext { body, done, .. } => {
-            assert!(
+            check_condition!(
                 body.as_usize() < parts.nodes.len(),
                 "ForEachNext body in-range"
             );
-            assert!(
+            check_condition!(
                 done.as_usize() < parts.nodes.len(),
                 "ForEachNext done in-range"
             );
@@ -410,7 +416,7 @@ fn vb_a001_foreachnext_targets_in_bounds() -> Result<(), Box<dyn std::error::Err
 #[test]
 fn vb_a001_for_each_node_count_is_four() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
-    assert_eq!(
+    check_assert_eq!(
         workflow.to_parts().nodes.len(),
         8,
         "canonical for_each must produce exactly 8 nodes"
@@ -423,11 +429,11 @@ fn vb_a001_finish_is_last_with_no_next() -> Result<(), Box<dyn std::error::Error
     let workflow = compile_yaml(FOREACH_YAML)?;
     let parts = workflow.to_parts();
     let last = parts.nodes.last().ok_or("missing last node")?;
-    assert!(
+    check_condition!(
         matches!(&last.kind, CompiledNodeKind::Finish { .. }),
         "last node must be Finish"
     );
-    assert!(
+    check_condition!(
         last.routing.next.step().is_none(),
         "finish must have no next edge"
     );
@@ -439,22 +445,22 @@ fn vb_a001_foreach_nodes_at_expected_positions() -> Result<(), Box<dyn std::erro
     let workflow = compile_yaml(FOREACH_YAML)?;
     let parts = workflow.to_parts();
 
-    assert_eq!(
+    check_assert_eq!(
         parts.nodes.first().ok_or("missing node 0")?.id,
         StepIdx::new(0),
         "ForEachStart at 0"
     );
-    assert_eq!(
+    check_assert_eq!(
         parts.nodes.get(1).ok_or("missing node 1")?.id,
         StepIdx::new(1),
         "body SetConst at 1"
     );
-    assert_eq!(
+    check_assert_eq!(
         parts.nodes.get(2).ok_or("missing node 2")?.id,
         StepIdx::new(2),
         "ForEachNext at 2"
     );
-    assert_eq!(
+    check_assert_eq!(
         parts.nodes.get(3).ok_or("missing node 3")?.id,
         StepIdx::new(3),
         "Finish at 3"

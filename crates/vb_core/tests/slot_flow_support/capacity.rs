@@ -3,7 +3,7 @@ use vb_core::workflow::{InputSlotKind, SlotBranch, SlotFlowFailure, validate_slo
 
 fn capacity_rejected(p: vb_core::workflow::WorkflowParts) -> TestResult {
     match validate_slot_flow(&p) {
-        Err(error) => assert_eq!(error.reason, SlotFlowFailure::AnalysisCapacity),
+        Err(error) => check_assert_eq!(error.reason, SlotFlowFailure::AnalysisCapacity),
         Ok(()) => return Err("analysis accepted excessive resource demand".into()),
     }
     Ok(())

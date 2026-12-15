@@ -207,26 +207,26 @@ steps:
     fn compile_and_verify_artifact_accept_concurrent_v3_workflow() -> Result<(), String> {
         let compiled = compile_verified_artifact(CONCURRENT_SOURCE.as_bytes(), &[])
             .map_err(|err| format!("compile_verified_artifact failed: {err}"))?;
-        assert_eq!(
+        check_assert_eq!(
             compiled.workflow().ir_profile(),
             WorkflowIrProfile::ConcurrentV3
         );
-        assert!(matches!(
+        check_condition!(matches!(
             compiled.source_provenance(),
             SourceProvenance::CompiledSourceSpec(_)
         ));
 
         let rechecked = verify_compiled_artifact(compiled.workflow(), &[])
             .map_err(|err| format!("verify_compiled_artifact failed: {err}"))?;
-        assert_eq!(
+        check_assert_eq!(
             rechecked.workflow().ir_profile(),
             WorkflowIrProfile::ConcurrentV3
         );
-        assert_eq!(
+        check_assert_eq!(
             rechecked.source_provenance(),
             SourceProvenance::CompiledIrOnly
         );
-        assert_eq!(rechecked.payload_digest(), compiled.payload_digest());
+        check_assert_eq!(rechecked.payload_digest(), compiled.payload_digest());
         Ok(())
     }
 }

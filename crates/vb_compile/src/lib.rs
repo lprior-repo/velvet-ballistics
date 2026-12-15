@@ -8,6 +8,10 @@
 use vb_compile::expr_proofs;
 ```"###]
 
+#[cfg(test)]
+#[macro_use]
+mod test_assertions;
+
 pub mod ast;
 
 pub use vb_expr::{

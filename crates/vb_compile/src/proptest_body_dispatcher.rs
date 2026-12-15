@@ -106,7 +106,9 @@ proptest! {
 
         prop_assert!(result.is_err(), "empty body must return error");
 
-        let err = result.unwrap_err();
+        let Err(err) = result else {
+            return Err(proptest::test_runner::TestCaseError::fail("expected a lowering error"));
+        };
         let is_step_field_shape = err.0.iter().any(|e| {
             matches!(e, CompileError::StepFieldShape { field, .. } if *field == "steps")
         });
@@ -125,7 +127,9 @@ proptest! {
 
         prop_assert!(result.is_err(), "unsupported body must return error");
 
-        let err = result.unwrap_err();
+        let Err(err) = result else {
+            return Err(proptest::test_runner::TestCaseError::fail("expected a lowering error"));
+        };
         let is_unsupported = err.0.iter().any(|e| {
             matches!(e, CompileError::UnsupportedStepPrimitive { .. })
         });
@@ -144,7 +148,9 @@ proptest! {
         let result = emit_single_body_set(&empty_body, id, id.as_usize(), slot, None, &mut builder, false);
 
         prop_assert!(result.is_err(), "empty body → error");
-        let err = result.unwrap_err();
+        let Err(err) = result else {
+            return Err(proptest::test_runner::TestCaseError::fail("expected a lowering error"));
+        };
         let is_correct = err.0.iter().any(|e| {
             matches!(e, CompileError::StepFieldShape { step, field, .. }
                 if *step == 42 && *field == "steps")
@@ -161,7 +167,9 @@ proptest! {
         let result = emit_single_body_set(&body, id, id.as_usize(), slot, None, &mut builder, false);
 
         prop_assert!(result.is_err(), "unsupported → error");
-        let err = result.unwrap_err();
+        let Err(err) = result else {
+            return Err(proptest::test_runner::TestCaseError::fail("expected a lowering error"));
+        };
         let is_correct = err.0.iter().any(|e| {
             matches!(e, CompileError::UnsupportedStepPrimitive { step, .. }
                 if *step == 42)

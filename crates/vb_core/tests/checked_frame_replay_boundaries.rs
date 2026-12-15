@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 #[path = "checked_frame_replay_boundaries/support.rs"]
 mod support;
 use support::{TestResult, conditions, dispatch, frame, plan};
@@ -10,19 +14,19 @@ use vb_core::{
 fn characterize_public_slot_reads_preserve_all_payloads_taints_and_exact_errors() -> TestResult {
     let mut run = frame(2, 2, 19)?;
     let before = run.clone();
-    assert_eq!(
+    check_assert_eq!(
         run.read_slot(SlotIdx::new(0)),
         Err(CoreError::SlotUninitialized {
             slot: SlotIdx::new(0)
         })
     );
     for slot in [SlotIdx::new(2), SlotIdx::MAX] {
-        assert_eq!(
+        check_assert_eq!(
             run.read_slot(slot),
             Err(CoreError::SlotOutOfBounds { slot })
         );
     }
-    assert_eq!(run, before);
+    check_assert_eq!(run, before);
     let values = [
         SlotValue::Null,
         SlotValue::Bool(false),
@@ -45,9 +49,9 @@ fn characterize_public_slot_reads_preserve_all_payloads_taints_and_exact_errors(
         ] {
             run.write_slot_with_taint(SlotIdx::new(0), value, taint)?;
             let before = run.clone();
-            assert_eq!(run.read_slot(SlotIdx::new(0)), Ok(&value));
-            assert_eq!(run.read_taint(SlotIdx::new(0)), Ok(taint));
-            assert_eq!(run, before);
+            check_assert_eq!(run.read_slot(SlotIdx::new(0)), Ok(&value));
+            check_assert_eq!(run.read_taint(SlotIdx::new(0)), Ok(taint));
+            check_assert_eq!(run, before);
         }
     }
     Ok(())
@@ -71,8 +75,8 @@ fn characterize_public_pc_and_counter_changes_only_their_own_fields() -> TestRes
             }
             _ => Err(CoreError::InvalidProgramCounter { step: target }),
         };
-        assert_eq!(run.set_pc(target), expected_result);
-        assert_eq!(run.checkpoint_v1(), expected);
+        check_assert_eq!(run.set_pc(target), expected_result);
+        check_assert_eq!(run.checkpoint_v1(), expected);
     }
     for (initial, expected_counter) in [
         (0, Some(1)),
@@ -88,8 +92,8 @@ fn characterize_public_pc_and_counter_changes_only_their_own_fields() -> TestRes
         } else {
             Err(CoreError::StepCounterOverflow)
         };
-        assert_eq!(run.increment_executed(), expected_result);
-        assert_eq!(run.checkpoint_v1(), expected);
+        check_assert_eq!(run.increment_executed(), expected_result);
+        check_assert_eq!(run.checkpoint_v1(), expected);
     }
     Ok(())
 }
@@ -116,8 +120,8 @@ fn characterize_choice_pc_commits_before_counter_overflow_for_branches_and_fallb
                     reason: "executed counter overflow",
                 })
             };
-            assert_eq!(dispatch(&plan, &mut run)?, result);
-            assert_eq!(run.checkpoint_v1(), expected);
+            check_assert_eq!(dispatch(&plan, &mut run)?, result);
+            check_assert_eq!(run.checkpoint_v1(), expected);
         }
     }
     Ok(())
@@ -131,13 +135,13 @@ fn characterize_invalid_choice_target_precedes_counter_overflow_without_any_writ
             let mut run = frame(target, 2, initial)?;
             conditions(&mut run, Some(SlotValue::Bool(a)), Some(SlotValue::Bool(b)))?;
             let before = run.clone();
-            assert_eq!(
+            check_assert_eq!(
                 dispatch(&plan, &mut run)?,
                 Err(ReplayError::StepNotFound {
                     step: StepIdx::new(target)
                 })
             );
-            assert_eq!(run, before);
+            check_assert_eq!(run, before);
         }
     }
     Ok(())
@@ -215,8 +219,8 @@ fn characterize_choice_read_and_no_match_failures_preserve_prestate() -> TestRes
         let mut run = frame(4, slots, u64::MAX)?;
         conditions(&mut run, a, b)?;
         let before = run.clone();
-        assert_eq!(dispatch(&plan, &mut run)?, Err(error));
-        assert_eq!(run, before);
+        check_assert_eq!(dispatch(&plan, &mut run)?, Err(error));
+        check_assert_eq!(run, before);
     }
     let plan = plan(true)?;
     let mut run = frame(4, 1, 0)?;
@@ -224,7 +228,7 @@ fn characterize_choice_read_and_no_match_failures_preserve_prestate() -> TestRes
     let mut expected = run.checkpoint_v1();
     expected.pc = StepIdx::new(1);
     expected.executed = 1;
-    assert_eq!(dispatch(&plan, &mut run)?, Ok(StepIdx::new(1)));
-    assert_eq!(run.checkpoint_v1(), expected);
+    check_assert_eq!(dispatch(&plan, &mut run)?, Ok(StepIdx::new(1)));
+    check_assert_eq!(run.checkpoint_v1(), expected);
     Ok(())
 }

@@ -60,14 +60,14 @@ fn execute_action_edges(
             plan.slot_count(),
         )?;
         let mut store = ValueStore::new();
-        assert_eq!(
+        check_assert_eq!(
             drive_deterministic(&plan, &mut run, &mut StepBudget::new(8), &mut store)?,
             EngineSignal::AwaitingAction
         );
         let Err(error) = run.read_slot(slot(1)) else {
             return Err("success output was initialized before completion".into());
         };
-        assert_eq!(
+        check_assert_eq!(
             error,
             vb_core::CoreError::SlotUninitialized { slot: slot(1) }
         );
@@ -101,8 +101,8 @@ fn execute_action_edges(
                 &[],
                 &contract,
             )?;
-            assert_eq!(signal, EngineSignal::Continue);
-            assert_eq!(run.pc(), step(2));
+            check_assert_eq!(signal, EngineSignal::Continue);
+            check_assert_eq!(run.pc(), step(2));
             SlotValue::I64(7)
         } else {
             let (signal, _) = resume_action_failure(
@@ -119,22 +119,22 @@ fn execute_action_edges(
                 &[],
                 &contract,
             )?;
-            assert_eq!(signal, EngineSignal::Continue);
-            assert_eq!(run.pc(), step(3));
+            check_assert_eq!(signal, EngineSignal::Continue);
+            check_assert_eq!(run.pc(), step(3));
             let Err(error) = run.read_slot(slot(1)) else {
                 return Err("success output was initialized before completion".into());
             };
-            assert_eq!(
+            check_assert_eq!(
                 error,
                 vb_core::CoreError::SlotUninitialized { slot: slot(1) }
             );
-            assert_eq!(run.read_slot(error_slot)?, &SlotValue::I64(1));
-            assert_eq!(run.read_taint(error_slot)?, Taint::Clean);
-            assert_eq!(run.step_state(step(1))?, vb_core::StepState::Failed);
+            check_assert_eq!(run.read_slot(error_slot)?, &SlotValue::I64(1));
+            check_assert_eq!(run.read_taint(error_slot)?, Taint::Clean);
+            check_assert_eq!(run.step_state(step(1))?, vb_core::StepState::Failed);
             SlotValue::I64(1)
         };
         if let Some(slot) = untouched_slot {
-            assert_eq!(
+            check_assert_eq!(
                 run.read_slot(slot),
                 Err(vb_core::CoreError::SlotUninitialized { slot })
             );
@@ -144,8 +144,8 @@ fn execute_action_edges(
         else {
             return Err("action continuation did not finish".into());
         };
-        assert_eq!(value, expected);
-        assert_eq!(taint, Taint::Clean);
+        check_assert_eq!(value, expected);
+        check_assert_eq!(taint, Taint::Clean);
     }
     Ok(())
 }

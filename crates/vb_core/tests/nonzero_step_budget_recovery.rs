@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::workflow::{ContractResource, WorkflowParts, node};
 use vb_core::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, StepIdx, WorkflowDigest, WorkflowError,
@@ -69,11 +73,11 @@ fn checked_constructors_preserve_over_hard_limit_error() -> Result<(), Box<dyn s
     let expected = WorkflowError::ResourceContractTooLarge {
         resource: ContractResource::StepBudgetPerTick,
     };
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts(budget)).map(|_| ()),
         Err(expected.clone())
     );
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts(budget)).map(|_| ()),
         Err(expected)
     );

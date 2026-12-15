@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::canonical_digest;
 use vb_compile::compile_source;
 use vb_compile::parse_workflow_source;
@@ -52,8 +56,9 @@ steps:
     let digest_a = compile_and_digest(yaml_a)?;
     let digest_b = compile_and_digest(yaml_b)?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "different Finish result output names must produce different compiled digests"
     );
     Ok(())
@@ -84,8 +89,9 @@ steps:
     let digest_a = compile_and_digest(yaml_a)?;
     let digest_b = compile_and_digest(yaml_b)?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "different Finish result Integer values must produce different compiled digests"
     );
     Ok(())
@@ -110,7 +116,7 @@ steps:
     let c1 = compile_yaml(yaml)?;
     let c2 = compile_yaml(yaml)?;
 
-    assert_eq!(
+    check_assert_eq!(
         c1.digest(),
         c2.digest(),
         "compiling same source twice must produce the same digest"
@@ -143,8 +149,9 @@ steps:
     let digest_last = compile_and_digest(yaml_last)?;
     let digest_done = compile_and_digest(yaml_done)?;
 
-    assert_ne!(
-        digest_last, digest_done,
+    check_assert_ne!(
+        digest_last,
+        digest_done,
         "different Finish step IDs must produce different compiled digests"
     );
     Ok(())
@@ -179,8 +186,9 @@ steps:
     let digest_string = compile_and_digest(yaml_string)?;
     let digest_integer = compile_and_digest(yaml_integer)?;
 
-    assert_ne!(
-        digest_string, digest_integer,
+    check_assert_ne!(
+        digest_string,
+        digest_integer,
         "Finish{{result: String(name)}} and Finish{{result: Integer(slot)}} must produce different digests"
     );
     Ok(())
@@ -253,8 +261,9 @@ steps:
     let digest_a = compile_and_digest(yaml_a)?;
     let digest_b = compile_and_digest(yaml_b)?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "different workflow names must produce different compiled digests"
     );
     Ok(())
@@ -285,8 +294,9 @@ steps:
     let digest_v1 = compile_and_digest(yaml_v1)?;
     let digest_v2 = compile_and_digest(yaml_v2)?;
 
-    assert_ne!(
-        digest_v1, digest_v2,
+    check_assert_ne!(
+        digest_v1,
+        digest_v2,
         "different workflow versions must produce different compiled digests"
     );
     Ok(())
@@ -317,8 +327,9 @@ steps:
     let digest_manual = compile_and_digest(yaml_manual)?;
     let digest_webhook = compile_and_digest(yaml_webhook)?;
 
-    assert_ne!(
-        digest_manual, digest_webhook,
+    check_assert_ne!(
+        digest_manual,
+        digest_webhook,
         "different trigger types (manual vs webhook) must produce different compiled digests"
     );
     Ok(())
@@ -351,8 +362,9 @@ steps:
     let digest_midnight = compile_and_digest(yaml_midnight)?;
     let digest_noon = compile_and_digest(yaml_noon)?;
 
-    assert_ne!(
-        digest_midnight, digest_noon,
+    check_assert_ne!(
+        digest_midnight,
+        digest_noon,
         "different schedule cron expressions must produce different compiled digests"
     );
     Ok(())
@@ -384,8 +396,9 @@ steps:
     let digest_schedule = compile_and_digest(yaml_schedule)?;
     let digest_manual = compile_and_digest(yaml_manual)?;
 
-    assert_ne!(
-        digest_schedule, digest_manual,
+    check_assert_ne!(
+        digest_schedule,
+        digest_manual,
         "schedule vs manual trigger must produce different compiled digests"
     );
     Ok(())
@@ -418,8 +431,9 @@ steps:
     let digest_push = compile_and_digest(yaml_push)?;
     let digest_pr = compile_and_digest(yaml_pr)?;
 
-    assert_ne!(
-        digest_push, digest_pr,
+    check_assert_ne!(
+        digest_push,
+        digest_pr,
         "different event names must produce different compiled digests"
     );
     Ok(())
@@ -442,7 +456,7 @@ steps:
     })?;
 
     let result = compile_source(&source);
-    assert!(
+    check_condition!(
         result.is_err(),
         "compilation must fail when finish result references unknown output name"
     );
@@ -450,7 +464,7 @@ steps:
     match result {
         Ok(_) => return Err("expected compilation failure".to_owned()),
         Err(errors) => {
-            assert!(
+            check_condition!(
                 errors.iter().next().is_some(),
                 "compilation failure must contain at least one error"
             );
@@ -492,8 +506,9 @@ steps:
     let digest_a = compile_and_digest(yaml_a)?;
     let digest_b = compile_and_digest(yaml_b)?;
 
-    assert_ne!(
-        digest_a, digest_b,
+    check_assert_ne!(
+        digest_a,
+        digest_b,
         "different Set step IDs in multi-step workflow must produce different compiled digests"
     );
     Ok(())
@@ -518,19 +533,19 @@ steps:
     let c1 = compile_yaml(yaml)?;
     let c2 = compile_yaml(yaml)?;
 
-    assert_eq!(
+    check_assert_eq!(
         c1.digest(),
         c2.digest(),
         "compiling same source independently must produce same digest"
     );
 
     let zero = vb_core::ids::WorkflowDigest::from_bytes([0u8; 32]);
-    assert_ne!(
+    check_assert_ne!(
         c1.digest(),
         zero,
         "compiled digest must be non-zero for a valid workflow"
     );
-    assert_ne!(
+    check_assert_ne!(
         c2.digest(),
         zero,
         "second compilation digest must also be non-zero"

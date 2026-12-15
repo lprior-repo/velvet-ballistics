@@ -165,7 +165,6 @@ fn not_has_higher_precedence_than_comparison() -> Result<(), String> {
     Ok(())
 }
 
-
 #[test]
 fn helper_with_negated_argument() -> Result<(), String> {
     let (ops, constants, _max_stack) = lower("exists(-1)")?;
@@ -317,7 +316,6 @@ fn helper_with_zero_argument() -> Result<(), String> {
     Ok(())
 }
 
-
 #[test]
 fn accessor_with_many_segments_produces_multi_path() -> Result<(), String> {
     let (ops, _constants, accessors) = lower_with_accessors("$slots.3.0.1.2.3.4.5")?;
@@ -354,7 +352,6 @@ fn accessor_with_single_segment_creates_one_path_entry() -> Result<(), String> {
         other => Err(format!("expected Index(0), got {other:?}")),
     }
 }
-
 
 #[test]
 fn two_expressions_share_constant_pool_independently() -> Result<(), String> {
@@ -405,7 +402,6 @@ fn expression_with_max_constants_near_overflow_boundary() -> Result<(), String> 
     Ok(())
 }
 
-
 #[test]
 fn chained_lt_operators_left_associative() -> Result<(), String> {
     let (ops, constants, _max_stack) = lower("1 < 2 < 3")?;
@@ -439,7 +435,6 @@ fn mixed_add_mul_left_assoc_same_precedence() -> Result<(), String> {
     )?;
     Ok(())
 }
-
 
 #[test]
 fn negation_of_helper_result_produces_mul() -> Result<(), String> {
@@ -477,7 +472,6 @@ fn not_of_not_of_boolean() -> Result<(), String> {
     Ok(())
 }
 
-
 #[test]
 fn max_stack_one_for_simple_load() -> Result<(), String> {
     let (_, _, max_stack) = lower("42")?;
@@ -500,11 +494,12 @@ fn max_stack_increases_with_complexity() -> Result<(), String> {
     )
 }
 
+type LoweredExpression = (Vec<ExprOp>, Vec<ConstValue>, Vec<AccessorProgram>);
 
 fn lower_with_step_slots(
     source: &str,
     step_slots: &[(Box<str>, SlotIdx)],
-) -> Result<(Vec<ExprOp>, Vec<ConstValue>, Vec<AccessorProgram>), String> {
+) -> Result<LoweredExpression, String> {
     let expr = parse_expression(source).map_err(|error| error.to_string())?;
     let mut constants = Vec::new();
     let mut accessors = Vec::new();
@@ -574,7 +569,7 @@ fn rejects_unknown_step_reference() -> Result<(), String> {
         &step_slots,
     ) {
         Err(CompileError::UnknownReferenceName { kind, name, .. })
-            if &*kind == "step" && &*name == "unknown" =>
+            if kind == "step" && &*name == "unknown" =>
         {
             Ok(())
         }
@@ -644,10 +639,9 @@ fn slot_accessor_rejects_path_exceeding_max_depth() -> Result<(), String> {
 
 #[test]
 fn step_accessor_rejects_path_exceeding_max_depth() -> Result<(), String> {
-    let segments =
-        std::iter::repeat_n("result", vb_core::limits::MAX_PATH_DEPTH.saturating_add(1))
-            .collect::<Vec<_>>()
-            .join(".");
+    let segments = std::iter::repeat_n("result", vb_core::limits::MAX_PATH_DEPTH.saturating_add(1))
+        .collect::<Vec<_>>()
+        .join(".");
     let reference = format!("$steps.build.{segments}");
     let expr = crate::expression::ParsedExpression::Reference(reference.into_boxed_str());
     let step_slots: [(Box<str>, SlotIdx); 1] = [(Box::from("build"), SlotIdx::new(0))];

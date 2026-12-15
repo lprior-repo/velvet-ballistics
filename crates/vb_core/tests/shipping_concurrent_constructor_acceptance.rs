@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_core::ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::workflow::{
     CompiledInputConstraint, CompiledInputSlot, CompiledNodeKind, CompiledWorkflow, InputSlotKind,
@@ -39,7 +43,7 @@ fn parts(name: &str, nodes: Box<[vb_core::workflow::CompiledNode]>, slots: u16) 
 }
 
 #[test]
-fn together_concurrent_constructor_acceptance() -> Result<(), WorkflowError> {
+fn together_concurrent_constructor_acceptance() -> Result<(), Box<dyn std::error::Error>> {
     let start = n(
         0,
         CompiledNodeKind::TogetherConcurrentStart {
@@ -81,8 +85,8 @@ fn together_concurrent_constructor_acceptance() -> Result<(), WorkflowError> {
         Box::new([start, lane, lane_end, join, finish]),
         1,
     ))?;
-    assert_eq!(wf.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(
+    check_assert_eq!(wf.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(
         wf.concurrent_requirements()
             .map(|r| (r.frames(), r.groups())),
         Some((2, 1))
@@ -91,7 +95,7 @@ fn together_concurrent_constructor_acceptance() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn first_success_constructor_acceptance() -> Result<(), WorkflowError> {
+fn first_success_constructor_acceptance() -> Result<(), Box<dyn std::error::Error>> {
     let start = n(
         0,
         CompiledNodeKind::FirstSuccessStart {
@@ -140,8 +144,8 @@ fn first_success_constructor_acceptance() -> Result<(), WorkflowError> {
         Box::new([start, lane, lane_end, join, finish]),
         1,
     ))?;
-    assert_eq!(wf.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(
+    check_assert_eq!(wf.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(
         wf.concurrent_requirements()
             .map(|r| (r.frames(), r.groups())),
         Some((2, 1))
@@ -150,7 +154,7 @@ fn first_success_constructor_acceptance() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn foreach_concurrent_constructor_acceptance() -> Result<(), WorkflowError> {
+fn foreach_concurrent_constructor_acceptance() -> Result<(), Box<dyn std::error::Error>> {
     let start = n(
         0,
         CompiledNodeKind::ForEachConcurrentStart {
@@ -203,8 +207,8 @@ fn foreach_concurrent_constructor_acceptance() -> Result<(), WorkflowError> {
     }]);
 
     let wf = CompiledWorkflow::try_from_concurrent_parts(p)?;
-    assert_eq!(wf.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert_eq!(
+    check_assert_eq!(wf.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    check_assert_eq!(
         wf.concurrent_requirements()
             .map(|r| (r.frames(), r.groups())),
         Some((3, 1))

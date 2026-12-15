@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 use vb_core::CompiledWorkflow;
 
@@ -12,9 +16,9 @@ fn nested_do_in_repeat_body_lowers_to_final_ir() -> Result<(), String> {
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
     use vb_core::{ActionId, CompiledNodeKind as K, SlotIdx, StepIdx};
-    assert_eq!(parts.entry, StepIdx::ZERO);
-    assert_eq!(parts.slot_count, 4);
-    assert_eq!(parts.nodes.len(), 6);
+    check_assert_eq!(parts.entry, StepIdx::ZERO);
+    check_assert_eq!(parts.slot_count, 4);
+    check_assert_eq!(parts.nodes.len(), 6);
     for (index, kind, output, next) in [
         (
             0,
@@ -82,9 +86,9 @@ fn nested_do_in_collect_body_lowers_to_final_ir() -> Result<(), String> {
     );
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
-    assert_eq!(parts.entry, vb_core::StepIdx::new(0));
-    assert_eq!(parts.slot_count, 5);
-    assert_eq!(parts.nodes.len(), 5);
+    check_assert_eq!(parts.entry, vb_core::StepIdx::new(0));
+    check_assert_eq!(parts.slot_count, 5);
+    check_assert_eq!(parts.nodes.len(), 5);
     assert_node(
         &parts.nodes,
         0,
@@ -159,9 +163,9 @@ fn nested_do_in_for_each_body_lowers_to_final_ir() -> Result<(), String> {
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
     use vb_core::{ActionId, CompiledNodeKind as K, ExprIdx, SlotIdx, StepIdx};
-    assert_eq!(parts.entry, StepIdx::ZERO);
-    assert_eq!(parts.slot_count, 7);
-    assert_eq!(parts.nodes.len(), 8);
+    check_assert_eq!(parts.entry, StepIdx::ZERO);
+    check_assert_eq!(parts.slot_count, 7);
+    check_assert_eq!(parts.nodes.len(), 8);
     for (index, kind, output, next) in [
         (
             0,
@@ -237,8 +241,8 @@ fn nested_do_in_for_each_body_lowers_to_final_ir() -> Result<(), String> {
     ] {
         assert_node(&parts.nodes, index, kind, output, next, None, None)?;
     }
-    assert_eq!(parts.expressions.len(), 2);
-    assert_eq!(
+    check_assert_eq!(parts.expressions.len(), 2);
+    check_assert_eq!(
         parts.expressions.get(1).ok_or("append")?.ops.as_ref(),
         &[
             vb_core::ExprOp::LoadSlot(SlotIdx::new(2)),
@@ -256,10 +260,10 @@ fn nested_do_in_reduce_body_lowers_to_final_ir() -> Result<(), String> {
     );
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
-    assert_eq!(parts.entry, vb_core::StepIdx::new(0));
-    assert_eq!(parts.slot_count, 7);
-    assert_eq!(parts.nodes.len(), 7);
-    assert_eq!(parts.constants.get(0), Some(&vb_core::ConstValue::I64(10)));
+    check_assert_eq!(parts.entry, vb_core::StepIdx::new(0));
+    check_assert_eq!(parts.slot_count, 7);
+    check_assert_eq!(parts.nodes.len(), 7);
+    check_assert_eq!(parts.constants.first(), Some(&vb_core::ConstValue::I64(10)));
     assert_node(
         &parts.nodes,
         0,
@@ -364,7 +368,7 @@ fn nested_do_with_invalid_input_slot_returns_error() -> Result<(), String> {
         .ok_or_else(|| String::from("expected at least one error"))?;
     match first {
         CompileError::SlotIndexOutOfRange { value } => {
-            assert_eq!(*value, 99999, "should report exact out-of-range value");
+            check_assert_eq!(*value, 99999, "should report exact out-of-range value");
         }
         other => {
             return Err(format!(
@@ -382,9 +386,9 @@ fn nested_do_in_together_branch_lowers_to_final_ir() -> Result<(), String> {
     );
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
-    assert_eq!(parts.entry, vb_core::StepIdx::new(0));
-    assert_eq!(parts.slot_count, 6);
-    assert_eq!(parts.nodes.len(), 9);
+    check_assert_eq!(parts.entry, vb_core::StepIdx::new(0));
+    check_assert_eq!(parts.slot_count, 6);
+    check_assert_eq!(parts.nodes.len(), 9);
     assert_node(
         &parts.nodes,
         0,
@@ -559,6 +563,6 @@ fn assert_node(
             error,
         },
     };
-    assert_eq!(*actual, expected, "node {id} mismatch");
+    check_assert_eq!(*actual, expected, "node {id} mismatch");
     Ok(())
 }

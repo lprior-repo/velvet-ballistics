@@ -127,9 +127,9 @@ proptest! {
         ));
 
         let da = digest_from_yaml(&yaml_a)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let db = digest_from_yaml(&yaml_b)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(da, db,
             "different Finish result Integer values must produce different digests");
@@ -157,9 +157,9 @@ proptest! {
         ));
 
         let da = digest_from_yaml(&yaml_a)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let db = digest_from_yaml(&yaml_b)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(da, db, "source-semantic output renames change compiled digest");
         let source_a = crate::canonical_digest(&crate::parse_workflow_source(&yaml_a).map_err(|e| TestCaseError::fail(e.to_string()))?)
@@ -209,9 +209,9 @@ proptest! {
         ));
 
         let da = digest_from_yaml(&yaml_a)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
         let db = digest_from_yaml(&yaml_b)
-            .map_err(|e| TestCaseError::fail(e))?;
+            .map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(da, db,
             "different step IDs must produce different digests");
