@@ -1,5 +1,4 @@
 use super::*;
-use chrono::Utc;
 use proptest::proptest;
 use vb_core::ids::{ActionId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::policy::{
@@ -334,7 +333,7 @@ fn build_trace_run_resumed_uses_event_seq() {
     let events = [JournalEvent::RunResumed {
         run: make_run_id(1),
         seq: make_event_seq(20),
-        timestamp: Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     }];
     let trace = build_trace(&events);
     assert_eq!(trace[0].seq, 20);
@@ -604,7 +603,7 @@ fn trace_one_run_resumed_uses_event_seq() {
     let event = JournalEvent::RunResumed {
         run: make_run_id(1),
         seq: make_event_seq(20),
-        timestamp: Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     let entry = trace_one(15, &event);
     assert_eq!(entry.event_type, "RunResumed");
@@ -618,7 +617,7 @@ fn trace_one_run_retried_uses_event_seq() {
     let event = JournalEvent::RunRetried {
         run: make_run_id(1),
         seq: make_event_seq(21),
-        timestamp: Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     let entry = trace_one(16, &event);
     assert_eq!(entry.event_type, "RunRetried");
@@ -634,7 +633,7 @@ fn trace_one_run_answered_uses_event_seq() {
         seq: make_event_seq(22),
         slot_idx: make_slot_idx(2),
         answer: ConstValue::Null,
-        timestamp: Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     let entry = trace_one(17, &event);
     assert_eq!(entry.event_type, "RunAnswered");

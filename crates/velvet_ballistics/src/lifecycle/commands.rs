@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use chrono::Utc;
+use vb_core::UtcTimestamp;
 use vb_core::errors::CoreError;
 use vb_core::ids::RunId;
 use vb_core::workflow::{LifecycleCommand, LifecycleState, check_lifecycle_transition};
@@ -15,7 +15,7 @@ pub fn cancel(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleDuplicateRequest {
             code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
             context: "run already cancelled".to_string(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("cancel"),
         });
@@ -25,7 +25,7 @@ pub fn cancel(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleStaleRequest {
             code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
             context: format!("run already in terminal state {:?}", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("cancel"),
         });
@@ -35,7 +35,7 @@ pub fn cancel(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleInvalidTransition {
             code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
             context: format!("cancel not valid from {:?} state", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("cancel"),
         });
@@ -46,7 +46,7 @@ pub fn cancel(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         .map_err(|e| CoreError::JournalWriteFailure {
             code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
             context: format!("failed to read events: {}", e),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?
         .last()
@@ -65,7 +65,7 @@ pub fn cancel(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         .map_err(|e| CoreError::JournalWriteFailure {
             code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
             context: e.to_string(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?;
 
@@ -78,7 +78,7 @@ pub fn resume(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleDuplicateRequest {
             code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
             context: "run already active".to_string(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("resume"),
         });
@@ -92,7 +92,7 @@ pub fn resume(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleStaleRequest {
             code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
             context: format!("resume not valid from {:?} state", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("resume"),
         });
@@ -100,7 +100,7 @@ pub fn resume(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleInvalidTransition {
             code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
             context: format!("resume not valid from {:?} state", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("resume"),
         });
@@ -111,7 +111,7 @@ pub fn resume(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         .map_err(|e| CoreError::JournalWriteFailure {
             code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
             context: format!("failed to read events: {}", e),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?
         .last()
@@ -121,7 +121,7 @@ pub fn resume(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
     let event = JournalEvent::RunResumed {
         run,
         seq: next_seq,
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::now(),
     };
 
     journal
@@ -129,7 +129,7 @@ pub fn resume(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         .map_err(|e| CoreError::JournalWriteFailure {
             code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
             context: e.to_string(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?;
 
@@ -142,7 +142,7 @@ pub fn retry(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleDuplicateRequest {
             code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
             context: "run already retried".to_string(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("retry"),
         });
@@ -152,7 +152,7 @@ pub fn retry(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleStaleRequest {
             code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
             context: format!("retry not valid from {:?} state", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("retry"),
         });
@@ -162,7 +162,7 @@ pub fn retry(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         return Err(CoreError::LifecycleInvalidTransition {
             code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
             context: format!("retry not valid from {:?} state", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("retry"),
         });
@@ -173,7 +173,7 @@ pub fn retry(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         .map_err(|e| CoreError::JournalWriteFailure {
             code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
             context: format!("failed to read events: {}", e),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?
         .last()
@@ -183,7 +183,7 @@ pub fn retry(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
     let event = JournalEvent::RunRetried {
         run,
         seq: next_seq,
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::now(),
     };
 
     journal
@@ -191,7 +191,7 @@ pub fn retry(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
         .map_err(|e| CoreError::JournalWriteFailure {
             code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
             context: e.to_string(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?;
 

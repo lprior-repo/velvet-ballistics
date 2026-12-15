@@ -134,7 +134,7 @@ fn diff_event_summary_returns_run_resumed() {
     let event = JournalEvent::RunResumed {
         run: mk_run(1),
         seq: mk_seq(14),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     let summary = diff_event_summary(&event);
     assert_eq!(summary["type"].as_str().unwrap(), "RunResumed");
@@ -147,7 +147,7 @@ fn diff_event_summary_returns_run_answered_with_slot_idx() {
         seq: mk_seq(16),
         slot_idx: mk_slot(3),
         answer: vb_core::ConstValue::Bool(true),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     let summary = diff_event_summary(&event);
     assert_eq!(summary["type"].as_str().unwrap(), "RunAnswered");

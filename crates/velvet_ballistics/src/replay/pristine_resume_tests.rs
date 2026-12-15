@@ -1,6 +1,6 @@
 use super::select_pristine_resume;
 use vb_core::errors::CoreError;
-use vb_core::{RunId, RuntimePolicy, WorkflowDigest};
+use vb_core::{RunId, RuntimePolicy, UtcTimestamp, WorkflowDigest};
 use vb_storage::{EventSeq, JournalEvent, RunInputBinding, RunPolicyPin};
 
 fn budget() -> vb_core::AggregateResourceBudget {
@@ -74,7 +74,7 @@ fn prefix(run: RunId, policy: RuntimePolicy) -> Vec<JournalEvent> {
 #[test]
 fn rejected_pristine_routes_keep_the_exact_original_error() -> Result<(), String> {
     let run = RunId::new(73);
-    let timestamp = chrono::DateTime::from_timestamp(123, 456).ok_or("invalid timestamp")?;
+    let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let originals = [
         CoreError::LifecycleDuplicateRequest {
             code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
@@ -135,7 +135,7 @@ fn rejected_pristine_routes_keep_the_exact_original_error() -> Result<(), String
 fn pristine_selector_rejects_each_run_and_sequence_mismatch() -> Result<(), String> {
     let run = RunId::new(73);
     let other = RunId::new(74);
-    let timestamp = chrono::DateTime::from_timestamp(123, 456).ok_or("invalid timestamp")?;
+    let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let original = CoreError::LifecycleDuplicateRequest {
         code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
         context: "run and sequence rejection sentinel".into(),
@@ -188,7 +188,7 @@ fn pristine_selector_rejects_each_run_and_sequence_mismatch() -> Result<(), Stri
 #[test]
 fn pristine_selector_requires_resume_command_for_both_candidate_errors() -> Result<(), String> {
     let run = RunId::new(73);
-    let timestamp = chrono::DateTime::from_timestamp(123, 456).ok_or("invalid timestamp")?;
+    let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     for command in [None, Some("start"), Some("Resume")] {
         let originals = [
             CoreError::LifecycleDuplicateRequest {
@@ -224,7 +224,7 @@ fn pristine_selector_requires_resume_command_for_both_candidate_errors() -> Resu
 #[test]
 fn pristine_selector_rejects_reordered_and_single_headers() -> Result<(), String> {
     let run = RunId::new(73);
-    let timestamp = chrono::DateTime::from_timestamp(123, 456).ok_or("invalid timestamp")?;
+    let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let original = CoreError::LifecycleInvalidTransition {
         code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
         context: "header shape rejection sentinel".into(),
@@ -252,7 +252,7 @@ fn pristine_selector_rejects_reordered_and_single_headers() -> Result<(), String
 #[test]
 fn pristine_selector_rejects_missing_zero_and_duplicate_origins() -> Result<(), String> {
     let run = RunId::new(73);
-    let timestamp = chrono::DateTime::from_timestamp(123, 456).ok_or("invalid timestamp")?;
+    let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let original = CoreError::LifecycleInvalidTransition {
         code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
         context: "origin rejection sentinel".into(),
@@ -293,7 +293,7 @@ fn pristine_selector_rejects_missing_zero_and_duplicate_origins() -> Result<(), 
 #[test]
 fn pristine_selector_rejects_unbound_input_and_unverified_policy() -> Result<(), String> {
     let run = RunId::new(73);
-    let timestamp = chrono::DateTime::from_timestamp(123, 456).ok_or("invalid timestamp")?;
+    let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let original = CoreError::LifecycleInvalidTransition {
         code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
         context: "admission binding rejection sentinel".into(),

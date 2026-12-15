@@ -216,7 +216,7 @@ mod tests {
             JournalEvent::RunResumed {
                 run,
                 seq: EventSeq::new(2),
-                timestamp: chrono::Utc::now(),
+                timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
             },
             JournalEvent::StepStarted {
                 run,
@@ -261,7 +261,7 @@ mod tests {
             JournalEvent::RunResumed {
                 run,
                 seq: EventSeq::new(2),
-                timestamp: chrono::Utc::now(),
+                timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
             },
             JournalEvent::StepStarted {
                 run,

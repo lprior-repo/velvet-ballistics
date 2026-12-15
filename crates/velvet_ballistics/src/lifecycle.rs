@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use chrono::Utc;
+use vb_core::UtcTimestamp;
 use vb_core::errors::CoreError;
 use vb_core::ids::RunId;
 use vb_core::workflow::{LifecycleCommand, LifecycleState, RunState, check_lifecycle_transition};
@@ -21,7 +21,7 @@ fn current_state_from_journal(
         .map_err(|e| CoreError::ReplayCorruption {
             code: CoreError::REPLAY_CORRUPTION_CODE,
             context: format!("failed to read events for run {:?}: {}", run, e),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?;
     Ok(derive_lifecycle_state_from_events(&events))
@@ -34,7 +34,7 @@ pub fn answer(run: RunId, answer: String, journal: &FjallJournal) -> LifecycleRe
         return Err(CoreError::LifecycleDuplicateRequest {
             code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
             context: "run already answered".to_string(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("answer"),
         });
@@ -45,7 +45,7 @@ pub fn answer(run: RunId, answer: String, journal: &FjallJournal) -> LifecycleRe
         return Err(CoreError::LifecycleInvalidTransition {
             code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
             context: format!("answer not valid from {:?} state", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("answer"),
         });
@@ -53,7 +53,7 @@ pub fn answer(run: RunId, answer: String, journal: &FjallJournal) -> LifecycleRe
         return Err(CoreError::LifecycleStaleRequest {
             code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
             context: format!("answer not valid from {:?} state", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("answer"),
         });
@@ -63,7 +63,7 @@ pub fn answer(run: RunId, answer: String, journal: &FjallJournal) -> LifecycleRe
         return Err(CoreError::LifecycleInvalidTransition {
             code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
             context: format!("answer not valid from {:?} state", current_state),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
             command: Some("answer"),
         });
@@ -74,7 +74,7 @@ pub fn answer(run: RunId, answer: String, journal: &FjallJournal) -> LifecycleRe
         .map_err(|e| CoreError::JournalWriteFailure {
             code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
             context: format!("failed to read events: {}", e),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?
         .last()
@@ -91,7 +91,7 @@ pub fn answer(run: RunId, answer: String, journal: &FjallJournal) -> LifecycleRe
         seq: next_seq,
         slot_idx: vb_core::ids::SlotIdx::new(0),
         answer: vb_core::value::ConstValue::Symbol(answer_symbol),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::now(),
     };
 
     journal
@@ -99,7 +99,7 @@ pub fn answer(run: RunId, answer: String, journal: &FjallJournal) -> LifecycleRe
         .map_err(|e| CoreError::JournalWriteFailure {
             code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
             context: e.to_string(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: Some(run),
         })?;
 
@@ -112,7 +112,7 @@ pub fn replay(journal: &FjallJournal) -> LifecycleResult<Vec<RunState>> {
         .map_err(|e| CoreError::ReplayCorruption {
             code: CoreError::REPLAY_CORRUPTION_CODE,
             context: format!("failed to read run headers: {}", e),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             bead_id: None,
         })?;
 
@@ -124,7 +124,7 @@ pub fn replay(journal: &FjallJournal) -> LifecycleResult<Vec<RunState>> {
                 .map_err(|e| CoreError::ReplayCorruption {
                     code: CoreError::REPLAY_CORRUPTION_CODE,
                     context: format!("replay corruption for run {:?}: {}", header.run, e),
-                    timestamp: Utc::now(),
+                    timestamp: UtcTimestamp::now(),
                     bead_id: Some(header.run),
                 })?;
         let lifecycle = derive_lifecycle_state_from_events(&events);

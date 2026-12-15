@@ -369,12 +369,12 @@ fn unsequenced_lifecycle_events_do_not_change_recovered_state() {
         JournalEvent::RunResumed {
             run,
             seq: EventSeq::ZERO,
-            timestamp: Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         },
         JournalEvent::RunRetried {
             run,
             seq: EventSeq::ZERO,
-            timestamp: Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         },
         JournalEvent::StepStarted {
             run,
@@ -387,7 +387,7 @@ fn unsequenced_lifecycle_events_do_not_change_recovered_state() {
             seq: EventSeq::ZERO,
             slot_idx: SlotIdx::ZERO,
             answer: vb_core::value::ConstValue::Null,
-            timestamp: Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         },
         JournalEvent::RunFinished {
             run,

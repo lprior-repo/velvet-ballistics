@@ -1,6 +1,3 @@
-
-use chrono::{DateTime, Utc};
-
 const MAX_VALID_TIMESTAMP: u64 = 253_402_300_799;
 
 fn assert_resumed_maps_to_run_resumed(timestamp: u64) {
@@ -12,7 +9,7 @@ fn assert_resumed_maps_to_run_resumed(timestamp: u64) {
     )
     .expect("in-range resumed maps");
     let seconds = i64::try_from(timestamp).expect("in-range timestamp fits i64");
-    let expected = DateTime::<Utc>::from_timestamp(seconds, 0).expect("in-range timestamp");
+    let expected = vb_core::UtcTimestamp::from_timestamp(seconds, 0).expect("in-range timestamp");
     assert_eq!(
         mapped,
         JournalEvent::RunResumed {

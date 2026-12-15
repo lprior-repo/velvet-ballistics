@@ -1,5 +1,5 @@
 use super::select_pristine_resume;
-use vb_core::{RunId, RuntimePolicy, WorkflowDigest, errors::CoreError};
+use vb_core::{RunId, RuntimePolicy, UtcTimestamp, WorkflowDigest, errors::CoreError};
 use vb_storage::{EventSeq, JournalEvent, RunInputBinding, RunPolicyPin, compat};
 
 fn budget() -> vb_core::AggregateResourceBudget {
@@ -62,7 +62,7 @@ fn pristine_resume_accepts_compatibility_tail_and_preserves_exact_rejections() -
     let original = CoreError::LifecycleDuplicateRequest {
         code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
         context: "compatibility-tail rejection sentinel".into(),
-        timestamp: chrono::DateTime::from_timestamp(123, 456).ok_or("timestamp")?,
+        timestamp: UtcTimestamp::from_timestamp(123, 456).ok_or("timestamp")?,
         bead_id: Some(run),
         command: Some("resume"),
     };

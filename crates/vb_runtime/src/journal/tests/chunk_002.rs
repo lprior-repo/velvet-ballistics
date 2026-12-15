@@ -188,9 +188,9 @@ fn re_009_wait_resolved_maps_to_dedicated_journal_event() {
     assert_eq!(event.record_kind(), vb_storage::RecordKind::WaitResolved);
 }
 
-fn resumed_datetime(timestamp: u64) -> Result<chrono::DateTime<chrono::Utc>, String> {
+fn resumed_datetime(timestamp: u64) -> Result<vb_core::UtcTimestamp, String> {
     let seconds = i64::try_from(timestamp).map_err(|error| error.to_string())?;
-    chrono::DateTime::<chrono::Utc>::from_timestamp(seconds, 0)
+    vb_core::UtcTimestamp::from_timestamp(seconds, 0)
         .ok_or_else(|| "timestamp must be representable".to_owned())
 }
 
@@ -302,8 +302,7 @@ fn resumed_runtime_event_maps_to_run_resumed_storage_event() -> Result<(), Strin
     let timestamp: u64 = 1_700_000_000;
     let expected_seconds =
         i64::try_from(timestamp).map_err(|_| "test timestamp must fit in i64".to_owned())?;
-    let Some(expected_timestamp) =
-        chrono::DateTime::<chrono::Utc>::from_timestamp(expected_seconds, 0)
+    let Some(expected_timestamp) = vb_core::UtcTimestamp::from_timestamp(expected_seconds, 0)
     else {
         return Err("test timestamp must be representable".to_owned());
     };

@@ -21,7 +21,7 @@ fn resumed_storage_event(run: RunId, seq: EventSeq, timestamp: u64) -> RuntimeRe
             event_kind: "Resumed",
             timestamp,
         })?;
-    let timestamp = DateTime::<Utc>::from_timestamp(seconds, 0).ok_or(
+    let timestamp = vb_core::UtcTimestamp::from_timestamp(seconds, 0).ok_or(
         RuntimeError::RuntimeJournalTimestampOutOfRange {
             event_kind: "Resumed",
             timestamp,
