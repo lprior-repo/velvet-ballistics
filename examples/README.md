@@ -66,24 +66,24 @@ $VB compile examples/webhook_approval.yaml --emit ir --out /tmp/webhook_approval
 Zero-input workflows still require a file path for `--input-bin`. Create an empty binary input file first:
 
 ```bash
-touch empty.bin
+EMPTY_INPUT=$(mktemp)
 ```
 
 Run directly from YAML (with `--durability none` for ephemeral local execution, or `--durability journaled --db /tmp/vb-db` for persistent storage):
 
 ```bash
-$VB run examples/minimal.yaml --input-bin empty.bin --durability none
-$VB run examples/branching.yaml --input-bin empty.bin --durability none
+$VB run examples/minimal.yaml --input-bin "$EMPTY_INPUT" --durability none
+$VB run examples/branching.yaml --input-bin "$EMPTY_INPUT" --durability none
 ```
 
 Or run a precompiled `.vbir` artifact:
 
 ```bash
-$VB run-compiled /tmp/minimal.vbir --input-bin empty.bin --durability none
+$VB run-compiled /tmp/minimal.vbir --input-bin "$EMPTY_INPUT" --durability none
 ```
 
 Running `examples/webhook_approval.yaml` executes `prepare_prompt` and `set_timeout`, then suspends at `request_approval` (`ask`) waiting for an external answer (exit `1`, non-terminal after one runtime tick):
 
 ```bash
-$VB run examples/webhook_approval.yaml --input-bin empty.bin --durability none
+$VB run examples/webhook_approval.yaml --input-bin "$EMPTY_INPUT" --durability none
 ```

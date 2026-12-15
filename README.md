@@ -34,7 +34,7 @@ YAML source (cold public authoring surface)
   -> bounded IR interpreter
   -> shard-owned in-memory runtime (bounded synchronous execution)
   -> native ActionId dispatch with taint enforcement
-  -> Fjall binary persistence (9 keyspaces, blake3+crc32c envelopes)
+  -> Fjall binary persistence (12 keyspaces, blake3+crc32c envelopes)
   -> Unix domain socket IPC (bounded queue, 256 concurrent clients)
   -> SPSC trace ring (rtrb, 4096 events)
 ```
@@ -98,8 +98,8 @@ Run the core workflow commands against `examples/minimal.yaml`:
 ./target/release/velvet-ballistics graph examples/minimal.yaml
 
 # Execute the workflow in-memory (empty input file when no required inputs are declared)
-: > /tmp/empty.bin
-./target/release/velvet-ballistics run examples/minimal.yaml --input-bin /tmp/empty.bin --durability none
+EMPTY_INPUT=$(mktemp)
+./target/release/velvet-ballistics run examples/minimal.yaml --input-bin "$EMPTY_INPUT" --durability none
 ```
 
 Notes:
