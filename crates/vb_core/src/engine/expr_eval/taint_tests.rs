@@ -83,7 +83,7 @@ fn evaluate(
             let node = plan.node(StepIdx::ZERO).ok_or("node")?;
             let action = crate::replay::step::replay_step(node, &mut frame, store, plan)
                 .map_err(|e| format!("{e:?}"))?;
-            assert!(
+            check_condition!(
                 matches!(action, crate::replay::ReplayAction::Continue(step) if step == StepIdx::new(1))
             );
             Ok((
@@ -134,34 +134,34 @@ fn append_contract(backend: u8) -> TestResult {
                     let SlotValue::List(new) = value else {
                         return Err("list result".into());
                     };
-                    assert_ne!(new, old);
-                    assert_eq!(store.list_count(), 2);
-                    assert_eq!(
+                    check_assert_ne!(new, old);
+                    check_assert_eq!(store.list_count(), 2);
+                    check_assert_eq!(
                         store.list_item_with_taint(new, 0)?,
                         (SlotValue::Null, Taint::Secret)
                     );
-                    assert_eq!(
+                    check_assert_eq!(
                         store.list_item_with_taint(new, 1)?,
                         (SlotValue::I64(2), Taint::Random)
                     );
                     if condition != Some(false) {
-                        assert_eq!(
+                        check_assert_eq!(
                             store.list_item_with_taint(new, 2)?,
                             (SlotValue::I64(7), item)
                         );
                     } else {
-                        assert_eq!(store.list(new)?.len(), 2);
+                        check_assert_eq!(store.list(new)?.len(), 2);
                     }
                     let mut expected = crate::value::join_taint(root, item);
                     if condition.is_some() {
                         expected = crate::value::join_taint(expected, condition_taint);
                     }
-                    assert_eq!(output_taint, expected);
-                    assert_eq!(
+                    check_assert_eq!(output_taint, expected);
+                    check_assert_eq!(
                         store.list_item_with_taint(old, 0)?,
                         (SlotValue::Null, Taint::Secret)
                     );
-                    assert_eq!(
+                    check_assert_eq!(
                         store.list_item_with_taint(old, 1)?,
                         (SlotValue::I64(2), Taint::Random)
                     );
@@ -204,11 +204,11 @@ fn arithmetic_operand_taint_does_not_include_unconsumed_list_root() -> TestResul
         let (SlotValue::List(result), root) = evaluate(backend, &plan, &run, &mut store)? else {
             return Err("list result".into());
         };
-        assert_eq!(
+        check_assert_eq!(
             store.list_item_with_taint(result, 0)?,
             (SlotValue::I64(10), Taint::TimeDependent)
         );
-        assert_eq!(
+        check_assert_eq!(
             root,
             crate::value::join_taint(Taint::Secret, Taint::TimeDependent)
         );
@@ -231,12 +231,12 @@ fn clean_append_secret(backend: u8) -> TestResult {
     let (SlotValue::List(result), root) = evaluate(backend, &plan, &run, &mut store)? else {
         return Err("list result".into());
     };
-    assert_eq!(
+    check_assert_eq!(
         store.list_item_with_taint(result, 0)?,
         (SlotValue::I64(7), Taint::Secret)
     );
-    assert_eq!(root, Taint::Secret);
-    assert_eq!(store.list(old)?.len(), 0);
+    check_assert_eq!(root, Taint::Secret);
+    check_assert_eq!(store.list(old)?.len(), 0);
     Ok(())
 }
 #[test]

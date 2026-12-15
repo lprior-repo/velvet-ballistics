@@ -29,22 +29,23 @@ mod tests {
         GateDigest::from_bytes([byte; 32])
     }
 
-    fn role() -> ApproverRole {
-        ApproverRole::new("deploy-approver".to_string()).unwrap()
+    fn role() -> Result<ApproverRole, String> {
+        ApproverRole::new("deploy-approver".to_string())
+            .ok_or_else(|| "invalid approver fixture".to_string())
     }
 
-    fn person(value: &str) -> ApproverId {
-        ApproverId::new(value.to_string()).unwrap()
+    fn person(value: &str) -> Result<ApproverId, String> {
+        ApproverId::new(value.to_string()).ok_or_else(|| "invalid approver fixture".to_string())
     }
 
-    fn gate() -> ManualGate {
-        ManualGate {
+    fn gate() -> Result<ManualGate, String> {
+        Ok(ManualGate {
             id: GateId::new(7),
             run: RunId::new(3),
             action: ActionId::new(9),
             risk: RiskClass::High,
             compensatable: false,
-            required_role: role(),
+            required_role: role()?,
             separation_of_duties: SeparationOfDuties::DistinctFromRequester,
             evidence_bundle_digest: digest(1),
             prompt_digest: digest(2),
@@ -52,7 +53,7 @@ mod tests {
             escalation_policy_digest: digest(3),
             break_glass_allowed: true,
             approval_reason_required: true,
-        }
+        })
     }
 
     #[test]
@@ -67,58 +68,62 @@ mod tests {
     }
 
     #[test]
-    fn deadline_checked_addition_overflows_to_none() {
-        let gate = gate();
-        assert_eq!(gate.deadline_ms(u64::MAX), None);
-        assert_eq!(gate.deadline_ms(500), Some(1_500));
+    fn deadline_checked_addition_overflows_to_none() -> Result<(), String> {
+        let gate = gate()?;
+        check_assert_eq!(gate.deadline_ms(u64::MAX), None);
+        check_assert_eq!(gate.deadline_ms(500), Some(1_500));
+        Ok(())
     }
 
     #[test]
-    fn separation_applies_always_for_high_risk() {
-        let mut gate = gate();
+    fn separation_applies_always_for_high_risk() -> Result<(), String> {
+        let mut gate = gate()?;
         gate.separation_of_duties = SeparationOfDuties::Disabled;
-        assert!(gate.separation_applies());
+        check_condition!(gate.separation_applies());
         gate.risk = RiskClass::Low;
-        assert!(!gate.separation_applies());
+        check_condition!(!gate.separation_applies());
         gate.separation_of_duties = SeparationOfDuties::DistinctFromRequester;
-        assert!(gate.separation_applies());
+        check_condition!(gate.separation_applies());
+        Ok(())
     }
 
     #[test]
-    fn evidence_display_required_only_for_high_non_compensatable() {
-        let mut gate = gate();
-        assert!(gate.evidence_display_required());
+    fn evidence_display_required_only_for_high_non_compensatable() -> Result<(), String> {
+        let mut gate = gate()?;
+        check_condition!(gate.evidence_display_required());
         gate.compensatable = true;
-        assert!(!gate.evidence_display_required());
+        check_condition!(!gate.evidence_display_required());
         gate.compensatable = false;
         gate.risk = RiskClass::Medium;
-        assert!(!gate.evidence_display_required());
+        check_condition!(!gate.evidence_display_required());
+        Ok(())
     }
 
     #[test]
-    fn approver_text_validation_rejects_empty_and_overlong() {
-        assert!(ApproverRole::new(String::new()).is_none());
-        assert!(ApproverId::new(String::new()).is_none());
+    fn approver_text_validation_rejects_empty_and_overlong() -> Result<(), String> {
+        check_condition!(ApproverRole::new(String::new()).is_none());
+        check_condition!(ApproverId::new(String::new()).is_none());
         let long = "x".repeat(MAX_APPROVER_TEXT_LEN + 1);
-        assert!(ApproverRole::new(long.clone()).is_none());
-        assert!(ApproverId::new(long).is_none());
-        assert!(role().is_valid());
-        assert!(person("alice").is_valid());
+        check_condition!(ApproverRole::new(long.clone()).is_none());
+        check_condition!(ApproverId::new(long).is_none());
+        check_condition!(role()?.is_valid());
+        check_condition!(person("alice")?.is_valid());
+        Ok(())
     }
 
     #[test]
-    fn receipt_bind_rejects_non_approval_decisions() {
+    fn receipt_bind_rejects_non_approval_decisions() -> Result<(), String> {
         for decision in [
             GateDecision::Deny,
             GateDecision::RequestMoreEvidence,
             GateDecision::Delegate,
         ] {
-            assert!(
+            check_condition!(
                 ApprovalReceipt::bind(
                     GateId::new(7),
                     RunId::new(3),
                     decision,
-                    person("alice"),
+                    person("alice")?,
                     digest(1),
                     digest(2),
                     100,
@@ -129,12 +134,12 @@ mod tests {
             );
         }
         for decision in [GateDecision::Approve, GateDecision::BreakGlass] {
-            assert!(
+            check_condition!(
                 ApprovalReceipt::bind(
                     GateId::new(7),
                     RunId::new(3),
                     decision,
-                    person("alice"),
+                    person("alice")?,
                     digest(1),
                     digest(2),
                     100,
@@ -144,6 +149,7 @@ mod tests {
                 "decision {decision:?} must produce a receipt"
             );
         }
+        Ok(())
     }
 
     #[test]
@@ -171,13 +177,13 @@ mod tests {
     }
 
     #[test]
-    fn record_structural_validation_accepts_approval_and_rejects_mismatch() {
-        let gate = gate();
+    fn record_structural_validation_accepts_approval_and_rejects_mismatch() -> Result<(), String> {
+        let gate = gate()?;
         let receipt = ApprovalReceipt::bind(
             gate.id,
             gate.run,
             GateDecision::Approve,
-            person("alice"),
+            person("alice")?,
             gate.evidence_bundle_digest,
             gate.prompt_digest,
             100,
@@ -189,9 +195,9 @@ mod tests {
             action: gate.action,
             decision: Some(GateDecision::Approve),
             outcome: GateOutcome::Approved,
-            approver: Some(person("alice")),
-            approver_role: Some(role()),
-            requester: person("bob"),
+            approver: Some(person("alice")?),
+            approver_role: Some(role()?),
+            requester: person("bob")?,
             reason: Some("checked".to_string()),
             evidence_shown: true,
             evidence_bundle_digest: gate.evidence_bundle_digest,
@@ -204,17 +210,18 @@ mod tests {
             decided_at_ms: 100,
             receipt,
         };
-        assert!(record.is_structurally_valid());
-        assert!(record.matches_gate(&gate));
+        check_condition!(record.is_structurally_valid());
+        check_condition!(record.matches_gate(&gate));
 
         let mut denied_without_receipt = record.clone();
         denied_without_receipt.outcome = GateOutcome::Denied;
         denied_without_receipt.decision = Some(GateDecision::Deny);
-        assert!(!denied_without_receipt.is_structurally_valid());
+        check_condition!(!denied_without_receipt.is_structurally_valid());
 
         let mut wrong_digest = record.clone();
         wrong_digest.evidence_bundle_digest = digest(99);
-        assert!(!wrong_digest.matches_gate(&gate));
+        check_condition!(!wrong_digest.matches_gate(&gate));
+        Ok(())
     }
 
     mod extra;

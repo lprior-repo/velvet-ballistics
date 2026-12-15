@@ -1,58 +1,57 @@
-use crate::execution_lanes::GroupError;
-
 #[test]
-fn ordered_reverse() -> Result<(), GroupError> {
+fn ordered_reverse() -> crate::test_assertions::LaneTestResult {
     ordered::ordered_reverse()
 }
 
 #[test]
-fn foreach_reuse() -> Result<(), GroupError> {
+fn foreach_reuse() -> crate::test_assertions::LaneTestResult {
     ordered::foreach_reuse()
 }
 
 #[test]
-fn null_wins_after_failure() -> Result<(), GroupError> {
+fn null_wins_after_failure() -> crate::test_assertions::LaneTestResult {
     null::null_wins_after_failure()
 }
 
 #[test]
-fn winner_requires_drain() -> Result<(), GroupError> {
+fn winner_requires_drain() -> crate::test_assertions::LaneTestResult {
     lifecycle::winner_requires_drain()
 }
 
 #[test]
-fn wrong_receipts_are_rejected_and_group_is_unchanged() -> Result<(), GroupError> {
+fn wrong_receipts_are_rejected_and_group_is_unchanged() -> crate::test_assertions::LaneTestResult {
     receipts::wrong_receipts_are_rejected_and_group_is_unchanged()
 }
 
 #[test]
-fn dropping_prepared_events_is_atomic() -> Result<(), GroupError> {
+fn dropping_prepared_events_is_atomic() -> crate::test_assertions::LaneTestResult {
     lifecycle::dropping_prepared_events_is_atomic()
 }
 
 #[test]
-fn all_branches_fail_and_terminal_failure_in_ordered_group() -> Result<(), GroupError> {
+fn all_branches_fail_and_terminal_failure_in_ordered_group()
+-> crate::test_assertions::LaneTestResult {
     lifecycle::all_branches_fail_and_terminal_failure_in_ordered_group()
 }
 
 #[test]
-fn abort_preserves_winner_and_blocks_partial_completion_in_ordered_group() -> Result<(), GroupError>
-{
+fn abort_preserves_winner_and_blocks_partial_completion_in_ordered_group()
+-> crate::test_assertions::LaneTestResult {
     lifecycle::abort_preserves_winner_and_blocks_partial_completion_in_ordered_group()
 }
 
 #[test]
-fn events_for_wrong_generation_are_rejected() -> Result<(), GroupError> {
+fn events_for_wrong_generation_are_rejected() -> crate::test_assertions::LaneTestResult {
     bounds::events_for_wrong_generation_are_rejected()
 }
 
 #[test]
-fn constructor_errors_and_revision_overflow() -> Result<(), GroupError> {
+fn constructor_errors_and_revision_overflow() -> crate::test_assertions::LaneTestResult {
     bounds::constructor_errors_and_revision_overflow()
 }
 
 #[test]
-fn admission_event_identity_and_stale_receipt() -> Result<(), GroupError> {
+fn admission_event_identity_and_stale_receipt() -> crate::test_assertions::LaneTestResult {
     events::admission_event_identity_and_stale_receipt()
 }
 

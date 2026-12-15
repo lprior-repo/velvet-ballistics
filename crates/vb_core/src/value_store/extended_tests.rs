@@ -106,13 +106,13 @@ fn list_create_and_iterate_all_elements() -> Result<(), String> {
     if items.len() != 3 {
         return Err(format!("expected length 3, got {}", items.len()));
     }
-    if items[0] != SlotValue::I64(1) {
+    if *items.first().ok_or("missing items entry 0")? != SlotValue::I64(1) {
         return Err("index 0 mismatch".into());
     }
-    if items[1] != SlotValue::I64(2) {
+    if *items.get(1).ok_or("missing items entry 1")? != SlotValue::I64(2) {
         return Err("index 1 mismatch".into());
     }
-    if items[2] != SlotValue::I64(3) {
+    if *items.get(2).ok_or("missing items entry 2")? != SlotValue::I64(3) {
         return Err("index 2 mismatch".into());
     }
     Ok(())
@@ -158,7 +158,7 @@ fn list_nested_resolves_correctly() -> Result<(), String> {
         return Err(format!("expected 1 outer item, got {}", outer_items.len()));
     }
     let resolved = store.list(inner_id).map_err(|e| e.to_string())?;
-    if resolved[0] != SlotValue::I64(1) {
+    if *resolved.first().ok_or("missing resolved entry 0")? != SlotValue::I64(1) {
         return Err("nested list item mismatch".into());
     }
     Ok(())
@@ -167,7 +167,7 @@ fn list_nested_resolves_correctly() -> Result<(), String> {
 #[test]
 fn list_with_numeric_range_elements() -> Result<(), String> {
     let mut store = ValueStore::new();
-    let values: Vec<SlotValue> = (0..10).map(|i| SlotValue::I64(i)).collect();
+    let values: Vec<SlotValue> = (0..10).map(SlotValue::I64).collect();
     let id = store
         .insert_list(values.into_boxed_slice())
         .map_err(|e| e.to_string())?;
@@ -241,9 +241,9 @@ fn object_iteration_respects_insertion_order() -> Result<(), String> {
     if fields.len() != 3 {
         return Err(format!("expected 3 fields, got {}", fields.len()));
     }
-    if fields[0].value != SlotValue::I64(1)
-        || fields[1].value != SlotValue::I64(2)
-        || fields[2].value != SlotValue::I64(3)
+    if fields.first().ok_or("missing fields entry 0")?.value != SlotValue::I64(1)
+        || fields.get(1).ok_or("missing fields entry 1")?.value != SlotValue::I64(2)
+        || fields.get(2).ok_or("missing fields entry 2")?.value != SlotValue::I64(3)
     {
         return Err("field values out of order".into());
     }
@@ -546,7 +546,7 @@ fn handle_object_field_on_forged_object_id_returns_error() {
 #[test]
 fn value_store_accepts_all_primitive_slot_values_in_list() -> Result<(), String> {
     let mut store = ValueStore::new();
-    let finite = FiniteF64::new(3.14).map_err(|e| e.to_string())?;
+    let finite = FiniteF64::new(314.0 / 100.0).map_err(|e| e.to_string())?;
     let values = vec![
         SlotValue::Null,
         SlotValue::Bool(true),
@@ -563,28 +563,28 @@ fn value_store_accepts_all_primitive_slot_values_in_list() -> Result<(), String>
     if items.len() != 8 {
         return Err(format!("expected 8 items, got {}", items.len()));
     }
-    if items[0] != SlotValue::Null {
+    if *items.first().ok_or("missing items entry 0")? != SlotValue::Null {
         return Err("item 0 mismatch".into());
     }
-    if items[1] != SlotValue::Bool(true) {
+    if *items.get(1).ok_or("missing items entry 1")? != SlotValue::Bool(true) {
         return Err("item 1 mismatch".into());
     }
-    if items[2] != SlotValue::Bool(false) {
+    if *items.get(2).ok_or("missing items entry 2")? != SlotValue::Bool(false) {
         return Err("item 2 mismatch".into());
     }
-    if items[3] != SlotValue::I64(0) {
+    if *items.get(3).ok_or("missing items entry 3")? != SlotValue::I64(0) {
         return Err("item 3 mismatch".into());
     }
-    if items[4] != SlotValue::I64(-1) {
+    if *items.get(4).ok_or("missing items entry 4")? != SlotValue::I64(-1) {
         return Err("item 4 mismatch".into());
     }
-    if items[5] != SlotValue::I64(i64::MAX) {
+    if *items.get(5).ok_or("missing items entry 5")? != SlotValue::I64(i64::MAX) {
         return Err("item 5 mismatch".into());
     }
-    if items[6] != SlotValue::I64(i64::MIN) {
+    if *items.get(6).ok_or("missing items entry 6")? != SlotValue::I64(i64::MIN) {
         return Err("item 6 mismatch".into());
     }
-    if items[7] != SlotValue::F64(finite) {
+    if *items.get(7).ok_or("missing items entry 7")? != SlotValue::F64(finite) {
         return Err("item 7 mismatch".into());
     }
     Ok(())
@@ -660,7 +660,7 @@ fn slot_value_equality_null_distinct_from_bool_false() {
 #[test]
 fn slot_value_equality_i64_vs_f64_same_numeric_value_are_distinct() -> Result<(), String> {
     let finite = FiniteF64::new(0.0).map_err(|e| e.to_string())?;
-    assert_ne!(SlotValue::I64(0), SlotValue::F64(finite));
+    check_assert_ne!(SlotValue::I64(0), SlotValue::F64(finite));
     Ok(())
 }
 
@@ -855,7 +855,13 @@ fn store_capacity_rejected_insert_does_not_mutate() -> Result<(), String> {
     let id = store
         .insert_symbol(Box::<str>::from("only"))
         .map_err(|e| e.to_string())?;
-    let _ = store.insert_symbol(Box::<str>::from("overflow"));
+    check_condition!(matches!(
+        store.insert_symbol(Box::<str>::from("overflow")),
+        Err(CoreError::BudgetExceeded {
+            budget: "max_slots",
+            limit: 1
+        })
+    ));
     if store.symbol_count() != 1 {
         return Err("rejected insert must not change count".into());
     }
@@ -1181,7 +1187,7 @@ proptest::proptest! {
         };
         prop_assert_eq!(retrieved.len(), values.len());
         for (i, expected) in values.iter().enumerate() {
-            prop_assert_eq!(retrieved[i], *expected);
+            prop_assert_eq!(retrieved.get(i), Some(expected));
         }
     }
 }

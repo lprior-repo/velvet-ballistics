@@ -39,7 +39,7 @@ fn replay_frame(
     otherwise: Option<StepIdx>,
     a: bool,
     b: bool,
-) -> Result<(Result<StepIdx, ReplayError>, RunFrame), crate::CoreError> {
+) -> Result<(Result<StepIdx, ReplayError>, RunFrame), Box<dyn std::error::Error>> {
     let mut run = frame(shape, a, b)?;
     let mut expected = run.clone();
     let expected_result = shape.expected(a, b);
@@ -50,8 +50,8 @@ fn replay_frame(
     let result = outcome(super::choose::replay_choose_slot(
         &mut run, branches, otherwise,
     ));
-    assert_eq!(run.executed(), u64::from(expected_result.is_ok()));
-    assert_eq!(run, expected);
+    check_assert_eq!(run.executed(), u64::from(expected_result.is_ok()));
+    check_assert_eq!(run, expected);
     Ok((result, run))
 }
 #[cfg(kani)]

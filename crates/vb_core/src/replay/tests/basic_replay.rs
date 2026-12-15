@@ -106,7 +106,9 @@ fn replay_err_to_core(e: ReplayError) -> CoreError {
         ReplayError::IterationLimitExceeded { resource } => {
             CoreError::IterationLimitExceeded { resource }
         }
-        ReplayError::Internal { reason } => CoreError::InternalInvariantViolation { reason: reason.into() },
+        ReplayError::Internal { reason } => CoreError::InternalInvariantViolation {
+            reason: reason.into(),
+        },
     }
 }
 
@@ -253,7 +255,8 @@ fn replay_stops_at_ask() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_engine_reports_exact_typed_suspension_variants() -> Result<(), CoreError> {
+fn replay_engine_reports_exact_typed_suspension_variants() -> Result<(), Box<dyn std::error::Error>>
+{
     let cases = [
         (
             CompiledNodeKind::Do {
@@ -284,35 +287,38 @@ fn replay_engine_reports_exact_typed_suspension_variants() -> Result<(), CoreErr
         ),
     ];
 
-    cases.into_iter().try_for_each(|(node_kind, expected)| {
-        let plan = make_plan(
-            vec![
-                crate::workflow::node(StepIdx::new(0), node_kind, None, Some(StepIdx::new(1))),
-                crate::workflow::node(
-                    StepIdx::new(1),
-                    CompiledNodeKind::Finish {
-                        result: SlotIdx::new(0),
-                    },
-                    None,
-                    None,
-                ),
-            ],
-            vec![],
-            vec![],
-        )?;
-        let mut store = ValueStore::new();
-        match ReplayEngine::new(&plan).replay_up_to(StepIdx::new(1), &mut store) {
-            Err(ReplayError::NonDeterministicStep { step, kind }) => {
-                assert_eq!(step, StepIdx::new(0));
-                assert_eq!(kind, expected);
-                Ok(())
+    cases.into_iter().try_for_each(
+        |(node_kind, expected)| -> Result<(), Box<dyn std::error::Error>> {
+            let plan = make_plan(
+                vec![
+                    crate::workflow::node(StepIdx::new(0), node_kind, None, Some(StepIdx::new(1))),
+                    crate::workflow::node(
+                        StepIdx::new(1),
+                        CompiledNodeKind::Finish {
+                            result: SlotIdx::new(0),
+                        },
+                        None,
+                        None,
+                    ),
+                ],
+                vec![],
+                vec![],
+            )?;
+            let mut store = ValueStore::new();
+            match ReplayEngine::new(&plan).replay_up_to(StepIdx::new(1), &mut store) {
+                Err(ReplayError::NonDeterministicStep { step, kind }) => {
+                    check_assert_eq!(step, StepIdx::new(0));
+                    check_assert_eq!(kind, expected);
+                    Ok(())
+                }
+                Err(other) => Err(replay_err_to_core(other).into()),
+                Ok(_) => Err(CoreError::InternalInvariantViolation {
+                    reason: "expected exact typed replay suspension".into(),
+                }
+                .into()),
             }
-            Err(other) => Err(replay_err_to_core(other)),
-            Ok(_) => Err(CoreError::InternalInvariantViolation {
-                reason: "expected exact typed replay suspension".into(),
-            }),
-        }
-    })
+        },
+    )
 }
 
 #[test]
@@ -514,7 +520,8 @@ fn replay_step_not_found() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_copy_missing_source_maps_to_slot_not_available() -> Result<(), CoreError> {
+fn replay_copy_missing_source_maps_to_slot_not_available() -> Result<(), Box<dyn std::error::Error>>
+{
     let plan = make_rejected_plan(
         vec![crate::workflow::node(
             StepIdx::new(0),
@@ -533,29 +540,32 @@ fn replay_copy_missing_source_maps_to_slot_not_available() -> Result<(), CoreErr
 
     match engine.replay_frame_through(StepIdx::new(0), &mut store) {
         Err(ReplayError::SlotNotAvailable { slot }) => {
-            assert_eq!(slot, SlotIdx::new(7));
+            check_assert_eq!(slot, SlotIdx::new(7));
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected SlotNotAvailable".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_invalid_expression_maps_to_expression_eval_failed() -> Result<(), CoreError> {
+fn replay_invalid_expression_maps_to_expression_eval_failed()
+-> Result<(), Box<dyn std::error::Error>> {
     let too_large = replay_stack_capacity_over_limit()?;
 
     match super::ReplayExprStack::new(too_large) {
         Err(ReplayError::ExpressionEvalFailed { step }) => {
-            assert_eq!(step, StepIdx::ZERO);
+            check_assert_eq!(step, StepIdx::ZERO);
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected ExpressionEvalFailed".into(),
-        }),
+        }
+        .into()),
     }
 }
 
@@ -567,10 +577,8 @@ fn replay_stack_capacity_over_limit() -> Result<u8, CoreError> {
     })
 }
 
-
-
 #[test]
-fn blackhat_replay_jump_cycle_exhausts_budget() -> Result<(), CoreError> {
+fn blackhat_replay_jump_cycle_exhausts_budget() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -600,7 +608,7 @@ fn blackhat_replay_jump_cycle_exhausts_budget() -> Result<(), CoreError> {
     let result = engine
         .replay_up_to(StepIdx::new(1), &mut store)
         .map_err(replay_err_to_core)?;
-    assert_eq!(
+    check_assert_eq!(
         result,
         StepIdx::new(1),
         "BLACKHAT BH-RP-01: replay must terminate with budget guard"
@@ -608,9 +616,8 @@ fn blackhat_replay_jump_cycle_exhausts_budget() -> Result<(), CoreError> {
     Ok(())
 }
 
-
 #[test]
-fn blackhat_replay_linear_workflow_within_budget() -> Result<(), CoreError> {
+fn blackhat_replay_linear_workflow_within_budget() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -647,7 +654,7 @@ fn blackhat_replay_linear_workflow_within_budget() -> Result<(), CoreError> {
     let result = engine
         .replay_up_to(StepIdx::new(2), &mut store)
         .map_err(replay_err_to_core)?;
-    assert_eq!(
+    check_assert_eq!(
         result,
         StepIdx::new(2),
         "BLACKHAT BH-RP-01b: linear workflow should reach target within budget"
@@ -655,9 +662,9 @@ fn blackhat_replay_linear_workflow_within_budget() -> Result<(), CoreError> {
     Ok(())
 }
 
-
 #[test]
-fn blackhat_replay_taint_propagates_through_expression_chain() -> Result<(), CoreError> {
+fn blackhat_replay_taint_propagates_through_expression_chain()
+-> Result<(), Box<dyn std::error::Error>> {
     let expr = make_expr_program(vec![
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
@@ -731,7 +738,7 @@ fn blackhat_replay_taint_propagates_through_expression_chain() -> Result<(), Cor
     super::step::replay_step(node2, &mut run, &mut store, &plan).map_err(replay_err_to_core)?;
 
     let output_taint = run.read_taint(SlotIdx::new(2))?;
-    assert_eq!(
+    check_assert_eq!(
         output_taint,
         Taint::Secret,
         "BLACKHAT BH-RP-02: taint must propagate through expression chain"
@@ -739,9 +746,9 @@ fn blackhat_replay_taint_propagates_through_expression_chain() -> Result<(), Cor
     Ok(())
 }
 
-
 #[test]
-fn blackhat_replay_detects_do_node_as_non_deterministic() -> Result<(), CoreError> {
+fn blackhat_replay_detects_do_node_as_non_deterministic() -> Result<(), Box<dyn std::error::Error>>
+{
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -779,28 +786,28 @@ fn blackhat_replay_detects_do_node_as_non_deterministic() -> Result<(), CoreErro
 
     match engine.replay_up_to(StepIdx::new(2), &mut store) {
         Err(ReplayError::NonDeterministicStep { step, kind }) => {
-            assert_eq!(
+            check_assert_eq!(
                 step,
                 StepIdx::new(1),
                 "BLACKHAT BH-RP-03: must suspend at Do node (step 1)"
             );
-            assert_eq!(
+            check_assert_eq!(
                 kind,
                 SuspensionKind::ActionPending,
                 "BLACKHAT BH-RP-03: kind must be typed action suspension"
             );
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-RP-03: Do node should cause suspension, not success".into(),
-        }),
+        }
+        .into()),
     }
 }
 
-
 #[test]
-fn blackhat_replay_forward_jump_completes() -> Result<(), CoreError> {
+fn blackhat_replay_forward_jump_completes() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -837,7 +844,7 @@ fn blackhat_replay_forward_jump_completes() -> Result<(), CoreError> {
     let result = engine
         .replay_up_to(StepIdx::new(2), &mut store)
         .map_err(replay_err_to_core)?;
-    assert_eq!(
+    check_assert_eq!(
         result,
         StepIdx::new(2),
         "BLACKHAT BH-RP-04: forward jump must complete within budget"
@@ -845,9 +852,8 @@ fn blackhat_replay_forward_jump_completes() -> Result<(), CoreError> {
     Ok(())
 }
 
-
 #[test]
-fn blackhat_replay_taint_matches_engine_after_copy() -> Result<(), CoreError> {
+fn blackhat_replay_taint_matches_engine_after_copy() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -903,16 +909,15 @@ fn blackhat_replay_taint_matches_engine_after_copy() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
 
     let copied_taint = replay_run.read_taint(SlotIdx::new(1))?;
-    assert_eq!(
+    check_assert_eq!(
         copied_taint,
         Taint::Secret,
         "BLACKHAT BH-RP-05: replay Copy must propagate taint to destination"
     );
-    assert_eq!(
+    check_assert_eq!(
         *replay_run.read_slot(SlotIdx::new(1))?,
         SlotValue::I64(100),
         "BLACKHAT BH-RP-05: replay Copy must preserve value"
     );
     Ok(())
 }
-

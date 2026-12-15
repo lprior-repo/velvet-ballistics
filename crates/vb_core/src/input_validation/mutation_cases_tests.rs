@@ -539,12 +539,12 @@ fn nesting_depth_boundary_is_sixty_four() -> Result<(), Box<dyn std::error::Erro
         CompiledInputConstraint::unconstrained(),
     );
     let ok_cp = list_chain(64)?;
-    assert_eq!(
+    check_assert_eq!(
         validate_input_value(&decl, SlotValue::List(ListId::new(0)), 0, Some(&ok_cp)),
         Ok(())
     );
     let deep_cp = list_chain(65)?;
-    assert_eq!(
+    check_assert_eq!(
         validate_input_value(&decl, SlotValue::List(ListId::new(0)), 0, Some(&deep_cp)),
         Err(InputValueIssue::DepthExceeded)
     );
@@ -605,7 +605,7 @@ fn secret_binding_gates_scalar_payloads() -> Result<(), Box<dyn std::error::Erro
         InputSlotKind::I64,
         CompiledInputConstraint::unconstrained(),
     );
-    assert_eq!(
+    check_assert_eq!(
         validate_scalar_input_value(&other, SlotValue::I64(1), &workflow),
         Ok(())
     );
@@ -614,7 +614,7 @@ fn secret_binding_gates_scalar_payloads() -> Result<(), Box<dyn std::error::Erro
         InputSlotKind::I64,
         CompiledInputConstraint::unconstrained(),
     );
-    assert_eq!(
+    check_assert_eq!(
         validate_scalar_input_value(&bound, SlotValue::I64(1), &workflow),
         Err(InputValueIssue::Payload)
     );
@@ -623,7 +623,7 @@ fn secret_binding_gates_scalar_payloads() -> Result<(), Box<dyn std::error::Erro
         InputSlotKind::Symbol,
         CompiledInputConstraint::unconstrained(),
     );
-    assert_eq!(
+    check_assert_eq!(
         validate_scalar_input_value(
             &symbol_bound,
             SlotValue::Symbol(SymbolId::new(0)),

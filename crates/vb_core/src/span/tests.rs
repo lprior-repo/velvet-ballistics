@@ -1,4 +1,4 @@
-mod tests {
+mod span_contract {
     use crate::{Located, SourceMap, Span, SpanError, Spanned as SpannedAlias};
 
     #[test]
@@ -80,11 +80,15 @@ mod tests {
         assert_eq!(a, b);
     }
 
+    fn clone_pair<T: Clone>(original: T) -> (T, T) {
+        let cloned = original.clone();
+        (original, cloned)
+    }
+
     #[test]
     fn span_clone_preserves_equality() {
-        let a = Span::new(5, 15);
-        let b = a.clone();
-        assert_eq!(a, b);
+        let (original, cloned) = clone_pair(Span::new(5, 15));
+        assert_eq!(original, cloned);
     }
 
     #[test]
@@ -113,9 +117,8 @@ mod tests {
     #[test]
     fn located_clone_preserves_equality() {
         let span = Span::new(0, 10);
-        let a = Located::new(String::from("test"), span);
-        let b = a.clone();
-        assert_eq!(a, b);
+        let (original, cloned) = clone_pair(Located::new(String::from("test"), span));
+        assert_eq!(original, cloned);
     }
 
     #[test]
@@ -149,75 +152,90 @@ mod tests {
     }
 
     #[test]
-    fn try_new_accepts_start_less_than_end() {
-        let span = Span::try_new(2, 5).expect("start < end must be Ok");
-        assert_eq!(span, Span::new(2, 5));
-        assert!(!span.is_empty());
+    fn try_new_accepts_start_less_than_end() -> Result<(), Box<dyn std::error::Error>> {
+        let span =
+            Span::try_new(2, 5).map_err(|error| format!("start < end must be Ok: {error:?}"))?;
+        check_assert_eq!(span, Span::new(2, 5));
+        check_condition!(!span.is_empty());
+        Ok(())
     }
 
     #[test]
-    fn try_new_accepts_start_equal_end() {
-        let span = Span::try_new(7, 7).expect("start == end must be Ok");
-        assert!(span.is_empty());
-        assert_eq!(span, Span::new(7, 7));
+    fn try_new_accepts_start_equal_end() -> Result<(), Box<dyn std::error::Error>> {
+        let span =
+            Span::try_new(7, 7).map_err(|error| format!("start == end must be Ok: {error:?}"))?;
+        check_condition!(span.is_empty());
+        check_assert_eq!(span, Span::new(7, 7));
+        Ok(())
     }
 
     #[test]
-    fn try_new_accepts_zero_zero() {
-        let span = Span::try_new(0, 0).expect("0,0 must be Ok");
-        assert_eq!(span, Span::ZERO);
-        assert!(span.is_empty());
+    fn try_new_accepts_zero_zero() -> Result<(), Box<dyn std::error::Error>> {
+        let span = Span::try_new(0, 0).map_err(|error| format!("0,0 must be Ok: {error:?}"))?;
+        check_assert_eq!(span, Span::ZERO);
+        check_condition!(span.is_empty());
+        Ok(())
     }
 
     #[test]
-    fn try_new_accepts_zero_to_max() {
-        let span = Span::try_new(0, u32::MAX).expect("0,MAX must be Ok");
-        assert!(!span.is_empty());
-        assert_eq!(span.start, 0);
-        assert_eq!(span.end, u32::MAX);
+    fn try_new_accepts_zero_to_max() -> Result<(), Box<dyn std::error::Error>> {
+        let span =
+            Span::try_new(0, u32::MAX).map_err(|error| format!("0,MAX must be Ok: {error:?}"))?;
+        check_condition!(!span.is_empty());
+        check_assert_eq!(span.start, 0);
+        check_assert_eq!(span.end, u32::MAX);
+        Ok(())
     }
 
     #[test]
-    fn try_new_accepts_max_to_max() {
-        let span = Span::try_new(u32::MAX, u32::MAX).expect("MAX,MAX must be Ok");
-        assert!(span.is_empty());
-        assert_eq!(span.start, u32::MAX);
-        assert_eq!(span.end, u32::MAX);
+    fn try_new_accepts_max_to_max() -> Result<(), Box<dyn std::error::Error>> {
+        let span = Span::try_new(u32::MAX, u32::MAX)
+            .map_err(|error| format!("MAX,MAX must be Ok: {error:?}"))?;
+        check_condition!(span.is_empty());
+        check_assert_eq!(span.start, u32::MAX);
+        check_assert_eq!(span.end, u32::MAX);
+        Ok(())
     }
 
     #[test]
-    fn try_new_rejects_start_greater_than_end() {
-        let err = Span::try_new(5, 3).expect_err("start > end must be Err");
-        assert_eq!(err, SpanError::StartGreaterThanEnd { start: 5, end: 3 });
+    fn try_new_rejects_start_greater_than_end() -> Result<(), Box<dyn std::error::Error>> {
+        let err = Span::try_new(5, 3).err().ok_or("start > end must be Err")?;
+        check_assert_eq!(err, SpanError::StartGreaterThanEnd { start: 5, end: 3 });
+        Ok(())
     }
 
     #[test]
-    fn try_new_rejects_one_above_boundary() {
-        let err = Span::try_new(10, 9).expect_err("start - 1 must be Err");
-        assert_eq!(err, SpanError::StartGreaterThanEnd { start: 10, end: 9 });
+    fn try_new_rejects_one_above_boundary() -> Result<(), Box<dyn std::error::Error>> {
+        let err = Span::try_new(10, 9).err().ok_or("start - 1 must be Err")?;
+        check_assert_eq!(err, SpanError::StartGreaterThanEnd { start: 10, end: 9 });
+        Ok(())
     }
 
     #[test]
-    fn try_new_rejects_max_zero_pair() {
-        let err = Span::try_new(u32::MAX, 0).expect_err("MAX,0 must be Err");
-        assert_eq!(
+    fn try_new_rejects_max_zero_pair() -> Result<(), Box<dyn std::error::Error>> {
+        let err = Span::try_new(u32::MAX, 0)
+            .err()
+            .ok_or("MAX,0 must be Err")?;
+        check_assert_eq!(
             err,
             SpanError::StartGreaterThanEnd {
                 start: u32::MAX,
                 end: 0,
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn try_new_error_carries_offending_operands() {
-        let err = Span::try_new(42, 17).expect_err("must be Err");
+    fn try_new_error_carries_offending_operands() -> Result<(), Box<dyn std::error::Error>> {
+        let err = Span::try_new(42, 17).err().ok_or("must be Err")?;
         match err {
             SpanError::StartGreaterThanEnd { start, end } => {
-                assert_eq!(start, 42);
-                assert_eq!(end, 17);
+                check_assert_eq!(start, 42);
+                check_assert_eq!(end, 17);
             }
         }
+        Ok(())
     }
 
     #[test]

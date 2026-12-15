@@ -44,26 +44,27 @@ fn first_success_requires_marker_to_match_the_failing_eval_node() {
 }
 
 #[test]
-fn concurrent_jump_rejects_target_outside_bounded_frame() -> Result<(), crate::errors::CoreError> {
+fn concurrent_jump_rejects_target_outside_bounded_frame() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 0)?;
     let target = StepIdx::new(1);
-    assert!(matches!(
+    check_condition!(matches!(
         jump(&mut run, target),
         Err(ReplayError::StepNotFound { step }) if step == target
     ));
-    assert_eq!(run.pc(), StepIdx::ZERO);
+    check_assert_eq!(run.pc(), StepIdx::ZERO);
     Ok(())
 }
 
 #[test]
 fn concurrent_jump_updates_pc_for_target_inside_bounded_frame()
--> Result<(), crate::errors::CoreError> {
+-> Result<(), Box<dyn std::error::Error>> {
     let mut run = RunFrame::new(RunId::new(2), StepIdx::ZERO, 2, 0)?;
     let target = StepIdx::new(1);
-    assert!(matches!(
+    check_condition!(matches!(
         jump(&mut run, target),
         Ok(ReplayAction::Continue(step)) if step == target
     ));
-    assert_eq!(run.pc(), target);
+    check_assert_eq!(run.pc(), target);
     Ok(())
 }

@@ -174,7 +174,7 @@ fn replay_repeat_attempt_validates_packed_state() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_repeat_attempt_corrupt_state_errors() -> Result<(), CoreError> {
+fn replay_repeat_attempt_corrupt_state_errors() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan_with_inputs(
         &[0],
         vec![
@@ -197,7 +197,7 @@ fn replay_repeat_attempt_corrupt_state_errors() -> Result<(), CoreError> {
     run.write_slot(SlotIdx::new(0), SlotValue::I64(1))?;
 
     let result = replay_step(node_at(&plan, 0)?, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(ReplayError::Internal {
@@ -403,7 +403,7 @@ fn replay_retry_check_exhausted_routes_exhausted() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_retry_check_overflow_errors() -> Result<(), CoreError> {
+fn replay_retry_check_overflow_errors() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -431,7 +431,7 @@ fn replay_retry_check_overflow_errors() -> Result<(), CoreError> {
     run.write_slot(SlotIdx::new(0), SlotValue::I64(65535))?;
 
     let result = replay_step(node_at(&plan, 0)?, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(ReplayError::Internal {
@@ -556,7 +556,7 @@ fn replay_ask_resume_missing_answer_errors() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_ask_resume_missing_next_errors() -> Result<(), CoreError> {
+fn replay_ask_resume_missing_next_errors() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan_with_inputs(
         &[0],
         vec![
@@ -579,7 +579,7 @@ fn replay_ask_resume_missing_next_errors() -> Result<(), CoreError> {
     run.write_slot(SlotIdx::new(0), SlotValue::I64(1))?;
 
     let result = replay_step(node_at(&plan, 0)?, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(ReplayError::Internal {

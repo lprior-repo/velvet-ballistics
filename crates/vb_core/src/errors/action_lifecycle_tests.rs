@@ -55,15 +55,16 @@ fn core_error_action_failed_diagnostic_runtime_and_display() {
 }
 
 #[test]
-fn core_error_action_failed_wraps_report() {
+fn core_error_action_failed_wraps_report() -> Result<(), Box<dyn std::error::Error>> {
     let report = failure_report();
     let error = CoreError::ActionFailed {
         report: report.clone(),
     };
     let CoreError::ActionFailed { report: actual } = error else {
-        panic!("expected ActionFailed variant");
+        return Err("expected ActionFailed variant".into());
     };
-    assert_eq!(actual, report);
+    check_assert_eq!(actual, report);
+    Ok(())
 }
 
 #[test]
@@ -81,12 +82,13 @@ fn core_error_action_resume_rejected_diagnostic_runtime_and_display() {
 }
 
 #[test]
-fn core_error_action_resume_rejected_wraps_report() {
+fn core_error_action_resume_rejected_wraps_report() -> Result<(), Box<dyn std::error::Error>> {
     let report = resume_report(ActionResumeRejection::OutputMismatch);
     let error = CoreError::ActionResumeRejected { report };
     let CoreError::ActionResumeRejected { report: actual } = error else {
-        panic!("expected ActionResumeRejected variant");
+        return Err("expected ActionResumeRejected variant".into());
     };
-    assert_eq!(actual, report);
-    assert_eq!(actual.rejection.reason(), "action_resume_output_mismatch");
+    check_assert_eq!(actual, report);
+    check_assert_eq!(actual.rejection.reason(), "action_resume_output_mismatch");
+    Ok(())
 }

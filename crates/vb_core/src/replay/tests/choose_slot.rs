@@ -1,6 +1,5 @@
-
 #[test]
-fn replay_choose_slot_first_true_branch_wins() -> Result<(), CoreError> {
+fn replay_choose_slot_first_true_branch_wins() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan_with_second_input(
         vec![
             crate::workflow::node(
@@ -76,17 +75,18 @@ fn replay_choose_slot_first_true_branch_wins() -> Result<(), CoreError> {
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(2));
+            check_assert_eq!(next, StepIdx::new(2));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "first true slot branch should win".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_slot_second_true_first_false() -> Result<(), CoreError> {
+fn replay_choose_slot_second_true_first_false() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan_with_second_input(
         vec![
             crate::workflow::node(
@@ -162,17 +162,19 @@ fn replay_choose_slot_second_true_first_false() -> Result<(), CoreError> {
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(3));
+            check_assert_eq!(next, StepIdx::new(3));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "second true slot branch should win after first false".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_slot_all_false_with_otherwise_fallback() -> Result<(), CoreError> {
+fn replay_choose_slot_all_false_with_otherwise_fallback() -> Result<(), Box<dyn std::error::Error>>
+{
     let plan = make_plan_with_second_input(
         vec![
             crate::workflow::node(
@@ -248,17 +250,19 @@ fn replay_choose_slot_all_false_with_otherwise_fallback() -> Result<(), CoreErro
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(4));
+            check_assert_eq!(next, StepIdx::new(4));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "all false with otherwise should fallback".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_slot_all_false_no_otherwise_returns_error() -> Result<(), CoreError> {
+fn replay_choose_slot_all_false_no_otherwise_returns_error()
+-> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -308,18 +312,20 @@ fn replay_choose_slot_all_false_no_otherwise_returns_error() -> Result<(), CoreE
         })?;
     match super::step::replay_step(node, &mut run, &mut store, &plan) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "choose_slot no branch matched and no otherwise");
+            check_assert_eq!(reason, "choose_slot no branch matched and no otherwise");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected all-false no-otherwise error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_slot_empty_branches_with_otherwise_fallback() -> Result<(), CoreError> {
+fn replay_choose_slot_empty_branches_with_otherwise_fallback()
+-> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -357,12 +363,13 @@ fn replay_choose_slot_empty_branches_with_otherwise_fallback() -> Result<(), Cor
         .replay_frame_through(StepIdx::new(1), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(frame.pc(), StepIdx::new(2));
+    check_assert_eq!(frame.pc(), StepIdx::new(2));
     Ok(())
 }
 
 #[test]
-fn replay_choose_slot_empty_branches_no_otherwise_error() -> Result<(), CoreError> {
+fn replay_choose_slot_empty_branches_no_otherwise_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let result = make_plan(
         vec![
             crate::workflow::node(
@@ -396,12 +403,12 @@ fn replay_choose_slot_empty_branches_no_otherwise_error() -> Result<(), CoreErro
     );
     match result {
         Err(CoreError::InvalidCompiledWorkflow { reason }) => {
-            assert_eq!(reason, "test workflow validation failed");
+            check_assert_eq!(reason, "test workflow validation failed");
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "expected InvalidCompiledWorkflow from validation".into(),
-        }),
+        }
+        .into()),
     }
 }
-

@@ -51,11 +51,11 @@ fn numeric_failures_report_actual_nonzero_and_zero_frame_pc() -> TestResult {
                 stack.push(value).map_err(|error| format!("{error:?}"))?;
             }
             let mut taint = Taint::Secret;
-            assert_eq!(
+            check_assert_eq!(
                 eval_replay_op(&plan, &run, &mut store, op, &mut stack, &mut taint),
                 Err(ReplayError::ExpressionEvalFailed { step: pc })
             );
-            assert_eq!(taint, Taint::Secret);
+            check_assert_eq!(taint, Taint::Secret);
         }
     }
     Ok(())
@@ -68,7 +68,7 @@ fn empty_stack_failure_uses_current_step() -> TestResult {
     let mut store = ValueStore::new();
     let mut stack = stack()?;
     let mut taint = Taint::Clean;
-    assert_eq!(
+    check_assert_eq!(
         eval_replay_op(&plan, &run, &mut store, ExprOp::Not, &mut stack, &mut taint),
         Err(ReplayError::ExpressionEvalFailed {
             step: StepIdx::new(1)
@@ -85,7 +85,7 @@ fn load_failures_keep_their_slot_and_internal_reason() -> TestResult {
     let mut stack = stack()?;
     let mut taint = Taint::Clean;
     for slot in [SlotIdx::ZERO, SlotIdx::new(u16::MAX)] {
-        assert_eq!(
+        check_assert_eq!(
             eval_replay_op(
                 &plan,
                 &run,
@@ -97,7 +97,7 @@ fn load_failures_keep_their_slot_and_internal_reason() -> TestResult {
             Err(ReplayError::SlotNotAvailable { slot })
         );
     }
-    assert_eq!(
+    check_assert_eq!(
         eval_replay_op(
             &plan,
             &run,
@@ -110,8 +110,8 @@ fn load_failures_keep_their_slot_and_internal_reason() -> TestResult {
             reason: "constant out of bounds"
         })
     );
-    assert_eq!(stack.len, 0);
-    assert_eq!(taint, Taint::Clean);
+    check_assert_eq!(stack.len, 0);
+    check_assert_eq!(taint, Taint::Clean);
     Ok(())
 }
 
@@ -128,12 +128,12 @@ fn successful_arithmetic_preserves_value_and_operand_taint() -> TestResult {
         .push(SlotValue::I64(3))
         .map_err(|e| format!("{e:?}"))?;
     let mut taint = Taint::Clean;
-    assert_eq!(
+    check_assert_eq!(
         eval_replay_op(&plan, &run, &mut store, ExprOp::Add, &mut stack, &mut taint),
         Ok(())
     );
-    assert_eq!(stack.pop_tainted(), Ok((SlotValue::I64(5), Taint::Secret)));
-    assert_eq!(taint, Taint::Secret);
+    check_assert_eq!(stack.pop_tainted(), Ok((SlotValue::I64(5), Taint::Secret)));
+    check_assert_eq!(taint, Taint::Secret);
     Ok(())
 }
 
@@ -150,24 +150,24 @@ fn failed_operation_cleans_pending_taint_before_following_evaluation() -> TestRe
         .push(SlotValue::Bool(false))
         .map_err(|e| format!("{e:?}"))?;
     let mut taint = Taint::Clean;
-    assert_eq!(
+    check_assert_eq!(
         eval_replay_op(&plan, &run, &mut store, ExprOp::Add, &mut stack, &mut taint),
         Err(ReplayError::ExpressionEvalFailed {
             step: StepIdx::new(1)
         })
     );
-    assert_eq!(stack.len, 0);
+    check_assert_eq!(stack.len, 0);
     stack
         .push(SlotValue::Bool(true))
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         eval_replay_op(&plan, &run, &mut store, ExprOp::Not, &mut stack, &mut taint),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         stack.pop_tainted(),
         Ok((SlotValue::Bool(false), Taint::Clean))
     );
-    assert_eq!(taint, Taint::Clean);
+    check_assert_eq!(taint, Taint::Clean);
     Ok(())
 }

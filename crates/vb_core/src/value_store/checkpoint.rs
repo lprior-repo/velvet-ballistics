@@ -209,12 +209,12 @@ mod tests {
         let restored = ValueStore::from_checkpoint_v1(checkpoint.clone())
             .map_err(|error| format!("checkpoint restore failed: {error}"))?;
 
-        assert_eq!(restored.checkpoint_v1(), checkpoint);
-        assert_eq!(
+        check_assert_eq!(restored.checkpoint_v1(), checkpoint);
+        check_assert_eq!(
             restored.object_field(object, symbol),
             Ok(SlotValue::List(list))
         );
-        assert_eq!(
+        check_assert_eq!(
             restored.object_field_with_taint(object, symbol),
             Ok((SlotValue::List(list), Taint::Secret))
         );

@@ -44,10 +44,11 @@ fn action_error_output_slot_out_of_bounds_reports_exact_boundary() {
 }
 
 #[test]
-fn action_contract_with_zero_output_bytes_is_constructable() {
+fn action_contract_with_zero_output_bytes_is_constructable()
+-> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -58,15 +59,16 @@ fn action_contract_with_zero_output_bytes_is_constructable() {
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    assert_eq!(contract.max_output_bytes, 0);
-    assert_eq!(contract.output_slot_count, 0);
+    check_assert_eq!(contract.max_output_bytes, 0);
+    check_assert_eq!(contract.output_slot_count, 0);
+    Ok(())
 }
 
 #[test]
-fn action_contract_with_zero_timeout_is_constructable() {
+fn action_contract_with_zero_timeout_is_constructable() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -77,7 +79,8 @@ fn action_contract_with_zero_timeout_is_constructable() {
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([]),
     };
-    assert_eq!(contract.timeout_ms, 0);
+    check_assert_eq!(contract.timeout_ms, 0);
+    Ok(())
 }
 
 #[test]
@@ -158,7 +161,6 @@ fn failure_code_repr(code: ActionFailureCode) -> u8 {
     }
 }
 
-
 #[test]
 fn side_effect_repr_values_are_distinct() {
     let effects = [
@@ -168,34 +170,13 @@ fn side_effect_repr_values_are_distinct() {
         SideEffect::Creates,
         SideEffect::Destroys,
     ];
-    let mut reprs: [u8; 5] = [0; 5];
-    let mut count = 0;
-    for effect in &effects {
-        let repr = side_effect_repr(*effect);
-        reprs[count] = repr;
-        count = match count.checked_add(1) {
-            Some(n) => n,
-            None => break,
-        };
-    }
-    let mut i = 0;
-    while i < count {
-        let mut j = match i.checked_add(1) {
-            Some(n) => n,
-            None => break,
-        };
-        while j < count {
-            assert_ne!(reprs[i], reprs[j], "duplicate repr at {i} and {j}");
-            j = match j.checked_add(1) {
-                Some(n) => n,
-                None => break,
-            };
+    let reprs = effects.map(side_effect_repr);
+    for (i, left) in reprs.iter().enumerate() {
+        for (j, right) in reprs.iter().enumerate().take(i) {
+            assert_ne!(left, right, "duplicate repr at {i} and {j}");
         }
-        i = match i.checked_add(1) {
-            Some(n) => n,
-            None => break,
-        };
     }
+    let count = reprs.len();
     assert_eq!(count, 5);
 }
 
@@ -233,46 +214,51 @@ fn retry_safety_repr(safety: RetrySafety) -> u8 {
 }
 
 #[test]
-fn idempotency_violation_missing_key_carries_side_effect() {
+fn idempotency_violation_missing_key_carries_side_effect() -> Result<(), Box<dyn std::error::Error>>
+{
     let violation = IdempotencyViolation::MissingKey(SideEffect::Writes);
     match violation {
-        IdempotencyViolation::MissingKey(eff) => assert_eq!(eff, SideEffect::Writes),
-        other => panic!("expected MissingKey, got {other:?}"),
+        IdempotencyViolation::MissingKey(eff) => check_assert_eq!(eff, SideEffect::Writes),
+        other => return Err(format!("expected MissingKey, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn idempotency_violation_secret_in_key_carries_slot() {
+fn idempotency_violation_secret_in_key_carries_slot() -> Result<(), Box<dyn std::error::Error>> {
     let violation = IdempotencyViolation::SecretInKey(7);
     match violation {
-        IdempotencyViolation::SecretInKey(slot) => assert_eq!(slot, 7),
-        other => panic!("expected SecretInKey, got {other:?}"),
+        IdempotencyViolation::SecretInKey(slot) => check_assert_eq!(slot, 7),
+        other => return Err(format!("expected SecretInKey, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn idempotency_violation_random_in_key_carries_slot() {
+fn idempotency_violation_random_in_key_carries_slot() -> Result<(), Box<dyn std::error::Error>> {
     let violation = IdempotencyViolation::RandomInKey(3);
     match violation {
-        IdempotencyViolation::RandomInKey(slot) => assert_eq!(slot, 3),
-        other => panic!("expected RandomInKey, got {other:?}"),
+        IdempotencyViolation::RandomInKey(slot) => check_assert_eq!(slot, 3),
+        other => return Err(format!("expected RandomInKey, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn idempotency_violation_time_in_key_carries_slot() {
+fn idempotency_violation_time_in_key_carries_slot() -> Result<(), Box<dyn std::error::Error>> {
     let violation = IdempotencyViolation::TimeInKey(5);
     match violation {
-        IdempotencyViolation::TimeInKey(slot) => assert_eq!(slot, 5),
-        other => panic!("expected TimeInKey, got {other:?}"),
+        IdempotencyViolation::TimeInKey(slot) => check_assert_eq!(slot, 5),
+        other => return Err(format!("expected TimeInKey, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn verify_idempotency_pure_action_always_passes() {
+fn verify_idempotency_pure_action_always_passes() -> Result<(), Box<dyn std::error::Error>> {
     let action = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 0,
         output_slot_count: 1,
         max_input_bytes: 0,
@@ -284,17 +270,19 @@ fn verify_idempotency_pure_action_always_passes() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let frame = frame?;
     let result = verify_idempotency(&action, &[], &frame);
-    assert_eq!(result, Ok(()));
+    check_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn verify_idempotency_safe_action_with_side_effect_passes() {
+fn verify_idempotency_safe_action_with_side_effect_passes() -> Result<(), Box<dyn std::error::Error>>
+{
     let action = ActionContract {
         id: ActionId::new(2),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -306,17 +294,18 @@ fn verify_idempotency_safe_action_with_side_effect_passes() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let frame = frame?;
     let result = verify_idempotency(&action, &[], &frame);
-    assert_eq!(result, Ok(()));
+    check_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn verify_idempotency_unsafe_action_rejected() {
+fn verify_idempotency_unsafe_action_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let action = ActionContract {
         id: ActionId::new(3),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -328,20 +317,21 @@ fn verify_idempotency_unsafe_action_rejected() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let frame = frame?;
     let result = verify_idempotency(&action, &[SlotIdx::new(0)], &frame);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(IdempotencyViolation::MissingKey(SideEffect::Destroys))
     );
+    Ok(())
 }
 
 #[test]
-fn verify_idempotency_key_required_empty_keys_rejected() {
+fn verify_idempotency_key_required_empty_keys_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let action = ActionContract {
         id: ActionId::new(4),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -353,20 +343,21 @@ fn verify_idempotency_key_required_empty_keys_rejected() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let frame = frame?;
     let result = verify_idempotency(&action, &[], &frame);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(IdempotencyViolation::MissingKey(SideEffect::Writes))
     );
+    Ok(())
 }
 
 #[test]
-fn verify_idempotency_key_required_clean_keys_passes() {
+fn verify_idempotency_key_required_clean_keys_passes() -> Result<(), Box<dyn std::error::Error>> {
     let action = ActionContract {
         id: ActionId::new(5),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -378,28 +369,29 @@ fn verify_idempotency_key_required_clean_keys_passes() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let mut frame = frame.ok().expect("test setup");
-    assert!(
+    check_condition!(frame.is_ok());
+    let mut frame = frame?;
+    check_condition!(
         frame
             .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(10), Taint::Clean)
             .is_ok()
     );
-    assert!(
+    check_condition!(
         frame
             .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(20), Taint::Clean)
             .is_ok()
     );
     let key_slots = [SlotIdx::new(0), SlotIdx::new(1)];
     let result = verify_idempotency(&action, &key_slots, &frame);
-    assert_eq!(result, Ok(()));
+    check_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn verify_idempotency_key_required_secret_key_rejected() {
+fn verify_idempotency_key_required_secret_key_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let action = ActionContract {
         id: ActionId::new(6),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -411,12 +403,13 @@ fn verify_idempotency_key_required_secret_key_rejected() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let mut frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let mut frame = frame?;
     let write_result =
         frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Secret);
-    assert!(write_result.is_ok());
+    check_condition!(write_result.is_ok());
     let key_slots = [SlotIdx::new(0)];
     let result = verify_idempotency(&action, &key_slots, &frame);
-    assert_eq!(result, Err(IdempotencyViolation::SecretInKey(0)));
+    check_assert_eq!(result, Err(IdempotencyViolation::SecretInKey(0)));
+    Ok(())
 }

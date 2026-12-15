@@ -103,11 +103,11 @@ fn around() -> Result<WorkflowParts, Box<dyn std::error::Error>> {
 fn validated_collect_inside_lane() -> Result<(), Box<dyn std::error::Error>> {
     let parts = within()?;
     let regions = crate::workflow::concurrent_analyze::analyze(&parts)?;
-    assert_eq!(regions.len(), 1);
+    check_assert_eq!(regions.len(), 1);
     let first = regions.first().ok_or("region")?;
-    assert_eq!(first.owner, StepIdx::new(0));
+    check_assert_eq!(first.owner, StepIdx::new(0));
     let lane = first.lanes.first().ok_or("lane")?;
-    assert_eq!(lane.ends.as_ref(), &[StepIdx::new(5)]);
+    check_assert_eq!(lane.ends.as_ref(), &[StepIdx::new(5)]);
     Ok(())
 }
 
@@ -115,10 +115,10 @@ fn validated_collect_inside_lane() -> Result<(), Box<dyn std::error::Error>> {
 fn validated_collect_around_group() -> Result<(), Box<dyn std::error::Error>> {
     let parts = around()?;
     let regions = crate::workflow::concurrent_analyze::analyze(&parts)?;
-    assert_eq!(regions.len(), 1);
+    check_assert_eq!(regions.len(), 1);
     let first = regions.first().ok_or("region")?;
-    assert_eq!(first.owner, StepIdx::new(1));
+    check_assert_eq!(first.owner, StepIdx::new(1));
     let lane = first.lanes.first().ok_or("lane")?;
-    assert_eq!(lane.ends.as_ref(), &[StepIdx::new(2)]);
+    check_assert_eq!(lane.ends.as_ref(), &[StepIdx::new(2)]);
     Ok(())
 }

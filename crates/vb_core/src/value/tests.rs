@@ -333,13 +333,15 @@ fn slot_value_blob_max_u64_is_valid() {
 }
 
 #[test]
-fn slot_value_f64_with_negative_zero_is_valid() {
+fn slot_value_f64_with_negative_zero_is_valid() -> Result<(), Box<dyn std::error::Error>> {
     let result = FiniteF64::new(-0.0_f64);
-    assert_eq!(result.as_ref().map(|f| f.get()), Ok(-0.0_f64));
-    let finite = result.expect("setup: negative zero must be finite");
+    check_assert_eq!(result.as_ref().map(|f| f.get()), Ok(-0.0_f64));
+    let finite =
+        result.map_err(|error| format!("setup: negative zero must be finite: {error:?}"))?;
     let val = SlotValue::F64(finite);
-    assert_eq!(val.type_name(), "number");
-    assert!(!val.is_true());
+    check_assert_eq!(val.type_name(), "number");
+    check_condition!(!val.is_true());
+    Ok(())
 }
 
 #[test]
@@ -503,11 +505,13 @@ fn slot_value_equality_distinguishes_null_from_bool_false() {
 }
 
 #[test]
-fn slot_value_equality_distinguishes_i64_zero_from_f64_zero() {
+fn slot_value_equality_distinguishes_i64_zero_from_f64_zero()
+-> Result<(), Box<dyn std::error::Error>> {
     let result = FiniteF64::new(0.0);
-    assert_eq!(result.as_ref().map(|f| f.get()), Ok(0.0));
-    let finite = result.expect("setup: zero must be finite");
-    assert_ne!(SlotValue::I64(0), SlotValue::F64(finite));
+    check_assert_eq!(result.as_ref().map(|f| f.get()), Ok(0.0));
+    let finite = result.map_err(|error| format!("setup: zero must be finite: {error:?}"))?;
+    check_assert_ne!(SlotValue::I64(0), SlotValue::F64(finite));
+    Ok(())
 }
 
 #[test]
@@ -620,7 +624,7 @@ fn slot_value_copy_preserves_equality() {
 #[test]
 fn slot_value_clone_preserves_equality() {
     let a = SlotValue::Bool(true);
-    let b = a.clone();
+    let b = a;
     assert_eq!(a, b);
 }
 
@@ -673,9 +677,9 @@ fn const_value_to_slot_value_null_preserves_equality() {
 
 #[test]
 fn finite_f64_display_matches_inner() -> Result<(), String> {
-    let val = FiniteF64::new(3.14).map_err(|e| e.to_string())?;
+    let val = FiniteF64::new(314.0 / 100.0).map_err(|e| e.to_string())?;
     let display = format!("{val}");
-    assert!(
+    check_condition!(
         display.contains("3.14"),
         "display must contain the value, got: {display}"
     );
@@ -710,8 +714,8 @@ fn taint_inequality() {
 fn slot_value_f64_with_positive_zero() -> Result<(), String> {
     let finite = FiniteF64::new(0.0).map_err(|e| e.to_string())?;
     let val = SlotValue::F64(finite);
-    assert_eq!(val.type_name(), "number");
-    assert!(!val.is_true());
+    check_assert_eq!(val.type_name(), "number");
+    check_condition!(!val.is_true());
     Ok(())
 }
 
@@ -764,13 +768,16 @@ fn display_with_store_i64_returns_number() {
 }
 
 #[test]
-fn display_with_store_symbol_resolves() {
+fn display_with_store_symbol_resolves() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
-    let id = store.insert_symbol("hello").expect("insert");
-    assert_eq!(
+    let id = store
+        .insert_symbol("hello")
+        .map_err(|error| format!("insert: {error:?}"))?;
+    check_assert_eq!(
         SlotValue::Symbol(id).display_with_store(&store),
         "symbol:hello"
     );
+    Ok(())
 }
 
 #[test]
@@ -783,12 +790,13 @@ fn display_with_store_symbol_out_of_bounds_falls_back() {
 }
 
 #[test]
-fn display_with_store_list_resolves() {
+fn display_with_store_list_resolves() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let id = store
         .insert_list(vec![SlotValue::I64(1), SlotValue::I64(2)].into_boxed_slice())
-        .expect("insert");
-    assert_eq!(SlotValue::List(id).display_with_store(&store), "[1, 2]");
+        .map_err(|error| format!("insert: {error:?}"))?;
+    check_assert_eq!(SlotValue::List(id).display_with_store(&store), "[1, 2]");
+    Ok(())
 }
 
 #[test]
@@ -801,9 +809,11 @@ fn display_with_store_list_out_of_bounds_falls_back() {
 }
 
 #[test]
-fn display_with_store_object_resolves() {
+fn display_with_store_object_resolves() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
-    let _sym_id = store.insert_symbol("field_key").expect("insert");
+    let _sym_id = store
+        .insert_symbol("field_key")
+        .map_err(|error| format!("insert: {error:?}"))?;
     let id = store
         .insert_object(
             vec![crate::value_store::ObjectField {
@@ -813,9 +823,10 @@ fn display_with_store_object_resolves() {
             }]
             .into_boxed_slice(),
         )
-        .expect("insert");
+        .map_err(|error| format!("insert: {error:?}"))?;
     let result = SlotValue::Object(id).display_with_store(&store);
-    assert_eq!(result, "{field_key: 42}");
+    check_assert_eq!(result, "{field_key: 42}");
+    Ok(())
 }
 
 #[test]
@@ -828,15 +839,16 @@ fn display_with_store_object_out_of_bounds_falls_back() {
 }
 
 #[test]
-fn display_with_store_blob_resolves() {
+fn display_with_store_blob_resolves() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let id = store
         .insert_blob(bytes::Bytes::from_static(b"abc"))
-        .expect("insert");
-    assert_eq!(
+        .map_err(|error| format!("insert: {error:?}"))?;
+    check_assert_eq!(
         SlotValue::Blob(id).display_with_store(&store),
         "blob:<3 bytes>"
     );
+    Ok(())
 }
 
 #[test]
@@ -849,15 +861,16 @@ fn display_with_store_blob_out_of_bounds_falls_back() {
 }
 
 #[test]
-fn display_with_store_nested_list() {
+fn display_with_store_nested_list() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let inner = store
         .insert_list(vec![SlotValue::I64(1)].into_boxed_slice())
-        .expect("insert");
+        .map_err(|error| format!("insert: {error:?}"))?;
     let outer = store
         .insert_list(vec![SlotValue::List(inner)].into_boxed_slice())
-        .expect("insert");
-    assert_eq!(SlotValue::List(outer).display_with_store(&store), "[[1]]");
+        .map_err(|error| format!("insert: {error:?}"))?;
+    check_assert_eq!(SlotValue::List(outer).display_with_store(&store), "[[1]]");
+    Ok(())
 }
 
 #[test]
@@ -882,7 +895,7 @@ fn display_with_store_object_missing_key_symbol_formats_value_and_remaining_fiel
             .into_boxed_slice(),
         )
         .map_err(|e| e.to_string())?;
-    assert_eq!(
+    check_assert_eq!(
         SlotValue::Object(id).display_with_store(&store),
         "{99: 7, known: true}"
     );

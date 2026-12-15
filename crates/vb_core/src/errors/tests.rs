@@ -958,19 +958,21 @@ fn engine_error_diagnostic_code_slot_uninitialized() {
 }
 
 #[test]
-fn core_error_budget_parse_exact_variant() {
+fn core_error_budget_parse_exact_variant() -> Result<(), Box<dyn std::error::Error>> {
     let error = CoreError::BudgetParse {
         reason: "invalid u64 value",
     };
     let CoreError::BudgetParse { reason } = error else {
-        panic!("expected BudgetParse variant");
+        return Err("expected BudgetParse variant".into());
     };
-    assert_eq!(reason, "invalid u64 value");
-    assert_eq!(error.diagnostic_code(), DiagnosticCode::new(0x140A));
+    check_assert_eq!(reason, "invalid u64 value");
+    check_assert_eq!(error.diagnostic_code(), DiagnosticCode::new(0x140A));
+    Ok(())
 }
 
 #[test]
-fn core_error_collect_page_order_violation_exact_variant() {
+fn core_error_collect_page_order_violation_exact_variant() -> Result<(), Box<dyn std::error::Error>>
+{
     let error = CoreError::CollectPageOrderViolation {
         kind: CollectPageOrderViolationKind::OutOfOrder,
         run_id: RunId::new(1),
@@ -986,17 +988,19 @@ fn core_error_collect_page_order_violation_exact_variant() {
         observed_page,
     } = error
     else {
-        panic!("expected CollectPageOrderViolation variant");
+        return Err("expected CollectPageOrderViolation variant".into());
     };
-    assert_eq!(kind, CollectPageOrderViolationKind::OutOfOrder);
-    assert_eq!(run_id, RunId::new(1));
-    assert_eq!(collector_slot, SlotIdx::new(2));
-    assert_eq!(expected_page, ListId::new(3));
-    assert_eq!(observed_page, ListId::new(4));
+    check_assert_eq!(kind, CollectPageOrderViolationKind::OutOfOrder);
+    check_assert_eq!(run_id, RunId::new(1));
+    check_assert_eq!(collector_slot, SlotIdx::new(2));
+    check_assert_eq!(expected_page, ListId::new(3));
+    check_assert_eq!(observed_page, ListId::new(4));
+    Ok(())
 }
 
 #[test]
-fn core_error_collect_extra_hydration_failed_exact_variant() {
+fn core_error_collect_extra_hydration_failed_exact_variant()
+-> Result<(), Box<dyn std::error::Error>> {
     let error = CoreError::CollectExtraHydrationFailed {
         kind: CollectExtraHydrationFailureKind::EmptyExtra,
         run_id: RunId::new(1),
@@ -1010,16 +1014,18 @@ fn core_error_collect_extra_hydration_failed_exact_variant() {
         event_seq,
     } = error
     else {
-        panic!("expected CollectExtraHydrationFailed variant");
+        return Err("expected CollectExtraHydrationFailed variant".into());
     };
-    assert_eq!(kind, CollectExtraHydrationFailureKind::EmptyExtra);
-    assert_eq!(run_id, RunId::new(1));
-    assert_eq!(collector_slot, SlotIdx::new(2));
-    assert_eq!(event_seq, None);
+    check_assert_eq!(kind, CollectExtraHydrationFailureKind::EmptyExtra);
+    check_assert_eq!(run_id, RunId::new(1));
+    check_assert_eq!(collector_slot, SlotIdx::new(2));
+    check_assert_eq!(event_seq, None);
+    Ok(())
 }
 
 #[test]
-fn core_error_collect_evidence_capacity_exceeded_exact_variant() {
+fn core_error_collect_evidence_capacity_exceeded_exact_variant()
+-> Result<(), Box<dyn std::error::Error>> {
     let error = CoreError::CollectEvidenceCapacityExceeded {
         run_id: RunId::new(1),
         slot: SlotIdx::new(2),
@@ -1035,17 +1041,19 @@ fn core_error_collect_evidence_capacity_exceeded_exact_variant() {
         required,
     } = error
     else {
-        panic!("expected CollectEvidenceCapacityExceeded variant");
+        return Err("expected CollectEvidenceCapacityExceeded variant".into());
     };
-    assert_eq!(run_id, RunId::new(1));
-    assert_eq!(slot, SlotIdx::new(2));
-    assert_eq!(capacity, 100);
-    assert_eq!(len, 200);
-    assert_eq!(required, "extra slots");
+    check_assert_eq!(run_id, RunId::new(1));
+    check_assert_eq!(slot, SlotIdx::new(2));
+    check_assert_eq!(capacity, 100);
+    check_assert_eq!(len, 200);
+    check_assert_eq!(required, "extra slots");
+    Ok(())
 }
 
 #[test]
-fn core_error_lifecycle_storage_unavailable_exact_variant() {
+fn core_error_lifecycle_storage_unavailable_exact_variant() -> Result<(), Box<dyn std::error::Error>>
+{
     let ts = UtcTimestamp::now();
     let error = CoreError::LifecycleStorageUnavailable {
         code: DiagnosticCode::new(0x1501),
@@ -1060,16 +1068,18 @@ fn core_error_lifecycle_storage_unavailable_exact_variant() {
         bead_id,
     } = error
     else {
-        panic!("expected LifecycleStorageUnavailable variant");
+        return Err("expected LifecycleStorageUnavailable variant".into());
     };
-    assert_eq!(code, DiagnosticCode::new(0x1501));
-    assert_eq!(context, "disk full");
-    assert_eq!(timestamp, ts);
-    assert_eq!(bead_id, Some(RunId::new(1)));
+    check_assert_eq!(code, DiagnosticCode::new(0x1501));
+    check_assert_eq!(context, "disk full");
+    check_assert_eq!(timestamp, ts);
+    check_assert_eq!(bead_id, Some(RunId::new(1)));
+    Ok(())
 }
 
 #[test]
-fn core_error_lifecycle_duplicate_request_exact_variant() {
+fn core_error_lifecycle_duplicate_request_exact_variant() -> Result<(), Box<dyn std::error::Error>>
+{
     let ts = UtcTimestamp::now();
     let error = CoreError::LifecycleDuplicateRequest {
         code: DiagnosticCode::new(0x1502),
@@ -1086,17 +1096,18 @@ fn core_error_lifecycle_duplicate_request_exact_variant() {
         command,
     } = error
     else {
-        panic!("expected LifecycleDuplicateRequest variant");
+        return Err("expected LifecycleDuplicateRequest variant".into());
     };
-    assert_eq!(code, DiagnosticCode::new(0x1502));
-    assert_eq!(context, "dup");
-    assert_eq!(timestamp, ts);
-    assert_eq!(bead_id, None);
-    assert_eq!(command, Some("run"));
+    check_assert_eq!(code, DiagnosticCode::new(0x1502));
+    check_assert_eq!(context, "dup");
+    check_assert_eq!(timestamp, ts);
+    check_assert_eq!(bead_id, None);
+    check_assert_eq!(command, Some("run"));
+    Ok(())
 }
 
 #[test]
-fn core_error_lifecycle_stale_request_exact_variant() {
+fn core_error_lifecycle_stale_request_exact_variant() -> Result<(), Box<dyn std::error::Error>> {
     let ts = UtcTimestamp::now();
     let error = CoreError::LifecycleStaleRequest {
         code: DiagnosticCode::new(0x1503),
@@ -1113,17 +1124,19 @@ fn core_error_lifecycle_stale_request_exact_variant() {
         command,
     } = error
     else {
-        panic!("expected LifecycleStaleRequest variant");
+        return Err("expected LifecycleStaleRequest variant".into());
     };
-    assert_eq!(code, DiagnosticCode::new(0x1503));
-    assert_eq!(context, "stale");
-    assert_eq!(timestamp, ts);
-    assert_eq!(bead_id, Some(RunId::new(2)));
-    assert_eq!(command, None);
+    check_assert_eq!(code, DiagnosticCode::new(0x1503));
+    check_assert_eq!(context, "stale");
+    check_assert_eq!(timestamp, ts);
+    check_assert_eq!(bead_id, Some(RunId::new(2)));
+    check_assert_eq!(command, None);
+    Ok(())
 }
 
 #[test]
-fn core_error_lifecycle_invalid_transition_exact_variant() {
+fn core_error_lifecycle_invalid_transition_exact_variant() -> Result<(), Box<dyn std::error::Error>>
+{
     let ts = UtcTimestamp::now();
     let error = CoreError::LifecycleInvalidTransition {
         code: DiagnosticCode::new(0x1504),
@@ -1140,17 +1153,18 @@ fn core_error_lifecycle_invalid_transition_exact_variant() {
         command,
     } = error
     else {
-        panic!("expected LifecycleInvalidTransition variant");
+        return Err("expected LifecycleInvalidTransition variant".into());
     };
-    assert_eq!(code, DiagnosticCode::new(0x1504));
-    assert_eq!(context, "bad transition");
-    assert_eq!(timestamp, ts);
-    assert_eq!(bead_id, None);
-    assert_eq!(command, Some("step"));
+    check_assert_eq!(code, DiagnosticCode::new(0x1504));
+    check_assert_eq!(context, "bad transition");
+    check_assert_eq!(timestamp, ts);
+    check_assert_eq!(bead_id, None);
+    check_assert_eq!(command, Some("step"));
+    Ok(())
 }
 
 #[test]
-fn core_error_journal_write_failure_exact_variant() {
+fn core_error_journal_write_failure_exact_variant() -> Result<(), Box<dyn std::error::Error>> {
     let ts = UtcTimestamp::now();
     let error = CoreError::JournalWriteFailure {
         code: DiagnosticCode::new(0x1505),
@@ -1165,16 +1179,17 @@ fn core_error_journal_write_failure_exact_variant() {
         bead_id,
     } = error
     else {
-        panic!("expected JournalWriteFailure variant");
+        return Err("expected JournalWriteFailure variant".into());
     };
-    assert_eq!(code, DiagnosticCode::new(0x1505));
-    assert_eq!(context, "io error");
-    assert_eq!(timestamp, ts);
-    assert_eq!(bead_id, Some(RunId::new(3)));
+    check_assert_eq!(code, DiagnosticCode::new(0x1505));
+    check_assert_eq!(context, "io error");
+    check_assert_eq!(timestamp, ts);
+    check_assert_eq!(bead_id, Some(RunId::new(3)));
+    Ok(())
 }
 
 #[test]
-fn core_error_replay_corruption_exact_variant() {
+fn core_error_replay_corruption_exact_variant() -> Result<(), Box<dyn std::error::Error>> {
     let ts = UtcTimestamp::now();
     let error = CoreError::ReplayCorruption {
         code: DiagnosticCode::new(0x1506),
@@ -1189,12 +1204,13 @@ fn core_error_replay_corruption_exact_variant() {
         bead_id,
     } = error
     else {
-        panic!("expected ReplayCorruption variant");
+        return Err("expected ReplayCorruption variant".into());
     };
-    assert_eq!(code, DiagnosticCode::new(0x1506));
-    assert_eq!(context, "checksum mismatch");
-    assert_eq!(timestamp, ts);
-    assert_eq!(bead_id, None);
+    check_assert_eq!(code, DiagnosticCode::new(0x1506));
+    check_assert_eq!(context, "checksum mismatch");
+    check_assert_eq!(timestamp, ts);
+    check_assert_eq!(bead_id, None);
+    Ok(())
 }
 
 #[test]

@@ -41,10 +41,10 @@ fn secret_parts() -> Result<WorkflowParts, SourceMetadataError> {
 }
 
 #[test]
-fn metadata_mismatch_payloads_are_typed() -> Result<(), SourceMetadataError> {
+fn metadata_mismatch_payloads_are_typed() -> Result<(), Box<dyn std::error::Error>> {
     let mut original = parts(2);
     original.source_metadata = Some(Box::new(secret_metadata(&["alpha", "beta"], &[])?));
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts_with_symbols(original, payloads(&["alpha", "gamma"])),
         Err(WorkflowError::SourceMetadata {
             detail: "bound symbol payloads do not match source metadata".into(),
@@ -54,10 +54,10 @@ fn metadata_mismatch_payloads_are_typed() -> Result<(), SourceMetadataError> {
 }
 
 #[test]
-fn metadata_order_mismatch_is_typed() -> Result<(), SourceMetadataError> {
+fn metadata_order_mismatch_is_typed() -> Result<(), Box<dyn std::error::Error>> {
     let mut original = parts(2);
     original.source_metadata = Some(Box::new(secret_metadata(&["alpha", "beta"], &[])?));
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts_with_symbols(original, payloads(&["beta", "alpha"])),
         Err(WorkflowError::SourceMetadata {
             detail: "bound symbol payloads do not match source metadata".into(),
@@ -67,11 +67,11 @@ fn metadata_order_mismatch_is_typed() -> Result<(), SourceMetadataError> {
 }
 
 #[test]
-fn original_validation_runs_before_symbol_check() -> Result<(), SourceMetadataError> {
+fn original_validation_runs_before_symbol_check() -> Result<(), Box<dyn std::error::Error>> {
     let mut original = parts(2);
     original.nodes = Box::new([]);
     original.source_metadata = Some(Box::new(secret_metadata(&["alpha", "beta"], &[])?));
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts_with_symbols(original, payloads(&["beta", "alpha"])),
         Err(WorkflowError::EmptyNodes)
     );
@@ -79,11 +79,11 @@ fn original_validation_runs_before_symbol_check() -> Result<(), SourceMetadataEr
 }
 
 #[test]
-fn legacy_unbound_preserves_original() -> Result<(), WorkflowError> {
+fn legacy_unbound_preserves_original() -> Result<(), Box<dyn std::error::Error>> {
     let original = parts(0);
     let workflow = CompiledWorkflow::try_from_parts(original.clone())?;
-    assert_eq!(workflow.symbol_payloads(), None);
-    assert_eq!(
+    check_assert_eq!(workflow.symbol_payloads(), None);
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V1(original)
     );
@@ -91,12 +91,13 @@ fn legacy_unbound_preserves_original() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn empty_metadata_via_original_constructor_stays_unbound() -> Result<(), WorkflowError> {
+fn empty_metadata_via_original_constructor_stays_unbound() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut original = parts(0);
     original.source_metadata = Some(Box::new(WorkflowSourceMetadata::empty()));
     let workflow = CompiledWorkflow::try_from_parts(original.clone())?;
-    assert_eq!(workflow.symbol_payloads(), None);
-    assert_eq!(
+    check_assert_eq!(workflow.symbol_payloads(), None);
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V1(original)
     );
@@ -104,12 +105,12 @@ fn empty_metadata_via_original_constructor_stays_unbound() -> Result<(), Workflo
 }
 
 #[test]
-fn explicit_empty_payload_table_yields_v2() -> Result<(), WorkflowError> {
+fn explicit_empty_payload_table_yields_v2() -> Result<(), Box<dyn std::error::Error>> {
     let mut original = parts(0);
     original.source_metadata = Some(Box::new(WorkflowSourceMetadata::empty()));
     let workflow = CompiledWorkflow::try_from_parts_with_symbols(original.clone(), Box::new([]))?;
-    assert_eq!(workflow.symbol_payloads(), Some(payloads(&[]).as_ref()));
-    assert_eq!(
+    check_assert_eq!(workflow.symbol_payloads(), Some(payloads(&[]).as_ref()));
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V2(WorkflowIrV2 {
             wire_version: 2,
@@ -147,18 +148,18 @@ fn secret_workflow_roundtrips_via_v2_dto() -> Result<(), Box<dyn std::error::Err
         payloads(&["alias", "REQ_A"]),
     )?;
     let expected = expected_secret_v2(original.clone());
-    assert_eq!(
+    check_assert_eq!(
         workflow.source_metadata(),
         original.source_metadata.as_deref()
     );
     let v2 = project_v2(&workflow)?;
-    assert_eq!(v2, expected);
+    check_assert_eq!(v2, expected);
     let decoded = postcard_roundtrip(&v2)?;
-    assert_eq!(decoded, expected);
-    assert_eq!(decoded.parts.digest, WorkflowDigest::from_bytes([7; 32]));
+    check_assert_eq!(decoded, expected);
+    check_assert_eq!(decoded.parts.digest, WorkflowDigest::from_bytes([7; 32]));
     let rebuilt =
         CompiledWorkflow::try_from_parts_with_symbols(decoded.parts, decoded.symbol_payloads)?;
-    assert_eq!(
+    check_assert_eq!(
         rebuilt.to_versioned_parts(),
         VersionedWorkflowParts::V2(expected)
     );

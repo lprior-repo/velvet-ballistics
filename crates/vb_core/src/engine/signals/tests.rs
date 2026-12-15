@@ -285,9 +285,9 @@ proptest::proptest! {
         let mut true_count = 0u64;
         for _ in 0..n {
             match budget.try_take() {
-                Ok(true) => { true_count += 1; }
+                Ok(true) => { true_count = true_count.checked_add(1).ok_or_else(|| proptest::test_runner::TestCaseError::fail("counter overflow"))?; }
                 Ok(false) => { break; }
-                Err(e) => panic!("try_take should not error: {:?}", e),
+                Err(e) => return Err(proptest::test_runner::TestCaseError::fail(format!("try_take failed: {e:?}"))),
             }
         }
         prop_assert_eq!(true_count, n.min(clamped_initial));

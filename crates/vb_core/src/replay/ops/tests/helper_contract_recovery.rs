@@ -1,14 +1,12 @@
+type HelperResults = (
+    Result<(SlotValue, Taint), crate::EngineError>,
+    Result<(SlotValue, Taint), ReplayError>,
+);
 fn helper_contract_results(
     op: ExprOp,
     store: &mut ValueStore,
     operands: &[(SlotValue, Taint)],
-) -> Result<
-    (
-        Result<(SlotValue, Taint), crate::EngineError>,
-        Result<(SlotValue, Taint), ReplayError>,
-    ),
-    CoreError,
-> {
+) -> Result<HelperResults, Box<dyn std::error::Error>> {
     let mut ops: Vec<_> = operands
         .iter()
         .enumerate()
@@ -44,9 +42,9 @@ fn helper_contract_results(
     let replay = eval_replay_op(&plan, &run, store, op, &mut stack, &mut replay_taint)
         .and_then(|()| stack.pop_tainted());
     if let Ok((_, taint)) = &replay {
-        assert_eq!(*taint, replay_taint);
+        check_assert_eq!(*taint, replay_taint);
     }
-    assert_eq!(store.checkpoint_v1(), before);
+    check_assert_eq!(store.checkpoint_v1(), before);
     Ok((forward, replay))
 }
 
@@ -59,7 +57,8 @@ fn helper_contract_slot(index: usize) -> Result<SlotIdx, CoreError> {
 }
 
 #[test]
-fn recovered_has_object_keys_match_forward_values_and_operand_taints() -> Result<(), CoreError> {
+fn recovered_has_object_keys_match_forward_values_and_operand_taints()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let present = store.insert_symbol("present")?;
     let missing = store.insert_symbol("missing")?;
@@ -75,15 +74,16 @@ fn recovered_has_object_keys_match_forward_values_and_operand_taints() -> Result
                 (SlotValue::Symbol(key), Taint::Clean),
             ];
             let (forward, replay) = helper_contract_results(ExprOp::Has, &mut store, &operands)?;
-            assert_eq!(forward, Ok((SlotValue::Bool(expected), operand_taint)));
-            assert_eq!(replay, Ok((SlotValue::Bool(expected), operand_taint)));
+            check_assert_eq!(forward, Ok((SlotValue::Bool(expected), operand_taint)));
+            check_assert_eq!(replay, Ok((SlotValue::Bool(expected), operand_taint)));
         }
     }
     Ok(())
 }
 
 #[test]
-fn recovered_has_rejects_dangling_key_object_and_wrong_list_operand() -> Result<(), CoreError> {
+fn recovered_has_rejects_dangling_key_object_and_wrong_list_operand()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let key = store.insert_symbol("key")?;
     let object = store.insert_object(Vec::new().into_boxed_slice())?;
@@ -127,8 +127,8 @@ fn recovered_has_rejects_dangling_key_object_and_wrong_list_operand() -> Result<
             &mut store,
             &[(left, Taint::Clean), (right, Taint::Clean)],
         )?;
-        assert_eq!(forward, Err(expected_forward));
-        assert_eq!(
+        check_assert_eq!(forward, Err(expected_forward));
+        check_assert_eq!(
             replay,
             Err(ReplayError::ExpressionEvalFailed {
                 step: StepIdx::new(1)
@@ -139,7 +139,8 @@ fn recovered_has_rejects_dangling_key_object_and_wrong_list_operand() -> Result<
 }
 
 #[test]
-fn recovered_exists_matches_forward_for_every_valid_value_tag() -> Result<(), CoreError> {
+fn recovered_exists_matches_forward_for_every_valid_value_tag()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let symbol = store.insert_symbol("")?;
     let list = store.insert_list(Vec::new().into_boxed_slice())?;
@@ -158,14 +159,15 @@ fn recovered_exists_matches_forward_for_every_valid_value_tag() -> Result<(), Co
         let expected = !matches!(value, SlotValue::Null);
         let (forward, replay) =
             helper_contract_results(ExprOp::Exists, &mut store, &[(value, Taint::Secret)])?;
-        assert_eq!(forward, Ok((SlotValue::Bool(expected), Taint::Secret)));
-        assert_eq!(replay, Ok((SlotValue::Bool(expected), Taint::Secret)));
+        check_assert_eq!(forward, Ok((SlotValue::Bool(expected), Taint::Secret)));
+        check_assert_eq!(replay, Ok((SlotValue::Bool(expected), Taint::Secret)));
     }
     Ok(())
 }
 
 #[test]
-fn recovered_length_matches_forward_null_text_list_and_object() -> Result<(), CoreError> {
+fn recovered_length_matches_forward_null_text_list_and_object()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let text = store.insert_symbol("hello")?;
     let list = store.insert_list(Box::from([SlotValue::Bool(true), SlotValue::Null]))?;
@@ -181,14 +183,15 @@ fn recovered_length_matches_forward_null_text_list_and_object() -> Result<(), Co
     ] {
         let (forward, replay) =
             helper_contract_results(ExprOp::Length, &mut store, &[(value, Taint::Secret)])?;
-        assert_eq!(forward, Ok((SlotValue::I64(expected), Taint::Secret)));
-        assert_eq!(replay, Ok((SlotValue::I64(expected), Taint::Secret)));
+        check_assert_eq!(forward, Ok((SlotValue::I64(expected), Taint::Secret)));
+        check_assert_eq!(replay, Ok((SlotValue::I64(expected), Taint::Secret)));
     }
     Ok(())
 }
 
 #[test]
-fn recovered_length_keeps_scalar_and_dangling_handle_errors() -> Result<(), CoreError> {
+fn recovered_length_keeps_scalar_and_dangling_handle_errors()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let symbol = SymbolId::new(u32::MAX);
     let list = ListId::new(u32::MAX);
@@ -216,8 +219,8 @@ fn recovered_length_keeps_scalar_and_dangling_handle_errors() -> Result<(), Core
     ] {
         let (forward, replay) =
             helper_contract_results(ExprOp::Length, &mut store, &[(value, Taint::Clean)])?;
-        assert_eq!(forward, Err(expected_forward));
-        assert_eq!(
+        check_assert_eq!(forward, Err(expected_forward));
+        check_assert_eq!(
             replay,
             Err(ReplayError::ExpressionEvalFailed {
                 step: StepIdx::new(1)
@@ -228,7 +231,7 @@ fn recovered_length_keeps_scalar_and_dangling_handle_errors() -> Result<(), Core
 }
 
 #[test]
-fn recovered_count_matches_forward_null_and_list() -> Result<(), CoreError> {
+fn recovered_count_matches_forward_null_and_list() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(Box::from([SlotValue::I64(1), SlotValue::I64(2)]))?;
     for (value, expected) in [(SlotValue::Null, 0), (SlotValue::List(list), 2)] {
@@ -237,12 +240,14 @@ fn recovered_count_matches_forward_null_and_list() -> Result<(), CoreError> {
         if forward != Ok((SlotValue::I64(expected), Taint::Secret)) {
             return Err(CoreError::InternalInvariantViolation {
                 reason: "forward count mismatch".into(),
-            });
+            }
+            .into());
         }
         if replay != Ok((SlotValue::I64(expected), Taint::Secret)) {
             return Err(CoreError::InternalInvariantViolation {
                 reason: "replay count mismatch".into(),
-            });
+            }
+            .into());
         }
     }
     Ok(())
@@ -253,16 +258,18 @@ fn recovered_merge_propagates_object_field_taints_like_forward() -> Result<(), C
     let mut forward_store = ValueStore::new();
     let key_a = forward_store.insert_symbol("a")?;
     let key_b = forward_store.insert_symbol("b")?;
-    let left = forward_store.insert_object(Box::from([
-        crate::value_store::ObjectField::with_taint(key_a, SlotValue::I64(1), Taint::Secret),
-    ]))?;
-    let right = forward_store.insert_object(Box::from([
-        crate::value_store::ObjectField::with_taint(
+    let left =
+        forward_store.insert_object(Box::from([crate::value_store::ObjectField::with_taint(
+            key_a,
+            SlotValue::I64(1),
+            Taint::Secret,
+        )]))?;
+    let right =
+        forward_store.insert_object(Box::from([crate::value_store::ObjectField::with_taint(
             key_b,
             SlotValue::I64(2),
             Taint::TimeDependent,
-        ),
-    ]))?;
+        )]))?;
     let mut replay_store = forward_store.clone();
 
     let expression = make_expr_program(vec![
@@ -288,12 +295,8 @@ fn recovered_merge_propagates_object_field_taints_like_forward() -> Result<(), C
     run.write_slot_with_taint(SlotIdx::new(0), SlotValue::Object(left), Taint::Clean)?;
     run.write_slot_with_taint(SlotIdx::new(1), SlotValue::Object(right), Taint::Clean)?;
 
-    let (fwd_val, fwd_taint) = crate::engine::eval_expr_with_store(
-        &plan,
-        &run,
-        &mut forward_store,
-        ExprIdx::new(0),
-    )?;
+    let (fwd_val, fwd_taint) =
+        crate::engine::eval_expr_with_store(&plan, &run, &mut forward_store, ExprIdx::new(0))?;
     let mut stack = ReplayExprStack::new(8).map_err(replay_err_to_core)?;
     stack
         .push_tainted(SlotValue::Object(left), Taint::Clean)

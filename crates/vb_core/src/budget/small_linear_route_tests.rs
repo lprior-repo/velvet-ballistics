@@ -164,7 +164,7 @@ fn boundary_matrix_matches_complete_general_budget_and_errors()
             for &first_next in &ROUTES {
                 for &first_error in &ROUTES {
                     let first = node(first_id, first_kind.clone(), first_next, first_error);
-                    compare(&[first.clone()], 0, &contract);
+                    compare(std::slice::from_ref(&first), 0, &contract);
                     cases = cases.checked_add(1).ok_or("case count")?;
                     for second_kind in kinds() {
                         for &second_id in &IDS {
@@ -188,7 +188,7 @@ fn boundary_matrix_matches_complete_general_budget_and_errors()
             }
         }
     }
-    assert_eq!(cases, 2_333_880);
+    check_assert_eq!(cases, 2_333_880);
     Ok(())
 }
 
@@ -246,7 +246,7 @@ fn tiny_path_accepts_raw_ids_and_routes_with_general_error_precedence()
         let expected =
             WholeWorkflowBudget::general_budget_for_tiny_test(graph, StepIdx::new(0), &contract)
                 .map(Some);
-        assert_eq!(
+        check_assert_eq!(
             SmallLinearGraph::new(graph)
                 .map(|graph| graph.compute(StepIdx::new(0), &contract))
                 .transpose(),
@@ -255,7 +255,7 @@ fn tiny_path_accepts_raw_ids_and_routes_with_general_error_precedence()
         );
     }
     for (graph, target) in graphs.iter().zip([u16::MAX, 2, u16::MAX]) {
-        assert_eq!(
+        check_assert_eq!(
             WholeWorkflowBudget::compute_budget_local(graph, StepIdx::new(0), &contract),
             Err(BudgetTraversalError::StepOutOfBounds {
                 step: StepIdx::new(target)
@@ -270,7 +270,7 @@ fn entry_bounds_and_unsupported_shapes_retain_existing_dispatch()
 -> Result<(), Box<dyn std::error::Error>> {
     let contract = ResourceContract::DEFAULT;
     for entry in IDS {
-        assert_eq!(
+        check_assert_eq!(
             WholeWorkflowBudget::compute_budget_local(&[], StepIdx::new(entry), &contract),
             Err(BudgetTraversalError::EntryOutOfBounds {
                 entry: StepIdx::new(entry)
@@ -284,7 +284,7 @@ fn entry_bounds_and_unsupported_shapes_retain_existing_dispatch()
             let slice = nodes.get(..count).ok_or("node range")?;
             if usize::from(entry) >= count {
                 compare(slice, entry, &contract);
-                assert_eq!(
+                check_assert_eq!(
                     WholeWorkflowBudget::compute_budget_local(
                         slice,
                         StepIdx::new(entry),
@@ -305,7 +305,7 @@ fn entry_bounds_and_unsupported_shapes_retain_existing_dispatch()
         None,
         None,
     )];
-    assert_eq!(
+    check_assert_eq!(
         SmallLinearGraph::new(&unsupported)
             .map(|graph| graph.compute(StepIdx::new(0), &contract))
             .transpose(),
@@ -316,7 +316,7 @@ fn entry_bounds_and_unsupported_shapes_retain_existing_dispatch()
         node(1, CompiledNodeKind::Nop, None, None),
         node(2, CompiledNodeKind::Nop, None, None),
     ];
-    assert_eq!(
+    check_assert_eq!(
         SmallLinearGraph::new(&three)
             .map(|graph| graph.compute(StepIdx::new(0), &contract))
             .transpose(),

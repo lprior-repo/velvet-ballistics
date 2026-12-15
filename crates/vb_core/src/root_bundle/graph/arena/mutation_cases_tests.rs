@@ -16,48 +16,48 @@ fn layout() -> Option<Layout> {
 
 #[test]
 fn layout_length_covers_every_region() -> Result<(), Box<dyn std::error::Error>> {
-    assert_eq!(layout().ok_or("layout")?.len(), 5);
+    check_assert_eq!(layout().ok_or("layout")?.len(), 5);
     Ok(())
 }
 
 #[test]
 fn node_at_each_region_start_is_decoded() -> Result<(), Box<dyn std::error::Error>> {
     let layout = layout().ok_or("layout")?;
-    assert!(matches!(layout.node(0).ok(), Some(ArenaNode::Symbol(id)) if id.get() == 0));
-    assert!(matches!(layout.node(1).ok(), Some(ArenaNode::Symbol(id)) if id.get() == 1));
-    assert!(matches!(layout.node(2).ok(), Some(ArenaNode::List(id)) if id.get() == 0));
-    assert!(matches!(layout.node(3).ok(), Some(ArenaNode::Object(id)) if id.get() == 0));
-    assert!(matches!(layout.node(4).ok(), Some(ArenaNode::Blob(id)) if id.get() == 0));
+    check_condition!(matches!(layout.node(0).ok(), Some(ArenaNode::Symbol(id)) if id.get() == 0));
+    check_condition!(matches!(layout.node(1).ok(), Some(ArenaNode::Symbol(id)) if id.get() == 1));
+    check_condition!(matches!(layout.node(2).ok(), Some(ArenaNode::List(id)) if id.get() == 0));
+    check_condition!(matches!(layout.node(3).ok(), Some(ArenaNode::Object(id)) if id.get() == 0));
+    check_condition!(matches!(layout.node(4).ok(), Some(ArenaNode::Blob(id)) if id.get() == 0));
     Ok(())
 }
 
 #[test]
 fn index_past_total_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
-    assert!(layout().ok_or("layout")?.node(5).is_err());
+    check_condition!(layout().ok_or("layout")?.node(5).is_err());
     Ok(())
 }
 
 #[test]
 fn node_indices_round_trip_and_reject_out_of_range_ids() -> Result<(), Box<dyn std::error::Error>> {
     let layout = layout().ok_or("layout")?;
-    assert_eq!(
+    check_assert_eq!(
         layout.index(ArenaNode::Symbol(SymbolId::new(0))).ok(),
         Some(0)
     );
-    assert_eq!(
+    check_assert_eq!(
         layout.index(ArenaNode::Symbol(SymbolId::new(1))).ok(),
         Some(1)
     );
-    assert!(layout.index(ArenaNode::Symbol(SymbolId::new(2))).is_err());
-    assert_eq!(layout.index(ArenaNode::List(ListId::new(0))).ok(), Some(2));
-    assert!(layout.index(ArenaNode::List(ListId::new(1))).is_err());
-    assert_eq!(
+    check_condition!(layout.index(ArenaNode::Symbol(SymbolId::new(2))).is_err());
+    check_assert_eq!(layout.index(ArenaNode::List(ListId::new(0))).ok(), Some(2));
+    check_condition!(layout.index(ArenaNode::List(ListId::new(1))).is_err());
+    check_assert_eq!(
         layout.index(ArenaNode::Object(ObjectId::new(0))).ok(),
         Some(3)
     );
-    assert!(layout.index(ArenaNode::Object(ObjectId::new(1))).is_err());
-    assert_eq!(layout.index(ArenaNode::Blob(BlobId::new(0))).ok(), Some(4));
-    assert!(layout.index(ArenaNode::Blob(BlobId::new(1))).is_err());
+    check_condition!(layout.index(ArenaNode::Object(ObjectId::new(1))).is_err());
+    check_assert_eq!(layout.index(ArenaNode::Blob(BlobId::new(0))).ok(), Some(4));
+    check_condition!(layout.index(ArenaNode::Blob(BlobId::new(1))).is_err());
     Ok(())
 }
 
@@ -82,7 +82,7 @@ fn layout_from_checkpoint_counts_each_region() -> Result<(), Box<dyn std::error:
         max_arena_entries: 0,
     };
     let layout = Layout::new(&checkpoint).ok().ok_or("layout")?;
-    assert_eq!(layout.len(), 4);
-    assert!(matches!(layout.node(3).ok(), Some(ArenaNode::Blob(id)) if id.get() == 0));
+    check_assert_eq!(layout.len(), 4);
+    check_condition!(matches!(layout.node(3).ok(), Some(ArenaNode::Blob(id)) if id.get() == 0));
     Ok(())
 }

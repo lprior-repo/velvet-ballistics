@@ -1,4 +1,3 @@
-
 #[test]
 fn whole_workflow_budget_zero_fields_is_valid() -> Result<(), String> {
     let budget = test_budget(0, 0, 0, 0);
@@ -134,7 +133,7 @@ fn budget_error_inequality_different_actual() -> Result<(), String> {
         actual: 6,
         limit: 3,
     };
-    assert_ne!(a, b);
+    check_assert_ne!(a, b);
     Ok(())
 }
 

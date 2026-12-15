@@ -1,4 +1,3 @@
-
 #[test]
 fn build_object_with_taint_returns_clean_when_all_fields_clean() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -108,7 +107,6 @@ fn build_object_cannot_produce_clean_taint_from_secret_inputs() -> Result<(), St
     ensure_equal(taint, Taint::Secret)
 }
 
-
 #[test]
 fn build_list_with_taint_returns_clean_when_all_items_clean() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -200,14 +198,13 @@ fn build_list_cannot_produce_clean_taint_from_secret_inputs() -> Result<(), Stri
     ensure_equal(taint, Taint::Secret)
 }
 
-
 #[test]
 fn choose_expr_branch_does_not_accumulate_taint_from_condition() -> Result<(), String> {
     use crate::engine::choose::choose_expr_branch;
 
     let expr_true =
         ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(0))].into_boxed_slice())
-            .map_err(|e| crate::WorkflowError::Expression(e))
+            .map_err(crate::WorkflowError::Expression)
             .map_err(|e| e.to_string())?;
 
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -290,7 +287,6 @@ fn choose_slot_branch_does_not_accumulate_taint_from_slot_reads() -> Result<(), 
     ensure_equal(run.pc(), StepIdx::new(1))
 }
 
-
 #[test]
 fn finish_run_returns_finished_with_exact_slot_taint() -> Result<(), String> {
     use crate::engine::node_helpers::finish_run;
@@ -342,4 +338,3 @@ fn finish_run_preserves_exact_taint_no_promotion_or_demotion() -> Result<(), Str
         EngineSignal::Finished(SlotValue::I64(99), Taint::DerivedFromSecret),
     )
 }
-

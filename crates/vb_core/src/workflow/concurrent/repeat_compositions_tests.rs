@@ -80,13 +80,13 @@ fn around() -> Result<WorkflowParts, Box<dyn std::error::Error>> {
 fn validated_repeat_inside_lane() -> Result<(), Box<dyn std::error::Error>> {
     let parts = within()?;
     let regions = analyze(&parts)?;
-    assert_eq!(regions.len(), 1);
+    check_assert_eq!(regions.len(), 1);
     let region = regions.first().ok_or("analyze returned no regions")?;
-    assert_eq!(region.owner, StepIdx::new(0));
+    check_assert_eq!(region.owner, StepIdx::new(0));
     let lane = region.lanes.first().ok_or("lane")?;
-    assert_eq!(lane.ends.len(), 1);
+    check_assert_eq!(lane.ends.len(), 1);
     let end = lane.ends.first().ok_or("region has no end")?;
-    assert_eq!(*end, StepIdx::new(5));
+    check_assert_eq!(*end, StepIdx::new(5));
     Ok(())
 }
 
@@ -94,12 +94,12 @@ fn validated_repeat_inside_lane() -> Result<(), Box<dyn std::error::Error>> {
 fn validated_repeat_around_group() -> Result<(), Box<dyn std::error::Error>> {
     let parts = around()?;
     let regions = analyze(&parts)?;
-    assert_eq!(regions.len(), 1);
+    check_assert_eq!(regions.len(), 1);
     let region = regions.first().ok_or("analyze returned no regions")?;
-    assert_eq!(region.owner, StepIdx::new(1));
+    check_assert_eq!(region.owner, StepIdx::new(1));
     let lane = region.lanes.first().ok_or("lane")?;
-    assert_eq!(lane.ends.len(), 1);
+    check_assert_eq!(lane.ends.len(), 1);
     let end = lane.ends.first().ok_or("region has no end")?;
-    assert_eq!(*end, StepIdx::new(2));
+    check_assert_eq!(*end, StepIdx::new(2));
     Ok(())
 }

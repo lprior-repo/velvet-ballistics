@@ -57,19 +57,21 @@ fn together_join_keeps_null_list_and_item_taints() -> TestResult {
         let action =
             super::together::replay_together_join(&mut run, &mut store, &node, 2, SlotIdx::ZERO)
                 .map_err(|error| format!("replay join: {error:?}"))?;
-        assert!(matches!(action, super::ReplayAction::Continue(step) if step == StepIdx::new(1)));
+        check_condition!(
+            matches!(action, super::ReplayAction::Continue(step) if step == StepIdx::new(1))
+        );
         let SlotValue::List(result) = *run.read_slot(SlotIdx::new(1))? else {
             return Err("Together result must be a list".into());
         };
-        assert_eq!(store.list(result)?, &[SlotValue::I64(11), last]);
-        assert_eq!(store.list_item_with_taint(result, 0)?.1, Taint::Secret);
-        assert_eq!(
+        check_assert_eq!(store.list(result)?, &[SlotValue::I64(11), last]);
+        check_assert_eq!(store.list_item_with_taint(result, 0)?.1, Taint::Secret);
+        check_assert_eq!(
             store.list_item_with_taint(result, 1)?.1,
             Taint::TimeDependent
         );
-        assert_eq!(store.list(original)?, &[SlotValue::I64(11)]);
-        assert_eq!(run.parallel_in_flight(), 0);
-        assert_eq!(run.executed(), 1);
+        check_assert_eq!(store.list(original)?, &[SlotValue::I64(11)]);
+        check_assert_eq!(run.parallel_in_flight(), 0);
+        check_assert_eq!(run.executed(), 1);
     }
     Ok(())
 }
@@ -125,9 +127,9 @@ fn compound_starts_preserve_frame_and_store_at_counter_exhaustion() -> TestResul
                 &[StepIdx::new(1)],
             ),
         };
-        assert!(result.is_err());
-        assert_eq!(run.checkpoint_v1(), checkpoint, "family {family}");
-        assert_eq!(store.checkpoint_v1(), before_store, "family {family}");
+        check_condition!(result.is_err());
+        check_assert_eq!(run.checkpoint_v1(), checkpoint, "family {family}");
+        check_assert_eq!(store.checkpoint_v1(), before_store, "family {family}");
     }
     Ok(())
 }
@@ -160,14 +162,14 @@ fn reduce_rejects_oversized_source_before_accumulator_write() -> TestResult {
         StepIdx::new(1),
         StepIdx::new(1),
     );
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(crate::replay::ReplayError::Internal {
             reason: "reduce item count exceeds limit during replay"
         })
     ));
-    assert_eq!(run.checkpoint_v1(), before);
-    assert_eq!(store.checkpoint_v1(), before_store);
+    check_assert_eq!(run.checkpoint_v1(), before);
+    check_assert_eq!(store.checkpoint_v1(), before_store);
     Ok(())
 }
 

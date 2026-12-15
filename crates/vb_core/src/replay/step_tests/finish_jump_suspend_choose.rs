@@ -1,4 +1,3 @@
-
 #[test]
 fn replay_finish_returns_finished_action() -> Result<(), CoreError> {
     let plan = make_plan(
@@ -60,7 +59,7 @@ fn replay_finish_returns_finished_action() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_finish_uninitialized_result_returns_error() -> Result<(), CoreError> {
+fn replay_finish_uninitialized_result_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_rejected_plan(
         vec![crate::workflow::node(
             StepIdx::new(0),
@@ -89,13 +88,12 @@ fn replay_finish_uninitialized_result_returns_error() -> Result<(), CoreError> {
             reason: "node 0 missing".into(),
         })?;
     let result = replay_step(node, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         result.is_err(),
         "Finish with uninitialized result must fail"
     );
     Ok(())
 }
-
 
 #[test]
 fn replay_jump_advances_pc_to_target() -> Result<(), CoreError> {
@@ -193,7 +191,6 @@ fn ce_004_replay_jump_out_of_bounds_yields_typed_step_not_found() -> Result<(), 
         }),
     }
 }
-
 
 #[test]
 fn replay_do_suspends() -> Result<(), CoreError> {
@@ -366,7 +363,6 @@ fn replay_wait_event_suspends() -> Result<(), CoreError> {
     Ok(())
 }
 
-
 #[test]
 fn replay_choose_slot_true_branch_taken() -> Result<(), CoreError> {
     let plan = make_plan(
@@ -518,7 +514,6 @@ fn replay_choose_slot_false_falls_to_otherwise() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
 
 #[test]
 fn replay_multi_step_executed_counter() -> Result<(), CoreError> {

@@ -30,7 +30,7 @@ fn scalar_reads(backend: u8) -> TestResult {
             run.write_slot(SlotIdx::ZERO, SlotValue::List(source))?;
             run.write_slot(SlotIdx::new(1), SlotValue::I64(needle))?;
             run.write_slot(SlotIdx::new(2), SlotValue::Bool(true))?;
-            assert_eq!(
+            check_assert_eq!(
                 evaluate(backend, &plan, &run, &mut store)?,
                 (expected, expected_taint),
                 "{op:?}"
@@ -78,14 +78,14 @@ fn unique_joins_duplicate_provenance_without_changing_values() -> TestResult {
                 else {
                     return Err("list result".into());
                 };
-                assert_eq!(store.list(result)?, &[SlotValue::I64(3), SlotValue::I64(7)]);
-                assert_eq!(store.list_item_with_taint(result, 0)?.1, duplicate_taint);
-                assert_eq!(store.list_item_with_taint(result, 1)?.1, other_taint);
-                assert_eq!(
+                check_assert_eq!(store.list(result)?, &[SlotValue::I64(3), SlotValue::I64(7)]);
+                check_assert_eq!(store.list_item_with_taint(result, 0)?.1, duplicate_taint);
+                check_assert_eq!(store.list_item_with_taint(result, 1)?.1, other_taint);
+                check_assert_eq!(
                     taint,
                     crate::value::join_taint(duplicate_taint, other_taint)
                 );
-                assert_eq!(store.list_item_with_taint(source, 0)?.1, Taint::Clean);
+                check_assert_eq!(store.list_item_with_taint(source, 0)?.1, Taint::Clean);
             }
         }
     }

@@ -76,13 +76,13 @@ fn valid_together_parts() -> WorkflowParts {
 fn checked_ctor_accepts_valid_together_concurrent() -> Result<(), Box<dyn std::error::Error>> {
     let parts = valid_together_parts();
     let wf = CompiledWorkflow::try_from_concurrent_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         wf.ir_profile(),
         crate::workflow::WorkflowIrProfile::ConcurrentV3
     );
     let reqs = wf.concurrent_requirements().ok_or("missing reqs")?;
-    assert!(reqs.frames() > 0);
-    assert!(reqs.groups() > 0);
+    check_condition!(reqs.frames() > 0);
+    check_condition!(reqs.groups() > 0);
     Ok(())
 }
 
@@ -93,7 +93,7 @@ fn checked_ctor_rejects_join_at_len() -> Result<(), Box<dyn std::error::Error>> 
         branches: Box::new([StepIdx::new(1)]),
         join: StepIdx::new(99),
     };
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::StepOutOfBounds {
             step: StepIdx::new(99)
@@ -109,7 +109,7 @@ fn checked_ctor_rejects_empty_branches() -> Result<(), Box<dyn std::error::Error
         branches: Box::new([]),
         join: StepIdx::new(3),
     };
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::EmptyBranchTable)
     );
@@ -124,7 +124,7 @@ fn checked_ctor_rejects_missing_owner() -> Result<(), Box<dyn std::error::Error>
         result: None,
     };
     let res = CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ());
-    assert_eq!(
+    check_assert_eq!(
         res,
         Err(WorkflowError::StepOutOfBounds {
             step: StepIdx::new(99)
@@ -156,7 +156,7 @@ fn checked_ctor_rejects_group_join_wrong_owner() -> Result<(), Box<dyn std::erro
     ]);
     parts.step_names = ["join", "finish"].into_iter().map(Into::into).collect();
     let res = CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ());
-    assert_eq!(
+    check_assert_eq!(
         res,
         Err(WorkflowError::StepOutOfBounds {
             step: StepIdx::new(99)
@@ -168,7 +168,7 @@ fn checked_ctor_rejects_group_join_wrong_owner() -> Result<(), Box<dyn std::erro
 #[test]
 fn legacy_ctor_still_rejects_concurrent_kinds() -> Result<(), Box<dyn std::error::Error>> {
     let parts = valid_together_parts();
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts).map(|_| ()),
         Err(WorkflowError::ConcurrentProfileRequired {
             step: StepIdx::new(0)
@@ -185,7 +185,7 @@ fn checked_ctor_accepts_first_success() -> Result<(), Box<dyn std::error::Error>
         join: StepIdx::new(3),
     };
     let wf = CompiledWorkflow::try_from_concurrent_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         wf.ir_profile(),
         crate::workflow::WorkflowIrProfile::ConcurrentV3
     );
@@ -199,7 +199,7 @@ fn concurrent_ctor_rejects_join_at_len() -> Result<(), Box<dyn std::error::Error
         branches: Box::new([StepIdx::new(1)]),
         join: StepIdx::new(4),
     };
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::StepOutOfBounds {
             step: StepIdx::new(4)
@@ -215,7 +215,7 @@ fn concurrent_ctor_rejects_backward_join() -> Result<(), Box<dyn std::error::Err
         branches: Box::new([StepIdx::new(1)]),
         join: StepIdx::new(0),
     };
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::BackwardEdge {
             from: StepIdx::new(0),
@@ -231,7 +231,7 @@ fn concurrent_ctor_rejects_missing_owner() -> Result<(), Box<dyn std::error::Err
     parts.nodes.get_mut(2).ok_or("fixture")?.kind = K::ConcurrentGroupJoin {
         owner: StepIdx::new(1),
     };
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)
@@ -243,7 +243,7 @@ fn concurrent_ctor_rejects_missing_owner() -> Result<(), Box<dyn std::error::Err
 #[test]
 fn legacy_ctor_rejects_concurrent_profile() -> Result<(), Box<dyn std::error::Error>> {
     let parts = super::build_parts();
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts(parts).map(|_| ()),
         Err(WorkflowError::ConcurrentProfileRequired {
             step: StepIdx::new(0)
@@ -257,15 +257,15 @@ fn concurrent_ctor_keeps_bootstrap_barrier() -> Result<(), Box<dyn std::error::E
     let parts = super::build_parts();
     let parts_clone = parts.clone();
     let wf = CompiledWorkflow::try_from_concurrent_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         wf.ir_profile(),
         crate::workflow::WorkflowIrProfile::ConcurrentV3
     );
     let reqs = wf.concurrent_requirements().ok_or("missing reqs")?;
-    assert_eq!(reqs.frames(), 2);
-    assert_eq!(reqs.groups(), 1);
-    assert_eq!(wf.name(), "pair");
+    check_assert_eq!(reqs.frames(), 2);
+    check_assert_eq!(reqs.groups(), 1);
+    check_assert_eq!(wf.name(), "pair");
     let reconstructed = wf.to_parts();
-    assert_eq!(reconstructed, parts_clone);
+    check_assert_eq!(reconstructed, parts_clone);
     Ok(())
 }

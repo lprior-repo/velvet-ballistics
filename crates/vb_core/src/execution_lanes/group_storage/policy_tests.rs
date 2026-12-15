@@ -1,14 +1,14 @@
-fn reject_short_buffer(which: u8) -> Result<(), GroupError> {
+fn reject_short_buffer(which: u8) -> crate::test_assertions::LaneTestResult {
     let mut s = GroupStorage::reserve(3, 2)?;
     let r = match &mut s.state {
         State::Vacant(r) => r,
-        _ => return Err(GroupError::InvalidTransition),
+        _ => return Err(GroupError::InvalidTransition.into()),
     };
     match which {
         0 => r.slots = Vec::new(),
         1 => r.results = Vec::new(),
         2 => r.lanes = Vec::new(),
-        _ => return Err(GroupError::InvalidTransition),
+        _ => return Err(GroupError::InvalidTransition.into()),
     }
     reject_activation(
         &mut s,
@@ -24,7 +24,7 @@ fn reject_short_buffer(which: u8) -> Result<(), GroupError> {
 }
 
 #[test]
-fn each_reserved_buffer_is_guarded() -> Result<(), GroupError> {
+fn each_reserved_buffer_is_guarded() -> crate::test_assertions::LaneTestResult {
     reject_short_buffer(0)?;
     reject_short_buffer(1)?;
     reject_short_buffer(2)?;
@@ -53,7 +53,7 @@ fn reject_policy_case(
     total: u32,
     cap: u16,
     error: GroupError,
-) -> Result<(), GroupError> {
+) -> crate::test_assertions::LaneTestResult {
     let mut s = GroupStorage::reserve(3, 2)?;
     reject_activation(
         &mut s,
@@ -67,15 +67,15 @@ fn reject_policy_case(
     )?;
     s.activate(GroupMode::ForEachOrdered, id(1)?, 3, 2)?;
     let c = control(&mut s)?;
-    assert_eq!(c.phase(), GroupPhase::Running);
-    assert_eq!(c.revision(), 0);
-    assert_eq!(c.completed, 0);
-    assert_eq!(c.results.as_slice(), &[ResultCell::Pending; 3]);
+    check_assert_eq!(c.phase(), GroupPhase::Running);
+    check_assert_eq!(c.revision(), 0);
+    check_assert_eq!(c.completed, 0);
+    check_assert_eq!(c.results.as_slice(), &[ResultCell::Pending; 3]);
     Ok(())
 }
 
 #[test]
-fn policy_lane_bounds_are_atomic() -> Result<(), GroupError> {
+fn policy_lane_bounds_are_atomic() -> crate::test_assertions::LaneTestResult {
     use GroupError::Lane;
     use GroupMode::ForEachOrdered;
     use LaneError::{CapacityOverPolicy, TotalOverPolicy, ZeroCapacity};
@@ -86,14 +86,14 @@ fn policy_lane_bounds_are_atomic() -> Result<(), GroupError> {
 }
 
 #[test]
-fn non_foreach_empty_groups_are_atomic() -> Result<(), GroupError> {
+fn non_foreach_empty_groups_are_atomic() -> crate::test_assertions::LaneTestResult {
     reject_policy_case(GroupMode::TogetherOrdered, 0, 1, GroupError::EmptyGroup)?;
     reject_policy_case(GroupMode::FirstSuccess, 0, 1, GroupError::EmptyGroup)?;
     Ok(())
 }
 
 #[test]
-fn insufficient_non_foreach_capacity_is_atomic() -> Result<(), GroupError> {
+fn insufficient_non_foreach_capacity_is_atomic() -> crate::test_assertions::LaneTestResult {
     reject_policy_case(
         GroupMode::TogetherOrdered,
         3,
@@ -109,7 +109,10 @@ fn insufficient_non_foreach_capacity_is_atomic() -> Result<(), GroupError> {
     Ok(())
 }
 
-fn reject_generation(s: &mut GroupStorage, generation: u64) -> Result<(), GroupError> {
+fn reject_generation(
+    s: &mut GroupStorage,
+    generation: u64,
+) -> crate::test_assertions::LaneTestResult {
     reject_activation(
         s,
         ActivationAttempt {

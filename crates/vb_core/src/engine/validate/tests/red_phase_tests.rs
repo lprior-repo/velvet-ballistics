@@ -66,73 +66,80 @@ mod resource_contract_too_large {
     }
 
     #[test]
-    fn rejects_max_accessors_too_large() {
+    fn rejects_max_accessors_too_large() -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         let too_large = u16::try_from(MAX_ACCESSORS.saturating_add(1)).unwrap_or(u16::MAX);
         parts.resource_contract.max_accessors = too_large;
 
         let err = validate_resource_contract(&parts)
-            .expect_err("expected Err when max_accessors exceeds hard limit");
-        assert!(
+            .err()
+            .ok_or("expected Err when max_accessors exceeds hard limit")?;
+        check_condition!(
             matches!(
                 &err,
                 WorkflowError::ResourceContractTooLarge { resource } if *resource == ContractResource::Accessors
             ),
             "expected ResourceContractTooLarge {{ resource: \"max_accessors\" }}, got {err:?}"
         );
+        Ok(())
     }
 
     #[test]
-    fn rejects_max_expressions_too_large() {
+    fn rejects_max_expressions_too_large() -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         let too_large = u16::try_from(MAX_EXPRESSIONS.saturating_add(1)).unwrap_or(u16::MAX);
         parts.resource_contract.max_expressions = too_large;
 
         let err = validate_resource_contract(&parts)
-            .expect_err("expected Err when max_expressions exceeds hard limit");
-        assert!(
+            .err()
+            .ok_or("expected Err when max_expressions exceeds hard limit")?;
+        check_condition!(
             matches!(
                 &err,
                 WorkflowError::ResourceContractTooLarge { resource } if *resource == ContractResource::Expressions
             ),
             "expected ResourceContractTooLarge {{ resource: \"max_expressions\" }}, got {err:?}"
         );
+        Ok(())
     }
 
     #[test]
-    fn rejects_max_expr_stack_too_large() {
+    fn rejects_max_expr_stack_too_large() -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         parts.resource_contract.max_expr_stack = MAX_EXPRESSION_STACK.saturating_add(1);
 
         let err = validate_resource_contract(&parts)
-            .expect_err("expected Err when max_expr_stack exceeds hard limit");
-        assert!(
+            .err()
+            .ok_or("expected Err when max_expr_stack exceeds hard limit")?;
+        check_condition!(
             matches!(
                 &err,
                 WorkflowError::ResourceContractTooLarge { resource } if *resource == ContractResource::ExprStack
             ),
             "expected ResourceContractTooLarge {{ resource: \"max_expr_stack\" }}, got {err:?}"
         );
+        Ok(())
     }
 
     #[test]
-    fn accepts_all_limits_at_hard_limit() {
+    fn accepts_all_limits_at_hard_limit() -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         parts.resource_contract = ResourceContract {
-            max_steps: u16::try_from(MAX_STEPS_PER_WORKFLOW).unwrap(),
-            max_slots: u16::try_from(MAX_SLOTS_PER_WORKFLOW).unwrap(),
-            max_constants: u16::try_from(MAX_CONSTANTS).unwrap(),
-            max_accessors: u16::try_from(MAX_ACCESSORS).unwrap(),
-            max_expressions: u16::try_from(MAX_EXPRESSIONS).unwrap(),
+            max_steps: u16::try_from(MAX_STEPS_PER_WORKFLOW)?,
+            max_slots: u16::try_from(MAX_SLOTS_PER_WORKFLOW)?,
+            max_constants: u16::try_from(MAX_CONSTANTS)?,
+            max_accessors: u16::try_from(MAX_ACCESSORS)?,
+            max_expressions: u16::try_from(MAX_EXPRESSIONS)?,
             max_expr_stack: MAX_EXPRESSION_STACK,
             ..ResourceContract::DEFAULT
         };
 
         let result = validate_resource_contract(&parts);
-        assert!(
+        check_condition!(
             result.is_ok(),
             "limits at exactly hard limit should be Ok, got {result:?}"
         );
+        Ok(())
     }
 
     #[test]
@@ -148,14 +155,15 @@ mod resource_contract_too_large {
     }
 
     #[test]
-    fn returns_first_too_large_in_code_order() {
+    fn returns_first_too_large_in_code_order() -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         parts.resource_contract.max_accessors = u16::MAX;
         parts.resource_contract.max_expr_stack = u8::MAX;
 
         let err = validate_resource_contract(&parts)
-            .expect_err("expected Err when multiple limits too large");
-        assert!(
+            .err()
+            .ok_or("expected Err when multiple limits too large")?;
+        check_condition!(
             matches!(
                 &err,
                 WorkflowError::ResourceContractTooLarge {
@@ -164,6 +172,7 @@ mod resource_contract_too_large {
             ),
             "expected first too-large resource to be max_accessors, got {err:?}"
         );
+        Ok(())
     }
 }
 
@@ -176,13 +185,13 @@ mod resource_contract_error_exactness {
         parts.resource_contract = ResourceContract::DEFAULT;
         getter(&mut parts);
 
-        let err = validate_resource_contract(&parts).unwrap_err();
+        let err = validate_resource_contract(&parts);
         assert!(
             matches!(
                 &err,
-                WorkflowError::ResourceContractTooLarge { resource } if *resource == resource_name
+                Err(WorkflowError::ResourceContractTooLarge { resource }) if *resource == resource_name
             ),
-            "expected ResourceContractTooLarge {{ resource: \"{resource_name}\" }}, got {err}"
+            "expected ResourceContractTooLarge {{ resource: \"{resource_name}\" }}, got {err:?}"
         );
     }
 
@@ -208,11 +217,14 @@ mod resource_contract_error_exactness {
     }
 
     #[test]
-    fn too_large_error_contains_exact_resource_name_max_accessors() {
+    fn too_large_error_contains_exact_resource_name_max_accessors()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         parts.resource_contract.max_accessors = u16::MAX;
-        let result = validate_resource_contract(&parts).unwrap_err();
-        assert!(
+        let result = validate_resource_contract(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_condition!(
             matches!(
                 &result,
                 WorkflowError::ResourceContractTooLarge {
@@ -221,14 +233,18 @@ mod resource_contract_error_exactness {
             ),
             "expected resource \"max_accessors\", got {result}"
         );
+        Ok(())
     }
 
     #[test]
-    fn too_large_error_contains_exact_resource_name_max_expressions() {
+    fn too_large_error_contains_exact_resource_name_max_expressions()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         parts.resource_contract.max_expressions = u16::MAX;
-        let result = validate_resource_contract(&parts).unwrap_err();
-        assert!(
+        let result = validate_resource_contract(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_condition!(
             matches!(
                 &result,
                 WorkflowError::ResourceContractTooLarge {
@@ -237,14 +253,18 @@ mod resource_contract_error_exactness {
             ),
             "expected resource \"max_expressions\", got {result}"
         );
+        Ok(())
     }
 
     #[test]
-    fn too_large_error_contains_exact_resource_name_max_expr_stack() {
+    fn too_large_error_contains_exact_resource_name_max_expr_stack()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         parts.resource_contract.max_expr_stack = u8::MAX;
-        let result = validate_resource_contract(&parts).unwrap_err();
-        assert!(
+        let result = validate_resource_contract(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_condition!(
             matches!(
                 &result,
                 WorkflowError::ResourceContractTooLarge {
@@ -253,6 +273,7 @@ mod resource_contract_error_exactness {
             ),
             "expected resource \"max_expr_stack\", got {result}"
         );
+        Ok(())
     }
 }
 
@@ -260,12 +281,11 @@ mod resource_contract_extended_field_bounds {
     use super::*;
 
     fn assert_too_large_for(parts: &WorkflowParts, expected: ContractResource) {
-        let err = validate_resource_contract(parts)
-            .expect_err("expected Err when extended resource exceeds hard limit");
+        let err = validate_resource_contract(parts);
         assert!(
             matches!(
                 &err,
-                WorkflowError::ResourceContractTooLarge { resource } if *resource == expected
+                Err(WorkflowError::ResourceContractTooLarge { resource }) if *resource == expected
             ),
             "expected ResourceContractTooLarge {{ resource: \"{expected}\" }}, got {err:?}"
         );
@@ -351,14 +371,14 @@ mod resource_contract_extended_field_bounds {
     }
 
     #[test]
-    fn accepts_all_extended_fields_at_hard_limit() {
+    fn accepts_all_extended_fields_at_hard_limit() -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = valid_parts();
         parts.resource_contract = ResourceContract {
-            max_steps: u16::try_from(MAX_STEPS_PER_WORKFLOW).unwrap(),
-            max_slots: u16::try_from(MAX_SLOTS_PER_WORKFLOW).unwrap(),
-            max_constants: u16::try_from(MAX_CONSTANTS).unwrap(),
-            max_accessors: u16::try_from(MAX_ACCESSORS).unwrap(),
-            max_expressions: u16::try_from(MAX_EXPRESSIONS).unwrap(),
+            max_steps: u16::try_from(MAX_STEPS_PER_WORKFLOW)?,
+            max_slots: u16::try_from(MAX_SLOTS_PER_WORKFLOW)?,
+            max_constants: u16::try_from(MAX_CONSTANTS)?,
+            max_accessors: u16::try_from(MAX_ACCESSORS)?,
+            max_expressions: u16::try_from(MAX_EXPRESSIONS)?,
             max_expr_stack: MAX_EXPRESSION_STACK,
             max_step_budget_per_tick: MAX_STEP_BUDGET,
             max_transitions_per_tick: MAX_STEP_BUDGET,
@@ -374,9 +394,10 @@ mod resource_contract_extended_field_bounds {
             ..ResourceContract::DEFAULT
         };
         let result = validate_resource_contract(&parts);
-        assert!(
+        check_condition!(
             result.is_ok(),
             "extended fields at exactly hard limit should be Ok, got {result:?}"
         );
+        Ok(())
     }
 }

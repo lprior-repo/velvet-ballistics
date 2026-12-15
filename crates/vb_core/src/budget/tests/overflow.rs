@@ -1,6 +1,5 @@
-
 #[test]
-fn ut_budget_add_never_overflows() {
+fn ut_budget_add_never_overflows() -> Result<(), Box<dyn std::error::Error>> {
     let usage_near_max = AggregateResourceUsage {
         max_steps_executable: u64::MAX - 1,
         max_action_tickets: 0,
@@ -59,19 +58,22 @@ fn ut_budget_add_never_overflows() {
     };
 
     let result = usage_near_max.try_add_budget(&budget_adds_2);
-    assert!(
+    check_condition!(
         result.is_err(),
         "u64::MAX - 1 + 2 should overflow (return Err), got Ok"
     );
 
-    match result.unwrap_err() {
+    match result.err().ok_or("expected rejection")? {
         AggregateBudgetError::Overflow { resource } => {
-            assert_eq!(
-                resource, "max_steps_executable",
+            check_assert_eq!(
+                resource,
+                "max_steps_executable",
                 "overflow should be in max_steps_executable"
             );
         }
-        other => panic!("expected AggregateBudgetError::Overflow, got {other:?}"),
+        other => {
+            return Err(format!("expected AggregateBudgetError::Overflow, got {other:?}").into());
+        }
     }
 
     let zero_usage = AggregateResourceUsage::default();
@@ -106,14 +108,15 @@ fn ut_budget_add_never_overflows() {
         max_cost_units: 0,
     };
     let result = zero_usage.try_add_budget(&small_budget);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "adding small budget to zero usage should not overflow, got Err"
     );
+    Ok(())
 }
 
 #[test]
-fn ut_budget_sub_never_underflows() {
+fn ut_budget_sub_never_underflows() -> Result<(), Box<dyn std::error::Error>> {
     let zero_usage = AggregateResourceUsage::default();
     let budget = AggregateResourceBudget {
         max_steps_executable: 1,
@@ -147,14 +150,16 @@ fn ut_budget_sub_never_underflows() {
     };
 
     let result = zero_usage.try_subtract_budget(&budget);
-    assert!(
+    check_condition!(
         result.is_err(),
         "subtracting from zero usage should underflow (return Err), got Ok"
     );
 
-    match result.unwrap_err() {
+    match result.err().ok_or("expected rejection")? {
         AggregateBudgetError::Underflow { resource: _ } => {}
-        other => panic!("expected AggregateBudgetError::Underflow, got {other:?}"),
+        other => {
+            return Err(format!("expected AggregateBudgetError::Underflow, got {other:?}").into());
+        }
     }
 
     let usage = AggregateResourceUsage {
@@ -215,12 +220,12 @@ fn ut_budget_sub_never_underflows() {
     };
 
     let result = usage.try_subtract_budget(&budget);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "subtract resulting in non-negative should be Ok, got {result:?}"
     );
+    Ok(())
 }
-
 
 proptest::proptest! {
     #[test]
@@ -239,7 +244,7 @@ proptest::proptest! {
             max_total_slots,
             max_fanout,
             max_nesting_depth,
-            max_steps_executable: max_total_steps as u32,
+            max_steps_executable: u32::try_from(max_total_steps & u64::from(u32::MAX))?,
             max_action_tickets: 0,
             max_parallel_in_flight: 0,
             max_retries_per_action: 0,
@@ -280,7 +285,6 @@ proptest::proptest! {
     }
 }
 
-
 #[test]
 fn test_step_count_overflow() -> Result<(), String> {
     use crate::ids::StepIdx;
@@ -311,15 +315,16 @@ fn test_step_count_overflow() -> Result<(), String> {
         &parts.resource_contract,
     )
     .map_err(|e| e.to_string())?;
-    assert_eq!(
-        budget.max_total_steps, 1,
+    check_assert_eq!(
+        budget.max_total_steps,
+        1,
         "single-node workflow should have 1 step"
     );
 
     let overflow_err = crate::workflow::WorkflowError::StepCountOverflow { actual: u64::MAX };
     match overflow_err {
         crate::workflow::WorkflowError::StepCountOverflow { actual } => {
-            assert_eq!(actual, u64::MAX, "StepCountOverflow should carry u64::MAX");
+            check_assert_eq!(actual, u64::MAX, "StepCountOverflow should carry u64::MAX");
         }
         other => return Err(format!("expected StepCountOverflow, got {:?}", other)),
     }

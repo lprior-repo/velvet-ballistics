@@ -22,7 +22,7 @@ pub(super) fn complete(
     g: &mut GroupControl,
     token: LaneToken,
     completion: LaneCompletion,
-) -> Result<(), GroupError> {
+) -> crate::test_assertions::LaneTestResult {
     let prepared = g.prepare_completion(token, completion)?;
     let event = prepared.event();
     let receipt = GroupCommitReceipt::from_committed_event(event);
@@ -30,7 +30,10 @@ pub(super) fn complete(
     Ok(())
 }
 
-pub(super) fn drain(g: &mut GroupControl, token: LaneToken) -> Result<(), GroupError> {
+pub(super) fn drain(
+    g: &mut GroupControl,
+    token: LaneToken,
+) -> crate::test_assertions::LaneTestResult {
     let prepared = g.prepare_drain(token)?;
     let event = prepared.event();
     let receipt = GroupCommitReceipt::from_committed_event(event);

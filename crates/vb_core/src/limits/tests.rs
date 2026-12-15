@@ -110,10 +110,12 @@ fn max_step_budget_is_nonzero() {
 
 #[test]
 fn max_slots_per_step_fits_in_max_slots_per_workflow() {
-    assert!(
-        MAX_SLOTS_PER_STEP <= MAX_SLOTS_PER_WORKFLOW,
-        "per-step slot cap must not exceed per-workflow cap"
-    );
+    const {
+        assert!(
+            MAX_SLOTS_PER_STEP <= MAX_SLOTS_PER_WORKFLOW,
+            "per-step slot cap must not exceed per-workflow cap"
+        );
+    };
 }
 
 #[test]
@@ -134,18 +136,22 @@ fn max_expression_ops_fits_in_u16() {
 
 #[test]
 fn max_expressions_less_than_max_accessors() {
-    assert!(
-        MAX_EXPRESSIONS < MAX_ACCESSORS,
-        "expressions are typically fewer than accessors"
-    );
+    const {
+        assert!(
+            MAX_EXPRESSIONS < MAX_ACCESSORS,
+            "expressions are typically fewer than accessors"
+        );
+    };
 }
 
 #[test]
 fn max_path_depth_less_than_max_expression_depth() {
-    assert!(
-        MAX_PATH_DEPTH < MAX_EXPRESSION_DEPTH,
-        "path depth must be less than expression depth"
-    );
+    const {
+        assert!(
+            MAX_PATH_DEPTH < MAX_EXPRESSION_DEPTH,
+            "path depth must be less than expression depth"
+        );
+    };
 }
 
 #[test]
@@ -173,10 +179,12 @@ fn max_blob_bytes_is_reasonable_megabytes() {
 
 #[test]
 fn max_values_per_run_is_at_least_one_million() {
-    assert!(
-        MAX_VALUES_PER_RUN >= 1_000_000,
-        "values per run must accommodate at least 1M arena values"
-    );
+    const {
+        assert!(
+            MAX_VALUES_PER_RUN >= 1_000_000,
+            "values per run must accommodate at least 1M arena values"
+        );
+    };
 }
 
 #[test]
@@ -206,10 +214,12 @@ fn max_accessors_fits_in_u16() {
 #[test]
 fn max_list_items_per_value_fits_in_u32() {
     const U32_MAX_USIZE: usize = 4_294_967_295;
-    assert!(
-        MAX_LIST_ITEMS_PER_VALUE <= U32_MAX_USIZE,
-        "MAX_LIST_ITEMS_PER_VALUE must fit in u32 for runtime storage"
-    );
+    const {
+        assert!(
+            MAX_LIST_ITEMS_PER_VALUE <= U32_MAX_USIZE,
+            "MAX_LIST_ITEMS_PER_VALUE must fit in u32 for runtime storage"
+        );
+    };
 }
 
 #[test]
@@ -222,18 +232,22 @@ fn max_step_budget_fits_in_u32() {
 
 #[test]
 fn max_run_name_length_under_64k() {
-    assert!(
-        MAX_RUN_NAME_LENGTH < 65_536,
-        "MAX_RUN_NAME_LENGTH must be under 64k for reasonable allocation"
-    );
+    const {
+        assert!(
+            MAX_RUN_NAME_LENGTH < 65_536,
+            "MAX_RUN_NAME_LENGTH must be under 64k for reasonable allocation"
+        );
+    };
 }
 
 #[test]
 fn constants_less_than_or_equal_to_slots_per_workflow() {
-    assert!(
-        MAX_CONSTANTS <= MAX_SLOTS_PER_WORKFLOW,
-        "constants must not exceed total slots per workflow"
-    );
+    const {
+        assert!(
+            MAX_CONSTANTS <= MAX_SLOTS_PER_WORKFLOW,
+            "constants must not exceed total slots per workflow"
+        );
+    };
 }
 
 #[test]
@@ -283,12 +297,16 @@ fn max_journal_batch_bytes_is_nonzero() {
 
 #[test]
 fn max_input_bytes_fits_in_u32() {
-    assert!(MAX_INPUT_BYTES < u32::MAX);
+    const {
+        assert!(MAX_INPUT_BYTES < u32::MAX);
+    };
 }
 
 #[test]
 fn max_output_bytes_fits_in_u32() {
-    assert!(MAX_OUTPUT_BYTES < u32::MAX);
+    const {
+        assert!(MAX_OUTPUT_BYTES < u32::MAX);
+    };
 }
 
 #[test]
@@ -300,7 +318,9 @@ fn max_blob_bytes_limit_is_reasonable_megabytes() {
 
 #[test]
 fn max_queue_depth_reasonable() {
-    assert!(MAX_QUEUE_DEPTH >= 256, "queue depth must be at least 256");
+    const {
+        assert!(MAX_QUEUE_DEPTH >= 256, "queue depth must be at least 256");
+    };
 }
 
 #[test]

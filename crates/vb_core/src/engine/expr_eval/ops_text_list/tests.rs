@@ -19,7 +19,7 @@ pub(super) mod oom_inject {
             if cur == 0 {
                 false
             } else {
-                c.set(cur - 1);
+                c.set(cur.saturating_sub(1));
                 true
             }
         })
@@ -418,8 +418,14 @@ fn append_adds_item_to_list() -> Result<(), String> {
         SlotValue::List(id) => {
             let items = store.list(id).map_err(|e| e.to_string())?;
             ensure_equal(items.len(), 2)?;
-            ensure_equal(items[0], SlotValue::I64(1))?;
-            ensure_equal(items[1], SlotValue::I64(2))
+            ensure_equal(
+                *items.first().ok_or("missing items entry 0")?,
+                SlotValue::I64(1),
+            )?;
+            ensure_equal(
+                *items.get(1).ok_or("missing items entry 1")?,
+                SlotValue::I64(2),
+            )
         }
         other => Err(format!("expected List, got {other:?}")),
     }
@@ -502,9 +508,18 @@ fn unique_removes_duplicates_preserving_order() -> Result<(), String> {
         SlotValue::List(id) => {
             let items = store.list(id).map_err(|e| e.to_string())?;
             ensure_equal(items.len(), 3)?;
-            ensure_equal(items[0], SlotValue::I64(1))?;
-            ensure_equal(items[1], SlotValue::I64(2))?;
-            ensure_equal(items[2], SlotValue::I64(3))
+            ensure_equal(
+                *items.first().ok_or("missing items entry 0")?,
+                SlotValue::I64(1),
+            )?;
+            ensure_equal(
+                *items.get(1).ok_or("missing items entry 1")?,
+                SlotValue::I64(2),
+            )?;
+            ensure_equal(
+                *items.get(2).ok_or("missing items entry 2")?,
+                SlotValue::I64(3),
+            )
         }
         other => Err(format!("expected List, got {other:?}")),
     }
@@ -569,269 +584,313 @@ fn sum_overflow_returns_error() -> Result<(), String> {
 }
 
 #[test]
-fn contains_symbol_out_of_bounds_haystack() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn contains_symbol_out_of_bounds_haystack() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let mut store = ValueStore::new();
-    let needle = store.insert_symbol("a").expect("insert");
-    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99))).expect("push");
-    push_value(&mut stack, SlotValue::Symbol(needle)).expect("push");
+    let needle = store
+        .insert_symbol("a")
+        .map_err(|error| format!("insert: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Symbol(needle))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_contains(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SymbolOutOfBounds {
             symbol: SymbolId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn contains_symbol_out_of_bounds_needle() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn contains_symbol_out_of_bounds_needle() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let mut store = ValueStore::new();
-    let hay = store.insert_symbol("hello").expect("insert");
-    push_value(&mut stack, SlotValue::Symbol(hay)).expect("push");
-    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99))).expect("push");
+    let hay = store
+        .insert_symbol("hello")
+        .map_err(|error| format!("insert: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Symbol(hay)).map_err(|error| format!("push: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_contains(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SymbolOutOfBounds {
             symbol: SymbolId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn starts_with_symbol_out_of_bounds_text() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn starts_with_symbol_out_of_bounds_text() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let mut store = ValueStore::new();
-    let prefix = store.insert_symbol("a").expect("insert");
-    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99))).expect("push");
-    push_value(&mut stack, SlotValue::Symbol(prefix)).expect("push");
+    let prefix = store
+        .insert_symbol("a")
+        .map_err(|error| format!("insert: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Symbol(prefix))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_starts_with(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SymbolOutOfBounds {
             symbol: SymbolId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn ends_with_symbol_out_of_bounds_suffix() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn ends_with_symbol_out_of_bounds_suffix() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let mut store = ValueStore::new();
-    let text = store.insert_symbol("hello").expect("insert");
-    push_value(&mut stack, SlotValue::Symbol(text)).expect("push");
-    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99))).expect("push");
+    let text = store
+        .insert_symbol("hello")
+        .map_err(|error| format!("insert: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Symbol(text)).map_err(|error| format!("push: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_ends_with(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SymbolOutOfBounds {
             symbol: SymbolId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn contains_list_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn contains_list_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::List(ListId::new(99))).expect("push");
-    push_value(&mut stack, SlotValue::I64(1)).expect("push");
+    push_value(&mut stack, SlotValue::List(ListId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
+    push_value(&mut stack, SlotValue::I64(1)).map_err(|error| format!("push: {error:?}"))?;
     let result = eval_contains(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ListOutOfBounds {
             list: ListId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn length_symbol_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn length_symbol_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_length(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SymbolOutOfBounds {
             symbol: SymbolId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn length_list_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn length_list_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::List(ListId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::List(ListId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_length(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ListOutOfBounds {
             list: ListId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn length_object_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn length_object_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::Object(ObjectId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::Object(ObjectId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_length(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ObjectOutOfBounds {
             object: ObjectId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn length_type_mismatch_on_bool() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn length_type_mismatch_on_bool() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::Bool(true)).expect("push");
+    push_value(&mut stack, SlotValue::Bool(true)).map_err(|error| format!("push: {error:?}"))?;
     let result = eval_length(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "text, list, or object",
             found: "boolean",
         })
     );
+    Ok(())
 }
 
 #[test]
-fn empty_symbol_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn empty_symbol_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_empty(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SymbolOutOfBounds {
             symbol: SymbolId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn empty_list_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn empty_list_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::List(ListId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::List(ListId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_empty(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ListOutOfBounds {
             list: ListId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn empty_object_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn empty_object_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::Object(ObjectId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::Object(ObjectId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_empty(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ObjectOutOfBounds {
             object: ObjectId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn empty_type_mismatch_on_number() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn empty_type_mismatch_on_number() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::I64(42)).expect("push");
+    push_value(&mut stack, SlotValue::I64(42)).map_err(|error| format!("push: {error:?}"))?;
     let result = eval_empty(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "text, list, object, or null",
             found: "number",
         })
     );
+    Ok(())
 }
 
 #[test]
-fn sum_list_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn sum_list_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::List(ListId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::List(ListId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_sum(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ListOutOfBounds {
             list: ListId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn count_list_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn count_list_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let store = ValueStore::new();
-    push_value(&mut stack, SlotValue::List(ListId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::List(ListId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_count(&mut stack, &store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ListOutOfBounds {
             list: ListId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn append_list_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn append_list_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let mut store = ValueStore::new();
-    push_value(&mut stack, SlotValue::List(ListId::new(99))).expect("push");
-    push_value(&mut stack, SlotValue::I64(1)).expect("push");
+    push_value(&mut stack, SlotValue::List(ListId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
+    push_value(&mut stack, SlotValue::I64(1)).map_err(|error| format!("push: {error:?}"))?;
     let result = eval_append(&mut stack, &mut store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ListOutOfBounds {
             list: ListId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn append_if_list_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn append_if_list_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let mut store = ValueStore::new();
-    push_value(&mut stack, SlotValue::List(ListId::new(99))).expect("push");
-    push_value(&mut stack, SlotValue::I64(1)).expect("push");
-    push_value(&mut stack, SlotValue::Bool(true)).expect("push");
+    push_value(&mut stack, SlotValue::List(ListId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
+    push_value(&mut stack, SlotValue::I64(1)).map_err(|error| format!("push: {error:?}"))?;
+    push_value(&mut stack, SlotValue::Bool(true)).map_err(|error| format!("push: {error:?}"))?;
     let result = eval_append_if(&mut stack, &mut store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ListOutOfBounds {
             list: ListId::new(99)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn unique_list_out_of_bounds() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn unique_list_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let mut store = ValueStore::new();
-    push_value(&mut stack, SlotValue::List(ListId::new(99))).expect("push");
+    push_value(&mut stack, SlotValue::List(ListId::new(99)))
+        .map_err(|error| format!("push: {error:?}"))?;
     let result = eval_unique(&mut stack, &mut store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::ListOutOfBounds {
             list: ListId::new(99)
         })
     );
+    Ok(())
 }
 
 fn fresh_list_with_items(items: Vec<SlotValue>) -> Result<(ValueStore, ExprStack, ListId), String> {

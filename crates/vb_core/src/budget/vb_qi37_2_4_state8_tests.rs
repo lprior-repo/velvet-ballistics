@@ -249,29 +249,29 @@ proptest! {
         limit in 1u32..=10u32,
         body_node_count in 1u16..=5u16,
     ) {
-        let body_end = 1 + body_node_count as u16;
-        let collect_done = body_end + 1;
+        let body_end = body_node_count.checked_add(1).ok_or_else(|| TestCaseError::fail("body overflow"))?;
+        let collect_done = body_end.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
 
         let mut nodes: Vec<CompiledNode> = vec![
             node(StepIdx::new(0), CompiledNodeKind::CollectStart { source: SlotIdx::new(0), limit: limit.into(), page_size: 1, body: StepIdx::new(1), done: StepIdx::new(collect_done), }, None, None),
         ];
 
-        for i in 1..=body_node_count as usize {
-            nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, if i < body_node_count as usize { Some(StepIdx::new((i + 1) as u16)) } else { None }));
+        for i in 1..=body_node_count {
+            nodes.push(node(StepIdx::new(i), CompiledNodeKind::Nop, None, if i < body_node_count { Some(StepIdx::new(i.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?)) } else { None }));
         }
 
-        let finish_idx = collect_done + 1;
+        let finish_idx = collect_done.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
         nodes.push(node(StepIdx::new(collect_done), CompiledNodeKind::CollectFinish { collector_slot: SlotIdx::new(1), }, None, None));
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None));
 
-        let contract = test_contract(nodes.len() as u16 + 10, 4);
+        let contract = test_contract(u16::try_from(nodes.len())?.checked_add(10).ok_or_else(|| TestCaseError::fail("node budget overflow"))?, 4);
         let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         prop_assert!(budget.is_ok(), "CollectStart workflow should compute budget successfully");
 
-        let budget = budget.unwrap();
+        let budget = budget?;
 
-        let expected_steps: u64 = 1 + (limit as u64) * (body_node_count as u64) + 1 + 1;
+        let expected_steps: u64 = u64::from(limit).checked_mul(u64::from(body_node_count)).and_then(|steps| steps.checked_add(3)).ok_or_else(|| TestCaseError::fail("step overflow"))?;
 
         prop_assert_eq!(
             budget.max_total_steps, expected_steps,
@@ -290,29 +290,29 @@ proptest! {
         max_attempts in 1u16..=10u16,
         body_node_count in 1u16..=5u16,
     ) {
-        let body_end = 1 + body_node_count as u16;
-        let repeat_done = body_end + 1;
+        let body_end = body_node_count.checked_add(1).ok_or_else(|| TestCaseError::fail("body overflow"))?;
+        let repeat_done = body_end.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
 
         let mut nodes: Vec<CompiledNode> = vec![
             node(StepIdx::new(0), CompiledNodeKind::RepeatStart { max_attempts: max_attempts.into(), body: StepIdx::new(1), done: StepIdx::new(repeat_done), }, None, None),
         ];
 
-        for i in 1..=body_node_count as usize {
-            nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, if i < body_node_count as usize { Some(StepIdx::new((i + 1) as u16)) } else { None }));
+        for i in 1..=body_node_count {
+            nodes.push(node(StepIdx::new(i), CompiledNodeKind::Nop, None, if i < body_node_count { Some(StepIdx::new(i.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?)) } else { None }));
         }
 
-        let finish_idx = repeat_done + 1;
+        let finish_idx = repeat_done.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
         nodes.push(node(StepIdx::new(repeat_done), CompiledNodeKind::RepeatFinish { result: SlotIdx::new(0), }, None, None));
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None));
 
-        let contract = test_contract(nodes.len() as u16 + 10, 4);
+        let contract = test_contract(u16::try_from(nodes.len())?.checked_add(10).ok_or_else(|| TestCaseError::fail("node budget overflow"))?, 4);
         let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         prop_assert!(budget.is_ok(), "RepeatStart workflow should compute budget successfully");
 
-        let budget = budget.unwrap();
+        let budget = budget?;
 
-        let expected_steps: u64 = 1 + (max_attempts as u64) * (body_node_count as u64) + 1 + 1;
+        let expected_steps: u64 = u64::from(max_attempts).checked_mul(u64::from(body_node_count)).and_then(|steps| steps.checked_add(3)).ok_or_else(|| TestCaseError::fail("step overflow"))?;
 
         prop_assert_eq!(
             budget.max_total_steps, expected_steps,
@@ -332,34 +332,34 @@ proptest! {
         inner_limit in 2u32..=5u32,
         inner_body_count in 1u16..=3u16,
     ) {
-        let inner_body_end = 2 + inner_body_count as u16;
-        let inner_done = inner_body_end + 1;
-        let outer_done = inner_done + 1;
+        let inner_body_end = inner_body_count.checked_add(2).ok_or_else(|| TestCaseError::fail("body overflow"))?;
+        let inner_done = inner_body_end.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
+        let outer_done = inner_done.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
 
         let mut nodes: Vec<CompiledNode> = vec![
             node(StepIdx::new(0), CompiledNodeKind::ForEachStart { input: SlotIdx::new(0), item_slot: SlotIdx::new(1), limit: outer_limit.into(), body: StepIdx::new(1), done: StepIdx::new(outer_done), }, None, None),
             node(StepIdx::new(1), CompiledNodeKind::ForEachStart { input: SlotIdx::new(2), item_slot: SlotIdx::new(3), limit: inner_limit.into(), body: StepIdx::new(2), done: StepIdx::new(inner_done), }, None, None),
         ];
 
-        for i in 2..=inner_body_count as usize {
-            nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, if i < inner_body_count as usize { Some(StepIdx::new((i + 1) as u16)) } else { None }));
+        for i in 2..=inner_body_count {
+            nodes.push(node(StepIdx::new(i), CompiledNodeKind::Nop, None, if i < inner_body_count { Some(StepIdx::new(i.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?)) } else { None }));
         }
 
-        let finish_idx = outer_done + 1;
+        let finish_idx = outer_done.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
         nodes.push(node(StepIdx::new(inner_done), CompiledNodeKind::ForEachJoin { output: SlotIdx::new(4), }, Some(SlotIdx::new(4)), None));
         nodes.push(node(StepIdx::new(outer_done), CompiledNodeKind::ForEachJoin { output: SlotIdx::new(5), }, Some(SlotIdx::new(5)), None));
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(4), }, None, None));
 
-        let contract = test_contract(nodes.len() as u16 + 10, 6);
+        let contract = test_contract(u16::try_from(nodes.len())?.checked_add(10).ok_or_else(|| TestCaseError::fail("node budget overflow"))?, 6);
         let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         prop_assert!(budget.is_ok(), "Nested ForEach workflow should compute budget successfully");
 
-        let budget = budget.unwrap();
+        let budget = budget?;
 
-        let inner_body_steps: u64 = inner_body_count as u64;
-        let inner_loop_steps: u64 = 1 + (inner_limit as u64) * inner_body_steps + 1;
-        let expected_steps: u64 = 1 + (outer_limit as u64) * inner_loop_steps + 1 + 1;
+        let inner_body_steps: u64 = u64::from(inner_body_count);
+        let inner_loop_steps: u64 = u64::from(inner_limit).checked_mul(inner_body_steps).and_then(|steps| steps.checked_add(2)).ok_or_else(|| TestCaseError::fail("step overflow"))?;
+        let expected_steps: u64 = u64::from(outer_limit).checked_mul(inner_loop_steps).and_then(|steps| steps.checked_add(3)).ok_or_else(|| TestCaseError::fail("step overflow"))?;
 
         prop_assert_eq!(
             budget.max_total_steps, expected_steps,
@@ -375,28 +375,27 @@ proptest! {
 
     #[test]
     fn prop_together_start_counts_fanout(branch_count in 2u16..=6u16) {
-        let branch_count_usize = branch_count as usize;
-        let join_idx = branch_count + 1;
+        let join_idx = branch_count.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
 
         let mut nodes: Vec<CompiledNode> = vec![
-            node(StepIdx::new(0), CompiledNodeKind::TogetherStart { branches: (1u16..=branch_count).map(|i| StepIdx::new(i)).collect::<Vec<_>>().into_boxed_slice(), join: StepIdx::new(join_idx), }, None, None),
+            node(StepIdx::new(0), CompiledNodeKind::TogetherStart { branches: (1u16..=branch_count).map(StepIdx::new).collect::<Vec<_>>().into_boxed_slice(), join: StepIdx::new(join_idx), }, None, None),
         ];
 
-        for i in 1..=branch_count_usize {
-            nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, None));
+        for i in 1..=branch_count {
+            nodes.push(node(StepIdx::new(i), CompiledNodeKind::Nop, None, None));
         }
 
         nodes.push(node(StepIdx::new(join_idx), CompiledNodeKind::TogetherJoin { branch_count: branch_count.into(), accumulator: SlotIdx::new(0), }, None, None));
 
-        let finish_idx = join_idx + 1;
+        let finish_idx = join_idx.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None));
 
-        let contract = test_contract(nodes.len() as u16 + 10, 4);
+        let contract = test_contract(u16::try_from(nodes.len())?.checked_add(10).ok_or_else(|| TestCaseError::fail("node budget overflow"))?, 4);
         let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         prop_assert!(budget.is_ok(), "TogetherStart workflow should compute budget successfully");
 
-        let budget = budget.unwrap();
+        let budget = budget?;
 
         prop_assert_eq!(
             budget.max_fanout, branch_count,
@@ -420,34 +419,34 @@ proptest! {
         limit in 1u32..=5u32,
         body_node_count in 1u16..=3u16,
     ) {
-        let body_end = 1 + body_node_count as u16;
-        let collect_done = body_end + 1;
+        let body_end = body_node_count.checked_add(1).ok_or_else(|| TestCaseError::fail("body overflow"))?;
+        let collect_done = body_end.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
 
         let mut nodes: Vec<CompiledNode> = vec![
             node(StepIdx::new(0), CompiledNodeKind::CollectStart { source: SlotIdx::new(0), limit: limit.into(), page_size: 1, body: StepIdx::new(1), done: StepIdx::new(collect_done), }, None, None),
         ];
 
-        for i in 1..=body_node_count as usize {
-            nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, if i < body_node_count as usize { Some(StepIdx::new((i + 1) as u16)) } else { None }));
+        for i in 1..=body_node_count {
+            nodes.push(node(StepIdx::new(i), CompiledNodeKind::Nop, None, if i < body_node_count { Some(StepIdx::new(i.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?)) } else { None }));
         }
 
-        let finish_idx = collect_done + 1;
+        let finish_idx = collect_done.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
         nodes.push(node(StepIdx::new(collect_done), CompiledNodeKind::CollectFinish { collector_slot: SlotIdx::new(1), }, None, None));
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None));
 
-        let contract = test_contract(nodes.len() as u16 + 10, 4);
+        let contract = test_contract(u16::try_from(nodes.len())?.checked_add(10).ok_or_else(|| TestCaseError::fail("node budget overflow"))?, 4);
 
         let whole_budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         prop_assert!(whole_budget.is_ok(), "WholeWorkflowBudget should compute successfully");
 
-        let whole_budget = whole_budget.unwrap();
+        let whole_budget = whole_budget?;
 
         let aggregate = AggregateResourceBudget::from_whole_workflow_budget(whole_budget, contract);
 
         prop_assert!(aggregate.is_ok(), "AggregateResourceBudget should create successfully from whole budget");
 
-        let aggregate = aggregate.unwrap();
+        let aggregate = aggregate?;
 
         prop_assert_eq!(
             aggregate.max_steps_executable, whole_budget.max_steps_executable,
@@ -547,23 +546,22 @@ proptest! {
     ) {
         prop_assume!(branch_count > policy_fanout);
 
-        let branch_count_usize = branch_count as usize;
-        let join_idx = branch_count + 1;
+        let join_idx = branch_count.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
 
         let mut nodes: Vec<CompiledNode> = vec![
-            node(StepIdx::new(0), CompiledNodeKind::TogetherStart { branches: (1u16..=branch_count).map(|i| StepIdx::new(i)).collect::<Vec<_>>().into_boxed_slice(), join: StepIdx::new(join_idx), }, None, None),
+            node(StepIdx::new(0), CompiledNodeKind::TogetherStart { branches: (1u16..=branch_count).map(StepIdx::new).collect::<Vec<_>>().into_boxed_slice(), join: StepIdx::new(join_idx), }, None, None),
         ];
 
-        for i in 1..=branch_count_usize {
-            nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, None));
+        for i in 1..=branch_count {
+            nodes.push(node(StepIdx::new(i), CompiledNodeKind::Nop, None, None));
         }
 
         nodes.push(node(StepIdx::new(join_idx), CompiledNodeKind::TogetherJoin { branch_count: branch_count.into(), accumulator: SlotIdx::new(0), }, None, None));
 
-        let finish_idx = join_idx + 1;
+        let finish_idx = join_idx.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None));
 
-        let contract = test_contract(nodes.len() as u16 + 10, 4);
+        let contract = test_contract(u16::try_from(nodes.len())?.checked_add(10).ok_or_else(|| TestCaseError::fail("node budget overflow"))?, 4);
         let budget_result = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         prop_assert!(
@@ -571,7 +569,7 @@ proptest! {
             "WholeWorkflowBudget::compute should succeed even with large fanout"
         );
 
-        let budget = budget_result.unwrap();
+        let budget = budget_result?;
 
         let policy = test_policy(
             1_000_000,
@@ -615,7 +613,7 @@ proptest! {
         match result {
             Ok(budget) => {
                 let expected_iters = u64::try_from(MAX_LIST_ITEMS_PER_VALUE).unwrap_or(u64::MAX);
-                let expected_steps = 1 + expected_iters + 1;
+                let expected_steps = expected_iters.checked_add(2).ok_or_else(|| TestCaseError::fail("iteration overflow"))?;
                 prop_assert_eq!(
                     budget.max_total_steps, expected_steps,
                     "ReduceStart should compute {} steps for MAX_LIST_ITEMS",
@@ -645,9 +643,9 @@ proptest! {
         inner_limit in 1000u32..=2000u32,
     ) {
         let inner_body_count = 1u16;
-        let inner_body_end = 2 + inner_body_count as u16;
-        let inner_done = inner_body_end + 1;
-        let outer_done = inner_done + 1;
+        let inner_body_end = inner_body_count.checked_add(2).ok_or_else(|| TestCaseError::fail("body overflow"))?;
+        let inner_done = inner_body_end.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
+        let outer_done = inner_done.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
 
         let mut nodes: Vec<CompiledNode> = vec![
             node(StepIdx::new(0), CompiledNodeKind::ForEachStart { input: SlotIdx::new(0), item_slot: SlotIdx::new(1), limit: outer_limit.into(), body: StepIdx::new(1), done: StepIdx::new(outer_done), }, None, None),
@@ -657,10 +655,10 @@ proptest! {
             node(StepIdx::new(outer_done), CompiledNodeKind::ForEachJoin { output: SlotIdx::new(5), }, Some(SlotIdx::new(5)), None),
         ];
 
-        let finish_idx = outer_done + 1;
+        let finish_idx = outer_done.checked_add(1).ok_or_else(|| TestCaseError::fail("index overflow"))?;
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(4), }, None, None));
 
-        let contract = test_contract(nodes.len() as u16 + 10, 4);
+        let contract = test_contract(u16::try_from(nodes.len())?.checked_add(10).ok_or_else(|| TestCaseError::fail("node budget overflow"))?, 4);
         let result = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         match result {

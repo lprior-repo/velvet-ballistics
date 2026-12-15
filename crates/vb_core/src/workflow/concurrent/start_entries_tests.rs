@@ -16,9 +16,9 @@ fn check_entries(
     } else {
         return Err("fixture missing node 0".into());
     }
-    let node0 = parts.nodes.get(0).ok_or("fixture missing node 0")?;
+    let node0 = parts.nodes.first().ok_or("fixture missing node 0")?;
     let result = validate(&parts, node0);
-    assert_eq!(result, Err(expected));
+    check_assert_eq!(result, Err(expected));
     Ok(())
 }
 
@@ -66,9 +66,9 @@ fn check_foreach(
     } else {
         return Err("fixture missing node 0".into());
     }
-    let node0 = parts.nodes.get(0).ok_or("fixture missing node 0")?;
+    let node0 = parts.nodes.first().ok_or("fixture missing node 0")?;
     let actual = validate(&parts, node0);
-    assert_eq!(actual, expected);
+    check_assert_eq!(actual, expected);
     Ok(())
 }
 

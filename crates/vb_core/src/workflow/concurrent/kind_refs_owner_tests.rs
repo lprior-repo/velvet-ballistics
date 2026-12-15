@@ -15,7 +15,7 @@ fn orphan_end_without_any_start() -> Result<(), Box<dyn std::error::Error>> {
     let mut parts = base();
     plain(&mut parts, StepIdx::new(0))?;
     plain(&mut parts, StepIdx::new(2))?;
-    assert_eq!(
+    check_assert_eq!(
         whole(&parts),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(0)
@@ -29,7 +29,7 @@ fn orphan_join_without_any_start() -> Result<(), Box<dyn std::error::Error>> {
     let mut parts = base();
     plain(&mut parts, StepIdx::new(0))?;
     plain(&mut parts, StepIdx::new(1))?;
-    assert_eq!(
+    check_assert_eq!(
         whole(&parts),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(0)
@@ -46,7 +46,7 @@ fn wrong_lane_owner_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
         owner: StepIdx::new(2),
         result: None,
     };
-    assert_eq!(
+    check_assert_eq!(
         whole(&parts),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)
@@ -62,7 +62,7 @@ fn wrong_join_owner_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     n.kind = K::ConcurrentGroupJoin {
         owner: StepIdx::new(1),
     };
-    assert_eq!(
+    check_assert_eq!(
         whole(&parts),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)

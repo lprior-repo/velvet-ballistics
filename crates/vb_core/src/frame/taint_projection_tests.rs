@@ -31,27 +31,31 @@ fn expected_read(frame: &RunFrame, slot: SlotIdx) -> CoreResult<Taint> {
     }
 }
 
-fn check_cell(frame: &mut RunFrame, slot: SlotIdx, requested: Taint) -> CoreResult<()> {
+fn check_cell(
+    frame: &mut RunFrame,
+    slot: SlotIdx,
+    requested: Taint,
+) -> Result<(), Box<dyn std::error::Error>> {
     let mut expected = frame.clone();
     let expected_read = expected_read(frame, slot);
-    assert_eq!(frame.read_taint(slot), expected_read);
-    assert_eq!(
+    check_assert_eq!(frame.read_taint(slot), expected_read);
+    check_assert_eq!(
         frame.initialized_taint(slot),
         expected_read.as_ref().ok().copied()
     );
-    assert_eq!(*frame, expected);
+    check_assert_eq!(*frame, expected);
     let initialized = frame
         .cells
         .get(slot.as_usize())
         .map(SlotCell::is_initialized);
     let mut marker = frame.cells.get(slot.as_usize()).and_then(SlotCell::taint);
-    assert_eq!(read_taint_cell(slot, initialized, marker), expected_read);
+    check_assert_eq!(read_taint_cell(slot, initialized, marker), expected_read);
     let expected_write = expected_read.map(|_| ());
-    assert_eq!(
+    check_assert_eq!(
         write_taint_cell(slot, initialized, marker.as_mut(), requested),
         expected_write
     );
-    assert_eq!(frame.write_taint(slot, requested), expected_write);
+    check_assert_eq!(frame.write_taint(slot, requested), expected_write);
     if expected_write.is_ok() {
         let cell = expected
             .cells
@@ -60,9 +64,9 @@ fn check_cell(frame: &mut RunFrame, slot: SlotIdx, requested: Taint) -> CoreResu
         if let SlotCell::Value { taint, .. } = cell {
             *taint = requested;
         }
-        assert_eq!(marker, Some(requested));
+        check_assert_eq!(marker, Some(requested));
     } else {
-        assert_eq!(
+        check_assert_eq!(
             marker,
             expected
                 .cells
@@ -70,7 +74,7 @@ fn check_cell(frame: &mut RunFrame, slot: SlotIdx, requested: Taint) -> CoreResu
                 .and_then(SlotCell::taint)
         );
     }
-    assert_eq!(*frame, expected);
+    check_assert_eq!(*frame, expected);
     Ok(())
 }
 
@@ -110,7 +114,7 @@ fn check_legacy_projection(
 }
 
 #[test]
-fn selected_cell_boundary_and_mismatched_length_matrix() -> CoreResult<()> {
+fn selected_cell_boundary_and_mismatched_length_matrix() -> Result<(), Box<dyn std::error::Error>> {
     for slots in [0_u16, 1, u16::MAX] {
         for markers in [0_u16, 1, u16::MAX] {
             let mut frame = hostile_frame(slots, markers)?;
@@ -155,7 +159,8 @@ fn selected_cell_boundary_and_mismatched_length_matrix() -> CoreResult<()> {
 }
 
 #[test]
-fn selected_cell_payloads_and_other_state_do_not_affect_access() -> CoreResult<()> {
+fn selected_cell_payloads_and_other_state_do_not_affect_access()
+-> Result<(), Box<dyn std::error::Error>> {
     let values = [
         SlotValue::Null,
         SlotValue::Bool(true),
@@ -172,7 +177,7 @@ fn selected_cell_payloads_and_other_state_do_not_affect_access() -> CoreResult<(
                 let mut frame = hostile_frame(2, 2)?;
                 frame.write_slot_with_taint(SlotIdx::ZERO, SlotValue::I64(19), Taint::Random)?;
                 frame.write_slot_with_taint(SlotIdx::new(1), value, old)?;
-                assert_eq!(frame.read_slot(SlotIdx::new(1)), Ok(&value));
+                check_assert_eq!(frame.read_slot(SlotIdx::new(1)), Ok(&value));
                 check_cell(&mut frame, SlotIdx::new(1), requested)?;
                 frame.run_id = RunId::new(u64::MAX);
                 frame.pc = StepIdx::ZERO;
@@ -191,23 +196,24 @@ fn selected_cell_payloads_and_other_state_do_not_affect_access() -> CoreResult<(
 }
 
 #[test]
-fn selected_cell_original_positive_domain_native_maximum() -> CoreResult<()> {
+fn selected_cell_original_positive_domain_native_maximum() -> Result<(), Box<dyn std::error::Error>>
+{
     for count in [1_u16, u16::MAX] {
         for raw in [0, count.saturating_sub(1)] {
             let slot = SlotIdx::new(raw);
             for requested in TAINTS {
                 let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, count)?;
-                assert_eq!(frame.write_slot(slot, SlotValue::Null), Ok(()));
-                assert_eq!(frame.read_taint(slot), Ok(Taint::Clean));
+                check_assert_eq!(frame.write_slot(slot, SlotValue::Null), Ok(()));
+                check_assert_eq!(frame.read_taint(slot), Ok(Taint::Clean));
                 let mut expected = frame.clone();
-                assert_eq!(frame.write_taint(slot, requested), Ok(()));
-                assert_eq!(frame.read_taint(slot), Ok(requested));
+                check_assert_eq!(frame.write_taint(slot, requested), Ok(()));
+                check_assert_eq!(frame.read_taint(slot), Ok(requested));
                 *expected
                     .cells
                     .get_mut(slot.as_usize())
                     .ok_or(CoreError::SlotOutOfBounds { slot })? =
                     SlotCell::value(SlotValue::Null, requested);
-                assert_eq!(frame, expected);
+                check_assert_eq!(frame, expected);
             }
         }
     }
@@ -219,7 +225,7 @@ fn check_slot_writes(
     slot: SlotIdx,
     value: SlotValue,
     requested: Taint,
-) -> CoreResult<()> {
+) -> Result<(), Box<dyn std::error::Error>> {
     let index = slot.as_usize();
     for clean_write in [false, true] {
         let mut actual = frame.clone();
@@ -238,14 +244,14 @@ fn check_slot_writes(
         } else {
             actual.write_slot_with_taint(slot, value, requested)
         };
-        assert_eq!(result, expected_result);
-        assert_eq!(actual, expected);
+        check_assert_eq!(result, expected_result);
+        check_assert_eq!(actual, expected);
     }
     Ok(())
 }
 
 #[test]
-fn slot_access_public_errors_and_partial_writes() -> CoreResult<()> {
+fn slot_access_public_errors_and_partial_writes() -> Result<(), Box<dyn std::error::Error>> {
     for slots in [0_u16, 1, u16::MAX] {
         for markers in [0_u16, 1, u16::MAX] {
             let mut frame = hostile_frame(slots, markers)?;
@@ -278,8 +284,8 @@ fn slot_access_public_errors_and_partial_writes() -> CoreResult<()> {
                     } else {
                         Ok(&value)
                     };
-                    assert_eq!(frame.read_slot(slot), expected);
-                    assert_eq!(frame, before);
+                    check_assert_eq!(frame.read_slot(slot), expected);
+                    check_assert_eq!(frame, before);
                     for requested in TAINTS {
                         check_slot_writes(&frame, slot, SlotValue::Bool(false), requested)?;
                     }

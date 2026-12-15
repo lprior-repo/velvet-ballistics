@@ -1,4 +1,3 @@
-
 #[test]
 fn budget_foreach_loop_multiplies_body_steps() {
     let nodes = vec![
@@ -126,7 +125,7 @@ fn budget_nested_loop_multiplies_correctly() {
 }
 
 #[test]
-fn budget_large_loop_counted_realistically() {
+fn budget_large_loop_counted_realistically() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = vec![
         node(
             StepIdx::new(0),
@@ -155,13 +154,14 @@ fn budget_large_loop_counted_realistically() {
         .ok()
         .filter(|b| b.max_total_steps == 1002);
 
-    assert!(budget.is_some(), "large loop should count 1002 steps not 3");
+    check_condition!(budget.is_some(), "large loop should count 1002 steps not 3");
 
-    let budget_val = budget.as_ref().unwrap();
-    assert!(
+    let budget_val = budget.as_ref().ok_or("missing budget")?;
+    check_condition!(
         BoundednessPolicy::DEFAULT.validate(budget_val).is_ok(),
         "1002 steps should be within default policy"
     );
+    Ok(())
 }
 
 #[test]
@@ -220,11 +220,12 @@ fn step_budget_max_equals_limit() {
 }
 
 #[test]
-fn step_budget_zero_exhausts_immediately() {
+fn step_budget_zero_exhausts_immediately() -> Result<(), Box<dyn std::error::Error>> {
     let mut budget = StepBudget::new(0);
     let result = budget.try_take();
-    assert!(
-        result.is_ok() && result.as_ref().map_err(|_| "").unwrap() == &false,
+    check_condition!(
+        result.is_ok() && result.as_ref().map_err(|_| "")? == &false,
         "zero budget should return Ok(false) immediately"
     );
+    Ok(())
 }

@@ -1,6 +1,7 @@
 use super::support::*;
 
-fn fixture() -> Result<(GroupControl, LaneToken, LaneToken, Winner), GroupError> {
+fn fixture() -> crate::test_assertions::LaneTestResult<(GroupControl, LaneToken, LaneToken, Winner)>
+{
     let mut g = group(GroupMode::FirstSuccess, 3, 3)?;
     let a = admit(&mut g)?;
     let w = admit(&mut g)?;
@@ -29,25 +30,25 @@ fn reject_late(g: &mut GroupControl, t: LaneToken) {
 }
 
 #[test]
-fn secret_winner_survives_every_drain() -> Result<(), GroupError> {
+fn secret_winner_survives_every_drain() -> crate::test_assertions::LaneTestResult {
     let (mut g, a, b, expected) = fixture()?;
     assert_pending(&g, expected, 2);
     reject_late(&mut g, b);
     drain(&mut g, a)?;
     assert_pending(&g, expected, 1);
     drain(&mut g, b)?;
-    assert_eq!(g.chosen_winner(), Some(expected));
-    assert_eq!(g.outcome(), GroupOutcome::Winner(expected));
-    assert_eq!(g.live_count(), 0);
+    check_assert_eq!(g.chosen_winner(), Some(expected));
+    check_assert_eq!(g.outcome(), GroupOutcome::Winner(expected));
+    check_assert_eq!(g.live_count(), 0);
     reject_late(&mut g, b);
     Ok(())
 }
 
-fn override_abort(g: &mut GroupControl) -> Result<(), GroupError> {
+fn override_abort(g: &mut GroupControl) -> crate::test_assertions::LaneTestResult {
     let p = g.prepare_abort(AbortReason::ParentFailed)?;
     let receipt = GroupCommitReceipt::from_committed_event(p.event());
     let t = p.commit(receipt)?;
-    assert_eq!(
+    check_assert_eq!(
         t,
         GroupTransition::Changed(GroupPhase::Draining(Termination::Failed(
             GroupFailure::ParentFailed
@@ -57,7 +58,7 @@ fn override_abort(g: &mut GroupControl) -> Result<(), GroupError> {
 }
 
 #[test]
-fn secret_winner_audit_survives_abort_and_every_drain() -> Result<(), GroupError> {
+fn secret_winner_audit_survives_abort_and_every_drain() -> crate::test_assertions::LaneTestResult {
     let (mut g, a, b, expected) = fixture()?;
     assert_pending(&g, expected, 2);
     override_abort(&mut g)?;
@@ -66,12 +67,12 @@ fn secret_winner_audit_survives_abort_and_every_drain() -> Result<(), GroupError
     drain(&mut g, a)?;
     assert_pending(&g, expected, 1);
     drain(&mut g, b)?;
-    assert_eq!(g.chosen_winner(), Some(expected));
-    assert_eq!(
+    check_assert_eq!(g.chosen_winner(), Some(expected));
+    check_assert_eq!(
         g.outcome(),
         GroupOutcome::Failed(GroupFailure::ParentFailed)
     );
-    assert_eq!(g.live_count(), 0);
+    check_assert_eq!(g.live_count(), 0);
     reject_late(&mut g, b);
     Ok(())
 }

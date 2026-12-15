@@ -8,8 +8,7 @@ use crate::budget::{
 use crate::engine::StepBudget;
 use crate::ids::{ActionId, ConstIdx, ExprIdx, SlotIdx, StepIdx, TenantId};
 use crate::workflow::{
-    CompiledNode, CompiledNodeKind, ExprBranch, NodeContinuation, ResourceContract, SlotBranch,
-    WorkflowError, node,
+    CompiledNode, CompiledNodeKind, ExprBranch, ResourceContract, SlotBranch, WorkflowError, node,
 };
 
 include!("tests/basic.rs");

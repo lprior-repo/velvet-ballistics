@@ -4,7 +4,7 @@ use crate::frame::StepState;
 use crate::ids::{ActionId, ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use crate::limits::MAX_STEP_BUDGET;
 use crate::value::{ConstValue, SlotValue, Taint};
-use crate::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow, WorkflowParts, node};
+use crate::workflow::{CompiledNodeKind, CompiledWorkflow, WorkflowParts, node};
 
 use super::{ensure_equal, test_frame, test_store};
 use crate::engine::{EngineSignal, StepBudget, drive_deterministic, run_until_blocked, step_once};
@@ -172,31 +172,28 @@ fn ask_workflow() -> Result<CompiledWorkflow, String> {
 }
 
 fn four_step_set_const_chain_workflow(values: &[ConstValue]) -> Result<CompiledWorkflow, String> {
-    let nodes: Vec<CompiledNode> = (0..values.len())
-        .map(|i| {
-            let is_last = i == values.len() - 1;
-            node(
-                StepIdx::new(i as u16),
-                CompiledNodeKind::SetConst {
-                    value: ConstIdx::new(i as u16),
-                },
-                Some(SlotIdx::new(i as u16)),
-                if is_last {
-                    Some(StepIdx::new(values.len() as u16))
-                } else {
-                    Some(StepIdx::new(i as u16 + 1))
-                },
-            )
-        })
-        .chain(std::iter::once(node(
-            StepIdx::new(values.len() as u16),
-            CompiledNodeKind::Finish {
-                result: SlotIdx::new(values.len() as u16 - 1),
+    let count = u16::try_from(values.len()).map_err(|e| e.to_string())?;
+    let last = count.checked_sub(1).ok_or("expected nonempty chain")?;
+    let mut nodes = Vec::new();
+    for i in 0..count {
+        let next = i.checked_add(1).ok_or("step overflow")?;
+        nodes.push(node(
+            StepIdx::new(i),
+            CompiledNodeKind::SetConst {
+                value: ConstIdx::new(i),
             },
-            None,
-            None,
-        )))
-        .collect();
+            Some(SlotIdx::new(i)),
+            Some(StepIdx::new(next)),
+        ));
+    }
+    nodes.push(node(
+        StepIdx::new(count),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(last),
+        },
+        None,
+        None,
+    ));
 
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
@@ -208,7 +205,7 @@ fn four_step_set_const_chain_workflow(values: &[ConstValue]) -> Result<CompiledW
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: values.to_vec().into_boxed_slice(),
-        slot_count: values.len() as u16,
+        slot_count: count,
         symbols_count: 0,
         entry: StepIdx::new(0),
         resource_contract: crate::ResourceContract::DEFAULT,
@@ -854,7 +851,8 @@ proptest::proptest! {
         let mut store = test_store();
         let mut budget = StepBudget::new(budget_value);
 
-        let _ = drive_deterministic(&workflow, &mut run, &mut budget, &mut store);
+        let signal = drive_deterministic(&workflow, &mut run, &mut budget, &mut store)?;
+        proptest::prop_assert!(matches!(signal, EngineSignal::StepBudgetExhausted | EngineSignal::Finished(SlotValue::I64(42), Taint::Clean)));
     }
 
     #[test]
@@ -871,7 +869,8 @@ proptest::proptest! {
         };
         let mut store = test_store();
 
-        let _ = run_until_blocked(&workflow, &mut run, StepBudget::new(budget_value), &mut store);
+        let signal = run_until_blocked(&workflow, &mut run, StepBudget::new(budget_value), &mut store)?;
+        proptest::prop_assert!(matches!(signal, EngineSignal::StepBudgetExhausted | EngineSignal::Finished(SlotValue::I64(42), Taint::Clean)));
     }
 
     #[test]

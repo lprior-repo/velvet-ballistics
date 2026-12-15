@@ -3,6 +3,10 @@
 #![allow(clippy::must_use_candidate)]
 #![allow(clippy::doc_markdown)]
 
+#[cfg(test)]
+#[macro_use]
+mod test_assertions;
+
 pub mod action;
 pub mod action_pack;
 pub mod artifact;

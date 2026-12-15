@@ -10,7 +10,7 @@ use crate::workflow::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node, node_with_handler,
 };
 
-fn prop_workflow() -> CompiledWorkflow {
+fn prop_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -63,7 +63,7 @@ fn prop_workflow() -> CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    CompiledWorkflow::try_from_parts(parts).expect("valid proptest workflow")
+    CompiledWorkflow::try_from_parts(parts)
 }
 
 fn arb_engine_error() -> impl Strategy<Value = EngineError> {
@@ -89,7 +89,7 @@ fn arb_engine_error() -> impl Strategy<Value = EngineError> {
         (any::<u8>()).prop_map(|_| EngineError::ResourceLimitExceeded { resource: "test" }),
         (any::<u8>()).prop_map(|v| EngineError::BudgetExceeded {
             budget: "test",
-            limit: v as u64,
+            limit: u64::from(v),
         }),
         (any::<u16>()).prop_map(|v| EngineError::SlotOutOfBounds {
             slot: SlotIdx::new(v),
@@ -121,15 +121,15 @@ proptest! {
     fn route_error_handler_never_loses_error_context(
         error in arb_engine_error()
     ) {
-        let workflow = prop_workflow();
+        let workflow = prop_workflow()?;
         let mut run = RunFrame::new(
             RunId::new(1),
             StepIdx::new(0),
             workflow.node_count(),
             workflow.slot_count(),
-        ).expect("valid frame");
+        )?;
         let result = route_error_handler(&workflow, &mut run, StepIdx::new(0), &error);
-        let _ = result;
+        prop_assert!(result.is_ok(), "error route failed: {:?}", result);
     }
 
     #[test]

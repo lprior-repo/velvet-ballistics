@@ -1,4 +1,3 @@
-
 #[test]
 fn replay_build_object_multiple_fields_preserves_order() -> Result<(), CoreError> {
     let sym_a = SymbolId::new(0);
@@ -77,10 +76,34 @@ fn replay_build_object_multiple_fields_preserves_order() -> Result<(), CoreError
                     reason: "object should have 2 fields".into(),
                 });
             }
-            if fields[0].key != sym_a
-                || fields[0].value != SlotValue::I64(10)
-                || fields[1].key != sym_b
-                || fields[1].value != SlotValue::I64(20)
+            if fields
+                .first()
+                .ok_or_else(|| CoreError::InternalInvariantViolation {
+                    reason: "missing fields entry 0".into(),
+                })?
+                .key
+                != sym_a
+                || fields
+                    .first()
+                    .ok_or_else(|| CoreError::InternalInvariantViolation {
+                        reason: "missing fields entry 0".into(),
+                    })?
+                    .value
+                    != SlotValue::I64(10)
+                || fields
+                    .get(1)
+                    .ok_or_else(|| CoreError::InternalInvariantViolation {
+                        reason: "missing fields entry 1".into(),
+                    })?
+                    .key
+                    != sym_b
+                || fields
+                    .get(1)
+                    .ok_or_else(|| CoreError::InternalInvariantViolation {
+                        reason: "missing fields entry 1".into(),
+                    })?
+                    .value
+                    != SlotValue::I64(20)
             {
                 return Err(CoreError::InternalInvariantViolation {
                     reason: "field order or values wrong".into(),
@@ -149,11 +172,9 @@ fn replay_collect_next_reports_missing_source_list() -> Result<(), CoreError> {
         })?;
 
     match super::replay_step_with_collect(node, &mut run, &mut store, &plan, &mut states) {
-        Err(ReplayError::Internal { reason })
-            if reason == "collect source list missing during replay" =>
-        {
-            Ok(())
-        }
+        Err(ReplayError::Internal {
+            reason: "collect source list missing during replay",
+        }) => Ok(()),
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "CollectNext should report missing source list".into(),
         }),

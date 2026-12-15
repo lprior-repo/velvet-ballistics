@@ -109,127 +109,140 @@ mod tests {
     use crate::value::SlotValue;
     use crate::workflow::SlotBranch;
 
-    fn make_frame(slot_count: u16) -> RunFrame {
-        RunFrame::new(RunId::new(1), StepIdx::new(0), 5, slot_count).expect("valid frame")
+    fn make_frame(slot_count: u16) -> Result<RunFrame, crate::CoreError> {
+        RunFrame::new(RunId::new(1), StepIdx::new(0), 5, slot_count)
     }
 
     #[test]
-    fn choose_slot_true_branch_advances_pc() {
-        let mut run = make_frame(2);
+    fn choose_slot_true_branch_advances_pc() -> Result<(), Box<dyn std::error::Error>> {
+        let mut run = make_frame(2)?;
         run.write_slot(SlotIdx::new(0), SlotValue::Bool(true))
-            .expect("write slot");
+            .map_err(|error| format!("write slot: {error:?}"))?;
         let branches = [SlotBranch {
             condition: SlotIdx::new(0),
             target: StepIdx::new(2),
         }];
         let result = replay_choose_slot(&mut run, &branches, Some(StepIdx::new(3)));
-        assert!(
+        check_condition!(
             matches!(result, Ok(ReplayAction::Continue(s)) if s == StepIdx::new(2)),
             "expected Continue(2)"
         );
-        assert_eq!(run.pc(), StepIdx::new(2));
+        check_assert_eq!(run.pc(), StepIdx::new(2));
+        Ok(())
     }
 
     #[test]
-    fn choose_slot_false_branch_falls_through_to_otherwise() {
-        let mut run = make_frame(2);
+    fn choose_slot_false_branch_falls_through_to_otherwise()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut run = make_frame(2)?;
         run.write_slot(SlotIdx::new(0), SlotValue::Bool(false))
-            .expect("write slot");
+            .map_err(|error| format!("write slot: {error:?}"))?;
         let branches = [SlotBranch {
             condition: SlotIdx::new(0),
             target: StepIdx::new(2),
         }];
         let result = replay_choose_slot(&mut run, &branches, Some(StepIdx::new(3)));
-        assert!(
+        check_condition!(
             matches!(result, Ok(ReplayAction::Continue(s)) if s == StepIdx::new(3)),
             "expected Continue(3)"
         );
-        assert_eq!(run.pc(), StepIdx::new(3));
+        check_assert_eq!(run.pc(), StepIdx::new(3));
+        Ok(())
     }
 
     #[test]
-    fn choose_slot_out_of_bounds_slot_returns_slot_not_available() {
-        let mut run = make_frame(1);
+    fn choose_slot_out_of_bounds_slot_returns_slot_not_available()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut run = make_frame(1)?;
         let branches = [SlotBranch {
             condition: SlotIdx::new(5),
             target: StepIdx::new(2),
         }];
         let result = replay_choose_slot(&mut run, &branches, Some(StepIdx::new(3)));
-        assert!(
+        check_condition!(
             matches!(result, Err(ReplayError::SlotNotAvailable { slot }) if slot == SlotIdx::new(5)),
             "expected SlotNotAvailable(5)"
         );
+        Ok(())
     }
 
     #[test]
-    fn choose_slot_uninitialized_slot_returns_slot_not_available() {
-        let mut run = make_frame(2);
+    fn choose_slot_uninitialized_slot_returns_slot_not_available()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut run = make_frame(2)?;
         let branches = [SlotBranch {
             condition: SlotIdx::new(0),
             target: StepIdx::new(2),
         }];
         let result = replay_choose_slot(&mut run, &branches, Some(StepIdx::new(3)));
-        assert!(
+        check_condition!(
             matches!(result, Err(ReplayError::SlotNotAvailable { slot }) if slot == SlotIdx::new(0)),
             "expected SlotNotAvailable(0)"
         );
+        Ok(())
     }
 
     #[test]
-    fn choose_slot_non_boolean_condition_returns_internal_error() {
-        let mut run = make_frame(2);
+    fn choose_slot_non_boolean_condition_returns_internal_error()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut run = make_frame(2)?;
         run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
-            .expect("write slot");
+            .map_err(|error| format!("write slot: {error:?}"))?;
         let branches = [SlotBranch {
             condition: SlotIdx::new(0),
             target: StepIdx::new(2),
         }];
         let result = replay_choose_slot(&mut run, &branches, Some(StepIdx::new(3)));
-        assert!(
+        check_condition!(
             matches!(
                 result,
                 Err(ReplayError::Internal { reason }) if reason == "choose_slot condition is not boolean"
             ),
             "expected Internal(non-bool)"
         );
+        Ok(())
     }
 
     #[test]
-    fn choose_slot_no_otherwise_and_all_false_returns_internal_error() {
-        let mut run = make_frame(2);
+    fn choose_slot_no_otherwise_and_all_false_returns_internal_error()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut run = make_frame(2)?;
         run.write_slot(SlotIdx::new(0), SlotValue::Bool(false))
-            .expect("write slot");
+            .map_err(|error| format!("write slot: {error:?}"))?;
         let branches = [SlotBranch {
             condition: SlotIdx::new(0),
             target: StepIdx::new(2),
         }];
         let result = replay_choose_slot(&mut run, &branches, None);
-        assert!(
+        check_condition!(
             matches!(
                 result,
                 Err(ReplayError::Internal { reason }) if reason == "choose_slot no branch matched and no otherwise"
             ),
             "expected Internal(no otherwise)"
         );
+        Ok(())
     }
 
     #[test]
-    fn choose_slot_set_pc_failure_yields_typed_step_not_found() {
-        let mut run = make_frame(1);
+    fn choose_slot_set_pc_failure_yields_typed_step_not_found()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut run = make_frame(1)?;
         run.write_slot(SlotIdx::new(0), SlotValue::Bool(true))
-            .expect("write slot");
+            .map_err(|error| format!("write slot: {error:?}"))?;
         let branches = [SlotBranch {
             condition: SlotIdx::new(0),
             target: StepIdx::new(99),
         }];
         let result = replay_choose_slot(&mut run, &branches, Some(StepIdx::new(3)));
-        assert!(
+        check_condition!(
             matches!(
                 result,
                 Err(ReplayError::StepNotFound { step }) if step == StepIdx::new(99)
             ),
             "CE-004: out-of-bounds choose target must surface as typed StepNotFound"
         );
+        Ok(())
     }
 }
 

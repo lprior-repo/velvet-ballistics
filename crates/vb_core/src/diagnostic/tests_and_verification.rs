@@ -99,8 +99,8 @@ mod tests {
     fn symbolic_code_numeric_code_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         let code = SymbolicCode::from_static("DUPLICATE_KEY")
             .ok_or("DUPLICATE_KEY should be registered")?;
-        assert_eq!(code.numeric_code(), Some(0x0101));
-        assert_eq!(code.as_diagnostic_code(), Some(DiagnosticCode::new(0x0101)));
+        check_assert_eq!(code.numeric_code(), Some(0x0101));
+        check_assert_eq!(code.as_diagnostic_code(), Some(DiagnosticCode::new(0x0101)));
         Ok(())
     }
 
@@ -108,7 +108,7 @@ mod tests {
     fn symbolic_code_display_is_name_not_hex() -> Result<(), Box<dyn std::error::Error>> {
         let code = SymbolicCode::from_static("DUPLICATE_KEY")
             .ok_or("DUPLICATE_KEY should be registered")?;
-        assert_eq!(code.to_string(), "DUPLICATE_KEY");
+        check_assert_eq!(code.to_string(), "DUPLICATE_KEY");
         Ok(())
     }
 
@@ -117,9 +117,9 @@ mod tests {
         let a = SymbolicCode::from_static("TYPE_MISMATCH")
             .ok_or("TYPE_MISMATCH should be registered")?;
         let b = a;
-        assert_eq!(a, b);
-        assert_eq!(a.as_str(), "TYPE_MISMATCH");
-        assert_eq!(b.as_str(), "TYPE_MISMATCH");
+        check_assert_eq!(a, b);
+        check_assert_eq!(a.as_str(), "TYPE_MISMATCH");
+        check_assert_eq!(b.as_str(), "TYPE_MISMATCH");
         Ok(())
     }
 
@@ -127,22 +127,22 @@ mod tests {
     fn symbolic_code_category() -> Result<(), Box<dyn std::error::Error>> {
         let schema = SymbolicCode::from_static("DUPLICATE_KEY")
             .ok_or("DUPLICATE_KEY should be registered")?;
-        assert_eq!(schema.category(), Some(CodeCategory::Schema));
+        check_assert_eq!(schema.category(), Some(CodeCategory::Schema));
 
         let gate = SymbolicCode::from_static("EXPRESSION_STACK_EXCEEDED")
             .ok_or("EXPRESSION_STACK_EXCEEDED should be registered")?;
-        assert_eq!(gate.category(), Some(CodeCategory::Gate));
+        check_assert_eq!(gate.category(), Some(CodeCategory::Gate));
 
         let runtime = SymbolicCode::from_static("RUNTIME_TIMEOUT")
             .ok_or("RUNTIME_TIMEOUT should be registered")?;
-        assert_eq!(runtime.category(), Some(CodeCategory::Runtime));
+        check_assert_eq!(runtime.category(), Some(CodeCategory::Runtime));
         Ok(())
     }
 
     #[test]
     fn symbolic_code_from_str_accepts_registered_name() -> Result<(), Box<dyn std::error::Error>> {
         let code: SymbolicCode = "DUPLICATE_KEY".parse()?;
-        assert_eq!(code.as_str(), "DUPLICATE_KEY");
+        check_assert_eq!(code.as_str(), "DUPLICATE_KEY");
         Ok(())
     }
 
@@ -211,21 +211,21 @@ mod tests {
             ("OPEN_GATE_CAPACITY_ZERO", 0x2028),
         ];
         for (symbolic, numeric) in expected {
-            assert_eq!(symbolic_to_numeric(symbolic), Some(numeric));
-            assert_eq!(numeric_to_symbolic(numeric), Some(symbolic));
+            check_assert_eq!(symbolic_to_numeric(symbolic), Some(numeric));
+            check_assert_eq!(numeric_to_symbolic(numeric), Some(symbolic));
             let entry = CODE_REGISTRY
                 .iter()
                 .find(|entry| entry.numeric == numeric)
                 .ok_or("registered runtime code must have a registry entry")?;
-            assert!(!entry.deprecated);
-            assert_eq!(entry.category, CodeCategory::Storage);
+            check_condition!(!entry.deprecated);
+            check_assert_eq!(entry.category, CodeCategory::Storage);
             let code = DiagnosticCode::new(numeric);
-            assert_eq!(
+            check_assert_eq!(
                 code.symbolic_code().map(SymbolicCode::as_str),
                 Some(symbolic)
             );
-            assert_eq!(code.category(), Some(CodeCategory::Storage));
-            assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
+            check_assert_eq!(code.category(), Some(CodeCategory::Storage));
+            check_assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
         }
         Ok(())
     }
@@ -246,21 +246,21 @@ mod tests {
             ("VERIFICATION_WARNING_SCHEMA_MISMATCH", 0x5001),
         ];
         for (symbolic, numeric) in expected {
-            assert_eq!(symbolic_to_numeric(symbolic), Some(numeric));
-            assert_eq!(numeric_to_symbolic(numeric), Some(symbolic));
+            check_assert_eq!(symbolic_to_numeric(symbolic), Some(numeric));
+            check_assert_eq!(numeric_to_symbolic(numeric), Some(symbolic));
             let entry = CODE_REGISTRY
                 .iter()
                 .find(|entry| entry.numeric == numeric)
                 .ok_or("registered storage code must have a registry entry")?;
-            assert!(!entry.deprecated);
-            assert_eq!(entry.category, CodeCategory::RuntimeBoundary);
+            check_condition!(!entry.deprecated);
+            check_assert_eq!(entry.category, CodeCategory::RuntimeBoundary);
             let code = DiagnosticCode::new(numeric);
-            assert_eq!(
+            check_assert_eq!(
                 code.symbolic_code().map(SymbolicCode::as_str),
                 Some(symbolic)
             );
-            assert_eq!(code.category(), Some(CodeCategory::RuntimeBoundary));
-            assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
+            check_assert_eq!(code.category(), Some(CodeCategory::RuntimeBoundary));
+            check_assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
         }
         Ok(())
     }
@@ -284,21 +284,21 @@ mod tests {
             ("IPC_RESPONSE_DECODE_FAILED", 0x300E),
         ];
         for (symbolic, numeric) in expected {
-            assert_eq!(symbolic_to_numeric(symbolic), Some(numeric));
-            assert_eq!(numeric_to_symbolic(numeric), Some(symbolic));
+            check_assert_eq!(symbolic_to_numeric(symbolic), Some(numeric));
+            check_assert_eq!(numeric_to_symbolic(numeric), Some(symbolic));
             let entry = CODE_REGISTRY
                 .iter()
                 .find(|entry| entry.numeric == numeric)
                 .ok_or("registered IPC code must have a registry entry")?;
-            assert!(!entry.deprecated);
-            assert_eq!(entry.category, CodeCategory::Runtime);
+            check_condition!(!entry.deprecated);
+            check_assert_eq!(entry.category, CodeCategory::Runtime);
             let code = DiagnosticCode::new(numeric);
-            assert_eq!(
+            check_assert_eq!(
                 code.symbolic_code().map(SymbolicCode::as_str),
                 Some(symbolic)
             );
-            assert_eq!(code.category(), Some(CodeCategory::Runtime));
-            assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
+            check_assert_eq!(code.category(), Some(CodeCategory::Runtime));
+            check_assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
         }
         Ok(())
     }
@@ -322,9 +322,9 @@ mod tests {
         let code = SymbolicCode::from_static("DUPLICATE_KEY")
             .ok_or("DUPLICATE_KEY should be registered")?;
         let json = serde_json::to_string(&code)?;
-        assert_eq!(json, "\"DUPLICATE_KEY\"");
+        check_assert_eq!(json, "\"DUPLICATE_KEY\"");
         let restored: SymbolicCode = serde_json::from_str(&json)?;
-        assert_eq!(restored, code);
+        check_assert_eq!(restored, code);
         Ok(())
     }
 
@@ -346,11 +346,11 @@ mod tests {
             None,
         );
 
-        assert_eq!(diag.code, code);
-        assert_eq!(diag.numeric_code.code(), 0x0101);
-        assert_eq!(diag.message.as_ref(), "duplicate key found");
-        assert_eq!(diag.severity, Severity::Error);
-        assert_eq!(diag.numeric_code.symbolic_code(), Some(code));
+        check_assert_eq!(diag.code, code);
+        check_assert_eq!(diag.numeric_code.code(), 0x0101);
+        check_assert_eq!(diag.message.as_ref(), "duplicate key found");
+        check_assert_eq!(diag.severity, Severity::Error);
+        check_assert_eq!(diag.numeric_code.symbolic_code(), Some(code));
         Ok(())
     }
 
@@ -365,8 +365,8 @@ mod tests {
         )
         .ok_or("registered numeric code should construct a Diagnostic")?;
 
-        assert_eq!(diag.code.as_str(), "DUPLICATE_KEY");
-        assert_eq!(diag.numeric_code.code(), 0x0101);
+        check_assert_eq!(diag.code.as_str(), "DUPLICATE_KEY");
+        check_assert_eq!(diag.numeric_code.code(), 0x0101);
         Ok(())
     }
 

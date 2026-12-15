@@ -1,4 +1,3 @@
-
 #[test]
 fn replay_eval_expr_computes_result() -> Result<(), CoreError> {
     let expr = make_expr_program(vec![
@@ -79,7 +78,6 @@ fn replay_eval_expr_computes_result() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
 
 #[test]
 fn replay_build_object_creates_handle() -> Result<(), CoreError> {
@@ -211,7 +209,8 @@ fn replay_build_object_empty_fields() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_build_object_uninitialized_field_returns_error() -> Result<(), CoreError> {
+fn replay_build_object_uninitialized_field_returns_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let field_sym = SymbolId::new(0);
     let plan = make_rejected_plan(
         vec![
@@ -251,7 +250,7 @@ fn replay_build_object_uninitialized_field_returns_error() -> Result<(), CoreErr
             reason: "node 0 missing".into(),
         })?;
     let result = replay_step(node, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         result.is_err(),
         "BuildObject with uninitialized field must fail"
     );
@@ -319,7 +318,6 @@ fn replay_build_object_propagates_taint() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
 
 #[test]
 fn replay_build_list_creates_handle() -> Result<(), CoreError> {
@@ -396,7 +394,19 @@ fn replay_build_list_creates_handle() -> Result<(), CoreError> {
                     reason: "list should have 2 items".into(),
                 });
             }
-            if list[0] != SlotValue::I64(10) || list[1] != SlotValue::I64(20) {
+            if *list
+                .first()
+                .ok_or_else(|| CoreError::InternalInvariantViolation {
+                    reason: "missing list entry 0".into(),
+                })?
+                != SlotValue::I64(10)
+                || *list
+                    .get(1)
+                    .ok_or_else(|| CoreError::InternalInvariantViolation {
+                        reason: "missing list entry 1".into(),
+                    })?
+                    != SlotValue::I64(20)
+            {
                 return Err(CoreError::InternalInvariantViolation {
                     reason: "list items mismatch".into(),
                 });
@@ -467,7 +477,7 @@ fn replay_build_list_empty_items() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_build_list_uninitialized_item_returns_error() -> Result<(), CoreError> {
+fn replay_build_list_uninitialized_item_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_rejected_plan(
         vec![
             crate::workflow::node(
@@ -506,7 +516,7 @@ fn replay_build_list_uninitialized_item_returns_error() -> Result<(), CoreError>
             reason: "node 0 missing".into(),
         })?;
     let result = replay_step(node, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         result.is_err(),
         "BuildList with uninitialized item must fail"
     );
@@ -575,7 +585,7 @@ fn replay_build_list_propagates_taint() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_build_list_preserves_per_element_taint() -> Result<(), CoreError> {
+fn replay_build_list_preserves_per_element_taint() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -640,17 +650,18 @@ fn replay_build_list_preserves_per_element_taint() -> Result<(), CoreError> {
         })?;
     replay_step(build_node, &mut run, &mut store, &plan).map_err(replay_err_to_core)?;
 
-    assert_eq!(run.read_taint(SlotIdx::new(2))?, Taint::Secret);
+    check_assert_eq!(run.read_taint(SlotIdx::new(2))?, Taint::Secret);
     let SlotValue::List(list_id) = *run.read_slot(SlotIdx::new(2))? else {
         return Err(CoreError::InternalInvariantViolation {
             reason: "expected list handle".into(),
-        });
+        }
+        .into());
     };
-    assert_eq!(
+    check_assert_eq!(
         store.list_item_with_taint(list_id, 0)?,
         (SlotValue::I64(1), Taint::Clean)
     );
-    assert_eq!(
+    check_assert_eq!(
         store.list_item_with_taint(list_id, 1)?,
         (SlotValue::I64(2), Taint::Secret)
     );

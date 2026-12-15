@@ -1,6 +1,5 @@
-
 #[test]
-fn replay_choose_expr_false_takes_otherwise() -> Result<(), CoreError> {
+fn replay_choose_expr_false_takes_otherwise() -> Result<(), Box<dyn std::error::Error>> {
     let expr_false = ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(1))].into())?;
     let plan = make_plan(
         vec![
@@ -55,12 +54,13 @@ fn replay_choose_expr_false_takes_otherwise() -> Result<(), CoreError> {
         .replay_frame_through(StepIdx::new(1), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(frame.pc(), StepIdx::new(3));
+    check_assert_eq!(frame.pc(), StepIdx::new(3));
     Ok(())
 }
 
 #[test]
-fn replay_choose_expr_first_true_branch_wins_over_second() -> Result<(), CoreError> {
+fn replay_choose_expr_first_true_branch_wins_over_second() -> Result<(), Box<dyn std::error::Error>>
+{
     let expr_true = ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(0))].into())?;
     let plan = make_plan(
         vec![
@@ -132,12 +132,13 @@ fn replay_choose_expr_first_true_branch_wins_over_second() -> Result<(), CoreErr
         .replay_frame_through(StepIdx::new(1), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(frame.pc(), StepIdx::new(2));
+    check_assert_eq!(frame.pc(), StepIdx::new(2));
     Ok(())
 }
 
 #[test]
-fn replay_choose_expr_empty_branches_with_otherwise_uses_fallback() -> Result<(), CoreError> {
+fn replay_choose_expr_empty_branches_with_otherwise_uses_fallback()
+-> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -175,12 +176,13 @@ fn replay_choose_expr_empty_branches_with_otherwise_uses_fallback() -> Result<()
         .replay_frame_through(StepIdx::new(1), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(frame.pc(), StepIdx::new(2));
+    check_assert_eq!(frame.pc(), StepIdx::new(2));
     Ok(())
 }
 
 #[test]
-fn replay_choose_expr_empty_branches_no_otherwise_returns_error() -> Result<(), CoreError> {
+fn replay_choose_expr_empty_branches_no_otherwise_returns_error()
+-> Result<(), Box<dyn std::error::Error>> {
     let result = make_plan(
         vec![
             crate::workflow::node(
@@ -214,17 +216,19 @@ fn replay_choose_expr_empty_branches_no_otherwise_returns_error() -> Result<(), 
     );
     match result {
         Err(CoreError::InvalidCompiledWorkflow { reason }) => {
-            assert_eq!(reason, "test workflow validation failed");
+            check_assert_eq!(reason, "test workflow validation failed");
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "expected InvalidCompiledWorkflow from validation".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_all_false_no_otherwise_returns_error() -> Result<(), CoreError> {
+fn replay_choose_expr_all_false_no_otherwise_returns_error()
+-> Result<(), Box<dyn std::error::Error>> {
     let expr_false = ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(1))].into())?;
     let plan = make_plan(
         vec![
@@ -269,18 +273,19 @@ fn replay_choose_expr_all_false_no_otherwise_returns_error() -> Result<(), CoreE
     let mut store = ValueStore::new();
     match ReplayEngine::new(&plan).replay_frame_through(StepIdx::new(1), &mut store) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "choose_expr no branch matched and no otherwise");
+            check_assert_eq!(reason, "choose_expr no branch matched and no otherwise");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected all-false no-otherwise error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_gt_comparison_true_branch() -> Result<(), CoreError> {
+fn replay_choose_expr_gt_comparison_true_branch() -> Result<(), Box<dyn std::error::Error>> {
     let expr_gt = ExprProgram::try_from_ops(
         vec![
             ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -350,18 +355,20 @@ fn replay_choose_expr_gt_comparison_true_branch() -> Result<(), CoreError> {
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(1));
-            assert_eq!(run.pc(), StepIdx::new(1));
+            check_assert_eq!(next, StepIdx::new(1));
+            check_assert_eq!(run.pc(), StepIdx::new(1));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "GT comparison true should take branch to step 1".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_gt_comparison_false_takes_otherwise() -> Result<(), CoreError> {
+fn replay_choose_expr_gt_comparison_false_takes_otherwise() -> Result<(), Box<dyn std::error::Error>>
+{
     let expr_gt = ExprProgram::try_from_ops(
         vec![
             ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -423,17 +430,19 @@ fn replay_choose_expr_gt_comparison_false_takes_otherwise() -> Result<(), CoreEr
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(2));
+            check_assert_eq!(next, StepIdx::new(2));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "GT comparison false should take otherwise".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_non_boolean_condition_returns_error() -> Result<(), CoreError> {
+fn replay_choose_expr_non_boolean_condition_returns_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let expr_i64 = ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(0))].into())?;
     let plan = make_rejected_plan(
         vec![
@@ -475,18 +484,19 @@ fn replay_choose_expr_non_boolean_condition_returns_error() -> Result<(), CoreEr
     let mut store = ValueStore::new();
     match ReplayEngine::new(&plan).replay_frame_through(StepIdx::new(0), &mut store) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "choose_expr condition is not boolean");
+            check_assert_eq!(reason, "choose_expr condition is not boolean");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected non-bool condition error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_equality_predicate_true() -> Result<(), CoreError> {
+fn replay_choose_expr_equality_predicate_true() -> Result<(), Box<dyn std::error::Error>> {
     let expr_eq = ExprProgram::try_from_ops(
         vec![
             ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -556,17 +566,19 @@ fn replay_choose_expr_equality_predicate_true() -> Result<(), CoreError> {
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(1));
+            check_assert_eq!(next, StepIdx::new(1));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "Eq(7,7) should be true, take branch".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_and_combinator_both_true_takes_branch() -> Result<(), CoreError> {
+fn replay_choose_expr_and_combinator_both_true_takes_branch()
+-> Result<(), Box<dyn std::error::Error>> {
     let expr_and = ExprProgram::try_from_ops(
         vec![
             ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -628,17 +640,19 @@ fn replay_choose_expr_and_combinator_both_true_takes_branch() -> Result<(), Core
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(1));
+            check_assert_eq!(next, StepIdx::new(1));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "true && true should take branch".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_or_combinator_one_true_takes_branch() -> Result<(), CoreError> {
+fn replay_choose_expr_or_combinator_one_true_takes_branch() -> Result<(), Box<dyn std::error::Error>>
+{
     let expr_or = ExprProgram::try_from_ops(
         vec![
             ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -700,17 +714,18 @@ fn replay_choose_expr_or_combinator_one_true_takes_branch() -> Result<(), CoreEr
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(1));
+            check_assert_eq!(next, StepIdx::new(1));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "false || true should take branch".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_three_branches_second_true_wins() -> Result<(), CoreError> {
+fn replay_choose_expr_three_branches_second_true_wins() -> Result<(), Box<dyn std::error::Error>> {
     let expr_true = ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(1))].into())?;
     let expr_false_a = ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(2))].into())?;
     let expr_false_b = ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(2))].into())?;
@@ -793,7 +808,6 @@ fn replay_choose_expr_three_branches_second_true_wins() -> Result<(), CoreError>
         .replay_frame_through(StepIdx::new(1), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(frame.pc(), StepIdx::new(3));
+    check_assert_eq!(frame.pc(), StepIdx::new(3));
     Ok(())
 }
-

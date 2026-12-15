@@ -1,28 +1,33 @@
-
 #[test]
-fn lifetime_allows_exact_limit_and_rejects_limit_plus_one() {
-    let lifetime = RunLifetimeBudget::try_new(1_000, 2).expect("two seconds fit");
-    assert_eq!(lifetime.check(3_000), Ok(()));
-    assert_eq!(
+fn lifetime_allows_exact_limit_and_rejects_limit_plus_one() -> Result<(), Box<dyn std::error::Error>>
+{
+    let lifetime = RunLifetimeBudget::try_new(1_000, 2)
+        .map_err(|error| format!("two seconds fit: {error:?}"))?;
+    check_assert_eq!(lifetime.check(3_000), Ok(()));
+    check_assert_eq!(
         lifetime.check(3_001),
         Err(LifetimeBudgetError::Expired {
             now_millis: 3_001,
             deadline_millis: 3_000,
         })
     );
+    Ok(())
 }
 
 #[test]
-fn lifetime_zero_limit_admits_start_and_rejects_one_millisecond() {
-    let lifetime = RunLifetimeBudget::try_new(50, 0).expect("zero is an explicit bound");
-    assert_eq!(lifetime.check(50), Ok(()));
-    assert_eq!(
+fn lifetime_zero_limit_admits_start_and_rejects_one_millisecond()
+-> Result<(), Box<dyn std::error::Error>> {
+    let lifetime = RunLifetimeBudget::try_new(50, 0)
+        .map_err(|error| format!("zero is an explicit bound: {error:?}"))?;
+    check_assert_eq!(lifetime.check(50), Ok(()));
+    check_assert_eq!(
         lifetime.check(51),
         Err(LifetimeBudgetError::Expired {
             now_millis: 51,
             deadline_millis: 50,
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -47,34 +52,41 @@ fn lifetime_rejects_deadline_overflow() {
 }
 
 #[test]
-fn lifetime_expiry_is_typed_failure() {
-    let lifetime = RunLifetimeBudget::try_new(0, 1).expect("one second fits");
-    let error = lifetime.check(1_001).expect_err("one millisecond late");
-    assert_eq!(
+fn lifetime_expiry_is_typed_failure() -> Result<(), Box<dyn std::error::Error>> {
+    let lifetime =
+        RunLifetimeBudget::try_new(0, 1).map_err(|error| format!("one second fits: {error:?}"))?;
+    let error = lifetime.check(1_001).err().ok_or("one millisecond late")?;
+    check_assert_eq!(
         error,
         LifetimeBudgetError::Expired {
             now_millis: 1_001,
             deadline_millis: 1_000,
         }
     );
+    Ok(())
 }
 
 #[test]
-fn lifetime_is_stable_across_repeated_checks_and_replay() {
-    let lifetime = RunLifetimeBudget::try_new(500, 60).expect("one minute fits");
-    assert_eq!(lifetime.check(20_500), Ok(()));
-    assert_eq!(lifetime.check(10_500), Ok(()));
+fn lifetime_is_stable_across_repeated_checks_and_replay() -> Result<(), Box<dyn std::error::Error>>
+{
+    let lifetime = RunLifetimeBudget::try_new(500, 60)
+        .map_err(|error| format!("one minute fits: {error:?}"))?;
+    check_assert_eq!(lifetime.check(20_500), Ok(()));
+    check_assert_eq!(lifetime.check(10_500), Ok(()));
 
-    let bytes = postcard::to_allocvec(&lifetime).expect("lifetime serializes");
-    let restored: RunLifetimeBudget = postcard::from_bytes(&bytes).expect("lifetime decodes");
-    assert_eq!(restored, lifetime);
-    assert_eq!(
+    let bytes = postcard::to_allocvec(&lifetime)
+        .map_err(|error| format!("lifetime serializes: {error:?}"))?;
+    let restored: RunLifetimeBudget =
+        postcard::from_bytes(&bytes).map_err(|error| format!("lifetime decodes: {error:?}"))?;
+    check_assert_eq!(restored, lifetime);
+    check_assert_eq!(
         restored.check(60_501),
         Err(LifetimeBudgetError::Expired {
             now_millis: 60_501,
             deadline_millis: 60_500,
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -83,10 +95,11 @@ fn lifetime_default_profile_cap_is_independent_of_step_count() -> Result<(), Str
     let contract = test_contract(1, 1);
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
         .map_err(|error| error.to_string())?;
-    assert_eq!(budget.max_total_steps, 1, "one instruction");
+    check_assert_eq!(budget.max_total_steps, 1, "one instruction");
     let profile_cap = BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds;
-    assert_eq!(
-        budget.max_run_time_seconds, profile_cap,
+    check_assert_eq!(
+        budget.max_run_time_seconds,
+        profile_cap,
         "one-step workflow receives the explicit default lifetime profile"
     );
 
@@ -100,8 +113,8 @@ fn lifetime_default_profile_cap_is_independent_of_step_count() -> Result<(), Str
     let after_deadline = exact_deadline
         .checked_add(1)
         .ok_or_else(|| String::from("after-deadline instant overflow"))?;
-    assert_eq!(lifetime.check(exact_deadline), Ok(()));
-    assert_eq!(
+    check_assert_eq!(lifetime.check(exact_deadline), Ok(()));
+    check_assert_eq!(
         lifetime.check(after_deadline),
         Err(LifetimeBudgetError::Expired {
             now_millis: after_deadline,
@@ -117,8 +130,8 @@ fn general_budget_path_uses_the_same_default_lifetime_profile() -> Result<(), St
     let nodes = vec![finish_node(0), finish_node(1), finish_node(2)];
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &test_contract(3, 1))
         .map_err(|error| error.to_string())?;
-    assert_eq!(budget.max_total_steps, 1);
-    assert_eq!(
+    check_assert_eq!(budget.max_total_steps, 1);
+    check_assert_eq!(
         budget.max_run_time_seconds,
         BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds
     );
@@ -141,7 +154,8 @@ fn lifetime_wire_decode_rejects_deadline_overflow() {
 }
 
 #[test]
-fn concurrent_budget_lifetime_is_the_default_profile_cap_not_the_step_count() -> Result<(), String> {
+fn concurrent_budget_lifetime_is_the_default_profile_cap_not_the_step_count() -> Result<(), String>
+{
     let nodes = vec![
         node(
             StepIdx::new(0),
@@ -190,24 +204,26 @@ fn concurrent_budget_lifetime_is_the_default_profile_cap_not_the_step_count() ->
     let contract = ResourceContract::DEFAULT;
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
         .map_err(|error| error.to_string())?;
-    assert_eq!(budget.max_total_steps, 5, "concurrent fixture shape");
-    assert_eq!(budget.max_action_tickets, 1);
-    assert_eq!(budget.max_parallel_in_flight, 1);
-    assert_eq!(budget.max_together_branches, 1);
+    check_assert_eq!(budget.max_total_steps, 5, "concurrent fixture shape");
+    check_assert_eq!(budget.max_action_tickets, 1);
+    check_assert_eq!(budget.max_parallel_in_flight, 1);
+    check_assert_eq!(budget.max_together_branches, 1);
 
     let profile_cap = BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds;
-    assert_eq!(
-        budget.max_run_time_seconds, profile_cap,
+    check_assert_eq!(
+        budget.max_run_time_seconds,
+        profile_cap,
         "concurrent workflow budget receives the explicit default lifetime profile"
     );
-    assert_ne!(
-        budget.max_run_time_seconds, budget.max_total_steps,
+    check_assert_ne!(
+        budget.max_run_time_seconds,
+        budget.max_total_steps,
         "concurrent lifetime must never degrade to the traversed step count"
     );
 
     let aggregate = AggregateResourceBudget::from_whole_workflow_budget(budget, contract)
         .map_err(|error| format!("aggregate projection failed: {error}"))?;
-    assert_eq!(aggregate.max_run_time_seconds, profile_cap);
+    check_assert_eq!(aggregate.max_run_time_seconds, profile_cap);
     let lifetime = RunLifetimeBudget::from_budget(0, &aggregate)
         .map_err(|error| format!("lifetime construction failed: {error}"))?;
     let exact_deadline = profile_cap
@@ -216,8 +232,8 @@ fn concurrent_budget_lifetime_is_the_default_profile_cap_not_the_step_count() ->
     let after_deadline = exact_deadline
         .checked_add(1)
         .ok_or_else(|| String::from("after-deadline instant overflow"))?;
-    assert_eq!(lifetime.check(exact_deadline), Ok(()));
-    assert_eq!(
+    check_assert_eq!(lifetime.check(exact_deadline), Ok(()));
+    check_assert_eq!(
         lifetime.check(after_deadline),
         Err(LifetimeBudgetError::Expired {
             now_millis: after_deadline,

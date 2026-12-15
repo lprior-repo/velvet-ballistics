@@ -19,7 +19,7 @@ where
     let mut nodes = Vec::new();
     f(&mut nodes);
 
-    let slot_count = nodes.len().max(4) as u16;
+    let slot_count = u16::try_from(nodes.len().max(4)).map_err(|e| e.to_string())?;
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -30,7 +30,7 @@ where
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![ConstValue::I64(42)].into_boxed_slice(),
-        slot_count: slot_count + 1,
+        slot_count: slot_count.checked_add(1).ok_or("slot count overflow")?,
         symbols_count: 0,
         entry: StepIdx::new(0),
         resource_contract: ResourceContract::DEFAULT,
@@ -782,22 +782,25 @@ fn engine_error_implements_std_error() {
 }
 
 #[test]
-fn engine_error_source_returns_none() {
+fn engine_error_source_returns_none() -> Result<(), Box<dyn std::error::Error>> {
     let error = EngineError::DivisionByZero;
     if std::error::Error::source(&error).is_some() {
-        panic!("DivisionByZero should have no source");
+        return Err("DivisionByZero should have no source".into());
     }
+    Ok(())
 }
 
 #[test]
-fn engine_error_source_returns_none_for_compound_variant() {
+fn engine_error_source_returns_none_for_compound_variant() -> Result<(), Box<dyn std::error::Error>>
+{
     let error = EngineError::TypeMismatch {
         expected: "bool",
         found: "i64",
     };
     if std::error::Error::source(&error).is_some() {
-        panic!("TypeMismatch should have no source");
+        return Err("TypeMismatch should have no source".into());
     }
+    Ok(())
 }
 
 #[test]
@@ -860,7 +863,7 @@ fn error_display_step_counter_overflow() {
 }
 
 #[test]
-fn error_display_all_variants_produce_non_empty_string() {
+fn error_display_all_variants_produce_non_empty_string() -> Result<(), Box<dyn std::error::Error>> {
     let errors: Vec<EngineError> = vec![
         EngineError::DivisionByZero,
         EngineError::NonFiniteNumber,
@@ -946,13 +949,14 @@ fn error_display_all_variants_produce_non_empty_string() {
     for error in &errors {
         let msg = error.to_string();
         if msg.is_empty() {
-            panic!("Display for {error:?} produced empty string");
+            return Err(format!("Display for {error:?} produced empty string").into());
         }
     }
+    Ok(())
 }
 
 #[test]
-fn error_debug_all_variants_produce_non_empty_string() {
+fn error_debug_all_variants_produce_non_empty_string() -> Result<(), Box<dyn std::error::Error>> {
     let errors: Vec<EngineError> = vec![
         EngineError::DivisionByZero,
         EngineError::NonFiniteNumber,
@@ -1038,9 +1042,10 @@ fn error_debug_all_variants_produce_non_empty_string() {
     for error in &errors {
         let msg = format!("{error:?}");
         if msg.is_empty() {
-            panic!("Debug for {error:?} produced empty string");
+            return Err(format!("Debug for {error:?} produced empty string").into());
         }
     }
+    Ok(())
 }
 
 #[test]

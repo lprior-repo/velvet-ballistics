@@ -325,7 +325,7 @@ fn eval_accessor_with_store_empty_path_returns_root_f64() -> Result<(), String> 
     let workflow = accessor_workflow(Box::new([])).map_err(|e| e.to_string())?;
     let mut run = test_frame(RunId::new(52), &workflow)?;
     let mut store = test_store();
-    let finite = crate::FiniteF64::new(3.14).map_err(|e| e.to_string())?;
+    let finite = crate::FiniteF64::new(314.0 / 100.0).map_err(|e| e.to_string())?;
     run.write_slot_with_taint(SlotIdx::new(0), SlotValue::F64(finite), Taint::Clean)
         .map_err(|e| e.to_string())?;
     let value = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0))
@@ -946,18 +946,18 @@ fn eval_accessor_deterministic_error_same_as_same_error() -> Result<(), String> 
 
 #[test]
 fn eval_accessor_chain_of_16_fields_returns_leaf() -> Result<(), String> {
-    let chain_len: usize = 16;
+    let chain_len: u32 = 16;
     let mut store = test_store();
     let leaf_value = SlotValue::I64(1337);
 
     let mut current = leaf_value;
-    let field_ids: Vec<SymbolId> = (0..chain_len).map(|i| SymbolId::new(i as u32)).collect();
+    let field_ids: Vec<SymbolId> = (0..chain_len).map(SymbolId::new).collect();
 
-    for i in (0..chain_len).rev() {
+    for &key in field_ids.iter().rev() {
         let obj = store
             .insert_object(
                 vec![ObjectField {
-                    key: field_ids[i],
+                    key,
                     value: current,
                     taint: Taint::Clean,
                 }]
@@ -1227,7 +1227,7 @@ fn eval_accessor_index_beyond_list_len_returns_error() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
 
     match eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0)) {
-        Err(EngineError::ListIndexOutOfBounds { index }) if index == 3 => Ok(()),
+        Err(EngineError::ListIndexOutOfBounds { index: 3 }) => Ok(()),
         other => Err(format!("unexpected result: {other:?}")),
     }
 }

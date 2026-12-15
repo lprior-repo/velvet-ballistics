@@ -67,29 +67,29 @@ fn arb_usage() -> impl Strategy<Value = AggregateResourceUsage> {
 
 fn arb_budget() -> impl Strategy<Value = AggregateResourceBudget> {
     let l1 = (
-        safe_u64().prop_map(|v| v as u32),
-        safe_u64().prop_map(|v| v as u32),
-        safe_u64().prop_map(|v| v as u16),
-        safe_u64().prop_map(|v| v as u16),
-        safe_u64().prop_map(|v| v as u32),
-        safe_u64().prop_map(|v| v as u32),
-        safe_u64().prop_map(|v| v as u32),
+        any::<u32>(),
+        any::<u32>(),
+        any::<u16>(),
+        any::<u16>(),
+        any::<u32>(),
+        any::<u32>(),
+        any::<u32>(),
     );
     let l2 = (
-        safe_u64().prop_map(|v| v as u16),
-        safe_u64().prop_map(|v| v as u16),
+        any::<u16>(),
+        any::<u16>(),
         safe_u64(),
-        safe_u64().prop_map(|v| v as u32),
-        safe_u64().prop_map(|v| v as u32),
-        safe_u64().prop_map(|v| v as u32),
+        any::<u32>(),
+        any::<u32>(),
+        any::<u32>(),
         safe_u64(),
     );
     let l3 = (
-        safe_u64().prop_map(|v| v as u32),
-        safe_u64().prop_map(|v| v as u32),
-        safe_u64().prop_map(|v| v as u32),
+        any::<u32>(),
+        any::<u32>(),
+        any::<u32>(),
         safe_u64(),
-        safe_u64().prop_map(|v| v as u32),
+        any::<u32>(),
         (1u64..=1_000_000u64),
         (1u64..=1_000_000u64),
     );
@@ -138,10 +138,10 @@ fn arb_capacity_larger_than(usage: &AggregateResourceUsage) -> AggregateResource
     AggregateResourceCapacity {
         max_steps_executable: usage.max_steps_executable.saturating_add(1_000_000),
         max_action_tickets: usage.max_action_tickets.saturating_add(1_000_000),
-        max_parallel_in_flight: (usage
-            .max_parallel_in_flight
-            .saturating_add(1_000_000)
-            .min(u64::from(u32::MAX)) as u32),
+        max_parallel_in_flight: u32::try_from(
+            usage.max_parallel_in_flight.saturating_add(1_000_000),
+        )
+        .unwrap_or(u32::MAX),
         max_gather_pages: usage.max_gather_pages.saturating_add(1_000_000),
         max_gather_items: usage.max_gather_items.saturating_add(1_000_000),
         max_result_bytes: usage.max_result_bytes.saturating_add(1_000_000),
@@ -170,9 +170,9 @@ fn arb_capacity_larger_than(usage: &AggregateResourceUsage) -> AggregateResource
 
 fn arb_capacity_smaller_than(usage: &AggregateResourceUsage) -> AggregateResourceCapacity {
     AggregateResourceCapacity {
-        max_steps_executable: usage.max_steps_executable.saturating_sub(1).max(0),
+        max_steps_executable: usage.max_steps_executable.saturating_sub(1),
         max_action_tickets: usage.max_action_tickets,
-        max_parallel_in_flight: usage.max_parallel_in_flight as u32,
+        max_parallel_in_flight: u32::try_from(usage.max_parallel_in_flight).unwrap_or(u32::MAX),
         max_gather_pages: usage.max_gather_pages,
         max_gather_items: usage.max_gather_items,
         max_result_bytes: usage.max_result_bytes,

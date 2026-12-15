@@ -1,5 +1,3 @@
-
-
 #[test]
 fn blackhat_steps_executable_saturates_on_large_total() {
     let budget = WholeWorkflowBudget {
@@ -47,7 +45,6 @@ fn blackhat_steps_executable_saturates_on_large_total() {
     );
 }
 
-
 #[test]
 fn blackhat_run_time_seconds_always_zero_in_computed_budget() {
     let nodes = vec![node(
@@ -69,9 +66,9 @@ fn blackhat_run_time_seconds_always_zero_in_computed_budget() {
     );
 }
 
-
 #[test]
-fn blackhat_workflow_error_to_budget_error_produces_equal_actual_and_limit() {
+fn blackhat_workflow_error_to_budget_error_produces_equal_actual_and_limit()
+-> Result<(), Box<dyn std::error::Error>> {
     let workflow_err = WorkflowError::EntryOutOfBounds {
         entry: StepIdx::new(5),
     };
@@ -79,13 +76,13 @@ fn blackhat_workflow_error_to_budget_error_produces_equal_actual_and_limit() {
 
     match budget_err {
         BudgetError::TotalStepsExceeded { actual, limit } => {
-            assert_eq!(actual, u64::MAX);
-            assert_eq!(limit, u64::MAX);
+            check_assert_eq!(actual, u64::MAX);
+            check_assert_eq!(limit, u64::MAX);
         }
-        other => panic!("BLACKHAT BH-BUD-03: unexpected variant: {other:?}"),
+        other => return Err(format!("BLACKHAT BH-BUD-03: unexpected variant: {other:?}").into()),
     }
+    Ok(())
 }
-
 
 #[test]
 fn blackhat_foreach_limit_zero_still_counts_as_one_iteration() {
@@ -123,22 +120,22 @@ fn blackhat_foreach_limit_zero_still_counts_as_one_iteration() {
     );
 }
 
-
 #[test]
-fn blackhat_step_count_overflow_uses_misleading_error_variant() {
+fn blackhat_step_count_overflow_uses_misleading_error_variant()
+-> Result<(), Box<dyn std::error::Error>> {
     let workflow_err = WorkflowError::StepOutOfBounds {
         step: StepIdx::new(0),
     };
     let converted: BudgetError = workflow_err.into();
     match converted {
         BudgetError::TotalStepsExceeded { actual, limit } => {
-            assert_eq!(actual, u64::MAX);
-            assert_eq!(limit, u64::MAX);
+            check_assert_eq!(actual, u64::MAX);
+            check_assert_eq!(limit, u64::MAX);
         }
-        other => panic!("unexpected variant: {other:?}"),
+        other => return Err(format!("unexpected variant: {other:?}").into()),
     }
+    Ok(())
 }
-
 
 #[test]
 fn blackhat_action_tickets_saturating_add_under_reports() {
@@ -151,7 +148,6 @@ fn blackhat_action_tickets_saturating_add_under_reports() {
     );
 }
 
-
 #[test]
 fn blackhat_gather_items_accumulation_saturates() {
     let mut max_gather_items: u32 = u32::MAX - 10;
@@ -162,7 +158,6 @@ fn blackhat_gather_items_accumulation_saturates() {
         "BLACKHAT BH-BUD-07: gather items saturates at u32::MAX"
     );
 }
-
 
 #[test]
 fn blackhat_retries_per_action_copied_from_contract_not_computed() {
@@ -188,9 +183,9 @@ fn blackhat_retries_per_action_copied_from_contract_not_computed() {
     );
 }
 
-
 #[test]
-fn blackhat_jump_cycle_detection_relies_on_forward_edge_validation() {
+fn blackhat_jump_cycle_detection_relies_on_forward_edge_validation()
+-> Result<(), Box<dyn std::error::Error>> {
     let nodes = vec![
         node(
             StepIdx::new(0),
@@ -214,17 +209,18 @@ fn blackhat_jump_cycle_detection_relies_on_forward_edge_validation() {
 
     match result {
         Ok(budget) => {
-            assert_eq!(
-                budget.max_total_steps, 2,
+            check_assert_eq!(
+                budget.max_total_steps,
+                2,
                 "forward jump should count as 2 steps"
             );
         }
         Err(_) => {
-            panic!("BLACKHAT BH-BUD-09: forward jump incorrectly detected as cycle");
+            return Err("BLACKHAT BH-BUD-09: forward jump incorrectly detected as cycle".into());
         }
     }
+    Ok(())
 }
-
 
 #[test]
 fn blackhat_policy_allows_exact_limit() {
@@ -247,7 +243,6 @@ fn blackhat_policy_rejects_one_over_limit() {
     );
 }
 
-
 #[test]
 fn blackhat_step_budget_clamping_is_silent() {
     let budget = StepBudget::new(100_000);
@@ -257,7 +252,6 @@ fn blackhat_step_budget_clamping_is_silent() {
         "BLACKHAT BH-BUD-11: requested 100K steps silently clamped"
     );
 }
-
 
 #[test]
 fn blackhat_self_referencing_loop_body_gracefully_handled() {
@@ -290,7 +284,6 @@ fn blackhat_self_referencing_loop_body_gracefully_handled() {
         "BLACKHAT BH-BUD-12: self-referencing body must not panic"
     );
 }
-
 
 #[test]
 fn blackhat_reduce_start_uses_max_list_items_as_iteration_count() {

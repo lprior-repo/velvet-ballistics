@@ -16,50 +16,51 @@ fn binding(alias: u32, requirement: u32) -> CompiledSecretRequirement {
 }
 
 #[test]
-fn empty_metadata_has_no_resolvable_identifiers() -> Result<(), SourceMetadataError> {
+fn empty_metadata_has_no_resolvable_identifiers() -> Result<(), Box<dyn std::error::Error>> {
     let metadata = WorkflowSourceMetadata::try_new(Box::default(), Box::default())?;
-    assert_eq!(metadata, WorkflowSourceMetadata::empty());
-    assert_eq!(metadata.symbols_count(), 0);
-    assert_eq!(metadata.symbol_bytes(), 0);
-    assert!(metadata.symbols().is_empty());
-    assert!(metadata.secret_requirements().is_empty());
-    assert_eq!(metadata.symbol(SymbolId::new(0)), None);
-    assert_eq!(metadata.symbol(SymbolId::new(u32::MAX)), None);
-    metadata.validate_symbols_count(0)
+    check_assert_eq!(metadata, WorkflowSourceMetadata::empty());
+    check_assert_eq!(metadata.symbols_count(), 0);
+    check_assert_eq!(metadata.symbol_bytes(), 0);
+    check_condition!(metadata.symbols().is_empty());
+    check_condition!(metadata.secret_requirements().is_empty());
+    check_assert_eq!(metadata.symbol(SymbolId::new(0)), None);
+    check_assert_eq!(metadata.symbol(SymbolId::new(u32::MAX)), None);
+    metadata.validate_symbols_count(0).map_err(Into::into)
 }
 
 #[test]
-fn validation_preserves_identifier_order_and_exact_bytes() -> Result<(), SourceMetadataError> {
+fn validation_preserves_identifier_order_and_exact_bytes() -> Result<(), Box<dyn std::error::Error>>
+{
     let metadata = WorkflowSourceMetadata::try_new(
         symbols(&["zebra", "", "alpha", "é", "e\u{301}"]),
         Box::default(),
     )?;
-    assert_eq!(
+    check_assert_eq!(
         metadata.symbols(),
         symbols(&["zebra", "", "alpha", "é", "e\u{301}"]).as_ref()
     );
-    assert_eq!(metadata.symbol(SymbolId::new(0)), Some("zebra"));
-    assert_eq!(metadata.symbol(SymbolId::new(1)), Some(""));
-    assert_eq!(metadata.symbol(SymbolId::new(4)), Some("e\u{301}"));
-    assert_eq!(metadata.symbol(SymbolId::new(5)), None);
-    assert_eq!(metadata.symbol(SymbolId::new(u32::MAX)), None);
-    assert_eq!(metadata.symbols_count(), 5);
-    assert_eq!(metadata.symbol_bytes(), 15);
-    assert_eq!(metadata.clone(), metadata);
-    metadata.validate_symbols_count(5)
+    check_assert_eq!(metadata.symbol(SymbolId::new(0)), Some("zebra"));
+    check_assert_eq!(metadata.symbol(SymbolId::new(1)), Some(""));
+    check_assert_eq!(metadata.symbol(SymbolId::new(4)), Some("e\u{301}"));
+    check_assert_eq!(metadata.symbol(SymbolId::new(5)), None);
+    check_assert_eq!(metadata.symbol(SymbolId::new(u32::MAX)), None);
+    check_assert_eq!(metadata.symbols_count(), 5);
+    check_assert_eq!(metadata.symbol_bytes(), 15);
+    check_assert_eq!(metadata.clone(), metadata);
+    metadata.validate_symbols_count(5).map_err(Into::into)
 }
 
 #[test]
-fn declared_count_must_match_payload_count() -> Result<(), SourceMetadataError> {
+fn declared_count_must_match_payload_count() -> Result<(), Box<dyn std::error::Error>> {
     let metadata = WorkflowSourceMetadata::try_new(symbols(&["x"]), Box::default())?;
-    assert_eq!(
+    check_assert_eq!(
         metadata.validate_symbols_count(0),
         Err(SourceMetadataError::SymbolCountMismatch {
             declared: 0,
             actual: 1
         })
     );
-    metadata.validate_symbols_count(1)
+    metadata.validate_symbols_count(1).map_err(Into::into)
 }
 
 #[test]
@@ -79,13 +80,13 @@ fn duplicate_payloads_report_original_identifiers() {
 }
 
 #[test]
-fn symbol_limit_counts_utf8_bytes() -> Result<(), SourceMetadataError> {
+fn symbol_limit_counts_utf8_bytes() -> Result<(), Box<dyn std::error::Error>> {
     let at_limit = "é".repeat(2_048).into_boxed_str();
     let metadata =
         WorkflowSourceMetadata::try_new(vec![at_limit].into_boxed_slice(), Box::default())?;
-    assert_eq!(metadata.symbol_bytes(), 4_096);
+    check_assert_eq!(metadata.symbol_bytes(), 4_096);
     let over_limit = "x".repeat(4_097).into_boxed_str();
-    assert_eq!(
+    check_assert_eq!(
         WorkflowSourceMetadata::try_new(vec![over_limit].into_boxed_slice(), Box::default()),
         Err(SourceMetadataError::SymbolTooLong {
             id: SymbolId::new(0),
@@ -94,7 +95,7 @@ fn symbol_limit_counts_utf8_bytes() -> Result<(), SourceMetadataError> {
         })
     );
     let over_utf8_limit = format!("{}x", "é".repeat(2_048)).into_boxed_str();
-    assert_eq!(
+    check_assert_eq!(
         WorkflowSourceMetadata::try_new(vec![over_utf8_limit].into_boxed_slice(), Box::default()),
         Err(SourceMetadataError::SymbolTooLong {
             id: SymbolId::new(0),
@@ -106,24 +107,24 @@ fn symbol_limit_counts_utf8_bytes() -> Result<(), SourceMetadataError> {
 }
 
 #[test]
-fn no_one_mebibyte_aggregate_ceiling_is_introduced() -> Result<(), SourceMetadataError> {
+fn no_one_mebibyte_aggregate_ceiling_is_introduced() -> Result<(), Box<dyn std::error::Error>> {
     let payloads: Box<[Box<str>]> = (0..257)
         .map(|index| format!("{index:08}{}", "x".repeat(4_088)).into_boxed_str())
         .collect();
     let metadata = WorkflowSourceMetadata::try_new(payloads, Box::default())?;
-    assert_eq!(metadata.symbols_count(), 257);
-    assert_eq!(metadata.symbol_bytes(), 1_052_672);
+    check_assert_eq!(metadata.symbols_count(), 257);
+    check_assert_eq!(metadata.symbol_bytes(), 1_052_672);
     Ok(())
 }
 
 #[test]
-fn existing_outer_arena_count_boundary_is_accepted() -> Result<(), SourceMetadataError> {
+fn existing_outer_arena_count_boundary_is_accepted() -> Result<(), Box<dyn std::error::Error>> {
     let payloads: Box<[Box<str>]> = (0..MAX_VALUES_PER_RUN)
         .map(|index| index.to_string().into_boxed_str())
         .collect();
     let metadata = WorkflowSourceMetadata::try_new(payloads, Box::default())?;
-    assert_eq!(metadata.symbols_count(), 1_000_000);
-    assert_eq!(metadata.symbol(SymbolId::new(999_999)), Some("999999"));
+    check_assert_eq!(metadata.symbols_count(), 1_000_000);
+    check_assert_eq!(metadata.symbol(SymbolId::new(999_999)), Some("999999"));
     Ok(())
 }
 
@@ -140,31 +141,33 @@ fn oversized_table_is_rejected_before_duplicate_validation() {
 }
 
 #[test]
-fn source_alias_and_requirement_target_are_both_retained() -> Result<(), SourceMetadataError> {
+fn source_alias_and_requirement_target_are_both_retained() -> Result<(), Box<dyn std::error::Error>>
+{
     let requirements = vec![binding(0, 2), binding(1, 2)].into_boxed_slice();
     let metadata = WorkflowSourceMetadata::try_new(
         symbols(&["token", "other_token", "TOKEN"]),
         requirements.clone(),
     )?;
-    assert_eq!(metadata.secret_requirements(), requirements.as_ref());
+    check_assert_eq!(metadata.secret_requirements(), requirements.as_ref());
     let first = binding(0, 2);
-    assert_eq!(metadata.symbol(first.alias()), Some("token"));
-    assert_eq!(metadata.symbol(first.requirement()), Some("TOKEN"));
+    check_assert_eq!(metadata.symbol(first.alias()), Some("token"));
+    check_assert_eq!(metadata.symbol(first.requirement()), Some("TOKEN"));
     let changed = WorkflowSourceMetadata::try_new(
         symbols(&["token", "other_token", "TOKEN"]),
         vec![binding(0, 1), binding(1, 2)].into_boxed_slice(),
     )?;
-    assert_ne!(metadata, changed);
+    check_assert_ne!(metadata, changed);
     Ok(())
 }
 
 #[test]
-fn alias_and_requirement_may_share_one_nonempty_payload() -> Result<(), SourceMetadataError> {
+fn alias_and_requirement_may_share_one_nonempty_payload() -> Result<(), Box<dyn std::error::Error>>
+{
     let metadata = WorkflowSourceMetadata::try_new(
         symbols(&["TOKEN"]),
         vec![binding(0, 0)].into_boxed_slice(),
     )?;
-    assert_eq!(metadata.secret_requirements(), &[binding(0, 0)]);
+    check_assert_eq!(metadata.secret_requirements(), &[binding(0, 0)]);
     Ok(())
 }
 

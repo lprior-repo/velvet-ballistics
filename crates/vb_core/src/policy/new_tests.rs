@@ -45,9 +45,9 @@ fn decision_code_discriminants() -> Result<(), Box<dyn std::error::Error>> {
     let denied_bytes = postcard::to_allocvec(&DecisionCode::Denied)?;
     let suspended_bytes = postcard::to_allocvec(&DecisionCode::Suspended)?;
 
-    assert_eq!(allowed_bytes, vec![0u8]);
-    assert_eq!(denied_bytes, vec![1u8]);
-    assert_eq!(suspended_bytes, vec![2u8]);
+    check_assert_eq!(allowed_bytes, vec![0u8]);
+    check_assert_eq!(denied_bytes, vec![1u8]);
+    check_assert_eq!(suspended_bytes, vec![2u8]);
     Ok(())
 }
 
@@ -64,9 +64,9 @@ fn policy_layer_discriminants() -> Result<(), Box<dyn std::error::Error>> {
     let admission_bytes = postcard::to_allocvec(&PolicyLayer::Admission)?;
     let emergency_bytes = postcard::to_allocvec(&PolicyLayer::Emergency)?;
 
-    assert_eq!(live_bytes, vec![0u8]);
-    assert_eq!(admission_bytes, vec![1u8]);
-    assert_eq!(emergency_bytes, vec![2u8]);
+    check_assert_eq!(live_bytes, vec![0u8]);
+    check_assert_eq!(admission_bytes, vec![1u8]);
+    check_assert_eq!(emergency_bytes, vec![2u8]);
     Ok(())
 }
 

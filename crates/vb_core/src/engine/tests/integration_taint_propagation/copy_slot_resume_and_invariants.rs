@@ -1,4 +1,3 @@
-
 #[test]
 fn copy_slot_preserves_both_value_and_taint() -> Result<(), String> {
     use crate::engine::node_helpers::copy_slot;
@@ -61,7 +60,7 @@ fn copy_slot_destination_taint_equals_source_taint_after_copy() -> Result<(), St
 
     run.write_slot_with_taint(
         SlotIdx::new(0),
-        SlotValue::F64(crate::value::FiniteF64::new(3.14).unwrap()),
+        SlotValue::F64(crate::value::FiniteF64::new(314.0 / 100.0).map_err(|e| e.to_string())?),
         Taint::Secret,
     )
     .map_err(|e| e.to_string())?;
@@ -80,7 +79,6 @@ fn copy_slot_destination_taint_equals_source_taint_after_copy() -> Result<(), St
     let taint = run.read_taint(SlotIdx::new(2)).map_err(|e| e.to_string())?;
     ensure_equal(taint, Taint::Secret)
 }
-
 
 #[test]
 fn resume_action_completion_writes_output_value_and_taint_unchanged() -> Result<(), String> {
@@ -141,7 +139,6 @@ fn resume_action_completion_writes_output_value_and_taint_unchanged() -> Result<
     ensure_equal(taint, Taint::Secret)
 }
 
-
 #[test]
 fn no_taint_desync_slot_always_has_value_when_taint_is_non_clean() -> Result<(), String> {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 1, 1).map_err(|e| e.to_string())?;
@@ -153,7 +150,7 @@ fn no_taint_desync_slot_always_has_value_when_taint_is_non_clean() -> Result<(),
     ensure_equal(taint, Taint::Secret)?;
 
     let value = run.read_slot(SlotIdx::ZERO).map_err(|e| e.to_string())?;
-    assert!(matches!(value, SlotValue::Null));
+    check_condition!(matches!(value, SlotValue::Null));
 
     Ok(())
 }
@@ -166,11 +163,10 @@ fn slot_never_carries_non_clean_taint_without_corresponding_value() -> Result<()
         .map_err(|e| e.to_string())?;
 
     let value = run.read_slot(SlotIdx::ZERO).map_err(|e| e.to_string())?;
-    assert!(matches!(value, SlotValue::I64(42)));
+    check_condition!(matches!(value, SlotValue::I64(42)));
 
     Ok(())
 }
-
 
 #[test]
 fn taint_never_decreases_without_reinitialize() -> Result<(), String> {
@@ -181,13 +177,9 @@ fn taint_never_decreases_without_reinitialize() -> Result<(), String> {
     let t1 = run.read_taint(SlotIdx::ZERO).map_err(|e| e.to_string())?;
     ensure_equal(t1, Taint::Secret)?;
 
-
-
-
     let t2 = run.read_taint(SlotIdx::ZERO).map_err(|e| e.to_string())?;
     ensure_equal(t2, Taint::Secret)
 }
-
 
 #[test]
 fn slots_and_taint_arrays_written_together_atomically() -> Result<(), String> {
@@ -202,7 +194,6 @@ fn slots_and_taint_arrays_written_together_atomically() -> Result<(), String> {
     let taint = run.read_taint(SlotIdx::ZERO).map_err(|e| e.to_string())?;
     ensure_equal(taint, Taint::Secret)
 }
-
 
 #[test]
 fn object_field_preserves_taint_in_value_store_after_insertion() -> Result<(), String> {
@@ -219,9 +210,14 @@ fn object_field_preserves_taint_in_value_store_after_insertion() -> Result<(), S
 
     let stored_fields = store.object(obj).map_err(|e| e.to_string())?;
     ensure_equal(stored_fields.len(), 1)?;
-    ensure_equal(stored_fields[0].taint, Taint::Secret)
+    ensure_equal(
+        stored_fields
+            .first()
+            .ok_or("missing stored_fields entry 0")?
+            .taint,
+        Taint::Secret,
+    )
 }
-
 
 #[test]
 fn engine_signal_finished_taint_equals_read_taint_at_call_time() -> Result<(), String> {
@@ -231,7 +227,7 @@ fn engine_signal_finished_taint_equals_read_taint_at_call_time() -> Result<(), S
 
     run.write_slot_with_taint(
         SlotIdx::ZERO,
-        SlotValue::F64(crate::value::FiniteF64::new(2.718).unwrap()),
+        SlotValue::F64(crate::value::FiniteF64::new(2718.0 / 1000.0).map_err(|e| e.to_string())?),
         Taint::Secret,
     )
     .map_err(|e| e.to_string())?;
@@ -248,7 +244,6 @@ fn engine_signal_finished_taint_equals_read_taint_at_call_time() -> Result<(), S
         other => Err(format!("expected Finished signal, got: {other:?}")),
     }
 }
-
 
 #[test]
 fn expression_result_carries_derived_from_secret_when_computed_from_that_taint()
@@ -280,4 +275,3 @@ fn derived_from_secret_not_promoted_to_secret_during_eval() -> Result<(), String
 
     ensure_equal(taint, Taint::DerivedFromSecret)
 }
-

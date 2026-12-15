@@ -14,15 +14,15 @@
         match store.insert_list_with_taint(values, taints) {
             Err(CoreError::InternalInvariantViolation {
                 reason,
-            }) => assert_eq!(
+            }) => check_assert_eq!(
                 reason.as_str(),
                 "list values and taints length mismatch"
             ),
             other => return Err(format!("expected length mismatch error, got {other:?}")),
         }
 
-        assert_eq!(store.list_count(), 1, "failed insert must not change count");
-        assert_eq!(
+        check_assert_eq!(store.list_count(), 1, "failed insert must not change count");
+        check_assert_eq!(
             store.list_item(baseline, 0).map_err(|e| e.to_string())?,
             SlotValue::I64(1)
         );
@@ -39,7 +39,7 @@
             .insert_symbol(Box::<str>::from("only"))
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(sym.get(), 0);
+        check_assert_eq!(sym.get(), 0);
 
         match store.insert_symbol(Box::<str>::from("overflow")) {
             Err(CoreError::BudgetExceeded { .. }) => Ok(()),
@@ -56,14 +56,14 @@
             .insert_list(vec![].into_boxed_slice())
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(store.list(list_id).map_err(|e| e.to_string())?.len(), 0);
+        check_assert_eq!(store.list(list_id).map_err(|e| e.to_string())?.len(), 0);
 
-        assert_eq!(
+        check_assert_eq!(
             store.list_item(list_id, 0),
             Err(CoreError::ListIndexOutOfBounds { index: 0 })
         );
 
-        assert_eq!(
+        check_assert_eq!(
             store.list_item_with_taint(list_id, 0),
             Err(CoreError::ListIndexOutOfBounds { index: 0 })
         );
@@ -95,7 +95,7 @@
             )
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(
+        check_assert_eq!(
             store.object_field(obj_id, key).map_err(|e| e.to_string())?,
             SlotValue::I64(100)
         );
@@ -103,8 +103,8 @@
         let (value, taint) = store
             .object_field_with_taint(obj_id, key)
             .map_err(|e| e.to_string())?;
-        assert_eq!(value, SlotValue::I64(100));
-        assert_eq!(
+        check_assert_eq!(value, SlotValue::I64(100));
+        check_assert_eq!(
             taint,
             Taint::Secret,
             "first-wins must apply to taint index too"
@@ -132,12 +132,12 @@
         let (_, clean_taint) = store
             .list_item_with_taint(clean_list, 0)
             .map_err(|e| e.to_string())?;
-        assert_eq!(clean_taint, Taint::Clean);
+        check_assert_eq!(clean_taint, Taint::Clean);
 
         let (_, secret_taint) = store
             .list_item_with_taint(secret_list, 0)
             .map_err(|e| e.to_string())?;
-        assert_eq!(secret_taint, Taint::Secret);
+        check_assert_eq!(secret_taint, Taint::Secret);
 
         Ok(())
     }
@@ -146,7 +146,7 @@
     #[test]
     fn security_total_arena_count_uses_saturating_add() -> Result<(), String> {
         let store = ValueStore::new();
-        assert_eq!(store.total_arena_count(), 0);
+        check_assert_eq!(store.total_arena_count(), 0);
         Ok(())
     }
 
@@ -167,18 +167,18 @@
             for i in 0..insert_count {
                 let sym = format!("sym_{}", i);
                 match store.insert_symbol(sym.into_boxed_str()) {
-                    Ok(_) => { succeeded += 1; }
+                    Ok(_) => { succeeded = succeeded.checked_add(1).ok_or_else(|| proptest::test_runner::TestCaseError::fail("count overflow"))?; }
                     Err(CoreError::BudgetExceeded { .. }) => {
                     }
-                    Err(e) => panic!("unexpected error: {:?}", e),
+                    Err(e) => return Err(proptest::test_runner::TestCaseError::fail(format!("unexpected error: {e:?}"))),
                 }
                 prop_assert!(store.total_arena_count() <= max_entries);
             }
 
             if cap > 0 {
-                prop_assert_eq!(succeeded, (insert_count as u64).min(u64::from(cap)));
+                prop_assert_eq!(succeeded, (u64::from(insert_count)).min(u64::from(cap)));
             } else {
-                prop_assert_eq!(succeeded, insert_count as u64);
+                prop_assert_eq!(succeeded, u64::from(insert_count));
             }
         }
     }
@@ -198,8 +198,8 @@
         let (_, taint1) = store
             .list_item_with_taint(list_id, 1)
             .map_err(|e| e.to_string())?;
-        assert_eq!(taint0, Taint::Clean);
-        assert_eq!(taint1, Taint::Clean);
+        check_assert_eq!(taint0, Taint::Clean);
+        check_assert_eq!(taint1, Taint::Clean);
         Ok(())
     }
 
@@ -217,8 +217,8 @@
         let (_, taint1) = store
             .list_item_with_taint(list_id, 1)
             .map_err(|e| e.to_string())?;
-        assert_eq!(taint0, Taint::Secret);
-        assert_eq!(taint1, Taint::DerivedFromSecret);
+        check_assert_eq!(taint0, Taint::Secret);
+        check_assert_eq!(taint1, Taint::DerivedFromSecret);
         Ok(())
     }
 
@@ -241,10 +241,10 @@
         let (val2, taint2) = store
             .object_field_with_taint(obj_id, SymbolId::new(2))
             .map_err(|e| e.to_string())?;
-        assert_eq!(val1, SlotValue::I64(100));
-        assert_eq!(taint1, Taint::Secret);
-        assert_eq!(val2, SlotValue::I64(200));
-        assert_eq!(taint2, Taint::DerivedFromSecret);
+        check_assert_eq!(val1, SlotValue::I64(100));
+        check_assert_eq!(taint1, Taint::Secret);
+        check_assert_eq!(val2, SlotValue::I64(200));
+        check_assert_eq!(taint2, Taint::DerivedFromSecret);
         Ok(())
     }
 
@@ -258,8 +258,8 @@
         let (value, taint) = store
             .list_item_with_taint(list_id, 0)
             .map_err(|e| e.to_string())?;
-        assert_eq!(value, SlotValue::Bool(true));
-        assert_eq!(taint, Taint::Clean);
+        check_assert_eq!(value, SlotValue::Bool(true));
+        check_assert_eq!(taint, Taint::Clean);
         Ok(())
     }
 
@@ -272,8 +272,8 @@
         let (value, taint) = store
             .object_field_with_taint(obj_id, SymbolId::new(5))
             .map_err(|e| e.to_string())?;
-        assert_eq!(value, SlotValue::I64(42));
-        assert_eq!(taint, Taint::Clean);
+        check_assert_eq!(value, SlotValue::I64(42));
+        check_assert_eq!(taint, Taint::Clean);
         Ok(())
     }
 
@@ -321,7 +321,7 @@
             .insert_blob(Bytes::from(data.clone()))
             .map_err(|e| e.to_string())?;
         let retrieved = store.blob(blob_id).map_err(|e| e.to_string())?;
-        assert_eq!(retrieved, &data[..]);
+        check_assert_eq!(retrieved, &data[..]);
         Ok(())
     }
 
@@ -337,9 +337,9 @@
         let blob2 = store
             .insert_blob(Bytes::from_static(b"third"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(store.blob(blob0).map_err(|e| e.to_string())?, b"first");
-        assert_eq!(store.blob(blob1).map_err(|e| e.to_string())?, b"second");
-        assert_eq!(store.blob(blob2).map_err(|e| e.to_string())?, b"third");
+        check_assert_eq!(store.blob(blob0).map_err(|e| e.to_string())?, b"first");
+        check_assert_eq!(store.blob(blob1).map_err(|e| e.to_string())?, b"second");
+        check_assert_eq!(store.blob(blob2).map_err(|e| e.to_string())?, b"third");
         Ok(())
     }
 
@@ -351,8 +351,8 @@
             .insert_blob(Bytes::from(data.clone()))
             .map_err(|e| e.to_string())?;
         let retrieved = store.blob(blob_id).map_err(|e| e.to_string())?;
-        assert_eq!(retrieved.len(), 100);
-        assert!(retrieved.iter().all(|&b| b == 0));
+        check_assert_eq!(retrieved.len(), 100);
+        check_condition!(retrieved.iter().all(|&b| b == 0));
         Ok(())
     }
 
@@ -360,7 +360,7 @@
     #[test]
     fn value_store_total_arena_count_empty() -> Result<(), String> {
         let store = ValueStore::new();
-        assert_eq!(store.total_arena_count(), 0);
+        check_assert_eq!(store.total_arena_count(), 0);
         Ok(())
     }
 
@@ -379,21 +379,21 @@
         store
             .insert_blob(Bytes::from_static(b"x"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(store.total_arena_count(), 4);
+        check_assert_eq!(store.total_arena_count(), 4);
         Ok(())
     }
 
     #[test]
     fn value_store_max_arena_entries_zero_uncapped() -> Result<(), String> {
         let store = ValueStore::new();
-        assert_eq!(store.max_arena_entries(), 0);
+        check_assert_eq!(store.max_arena_entries(), 0);
         Ok(())
     }
 
     #[test]
     fn value_store_max_arena_entries_from_with_max_slots() -> Result<(), String> {
         let store = ValueStore::with_max_slots(100);
-        assert_eq!(store.max_arena_entries(), 100);
+        check_assert_eq!(store.max_arena_entries(), 100);
         Ok(())
     }
 
@@ -405,7 +405,7 @@
                 .insert_symbol(Box::<str>::from("x"))
                 .map_err(|e| e.to_string())?;
         }
-        assert_eq!(store.total_arena_count(), 1000);
+        check_assert_eq!(store.total_arena_count(), 1000);
         Ok(())
     }
 

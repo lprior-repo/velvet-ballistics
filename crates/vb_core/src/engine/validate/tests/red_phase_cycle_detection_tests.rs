@@ -118,7 +118,7 @@ mod cycle_detection_and_backward_edges {
     }
 
     #[test]
-    fn rejects_backward_edge_with_exact_error_fields() {
+    fn rejects_backward_edge_with_exact_error_fields() -> Result<(), Box<dyn std::error::Error>> {
         let parts = valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
             node(
@@ -128,13 +128,16 @@ mod cycle_detection_and_backward_edges {
                 Some(StepIdx::new(0)),
             ),
         ]);
-        let err = validate_compiled_workflow(&parts).unwrap_err();
-        assert_eq!(
+        let err = validate_compiled_workflow(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(
             err,
             WorkflowError::BackwardEdge {
                 from: StepIdx::new(1),
                 to: StepIdx::new(0),
             }
         );
+        Ok(())
     }
 }

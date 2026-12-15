@@ -12,7 +12,7 @@ fn starts_and_ends_forbid_output() -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = base();
         let node = parts.nodes.get_mut(step.as_usize()).ok_or("fixture")?;
         node.output = Some(SlotIdx::new(1)).into();
-        assert_eq!(
+        check_assert_eq!(
             whole(&parts),
             Err(WorkflowError::LoopRegionUnpaired { control: step })
         );
@@ -25,7 +25,7 @@ fn join_requires_output() -> Result<(), Box<dyn std::error::Error>> {
     let mut parts = base();
     let node = parts.nodes.get_mut(2).ok_or("fixture")?;
     node.output = None.into();
-    assert_eq!(
+    check_assert_eq!(
         whole(&parts),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)
@@ -39,7 +39,7 @@ fn join_output_is_bounded() -> Result<(), Box<dyn std::error::Error>> {
     let mut parts = base();
     let node = parts.nodes.get_mut(2).ok_or("fixture")?;
     node.output = Some(SlotIdx::new(2)).into();
-    assert_eq!(
+    check_assert_eq!(
         whole(&parts),
         Err(WorkflowError::SlotOutOfBounds {
             slot: SlotIdx::new(2)

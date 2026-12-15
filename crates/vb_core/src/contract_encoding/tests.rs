@@ -52,10 +52,11 @@ fn encode_contract_bytes_is_deterministic_for_random_contract() {
 }
 
 #[test]
-fn encode_contract_bytes_contains_all_17_field_tags_in_order() {
+fn encode_contract_bytes_contains_all_17_field_tags_in_order()
+-> Result<(), Box<dyn std::error::Error>> {
     let contract = ResourceContract::DEFAULT;
     let bytes = encode_contract_bytes(&contract);
-    assert!(
+    check_condition!(
         bytes
             .windows(b"resource_contract".len())
             .any(|w| w == b"resource_contract"),
@@ -85,28 +86,38 @@ fn encode_contract_bytes_contains_all_17_field_tags_in_order() {
 
     let mut prev_pos = 0usize;
     for (i, tag) in expected_tags.iter().enumerate() {
-        if let Some(pos) = bytes[prev_pos..].windows(tag.len()).position(|w| w == *tag) {
-            let _actual_pos = prev_pos + pos;
-            prev_pos = prev_pos + pos + tag.len();
-            assert!(
+        if let Some(pos) = bytes
+            .get(prev_pos..)
+            .ok_or("tag cursor past end")?
+            .windows(tag.len())
+            .position(|w| w == *tag)
+        {
+            prev_pos = prev_pos
+                .checked_add(pos)
+                .and_then(|p| p.checked_add(tag.len()))
+                .ok_or("tag offset overflow")?;
+            check_condition!(
                 pos < bytes.len(),
                 "Tag {} ({}) must be present in encoding output",
                 i,
                 std::str::from_utf8(tag).unwrap_or("?")
             );
         } else {
-            panic!(
+            return Err(format!(
                 "Tag {}/{} ({}) missing from encode_contract_bytes output",
                 i,
                 expected_tags.len(),
                 std::str::from_utf8(tag).unwrap_or("?")
-            );
+            )
+            .into());
         }
     }
+    Ok(())
 }
 
 #[test]
-fn encode_contract_bytes_uses_little_endian_for_max_steps_u16() {
+fn encode_contract_bytes_uses_little_endian_for_max_steps_u16()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut contract = ResourceContract::DEFAULT;
     contract.max_steps = 0x0102u16;
     let bytes = encode_contract_bytes(&contract);
@@ -114,14 +125,25 @@ fn encode_contract_bytes_uses_little_endian_for_max_steps_u16() {
     let tag_pos = bytes
         .windows(tag.len())
         .position(|w| w == tag)
-        .expect("max_steps tag must be present");
-    let val_start = tag_pos + tag.len();
-    assert_eq!(bytes[val_start], 0x02, "u16 LSB should be first byte");
-    assert_eq!(bytes[val_start + 1], 0x01, "u16 MSB should be second byte");
+        .ok_or("max_steps tag must be present")?;
+    let val_start = tag_pos.checked_add(tag.len()).ok_or("tag end overflow")?;
+    let value = bytes.get(val_start..).ok_or("missing value")?;
+    check_assert_eq!(
+        value.first().copied().ok_or("missing value byte")?,
+        0x02,
+        "u16 LSB should be first byte"
+    );
+    check_assert_eq!(
+        value.get(1).copied().ok_or("missing value byte")?,
+        0x01,
+        "u16 MSB should be second byte"
+    );
+    Ok(())
 }
 
 #[test]
-fn encode_contract_bytes_uses_little_endian_for_max_transitions_per_tick_u64() {
+fn encode_contract_bytes_uses_little_endian_for_max_transitions_per_tick_u64()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut contract = ResourceContract::DEFAULT;
     contract.max_transitions_per_tick = 0x0102_0304_0506_0708u64;
     let bytes = encode_contract_bytes(&contract);
@@ -129,14 +151,25 @@ fn encode_contract_bytes_uses_little_endian_for_max_transitions_per_tick_u64() {
     let tag_pos = bytes
         .windows(tag.len())
         .position(|w| w == tag)
-        .expect("max_transitions_per_tick tag must be present");
-    let val_start = tag_pos + tag.len();
-    assert_eq!(bytes[val_start], 0x08, "u64 LSB should be first byte");
-    assert_eq!(bytes[val_start + 7], 0x01, "u64 MSB should be last byte");
+        .ok_or("max_transitions_per_tick tag must be present")?;
+    let val_start = tag_pos.checked_add(tag.len()).ok_or("tag end overflow")?;
+    let value = bytes.get(val_start..).ok_or("missing value")?;
+    check_assert_eq!(
+        value.first().copied().ok_or("missing value byte")?,
+        0x08,
+        "u64 LSB should be first byte"
+    );
+    check_assert_eq!(
+        value.get(7).copied().ok_or("missing value byte")?,
+        0x01,
+        "u64 MSB should be last byte"
+    );
+    Ok(())
 }
 
 #[test]
-fn encode_contract_bytes_uses_little_endian_for_max_blob_bytes_u64() {
+fn encode_contract_bytes_uses_little_endian_for_max_blob_bytes_u64()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut contract = ResourceContract::DEFAULT;
     contract.max_blob_bytes = 0xDEADBEEFu64;
     let bytes = encode_contract_bytes(&contract);
@@ -144,12 +177,18 @@ fn encode_contract_bytes_uses_little_endian_for_max_blob_bytes_u64() {
     let tag_pos = bytes
         .windows(tag.len())
         .position(|w| w == tag)
-        .expect("max_blob_bytes tag must be present");
-    let val_start = tag_pos + tag.len();
-    assert_eq!(bytes[val_start], 0xEF, "u64 LSB should be first byte");
-    assert_eq!(bytes[val_start + 1], 0xBE);
-    assert_eq!(bytes[val_start + 2], 0xAD);
-    assert_eq!(bytes[val_start + 3], 0xDE);
+        .ok_or("max_blob_bytes tag must be present")?;
+    let val_start = tag_pos.checked_add(tag.len()).ok_or("tag end overflow")?;
+    let value = bytes.get(val_start..).ok_or("missing value")?;
+    check_assert_eq!(
+        value.first().copied().ok_or("missing value byte")?,
+        0xEF,
+        "u64 LSB should be first byte"
+    );
+    check_assert_eq!(value.get(1).copied().ok_or("missing value byte")?, 0xBE);
+    check_assert_eq!(value.get(2).copied().ok_or("missing value byte")?, 0xAD);
+    check_assert_eq!(value.get(3).copied().ok_or("missing value byte")?, 0xDE);
+    Ok(())
 }
 
 #[test]
@@ -238,27 +277,33 @@ fn encode_contract_bytes_differs_when_allows_secret_results_toggled() {
 }
 
 #[test]
-fn secret_result_policy_serde_matches_legacy_bool_bytes() {
+fn secret_result_policy_serde_matches_legacy_bool_bytes() -> Result<(), Box<dyn std::error::Error>>
+{
     let allow_bytes = postcard::to_allocvec(&SecretResultPolicy::Allow)
-        .expect("postcard encode of Allow must succeed");
-    let true_bytes = postcard::to_allocvec(&true).expect("postcard encode of true must succeed");
-    assert_eq!(
-        allow_bytes, true_bytes,
+        .map_err(|error| format!("postcard encode of Allow must succeed: {error:?}"))?;
+    let true_bytes = postcard::to_allocvec(&true)
+        .map_err(|error| format!("postcard encode of true must succeed: {error:?}"))?;
+    check_assert_eq!(
+        allow_bytes,
+        true_bytes,
         "Allow must serialize exactly as legacy true"
     );
     let deny_bytes = postcard::to_allocvec(&SecretResultPolicy::Deny)
-        .expect("postcard encode of Deny must succeed");
-    let false_bytes = postcard::to_allocvec(&false).expect("postcard encode of false must succeed");
-    assert_eq!(
-        deny_bytes, false_bytes,
+        .map_err(|error| format!("postcard encode of Deny must succeed: {error:?}"))?;
+    let false_bytes = postcard::to_allocvec(&false)
+        .map_err(|error| format!("postcard encode of false must succeed: {error:?}"))?;
+    check_assert_eq!(
+        deny_bytes,
+        false_bytes,
         "Deny must serialize exactly as legacy false"
     );
-    let decoded: SecretResultPolicy =
-        postcard::from_bytes(&allow_bytes).expect("postcard decode of Allow bytes must succeed");
-    assert_eq!(decoded, SecretResultPolicy::Allow);
-    let decoded: SecretResultPolicy =
-        postcard::from_bytes(&deny_bytes).expect("postcard decode of Deny bytes must succeed");
-    assert_eq!(decoded, SecretResultPolicy::Deny);
+    let decoded: SecretResultPolicy = postcard::from_bytes(&allow_bytes)
+        .map_err(|error| format!("postcard decode of Allow bytes must succeed: {error:?}"))?;
+    check_assert_eq!(decoded, SecretResultPolicy::Allow);
+    let decoded: SecretResultPolicy = postcard::from_bytes(&deny_bytes)
+        .map_err(|error| format!("postcard decode of Deny bytes must succeed: {error:?}"))?;
+    check_assert_eq!(decoded, SecretResultPolicy::Deny);
+    Ok(())
 }
 
 #[test]
@@ -360,14 +405,14 @@ fn encode_contract_bytes_no_tag_is_prefix_of_another_tag() {
         "allows_secret_results",
     ];
 
-    for i in 0..tags.len() {
-        for j in 0..tags.len() {
+    for (i, tag) in tags.iter().enumerate() {
+        for (j, prefix) in tags.iter().enumerate() {
             if i != j {
                 assert!(
-                    !tags[i].starts_with(tags[j]),
+                    !tag.starts_with(*prefix),
                     "Tag '{}' must not be a prefix of '{}' (collision risk)",
-                    tags[j],
-                    tags[i]
+                    *prefix,
+                    tag
                 );
             }
         }

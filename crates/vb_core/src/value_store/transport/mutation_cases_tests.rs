@@ -63,20 +63,20 @@ fn malformed_preflight(value: &[u8], taint: u8) -> Vec<u8> {
 
 #[test]
 fn unsigned_width_guards() -> Result<(), String> {
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x01]).unsigned(0),
         Err(Error::InvalidLimit)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x01]).unsigned(65),
         Err(Error::InvalidLimit)
     );
-    assert_eq!(CheckpointWireCursor::new(&[0x01]).unsigned(1), Ok(1));
-    assert_eq!(
+    check_assert_eq!(CheckpointWireCursor::new(&[0x01]).unsigned(1), Ok(1));
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x02]).unsigned(65),
         Err(Error::InvalidLimit)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&U64_MAX_VARINT).unsigned(64),
         Ok(u64::MAX)
     );
@@ -85,69 +85,69 @@ fn unsigned_width_guards() -> Result<(), String> {
 
 #[test]
 fn unsigned_multi_byte_values() -> Result<(), String> {
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x81, 0x01]).unsigned(64),
         Ok(129)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x82, 0x01]).unsigned(64),
         Ok(130)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0xAC, 0x02]).unsigned(64),
         Ok(300)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&ONES_VARINT).unsigned(64),
         Ok(0x8102040810204081)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x81; 10]).unsigned(64),
         Err(Error::Malformed("integer_overflow"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x82; 10]).unsigned(64),
         Err(Error::Malformed("integer_overflow"))
     );
-    assert_eq!(CheckpointWireCursor::new(&[0x02]).unsigned(64), Ok(2));
+    check_assert_eq!(CheckpointWireCursor::new(&[0x02]).unsigned(64), Ok(2));
     Ok(())
 }
 
 #[test]
 fn unsigned_termination_and_width() -> Result<(), String> {
-    assert_eq!(CheckpointWireCursor::new(&[0x00]).unsigned(64), Ok(0));
-    assert_eq!(
+    check_assert_eq!(CheckpointWireCursor::new(&[0x00]).unsigned(64), Ok(0));
+    check_assert_eq!(
         CheckpointWireCursor::new(&[]).unsigned(64),
         Err(Error::Malformed("truncated"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x80, 0x00]).unsigned(64),
         Err(Error::Malformed("noncanonical_integer"))
     );
     let mut zero_tail = vec![0x80_u8; 9];
     zero_tail.push(0x00);
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&zero_tail).unsigned(64),
         Err(Error::Malformed("noncanonical_integer"))
     );
-    assert_eq!(CheckpointWireCursor::new(&[0x01]).unsigned(8), Ok(1));
-    assert_eq!(
+    check_assert_eq!(CheckpointWireCursor::new(&[0x01]).unsigned(8), Ok(1));
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x81, 0x01]).unsigned(1),
         Err(Error::Malformed("integer_overflow"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x81, 0x81, 0x01]).unsigned(8),
         Err(Error::Malformed("integer_overflow"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x80, 0x02]).unsigned(7),
         Err(Error::Malformed("integer_overflow"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0xFF, 0x01]).unsigned(8),
         Ok(255)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x80, 0x02]).unsigned(8),
         Err(Error::Malformed("integer_width"))
     );
@@ -156,19 +156,19 @@ fn unsigned_termination_and_width() -> Result<(), String> {
 
 #[test]
 fn length_bounds() -> Result<(), String> {
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x08]).length(8, "symbols"),
         Ok(8)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x09]).length(8, "symbols"),
         Err(Error::Bound("symbols"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x00]).length(8, "symbols"),
         Ok(0)
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x09]).length(usize::MAX, "symbol_bytes"),
         Ok(9)
     );
@@ -178,24 +178,24 @@ fn length_bounds() -> Result<(), String> {
 #[test]
 fn take_and_matching() -> Result<(), String> {
     let mut cursor = CheckpointWireCursor::new(&[0x01, 0x02]);
-    assert_eq!(cursor.take(1), Ok(&[0x01][..]));
-    assert_eq!(cursor.remaining(), &[0x02][..]);
+    check_assert_eq!(cursor.take(1), Ok(&[0x01][..]));
+    check_assert_eq!(cursor.remaining(), &[0x02][..]);
     let mut cursor = CheckpointWireCursor::new(&[0x01]);
-    assert_eq!(cursor.take(2), Err(Error::Malformed("truncated")));
+    check_assert_eq!(cursor.take(2), Err(Error::Malformed("truncated")));
     let mut cursor = CheckpointWireCursor::new(&[0x61, 0x62]);
-    assert_eq!(cursor.matching(&[0x61, 0x62]), Ok(()));
+    check_assert_eq!(cursor.matching(&[0x61, 0x62]), Ok(()));
     let mut cursor = CheckpointWireCursor::new(&[0x61, 0x63]);
-    assert_eq!(
+    check_assert_eq!(
         cursor.matching(&[0x61, 0x62]),
         Err(Error::Malformed("authority_bytes"))
     );
     let mut cursor = CheckpointWireCursor::new(&[0x61, 0x61]);
-    assert_eq!(
+    check_assert_eq!(
         cursor.matching(&[0x61, 0x62]),
         Err(Error::Malformed("authority_bytes"))
     );
     let mut cursor = CheckpointWireCursor::new(&[0x61]);
-    assert_eq!(
+    check_assert_eq!(
         cursor.matching(&[0x61, 0x62]),
         Err(Error::Malformed("truncated"))
     );
@@ -207,15 +207,15 @@ fn taint_envelope() -> Result<(), String> {
     for raw in 0_u32..=4 {
         let mut wire = Vec::new();
         push_varint(&mut wire, u64::from(raw));
-        assert_eq!(CheckpointWireCursor::new(&wire).taint(), Ok(()));
+        check_assert_eq!(CheckpointWireCursor::new(&wire).taint(), Ok(()));
     }
     let mut wire = Vec::new();
     push_varint(&mut wire, 5);
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&wire).taint(),
         Err(Error::Malformed("taint"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[]).taint(),
         Err(Error::Malformed("truncated"))
     );
@@ -224,29 +224,29 @@ fn taint_envelope() -> Result<(), String> {
 
 #[test]
 fn value_scalar_arms() -> Result<(), String> {
-    assert_eq!(CheckpointWireCursor::new(&[0x00]).value(), Ok(()));
-    assert_eq!(CheckpointWireCursor::new(&[0x01, 0x00]).value(), Ok(()));
-    assert_eq!(CheckpointWireCursor::new(&[0x01, 0x01]).value(), Ok(()));
-    assert_eq!(
+    check_assert_eq!(CheckpointWireCursor::new(&[0x00]).value(), Ok(()));
+    check_assert_eq!(CheckpointWireCursor::new(&[0x01, 0x00]).value(), Ok(()));
+    check_assert_eq!(CheckpointWireCursor::new(&[0x01, 0x01]).value(), Ok(()));
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x01, 0x02]).value(),
         Err(Error::Malformed("bool"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x01]).value(),
         Err(Error::Malformed("truncated"))
     );
-    assert_eq!(CheckpointWireCursor::new(&[0x02, 0x01]).value(), Ok(()));
-    assert_eq!(
+    check_assert_eq!(CheckpointWireCursor::new(&[0x02, 0x01]).value(), Ok(()));
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x02]).value(),
         Err(Error::Malformed("truncated"))
     );
-    assert_eq!(CheckpointWireCursor::new(&[0x07, 0x01]).value(), Ok(()));
-    assert_eq!(CheckpointWireCursor::new(&[0x04, 0x00]).value(), Ok(()));
-    assert_eq!(
+    check_assert_eq!(CheckpointWireCursor::new(&[0x07, 0x01]).value(), Ok(()));
+    check_assert_eq!(CheckpointWireCursor::new(&[0x04, 0x00]).value(), Ok(()));
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x05, 0xAC, 0x02]).value(),
         Ok(())
     );
-    assert_eq!(CheckpointWireCursor::new(&[0x06, 0x00]).value(), Ok(()));
+    check_assert_eq!(CheckpointWireCursor::new(&[0x06, 0x00]).value(), Ok(()));
     Ok(())
 }
 
@@ -254,30 +254,30 @@ fn value_scalar_arms() -> Result<(), String> {
 fn value_f64_and_unknown_tags() -> Result<(), String> {
     let mut finite = vec![0x03_u8];
     finite.extend_from_slice(&1.5_f64.to_le_bytes());
-    assert_eq!(CheckpointWireCursor::new(&finite).value(), Ok(()));
+    check_assert_eq!(CheckpointWireCursor::new(&finite).value(), Ok(()));
     let mut nan = vec![0x03_u8];
     nan.extend_from_slice(&f64::NAN.to_le_bytes());
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&nan).value(),
         Err(Error::Malformed("f64"))
     );
     let mut infinite = vec![0x03_u8];
     infinite.extend_from_slice(&f64::INFINITY.to_le_bytes());
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&infinite).value(),
         Err(Error::Malformed("f64"))
     );
     let mut short = vec![0x03_u8];
     short.extend_from_slice(&[0; 7]);
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&short).value(),
         Err(Error::Malformed("truncated"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x08]).value(),
         Err(Error::Malformed("slot_value"))
     );
-    assert_eq!(
+    check_assert_eq!(
         CheckpointWireCursor::new(&[0x40]).value(),
         Err(Error::Malformed("slot_value"))
     );
@@ -286,20 +286,20 @@ fn value_f64_and_unknown_tags() -> Result<(), String> {
 
 #[test]
 fn wire_matches_postcard_encoding() -> Result<(), String> {
-    assert_eq!(encode_scalar(&129_u64)?, vec![0x81_u8, 0x01]);
-    assert_eq!(encode_scalar(&SlotValue::Null)?, vec![0x00_u8]);
-    assert_eq!(encode_scalar(&SlotValue::Bool(true))?, vec![0x01_u8, 0x01]);
-    assert_eq!(encode_scalar(&Taint::Secret)?, vec![0x02_u8]);
-    assert_eq!(encode_scalar(&1.5_f64)?, 1.5_f64.to_le_bytes().to_vec());
-    assert_eq!(encode_scalar(&SlotValue::I64(-1))?, vec![0x02_u8, 0x01_u8]);
-    assert_eq!(encode_scalar(&SymbolId::new(300))?, vec![0xAC_u8, 0x02]);
+    check_assert_eq!(encode_scalar(&129_u64)?, vec![0x81_u8, 0x01]);
+    check_assert_eq!(encode_scalar(&SlotValue::Null)?, vec![0x00_u8]);
+    check_assert_eq!(encode_scalar(&SlotValue::Bool(true))?, vec![0x01_u8, 0x01]);
+    check_assert_eq!(encode_scalar(&Taint::Secret)?, vec![0x02_u8]);
+    check_assert_eq!(encode_scalar(&1.5_f64)?, 1.5_f64.to_le_bytes().to_vec());
+    check_assert_eq!(encode_scalar(&SlotValue::I64(-1))?, vec![0x02_u8, 0x01_u8]);
+    check_assert_eq!(encode_scalar(&SymbolId::new(300))?, vec![0xAC_u8, 0x02]);
     Ok(())
 }
 
 #[test]
 fn preflight_shape_guards() -> Result<(), String> {
     let bytes = encode_scalar(&small_checkpoint(8))?;
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &bytes,
             CheckpointShape {
@@ -309,7 +309,7 @@ fn preflight_shape_guards() -> Result<(), String> {
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &bytes,
             CheckpointShape {
@@ -319,7 +319,7 @@ fn preflight_shape_guards() -> Result<(), String> {
         ),
         Err(Error::InvalidLimit)
     );
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &bytes,
             CheckpointShape {
@@ -329,7 +329,7 @@ fn preflight_shape_guards() -> Result<(), String> {
         ),
         Err(Error::InvalidLimit)
     );
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &bytes,
             CheckpointShape {
@@ -340,7 +340,7 @@ fn preflight_shape_guards() -> Result<(), String> {
         Err(Error::InvalidLimit)
     );
     let big = encode_scalar(&small_checkpoint(65_535))?;
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &big,
             CheckpointShape {
@@ -356,7 +356,7 @@ fn preflight_shape_guards() -> Result<(), String> {
 #[test]
 fn preflight_arena_bounds() -> Result<(), String> {
     let eight = encode_scalar(&small_checkpoint(8))?;
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &eight,
             CheckpointShape {
@@ -367,7 +367,7 @@ fn preflight_arena_bounds() -> Result<(), String> {
         Ok(())
     );
     let four = encode_scalar(&small_checkpoint(4))?;
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &four,
             CheckpointShape {
@@ -377,7 +377,7 @@ fn preflight_arena_bounds() -> Result<(), String> {
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &eight,
             CheckpointShape {
@@ -388,7 +388,7 @@ fn preflight_arena_bounds() -> Result<(), String> {
         Err(Error::Bound("arena_total"))
     );
     let seven = encode_scalar(&small_checkpoint(7))?;
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &seven,
             CheckpointShape {
@@ -406,7 +406,7 @@ fn preflight_taint_count_matches_lists() -> Result<(), String> {
     let wire = [
         0x00, 0x02, 0x01, 0x00, 0x01, 0x00, 0x01, 0x01, 0x00, 0x00, 0x00, 0x08,
     ];
-    assert_eq!(
+    check_assert_eq!(
         preflight(
             &wire,
             CheckpointShape {
@@ -426,9 +426,9 @@ fn preflight_truncation_sweep() -> Result<(), String> {
         arena_entries: 8,
         blob_bytes: MAX_BLOB,
     };
-    assert_eq!(preflight(&bytes, shape), Ok(()));
+    check_assert_eq!(preflight(&bytes, shape), Ok(()));
     for end in 0..bytes.len() {
-        assert!(
+        check_condition!(
             preflight(bytes.get(..end).ok_or("prefix")?, shape).is_err(),
             "prefix of {end} bytes passed"
         );
@@ -442,21 +442,21 @@ fn preflight_malformed_envelopes() -> Result<(), String> {
         arena_entries: 8,
         blob_bytes: MAX_BLOB,
     };
-    assert_eq!(
+    check_assert_eq!(
         preflight(&malformed_preflight(&[0x09], 0), shape),
         Err(Error::Malformed("slot_value"))
     );
     let mut nan = vec![0x03_u8];
     nan.extend_from_slice(&f64::NAN.to_le_bytes());
-    assert_eq!(
+    check_assert_eq!(
         preflight(&malformed_preflight(&nan, 0), shape),
         Err(Error::Malformed("f64"))
     );
-    assert_eq!(
+    check_assert_eq!(
         preflight(&malformed_preflight(&[0x01, 0x02], 0), shape),
         Err(Error::Malformed("bool"))
     );
-    assert_eq!(
+    check_assert_eq!(
         preflight(&malformed_preflight(&[0x00], 5), shape),
         Err(Error::Malformed("taint"))
     );
@@ -494,11 +494,11 @@ fn lists_edge_work_bounds() -> Result<(), String> {
         arena_entries: 16,
         blob_bytes: MAX_BLOB,
     };
-    assert_eq!(
+    check_assert_eq!(
         preflight(&edge_work_wire(16, 65_535, 0, 0, 0), shape),
         Err(Error::Bound("edge_work"))
     );
-    assert_eq!(
+    check_assert_eq!(
         preflight(&edge_work_wire(16, 62_500, 0, 0, 0), shape),
         Err(Error::Budget("work"))
     );
@@ -511,11 +511,11 @@ fn objects_edge_work_bounds() -> Result<(), String> {
         arena_entries: 16,
         blob_bytes: MAX_BLOB,
     };
-    assert_eq!(
+    check_assert_eq!(
         preflight(&edge_work_wire(15, 65_400, 15, 1, 10_000), shape),
         Err(Error::Bound("edge_work"))
     );
-    assert_eq!(
+    check_assert_eq!(
         preflight(&edge_work_wire(16, 61_250, 16, 1, 10_000), shape),
         Err(Error::Budget("work"))
     );

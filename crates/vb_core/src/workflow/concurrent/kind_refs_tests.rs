@@ -46,7 +46,7 @@ fn lane_end_rejects_missing_owner() -> Result<(), Box<dyn std::error::Error>> {
         result: None,
     };
     let res = check_kind(&parts, kind);
-    assert!(
+    check_condition!(
         matches!(res, Err(WorkflowError::StepOutOfBounds { .. })),
         "expected StepOutOfBounds, got {:?}",
         res
@@ -61,7 +61,7 @@ fn group_join_rejects_missing_owner() -> Result<(), Box<dyn std::error::Error>> 
         owner: crate::ids::StepIdx::new(99),
     };
     let res = check_kind(&parts, kind);
-    assert!(
+    check_condition!(
         matches!(res, Err(WorkflowError::StepOutOfBounds { .. })),
         "expected StepOutOfBounds, got {:?}",
         res

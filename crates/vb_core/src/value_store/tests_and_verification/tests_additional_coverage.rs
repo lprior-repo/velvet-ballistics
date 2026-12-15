@@ -2,18 +2,18 @@
     #[test]
     fn object_field_clean_creates_clean_taint() -> Result<(), String> {
         let field = ObjectField::clean(SymbolId::new(1), SlotValue::I64(42));
-        assert_eq!(field.taint, Taint::Clean);
-        assert_eq!(field.key, SymbolId::new(1));
-        assert_eq!(field.value, SlotValue::I64(42));
+        check_assert_eq!(field.taint, Taint::Clean);
+        check_assert_eq!(field.key, SymbolId::new(1));
+        check_assert_eq!(field.value, SlotValue::I64(42));
         Ok(())
     }
 
     #[test]
     fn object_field_with_taint_preserves_taint() -> Result<(), String> {
         let field = ObjectField::with_taint(SymbolId::new(2), SlotValue::Bool(true), Taint::Secret);
-        assert_eq!(field.taint, Taint::Secret);
-        assert_eq!(field.key, SymbolId::new(2));
-        assert_eq!(field.value, SlotValue::Bool(true));
+        check_assert_eq!(field.taint, Taint::Secret);
+        check_assert_eq!(field.key, SymbolId::new(2));
+        check_assert_eq!(field.value, SlotValue::Bool(true));
         Ok(())
     }
 
@@ -22,7 +22,7 @@
     fn value_store_debug_format() -> Result<(), String> {
         let store = ValueStore::new();
         let debug = format!("{:?}", store);
-        assert!(debug.contains("ValueStore"));
+        check_condition!(debug.contains("ValueStore"));
         Ok(())
     }
 
@@ -30,7 +30,7 @@
     fn object_field_debug_format() -> Result<(), String> {
         let field = ObjectField::clean(SymbolId::new(1), SlotValue::Null);
         let debug = format!("{:?}", field);
-        assert!(debug.contains("ObjectField"));
+        check_condition!(debug.contains("ObjectField"));
         Ok(())
     }
 
@@ -44,8 +44,8 @@
         let id1 = store
             .insert_symbol(Box::<str>::from("b"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(id0.get(), 0);
-        assert_eq!(id1.get(), 1);
+        check_assert_eq!(id0.get(), 0);
+        check_assert_eq!(id1.get(), 1);
         Ok(())
     }
 
@@ -58,8 +58,8 @@
         let id1 = store
             .insert_list(vec![SlotValue::Null].into_boxed_slice())
             .map_err(|e| e.to_string())?;
-        assert_eq!(id0.get(), 0);
-        assert_eq!(id1.get(), 1);
+        check_assert_eq!(id0.get(), 0);
+        check_assert_eq!(id1.get(), 1);
         Ok(())
     }
 
@@ -72,8 +72,8 @@
         let id1 = store
             .insert_object(vec![].into_boxed_slice())
             .map_err(|e| e.to_string())?;
-        assert_eq!(id0.get(), 0);
-        assert_eq!(id1.get(), 1);
+        check_assert_eq!(id0.get(), 0);
+        check_assert_eq!(id1.get(), 1);
         Ok(())
     }
 
@@ -84,8 +84,8 @@
         let id1 = store
             .insert_blob(Bytes::from_static(b"x"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(id0.get(), 0);
-        assert_eq!(id1.get(), 1);
+        check_assert_eq!(id0.get(), 0);
+        check_assert_eq!(id1.get(), 1);
         Ok(())
     }
 
@@ -137,7 +137,7 @@
 
     #[test]
     fn next_symbol_id_overflow_returns_error() -> Result<(), String> {
-        match super::next_symbol_id(u32::MAX as usize + 1) {
+        match super::next_symbol_id(usize::try_from(u64::from(u32::MAX).saturating_add(1)).map_err(|e|e.to_string())?) {
             Err(CoreError::ResourceLimitExceeded {
                 resource: "symbols",
             }) => Ok(()),
@@ -147,7 +147,7 @@
 
     #[test]
     fn next_list_id_overflow_returns_error() -> Result<(), String> {
-        match super::next_list_id(u32::MAX as usize + 1) {
+        match super::next_list_id(usize::try_from(u64::from(u32::MAX).saturating_add(1)).map_err(|e|e.to_string())?) {
             Err(CoreError::ResourceLimitExceeded { resource: "lists" }) => Ok(()),
             other => Err(format!("expected error, got {:?}", other)),
         }
@@ -155,7 +155,7 @@
 
     #[test]
     fn next_object_id_overflow_returns_error() -> Result<(), String> {
-        match super::next_object_id(u32::MAX as usize + 1) {
+        match super::next_object_id(usize::try_from(u64::from(u32::MAX).saturating_add(1)).map_err(|e|e.to_string())?) {
             Err(CoreError::ResourceLimitExceeded {
                 resource: "objects",
             }) => Ok(()),
@@ -237,7 +237,7 @@
     #[test]
     fn value_store_default_has_zero_arena_entries() -> Result<(), String> {
         let store: ValueStore = Default::default();
-        assert_eq!(store.total_arena_count(), 0);
-        assert_eq!(store.max_arena_entries(), 0);
+        check_assert_eq!(store.total_arena_count(), 0);
+        check_assert_eq!(store.max_arena_entries(), 0);
         Ok(())
     }

@@ -61,7 +61,7 @@ fn first_success_unpaired_lane_rejected() -> Result<(), Box<dyn std::error::Erro
         join: StepIdx::new(2),
     };
     let res = CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ());
-    assert_eq!(
+    check_assert_eq!(
         res,
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)
@@ -84,7 +84,7 @@ fn foreach_unpaired_lane_rejected() -> Result<(), Box<dyn std::error::Error>> {
         join: StepIdx::new(2),
     };
     let res = CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ());
-    assert_eq!(
+    check_assert_eq!(
         res,
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)
@@ -105,16 +105,16 @@ fn first_success_ctor_is_still_fail_closed() -> Result<(), Box<dyn std::error::E
     };
     let parts_clone = modified.clone();
     let wf = CompiledWorkflow::try_from_concurrent_parts(modified)?;
-    assert_eq!(
+    check_assert_eq!(
         wf.ir_profile(),
         crate::workflow::WorkflowIrProfile::ConcurrentV3
     );
     let reqs = wf.concurrent_requirements().ok_or("missing reqs")?;
-    assert_eq!(reqs.frames(), 2);
-    assert_eq!(reqs.groups(), 1);
-    assert_eq!(wf.name(), "pair");
+    check_assert_eq!(reqs.frames(), 2);
+    check_assert_eq!(reqs.groups(), 1);
+    check_assert_eq!(wf.name(), "pair");
     let reconstructed = wf.to_parts();
-    assert_eq!(reconstructed, parts_clone);
+    check_assert_eq!(reconstructed, parts_clone);
     Ok(())
 }
 
@@ -141,15 +141,15 @@ fn foreach_ctor_is_still_fail_closed() -> Result<(), Box<dyn std::error::Error>>
     let parts = restored_foreach_parts()?;
     let parts_clone = parts.clone();
     let wf = CompiledWorkflow::try_from_concurrent_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         wf.ir_profile(),
         crate::workflow::WorkflowIrProfile::ConcurrentV3
     );
     let reqs = wf.concurrent_requirements().ok_or("missing reqs")?;
-    assert_eq!(reqs.frames(), 3);
-    assert_eq!(reqs.groups(), 1);
-    assert_eq!(wf.name(), "pair");
+    check_assert_eq!(reqs.frames(), 3);
+    check_assert_eq!(reqs.groups(), 1);
+    check_assert_eq!(wf.name(), "pair");
     let reconstructed = wf.to_parts();
-    assert_eq!(reconstructed, parts_clone);
+    check_assert_eq!(reconstructed, parts_clone);
     Ok(())
 }

@@ -53,7 +53,7 @@ fn plan(handlers: &[(u16, u16)]) -> Result<CompiledWorkflow, String> {
     ];
     for (id, handler) in handlers {
         nodes
-            .get_mut(*id as usize)
+            .get_mut(usize::from(*id))
             .ok_or("handler target node missing")?
             .routing
             .error = ErrorRouting::Handler {
@@ -129,16 +129,16 @@ fn accepted_owned_handler_chain_rearms_failed_step_to_pending() -> Result<(), St
         1,
     )?;
     let pc_before = frame.pc();
-    assert_eq!(
+    check_assert_eq!(
         frame.validate_handled_failure_rearm(&wf, CONTROL, BODY),
         Ok(())
     );
-    assert_eq!(frame.rearm_handled_failure(&wf, CONTROL, BODY), Ok(()));
-    assert_eq!(frame.step_state(BODY), Ok(StepState::Pending));
-    assert_eq!(frame.step_state(START), Ok(StepState::Succeeded));
-    assert_eq!(frame.step_state(H2), Ok(StepState::Succeeded));
-    assert_eq!(frame.step_state(CONTROL), Ok(StepState::Succeeded));
-    assert_eq!(frame.pc(), pc_before);
+    check_assert_eq!(frame.rearm_handled_failure(&wf, CONTROL, BODY), Ok(()));
+    check_assert_eq!(frame.step_state(BODY), Ok(StepState::Pending));
+    check_assert_eq!(frame.step_state(START), Ok(StepState::Succeeded));
+    check_assert_eq!(frame.step_state(H2), Ok(StepState::Succeeded));
+    check_assert_eq!(frame.step_state(CONTROL), Ok(StepState::Succeeded));
+    check_assert_eq!(frame.pc(), pc_before);
     Ok(())
 }
 
@@ -156,12 +156,12 @@ fn accepted_chained_handler_rearms_only_failed_step() -> Result<(), String> {
         ],
         1,
     )?;
-    assert_eq!(frame.rearm_handled_failure(&wf, CONTROL, BODY), Ok(()));
-    assert_eq!(frame.step_state(BODY), Ok(StepState::Pending));
-    assert_eq!(frame.step_state(H2), Ok(StepState::Failed));
-    assert_eq!(frame.step_state(H3), Ok(StepState::Succeeded));
-    assert_eq!(frame.step_state(START), Ok(StepState::Succeeded));
-    assert_eq!(frame.step_state(CONTROL), Ok(StepState::Succeeded));
+    check_assert_eq!(frame.rearm_handled_failure(&wf, CONTROL, BODY), Ok(()));
+    check_assert_eq!(frame.step_state(BODY), Ok(StepState::Pending));
+    check_assert_eq!(frame.step_state(H2), Ok(StepState::Failed));
+    check_assert_eq!(frame.step_state(H3), Ok(StepState::Succeeded));
+    check_assert_eq!(frame.step_state(START), Ok(StepState::Succeeded));
+    check_assert_eq!(frame.step_state(CONTROL), Ok(StepState::Succeeded));
     Ok(())
 }
 
@@ -179,13 +179,13 @@ fn rejected_pc_not_region_body_leaves_frame_unchanged() -> Result<(), String> {
         2,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -202,13 +202,13 @@ fn rejected_region_start_not_succeeded_leaves_frame_unchanged() -> Result<(), St
         1,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -225,13 +225,13 @@ fn rejected_control_not_succeeded_leaves_frame_unchanged() -> Result<(), String>
         1,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -244,13 +244,13 @@ fn rejected_failed_below_region_body_leaves_frame_unchanged() -> Result<(), Stri
         1,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, START),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -264,13 +264,13 @@ fn rejected_failed_at_or_above_control_leaves_frame_unchanged() -> Result<(), St
             1,
         )?;
         let before = frame.clone();
-        assert_eq!(
+        check_assert_eq!(
             frame.rearm_handled_failure(&wf, CONTROL, failed),
             Err(CoreError::InvalidCompiledWorkflow {
                 reason: REARM_ERROR
             })
         );
-        assert_eq!(frame, before);
+        check_assert_eq!(frame, before);
     }
     Ok(())
 }
@@ -288,13 +288,13 @@ fn rejected_failed_step_not_failed_state_leaves_frame_unchanged() -> Result<(), 
         1,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -311,13 +311,13 @@ fn rejected_missing_handler_leaves_frame_unchanged() -> Result<(), String> {
         1,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -342,13 +342,13 @@ fn rejected_out_of_region_handler_leaves_frame_unchanged() -> Result<(), String>
         1,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -365,13 +365,13 @@ fn rejected_nonterminal_handler_leaves_frame_unchanged() -> Result<(), String> {
         1,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }
 
@@ -389,12 +389,12 @@ fn rejected_mid_chain_missing_handler_leaves_frame_unchanged() -> Result<(), Str
         1,
     )?;
     let before = frame.clone();
-    assert_eq!(
+    check_assert_eq!(
         frame.rearm_handled_failure(&wf, CONTROL, BODY),
         Err(CoreError::InvalidCompiledWorkflow {
             reason: REARM_ERROR
         })
     );
-    assert_eq!(frame, before);
+    check_assert_eq!(frame, before);
     Ok(())
 }

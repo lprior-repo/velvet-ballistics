@@ -1,5 +1,3 @@
-
-
 #[test]
 fn value_store_blob_one_byte_over_limit_is_rejected() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -13,7 +11,6 @@ fn value_store_blob_one_byte_over_limit_is_rejected() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn value_store_blob_id_that_was_never_inserted_returns_out_of_bounds() -> Result<(), String> {
     let store = ValueStore::new();
@@ -23,7 +20,6 @@ fn value_store_blob_id_that_was_never_inserted_returns_out_of_bounds() -> Result
         other => Err(format!("expected BlobOutOfBounds, got {other:?}")),
     }
 }
-
 
 #[test]
 fn value_store_list_index_at_exact_length_is_rejected() -> Result<(), String> {
@@ -41,7 +37,6 @@ fn value_store_list_index_at_exact_length_is_rejected() -> Result<(), String> {
         )),
     }
 }
-
 
 #[test]
 fn value_store_object_field_on_wrong_object_returns_not_found() -> Result<(), String> {
@@ -247,27 +242,26 @@ fn value_store_exact_max_object_preserves_duplicate_first_wins_index() -> Result
     Ok(())
 }
 
-
 #[test]
 fn value_store_with_max_slots_allows_inserts_up_to_cap() -> Result<(), String> {
     let mut store = ValueStore::with_max_slots(3);
-    assert_eq!(store.max_arena_entries(), 3);
-    assert_eq!(store.total_arena_count(), 0);
+    check_assert_eq!(store.max_arena_entries(), 3);
+    check_assert_eq!(store.total_arena_count(), 0);
 
     store
         .insert_symbol(Box::<str>::from("a"))
         .map_err(|e| e.to_string())?;
-    assert_eq!(store.total_arena_count(), 1);
+    check_assert_eq!(store.total_arena_count(), 1);
 
     store
         .insert_list(vec![SlotValue::Null].into_boxed_slice())
         .map_err(|e| e.to_string())?;
-    assert_eq!(store.total_arena_count(), 2);
+    check_assert_eq!(store.total_arena_count(), 2);
 
     store
         .insert_blob(Bytes::from_static(b"x"))
         .map_err(|e| e.to_string())?;
-    assert_eq!(store.total_arena_count(), 3);
+    check_assert_eq!(store.total_arena_count(), 3);
 
     match store.insert_symbol(Box::<str>::from("b")) {
         Err(CoreError::BudgetExceeded {
@@ -284,7 +278,7 @@ fn value_store_with_max_slots_one_rejects_second_insert() -> Result<(), String> 
     store
         .insert_symbol(Box::<str>::from("a"))
         .map_err(|e| e.to_string())?;
-    assert_eq!(store.total_arena_count(), 1);
+    check_assert_eq!(store.total_arena_count(), 1);
     match store.insert_symbol(Box::<str>::from("b")) {
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",
@@ -297,7 +291,7 @@ fn value_store_with_max_slots_one_rejects_second_insert() -> Result<(), String> 
 #[test]
 fn value_store_new_has_no_cap_and_allows_unlimited_inserts() -> Result<(), String> {
     let mut store = ValueStore::new();
-    assert_eq!(store.max_arena_entries(), 0);
+    check_assert_eq!(store.max_arena_entries(), 0);
     let mut expected_count = 0u64;
     for _ in 0..100u64 {
         store
@@ -310,7 +304,7 @@ fn value_store_new_has_no_cap_and_allows_unlimited_inserts() -> Result<(), Strin
             return Err(String::from("total_arena_count mismatch"));
         }
     }
-    assert_eq!(store.total_arena_count(), 100);
+    check_assert_eq!(store.total_arena_count(), 100);
     Ok(())
 }
 

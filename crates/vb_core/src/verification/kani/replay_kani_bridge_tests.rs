@@ -18,12 +18,12 @@ fn shape(bits: u8) -> Shape {
 
 fn plan(shape: Shape) -> TestResult<CompiledWorkflow> {
     let parts = shape.parts();
-    assert_eq!(Shape::observe(&parts), Some(shape));
+    check_assert_eq!(Shape::observe(&parts), Some(shape));
     let construction = CompiledWorkflow::try_from_parts(parts);
-    assert_eq!(construction.as_ref().map(|_| ()), Ok(()));
+    check_assert_eq!(construction.as_ref().map(|_| ()), Ok(()));
     let plan = construction?;
-    assert_eq!(plan.node_count(), shape.node_count());
-    assert_eq!(plan.slot_count(), shape.slot_count());
+    check_assert_eq!(plan.node_count(), shape.node_count());
+    check_assert_eq!(plan.slot_count(), shape.slot_count());
     Ok(plan)
 }
 
@@ -46,24 +46,24 @@ fn public_dispatch_matches_helper_and_independent_oracle_all_64() -> TestResult 
                 replay_frame(shape, branches, otherwise.step(), a, b)?;
             let original_frame = frame(shape, a, b)?;
             let checkpoint = shape.checkpoint(a, b);
-            assert_eq!(checkpoint, original_frame.checkpoint_v1());
+            check_assert_eq!(checkpoint, original_frame.checkpoint_v1());
             let restoration = crate::frame::RunFrame::from_checkpoint_v1(checkpoint);
-            assert_eq!(restoration.as_ref().map(|_| ()), Ok(()));
+            check_assert_eq!(restoration.as_ref().map(|_| ()), Ok(()));
             let mut public_frame = restoration.map_err(|error| format!("{error:?}"))?;
-            assert_eq!(public_frame, original_frame);
+            check_assert_eq!(public_frame, original_frame);
             let mut store = ValueStore::new();
             let _symbol = store.insert_symbol("untouched replay store")?;
             let before_store = store.clone();
             let public_result = outcome(replay_step(node, &mut public_frame, &mut store, &plan));
-            assert_eq!(public_result, shape.expected(a, b));
-            assert_eq!(helper_result, shape.expected(a, b));
-            assert_eq!(public_result, helper_result);
-            assert_eq!(public_frame, helper_frame);
-            assert_eq!(store, before_store);
+            check_assert_eq!(public_result, shape.expected(a, b));
+            check_assert_eq!(helper_result, shape.expected(a, b));
+            check_assert_eq!(public_result, helper_result);
+            check_assert_eq!(public_frame, helper_frame);
+            check_assert_eq!(store, before_store);
             cases += 1;
         }
     }
-    assert_eq!(cases, 64);
+    check_assert_eq!(cases, 64);
     Ok(())
 }
 
@@ -77,12 +77,12 @@ fn missing_declared_roots_keep_exact_constructor_rejection() -> TestResult {
         let Err(WorkflowError::SlotFlow(error)) = CompiledWorkflow::try_from_parts(parts) else {
             return Err("undeclared replay condition accepted or wrong rejection".into());
         };
-        assert_eq!(error.step, StepIdx::ZERO);
-        assert_eq!(error.slot, Some(shape.root(false)));
-        assert_eq!(error.reason, SlotFlowFailure::UninitializedRead);
+        check_assert_eq!(error.step, StepIdx::ZERO);
+        check_assert_eq!(error.slot, Some(shape.root(false)));
+        check_assert_eq!(error.reason, SlotFlowFailure::UninitializedRead);
         cases += 1;
     }
-    assert_eq!(cases, 16);
+    check_assert_eq!(cases, 16);
     Ok(())
 }
 
@@ -116,13 +116,13 @@ fn public_and_helper_reject_non_boolean_conditions_without_state_changes() -> Te
         let expected = Err(ReplayError::Internal {
             reason: "choose_slot condition is not boolean",
         });
-        assert_eq!(public_result, expected);
-        assert_eq!(helper_result, expected);
-        assert_eq!(public_frame, before);
-        assert_eq!(helper_frame, before);
-        assert_eq!(store, before_store);
+        check_assert_eq!(public_result, expected);
+        check_assert_eq!(helper_result, expected);
+        check_assert_eq!(public_frame, before);
+        check_assert_eq!(helper_frame, before);
+        check_assert_eq!(store, before_store);
         cases += 1;
     }
-    assert_eq!(cases, 16);
+    check_assert_eq!(cases, 16);
     Ok(())
 }

@@ -1,4 +1,3 @@
-
 #[test]
 fn eval_expr_returns_slot_out_of_bounds_for_invalid_slot() -> Result<(), String> {
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(99))].into_boxed_slice();
@@ -123,7 +122,7 @@ fn choose_expr_branch_returns_missing_next_step_when_no_match_and_no_otherwise()
 
     let expr_false =
         ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(0))].into_boxed_slice())
-            .map_err(|e| crate::WorkflowError::Expression(e))
+            .map_err(crate::WorkflowError::Expression)
             .map_err(|e| e.to_string())?;
 
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -238,7 +237,6 @@ fn copy_slot_returns_slot_uninitialized_for_slot_zero_source() -> Result<(), Str
     }
 }
 
-
 #[test]
 fn join_taint_random_absorbs_secret_derived_and_clean() {
     assert_eq!(join_taint(Taint::Random, Taint::Clean), Taint::Random);
@@ -326,7 +324,6 @@ fn join_taint_is_idempotent_for_all_variants() {
     }
 }
 
-
 #[test]
 fn time_dependent_is_lattice_top_for_all_variants() {
     for v in [
@@ -371,7 +368,6 @@ fn random_sits_between_secret_and_time_dependent_in_lattice() {
     );
     assert_eq!(join_taint(Taint::Clean, Taint::Random), Taint::Random);
 }
-
 
 #[test]
 fn write_taint_can_downgrade_secret_to_clean() -> Result<(), String> {
@@ -423,4 +419,3 @@ fn reinitialize_resets_time_dependent_taint_to_clean() -> Result<(), String> {
         )),
     }
 }
-

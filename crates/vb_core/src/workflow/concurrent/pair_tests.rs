@@ -87,7 +87,7 @@ fn join_index_at_len_rejected() -> Result<(), Box<dyn std::error::Error>> {
         branches: Box::new([StepIdx::new(1)]),
         join: StepIdx::new(4),
     };
-    assert_eq!(
+    check_assert_eq!(
         validate_concurrent_pair(&parts, StepIdx::new(0)),
         Err(WorkflowError::StepOutOfBounds {
             step: StepIdx::new(4)
@@ -104,7 +104,7 @@ fn join_before_start_rejected() -> Result<(), Box<dyn std::error::Error>> {
         branches: Box::new([StepIdx::new(1)]),
         join: StepIdx::new(0),
     };
-    assert_eq!(
+    check_assert_eq!(
         validate_concurrent_pair(&parts, StepIdx::new(0)),
         Err(WorkflowError::BackwardEdge {
             from: StepIdx::new(0),
@@ -121,7 +121,7 @@ fn join_missing_owner_rejected() -> Result<(), Box<dyn std::error::Error>> {
     n.kind = K::ConcurrentGroupJoin {
         owner: StepIdx::new(1),
     };
-    assert_eq!(
+    check_assert_eq!(
         validate_concurrent_pair(&parts, StepIdx::new(0)),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)
@@ -135,7 +135,7 @@ fn join_next_at_len_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut parts = build_parts();
     let n = parts.nodes.get_mut(2).ok_or("missing fixture node")?;
     n.routing.next = Some(StepIdx::new(4)).into();
-    assert_eq!(
+    check_assert_eq!(
         validate_concurrent_pair(&parts, StepIdx::new(0)),
         Err(WorkflowError::StepOutOfBounds {
             step: StepIdx::new(4)
@@ -149,7 +149,7 @@ fn join_next_before_start_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut parts = build_parts();
     let n = parts.nodes.get_mut(2).ok_or("missing fixture node")?;
     n.routing.next = Some(StepIdx::new(1)).into();
-    assert_eq!(
+    check_assert_eq!(
         validate_concurrent_pair(&parts, StepIdx::new(0)),
         Err(WorkflowError::BackwardEdge {
             from: StepIdx::new(2),
@@ -190,7 +190,7 @@ fn pair_requires_forward_inbounds_continuation() -> Result<(), Box<dyn std::erro
         let mut parts = build_parts();
         let join = parts.nodes.get_mut(2).ok_or("missing join")?;
         join.routing.next = next.map(StepIdx::new).into();
-        assert_eq!(
+        check_assert_eq!(
             validate_concurrent_pair(&parts, StepIdx::new(0)),
             Err(expected)
         );

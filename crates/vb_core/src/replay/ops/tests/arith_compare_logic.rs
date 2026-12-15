@@ -1,4 +1,3 @@
-
 #[test]
 fn eval_add_succeeds() -> Result<(), CoreError> {
     let plan = make_minimal_plan_with_constants(vec![])?;
@@ -22,7 +21,7 @@ fn eval_add_succeeds() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_add_overflow_returns_error() -> Result<(), CoreError> {
+fn eval_add_overflow_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -36,7 +35,7 @@ fn eval_add_overflow_returns_error() -> Result<(), CoreError> {
         .push(SlotValue::I64(i64::MAX))
         .map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Add, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "i64::MAX + i64::MAX must overflow"
     );
@@ -68,7 +67,7 @@ fn eval_sub_succeeds() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_sub_underflow_returns_error() -> Result<(), CoreError> {
+fn eval_sub_underflow_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -80,7 +79,7 @@ fn eval_sub_underflow_returns_error() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(1)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Sub, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "i64::MIN - 1 must underflow"
     );
@@ -110,7 +109,7 @@ fn eval_mul_succeeds() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_mul_overflow_returns_error() -> Result<(), CoreError> {
+fn eval_mul_overflow_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -122,7 +121,7 @@ fn eval_mul_overflow_returns_error() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(2)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Mul, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "i64::MAX * 2 must overflow"
     );
@@ -152,7 +151,7 @@ fn eval_div_succeeds() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_div_by_zero_returns_error() -> Result<(), CoreError> {
+fn eval_div_by_zero_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -162,7 +161,7 @@ fn eval_div_by_zero_returns_error() -> Result<(), CoreError> {
     stack.push(SlotValue::I64(10)).map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(0)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Div, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "division by zero must fail"
     );
@@ -170,7 +169,7 @@ fn eval_div_by_zero_returns_error() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_add_underflow_returns_error() -> Result<(), CoreError> {
+fn eval_add_underflow_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -182,7 +181,7 @@ fn eval_add_underflow_returns_error() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(-1)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Add, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "i64::MIN + (-1) must overflow"
     );
@@ -258,7 +257,6 @@ fn eval_div_negative() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
 
 #[test]
 fn eval_gt_true() -> Result<(), CoreError> {
@@ -435,7 +433,6 @@ fn eval_lte_false_when_greater() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
 
 #[test]
 fn eval_eq_same_i64() -> Result<(), CoreError> {
@@ -685,7 +682,7 @@ fn eval_not_false() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_and_rejects_non_bool() -> Result<(), CoreError> {
+fn eval_and_rejects_non_bool() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -697,7 +694,7 @@ fn eval_and_rejects_non_bool() -> Result<(), CoreError> {
         .push(SlotValue::Bool(true))
         .map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::And, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "And with non-bool left must fail"
     );
@@ -705,7 +702,7 @@ fn eval_and_rejects_non_bool() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_or_rejects_non_bool() -> Result<(), CoreError> {
+fn eval_or_rejects_non_bool() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -717,7 +714,7 @@ fn eval_or_rejects_non_bool() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(1)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Or, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "Or with non-bool right must fail"
     );
@@ -725,7 +722,7 @@ fn eval_or_rejects_non_bool() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_not_rejects_non_bool() -> Result<(), CoreError> {
+fn eval_not_rejects_non_bool() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -734,10 +731,9 @@ fn eval_not_rejects_non_bool() -> Result<(), CoreError> {
 
     stack.push(SlotValue::I64(1)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Not, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "Not on non-bool must fail"
     );
     Ok(())
 }
-

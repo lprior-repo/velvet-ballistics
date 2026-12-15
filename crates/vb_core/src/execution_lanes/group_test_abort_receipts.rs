@@ -7,22 +7,26 @@ fn fixture() -> Result<(GroupControl, LaneToken, LaneToken), GroupError> {
     Ok((g, a, b))
 }
 
-fn finish_valid(g: &mut GroupControl, a: LaneToken, b: LaneToken) -> Result<(), GroupError> {
+fn finish_valid(
+    g: &mut GroupControl,
+    a: LaneToken,
+    b: LaneToken,
+) -> crate::test_assertions::LaneTestResult {
     let p = g.prepare_abort(AbortReason::Canceled)?;
     let receipt = GroupCommitReceipt::from_committed_event(p.event());
     let expected = GroupPhase::Draining(Termination::Failed(GroupFailure::Canceled));
-    assert_eq!(p.commit(receipt), Ok(GroupTransition::Changed(expected)));
-    assert_eq!(g.outcome(), GroupOutcome::Pending);
+    check_assert_eq!(p.commit(receipt), Ok(GroupTransition::Changed(expected)));
+    check_assert_eq!(g.outcome(), GroupOutcome::Pending);
     drain(g, a)?;
-    assert_eq!(g.outcome(), GroupOutcome::Pending);
+    check_assert_eq!(g.outcome(), GroupOutcome::Pending);
     drain(g, b)?;
-    assert_eq!(g.outcome(), GroupOutcome::Failed(GroupFailure::Canceled));
-    assert_eq!(g.live_count(), 0);
+    check_assert_eq!(g.outcome(), GroupOutcome::Failed(GroupFailure::Canceled));
+    check_assert_eq!(g.live_count(), 0);
     Ok(())
 }
 
 #[test]
-fn abort_reason_only_receipt() -> Result<(), GroupError> {
+fn abort_reason_only_receipt() -> crate::test_assertions::LaneTestResult {
     let (mut g, a, b) = fixture()?;
     let snapshot = g.clone();
     let p = g.prepare_abort(AbortReason::Canceled)?;
@@ -31,16 +35,16 @@ fn abort_reason_only_receipt() -> Result<(), GroupError> {
         kind: GroupEventKind::Aborted(AbortReason::ParentFailed),
         ..actual
     };
-    assert_eq!(
+    check_assert_eq!(
         p.commit(GroupCommitReceipt::from_committed_event(bad)),
         Err(GroupError::InvalidReceipt)
     );
-    assert_eq!(g, snapshot);
+    check_assert_eq!(g, snapshot);
     finish_valid(&mut g, a, b)
 }
 
 #[test]
-fn abort_revision_only_receipt() -> Result<(), GroupError> {
+fn abort_revision_only_receipt() -> crate::test_assertions::LaneTestResult {
     let (mut g, a, b) = fixture()?;
     let snapshot = g.clone();
     let p = g.prepare_abort(AbortReason::Canceled)?;
@@ -52,10 +56,10 @@ fn abort_revision_only_receipt() -> Result<(), GroupError> {
             .ok_or(GroupError::RevisionOverflow)?,
         ..actual
     };
-    assert_eq!(
+    check_assert_eq!(
         p.commit(GroupCommitReceipt::from_committed_event(bad)),
         Err(GroupError::InvalidReceipt)
     );
-    assert_eq!(g, snapshot);
+    check_assert_eq!(g, snapshot);
     finish_valid(&mut g, a, b)
 }

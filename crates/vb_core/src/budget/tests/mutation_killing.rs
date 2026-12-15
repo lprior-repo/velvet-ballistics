@@ -66,8 +66,10 @@ fn whole_workflow_budget_add_at_exact_limit() -> Result<(), String> {
         max_value_store_entries: 0,
         max_cost_units: 0,
     };
-    let mut usage = AggregateResourceUsage::default();
-    usage.max_steps_executable = 1000;
+    let usage = AggregateResourceUsage {
+        max_steps_executable: 1000,
+        ..AggregateResourceUsage::default()
+    };
     let expected = AggregateResourceUsage {
         max_step_budget_per_tick: 1000,
         max_transitions_per_tick: 1000,
@@ -236,8 +238,10 @@ fn whole_workflow_budget_capacity_at_exact_limit() -> Result<(), String> {
         max_value_store_entries: 0,
         max_cost_units: 0,
     };
-    let mut usage = AggregateResourceUsage::default();
-    usage.max_steps_executable = 1000;
+    let usage = AggregateResourceUsage {
+        max_steps_executable: 1000,
+        ..AggregateResourceUsage::default()
+    };
     let expected = AggregateResourceUsage {
         max_step_budget_per_tick: 1000,
         max_transitions_per_tick: 1000,

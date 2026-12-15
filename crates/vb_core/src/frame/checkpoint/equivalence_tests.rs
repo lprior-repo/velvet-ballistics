@@ -45,8 +45,8 @@ fn exact(checkpoint: Checkpoint) -> TestResult {
         .map_err(|error| format!("old checked constructor: {error:?}"))?;
     let actual = RunFrame::from_checkpoint_v1(checkpoint.clone())
         .map_err(|error| format!("checked checkpoint factory: {error:?}"))?;
-    assert_eq!(actual, expected);
-    assert_eq!(actual.checkpoint_v1(), checkpoint);
+    check_assert_eq!(actual, expected);
+    check_assert_eq!(actual.checkpoint_v1(), checkpoint);
     Ok(())
 }
 
@@ -89,14 +89,14 @@ fn validation_errors_keep_exact_original_precedence() -> TestResult {
     let mut cp = base();
     cp.states = vec![State::Pending; usize::from(u16::MAX).saturating_add(1)];
     cp.slots = vec![None; usize::from(u16::MAX).saturating_add(1)];
-    assert_eq!(
+    check_assert_eq!(
         RunFrame::from_checkpoint_v1(cp),
         Err(Error::StepCountOverflow)
     );
     let mut cp = base();
     cp.states.clear();
     cp.slots = vec![None; usize::from(u16::MAX).saturating_add(1)];
-    assert_eq!(
+    check_assert_eq!(
         RunFrame::from_checkpoint_v1(cp),
         Err(Error::SlotCountOverflow)
     );
@@ -106,13 +106,13 @@ fn validation_errors_keep_exact_original_precedence() -> TestResult {
     cp.parallel_in_flight = 1;
     cp.max_parallel_in_flight = 0;
     cp.pc = StepIdx::MAX;
-    assert_eq!(RunFrame::from_checkpoint_v1(cp), Err(Error::EmptySteps));
+    check_assert_eq!(RunFrame::from_checkpoint_v1(cp), Err(Error::EmptySteps));
     let mut cp = base();
     cp.taint.clear();
     cp.parallel_in_flight = 1;
     cp.max_parallel_in_flight = 0;
     cp.pc = StepIdx::MAX;
-    assert_eq!(
+    check_assert_eq!(
         RunFrame::from_checkpoint_v1(cp),
         Err(Error::SlotTaintLengthMismatch)
     );
@@ -121,7 +121,7 @@ fn validation_errors_keep_exact_original_precedence() -> TestResult {
     cp.parallel_in_flight = 1;
     cp.max_parallel_in_flight = 0;
     cp.pc = StepIdx::MAX;
-    assert_eq!(
+    check_assert_eq!(
         RunFrame::from_checkpoint_v1(cp),
         Err(Error::TaintWithoutValue)
     );
@@ -129,23 +129,23 @@ fn validation_errors_keep_exact_original_precedence() -> TestResult {
     cp.parallel_in_flight = 1;
     cp.max_parallel_in_flight = 0;
     cp.pc = StepIdx::MAX;
-    assert_eq!(
+    check_assert_eq!(
         RunFrame::from_checkpoint_v1(cp),
         Err(Error::ParallelCountOutOfBounds)
     );
     let mut cp = base();
     cp.pc = StepIdx::MAX;
-    assert_eq!(RunFrame::from_checkpoint_v1(cp), Err(Error::InvalidFrame));
+    check_assert_eq!(RunFrame::from_checkpoint_v1(cp), Err(Error::InvalidFrame));
     for count in [1_u16, 8, u16::MAX] {
         let mut cp = base();
         cp.states = vec![State::Pending; usize::from(count)];
         cp.pc = StepIdx::new(count);
-        assert_eq!(RunFrame::from_checkpoint_v1(cp), Err(Error::InvalidFrame));
+        check_assert_eq!(RunFrame::from_checkpoint_v1(cp), Err(Error::InvalidFrame));
     }
     for taint in TAINTS.into_iter().skip(1) {
         let mut cp = base();
         cp.taint = vec![taint];
-        assert_eq!(
+        check_assert_eq!(
             RunFrame::from_checkpoint_v1(cp),
             Err(Error::TaintWithoutValue)
         );
@@ -187,12 +187,12 @@ fn all_64_replay_layout_seed_images_match_checked_new() -> TestResult {
             let image = reference.checkpoint_v1();
             let restored = RunFrame::from_checkpoint_v1(image.clone())
                 .map_err(|error| format!("checkpoint: {error:?}"))?;
-            assert_eq!(restored, reference);
-            assert_eq!(restored.checkpoint_v1(), image);
+            check_assert_eq!(restored, reference);
+            check_assert_eq!(restored.checkpoint_v1(), image);
             cases = cases.saturating_add(1);
         }
     }
-    assert_eq!(cases, 64);
+    check_assert_eq!(cases, 64);
     Ok(())
 }
 
@@ -230,9 +230,9 @@ proptest! {
         run in any::<u64>(), executed in any::<u64>(), selector in any::<u16>(),
         max_parallel in any::<u16>(), parallel in any::<u16>(),
     ) {
-        let pc = usize::from(selector) % states.len();
+        let pc = usize::from(selector).checked_rem(states.len()).ok_or_else(|| TestCaseError::fail("empty state fixture"))?;
         let (slots, taint): (Vec<_>, Vec<_>) = values.into_iter().map(|(value, taint)| (value, if value.is_none() { Taint::Clean } else { taint })).unzip();
-        let active = u32::from(parallel) % u32::from(max_parallel).saturating_add(1);
+        let active = u32::from(parallel).checked_rem(u32::from(max_parallel).saturating_add(1)).ok_or_else(|| TestCaseError::fail("zero bound"))?;
         let cp = Checkpoint { run_id: RunId::new(run), pc: StepIdx::new(u16::try_from(pc).map_err(|e| TestCaseError::fail(e.to_string()))?), executed, max_parallel_in_flight: max_parallel, parallel_in_flight: u16::try_from(active).map_err(|e| TestCaseError::fail(e.to_string()))?, states, slots, taint };
         let result = exact(cp);
         prop_assert_eq!(result.map_err(|error| error.to_string()), Ok(()));

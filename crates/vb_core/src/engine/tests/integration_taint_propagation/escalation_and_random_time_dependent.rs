@@ -1,4 +1,3 @@
-
 #[test]
 fn join_taint_never_lower_than_either_input() {
     let all = [
@@ -78,7 +77,6 @@ fn eval_expr_does_not_spontaneously_introduce_random_taint_from_clean_inputs() -
 
     ensure_equal(taint, Taint::Clean)
 }
-
 
 #[test]
 fn finish_run_preserves_time_dependent_taint_in_finished_signal() -> Result<(), String> {
@@ -184,7 +182,6 @@ fn resume_action_completion_preserves_random_taint() -> Result<(), String> {
     ensure_equal(taint, Taint::Random)
 }
 
-
 #[test]
 fn eval_expr_returns_random_when_any_loaded_slot_is_random() -> Result<(), String> {
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))].into_boxed_slice();
@@ -228,7 +225,6 @@ fn eval_expr_returns_max_taint_among_time_dependent_random_secret() -> Result<()
 
     ensure_equal(taint, Taint::TimeDependent)
 }
-
 
 #[test]
 fn build_object_with_taint_returns_random_when_any_field_is_random() -> Result<(), String> {
@@ -318,6 +314,11 @@ fn build_object_with_taint_stores_random_field_taint_in_value_store() -> Result<
 
     let stored_fields = store.object(obj).map_err(|e| e.to_string())?;
     ensure_equal(stored_fields.len(), 1)?;
-    ensure_equal(stored_fields[0].taint, Taint::Random)
+    ensure_equal(
+        stored_fields
+            .first()
+            .ok_or("missing stored_fields entry 0")?
+            .taint,
+        Taint::Random,
+    )
 }
-

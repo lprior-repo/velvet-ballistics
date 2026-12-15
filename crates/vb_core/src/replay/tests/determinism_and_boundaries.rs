@@ -1,6 +1,5 @@
-
 #[test]
-fn replay_step_by_step_equals_full_replay() -> Result<(), CoreError> {
+fn replay_step_by_step_equals_full_replay() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -61,7 +60,7 @@ fn replay_step_by_step_equals_full_replay() -> Result<(), CoreError> {
             .map_err(replay_err_to_core)
     })?;
 
-    assert_eq!(step_run.pc(), full_frame.pc());
+    check_assert_eq!(step_run.pc(), full_frame.pc());
     for slot in 0..3u16 {
         let step_val = *step_run.read_slot(SlotIdx::new(slot)).map_err(|_| {
             CoreError::InternalInvariantViolation {
@@ -73,13 +72,13 @@ fn replay_step_by_step_equals_full_replay() -> Result<(), CoreError> {
                 reason: "full frame read error".into(),
             }
         })?;
-        assert_eq!(step_val, full_val, "slot {slot} mismatch");
+        check_assert_eq!(step_val, full_val, "slot {slot} mismatch");
     }
     Ok(())
 }
 
 #[test]
-fn replay_idempotent_twice_returns_same_result() -> Result<(), CoreError> {
+fn replay_idempotent_twice_returns_same_result() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -121,7 +120,7 @@ fn replay_idempotent_twice_returns_same_result() -> Result<(), CoreError> {
         .replay_frame_up_to(StepIdx::new(2), &mut store_b)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(frame_a.pc(), frame_b.pc());
+    check_assert_eq!(frame_a.pc(), frame_b.pc());
     for slot in 0..2u16 {
         let val_a = *frame_a.read_slot(SlotIdx::new(slot)).map_err(|_| {
             CoreError::InternalInvariantViolation {
@@ -133,13 +132,14 @@ fn replay_idempotent_twice_returns_same_result() -> Result<(), CoreError> {
                 reason: "frame_b read error".into(),
             }
         })?;
-        assert_eq!(val_a, val_b, "slot {slot} mismatch between idempotent runs");
+        check_assert_eq!(val_a, val_b, "slot {slot} mismatch between idempotent runs");
     }
     Ok(())
 }
 
 #[test]
-fn independent_runs_with_same_plan_produce_identical_state() -> Result<(), CoreError> {
+fn independent_runs_with_same_plan_produce_identical_state()
+-> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -191,7 +191,7 @@ fn independent_runs_with_same_plan_produce_identical_state() -> Result<(), CoreE
         .replay_frame_up_to(StepIdx::new(3), &mut store_b)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(frame_a.pc(), frame_b.pc());
+    check_assert_eq!(frame_a.pc(), frame_b.pc());
     for slot in 0..3u16 {
         let val_a = *frame_a.read_slot(SlotIdx::new(slot)).map_err(|_| {
             CoreError::InternalInvariantViolation {
@@ -203,13 +203,13 @@ fn independent_runs_with_same_plan_produce_identical_state() -> Result<(), CoreE
                 reason: "frame_b read error".into(),
             }
         })?;
-        assert_eq!(val_a, val_b, "independent runs slot {slot} mismatch");
+        check_assert_eq!(val_a, val_b, "independent runs slot {slot} mismatch");
     }
     Ok(())
 }
 
 #[test]
-fn replay_from_intermediate_snapshot() -> Result<(), CoreError> {
+fn replay_from_intermediate_snapshot() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -263,9 +263,9 @@ fn replay_from_intermediate_snapshot() -> Result<(), CoreError> {
         .replay_frame_through(StepIdx::new(1), &mut store_snap)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(*snap_frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(10));
-    assert_eq!(*snap_frame.read_slot(SlotIdx::new(1))?, SlotValue::I64(20));
-    assert_eq!(snap_frame.pc(), StepIdx::new(2));
+    check_assert_eq!(*snap_frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(10));
+    check_assert_eq!(*snap_frame.read_slot(SlotIdx::new(1))?, SlotValue::I64(20));
+    check_assert_eq!(snap_frame.pc(), StepIdx::new(2));
 
     let step_count = plan.node_count();
     let slot_count = plan.slot_count();
@@ -282,8 +282,8 @@ fn replay_from_intermediate_snapshot() -> Result<(), CoreError> {
     super::step::replay_step(node, &mut resume_run, &mut resume_store, &plan)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(*resume_run.read_slot(SlotIdx::new(2))?, SlotValue::I64(30));
-    assert_eq!(
+    check_assert_eq!(*resume_run.read_slot(SlotIdx::new(2))?, SlotValue::I64(30));
+    check_assert_eq!(
         *resume_run.read_slot(SlotIdx::new(2))?,
         *frame_full.read_slot(SlotIdx::new(2))?,
         "intermediate snapshot ran ahead of full replay"
@@ -291,9 +291,8 @@ fn replay_from_intermediate_snapshot() -> Result<(), CoreError> {
     Ok(())
 }
 
-
 #[test]
-fn replay_choose_expr_i64_max_boundary_expression() -> Result<(), CoreError> {
+fn replay_choose_expr_i64_max_boundary_expression() -> Result<(), Box<dyn std::error::Error>> {
     let expr_gt = ExprProgram::try_from_ops(
         vec![
             ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -363,17 +362,18 @@ fn replay_choose_expr_i64_max_boundary_expression() -> Result<(), CoreError> {
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(1));
+            check_assert_eq!(next, StepIdx::new(1));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "i64::MAX > i64::MAX-1 should be true".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_choose_expr_i64_min_boundary_expression() -> Result<(), CoreError> {
+fn replay_choose_expr_i64_min_boundary_expression() -> Result<(), Box<dyn std::error::Error>> {
     let expr_lt = ExprProgram::try_from_ops(
         vec![
             ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -443,17 +443,18 @@ fn replay_choose_expr_i64_min_boundary_expression() -> Result<(), CoreError> {
 
     match action {
         ReplayAction::Continue(next) => {
-            assert_eq!(next, StepIdx::new(1));
+            check_assert_eq!(next, StepIdx::new(1));
             Ok(())
         }
         _ => Err(CoreError::InternalInvariantViolation {
             reason: "i64::MIN < i64::MIN+1 should be true".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_setconst_with_i64_max_value() -> Result<(), CoreError> {
+fn replay_setconst_with_i64_max_value() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -482,12 +483,12 @@ fn replay_setconst_with_i64_max_value() -> Result<(), CoreError> {
         .replay_frame_through(StepIdx::new(0), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(i64::MAX));
+    check_assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(i64::MAX));
     Ok(())
 }
 
 #[test]
-fn replay_setconst_with_i64_min_value() -> Result<(), CoreError> {
+fn replay_setconst_with_i64_min_value() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -516,12 +517,12 @@ fn replay_setconst_with_i64_min_value() -> Result<(), CoreError> {
         .replay_frame_through(StepIdx::new(0), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(i64::MIN));
+    check_assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(i64::MIN));
     Ok(())
 }
 
 #[test]
-fn replay_setconst_with_i64_zero() -> Result<(), CoreError> {
+fn replay_setconst_with_i64_zero() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -550,6 +551,6 @@ fn replay_setconst_with_i64_zero() -> Result<(), CoreError> {
         .replay_frame_through(StepIdx::new(0), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(0));
+    check_assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(0));
     Ok(())
 }

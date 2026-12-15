@@ -3,22 +3,23 @@ use crate::action::compute_action_idempotency_key;
 use crate::ids::{ActionId, RunId, SeqNo, StepIdx};
 
 #[test]
-fn grant_id_and_both_signature_halves_survive_wire_roundtrip() -> Result<(), postcard::Error> {
+fn grant_id_and_both_signature_halves_survive_wire_roundtrip()
+-> Result<(), Box<dyn std::error::Error>> {
     let id = u64::MAX;
     let bytes = core::array::from_fn(|i| u8::try_from(i).map_or(0, core::convert::identity));
     let wire = postcard::to_allocvec(&(GrantId::new(id), GrantSignature::from_bytes(bytes)))?;
     let (decoded_id, signature): (GrantId, GrantSignature) = postcard::from_bytes(&wire)?;
-    assert_eq!(decoded_id.get(), id);
-    assert_eq!(signature.as_bytes(), bytes);
+    check_assert_eq!(decoded_id.get(), id);
+    check_assert_eq!(signature.as_bytes(), bytes);
     Ok(())
 }
 
-fn issuer() -> ApproverId {
-    ApproverId::new("grant-issuer".into()).unwrap()
+fn issuer() -> Result<ApproverId, String> {
+    ApproverId::new("grant-issuer".into()).ok_or_else(|| "invalid approver fixture".to_string())
 }
 
-fn subject() -> ApproverId {
-    ApproverId::new("run-subject".into()).unwrap()
+fn subject() -> Result<ApproverId, String> {
+    ApproverId::new("run-subject".into()).ok_or_else(|| "invalid approver fixture".to_string())
 }
 
 fn artifact() -> WorkflowDigest {
@@ -61,11 +62,11 @@ fn ticket() -> ActionTicket {
     }
 }
 
-fn params() -> ScopedGrantParams {
-    ScopedGrantParams {
+fn params() -> Result<ScopedGrantParams, String> {
+    Ok(ScopedGrantParams {
         id: GrantId::new(9),
-        issuer: issuer(),
-        subject: subject(),
+        issuer: issuer()?,
+        subject: subject()?,
         capability: capability(),
         scope: scope(),
         mode: GrantAdmissionMode::StrictExact,
@@ -77,268 +78,289 @@ fn params() -> ScopedGrantParams {
         break_glass: false,
         approval_receipt: receipt(),
         signature: None,
-    }
+    })
 }
 
-fn grant() -> ScopedGrant {
-    ScopedGrant::issue(params(), artifact(), ticket()).unwrap()
+fn grant() -> Result<ScopedGrant, String> {
+    ScopedGrant::issue(params()?, artifact(), ticket())
+        .map_err(|e| format!("fixture construction failed: {e:?}"))
 }
 
-fn ctx() -> GrantDispatchContext {
-    GrantDispatchContext::new(
+fn ctx() -> Result<GrantDispatchContext, String> {
+    Ok(GrantDispatchContext::new(
         artifact(),
         ticket(),
         scope(),
-        issuer(),
-        subject(),
+        issuer()?,
+        subject()?,
         GrantTimeMs::new(1_500),
         RevocationEpoch::new(1),
         false,
-    )
+    ))
 }
 
 #[test]
-fn issue_valid_grant_records_bindings() {
-    let grant = grant();
-    assert_eq!(grant.id, GrantId::new(9));
-    assert_eq!(grant.issuer, issuer());
-    assert_eq!(grant.subject, subject());
-    assert_eq!(grant.artifact, artifact());
-    assert_eq!(grant.ticket, ticket());
-    assert_eq!(grant.capability, capability());
-    assert_eq!(grant.scope, scope());
-    assert!(matches!(grant.mode, GrantAdmissionMode::StrictExact));
-    assert_eq!(grant.revocation_epoch, RevocationEpoch::new(1));
-    assert!(!grant.break_glass);
-    assert_eq!(grant.approval_receipt, receipt());
+fn issue_valid_grant_records_bindings() -> Result<(), String> {
+    let grant = grant()?;
+    check_assert_eq!(grant.id, GrantId::new(9));
+    check_assert_eq!(grant.issuer, issuer()?);
+    check_assert_eq!(grant.subject, subject()?);
+    check_assert_eq!(grant.artifact, artifact());
+    check_assert_eq!(grant.ticket, ticket());
+    check_assert_eq!(grant.capability, capability());
+    check_assert_eq!(grant.scope, scope());
+    check_condition!(matches!(grant.mode, GrantAdmissionMode::StrictExact));
+    check_assert_eq!(grant.revocation_epoch, RevocationEpoch::new(1));
+    check_condition!(!grant.break_glass);
+    check_assert_eq!(grant.approval_receipt, receipt());
+    Ok(())
 }
 
 #[test]
-fn issue_rejects_empty_window() {
-    let mut empty = params();
+fn issue_rejects_empty_window() -> Result<(), String> {
+    let mut empty = params()?;
     empty.issued_at = GrantTimeMs::new(2_000);
     empty.expires_at = GrantTimeMs::new(2_000);
-    assert_eq!(
+    check_assert_eq!(
         ScopedGrant::issue(empty, artifact(), ticket()),
         Err(GrantError::EmptyWindow)
     );
 
-    let mut inverted = params();
+    let mut inverted = params()?;
     inverted.issued_at = GrantTimeMs::new(3_000);
     inverted.expires_at = GrantTimeMs::new(2_000);
-    assert_eq!(
+    check_assert_eq!(
         ScopedGrant::issue(inverted, artifact(), ticket()),
         Err(GrantError::EmptyWindow)
     );
+    Ok(())
 }
 
 #[test]
-fn issue_rejects_missing_receipt() {
-    let mut missing = params();
+fn issue_rejects_missing_receipt() -> Result<(), String> {
+    let mut missing = params()?;
     missing.approval_receipt = GateDigest::from_bytes([0u8; 32]);
-    assert_eq!(
+    check_assert_eq!(
         ScopedGrant::issue(missing, artifact(), ticket()),
         Err(GrantError::MissingApprovalReceipt)
     );
+    Ok(())
 }
 
 #[test]
-fn issue_rejects_chained_issuance() {
-    let mut chained = params();
+fn issue_rejects_chained_issuance() -> Result<(), String> {
+    let mut chained = params()?;
     chained.delegated_from = Some(GrantId::new(1));
-    assert_eq!(
+    check_assert_eq!(
         ScopedGrant::issue(chained, artifact(), ticket()),
         Err(GrantError::DelegationViolation)
     );
+    Ok(())
 }
 
 #[test]
-fn issue_rejects_capability_action_mismatch() {
-    let mut mismatched = params();
+fn issue_rejects_capability_action_mismatch() -> Result<(), String> {
+    let mut mismatched = params()?;
     mismatched.capability = Capability::new("velvet.register.write".into(), ActionId::new(4));
-    assert_eq!(
+    check_assert_eq!(
         ScopedGrant::issue(mismatched, artifact(), ticket()),
         Err(GrantError::CapabilityMismatch)
     );
+    Ok(())
 }
 
 #[test]
-fn issue_rejects_bad_ticket() {
+fn issue_rejects_bad_ticket() -> Result<(), String> {
     let mut bad_key = ticket();
     bad_key.idempotency_key = 0;
-    assert_eq!(
-        ScopedGrant::issue(params(), artifact(), bad_key),
+    check_assert_eq!(
+        ScopedGrant::issue(params()?, artifact(), bad_key),
         Err(GrantError::InvalidTicket)
     );
 
     let mut no_attempt = ticket();
     no_attempt.attempt = 0;
-    assert_eq!(
-        ScopedGrant::issue(params(), artifact(), no_attempt),
+    check_assert_eq!(
+        ScopedGrant::issue(params()?, artifact(), no_attempt),
         Err(GrantError::InvalidTicket)
     );
+    Ok(())
 }
 
 #[test]
-fn execute_ok_inside_window_and_at_issue_bound() {
-    let grant = grant();
-    assert_eq!(grant.verify_for_execute(&ctx(), &[]), Ok(()));
+fn execute_ok_inside_window_and_at_issue_bound() -> Result<(), String> {
+    let grant = grant()?;
+    check_assert_eq!(grant.verify_for_execute(&ctx()?, &[]), Ok(()));
 
-    let mut at_issue = ctx();
+    let mut at_issue = ctx()?;
     at_issue.now_ms = GrantTimeMs::new(1_000);
-    assert_eq!(grant.verify_for_execute(&at_issue, &[]), Ok(()));
+    check_assert_eq!(grant.verify_for_execute(&at_issue, &[]), Ok(()));
+    Ok(())
 }
 
 #[test]
-fn execute_rejects_expiry_bound_and_outside_window() {
-    let grant = grant();
+fn execute_rejects_expiry_bound_and_outside_window() -> Result<(), String> {
+    let grant = grant()?;
 
-    let mut at_expiry = ctx();
+    let mut at_expiry = ctx()?;
     at_expiry.now_ms = GrantTimeMs::new(2_000);
-    assert_eq!(
+    check_assert_eq!(
         grant.verify_for_execute(&at_expiry, &[]),
         Err(GrantError::Expired)
     );
 
-    let mut early = ctx();
+    let mut early = ctx()?;
     early.now_ms = GrantTimeMs::new(999);
-    assert_eq!(
+    check_assert_eq!(
         grant.verify_for_execute(&early, &[]),
         Err(GrantError::NotYetValid)
     );
+    Ok(())
 }
 
 #[test]
-fn execute_rejects_each_binding_mismatch() {
-    let grant = grant();
+fn execute_rejects_each_binding_mismatch() -> Result<(), Box<dyn std::error::Error>> {
+    let grant = grant()?;
 
-    let mut wrong_issuer = ctx();
-    wrong_issuer.expected_issuer = ApproverId::new("other-issuer".into()).unwrap();
-    assert_eq!(
+    let mut wrong_issuer = ctx()?;
+    wrong_issuer.expected_issuer =
+        ApproverId::new("other-issuer".into()).ok_or("invalid approver")?;
+    check_assert_eq!(
         grant.verify_for_execute(&wrong_issuer, &[]),
         Err(GrantError::IssuerMismatch)
     );
 
-    let mut wrong_subject = ctx();
-    wrong_subject.expected_subject = ApproverId::new("other-subject".into()).unwrap();
-    assert_eq!(
+    let mut wrong_subject = ctx()?;
+    wrong_subject.expected_subject =
+        ApproverId::new("other-subject".into()).ok_or("invalid approver")?;
+    check_assert_eq!(
         grant.verify_for_execute(&wrong_subject, &[]),
         Err(GrantError::SubjectMismatch)
     );
 
-    let mut wrong_artifact = ctx();
+    let mut wrong_artifact = ctx()?;
     wrong_artifact.artifact = WorkflowDigest::from_bytes([0x33u8; 32]);
-    assert_eq!(
+    check_assert_eq!(
         grant.verify_for_execute(&wrong_artifact, &[]),
         Err(GrantError::ArtifactMismatch)
     );
 
-    let mut wrong_ticket = ctx();
+    let mut wrong_ticket = ctx()?;
     let mut other = ticket();
     other.seq = SeqNo::new(4);
     wrong_ticket.ticket = other;
-    assert_eq!(
+    check_assert_eq!(
         grant.verify_for_execute(&wrong_ticket, &[]),
         Err(GrantError::TicketMismatch)
     );
 
-    let mut broad_scope = ctx();
+    let mut broad_scope = ctx()?;
     broad_scope.declared_scope = CapabilityScopeSpec {
         namespace: 15,
         key: 30,
     };
-    assert_eq!(
+    check_assert_eq!(
         grant.verify_for_execute(&broad_scope, &[]),
         Err(GrantError::ScopeMismatch)
     );
+    Ok(())
 }
 
 #[test]
-fn execute_rejects_revocation_epoch_and_revoked_id() {
-    let grant = grant();
+fn execute_rejects_revocation_epoch_and_revoked_id() -> Result<(), String> {
+    let grant = grant()?;
 
-    let mut future_epoch = ctx();
+    let mut future_epoch = ctx()?;
     future_epoch.min_epoch = RevocationEpoch::new(2);
-    assert_eq!(
+    check_assert_eq!(
         grant.verify_for_execute(&future_epoch, &[]),
         Err(GrantError::StaleEpoch)
     );
 
-    assert_eq!(
-        grant.verify_for_execute(&ctx(), &[GrantId::new(9)]),
+    check_assert_eq!(
+        grant.verify_for_execute(&ctx()?, &[GrantId::new(9)]),
         Err(GrantError::Revoked)
     );
-    assert!(grant.verify_for_execute(&ctx(), &[GrantId::new(8)]).is_ok());
+    check_condition!(
+        grant
+            .verify_for_execute(&ctx()?, &[GrantId::new(8)])
+            .is_ok()
+    );
+    Ok(())
 }
 
 #[test]
-fn execute_rejects_oversized_revocation_view() {
-    let grant = grant();
+fn execute_rejects_oversized_revocation_view() -> Result<(), String> {
+    let grant = grant()?;
     let oversized = vec![GrantId::new(0); MAX_REVOKED_IDS + 1];
-    assert_eq!(
-        grant.verify_for_execute(&ctx(), &oversized),
+    check_assert_eq!(
+        grant.verify_for_execute(&ctx()?, &oversized),
         Err(GrantError::TooManyRevokedIds)
     );
+    Ok(())
 }
 
 #[test]
-fn reconcile_ignores_expiry_and_revocation() {
-    let grant = grant();
+fn reconcile_ignores_expiry_and_revocation() -> Result<(), String> {
+    let grant = grant()?;
 
-    let mut expired = ctx();
+    let mut expired = ctx()?;
     expired.now_ms = GrantTimeMs::new(9_999);
     expired.min_epoch = RevocationEpoch::new(99);
-    assert!(grant.verify_for_reconcile(&expired).is_ok());
-    assert_eq!(
+    check_condition!(grant.verify_for_reconcile(&expired).is_ok());
+    check_assert_eq!(
         grant.verify_for_execute(&expired, &[GrantId::new(9)]),
         Err(GrantError::Expired)
     );
+    Ok(())
 }
 
 #[test]
 fn grant_postcard_roundtrip_is_stable() -> Result<(), Box<dyn std::error::Error>> {
-    let grant = grant();
-    assert_eq!(grant.clone().authority(), grant.authority());
-    assert_eq!(grant.verify_for_execute(&ctx(), &[]), Ok(()));
+    let grant = grant()?;
+    check_assert_eq!(grant.clone().authority(), grant.authority());
+    check_assert_eq!(grant.verify_for_execute(&ctx()?, &[]), Ok(()));
     let bytes = postcard::to_allocvec(&grant)?;
     let decoded: ScopedGrant = postcard::from_bytes(&bytes)?;
-    assert_eq!(postcard::to_allocvec(&decoded)?, bytes);
-    assert_eq!(decoded.authority(), super::ScopedGrantAuthority::Untrusted);
-    assert_eq!(decoded.id, grant.id);
-    assert_eq!(decoded.ticket, grant.ticket);
-    assert_eq!(decoded.scope, grant.scope);
-    assert_eq!(
-        decoded.verify_for_execute(&ctx(), &[]),
+    check_assert_eq!(postcard::to_allocvec(&decoded)?, bytes);
+    check_assert_eq!(decoded.authority(), super::ScopedGrantAuthority::Untrusted);
+    check_assert_eq!(decoded.id, grant.id);
+    check_assert_eq!(decoded.ticket, grant.ticket);
+    check_assert_eq!(decoded.scope, grant.scope);
+    check_assert_eq!(
+        decoded.verify_for_execute(&ctx()?, &[]),
         Err(GrantError::UntrustedAuthority)
     );
 
-    let mut expired = ctx();
+    let mut expired = ctx()?;
     expired.now_ms = GrantTimeMs::new(2_000);
-    assert_eq!(
+    check_assert_eq!(
         decoded.verify_for_execute(&expired, &[]),
         Err(GrantError::Expired)
     );
     Ok(())
 }
 
-fn grant_with_mode(mode: GrantAdmissionMode) -> ScopedGrant {
-    let mut issued = params();
+fn grant_with_mode(mode: GrantAdmissionMode) -> Result<ScopedGrant, String> {
+    let mut issued = params()?;
     issued.mode = mode;
-    ScopedGrant::issue(issued, artifact(), ticket()).unwrap()
+    ScopedGrant::issue(issued, artifact(), ticket())
+        .map_err(|e| format!("fixture construction failed: {e:?}"))
 }
 
 #[test]
 fn grant_scope_admits_matrix_covers_all_modes() {
     let a = scope_at(29);
     let b = scope_at(30);
-    let cases: [(
-        &[CapabilityScopeSpec],
-        &[CapabilityScopeSpec],
+    type ScopeCase<'a> = (
+        &'a [CapabilityScopeSpec],
+        &'a [CapabilityScopeSpec],
         bool,
         bool,
         bool,
         bool,
-    ); 10] = [
+    );
+    let cases: [ScopeCase<'_>; 10] = [
         (&[a], &[a], false, true, true, true),
         (&[a], &[a], true, true, true, true),
         (&[b, a], &[a, b], false, true, true, true),
@@ -382,55 +404,59 @@ fn grant_scope_admits_matrix_covers_all_modes() {
 }
 
 #[test]
-fn issue_records_strict_narrow_and_prod_default_modes() {
-    let narrow = grant_with_mode(GrantAdmissionMode::StrictNarrow);
-    assert!(matches!(narrow.mode, GrantAdmissionMode::StrictNarrow));
-    let bytes = postcard::to_allocvec(&narrow).unwrap();
-    let decoded: ScopedGrant = postcard::from_bytes(&bytes).unwrap();
-    assert!(matches!(decoded.mode, GrantAdmissionMode::StrictNarrow));
+fn issue_records_strict_narrow_and_prod_default_modes() -> Result<(), Box<dyn std::error::Error>> {
+    let narrow = grant_with_mode(GrantAdmissionMode::StrictNarrow)?;
+    check_condition!(matches!(narrow.mode, GrantAdmissionMode::StrictNarrow));
+    let bytes = postcard::to_allocvec(&narrow)?;
+    let decoded: ScopedGrant = postcard::from_bytes(&bytes)?;
+    check_condition!(matches!(decoded.mode, GrantAdmissionMode::StrictNarrow));
 
-    let prod = grant_with_mode(GrantAdmissionMode::ProdDefault);
-    assert!(matches!(prod.mode, GrantAdmissionMode::ProdDefault));
+    let prod = grant_with_mode(GrantAdmissionMode::ProdDefault)?;
+    check_condition!(matches!(prod.mode, GrantAdmissionMode::ProdDefault));
+    Ok(())
 }
 
 #[test]
-fn execute_admits_equal_scope_under_narrow_and_prod_default() {
-    let narrow = grant_with_mode(GrantAdmissionMode::StrictNarrow);
-    assert!(narrow.verify_for_execute(&ctx(), &[]).is_ok());
+fn execute_admits_equal_scope_under_narrow_and_prod_default() -> Result<(), String> {
+    let narrow = grant_with_mode(GrantAdmissionMode::StrictNarrow)?;
+    check_condition!(narrow.verify_for_execute(&ctx()?, &[]).is_ok());
 
-    let prod = grant_with_mode(GrantAdmissionMode::ProdDefault);
-    assert!(prod.verify_for_execute(&ctx(), &[]).is_ok());
+    let prod = grant_with_mode(GrantAdmissionMode::ProdDefault)?;
+    check_condition!(prod.verify_for_execute(&ctx()?, &[]).is_ok());
+    Ok(())
 }
 
 #[test]
-fn execute_rejects_mismatched_scope_under_narrow_with_or_without_suspend() {
-    let narrow = grant_with_mode(GrantAdmissionMode::StrictNarrow);
+fn execute_rejects_mismatched_scope_under_narrow_with_or_without_suspend() -> Result<(), String> {
+    let narrow = grant_with_mode(GrantAdmissionMode::StrictNarrow)?;
 
-    let mut declared_other = ctx();
+    let mut declared_other = ctx()?;
     declared_other.declared_scope = scope_at(30);
-    assert_eq!(
+    check_assert_eq!(
         narrow.verify_for_execute(&declared_other, &[]),
         Err(GrantError::ScopeMismatch)
     );
 
-    let mut suspending = ctx();
+    let mut suspending = ctx()?;
     suspending.declared_scope = scope_at(30);
     suspending.can_suspend_at_missing_grant_gates = true;
-    assert_eq!(
+    check_assert_eq!(
         narrow.verify_for_execute(&suspending, &[]),
         Err(GrantError::ScopeMismatch)
     );
+    Ok(())
 }
 
 #[test]
-fn execute_rejects_mismatched_scope_under_prod_default() {
-    let prod = grant_with_mode(GrantAdmissionMode::ProdDefault);
-    let mut declared_other = ctx();
+fn execute_rejects_mismatched_scope_under_prod_default() -> Result<(), String> {
+    let prod = grant_with_mode(GrantAdmissionMode::ProdDefault)?;
+    let mut declared_other = ctx()?;
     declared_other.declared_scope = scope_at(30);
-    assert_eq!(
+    check_assert_eq!(
         prod.verify_for_execute(&declared_other, &[]),
         Err(GrantError::ScopeMismatch)
     );
+    Ok(())
 }
 
 #[test]
@@ -512,95 +538,97 @@ fn bound_approval_receipt() -> Result<BoundApprovalReceipt, String> {
 #[test]
 fn execute_accepts_bound_gate_grant_with_matching_receipt_digest() -> Result<(), String> {
     let approval = bound_approval_receipt()?;
-    let bound = ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &approval)
+    let bound = ScopedGrant::issue_for_bound_gate(params()?, artifact(), ticket(), &approval)
         .map_err(|e| e.to_string())?;
-    assert_eq!(
+    check_assert_eq!(
         bound.authority(),
         ScopedGrantAuthority::BoundGate {
             receipt_digest: approval.digest,
         }
     );
-    assert_eq!(bound.verify_for_execute(&ctx(), &[]), Ok(()));
+    check_assert_eq!(bound.verify_for_execute(&ctx()?, &[]), Ok(()));
     Ok(())
 }
 
 #[test]
 fn execute_rejects_bound_gate_grant_with_tampered_approval_receipt() -> Result<(), String> {
     let approval = bound_approval_receipt()?;
-    let mut bound = ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &approval)
+    let mut bound = ScopedGrant::issue_for_bound_gate(params()?, artifact(), ticket(), &approval)
         .map_err(|e| e.to_string())?;
     bound.approval_receipt = GateDigest::from_bytes([0x99u8; 32]);
-    assert_eq!(
-        bound.verify_for_execute(&ctx(), &[]),
+    check_assert_eq!(
+        bound.verify_for_execute(&ctx()?, &[]),
         Err(GrantError::GateReceiptMismatch)
     );
     Ok(())
 }
 
 #[test]
-fn issue_and_verify_reject_whitespace_only_capability_name() {
-    let mut blank = params();
+fn issue_and_verify_reject_whitespace_only_capability_name() -> Result<(), String> {
+    let mut blank = params()?;
     blank.capability = Capability::new(Box::from("   "), ActionId::new(0));
-    assert_eq!(
+    check_assert_eq!(
         ScopedGrant::issue(blank, artifact(), ticket()),
         Err(GrantError::EmptyCapability)
     );
 
-    let mut mutated = grant();
+    let mut mutated = grant()?;
     mutated.capability = Capability::new(Box::from("\t "), ActionId::new(0));
-    assert_eq!(
-        mutated.verify_for_execute(&ctx(), &[]),
+    check_assert_eq!(
+        mutated.verify_for_execute(&ctx()?, &[]),
         Err(GrantError::EmptyCapability)
     );
-    assert_eq!(
-        mutated.verify_for_reconcile(&ctx()),
+    check_assert_eq!(
+        mutated.verify_for_reconcile(&ctx()?),
         Err(GrantError::EmptyCapability)
     );
+    Ok(())
 }
 
 #[test]
-fn verify_identity_rejects_invalid_ticket_and_empty_window() {
+fn verify_identity_rejects_invalid_ticket_and_empty_window() -> Result<(), String> {
     let mut zero_attempt_ticket = ticket();
     zero_attempt_ticket.attempt = 0;
-    let mut mutated_ticket = grant();
+    let mut mutated_ticket = grant()?;
     mutated_ticket.ticket = zero_attempt_ticket;
-    let mut matching_ctx = ctx();
+    let mut matching_ctx = ctx()?;
     matching_ctx.ticket = zero_attempt_ticket;
-    assert_eq!(
+    check_assert_eq!(
         mutated_ticket.verify_for_reconcile(&matching_ctx),
         Err(GrantError::InvalidTicket)
     );
-    assert_eq!(
+    check_assert_eq!(
         mutated_ticket.verify_for_execute(&matching_ctx, &[]),
         Err(GrantError::InvalidTicket)
     );
 
     let mut bad_key_ticket = ticket();
     bad_key_ticket.idempotency_key = 0;
-    let mut mutated_key = grant();
+    let mut mutated_key = grant()?;
     mutated_key.ticket = bad_key_ticket;
-    let mut bad_key_ctx = ctx();
+    let mut bad_key_ctx = ctx()?;
     bad_key_ctx.ticket = bad_key_ticket;
-    assert_eq!(
+    check_assert_eq!(
         mutated_key.verify_for_reconcile(&bad_key_ctx),
         Err(GrantError::InvalidTicket)
     );
 
-    let mut empty_window = grant();
+    let mut empty_window = grant()?;
     empty_window.issued_at = GrantTimeMs::new(2_000);
     empty_window.expires_at = GrantTimeMs::new(2_000);
-    assert_eq!(
-        empty_window.verify_for_reconcile(&ctx()),
+    check_assert_eq!(
+        empty_window.verify_for_reconcile(&ctx()?),
         Err(GrantError::EmptyWindow)
     );
-    assert_eq!(
-        empty_window.verify_for_execute(&ctx(), &[]),
+    check_assert_eq!(
+        empty_window.verify_for_execute(&ctx()?, &[]),
         Err(GrantError::EmptyWindow)
     );
+    Ok(())
 }
 
 #[test]
-fn issue_for_bound_gate_rejects_malformed_approval_receipt() {
+fn issue_for_bound_gate_rejects_malformed_approval_receipt() -> Result<(), String> {
     use crate::manual_gate::{
         ApprovalReceipt, ApproverRole, GateBinding, GateDecision, GateId, OpeningSeq,
         OperatorTrust, RiskClass, SeparationOfDuties,
@@ -641,15 +669,15 @@ fn issue_for_bound_gate_rejects_malformed_approval_receipt() {
 
     let mut zero_gate = base.clone();
     zero_gate.receipt.gate = GateId::new(0);
-    assert_eq!(
-        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &zero_gate),
+    check_assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params()?, artifact(), ticket(), &zero_gate),
         Err(GrantError::GateReceiptMismatch)
     );
 
     let mut zero_v1_digest = base.clone();
     zero_v1_digest.receipt.digest = GateDigest::ZERO;
-    assert_eq!(
-        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &zero_v1_digest),
+    check_assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params()?, artifact(), ticket(), &zero_v1_digest),
         Err(GrantError::GateReceiptMismatch)
     );
 
@@ -657,8 +685,8 @@ fn issue_for_bound_gate_rejects_malformed_approval_receipt() {
     blank_approver.receipt.approver = ApproverId {
         value: String::from("  "),
     };
-    assert_eq!(
-        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &blank_approver),
+    check_assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params()?, artifact(), ticket(), &blank_approver),
         Err(GrantError::GateReceiptMismatch)
     );
 
@@ -666,8 +694,8 @@ fn issue_for_bound_gate_rejects_malformed_approval_receipt() {
     blank_requester.requester = ApproverId {
         value: String::from("  "),
     };
-    assert_eq!(
-        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &blank_requester),
+    check_assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params()?, artifact(), ticket(), &blank_requester),
         Err(GrantError::GateReceiptMismatch)
     );
 
@@ -675,8 +703,9 @@ fn issue_for_bound_gate_rejects_malformed_approval_receipt() {
     blank_role.approver_role = ApproverRole {
         name: String::from("  "),
     };
-    assert_eq!(
-        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &blank_role),
+    check_assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params()?, artifact(), ticket(), &blank_role),
         Err(GrantError::GateReceiptMismatch)
     );
+    Ok(())
 }

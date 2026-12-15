@@ -1,4 +1,3 @@
-
 #[test]
 fn join_taint_returns_secret_when_either_input_is_secret() {
     let result = join_taint(Taint::Clean, Taint::Secret);
@@ -87,7 +86,6 @@ fn join_taint_returns_second_arg_when_first_is_clean() {
         assert_eq!(result, b);
     }
 }
-
 
 #[test]
 fn runframe_new_creates_uninitialized_slots_with_clean_taint() -> Result<(), String> {
@@ -181,7 +179,6 @@ fn reinitialize_resets_all_slots_and_taint_to_clean() -> Result<(), String> {
     Ok(())
 }
 
-
 fn eval_workflow_with_slots(
     ops: Box<[ExprOp]>,
     slots: Vec<(SlotValue, Taint)>,
@@ -226,7 +223,15 @@ fn eval_workflow_with_slots(
 
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 1, 8)?;
     for (i, (value, taint)) in slots.iter().enumerate() {
-        run.write_slot_with_taint(SlotIdx::new(i as u16), *value, *taint)?;
+        run.write_slot_with_taint(
+            SlotIdx::new(
+                u16::try_from(i).map_err(|_| EngineError::InvalidCompiledWorkflow {
+                    reason: "slot index overflow",
+                })?,
+            ),
+            *value,
+            *taint,
+        )?;
     }
 
     let mut store = ValueStore::new();
@@ -313,4 +318,3 @@ fn eval_expr_load_slot_rejects_uninitialized_slot() -> Result<(), String> {
         other => Err(format!("expected SlotUninitialized, got: {other:?}")),
     }
 }
-

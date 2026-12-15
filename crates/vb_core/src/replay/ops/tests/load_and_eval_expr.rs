@@ -1,4 +1,3 @@
-
 #[test]
 fn eval_load_slot_succeeds() -> Result<(), CoreError> {
     let plan = make_minimal_plan_with_constants(vec![])?;
@@ -28,7 +27,7 @@ fn eval_load_slot_succeeds() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_load_slot_out_of_bounds_returns_error() -> Result<(), CoreError> {
+fn eval_load_slot_out_of_bounds_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(2)?;
     let mut store = ValueStore::new();
@@ -43,7 +42,7 @@ fn eval_load_slot_out_of_bounds_returns_error() -> Result<(), CoreError> {
         &mut stack,
         &mut taint,
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::SlotNotAvailable { .. })),
         "loading out-of-bounds slot must fail"
     );
@@ -159,7 +158,7 @@ fn eval_load_const_null() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_load_const_out_of_bounds_returns_error() -> Result<(), CoreError> {
+fn eval_load_const_out_of_bounds_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![ConstValue::I64(1)])?;
     let run = make_frame(2)?;
     let mut store = ValueStore::new();
@@ -174,13 +173,12 @@ fn eval_load_const_out_of_bounds_returns_error() -> Result<(), CoreError> {
         &mut stack,
         &mut taint,
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::Internal { .. })),
         "loading out-of-bounds constant must fail"
     );
     Ok(())
 }
-
 
 #[test]
 fn eval_load_accessor_object_field() -> Result<(), CoreError> {
@@ -349,7 +347,7 @@ fn eval_load_accessor_empty_path_returns_root() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_load_accessor_out_of_bounds_returns_error() -> Result<(), CoreError> {
+fn eval_load_accessor_out_of_bounds_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -364,16 +362,15 @@ fn eval_load_accessor_out_of_bounds_returns_error() -> Result<(), CoreError> {
         &mut stack,
         &mut taint,
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::Internal { .. })),
         "out-of-bounds accessor must fail"
     );
     Ok(())
 }
 
-
 #[test]
-fn eval_helper_op_with_wrong_types_returns_eval_failed() -> Result<(), CoreError> {
+fn eval_helper_op_with_wrong_types_returns_eval_failed() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(2)?;
     let mut store = ValueStore::new();
@@ -390,13 +387,12 @@ fn eval_helper_op_with_wrong_types_returns_eval_failed() -> Result<(), CoreError
         &mut stack,
         &mut taint,
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "Contains on non-symbols must fail evaluation, not panic"
     );
     Ok(())
 }
-
 
 #[test]
 fn eval_expr_for_replay_addition() -> Result<(), CoreError> {
@@ -498,7 +494,7 @@ fn eval_expr_for_replay_comparison_chain() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_expr_for_replay_with_uninitialized_slot() -> Result<(), CoreError> {
+fn eval_expr_for_replay_with_uninitialized_slot() -> Result<(), Box<dyn std::error::Error>> {
     let expr = make_expr_program(vec![ExprOp::LoadSlot(SlotIdx::new(0))])?;
 
     let plan = make_plan(
@@ -527,7 +523,7 @@ fn eval_expr_for_replay_with_uninitialized_slot() -> Result<(), CoreError> {
     let mut store = ValueStore::new();
 
     let result = eval_expr_for_replay(&plan, &run, &mut store, ExprIdx::new(0));
-    assert!(
+    check_condition!(
         result.is_err(),
         "expression loading uninitialized slot must fail"
     );
@@ -535,16 +531,15 @@ fn eval_expr_for_replay_with_uninitialized_slot() -> Result<(), CoreError> {
 }
 
 #[test]
-fn eval_expr_for_replay_out_of_bounds_expr() -> Result<(), CoreError> {
+fn eval_expr_for_replay_out_of_bounds_expr() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(2)?;
     let mut store = ValueStore::new();
 
     let result = eval_expr_for_replay(&plan, &run, &mut store, ExprIdx::new(99));
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::Internal { .. })),
         "out-of-bounds expression must fail"
     );
     Ok(())
 }
-

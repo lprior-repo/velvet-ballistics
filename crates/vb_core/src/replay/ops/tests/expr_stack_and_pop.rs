@@ -1,4 +1,3 @@
-
 #[test]
 fn expr_stack_push_pop_roundtrip() -> Result<(), CoreError> {
     let mut stack = ReplayExprStack::new(3).map_err(replay_err_to_core)?;
@@ -24,10 +23,10 @@ fn expr_stack_push_pop_roundtrip() -> Result<(), CoreError> {
 }
 
 #[test]
-fn expr_stack_pop_empty_returns_error() -> Result<(), CoreError> {
+fn expr_stack_pop_empty_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut stack = ReplayExprStack::new(4).map_err(replay_err_to_core)?;
     let result = stack.pop();
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { step }) if step == StepIdx::ZERO),
         "popping from empty stack must fail with ExpressionEvalFailed"
     );
@@ -35,11 +34,11 @@ fn expr_stack_pop_empty_returns_error() -> Result<(), CoreError> {
 }
 
 #[test]
-fn expr_stack_push_overflow_returns_error() -> Result<(), CoreError> {
+fn expr_stack_push_overflow_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut stack = ReplayExprStack::new(1).map_err(replay_err_to_core)?;
     stack.push(SlotValue::Null).map_err(replay_err_to_core)?;
     let overflow_result = stack.push(SlotValue::Null);
-    assert!(
+    check_condition!(
         matches!(overflow_result, Err(ReplayError::ExpressionEvalFailed { step }) if step == StepIdx::ZERO),
         "push overflow must fail with ExpressionEvalFailed"
     );
@@ -47,7 +46,7 @@ fn expr_stack_push_overflow_returns_error() -> Result<(), CoreError> {
 }
 
 #[test]
-fn expr_stack_max_capacity_boundary() -> Result<(), CoreError> {
+fn expr_stack_max_capacity_boundary() -> Result<(), Box<dyn std::error::Error>> {
     let mut stack = ReplayExprStack::new(MAX_EXPRESSION_STACK).map_err(replay_err_to_core)?;
     let values: [i64; 64] = [
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
@@ -58,13 +57,12 @@ fn expr_stack_max_capacity_boundary() -> Result<(), CoreError> {
         .iter()
         .try_for_each(|&i| stack.push(SlotValue::I64(i)).map_err(replay_err_to_core))?;
     let overflow_result = stack.push(SlotValue::Null);
-    assert!(
+    check_condition!(
         matches!(overflow_result, Err(ReplayError::ExpressionEvalFailed { step }) if step == StepIdx::ZERO),
         "push beyond capacity must fail with ExpressionEvalFailed"
     );
     Ok(())
 }
-
 
 #[test]
 fn pop_pair_returns_left_then_right() -> Result<(), CoreError> {
@@ -97,7 +95,7 @@ fn pop_i64_pair_succeeds_for_i64_values() -> Result<(), CoreError> {
 }
 
 #[test]
-fn pop_i64_pair_rejects_non_i64_left() -> Result<(), CoreError> {
+fn pop_i64_pair_rejects_non_i64_left() -> Result<(), Box<dyn std::error::Error>> {
     let mut stack = ReplayExprStack::new(4).map_err(replay_err_to_core)?;
     stack
         .push(SlotValue::Bool(true))
@@ -105,7 +103,7 @@ fn pop_i64_pair_rejects_non_i64_left() -> Result<(), CoreError> {
     stack.push(SlotValue::I64(3)).map_err(replay_err_to_core)?;
 
     let result = pop_i64_pair(&mut stack);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "non-i64 left operand must fail"
     );
@@ -113,7 +111,7 @@ fn pop_i64_pair_rejects_non_i64_left() -> Result<(), CoreError> {
 }
 
 #[test]
-fn pop_i64_pair_rejects_non_i64_right() -> Result<(), CoreError> {
+fn pop_i64_pair_rejects_non_i64_right() -> Result<(), Box<dyn std::error::Error>> {
     let mut stack = ReplayExprStack::new(4).map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(3)).map_err(replay_err_to_core)?;
     stack
@@ -121,7 +119,7 @@ fn pop_i64_pair_rejects_non_i64_right() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
 
     let result = pop_i64_pair(&mut stack);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "non-i64 right operand must fail"
     );
@@ -129,11 +127,11 @@ fn pop_i64_pair_rejects_non_i64_right() -> Result<(), CoreError> {
 }
 
 #[test]
-fn pop_pair_underflow_returns_error() -> Result<(), CoreError> {
+fn pop_pair_underflow_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut stack = ReplayExprStack::new(4).map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(1)).map_err(replay_err_to_core)?;
     let result = pop_pair(&mut stack);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(ReplayError::ExpressionEvalFailed {
             step: StepIdx::ZERO
@@ -141,4 +139,3 @@ fn pop_pair_underflow_returns_error() -> Result<(), CoreError> {
     );
     Ok(())
 }
-

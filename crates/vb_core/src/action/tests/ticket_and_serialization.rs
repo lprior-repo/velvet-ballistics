@@ -1,4 +1,3 @@
-
 #[test]
 fn action_ticket_construction_all_fields_accessible() {
     let ticket = ActionTicket {
@@ -22,10 +21,10 @@ fn action_ticket_construction_all_fields_accessible() {
 }
 
 #[test]
-fn action_ticket_with_zero_timeout_via_contract() {
+fn action_ticket_with_zero_timeout_via_contract() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(10),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 512,
@@ -36,8 +35,9 @@ fn action_ticket_with_zero_timeout_via_contract() {
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    assert_eq!(contract.timeout_ms, 0);
-    assert_eq!(contract.id, ActionId::new(10));
+    check_assert_eq!(contract.timeout_ms, 0);
+    check_assert_eq!(contract.id, ActionId::new(10));
+    Ok(())
 }
 
 #[test]
@@ -154,10 +154,10 @@ fn action_id_max_value() {
 }
 
 #[test]
-fn action_contract_fields_and_required_capabilities() {
+fn action_contract_fields_and_required_capabilities() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(5),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 3,
         output_slot_count: 2,
         max_input_bytes: 4096,
@@ -171,23 +171,24 @@ fn action_contract_fields_and_required_capabilities() {
             ActionId::new(5),
         )]),
     };
-    assert_eq!(contract.id, ActionId::new(5));
-    assert_eq!(contract.input_slot_count, 3);
-    assert_eq!(contract.output_slot_count, 2);
-    assert_eq!(contract.max_input_bytes, 4096);
-    assert_eq!(contract.max_output_bytes, 2048);
-    assert_eq!(contract.timeout_ms, 30_000);
-    assert_eq!(contract.idempotency, Idempotency::IdempotentExternal);
-    assert_eq!(contract.side_effect, SideEffect::Writes);
-    assert_eq!(contract.retry_safety, RetrySafety::KeyRequired);
-    assert_eq!(contract.required_capabilities.len(), 1);
+    check_assert_eq!(contract.id, ActionId::new(5));
+    check_assert_eq!(contract.input_slot_count, 3);
+    check_assert_eq!(contract.output_slot_count, 2);
+    check_assert_eq!(contract.max_input_bytes, 4096);
+    check_assert_eq!(contract.max_output_bytes, 2048);
+    check_assert_eq!(contract.timeout_ms, 30_000);
+    check_assert_eq!(contract.idempotency, Idempotency::IdempotentExternal);
+    check_assert_eq!(contract.side_effect, SideEffect::Writes);
+    check_assert_eq!(contract.retry_safety, RetrySafety::KeyRequired);
+    check_assert_eq!(contract.required_capabilities.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn action_contract_default_like_values() {
+fn action_contract_default_like_values() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(0),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 0,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -198,60 +199,68 @@ fn action_contract_default_like_values() {
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    assert_eq!(contract.id, ActionId::new(0));
-    assert_eq!(contract.input_slot_count, 0);
-    assert_eq!(contract.output_slot_count, 0);
-    assert!(contract.required_capabilities.is_empty());
+    check_assert_eq!(contract.id, ActionId::new(0));
+    check_assert_eq!(contract.input_slot_count, 0);
+    check_assert_eq!(contract.output_slot_count, 0);
+    check_condition!(contract.required_capabilities.is_empty());
+    Ok(())
 }
 
-
-fn deterministic_rand_u16_bounded(n: u16, iter: u32, site_id: u32) -> u16 {
+fn deterministic_rand_u16_bounded(n: u16, iter: u32, site_id: u32) -> Result<u16, &'static str> {
     let mut x = iter.wrapping_mul(1664525).wrapping_add(1013904223);
     x = x ^ (x >> 13);
     x = x.wrapping_mul(1664525).wrapping_add(1013904223);
     x = x ^ (x >> 17);
     x = x ^ (x >> 5);
     let combined = x.wrapping_mul(31).wrapping_add(site_id);
-    combined as u16 % n
+    let [lo, hi, ..] = combined.to_le_bytes();
+    u16::from_le_bytes([lo, hi])
+        .checked_rem(n)
+        .ok_or("zero random bound")
 }
 
 #[test]
-fn test_key_computation_deterministic() {
+fn test_key_computation_deterministic() -> Result<(), String> {
     use crate::ids::{ActionId, RunId, SeqNo};
 
     for iter in 0..1000u32 {
-        let run = RunId::new(u64::from(deterministic_rand_u16_bounded(64, iter, 0)));
-        let seq = SeqNo::new(u64::from(deterministic_rand_u16_bounded(64, iter, 1)));
-        let action = ActionId::new(deterministic_rand_u16_bounded(16, iter, 2));
+        let run = RunId::new(u64::from(deterministic_rand_u16_bounded(64, iter, 0)?));
+        let seq = SeqNo::new(u64::from(deterministic_rand_u16_bounded(64, iter, 1)?));
+        let action = ActionId::new(deterministic_rand_u16_bounded(16, iter, 2)?);
 
         let key1 = compute_action_idempotency_key(run, 1, seq, action);
         let key2 = compute_action_idempotency_key(run, 1, seq, action);
 
-        assert_eq!(key1, key2, "key computation must be deterministic");
+        check_assert_eq!(key1, key2, "key computation must be deterministic");
     }
+    Ok(())
 }
 
 #[test]
-fn test_canonical_key_validates() {
+fn test_canonical_key_validates() -> Result<(), String> {
     for iter in 0..1000u32 {
-        let run = RunId::new(u64::from(deterministic_rand_u16_bounded(64, iter, 10)));
-        let seq = SeqNo::new(u64::from(deterministic_rand_u16_bounded(64, iter, 11)));
-        let action = ActionId::new(deterministic_rand_u16_bounded(16, iter, 12));
+        let run = RunId::new(u64::from(deterministic_rand_u16_bounded(64, iter, 10)?));
+        let seq = SeqNo::new(u64::from(deterministic_rand_u16_bounded(64, iter, 11)?));
+        let action = ActionId::new(deterministic_rand_u16_bounded(16, iter, 12)?);
 
         let canonical_key = compute_action_idempotency_key(run, 1, seq, action);
 
         let canonical_ticket = ActionTicket {
             run,
-            step: StepIdx::new(deterministic_rand_u16_bounded(4, iter, 13)),
+            step: StepIdx::new(deterministic_rand_u16_bounded(4, iter, 13)?),
             seq,
             action,
             run_attempt: 1,
-            attempt: deterministic_rand_u16_bounded(3, iter, 14) + 1,
+            attempt: deterministic_rand_u16_bounded(3, iter, 14)?
+                .checked_add(1)
+                .ok_or("fixture overflow")?,
             idempotency_key: canonical_key,
-            capacity: deterministic_rand_u16_bounded(5, iter, 15) + 1,
+            capacity: deterministic_rand_u16_bounded(5, iter, 15)?
+                .checked_add(1)
+                .ok_or("fixture overflow")?,
             fencing_token: 0,
         };
-        assert!(
+        check_condition!(
             action_ticket_has_valid_key(canonical_ticket),
             "canonical key must validate"
         );
@@ -260,16 +269,17 @@ fn test_canonical_key_validates() {
             idempotency_key: canonical_key.wrapping_add(1),
             ..canonical_ticket
         };
-        assert!(
+        check_condition!(
             !action_ticket_has_valid_key(wrong_ticket),
             "wrong key must reject"
         );
     }
+    Ok(())
 }
 
-
 #[test]
-fn action_ticket_postcard_roundtrip_preserves_idempotency_key() {
+fn action_ticket_postcard_roundtrip_preserves_idempotency_key()
+-> Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(0x0123_4567_89AB_CDEF_u64);
     let step = StepIdx::new(0x00C3);
     let seq = SeqNo::new(0x0042_1337_9000_0001_u64);
@@ -287,27 +297,33 @@ fn action_ticket_postcard_roundtrip_preserves_idempotency_key() {
         fencing_token: 0,
     };
 
-    let bytes = postcard::to_allocvec(&original).expect("postcard encode must succeed");
-    let decoded: ActionTicket = postcard::from_bytes(&bytes).expect("postcard decode must succeed");
+    let bytes = postcard::to_allocvec(&original)
+        .map_err(|error| format!("postcard encode must succeed: {error:?}"))?;
+    let decoded: ActionTicket = postcard::from_bytes(&bytes)
+        .map_err(|error| format!("postcard decode must succeed: {error:?}"))?;
 
-    assert_eq!(
-        decoded, original,
+    check_assert_eq!(
+        decoded,
+        original,
         "ActionTicket postcard roundtrip must preserve every field"
     );
 
-    assert_eq!(
-        decoded.idempotency_key, original.idempotency_key,
+    check_assert_eq!(
+        decoded.idempotency_key,
+        original.idempotency_key,
         "ActionTicket.idempotency_key must survive postcard roundtrip"
     );
 
-    assert!(
+    check_condition!(
         action_ticket_has_valid_key(decoded),
         "decoded ticket must still satisfy the canonical-key invariant"
     );
+    Ok(())
 }
 
 #[test]
-fn action_ticket_postcard_roundtrip_at_idempotency_key_boundaries() {
+fn action_ticket_postcard_roundtrip_at_idempotency_key_boundaries()
+-> Result<(), Box<dyn std::error::Error>> {
     for &key in &[
         0u128,
         1u128,
@@ -325,18 +341,22 @@ fn action_ticket_postcard_roundtrip_at_idempotency_key_boundaries() {
             capacity: 1,
             fencing_token: 0,
         };
-        let bytes = postcard::to_allocvec(&original).expect("postcard encode must succeed");
-        let decoded: ActionTicket =
-            postcard::from_bytes(&bytes).expect("postcard decode must succeed");
-        assert_eq!(
-            decoded.idempotency_key, key,
+        let bytes = postcard::to_allocvec(&original)
+            .map_err(|error| format!("postcard encode must succeed: {error:?}"))?;
+        let decoded: ActionTicket = postcard::from_bytes(&bytes)
+            .map_err(|error| format!("postcard decode must succeed: {error:?}"))?;
+        check_assert_eq!(
+            decoded.idempotency_key,
+            key,
             "idempotency_key boundary value 0x{key:032X} must survive roundtrip"
         );
-        assert_eq!(
-            decoded, original,
+        check_assert_eq!(
+            decoded,
+            original,
             "all fields must survive boundary roundtrip"
         );
     }
+    Ok(())
 }
 
 fn identity_ticket() -> ActionTicket {
@@ -452,10 +472,7 @@ fn same_invocation_rejects_when_run_attempt_differs() {
 #[test]
 fn same_invocation_rejects_when_attempt_differs() {
     let base = identity_ticket();
-    let changed = ActionTicket {
-        attempt: 7,
-        ..base
-    };
+    let changed = ActionTicket { attempt: 7, ..base };
     assert_single_field_change_splits_invocation(base, changed, "changed attempt");
 }
 
@@ -490,7 +507,13 @@ fn compute_action_idempotency_key_matches_independently_derived_golden_vectors()
             0x1357,
             0x18A94713D19DB82C4475CA8EE3F6D63Fu128,
         ),
-        (u64::MAX, u16::MAX, u64::MAX, u16::MAX, 0xCB1F982EB029257CE060AB09B6810C2Du128),
+        (
+            u64::MAX,
+            u16::MAX,
+            u64::MAX,
+            u16::MAX,
+            0xCB1F982EB029257CE060AB09B6810C2Du128,
+        ),
         (7, 3, 11, 13, 0xFEEE022C4317D7ED2B9FFCC91208F09Bu128),
         (7, 4, 11, 13, 0x1433C23CE458D77589EE2DF5533C6C61u128),
         (0, 0, 0, 0, 0u128),
@@ -524,8 +547,7 @@ fn issued_ticket_carries_golden_wraparound_idempotency_key() {
     };
     let issued = issue_action_ticket(spec);
     assert_eq!(
-        issued.idempotency_key,
-        0xCB1F982EB029257CE060AB09B6810C2Du128,
+        issued.idempotency_key, 0xCB1F982EB029257CE060AB09B6810C2Du128,
         "issued ticket must carry the independently derived wraparound golden key"
     );
     assert!(

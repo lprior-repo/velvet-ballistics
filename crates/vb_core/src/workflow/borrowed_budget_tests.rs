@@ -56,10 +56,10 @@ fn cloned_parts_budget(
 #[test]
 fn node_slice_borrows_the_compiled_storage() -> TestResult {
     let workflow = workflow(2)?;
-    assert_eq!(workflow.nodes().len(), usize::from(workflow.node_count()));
+    check_assert_eq!(workflow.nodes().len(), usize::from(workflow.node_count()));
     let borrowed = workflow.nodes().first().ok_or("borrowed first node")?;
     let checked = workflow.node(StepIdx::ZERO).ok_or("checked first node")?;
-    assert!(core::ptr::eq(borrowed, checked));
+    check_condition!(core::ptr::eq(borrowed, checked));
     Ok(())
 }
 
@@ -68,11 +68,11 @@ fn borrowed_budget_matches_cloned_parts_without_mutating_workflow() -> TestResul
     for count in [1, 2] {
         let workflow = workflow(count)?;
         let before = workflow.to_parts();
-        assert_eq!(
+        check_assert_eq!(
             AggregateResourceBudget::from_workflow(&workflow),
             cloned_parts_budget(&workflow)
         );
-        assert_eq!(workflow.to_parts(), before);
+        check_assert_eq!(workflow.to_parts(), before);
     }
     Ok(())
 }
@@ -87,8 +87,8 @@ fn borrowed_budget_preserves_traversal_and_step_ceiling_errors() -> TestResult {
             workflow.resource_contract.max_step_budget_per_tick = 0;
         }
         let expected = cloned_parts_budget(&workflow);
-        assert!(expected.is_err());
-        assert_eq!(AggregateResourceBudget::from_workflow(&workflow), expected);
+        check_condition!(expected.is_err());
+        check_assert_eq!(AggregateResourceBudget::from_workflow(&workflow), expected);
     }
     Ok(())
 }

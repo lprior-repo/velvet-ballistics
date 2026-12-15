@@ -84,7 +84,8 @@ fn eval_expr_ops_with_store(
 mod string_list_ops;
 
 #[test]
-fn div_i64_min_div_neg_one_returns_overflow_not_division_by_zero() -> Result<(), EngineError> {
+fn div_i64_min_div_neg_one_returns_overflow_not_division_by_zero()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -100,9 +101,10 @@ fn div_i64_min_div_neg_one_returns_overflow_not_division_by_zero() -> Result<(),
         return Err(EngineError::TypeMismatch {
             expected: "InvalidCompiledWorkflow (overflow)",
             found: "wrong error variant",
-        });
+        }
+        .into());
     };
-    assert!(
+    check_condition!(
         reason.contains("overflow"),
         "reason should mention overflow, got: {reason}"
     );
@@ -110,7 +112,7 @@ fn div_i64_min_div_neg_one_returns_overflow_not_division_by_zero() -> Result<(),
 }
 
 #[test]
-fn div_by_zero_still_returns_division_by_zero_error() -> Result<(), EngineError> {
+fn div_by_zero_still_returns_division_by_zero_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -122,12 +124,12 @@ fn div_by_zero_still_returns_division_by_zero_error() -> Result<(), EngineError>
         vec![ConstValue::I64(42), ConstValue::I64(0)],
         &mut store,
     );
-    assert_eq!(result, Err(EngineError::DivisionByZero));
+    check_assert_eq!(result, Err(EngineError::DivisionByZero));
     Ok(())
 }
 
 #[test]
-fn sum_overflow_on_individual_element_is_detected() -> Result<(), EngineError> {
+fn sum_overflow_on_individual_element_is_detected() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list =
         store.insert_list(vec![SlotValue::I64(i64::MAX), SlotValue::I64(1)].into_boxed_slice())?;
@@ -137,9 +139,10 @@ fn sum_overflow_on_individual_element_is_detected() -> Result<(), EngineError> {
         return Err(EngineError::TypeMismatch {
             expected: "InvalidCompiledWorkflow (sum overflow)",
             found: "no error or wrong error",
-        });
+        }
+        .into());
     };
-    assert!(
+    check_condition!(
         reason.contains("overflow"),
         "reason should mention overflow, got: {reason}"
     );
@@ -147,7 +150,7 @@ fn sum_overflow_on_individual_element_is_detected() -> Result<(), EngineError> {
 }
 
 #[test]
-fn add_produces_exact_sum() -> Result<(), EngineError> {
+fn add_produces_exact_sum() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -159,12 +162,13 @@ fn add_produces_exact_sum() -> Result<(), EngineError> {
         vec![ConstValue::I64(27), ConstValue::I64(15)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(42));
+    check_assert_eq!(result, SlotValue::I64(42));
     Ok(())
 }
 
 #[test]
-fn add_overflow_i64_max_plus_one_returns_overflow_error() -> Result<(), EngineError> {
+fn add_overflow_i64_max_plus_one_returns_overflow_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -180,9 +184,10 @@ fn add_overflow_i64_max_plus_one_returns_overflow_error() -> Result<(), EngineEr
         return Err(EngineError::TypeMismatch {
             expected: "overflow error",
             found: "wrong result",
-        });
+        }
+        .into());
     };
-    assert!(
+    check_condition!(
         reason.contains("overflow"),
         "expected overflow, got: {reason}"
     );
@@ -190,7 +195,7 @@ fn add_overflow_i64_max_plus_one_returns_overflow_error() -> Result<(), EngineEr
 }
 
 #[test]
-fn add_with_zero_returns_other_value() -> Result<(), EngineError> {
+fn add_with_zero_returns_other_value() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -202,12 +207,12 @@ fn add_with_zero_returns_other_value() -> Result<(), EngineError> {
         vec![ConstValue::I64(99), ConstValue::I64(0)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(99));
+    check_assert_eq!(result, SlotValue::I64(99));
     Ok(())
 }
 
 #[test]
-fn add_with_negative_number_produces_correct_result() -> Result<(), EngineError> {
+fn add_with_negative_number_produces_correct_result() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -219,12 +224,12 @@ fn add_with_negative_number_produces_correct_result() -> Result<(), EngineError>
         vec![ConstValue::I64(10), ConstValue::I64(-3)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(7));
+    check_assert_eq!(result, SlotValue::I64(7));
     Ok(())
 }
 
 #[test]
-fn sub_produces_exact_difference() -> Result<(), EngineError> {
+fn sub_produces_exact_difference() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -236,12 +241,13 @@ fn sub_produces_exact_difference() -> Result<(), EngineError> {
         vec![ConstValue::I64(100), ConstValue::I64(37)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(63));
+    check_assert_eq!(result, SlotValue::I64(63));
     Ok(())
 }
 
 #[test]
-fn sub_overflow_i64_min_minus_one_returns_overflow_error() -> Result<(), EngineError> {
+fn sub_overflow_i64_min_minus_one_returns_overflow_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -257,9 +263,10 @@ fn sub_overflow_i64_min_minus_one_returns_overflow_error() -> Result<(), EngineE
         return Err(EngineError::TypeMismatch {
             expected: "overflow error",
             found: "wrong result",
-        });
+        }
+        .into());
     };
-    assert!(
+    check_condition!(
         reason.contains("overflow"),
         "expected overflow, got: {reason}"
     );
@@ -267,7 +274,7 @@ fn sub_overflow_i64_min_minus_one_returns_overflow_error() -> Result<(), EngineE
 }
 
 #[test]
-fn sub_from_zero_produces_negation() -> Result<(), EngineError> {
+fn sub_from_zero_produces_negation() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -279,12 +286,12 @@ fn sub_from_zero_produces_negation() -> Result<(), EngineError> {
         vec![ConstValue::I64(0), ConstValue::I64(42)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(-42));
+    check_assert_eq!(result, SlotValue::I64(-42));
     Ok(())
 }
 
 #[test]
-fn mul_produces_exact_product() -> Result<(), EngineError> {
+fn mul_produces_exact_product() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -296,12 +303,13 @@ fn mul_produces_exact_product() -> Result<(), EngineError> {
         vec![ConstValue::I64(7), ConstValue::I64(6)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(42));
+    check_assert_eq!(result, SlotValue::I64(42));
     Ok(())
 }
 
 #[test]
-fn mul_overflow_i64_max_times_two_returns_overflow_error() -> Result<(), EngineError> {
+fn mul_overflow_i64_max_times_two_returns_overflow_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -317,9 +325,10 @@ fn mul_overflow_i64_max_times_two_returns_overflow_error() -> Result<(), EngineE
         return Err(EngineError::TypeMismatch {
             expected: "overflow error",
             found: "wrong result",
-        });
+        }
+        .into());
     };
-    assert!(
+    check_condition!(
         reason.contains("overflow"),
         "expected overflow, got: {reason}"
     );
@@ -327,7 +336,7 @@ fn mul_overflow_i64_max_times_two_returns_overflow_error() -> Result<(), EngineE
 }
 
 #[test]
-fn mul_with_zero_returns_zero() -> Result<(), EngineError> {
+fn mul_with_zero_returns_zero() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -339,12 +348,12 @@ fn mul_with_zero_returns_zero() -> Result<(), EngineError> {
         vec![ConstValue::I64(i64::MAX), ConstValue::I64(0)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(0));
+    check_assert_eq!(result, SlotValue::I64(0));
     Ok(())
 }
 
 #[test]
-fn mul_with_negative_returns_negative_product() -> Result<(), EngineError> {
+fn mul_with_negative_returns_negative_product() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -356,12 +365,12 @@ fn mul_with_negative_returns_negative_product() -> Result<(), EngineError> {
         vec![ConstValue::I64(5), ConstValue::I64(-3)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(-15));
+    check_assert_eq!(result, SlotValue::I64(-15));
     Ok(())
 }
 
 #[test]
-fn div_produces_exact_quotient() -> Result<(), EngineError> {
+fn div_produces_exact_quotient() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -373,12 +382,12 @@ fn div_produces_exact_quotient() -> Result<(), EngineError> {
         vec![ConstValue::I64(100), ConstValue::I64(4)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(25));
+    check_assert_eq!(result, SlotValue::I64(25));
     Ok(())
 }
 
 #[test]
-fn div_integer_truncation_returns_truncated_result() -> Result<(), EngineError> {
+fn div_integer_truncation_returns_truncated_result() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -390,12 +399,12 @@ fn div_integer_truncation_returns_truncated_result() -> Result<(), EngineError> 
         vec![ConstValue::I64(7), ConstValue::I64(2)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(3));
+    check_assert_eq!(result, SlotValue::I64(3));
     Ok(())
 }
 
 #[test]
-fn div_negative_numerator_truncates_toward_zero() -> Result<(), EngineError> {
+fn div_negative_numerator_truncates_toward_zero() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -407,12 +416,12 @@ fn div_negative_numerator_truncates_toward_zero() -> Result<(), EngineError> {
         vec![ConstValue::I64(-7), ConstValue::I64(2)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(-3));
+    check_assert_eq!(result, SlotValue::I64(-3));
     Ok(())
 }
 
 #[test]
-fn div_negative_denominator_truncates_toward_zero() -> Result<(), EngineError> {
+fn div_negative_denominator_truncates_toward_zero() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -424,12 +433,12 @@ fn div_negative_denominator_truncates_toward_zero() -> Result<(), EngineError> {
         vec![ConstValue::I64(7), ConstValue::I64(-2)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(-3));
+    check_assert_eq!(result, SlotValue::I64(-3));
     Ok(())
 }
 
 #[test]
-fn div_zero_numerator_produces_zero() -> Result<(), EngineError> {
+fn div_zero_numerator_produces_zero() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -441,12 +450,12 @@ fn div_zero_numerator_produces_zero() -> Result<(), EngineError> {
         vec![ConstValue::I64(0), ConstValue::I64(42)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(0));
+    check_assert_eq!(result, SlotValue::I64(0));
     Ok(())
 }
 
 #[test]
-fn eq_equal_i64_values_returns_true() -> Result<(), EngineError> {
+fn eq_equal_i64_values_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -454,12 +463,12 @@ fn eq_equal_i64_values_returns_true() -> Result<(), EngineError> {
         ExprOp::Eq,
     ];
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::I64(42)], &mut store)?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn eq_different_i64_values_returns_false() -> Result<(), EngineError> {
+fn eq_different_i64_values_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -471,12 +480,12 @@ fn eq_different_i64_values_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::I64(1), ConstValue::I64(2)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn eq_equal_bool_values_returns_true() -> Result<(), EngineError> {
+fn eq_equal_bool_values_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -484,12 +493,12 @@ fn eq_equal_bool_values_returns_true() -> Result<(), EngineError> {
         ExprOp::Eq,
     ];
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::Bool(true)], &mut store)?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn neq_different_i64_values_returns_true() -> Result<(), EngineError> {
+fn neq_different_i64_values_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -501,12 +510,12 @@ fn neq_different_i64_values_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::I64(3), ConstValue::I64(4)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn neq_equal_i64_values_returns_false() -> Result<(), EngineError> {
+fn neq_equal_i64_values_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -518,12 +527,12 @@ fn neq_equal_i64_values_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::I64(5), ConstValue::I64(5)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn neq_different_bool_values_returns_true() -> Result<(), EngineError> {
+fn neq_different_bool_values_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -535,12 +544,12 @@ fn neq_different_bool_values_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::Bool(true), ConstValue::Bool(false)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn gt_left_greater_returns_true() -> Result<(), EngineError> {
+fn gt_left_greater_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -552,12 +561,12 @@ fn gt_left_greater_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::I64(10), ConstValue::I64(3)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn gt_left_less_returns_false() -> Result<(), EngineError> {
+fn gt_left_less_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -569,12 +578,12 @@ fn gt_left_less_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::I64(3), ConstValue::I64(10)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn gt_equal_values_returns_false() -> Result<(), EngineError> {
+fn gt_equal_values_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -586,12 +595,12 @@ fn gt_equal_values_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::I64(7), ConstValue::I64(7)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn gte_greater_returns_true() -> Result<(), EngineError> {
+fn gte_greater_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -603,12 +612,12 @@ fn gte_greater_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::I64(10), ConstValue::I64(3)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn gte_equal_returns_true() -> Result<(), EngineError> {
+fn gte_equal_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -620,12 +629,12 @@ fn gte_equal_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::I64(5), ConstValue::I64(5)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn gte_less_returns_false() -> Result<(), EngineError> {
+fn gte_less_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -637,12 +646,12 @@ fn gte_less_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::I64(3), ConstValue::I64(10)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn lt_left_less_returns_true() -> Result<(), EngineError> {
+fn lt_left_less_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -654,12 +663,12 @@ fn lt_left_less_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::I64(2), ConstValue::I64(9)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn lt_left_greater_returns_false() -> Result<(), EngineError> {
+fn lt_left_greater_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -671,12 +680,12 @@ fn lt_left_greater_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::I64(9), ConstValue::I64(2)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn lt_equal_values_returns_false() -> Result<(), EngineError> {
+fn lt_equal_values_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -688,12 +697,12 @@ fn lt_equal_values_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::I64(4), ConstValue::I64(4)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn lte_less_returns_true() -> Result<(), EngineError> {
+fn lte_less_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -705,12 +714,12 @@ fn lte_less_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::I64(1), ConstValue::I64(8)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn lte_equal_returns_true() -> Result<(), EngineError> {
+fn lte_equal_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -722,12 +731,12 @@ fn lte_equal_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::I64(6), ConstValue::I64(6)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn lte_greater_returns_false() -> Result<(), EngineError> {
+fn lte_greater_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -739,12 +748,12 @@ fn lte_greater_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::I64(8), ConstValue::I64(1)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn and_true_true_returns_true() -> Result<(), EngineError> {
+fn and_true_true_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -756,12 +765,12 @@ fn and_true_true_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::Bool(true), ConstValue::Bool(true)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn and_true_false_returns_false() -> Result<(), EngineError> {
+fn and_true_false_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -773,12 +782,12 @@ fn and_true_false_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::Bool(true), ConstValue::Bool(false)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn and_false_true_returns_false() -> Result<(), EngineError> {
+fn and_false_true_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -790,12 +799,12 @@ fn and_false_true_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::Bool(false), ConstValue::Bool(true)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn and_false_false_returns_false() -> Result<(), EngineError> {
+fn and_false_false_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -807,12 +816,12 @@ fn and_false_false_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::Bool(false), ConstValue::Bool(false)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn or_true_true_returns_true() -> Result<(), EngineError> {
+fn or_true_true_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -824,12 +833,12 @@ fn or_true_true_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::Bool(true), ConstValue::Bool(true)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn or_true_false_returns_true() -> Result<(), EngineError> {
+fn or_true_false_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -841,12 +850,12 @@ fn or_true_false_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::Bool(true), ConstValue::Bool(false)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn or_false_true_returns_true() -> Result<(), EngineError> {
+fn or_false_true_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -858,12 +867,12 @@ fn or_false_true_returns_true() -> Result<(), EngineError> {
         vec![ConstValue::Bool(false), ConstValue::Bool(true)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn or_false_false_returns_false() -> Result<(), EngineError> {
+fn or_false_false_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -875,30 +884,31 @@ fn or_false_false_returns_false() -> Result<(), EngineError> {
         vec![ConstValue::Bool(false), ConstValue::Bool(false)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn not_true_returns_false() -> Result<(), EngineError> {
+fn not_true_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![ExprOp::LoadConst(ConstIdx::new(0)), ExprOp::Not];
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::Bool(true)], &mut store)?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn not_false_returns_true() -> Result<(), EngineError> {
+fn not_false_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![ExprOp::LoadConst(ConstIdx::new(0)), ExprOp::Not];
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::Bool(false)], &mut store)?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn add_type_mismatch_left_not_number_returns_type_error() -> Result<(), EngineError> {
+fn add_type_mismatch_left_not_number_returns_type_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -910,7 +920,7 @@ fn add_type_mismatch_left_not_number_returns_type_error() -> Result<(), EngineEr
         vec![ConstValue::Bool(false), ConstValue::I64(1)],
         &mut store,
     );
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "number",
@@ -921,7 +931,8 @@ fn add_type_mismatch_left_not_number_returns_type_error() -> Result<(), EngineEr
 }
 
 #[test]
-fn mul_type_mismatch_right_not_number_returns_type_error() -> Result<(), EngineError> {
+fn mul_type_mismatch_right_not_number_returns_type_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -930,7 +941,7 @@ fn mul_type_mismatch_right_not_number_returns_type_error() -> Result<(), EngineE
     ];
     let result =
         eval_expr_ops_with_constants(&ops, vec![ConstValue::I64(1), ConstValue::Null], &mut store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "number",
@@ -941,7 +952,7 @@ fn mul_type_mismatch_right_not_number_returns_type_error() -> Result<(), EngineE
 }
 
 #[test]
-fn and_type_mismatch_left_not_bool_returns_type_error() -> Result<(), EngineError> {
+fn and_type_mismatch_left_not_bool_returns_type_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -953,7 +964,7 @@ fn and_type_mismatch_left_not_bool_returns_type_error() -> Result<(), EngineErro
         vec![ConstValue::I64(0), ConstValue::Bool(true)],
         &mut store,
     );
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "boolean",
@@ -964,7 +975,7 @@ fn and_type_mismatch_left_not_bool_returns_type_error() -> Result<(), EngineErro
 }
 
 #[test]
-fn or_type_mismatch_right_not_bool_returns_type_error() -> Result<(), EngineError> {
+fn or_type_mismatch_right_not_bool_returns_type_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -976,7 +987,7 @@ fn or_type_mismatch_right_not_bool_returns_type_error() -> Result<(), EngineErro
         vec![ConstValue::Bool(true), ConstValue::Null],
         &mut store,
     );
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "boolean",
@@ -987,11 +998,12 @@ fn or_type_mismatch_right_not_bool_returns_type_error() -> Result<(), EngineErro
 }
 
 #[test]
-fn not_type_mismatch_operand_not_bool_returns_type_error() -> Result<(), EngineError> {
+fn not_type_mismatch_operand_not_bool_returns_type_error() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut store = ValueStore::new();
     let ops = vec![ExprOp::LoadConst(ConstIdx::new(0)), ExprOp::Not];
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::I64(42)], &mut store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::TypeMismatch {
             expected: "boolean",
@@ -1028,25 +1040,25 @@ fn stack_underflow_single_operand_for_sub_rejected_at_construction() {
 }
 
 #[test]
-fn single_load_const_returns_pushed_value() -> Result<(), EngineError> {
+fn single_load_const_returns_pushed_value() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![ExprOp::LoadConst(ConstIdx::new(0))];
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::I64(42)], &mut store)?;
-    assert_eq!(result, SlotValue::I64(42));
+    check_assert_eq!(result, SlotValue::I64(42));
     Ok(())
 }
 
 #[test]
-fn single_load_const_null_returns_null() -> Result<(), EngineError> {
+fn single_load_const_null_returns_null() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![ExprOp::LoadConst(ConstIdx::new(0))];
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::Null], &mut store)?;
-    assert_eq!(result, SlotValue::Null);
+    check_assert_eq!(result, SlotValue::Null);
     Ok(())
 }
 
 #[test]
-fn null_equals_null_via_eq_returns_true() -> Result<(), EngineError> {
+fn null_equals_null_via_eq_returns_true() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -1054,12 +1066,12 @@ fn null_equals_null_via_eq_returns_true() -> Result<(), EngineError> {
         ExprOp::Eq,
     ];
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::Null], &mut store)?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn null_not_equals_i64_via_eq_returns_false() -> Result<(), EngineError> {
+fn null_not_equals_i64_via_eq_returns_false() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -1068,16 +1080,16 @@ fn null_not_equals_i64_via_eq_returns_false() -> Result<(), EngineError> {
     ];
     let result =
         eval_expr_ops_with_constants(&ops, vec![ConstValue::Null, ConstValue::I64(0)], &mut store)?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn load_slot_uninitialized_returns_error() -> Result<(), EngineError> {
+fn load_slot_uninitialized_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))];
     let result = eval_expr_ops_with_store(&ops, vec![], vec![], &mut store);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SlotUninitialized {
             slot: SlotIdx::new(0)
@@ -1087,7 +1099,7 @@ fn load_slot_uninitialized_returns_error() -> Result<(), EngineError> {
 }
 
 #[test]
-fn mul_before_add_in_rpn_produces_correct_precedence() -> Result<(), EngineError> {
+fn mul_before_add_in_rpn_produces_correct_precedence() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -1101,12 +1113,12 @@ fn mul_before_add_in_rpn_produces_correct_precedence() -> Result<(), EngineError
         vec![ConstValue::I64(1), ConstValue::I64(2), ConstValue::I64(3)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(7));
+    check_assert_eq!(result, SlotValue::I64(7));
     Ok(())
 }
 
 #[test]
-fn add_before_mul_in_rpn_produces_left_to_right_result() -> Result<(), EngineError> {
+fn add_before_mul_in_rpn_produces_left_to_right_result() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -1120,12 +1132,12 @@ fn add_before_mul_in_rpn_produces_left_to_right_result() -> Result<(), EngineErr
         vec![ConstValue::I64(1), ConstValue::I64(2), ConstValue::I64(3)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::I64(9));
+    check_assert_eq!(result, SlotValue::I64(9));
     Ok(())
 }
 
 #[test]
-fn comparison_after_arithmetic_produces_correct_result() -> Result<(), EngineError> {
+fn comparison_after_arithmetic_produces_correct_result() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -1139,12 +1151,12 @@ fn comparison_after_arithmetic_produces_correct_result() -> Result<(), EngineErr
         vec![ConstValue::I64(10), ConstValue::I64(5), ConstValue::I64(12)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn arithmetic_chained_with_eq_produces_correct_result() -> Result<(), EngineError> {
+fn arithmetic_chained_with_eq_produces_correct_result() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let ops = vec![
         ExprOp::LoadConst(ConstIdx::new(0)),
@@ -1158,12 +1170,12 @@ fn arithmetic_chained_with_eq_produces_correct_result() -> Result<(), EngineErro
         vec![ConstValue::I64(3), ConstValue::I64(4), ConstValue::I64(12)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn deep_nesting_32_loads_then_31_adds_produces_sum() -> Result<(), EngineError> {
+fn deep_nesting_32_loads_then_31_adds_produces_sum() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let mut ops = Vec::with_capacity(63);
     for _ in 0..32 {
@@ -1173,12 +1185,13 @@ fn deep_nesting_32_loads_then_31_adds_produces_sum() -> Result<(), EngineError> 
         ops.push(ExprOp::Add);
     }
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::I64(1)], &mut store)?;
-    assert_eq!(result, SlotValue::I64(32));
+    check_assert_eq!(result, SlotValue::I64(32));
     Ok(())
 }
 
 #[test]
-fn deep_nesting_alternating_loads_and_ops_near_max_stack() -> Result<(), EngineError> {
+fn deep_nesting_alternating_loads_and_ops_near_max_stack() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut store = ValueStore::new();
     let mut ops = Vec::with_capacity(39);
     for _ in 0..20 {
@@ -1188,7 +1201,7 @@ fn deep_nesting_alternating_loads_and_ops_near_max_stack() -> Result<(), EngineE
         ops.push(ExprOp::Add);
     }
     let result = eval_expr_ops_with_constants(&ops, vec![ConstValue::I64(2)], &mut store)?;
-    assert_eq!(result, SlotValue::I64(40));
+    check_assert_eq!(result, SlotValue::I64(40));
     Ok(())
 }
 
@@ -1309,11 +1322,11 @@ mod proptests {
             let cmp_eq = [ExprOp::LoadConst(ConstIdx::new(0)), ExprOp::LoadConst(ConstIdx::new(1)), ExprOp::Eq];
             let consts = vec![ConstValue::I64(a), ConstValue::I64(b)];
 
-            let _ = eval_ops_with_constants(&add_ops, consts.clone());
-            let _ = eval_ops_with_constants(&sub_ops, consts.clone());
-            let _ = eval_ops_with_constants(&mul_ops, consts.clone());
-            let _ = eval_ops_with_constants(&cmp_gt, consts.clone());
-            let _ = eval_ops_with_constants(&cmp_eq, consts.clone());
+            prop_assert_eq!(eval_ops_with_constants(&add_ops, consts.clone()), Ok(SlotValue::I64(a.checked_add(b).ok_or_else(|| TestCaseError::fail("unexpected overflow"))?)));
+            prop_assert_eq!(eval_ops_with_constants(&sub_ops, consts.clone()), Ok(SlotValue::I64(a.checked_sub(b).ok_or_else(|| TestCaseError::fail("unexpected overflow"))?)));
+            prop_assert_eq!(eval_ops_with_constants(&mul_ops, consts.clone()), Ok(SlotValue::I64(a.checked_mul(b).ok_or_else(|| TestCaseError::fail("unexpected overflow"))?)));
+            prop_assert_eq!(eval_ops_with_constants(&cmp_gt, consts.clone()), Ok(SlotValue::Bool(a > b)));
+            prop_assert_eq!(eval_ops_with_constants(&cmp_eq, consts.clone()), Ok(SlotValue::Bool(a == b)));
         }
 
         #[test]
@@ -1327,9 +1340,9 @@ mod proptests {
             let consts_and_or = vec![ConstValue::Bool(a), ConstValue::Bool(b)];
             let consts_not = vec![ConstValue::Bool(a)];
 
-            let _ = eval_ops_with_constants(&ops_and, consts_and_or.clone());
-            let _ = eval_ops_with_constants(&ops_or, consts_and_or);
-            let _ = eval_ops_with_constants(&ops_not, consts_not);
+            prop_assert_eq!(eval_ops_with_constants(&ops_and, consts_and_or.clone()), Ok(SlotValue::Bool(a && b)));
+            prop_assert_eq!(eval_ops_with_constants(&ops_or, consts_and_or), Ok(SlotValue::Bool(a || b)));
+            prop_assert_eq!(eval_ops_with_constants(&ops_not, consts_not), Ok(SlotValue::Bool(!a)));
         }
 
         #[test]
@@ -1363,8 +1376,8 @@ mod proptests {
             let ops_ba = [ExprOp::LoadConst(ConstIdx::new(1)), ExprOp::LoadConst(ConstIdx::new(0)), ExprOp::And];
             let consts = vec![ConstValue::Bool(a), ConstValue::Bool(b)];
 
-            let ab = eval_ops_with_constants(&ops_ab, consts.clone()).expect("and should succeed");
-            let ba = eval_ops_with_constants(&ops_ba, consts).expect("and should succeed");
+            let ab = eval_ops_with_constants(&ops_ab, consts.clone())?;
+            let ba = eval_ops_with_constants(&ops_ba, consts)?;
             prop_assert_eq!(ab, ba);
         }
 
@@ -1377,8 +1390,8 @@ mod proptests {
             let ops_ba = [ExprOp::LoadConst(ConstIdx::new(1)), ExprOp::LoadConst(ConstIdx::new(0)), ExprOp::Or];
             let consts = vec![ConstValue::Bool(a), ConstValue::Bool(b)];
 
-            let ab = eval_ops_with_constants(&ops_ab, consts.clone()).expect("or should succeed");
-            let ba = eval_ops_with_constants(&ops_ba, consts).expect("or should succeed");
+            let ab = eval_ops_with_constants(&ops_ab, consts.clone())?;
+            let ba = eval_ops_with_constants(&ops_ba, consts)?;
             prop_assert_eq!(ab, ba);
         }
 

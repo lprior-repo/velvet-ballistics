@@ -205,7 +205,8 @@ mod depth_overflow_tests {
     use crate::workflow::CompiledNodeKind;
 
     #[test]
-    fn compute_child_depth_returns_depth_overflow_carrying_actual_depth() {
+    fn compute_child_depth_returns_depth_overflow_carrying_actual_depth()
+    -> Result<(), Box<dyn std::error::Error>> {
         let kind = CompiledNodeKind::ForEachStart {
             input: crate::ids::SlotIdx::new(0),
             item_slot: crate::ids::SlotIdx::new(1),
@@ -215,10 +216,11 @@ mod depth_overflow_tests {
         };
         let mut max_nesting_depth: u16 = 0;
         let err = compute_child_depth(&kind, u16::MAX, &mut max_nesting_depth)
-            .expect_err("u16::MAX + 1 must overflow");
+            .err()
+            .ok_or("u16::MAX + 1 must overflow")?;
         match err {
             BudgetTraversalError::DepthOverflow { depth } => {
-                assert_eq!(
+                check_assert_eq!(
                     depth,
                     u16::MAX,
                     "DepthOverflow must carry the actual pre-overflow depth"
@@ -228,13 +230,15 @@ mod depth_overflow_tests {
                 let msg = format!(
                     "expected BudgetTraversalError::DepthOverflow {{ depth: u16::MAX }}, got {other:?}"
                 );
-                debug_assert!(false, "{msg}");
+                return Err(msg.into());
             }
         }
+        Ok(())
     }
 
     #[test]
-    fn compute_child_depth_does_not_emit_step_count_overflow_at_u16_max() {
+    fn compute_child_depth_does_not_emit_step_count_overflow_at_u16_max()
+    -> Result<(), Box<dyn std::error::Error>> {
         let kind = CompiledNodeKind::RepeatStart {
             max_attempts: 1.into(),
             body: crate::ids::StepIdx::new(0),
@@ -242,11 +246,13 @@ mod depth_overflow_tests {
         };
         let mut max_nesting_depth: u16 = 0;
         let err = compute_child_depth(&kind, u16::MAX, &mut max_nesting_depth)
-            .expect_err("u16::MAX + 1 must overflow");
-        assert!(
+            .err()
+            .ok_or("u16::MAX + 1 must overflow")?;
+        check_condition!(
             !matches!(err, BudgetTraversalError::StepCountOverflow { .. }),
             "depth overflow must not be misclassified as StepCountOverflow (CB-004)"
         );
+        Ok(())
     }
 
     #[test]

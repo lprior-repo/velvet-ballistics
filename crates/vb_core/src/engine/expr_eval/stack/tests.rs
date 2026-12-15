@@ -254,33 +254,36 @@ fn stack_new_with_excessive_capacity_fails() {
 }
 
 #[test]
-fn stack_push_exactly_at_capacity_fails() {
-    let mut stack = ExprStack::new(1).expect("valid");
-    push_value(&mut stack, SlotValue::I64(1)).expect("first push");
+fn stack_push_exactly_at_capacity_fails() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(1).map_err(|error| format!("valid: {error:?}"))?;
+    push_value(&mut stack, SlotValue::I64(1)).map_err(|error| format!("first push: {error:?}"))?;
     let result = push_value(&mut stack, SlotValue::I64(2));
-    assert!(
+    check_condition!(
         matches!(result, Err(EngineError::ExpressionStackOverflow { max: 1 })),
         "expected ExpressionStackOverflow(1)"
     );
+    Ok(())
 }
 
 #[test]
-fn stack_pop_checked_sub_underflow_returns_underflow() {
-    let mut stack = ExprStack::new(4).expect("valid");
+fn stack_pop_checked_sub_underflow_returns_underflow() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
     let result = pop_value(&mut stack);
-    assert_eq!(result, Err(EngineError::ExpressionStackUnderflow));
+    check_assert_eq!(result, Err(EngineError::ExpressionStackUnderflow));
+    Ok(())
 }
 
 #[test]
-fn stack_pop_get_failure_returns_invariant_violation() {
-    let mut stack = ExprStack::new(4).expect("valid");
-    push_value(&mut stack, SlotValue::I64(1)).expect("push");
+fn stack_pop_get_failure_returns_invariant_violation() -> Result<(), Box<dyn std::error::Error>> {
+    let mut stack = ExprStack::new(4).map_err(|error| format!("valid: {error:?}"))?;
+    push_value(&mut stack, SlotValue::I64(1)).map_err(|error| format!("push: {error:?}"))?;
     stack.len = 255;
     let result = pop_value(&mut stack);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::InternalInvariantViolation {
             reason: "expression stack pop index checked by length".into(),
         })
     );
+    Ok(())
 }

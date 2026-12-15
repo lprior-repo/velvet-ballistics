@@ -12,7 +12,7 @@ fn reject_and_continue(
     a: LaneToken,
     b: LaneToken,
     bad_kind: GroupEventKind,
-) -> Result<(), GroupError> {
+) -> crate::test_assertions::LaneTestResult {
     let snapshot = g.clone();
     let prepared = g.prepare_completion(a, success(SlotValue::I64(1), Taint::Clean))?;
     let actual = prepared.event();
@@ -22,19 +22,23 @@ fn reject_and_continue(
     };
     let err = prepared.commit(GroupCommitReceipt::from_committed_event(bad));
     if err != Err(GroupError::InvalidReceipt) {
-        return Err(GroupError::InvalidReceipt);
+        return Err(GroupError::InvalidReceipt.into());
     }
     if *g != snapshot {
-        return Err(GroupError::InvalidReceipt);
+        return Err(GroupError::InvalidReceipt.into());
     }
     finish_valid(g, a, b)?;
     Ok(())
 }
 
-fn finish_valid(g: &mut GroupControl, a: LaneToken, b: LaneToken) -> Result<(), GroupError> {
+fn finish_valid(
+    g: &mut GroupControl,
+    a: LaneToken,
+    b: LaneToken,
+) -> crate::test_assertions::LaneTestResult {
     complete(g, a, success(SlotValue::I64(1), Taint::Clean))?;
     if !matches!(g.outcome(), GroupOutcome::Pending) {
-        return Err(GroupError::InvalidTransition);
+        return Err(GroupError::InvalidTransition.into());
     }
     complete(g, b, success(SlotValue::Null, Taint::Clean))?;
     let expected = [
@@ -42,13 +46,13 @@ fn finish_valid(g: &mut GroupControl, a: LaneToken, b: LaneToken) -> Result<(), 
         cell(SlotValue::Null, Taint::Clean),
     ];
     if g.outcome() != GroupOutcome::Ordered(&expected) {
-        return Err(GroupError::InvalidTransition);
+        return Err(GroupError::InvalidTransition.into());
     }
     Ok(())
 }
 
 #[test]
-fn value_only_receipt() -> Result<(), GroupError> {
+fn value_only_receipt() -> crate::test_assertions::LaneTestResult {
     let (mut g, a, b) = fixture()?;
     let bad = GroupEventKind::Completion {
         token: a,
@@ -58,7 +62,7 @@ fn value_only_receipt() -> Result<(), GroupError> {
 }
 
 #[test]
-fn taint_only_receipt() -> Result<(), GroupError> {
+fn taint_only_receipt() -> crate::test_assertions::LaneTestResult {
     let (mut g, a, b) = fixture()?;
     let bad = GroupEventKind::Completion {
         token: a,
@@ -68,7 +72,7 @@ fn taint_only_receipt() -> Result<(), GroupError> {
 }
 
 #[test]
-fn live_token_only_receipt() -> Result<(), GroupError> {
+fn live_token_only_receipt() -> crate::test_assertions::LaneTestResult {
     let (mut g, a, b) = fixture()?;
     let bad = GroupEventKind::Completion {
         token: b,

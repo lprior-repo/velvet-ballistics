@@ -91,11 +91,11 @@ pub(super) fn check_flags(parts: WorkflowParts, expected: &[u16]) -> TestResult 
     }
     let flags = super::super::derive(&parts, regions.as_slice())
         .map_err(|error| format!("derive flags: {error:?}"))?;
-    assert_eq!(flags.len(), parts.nodes.len());
+    check_assert_eq!(flags.len(), parts.nodes.len());
     for (index, actual) in flags.iter().copied().enumerate() {
         let index = u16::try_from(index).map_err(|error| format!("test index: {error}"))?;
-        assert_eq!(actual, expected.contains(&index), "flag at step {index}");
+        check_assert_eq!(actual, expected.contains(&index), "flag at step {index}");
     }
-    assert_eq!(plan.to_parts(), parts);
+    check_assert_eq!(plan.to_parts(), parts);
     Ok(())
 }

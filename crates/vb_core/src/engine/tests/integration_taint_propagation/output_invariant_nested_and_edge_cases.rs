@@ -1,4 +1,3 @@
-
 #[test]
 fn eval_expr_output_taint_satisfies_output_gte_max_input() -> Result<(), String> {
     let ops = vec![
@@ -22,8 +21,9 @@ fn eval_expr_output_taint_satisfies_output_gte_max_input() -> Result<(), String>
             let slots = vec![(SlotValue::I64(1), a), (SlotValue::I64(1), b)];
             let (_, out_taint) =
                 eval_workflow_with_slots(ops.clone(), slots, vec![]).map_err(|e| e.to_string())?;
-            assert_eq!(
-                out_taint, max_input,
+            check_assert_eq!(
+                out_taint,
+                max_input,
                 "output taint must equal max input for inputs ({a:?}, {b:?})"
             );
         }
@@ -75,7 +75,6 @@ fn build_list_output_taint_satisfies_output_gte_max_item_taint() -> Result<(), S
 
     ensure_equal(taint, Taint::Random)
 }
-
 
 #[test]
 fn nested_list_outer_taint_reflects_max_inner_taint() -> Result<(), String> {
@@ -183,7 +182,6 @@ fn three_level_nested_structure_taint_propagation() -> Result<(), String> {
 
     ensure_equal(t3, Taint::Random)
 }
-
 
 #[test]
 fn write_taint_rejects_uninitialized_slot_with_time_dependent() -> Result<(), String> {

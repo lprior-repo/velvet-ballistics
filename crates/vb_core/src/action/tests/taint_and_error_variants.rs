@@ -40,7 +40,6 @@ fn at_least_once_clean_stays_clean() {
     assert_eq!(result, Taint::Clean);
 }
 
-
 #[test]
 fn action_error_unknown_action_exact_variant() -> Result<(), String> {
     let error = ActionError::UnknownAction {
@@ -187,8 +186,8 @@ fn encoded_action_input_len_computes_from_actual_payload_bytes() -> Result<(), S
     let checked = EncodedActionInputLen::from_encoded_payload(&payload, &contract)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(checked.get(), 4);
-    assert_eq!(checked.action(), action);
+    check_assert_eq!(checked.get(), 4);
+    check_assert_eq!(checked.action(), action);
     Ok(())
 }
 
@@ -197,7 +196,7 @@ fn encoded_action_input_len_rejects_actual_payload_over_contract_limit() -> Resu
     let contract = input_len_contract(ActionId::new(78), 3)?;
     let payload = [0u8, 1, 2, 3];
 
-    assert_eq!(
+    check_assert_eq!(
         EncodedActionInputLen::from_encoded_payload(&payload, &contract),
         Err(ActionError::PayloadTooLarge {
             max_bytes: 3,
@@ -227,11 +226,11 @@ fn action_input_constructor_preserves_checked_len_and_rejects_ticket_mismatch() 
     )
     .map_err(|error| error.to_string())?;
 
-    assert_eq!(input.encoded_len(), 5);
-    assert_eq!(input.encoded_input_len().get(), 5);
+    check_assert_eq!(input.encoded_len(), 5);
+    check_assert_eq!(input.encoded_input_len().get(), 5);
 
     let wrong_ticket = input_len_ticket(run, StepIdx::new(3), action);
-    assert_eq!(
+    check_assert_eq!(
         ActionInput::new(
             run,
             step,
@@ -266,7 +265,7 @@ fn public_action_input_constructor_cannot_under_report_actual_payload_len() -> R
     )
     .map_err(|error| error.to_string())?;
 
-    assert_eq!(input.encoded_len(), 7);
+    check_assert_eq!(input.encoded_len(), 7);
     Ok(())
 }
 
@@ -277,7 +276,7 @@ fn public_action_input_constructor_rejects_oversized_actual_payload() -> Result<
     let payload = [0u8, 1, 2];
     let ticket = input_len_ticket(RunId::new(9), StepIdx::new(4), action);
 
-    assert_eq!(
+    check_assert_eq!(
         ActionInput::new(
             RunId::new(9),
             StepIdx::new(4),
@@ -294,7 +293,6 @@ fn public_action_input_constructor_rejects_oversized_actual_payload() -> Result<
     );
     Ok(())
 }
-
 
 #[test]
 fn action_ticket_with_idempotency_key_zero_is_a_valid_ticket() {

@@ -31,7 +31,7 @@ fn budget_simple_linear_workflow() {
 }
 
 #[test]
-fn budget_branching_workflow() {
+fn budget_branching_workflow() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = vec![
         node(
             StepIdx::new(0),
@@ -80,17 +80,20 @@ fn budget_branching_workflow() {
     let contract = test_contract(4, 1);
     match WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract) {
         Ok(actual) => {
-            assert_eq!(
-                actual.max_total_steps, 2,
+            check_assert_eq!(
+                actual.max_total_steps,
+                2,
                 "conditional path uses max branch cost"
             );
-            assert_eq!(
-                actual.max_fanout, 2,
+            check_assert_eq!(
+                actual.max_fanout,
+                2,
                 "choose branch fanout is counted exactly"
             );
         }
-        Err(error) => panic!("expected branching budget, got {error:?}"),
+        Err(error) => return Err(format!("expected branching budget, got {error:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
@@ -283,7 +286,7 @@ fn whole_workflow_budget_rejects_unbounded_jump_cycle_with_exact_error() -> Resu
 }
 
 #[test]
-fn budget_rejects_excessive_steps() {
+fn budget_rejects_excessive_steps() -> Result<(), Box<dyn std::error::Error>> {
     let budget = test_budget(3, 10, 1, 0);
     let policy = test_policy(2, 10, 64, 8);
 
@@ -292,12 +295,13 @@ fn budget_rejects_excessive_steps() {
             actual: 3,
             limit: 2,
         }) => {}
-        other => panic!("unexpected result: {other:?}"),
+        other => return Err(format!("unexpected result: {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn budget_rejects_excessive_fanout() {
+fn budget_rejects_excessive_fanout() -> Result<(), Box<dyn std::error::Error>> {
     let budget = test_budget(1, 10, 3, 0);
     let policy = test_policy(1_000_000, 65_535, 2, 8);
 
@@ -306,8 +310,9 @@ fn budget_rejects_excessive_fanout() {
             actual: 3,
             limit: 2,
         }) => {}
-        other => panic!("unexpected result: {other:?}"),
+        other => return Err(format!("unexpected result: {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
@@ -318,7 +323,7 @@ fn budget_accepts_within_policy() {
 }
 
 #[test]
-fn budget_rejects_excessive_nesting_depth() {
+fn budget_rejects_excessive_nesting_depth() -> Result<(), Box<dyn std::error::Error>> {
     let budget = test_budget(1, 10, 1, 10);
     let policy = test_policy(1_000_000, 65_535, 64, 4);
 
@@ -327,12 +332,13 @@ fn budget_rejects_excessive_nesting_depth() {
             actual: 10,
             limit: 4,
         }) => {}
-        other => panic!("unexpected result: {other:?}"),
+        other => return Err(format!("unexpected result: {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn budget_rejects_excessive_total_slots() {
+fn budget_rejects_excessive_total_slots() -> Result<(), Box<dyn std::error::Error>> {
     let budget = test_budget(1, 200_000, 1, 0);
     let policy = test_policy(1_000_000, 65_535, 64, 8);
 
@@ -341,8 +347,9 @@ fn budget_rejects_excessive_total_slots() {
             actual: 200_000,
             limit: 65_535,
         }) => {}
-        other => panic!("unexpected result: {other:?}"),
+        other => return Err(format!("unexpected result: {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
@@ -369,15 +376,16 @@ fn budget_lookup_prefers_in_range_direct_id_then_first_match_then_position() {
 }
 
 #[test]
-fn budget_compute_rejects_entry_out_of_bounds() {
+fn budget_compute_rejects_entry_out_of_bounds() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)];
     let contract = test_contract(1, 0);
     let result = WholeWorkflowBudget::compute(&nodes, StepIdx::new(5), &contract);
 
     match result {
         Err(WorkflowError::EntryOutOfBounds { entry }) if entry == StepIdx::new(5) => {}
-        other => panic!("unexpected result: {other:?}"),
+        other => return Err(format!("unexpected result: {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
@@ -492,7 +500,7 @@ fn budget_error_display_formatting() {
 }
 
 #[test]
-fn budget_step_count_overflow_detected() {
+fn budget_step_count_overflow_detected() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = vec![node(
         StepIdx::new(0),
         CompiledNodeKind::Nop,
@@ -503,19 +511,23 @@ fn budget_step_count_overflow_detected() {
     let result = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
     match result {
         Err(WorkflowError::StepOutOfBounds { .. }) => {}
-        other => panic!("expected StepOutOfBounds, got {other:?}"),
+        other => return Err(format!("expected StepOutOfBounds, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn budget_empty_nodes_rejected() {
+fn budget_empty_nodes_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let nodes: Vec<CompiledNode> = vec![];
     let contract = test_contract(0, 0);
     let result = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
     match result {
         Err(WorkflowError::EntryOutOfBounds { .. }) => {}
-        other => panic!("expected EntryOutOfBounds for empty nodes, got {other:?}"),
+        other => {
+            return Err(format!("expected EntryOutOfBounds for empty nodes, got {other:?}").into());
+        }
     }
+    Ok(())
 }
 
 #[test]

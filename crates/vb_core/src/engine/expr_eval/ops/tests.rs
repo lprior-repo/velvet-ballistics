@@ -348,8 +348,10 @@ fn ut_i64_overflow_propagates_correctly() -> Result<(), String> {
         vec![ConstValue::I64(i64::MAX), ConstValue::I64(1)],
         &mut store,
     );
-    assert!(
-        add_overflow.is_err() && add_overflow.as_ref().unwrap_err().contains("overflow"),
+    check_condition!(
+        add_overflow
+            .as_ref()
+            .is_err_and(|msg| msg.contains("overflow")),
         "add overflow should propagate"
     );
     let sub_overflow = eval_ops(
@@ -361,8 +363,10 @@ fn ut_i64_overflow_propagates_correctly() -> Result<(), String> {
         vec![ConstValue::I64(i64::MIN), ConstValue::I64(1)],
         &mut store,
     );
-    assert!(
-        sub_overflow.is_err() && sub_overflow.as_ref().unwrap_err().contains("overflow"),
+    check_condition!(
+        sub_overflow
+            .as_ref()
+            .is_err_and(|msg| msg.contains("overflow")),
         "sub overflow should propagate"
     );
     let mul_overflow = eval_ops(
@@ -374,8 +378,10 @@ fn ut_i64_overflow_propagates_correctly() -> Result<(), String> {
         vec![ConstValue::I64(i64::MAX), ConstValue::I64(2)],
         &mut store,
     );
-    assert!(
-        mul_overflow.is_err() && mul_overflow.as_ref().unwrap_err().contains("overflow"),
+    check_condition!(
+        mul_overflow
+            .as_ref()
+            .is_err_and(|msg| msg.contains("overflow")),
         "mul overflow should propagate"
     );
     Ok(())
@@ -530,7 +536,10 @@ fn merge_combines_two_objects_with_right_overlapping_key() -> Result<(), String>
     };
     let fields = store.object(merged_id).map_err(|e| e.to_string())?;
     ensure_equal(fields.len(), 1)?;
-    ensure_equal(fields[0].value, SlotValue::I64(99))
+    ensure_equal(
+        fields.first().ok_or("missing fields entry 0")?.value,
+        SlotValue::I64(99),
+    )
 }
 
 #[test]

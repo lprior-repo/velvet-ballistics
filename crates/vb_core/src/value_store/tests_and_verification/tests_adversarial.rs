@@ -254,23 +254,23 @@
     #[test]
     fn value_store_with_max_slots_allows_inserts_up_to_cap() -> Result<(), String> {
         let mut store = ValueStore::with_max_slots(3);
-        assert_eq!(store.max_arena_entries(), 3);
-        assert_eq!(store.total_arena_count(), 0);
+        check_assert_eq!(store.max_arena_entries(), 3);
+        check_assert_eq!(store.total_arena_count(), 0);
 
         store
             .insert_symbol(Box::<str>::from("a"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(store.total_arena_count(), 1);
+        check_assert_eq!(store.total_arena_count(), 1);
 
         store
             .insert_list(vec![SlotValue::Null].into_boxed_slice())
             .map_err(|e| e.to_string())?;
-        assert_eq!(store.total_arena_count(), 2);
+        check_assert_eq!(store.total_arena_count(), 2);
 
         store
             .insert_blob(Bytes::from_static(b"x"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(store.total_arena_count(), 3);
+        check_assert_eq!(store.total_arena_count(), 3);
 
         match store.insert_symbol(Box::<str>::from("b")) {
             Err(CoreError::BudgetExceeded {
@@ -287,7 +287,7 @@
         store
             .insert_symbol(Box::<str>::from("a"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(store.total_arena_count(), 1);
+        check_assert_eq!(store.total_arena_count(), 1);
         match store.insert_symbol(Box::<str>::from("b")) {
             Err(CoreError::BudgetExceeded {
                 budget: "max_slots",
@@ -300,7 +300,7 @@
     #[test]
     fn value_store_new_has_no_cap_and_allows_unlimited_inserts() -> Result<(), String> {
         let mut store = ValueStore::new();
-        assert_eq!(store.max_arena_entries(), 0);
+        check_assert_eq!(store.max_arena_entries(), 0);
         let mut expected_count = 0u64;
         for _ in 0..100u64 {
             store
@@ -313,7 +313,7 @@
                 return Err(String::from("total_arena_count mismatch"));
             }
         }
-        assert_eq!(store.total_arena_count(), 100);
+        check_assert_eq!(store.total_arena_count(), 100);
         Ok(())
     }
 
@@ -390,31 +390,31 @@
             .insert_blob(Bytes::from_static(b"x"))
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(store.symbol(sym).map_err(|e| e.to_string())?, "a");
-        assert_eq!(store.list(list).map_err(|e| e.to_string())?.len(), 1);
-        assert_eq!(store.object(obj).map_err(|e| e.to_string())?.len(), 0);
-        assert_eq!(store.blob(blob).map_err(|e| e.to_string())?.len(), 1);
+        check_assert_eq!(store.symbol(sym).map_err(|e| e.to_string())?, "a");
+        check_assert_eq!(store.list(list).map_err(|e| e.to_string())?.len(), 1);
+        check_assert_eq!(store.object(obj).map_err(|e| e.to_string())?.len(), 0);
+        check_assert_eq!(store.blob(blob).map_err(|e| e.to_string())?.len(), 1);
 
         let forged_sym = SymbolId::new(sym.get().saturating_add(1));
-        assert_eq!(
+        check_assert_eq!(
             store.symbol(forged_sym),
             Err(CoreError::SymbolOutOfBounds { symbol: forged_sym })
         );
 
         let forged_list = ListId::new(list.get().saturating_add(1));
-        assert_eq!(
+        check_assert_eq!(
             store.list(forged_list),
             Err(CoreError::ListOutOfBounds { list: forged_list })
         );
 
         let forged_obj = ObjectId::new(obj.get().saturating_add(1));
-        assert_eq!(
+        check_assert_eq!(
             store.object(forged_obj),
             Err(CoreError::ObjectOutOfBounds { object: forged_obj })
         );
 
         let forged_blob = BlobId::new(blob.get().saturating_add(1));
-        assert_eq!(
+        check_assert_eq!(
             store.blob(forged_blob),
             Err(CoreError::BlobOutOfBounds { blob: forged_blob })
         );
@@ -433,7 +433,7 @@
             .insert_list(vec![SlotValue::I64(42)].into_boxed_slice())
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(
+        check_assert_eq!(
             store.insert_symbol(Box::<str>::from("overflow")),
             Err(CoreError::BudgetExceeded {
                 budget: "max_slots",
@@ -441,12 +441,12 @@
             })
         );
 
-        assert_eq!(store.symbol(sym).map_err(|e| e.to_string())?, "preserved");
-        assert_eq!(
+        check_assert_eq!(store.symbol(sym).map_err(|e| e.to_string())?, "preserved");
+        check_assert_eq!(
             store.list_item(list, 0).map_err(|e| e.to_string())?,
             SlotValue::I64(42)
         );
-        assert_eq!(store.total_arena_count(), 2);
+        check_assert_eq!(store.total_arena_count(), 2);
 
         Ok(())
     }
@@ -458,19 +458,19 @@
         let sym_id = store
             .insert_symbol(Box::<str>::from("symbol_zero"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(sym_id.get(), 0);
+        check_assert_eq!(sym_id.get(), 0);
 
         let list_id = store
             .insert_list(vec![SlotValue::Bool(true)].into_boxed_slice())
             .map_err(|e| e.to_string())?;
-        assert_eq!(list_id.get(), 0);
+        check_assert_eq!(list_id.get(), 0);
 
-        assert_eq!(
+        check_assert_eq!(
             store.symbol(sym_id).map_err(|e| e.to_string())?,
             "symbol_zero"
         );
 
-        assert_eq!(
+        check_assert_eq!(
             store.list_item(list_id, 0).map_err(|e| e.to_string())?,
             SlotValue::Bool(true)
         );
@@ -505,21 +505,21 @@
             )
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(
+        check_assert_eq!(
             store.object_field(obj0, key).map_err(|e| e.to_string())?,
             SlotValue::I64(100)
         );
-        assert_eq!(
+        check_assert_eq!(
             store.object_field(obj1, key).map_err(|e| e.to_string())?,
             SlotValue::I64(200)
         );
 
         let fields0 = store.object(obj0).map_err(|e| e.to_string())?;
         let fields1 = store.object(obj1).map_err(|e| e.to_string())?;
-        assert_eq!(fields0.len(), 1);
-        assert_eq!(fields1.len(), 1);
-        assert_eq!(fields0[0].value, SlotValue::I64(100));
-        assert_eq!(fields1[0].value, SlotValue::I64(200));
+        check_assert_eq!(fields0.len(), 1);
+        check_assert_eq!(fields1.len(), 1);
+        check_assert_eq!(fields0.first().map(|field|field.value), Some(SlotValue::I64(100)));
+        check_assert_eq!(fields1.first().map(|field|field.value), Some(SlotValue::I64(200)));
 
         Ok(())
     }
@@ -551,13 +551,13 @@
             let slot = crate::ids::SlotIdx::new(
                 u16::try_from(i).map_err(|_| String::from("index overflow"))?,
             );
-            assert_eq!(
+            check_assert_eq!(
                 frame.read_taint(slot).map_err(|e| e.to_string())?,
                 *expected_taint,
                 "taint mismatch at slot {i}"
             );
             let slot_val = frame.read_slot(slot).map_err(|e| e.to_string())?;
-            assert_eq!(
+            check_assert_eq!(
                 *slot_val,
                 SlotValue::I64(i64::try_from(i).unwrap_or(0)),
                 "slot value mismatch at index {i}"
@@ -597,11 +597,11 @@
     #[test]
     fn security_with_max_slots_u16_max_allows_inserts() -> Result<(), String> {
         let mut store = ValueStore::with_max_slots(u16::MAX);
-        assert_eq!(store.max_arena_entries(), u64::from(u16::MAX));
+        check_assert_eq!(store.max_arena_entries(), u64::from(u16::MAX));
         store
             .insert_symbol(Box::<str>::from("ok"))
             .map_err(|e| e.to_string())?;
-        assert_eq!(store.total_arena_count(), 1);
+        check_assert_eq!(store.total_arena_count(), 1);
         Ok(())
     }
 

@@ -37,8 +37,14 @@ fn build_object_single_field_reads_correct_slot() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let fields = store.object(obj).map_err(|e| e.to_string())?;
     ensure_equal(fields.len(), 1)?;
-    ensure_equal(fields[0].key, SymbolId::new(5))?;
-    ensure_equal(fields[0].value, SlotValue::I64(10))
+    ensure_equal(
+        fields.first().ok_or("missing fields entry 0")?.key,
+        SymbolId::new(5),
+    )?;
+    ensure_equal(
+        fields.first().ok_or("missing fields entry 0")?.value,
+        SlotValue::I64(10),
+    )
 }
 
 #[test]
@@ -134,7 +140,10 @@ fn build_list_single_item_reads_correct_slot() -> Result<(), String> {
     let list = build_list(&mut store, &run, &[SlotIdx::new(0)]).map_err(|e| e.to_string())?;
     let items = store.list(list).map_err(|e| e.to_string())?;
     ensure_equal(items.len(), 1)?;
-    ensure_equal(items[0], SlotValue::Bool(false))
+    ensure_equal(
+        *items.first().ok_or("missing items entry 0")?,
+        SlotValue::Bool(false),
+    )
 }
 
 #[test]
@@ -154,9 +163,18 @@ fn build_list_preserves_order() -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
     let items = store.list(list).map_err(|e| e.to_string())?;
-    ensure_equal(items[0], SlotValue::I64(3))?;
-    ensure_equal(items[1], SlotValue::I64(1))?;
-    ensure_equal(items[2], SlotValue::I64(2))
+    ensure_equal(
+        *items.first().ok_or("missing items entry 0")?,
+        SlotValue::I64(3),
+    )?;
+    ensure_equal(
+        *items.get(1).ok_or("missing items entry 1")?,
+        SlotValue::I64(1),
+    )?;
+    ensure_equal(
+        *items.get(2).ok_or("missing items entry 2")?,
+        SlotValue::I64(2),
+    )
 }
 
 #[test]
@@ -215,55 +233,59 @@ fn build_list_with_taint_joins_derived_from_secret() -> Result<(), String> {
 }
 
 #[test]
-fn build_object_with_taint_rejects_out_of_bounds_slot() {
+fn build_object_with_taint_rejects_out_of_bounds_slot() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
-    let run = test_frame(1).expect("frame");
+    let run = test_frame(1).map_err(|error| format!("frame: {error:?}"))?;
     let result = build_object_with_taint(&mut store, &run, &[(SymbolId::new(0), SlotIdx::new(5))]);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SlotOutOfBounds {
             slot: SlotIdx::new(5),
         })
     );
-    assert_eq!(store.object_count(), 0);
+    check_assert_eq!(store.object_count(), 0);
+    Ok(())
 }
 
 #[test]
-fn build_list_with_taint_rejects_out_of_bounds_slot() {
+fn build_list_with_taint_rejects_out_of_bounds_slot() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
-    let run = test_frame(1).expect("frame");
+    let run = test_frame(1).map_err(|error| format!("frame: {error:?}"))?;
     let result = build_list_with_taint(&mut store, &run, &[SlotIdx::new(10)]);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SlotOutOfBounds {
             slot: SlotIdx::new(10),
         })
     );
-    assert_eq!(store.list_count(), 0);
+    check_assert_eq!(store.list_count(), 0);
+    Ok(())
 }
 
 #[test]
-fn build_object_with_taint_rejects_uninitialized_slot() {
+fn build_object_with_taint_rejects_uninitialized_slot() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
-    let run = test_frame(2).expect("frame");
+    let run = test_frame(2).map_err(|error| format!("frame: {error:?}"))?;
     let result = build_object_with_taint(&mut store, &run, &[(SymbolId::new(0), SlotIdx::new(0))]);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SlotUninitialized {
             slot: SlotIdx::new(0),
         })
     );
+    Ok(())
 }
 
 #[test]
-fn build_list_with_taint_rejects_uninitialized_slot() {
+fn build_list_with_taint_rejects_uninitialized_slot() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
-    let run = test_frame(2).expect("frame");
+    let run = test_frame(2).map_err(|error| format!("frame: {error:?}"))?;
     let result = build_list_with_taint(&mut store, &run, &[SlotIdx::new(0)]);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(EngineError::SlotUninitialized {
             slot: SlotIdx::new(0),
         })
     );
+    Ok(())
 }

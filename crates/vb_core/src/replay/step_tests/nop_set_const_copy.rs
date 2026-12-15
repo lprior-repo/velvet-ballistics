@@ -1,4 +1,3 @@
-
 #[test]
 fn replay_nop_advances_to_next() -> Result<(), CoreError> {
     let plan = make_plan(
@@ -57,7 +56,7 @@ fn replay_nop_advances_to_next() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_nop_missing_next_returns_error() -> Result<(), CoreError> {
+fn replay_nop_missing_next_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![crate::workflow::node(
             StepIdx::new(0),
@@ -80,7 +79,7 @@ fn replay_nop_missing_next_returns_error() -> Result<(), CoreError> {
             reason: "node 0 missing".into(),
         })?;
     let result = replay_step(node, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(ReplayError::Internal {
@@ -91,7 +90,6 @@ fn replay_nop_missing_next_returns_error() -> Result<(), CoreError> {
     );
     Ok(())
 }
-
 
 #[test]
 fn replay_set_const_writes_slot() -> Result<(), CoreError> {
@@ -229,7 +227,7 @@ fn replay_set_const_null() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_set_const_missing_output_returns_error() -> Result<(), CoreError> {
+fn replay_set_const_missing_output_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_rejected_plan(
         vec![
             crate::workflow::node(
@@ -268,7 +266,7 @@ fn replay_set_const_missing_output_returns_error() -> Result<(), CoreError> {
             reason: "node 0 missing".into(),
         })?;
     let result = replay_step(node, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(ReplayError::Internal {
@@ -279,7 +277,6 @@ fn replay_set_const_missing_output_returns_error() -> Result<(), CoreError> {
     );
     Ok(())
 }
-
 
 #[test]
 fn replay_copy_transfers_value_and_taint() -> Result<(), CoreError> {
@@ -408,7 +405,7 @@ fn replay_copy_clean_source_has_clean_taint() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_copy_uninitialized_source_returns_error() -> Result<(), CoreError> {
+fn replay_copy_uninitialized_source_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_rejected_plan(
         vec![
             crate::workflow::node(
@@ -447,7 +444,7 @@ fn replay_copy_uninitialized_source_returns_error() -> Result<(), CoreError> {
             reason: "node 0 missing".into(),
         })?;
     let result = replay_step(node, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::SlotNotAvailable { slot }) if slot == SlotIdx::new(3)),
         "Copy from uninitialized slot must fail with SlotNotAvailable"
     );
@@ -455,7 +452,7 @@ fn replay_copy_uninitialized_source_returns_error() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_copy_missing_output_returns_error() -> Result<(), CoreError> {
+fn replay_copy_missing_output_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -505,7 +502,7 @@ fn replay_copy_missing_output_returns_error() -> Result<(), CoreError> {
             reason: "node 1 missing".into(),
         })?;
     let result = replay_step(node1, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(ReplayError::Internal {

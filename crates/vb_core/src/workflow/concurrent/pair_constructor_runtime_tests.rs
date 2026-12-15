@@ -10,7 +10,7 @@ fn concurrent_ctor_rejects_join_at_len() -> Result<(), Box<dyn std::error::Error
             join: StepIdx::new(4),
         };
     }
-    assert_eq!(
+    check_assert_eq!(
         crate::workflow::CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::StepOutOfBounds {
             step: StepIdx::new(4)
@@ -29,7 +29,7 @@ fn concurrent_ctor_rejects_backward_join() -> Result<(), Box<dyn std::error::Err
             join: StepIdx::new(0),
         };
     }
-    assert_eq!(
+    check_assert_eq!(
         crate::workflow::CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::BackwardEdge {
             from: StepIdx::new(0),
@@ -48,7 +48,7 @@ fn concurrent_ctor_rejects_missing_owner() -> Result<(), Box<dyn std::error::Err
             owner: StepIdx::new(1),
         };
     }
-    assert_eq!(
+    check_assert_eq!(
         crate::workflow::CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)
@@ -60,7 +60,7 @@ fn concurrent_ctor_rejects_missing_owner() -> Result<(), Box<dyn std::error::Err
 #[test]
 fn legacy_ctor_rejects_concurrent_profile() -> Result<(), Box<dyn std::error::Error>> {
     let parts = build_parts();
-    assert_eq!(
+    check_assert_eq!(
         crate::workflow::CompiledWorkflow::try_from_parts(parts).map(|_| ()),
         Err(WorkflowError::ConcurrentProfileRequired {
             step: StepIdx::new(0)
@@ -73,13 +73,13 @@ fn legacy_ctor_rejects_concurrent_profile() -> Result<(), Box<dyn std::error::Er
 fn concurrent_ctor_accepts_minimal_pair() -> Result<(), Box<dyn std::error::Error>> {
     let parts = build_parts();
     let workflow = crate::workflow::CompiledWorkflow::try_from_concurrent_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         workflow.ir_profile(),
         crate::workflow::WorkflowIrProfile::ConcurrentV3
     );
     let requirements = workflow.concurrent_requirements().ok_or("cache")?;
-    assert_eq!(requirements.frames(), 2);
-    assert_eq!(requirements.groups(), 1);
+    check_assert_eq!(requirements.frames(), 2);
+    check_assert_eq!(requirements.groups(), 1);
     Ok(())
 }
 
@@ -152,7 +152,7 @@ fn concurrent_ctor_rejects_nested_together_at_any_depth() -> Result<(), Box<dyn 
             None,
         ),
     ]);
-    assert_eq!(
+    check_assert_eq!(
         crate::workflow::CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
         Err(WorkflowError::NestedTogether {
             outer: StepIdx::new(0),
@@ -225,7 +225,7 @@ fn concurrent_ctor_rejects_suspending_lane_nodes_with_typed_error()
                 None,
             ),
         ]);
-        assert_eq!(
+        check_assert_eq!(
             crate::workflow::CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ()),
             Err(WorkflowError::ConcurrentLaneSuspension {
                 owner: StepIdx::new(0),

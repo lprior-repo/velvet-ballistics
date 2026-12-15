@@ -125,9 +125,9 @@ fn expr_op_load_variants_with_max_indices() -> Result<(), String> {
         _ => return Err(String::from("LoadAccessor max index mismatch")),
     }
 
-    assert_ne!(load_slot, load_const);
-    assert_ne!(load_slot, load_accessor);
-    assert_ne!(load_const, load_accessor);
+    check_assert_ne!(load_slot, load_const);
+    check_assert_ne!(load_slot, load_accessor);
+    check_assert_ne!(load_const, load_accessor);
     Ok(())
 }
 
@@ -257,7 +257,6 @@ fn compiled_node_kind_jump_and_eval_expr_field_access() -> Result<(), String> {
     Ok(())
 }
 
-
 fn make_minimal_workflow_parts(name: &str, entry: StepIdx, slot_count: u16) -> WorkflowParts {
     let digest = WorkflowDigest::from_bytes([0u8; 32]);
     WorkflowParts {
@@ -286,37 +285,43 @@ fn make_minimal_workflow_parts(name: &str, entry: StepIdx, slot_count: u16) -> W
 }
 
 #[test]
-fn blake3_digest_is_deterministic_for_identical_parts() {
+fn blake3_digest_is_deterministic_for_identical_parts() -> Result<(), Box<dyn std::error::Error>> {
     let parts1 = make_minimal_workflow_parts("alpha", StepIdx::ZERO, 1);
     let parts2 = make_minimal_workflow_parts("alpha", StepIdx::ZERO, 1);
-    let bytes1 = postcard::to_allocvec(&parts1).expect("serialize should succeed");
-    let bytes2 = postcard::to_allocvec(&parts2).expect("serialize should succeed");
+    let bytes1 = postcard::to_allocvec(&parts1)
+        .map_err(|error| format!("serialize should succeed: {error:?}"))?;
+    let bytes2 = postcard::to_allocvec(&parts2)
+        .map_err(|error| format!("serialize should succeed: {error:?}"))?;
     let hash1 = blake3::hash(&bytes1);
     let hash2 = blake3::hash(&bytes2);
-    assert_eq!(
+    check_assert_eq!(
         hash1.as_bytes(),
         hash2.as_bytes(),
         "identical WorkflowParts must produce identical digests"
     );
+    Ok(())
 }
 
 #[test]
-fn blake3_digest_differs_when_name_differs() {
+fn blake3_digest_differs_when_name_differs() -> Result<(), Box<dyn std::error::Error>> {
     let parts_alpha = make_minimal_workflow_parts("alpha", StepIdx::ZERO, 1);
     let parts_beta = make_minimal_workflow_parts("beta", StepIdx::ZERO, 1);
-    let bytes_alpha = postcard::to_allocvec(&parts_alpha).expect("serialize should succeed");
-    let bytes_beta = postcard::to_allocvec(&parts_beta).expect("serialize should succeed");
+    let bytes_alpha = postcard::to_allocvec(&parts_alpha)
+        .map_err(|error| format!("serialize should succeed: {error:?}"))?;
+    let bytes_beta = postcard::to_allocvec(&parts_beta)
+        .map_err(|error| format!("serialize should succeed: {error:?}"))?;
     let hash_alpha = blake3::hash(&bytes_alpha);
     let hash_beta = blake3::hash(&bytes_beta);
-    assert_ne!(
+    check_assert_ne!(
         hash_alpha.as_bytes(),
         hash_beta.as_bytes(),
         "different name must produce different digest"
     );
+    Ok(())
 }
 
 #[test]
-fn blake3_digest_differs_when_node_count_differs() {
+fn blake3_digest_differs_when_node_count_differs() -> Result<(), Box<dyn std::error::Error>> {
     let digest = WorkflowDigest::from_bytes([0u8; 32]);
     let node = crate::workflow::node(
         StepIdx::ZERO,
@@ -366,38 +371,52 @@ fn blake3_digest_differs_when_node_count_differs() {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    let hash1 = blake3::hash(&postcard::to_allocvec(&parts1).expect("serialize should succeed"));
-    let hash2 = blake3::hash(&postcard::to_allocvec(&parts2).expect("serialize should succeed"));
-    assert_ne!(
+    let hash1 = blake3::hash(
+        &postcard::to_allocvec(&parts1)
+            .map_err(|error| format!("serialize should succeed: {error:?}"))?,
+    );
+    let hash2 = blake3::hash(
+        &postcard::to_allocvec(&parts2)
+            .map_err(|error| format!("serialize should succeed: {error:?}"))?,
+    );
+    check_assert_ne!(
         hash1.as_bytes(),
         hash2.as_bytes(),
         "different node_count must produce different digest"
     );
+    Ok(())
 }
 
 #[test]
-fn blake3_digest_differs_when_entry_step_differs() {
+fn blake3_digest_differs_when_entry_step_differs() -> Result<(), Box<dyn std::error::Error>> {
     let parts_entry0 = make_minimal_workflow_parts("test", StepIdx::ZERO, 1);
     let parts_entry1 = make_minimal_workflow_parts("test", StepIdx::new(1), 1);
-    let hash0 =
-        blake3::hash(&postcard::to_allocvec(&parts_entry0).expect("serialize should succeed"));
-    let hash1 =
-        blake3::hash(&postcard::to_allocvec(&parts_entry1).expect("serialize should succeed"));
-    assert_ne!(
+    let hash0 = blake3::hash(
+        &postcard::to_allocvec(&parts_entry0)
+            .map_err(|error| format!("serialize should succeed: {error:?}"))?,
+    );
+    let hash1 = blake3::hash(
+        &postcard::to_allocvec(&parts_entry1)
+            .map_err(|error| format!("serialize should succeed: {error:?}"))?,
+    );
+    check_assert_ne!(
         hash0.as_bytes(),
         hash1.as_bytes(),
         "different entry step must produce different digest"
     );
+    Ok(())
 }
 
 #[test]
-fn blake3_digest_valid_for_zero_slot_workflow() {
+fn blake3_digest_valid_for_zero_slot_workflow() -> Result<(), Box<dyn std::error::Error>> {
     let parts = make_minimal_workflow_parts("zero_slot", StepIdx::ZERO, 0);
-    let bytes = postcard::to_allocvec(&parts).expect("serialize should succeed");
+    let bytes = postcard::to_allocvec(&parts)
+        .map_err(|error| format!("serialize should succeed: {error:?}"))?;
     let hash = blake3::hash(&bytes);
     let hash_bytes = hash.as_bytes();
-    assert_eq!(hash_bytes.len(), 32, "blake3 must produce 32-byte hash");
-    assert_ne!(hash_bytes, &[0u8; 32], "hash must not be all zeros");
+    check_assert_eq!(hash_bytes.len(), 32, "blake3 must produce 32-byte hash");
+    check_assert_ne!(hash_bytes, &[0u8; 32], "hash must not be all zeros");
+    Ok(())
 }
 
 fn parts_with_constraint(constraint: CompiledInputConstraint) -> WorkflowParts {
@@ -425,55 +444,58 @@ fn constraint_default_is_legacy_permissive() {
 }
 
 #[test]
-fn inconsistent_min_max_rejected() {
+fn inconsistent_min_max_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut constraint = CompiledInputConstraint::required();
     constraint.min = Some(10);
     constraint.max = Some(9);
     match CompiledWorkflow::try_from_parts(parts_with_constraint(constraint)) {
         Err(WorkflowError::InconsistentInputConstraint { slot, issue }) => {
-            assert_eq!(slot, SlotIdx::ZERO);
-            assert!(matches!(issue, InputConstraintIssue::MinExceedsMax));
+            check_assert_eq!(slot, SlotIdx::ZERO);
+            check_condition!(matches!(issue, InputConstraintIssue::MinExceedsMax));
         }
-        other => panic!("expected InconsistentInputConstraint, got {other:?}"),
+        other => return Err(format!("expected InconsistentInputConstraint, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn inconsistent_length_bounds_rejected() {
+fn inconsistent_length_bounds_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut constraint = CompiledInputConstraint::required();
     constraint.min_length = Some(4);
     constraint.max_length = Some(3);
     match CompiledWorkflow::try_from_parts(parts_with_constraint(constraint)) {
         Err(WorkflowError::InconsistentInputConstraint { issue, .. }) => {
-            assert!(matches!(
+            check_condition!(matches!(
                 issue,
                 InputConstraintIssue::MinLengthExceedsMaxLength
             ));
         }
-        other => panic!("expected InconsistentInputConstraint, got {other:?}"),
+        other => return Err(format!("expected InconsistentInputConstraint, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn negative_length_bound_rejected() {
+fn negative_length_bound_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut constraint = CompiledInputConstraint::required();
     constraint.max_length = Some(-1);
     match CompiledWorkflow::try_from_parts(parts_with_constraint(constraint)) {
         Err(WorkflowError::InconsistentInputConstraint { issue, .. }) => {
-            assert!(matches!(issue, InputConstraintIssue::NegativeLengthBound));
+            check_condition!(matches!(issue, InputConstraintIssue::NegativeLengthBound));
         }
-        other => panic!("expected InconsistentInputConstraint, got {other:?}"),
+        other => return Err(format!("expected InconsistentInputConstraint, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn consistent_bounds_accepted() -> Result<(), WorkflowError> {
+fn consistent_bounds_accepted() -> Result<(), Box<dyn std::error::Error>> {
     let mut constraint = CompiledInputConstraint::required();
     constraint.min = Some(-5);
     constraint.max = Some(5);
     let expected = constraint.clone();
     let workflow = CompiledWorkflow::try_from_parts(parts_with_constraint(constraint))?;
-    assert_eq!(
+    check_assert_eq!(
         workflow
             .input_slots()
             .first()
@@ -490,7 +512,7 @@ fn consistent_bounds_accepted() -> Result<(), WorkflowError> {
         constraint: constraint.clone(),
     }]);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(
+    check_assert_eq!(
         workflow
             .input_slots()
             .first()

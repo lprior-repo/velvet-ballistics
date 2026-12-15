@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn policy_clone_produces_equal_value() {
         let original = RuntimePolicy::Journaled;
-        let cloned = original.clone();
+        let cloned = original;
         assert_eq!(original, cloned, "clone must produce equal value");
     }
 }

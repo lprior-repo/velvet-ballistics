@@ -216,7 +216,8 @@ mod tests {
     use crate::workflow::{CompiledNodeKind, ResourceContract, SlotFlowFailure, node};
 
     #[test]
-    fn default_contract_dense_chain_checks_the_last_read() -> FlowResult<()> {
+    fn default_contract_dense_chain_checks_the_last_read() -> Result<(), Box<dyn std::error::Error>>
+    {
         let contract = ResourceContract::DEFAULT;
         let last = contract.max_steps.checked_sub(1).ok_or_else(capacity)?;
         let mut nodes = Vec::new();
@@ -258,7 +259,7 @@ mod tests {
         parts.nodes.last_mut().ok_or_else(capacity)?.kind = CompiledNodeKind::Finish {
             result: SlotIdx::new(1),
         };
-        assert_eq!(
+        check_assert_eq!(
             validate(&parts),
             Err(super::super::failure(
                 StepIdx::new(last),

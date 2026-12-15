@@ -196,15 +196,18 @@ mod disconnected_unreachable_nodes {
     }
 
     #[test]
-    fn unreachable_node_error_exact_fields_match() {
+    fn unreachable_node_error_exact_fields_match() -> Result<(), Box<dyn std::error::Error>> {
         let parts = valid_parts_with_nodes(vec![finish_node(0, 0), nop_node(1)]);
-        let err = validate_compiled_workflow(&parts).unwrap_err();
-        assert_eq!(
+        let err = validate_compiled_workflow(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(
             err,
             WorkflowError::UnreachableNode {
                 step: StepIdx::new(1),
             }
         );
+        Ok(())
     }
 
     #[test]
@@ -288,21 +291,24 @@ mod duplicate_node_ids_detection {
     }
 
     #[test]
-    fn node_id_mismatch_error_exact_fields() {
+    fn node_id_mismatch_error_exact_fields() -> Result<(), Box<dyn std::error::Error>> {
         let parts = valid_parts_with_nodes(vec![node(
             StepIdx::new(7),
             CompiledNodeKind::Nop,
             None,
             None,
         )]);
-        let err = validate_compiled_workflow(&parts).unwrap_err();
-        assert_eq!(
+        let err = validate_compiled_workflow(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(
             err,
             WorkflowError::NodeIdMismatch {
                 expected: StepIdx::new(0),
                 actual: StepIdx::new(7),
             }
         );
+        Ok(())
     }
 }
 
@@ -393,8 +399,8 @@ mod per_node_kind_invalid_configurations {
     #[test]
     fn rejects_buildobject_when_too_many_fields() {
         let mut fields: Vec<(SymbolId, SlotIdx)> = Vec::new();
-        for i in 0..=MAX_OBJECT_FIELDS_PER_VALUE {
-            fields.push((SymbolId::new(i as u32), SlotIdx::new(0)));
+        for i in (0u32..).take(MAX_OBJECT_FIELDS_PER_VALUE.saturating_add(1)) {
+            fields.push((SymbolId::new(i), SlotIdx::new(0)));
         }
         let parts = WorkflowParts {
             semantic_source_identity: None,
@@ -998,7 +1004,8 @@ mod error_message_exactness_verification {
     use crate::workflow::node;
 
     #[test]
-    fn backwardedge_error_contains_exact_from_to_fields() {
+    fn backwardedge_error_contains_exact_from_to_fields() -> Result<(), Box<dyn std::error::Error>>
+    {
         let parts = valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
             node(
@@ -1008,48 +1015,59 @@ mod error_message_exactness_verification {
                 Some(StepIdx::new(0)),
             ),
         ]);
-        let err = validate_compiled_workflow(&parts).unwrap_err();
-        assert_eq!(
+        let err = validate_compiled_workflow(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(
             err,
             WorkflowError::BackwardEdge {
                 from: StepIdx::new(1),
                 to: StepIdx::new(0),
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn emptynodes_error_is_exact_unit_variant() {
+    fn emptynodes_error_is_exact_unit_variant() -> Result<(), Box<dyn std::error::Error>> {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
             nodes: Box::new([]),
             ..valid_parts()
         };
-        let err = validate_compiled_workflow(&parts).unwrap_err();
-        assert_eq!(err, WorkflowError::EmptyNodes);
+        let err = validate_compiled_workflow(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(err, WorkflowError::EmptyNodes);
+        Ok(())
     }
 
     #[test]
-    fn nodeidmismatch_error_contains_exact_expected_actual() {
+    fn nodeidmismatch_error_contains_exact_expected_actual()
+    -> Result<(), Box<dyn std::error::Error>> {
         let parts = valid_parts_with_nodes(vec![node(
             StepIdx::new(3),
             CompiledNodeKind::Nop,
             None,
             None,
         )]);
-        let err = validate_compiled_workflow(&parts).unwrap_err();
-        assert_eq!(
+        let err = validate_compiled_workflow(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(
             err,
             WorkflowError::NodeIdMismatch {
                 expected: StepIdx::new(0),
                 actual: StepIdx::new(3),
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn entryoutofbounds_error_contains_exact_entry_field() {
+    fn entryoutofbounds_error_contains_exact_entry_field() -> Result<(), Box<dyn std::error::Error>>
+    {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1057,17 +1075,21 @@ mod error_message_exactness_verification {
             nodes: vec![finish_node(0, 0)].into_boxed_slice(),
             ..valid_parts()
         };
-        let err = validate_compiled_workflow(&parts).unwrap_err();
-        assert_eq!(
+        let err = validate_compiled_workflow(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(
             err,
             WorkflowError::EntryOutOfBounds {
                 entry: StepIdx::new(55),
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn resourcecontractexceeded_contains_exact_resource_name() {
+    fn resourcecontractexceeded_contains_exact_resource_name()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1075,17 +1097,20 @@ mod error_message_exactness_verification {
             ..valid_parts()
         };
         parts.resource_contract.max_steps = 2;
-        let err = validate_compiled_workflow(&parts).unwrap_err();
-        assert_eq!(
+        let err = validate_compiled_workflow(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(
             err,
             WorkflowError::ResourceContractExceeded {
                 resource: ContractResource::Steps,
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn stepoutofbounds_error_contains_exact_step_field() {
+    fn stepoutofbounds_error_contains_exact_step_field() -> Result<(), Box<dyn std::error::Error>> {
         let parts = valid_parts_with_nodes(vec![node(
             StepIdx::new(0),
             CompiledNodeKind::Jump {
@@ -1094,13 +1119,16 @@ mod error_message_exactness_verification {
             None,
             None,
         )]);
-        let err = validate_transition_target(&parts).unwrap_err();
-        assert_eq!(
+        let err = validate_transition_target(&parts)
+            .err()
+            .ok_or("expected rejection")?;
+        check_assert_eq!(
             err,
             WorkflowError::StepOutOfBounds {
                 step: StepIdx::new(42),
             }
         );
+        Ok(())
     }
 }
 

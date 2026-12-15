@@ -19,7 +19,7 @@ fn compiled_workflow_digest_returns_correct_value() -> Result<(), String> {
     .map_err(|e| e.to_string())?;
 
     let digest = workflow.digest();
-    assert_eq!(digest.as_bytes(), [3u8; 32]);
+    check_assert_eq!(digest.as_bytes(), [3u8; 32]);
     Ok(())
 }
 
@@ -40,7 +40,6 @@ fn compiled_workflow_expression_returns_some_for_valid_expression() -> Result<()
     Ok(())
 }
 
-
 #[test]
 fn expr_branch_constructs_and_fields_match() {
     let branch = ExprBranch {
@@ -60,7 +59,6 @@ fn slot_branch_constructs_and_fields_match() {
     assert_eq!(branch.condition, SlotIdx::new(1));
     assert_eq!(branch.target, StepIdx::new(3));
 }
-
 
 #[test]
 fn workflow_error_empty_nodes_display() {
@@ -374,9 +372,7 @@ fn nesting_nodes() -> Vec<CompiledNode> {
                     input: SlotIdx::new(0),
                     item_slot: SlotIdx::new(0),
                     limit: 1.into(),
-                    body: StepIdx::new(
-                        u16::try_from(index.saturating_add(1)).map_or(u16::MAX, |v| v),
-                    ),
+                    body: StepIdx::new(index.saturating_add(1)),
                     done: StepIdx::new(9),
                 },
             )
@@ -444,7 +440,6 @@ mod proptests {
             prop_assert!(contract.max_slots > 0);
         }
     }
-
 
     fn build_valid_chain(step_count: usize) -> WorkflowParts {
         let last = step_count.saturating_sub(1);
@@ -552,7 +547,6 @@ mod proptests {
         }
     }
 
-
     proptest! {
         #[test]
         fn prop_b_finish_slot_out_of_bounds_rejected(
@@ -632,7 +626,6 @@ mod proptests {
         }
     }
 
-
     proptest! {
         #[test]
         fn prop_c_duplicate_step_idx_rejected(
@@ -675,7 +668,6 @@ mod proptests {
             }
         }
     }
-
 
     proptest! {
         #[test]
@@ -721,7 +713,6 @@ mod proptests {
             }
         }
     }
-
 
     proptest! {
         #[test]
@@ -819,7 +810,6 @@ mod proptests {
         }
     }
 
-
     #[test]
     fn resource_contract_default_has_reasonable_max_steps() {
         assert_eq!(ResourceContract::DEFAULT.max_steps, 10_000);
@@ -860,4 +850,3 @@ mod proptests {
         assert_ne!(ResourceContract::DEFAULT.max_retry_attempts, u16::MAX);
     }
 }
-

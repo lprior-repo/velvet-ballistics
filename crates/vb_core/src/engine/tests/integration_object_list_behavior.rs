@@ -32,9 +32,18 @@ fn list_creation_with_three_items_preserves_all() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
     ensure_equal(items.len(), 3)?;
-    ensure_equal(items[0], SlotValue::I64(1))?;
-    ensure_equal(items[1], SlotValue::I64(2))?;
-    ensure_equal(items[2], SlotValue::I64(3))
+    ensure_equal(
+        *items.first().ok_or("missing items entry 0")?,
+        SlotValue::I64(1),
+    )?;
+    ensure_equal(
+        *items.get(1).ok_or("missing items entry 1")?,
+        SlotValue::I64(2),
+    )?;
+    ensure_equal(
+        *items.get(2).ok_or("missing items entry 2")?,
+        SlotValue::I64(3),
+    )
 }
 
 #[test]
@@ -45,7 +54,10 @@ fn list_creation_single_item_stores_correctly() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
     ensure_equal(items.len(), 1)?;
-    ensure_equal(items[0], SlotValue::Bool(true))
+    ensure_equal(
+        *items.first().ok_or("missing items entry 0")?,
+        SlotValue::Bool(true),
+    )
 }
 
 #[test]
@@ -57,9 +69,18 @@ fn list_creation_mixed_types_preserves_all_variants() -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    ensure_equal(items[0], SlotValue::Null)?;
-    ensure_equal(items[1], SlotValue::Bool(false))?;
-    ensure_equal(items[2], SlotValue::I64(-42))
+    ensure_equal(
+        *items.first().ok_or("missing items entry 0")?,
+        SlotValue::Null,
+    )?;
+    ensure_equal(
+        *items.get(1).ok_or("missing items entry 1")?,
+        SlotValue::Bool(false),
+    )?;
+    ensure_equal(
+        *items.get(2).ok_or("missing items entry 2")?,
+        SlotValue::I64(-42),
+    )
 }
 
 #[test]
@@ -88,8 +109,11 @@ fn object_creation_single_field_stores_correctly() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let fields = store.object(oid).map_err(|e| e.to_string())?;
     ensure_equal(fields.len(), 1)?;
-    ensure_equal(fields[0].key, key)?;
-    ensure_equal(fields[0].value, SlotValue::I64(99))
+    ensure_equal(fields.first().ok_or("missing fields entry 0")?.key, key)?;
+    ensure_equal(
+        fields.first().ok_or("missing fields entry 0")?.value,
+        SlotValue::I64(99),
+    )
 }
 
 #[test]
@@ -119,9 +143,18 @@ fn object_creation_multiple_fields_preserves_order() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let fields = store.object(oid).map_err(|e| e.to_string())?;
     ensure_equal(fields.len(), 3)?;
-    ensure_equal(fields[0].value, SlotValue::I64(1))?;
-    ensure_equal(fields[1].value, SlotValue::I64(2))?;
-    ensure_equal(fields[2].value, SlotValue::I64(3))
+    ensure_equal(
+        fields.first().ok_or("missing fields entry 0")?.value,
+        SlotValue::I64(1),
+    )?;
+    ensure_equal(
+        fields.get(1).ok_or("missing fields entry 1")?.value,
+        SlotValue::I64(2),
+    )?;
+    ensure_equal(
+        fields.get(2).ok_or("missing fields entry 2")?.value,
+        SlotValue::I64(3),
+    )
 }
 
 #[test]
@@ -238,7 +271,7 @@ fn list_forward_iteration_yields_all_items_in_order() -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    let collected: Vec<SlotValue> = items.iter().copied().collect();
+    let collected: Vec<SlotValue> = items.to_vec();
     ensure_equal(
         collected,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
@@ -268,7 +301,7 @@ fn list_iteration_empty_yields_no_items() -> Result<(), String> {
         .insert_list(vec![].into_boxed_slice())
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    ensure_equal(items.iter().count(), 0)
+    ensure_equal(items.len(), 0)
 }
 
 #[test]
@@ -293,8 +326,14 @@ fn object_iteration_preserves_field_insertion_order() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let fields = store.object(oid).map_err(|e| e.to_string())?;
     ensure_equal(fields.len(), 2)?;
-    ensure_equal(fields[0].key, SymbolId::new(10))?;
-    ensure_equal(fields[1].key, SymbolId::new(20))
+    ensure_equal(
+        fields.first().ok_or("missing fields entry 0")?.key,
+        SymbolId::new(10),
+    )?;
+    ensure_equal(
+        fields.get(1).ok_or("missing fields entry 1")?.key,
+        SymbolId::new(20),
+    )
 }
 
 #[test]
@@ -339,7 +378,7 @@ fn object_length_multiple_returns_correct_count() -> Result<(), String> {
     let fields: Vec<ObjectField> = (0..7)
         .map(|i| ObjectField {
             key: SymbolId::new(i),
-            value: SlotValue::I64(i as i64),
+            value: SlotValue::I64(i64::from(i)),
             taint: Taint::Clean,
         })
         .collect();
@@ -421,7 +460,7 @@ fn list_filter_keeps_matching_elements() -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    let positive: Vec<SlotValue> = items.iter().copied().filter(|v| is_positive(v)).collect();
+    let positive: Vec<SlotValue> = items.iter().copied().filter(is_positive).collect();
     ensure_equal(positive, vec![SlotValue::I64(3)])
 }
 
@@ -432,7 +471,7 @@ fn list_filter_all_rejected_returns_empty_collection() -> Result<(), String> {
         .insert_list(vec![SlotValue::I64(-1), SlotValue::I64(-2)].into_boxed_slice())
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    let positive: Vec<SlotValue> = items.iter().copied().filter(|v| is_positive(v)).collect();
+    let positive: Vec<SlotValue> = items.iter().copied().filter(is_positive).collect();
     ensure_equal(positive.is_empty(), true)
 }
 
@@ -445,7 +484,7 @@ fn list_filter_all_accepted_returns_all_elements() -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    let positive: Vec<SlotValue> = items.iter().copied().filter(|v| is_positive(v)).collect();
+    let positive: Vec<SlotValue> = items.iter().copied().filter(is_positive).collect();
     ensure_equal(positive.len(), 3)
 }
 
@@ -456,13 +495,13 @@ fn list_filter_on_empty_returns_empty() -> Result<(), String> {
         .insert_list(vec![].into_boxed_slice())
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    let positive: Vec<SlotValue> = items.iter().copied().filter(|v| is_positive(v)).collect();
+    let positive: Vec<SlotValue> = items.iter().copied().filter(is_positive).collect();
     ensure_equal(positive.is_empty(), true)
 }
 
 fn double_i64(v: &SlotValue) -> SlotValue {
     match v {
-        SlotValue::I64(n) => SlotValue::I64(n * 2),
+        SlotValue::I64(n) => SlotValue::I64(n.saturating_mul(2)),
         other => *other,
     }
 }
@@ -476,7 +515,7 @@ fn list_map_transforms_all_elements() -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    let doubled: Vec<SlotValue> = items.iter().map(|v| double_i64(v)).collect();
+    let doubled: Vec<SlotValue> = items.iter().map(double_i64).collect();
     ensure_equal(
         doubled,
         vec![SlotValue::I64(2), SlotValue::I64(4), SlotValue::I64(6)],
@@ -490,7 +529,7 @@ fn list_map_empty_produces_empty() -> Result<(), String> {
         .insert_list(vec![].into_boxed_slice())
         .map_err(|e| e.to_string())?;
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    let doubled: Vec<SlotValue> = items.iter().map(|v| double_i64(v)).collect();
+    let doubled: Vec<SlotValue> = items.iter().map(double_i64).collect();
     ensure_equal(doubled.is_empty(), true)
 }
 
@@ -504,11 +543,17 @@ fn list_map_preserves_original_unchanged() -> Result<(), String> {
         .list(lid)
         .map_err(|e| e.to_string())?
         .iter()
-        .map(|v| double_i64(v))
+        .map(double_i64)
         .collect();
     let items = store.list(lid).map_err(|e| e.to_string())?;
-    ensure_equal(items[0], SlotValue::I64(1))?;
-    ensure_equal(items[1], SlotValue::I64(2))
+    ensure_equal(
+        *items.first().ok_or("missing items entry 0")?,
+        SlotValue::I64(1),
+    )?;
+    ensure_equal(
+        *items.get(1).ok_or("missing items entry 1")?,
+        SlotValue::I64(2),
+    )
 }
 
 #[test]
@@ -889,11 +934,11 @@ fn workflow_chain_executes_all_children_in_sequence() -> Result<(), String> {
 #[test]
 fn workflow_node_ids_are_monotonic() -> Result<(), String> {
     let workflow = three_node_chain_workflow().map_err(|e| e.to_string())?;
-    let count = workflow.node_count() as usize;
+    let count = workflow.node_count();
     ensure_equal(count >= 3, true)?;
-    for i in 1..count {
-        let prev = workflow.node(StepIdx::new((i - 1) as u16));
-        let curr = workflow.node(StepIdx::new(i as u16));
+    for (previous, i) in (0..count).zip(1..count) {
+        let prev = workflow.node(StepIdx::new(previous));
+        let curr = workflow.node(StepIdx::new(i));
         match (prev, curr) {
             (Some(p), Some(c)) => {
                 if c.id.get() <= p.id.get() {
@@ -926,12 +971,39 @@ fn workflow_depth_equals_node_count_for_linear_chain() -> Result<(), String> {
 fn workflow_children_reachable_via_next_pointers() -> Result<(), String> {
     let workflow = three_node_chain_workflow().map_err(|e| e.to_string())?;
     let parts = workflow.to_parts();
-    ensure_equal(parts.nodes[0].routing.next.step(), Some(StepIdx::new(1)))?;
-    ensure_equal(parts.nodes[1].routing.next.step(), Some(StepIdx::new(2)))?;
-    ensure_equal(parts.nodes[2].routing.next.step(), None)
+    ensure_equal(
+        parts
+            .nodes
+            .first()
+            .ok_or("missing parts.nodes entry 0")?
+            .routing
+            .next
+            .step(),
+        Some(StepIdx::new(1)),
+    )?;
+    ensure_equal(
+        parts
+            .nodes
+            .get(1)
+            .ok_or("missing parts.nodes entry 1")?
+            .routing
+            .next
+            .step(),
+        Some(StepIdx::new(2)),
+    )?;
+    ensure_equal(
+        parts
+            .nodes
+            .get(2)
+            .ok_or("missing parts.nodes entry 2")?
+            .routing
+            .next
+            .step(),
+        None,
+    )
 }
 
-fn missing_output_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
+fn missing_output_workflow() -> Result<CompiledWorkflow, String> {
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -966,7 +1038,7 @@ fn missing_output_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    assert!(matches!(
+    check_condition!(matches!(
         CompiledWorkflow::try_from_parts(parts.clone()),
         Err(crate::WorkflowError::SlotFlow(
             crate::workflow::SlotFlowError {
@@ -980,7 +1052,7 @@ fn missing_output_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
 
 #[test]
 fn error_on_missing_output_returns_missing_output_slot() -> Result<(), String> {
-    let workflow = missing_output_workflow().map_err(|e| e.to_string())?;
+    let workflow = missing_output_workflow()?;
     let mut run = test_frame(RunId::new(30), &workflow)?;
     let mut store = test_store();
     let result = run_until_blocked(&workflow, &mut run, StepBudget::MAX, &mut store);
@@ -1093,10 +1165,8 @@ proptest! {
     ) {
         let mut store = ValueStore::new();
         let slots: Vec<SlotValue> = values.iter().map(|v| SlotValue::I64(*v)).collect();
-        let lid = store
-            .insert_list(slots.clone().into_boxed_slice())
-            .expect("insert list");
-        let retrieved = store.list(lid).expect("list access");
+        let lid = store.insert_list(slots.clone().into_boxed_slice())?;
+        let retrieved = store.list(lid)?;
         prop_assert_eq!(retrieved, slots.as_slice());
     }
 
@@ -1106,10 +1176,8 @@ proptest! {
     ) {
         let mut store = ValueStore::new();
         let slots: Vec<SlotValue> = values.iter().map(|v| SlotValue::I64(*v)).collect();
-        let lid = store
-            .insert_list(slots.into_boxed_slice())
-            .expect("insert list");
-        let items = store.list(lid).expect("list access");
+        let lid = store.insert_list(slots.into_boxed_slice())?;
+        let items = store.list(lid)?;
         let filtered: Vec<_> = items.iter().filter(|v| {
             matches!(v, SlotValue::I64(n) if *n > 0)
         }).collect();
@@ -1123,10 +1191,8 @@ proptest! {
         let mut store = ValueStore::new();
         let slots: Vec<SlotValue> = values.iter().map(|v| SlotValue::I64(*v)).collect();
         let count = slots.len();
-        let lid = store
-            .insert_list(slots.into_boxed_slice())
-            .expect("insert list");
-        let items = store.list(lid).expect("list access");
+        let lid = store.insert_list(slots.into_boxed_slice())?;
+        let items = store.list(lid)?;
         prop_assert_eq!(items.len(), count);
     }
 
@@ -1136,10 +1202,8 @@ proptest! {
     ) {
         let mut store = ValueStore::new();
         let slots: Vec<SlotValue> = values.iter().map(|v| SlotValue::I64(*v)).collect();
-        let lid = store
-            .insert_list(slots.clone().into_boxed_slice())
-            .expect("insert list");
-        let items = store.list(lid).expect("list access");
+        let lid = store.insert_list(slots.clone().into_boxed_slice())?;
+        let items = store.list(lid)?;
         let mut reversed: Vec<SlotValue> = items.iter().copied().rev().collect();
         reversed.reverse();
         prop_assert_eq!(reversed, slots);
@@ -1151,10 +1215,8 @@ proptest! {
     ) {
         let mut store = ValueStore::new();
         let slots: Vec<SlotValue> = values.iter().map(|v| SlotValue::I64(*v)).collect();
-        let lid = store
-            .insert_list(slots.into_boxed_slice())
-            .expect("insert list");
-        let items = store.list(lid).expect("list access");
-        prop_assert_eq!(items.first(), Some(&SlotValue::I64(values[0])));
+        let lid = store.insert_list(slots.into_boxed_slice())?;
+        let items = store.list(lid)?;
+        prop_assert_eq!(items.first().copied(), values.first().copied().map(SlotValue::I64));
     }
 }

@@ -1,10 +1,9 @@
-
-
 #[test]
-fn validate_action_dispatch_succeeds_with_populated_input_and_output_slot() {
+fn validate_action_dispatch_succeeds_with_populated_input_and_output_slot()
+-> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -16,21 +15,23 @@ fn validate_action_dispatch_succeeds_with_populated_input_and_output_slot() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let mut frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let mut frame = frame?;
     let write_input = frame.write_slot(SlotIdx::new(0), SlotValue::I64(42));
-    assert!(write_input.is_ok());
+    check_condition!(write_input.is_ok());
     let write_output = frame.write_slot(SlotIdx::new(1), SlotValue::I64(0));
-    assert!(write_output.is_ok());
+    check_condition!(write_output.is_ok());
     let result = validate_action_dispatch(&contract, &frame, SlotIdx::new(0), SlotIdx::new(1));
-    assert_eq!(result, Ok(()));
+    check_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn validate_action_dispatch_fails_on_uninitialized_input() {
+fn validate_action_dispatch_fails_on_uninitialized_input() -> Result<(), Box<dyn std::error::Error>>
+{
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -42,17 +43,19 @@ fn validate_action_dispatch_fails_on_uninitialized_input() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let frame = frame?;
     let result = validate_action_dispatch(&contract, &frame, SlotIdx::new(0), SlotIdx::new(1));
-    assert_eq!(result, Err(ActionError::DispatchFailed));
+    check_assert_eq!(result, Err(ActionError::DispatchFailed));
+    Ok(())
 }
 
 #[test]
-fn validate_action_dispatch_fails_on_out_of_bounds_input() {
+fn validate_action_dispatch_fails_on_out_of_bounds_input() -> Result<(), Box<dyn std::error::Error>>
+{
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -64,17 +67,19 @@ fn validate_action_dispatch_fails_on_out_of_bounds_input() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let frame = frame?;
     let result = validate_action_dispatch(&contract, &frame, SlotIdx::new(99), SlotIdx::new(1));
-    assert_eq!(result, Err(ActionError::DispatchFailed));
+    check_assert_eq!(result, Err(ActionError::DispatchFailed));
+    Ok(())
 }
 
 #[test]
-fn validate_action_dispatch_succeeds_with_zero_output_count() {
+fn validate_action_dispatch_succeeds_with_zero_output_count()
+-> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(2),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 0,
         max_input_bytes: 1024,
@@ -86,12 +91,12 @@ fn validate_action_dispatch_succeeds_with_zero_output_count() {
         required_capabilities: Box::new([]),
     };
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-    assert!(frame.is_ok());
-    let frame = frame.ok().expect("test setup");
+    check_condition!(frame.is_ok());
+    let frame = frame?;
     let result = validate_action_dispatch(&contract, &frame, SlotIdx::new(0), SlotIdx::new(0));
-    assert_eq!(result, Err(ActionError::DispatchFailed));
+    check_assert_eq!(result, Err(ActionError::DispatchFailed));
+    Ok(())
 }
-
 
 #[test]
 fn issue_action_ticket_captures_all_fields() {
@@ -154,12 +159,12 @@ fn issue_action_ticket_with_max_values() {
     assert_eq!(ticket.idempotency_key, u128::MAX);
 }
 
-
 #[test]
-fn validate_action_outcome_ready_succeeds_with_valid_slot() {
+fn validate_action_outcome_ready_succeeds_with_valid_slot() -> Result<(), Box<dyn std::error::Error>>
+{
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 2,
         max_input_bytes: 1024,
@@ -178,14 +183,16 @@ fn validate_action_outcome_ready_succeeds_with_valid_slot() {
     };
     let outcome = ActionOutcome::Ready(output);
     let result = validate_action_outcome(&contract, &outcome);
-    assert_eq!(result, Ok(()));
+    check_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn validate_action_outcome_ready_accepts_absolute_slot_when_output_declared() {
+fn validate_action_outcome_ready_accepts_absolute_slot_when_output_declared()
+-> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -204,14 +211,16 @@ fn validate_action_outcome_ready_accepts_absolute_slot_when_output_declared() {
     };
     let outcome = ActionOutcome::Ready(output);
     let result = validate_action_outcome(&contract, &outcome);
-    assert_eq!(result, Ok(()));
+    check_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn validate_action_outcome_ready_rejects_zero_output_slots() {
+fn validate_action_outcome_ready_rejects_zero_output_slots()
+-> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 0,
         max_input_bytes: 1024,
@@ -230,20 +239,21 @@ fn validate_action_outcome_ready_rejects_zero_output_slots() {
     };
     let outcome = ActionOutcome::Ready(output);
     let result = validate_action_outcome(&contract, &outcome);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(ActionError::OutputSlotOutOfBounds {
             slot: 0,
             max_slots: 0,
         })
     );
+    Ok(())
 }
 
 #[test]
-fn validate_action_outcome_failed_always_succeeds() {
+fn validate_action_outcome_failed_always_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -263,14 +273,16 @@ fn validate_action_outcome_failed_always_succeeds() {
     };
     let outcome = ActionOutcome::Failed(failure);
     let result = validate_action_outcome(&contract, &outcome);
-    assert_eq!(result, Ok(()));
+    check_assert_eq!(result, Ok(()));
+    Ok(())
 }
 
 #[test]
-fn validate_action_outcome_failed_rejects_oversized_payload() {
+fn validate_action_outcome_failed_rejects_oversized_payload()
+-> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -290,20 +302,21 @@ fn validate_action_outcome_failed_rejects_oversized_payload() {
     };
     let outcome = ActionOutcome::Failed(failure);
     let result = validate_action_outcome(&contract, &outcome);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(ActionError::PayloadTooLarge {
             max_bytes: 3,
             actual_bytes: 4,
         })
     );
+    Ok(())
 }
 
 #[test]
-fn validate_action_outcome_suspended_rejected() {
+fn validate_action_outcome_suspended_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -327,12 +340,12 @@ fn validate_action_outcome_suspended_rejected() {
     };
     let outcome = ActionOutcome::Suspended(ticket);
     let result = validate_action_outcome(&contract, &outcome);
-    assert_eq!(result, Err(ActionError::DispatchFailed));
+    check_assert_eq!(result, Err(ActionError::DispatchFailed));
+    Ok(())
 }
 
-
 #[test]
-fn journal_event_suspended_roundtrips_fields() {
+fn journal_event_suspended_roundtrips_fields() -> Result<(), Box<dyn std::error::Error>> {
     let ticket = ActionTicket {
         run: RunId::new(10),
         step: StepIdx::new(2),
@@ -361,19 +374,20 @@ fn journal_event_suspended_roundtrips_fields() {
             output_slot,
             step,
         } => {
-            assert_eq!(t.run, RunId::new(10));
-            assert_eq!(attempt, 1);
-            assert_eq!(action, ActionId::new(7));
-            assert_eq!(input_slot, SlotIdx::new(0));
-            assert_eq!(output_slot, SlotIdx::new(1));
-            assert_eq!(step, StepIdx::new(2));
+            check_assert_eq!(t.run, RunId::new(10));
+            check_assert_eq!(attempt, 1);
+            check_assert_eq!(action, ActionId::new(7));
+            check_assert_eq!(input_slot, SlotIdx::new(0));
+            check_assert_eq!(output_slot, SlotIdx::new(1));
+            check_assert_eq!(step, StepIdx::new(2));
         }
-        other => panic!("expected Suspended, got {other:?}"),
+        other => return Err(format!("expected Suspended, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn journal_event_serialization_roundtrip() {
+fn journal_event_serialization_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     let ticket = ActionTicket {
         run: RunId::new(99),
         step: StepIdx::new(1),
@@ -394,9 +408,10 @@ fn journal_event_serialization_roundtrip() {
         step: StepIdx::new(1),
     };
     let bytes = postcard::to_allocvec(&event);
-    assert!(bytes.is_ok(), "serialization should succeed");
-    let bytes = bytes.ok().expect("test setup");
+    check_condition!(bytes.is_ok(), "serialization should succeed");
+    let bytes = bytes?;
     let recovered: Result<ActionJournalEvent, _> = postcard::from_bytes(&bytes);
-    assert!(recovered.is_ok(), "deserialization should succeed");
-    assert_eq!(recovered.ok().expect("test setup"), event);
+    check_condition!(recovered.is_ok(), "deserialization should succeed");
+    check_assert_eq!(recovered?, event);
+    Ok(())
 }

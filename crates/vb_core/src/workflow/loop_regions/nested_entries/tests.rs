@@ -71,6 +71,6 @@ fn inner_done_that_is_enclosing_nested_control_keeps_its_union_flag() -> TestRes
 fn empty_unchecked_cache_does_not_invent_owned_body_flags() -> TestResult {
     let parts = outer_parts(7, 5, 6)?;
     let flags = super::derive(&parts, &[]).map_err(|error| format!("derive: {error:?}"))?;
-    assert_eq!(flags.as_ref(), &[false; 7]);
+    check_assert_eq!(flags.as_ref(), &[false; 7]);
     Ok(())
 }

@@ -88,15 +88,15 @@ mod tests {
     }
 
     #[test]
-    fn new_stores_trimmed_name_for_equality_hash_and_serialization() -> Result<(), ActionNameError>
-    {
+    fn new_stores_trimmed_name_for_equality_hash_and_serialization()
+    -> Result<(), Box<dyn std::error::Error>> {
         let canonical = ActionName::new("send-email")?;
         let padded = ActionName::new("  send-email\t\n")?;
-        assert_eq!(padded, canonical);
-        assert_eq!(hash_of(&padded), hash_of(&canonical));
-        assert_eq!(padded.as_str(), "send-email");
-        assert_eq!(padded.to_string(), "send-email");
-        assert_eq!(padded.validate_stored(), Ok(()));
+        check_assert_eq!(padded, canonical);
+        check_assert_eq!(hash_of(&padded), hash_of(&canonical));
+        check_assert_eq!(padded.as_str(), "send-email");
+        check_assert_eq!(padded.to_string(), "send-email");
+        check_assert_eq!(padded.validate_stored(), Ok(()));
         Ok(())
     }
 

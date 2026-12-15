@@ -97,17 +97,17 @@ mod allocation_tests {
     use super::*;
 
     #[test]
-    fn frame_zero_length() -> CoreResult<()> {
+    fn frame_zero_length() -> Result<(), Box<dyn std::error::Error>> {
         let arr = try_frame_array(0usize, || 42u8)?;
         let expected: &[u8] = &[];
-        assert_eq!(arr.as_ref(), expected);
+        check_assert_eq!(arr.as_ref(), expected);
         Ok(())
     }
 
     #[test]
-    fn frame_small_length() -> CoreResult<()> {
+    fn frame_small_length() -> Result<(), Box<dyn std::error::Error>> {
         let arr = try_frame_array(3usize, || 7u8)?;
-        assert_eq!(arr.as_ref(), &[7u8, 7, 7]);
+        check_assert_eq!(arr.as_ref(), &[7u8, 7, 7]);
         Ok(())
     }
 
@@ -118,10 +118,10 @@ mod allocation_tests {
     }
 
     #[test]
-    fn frame_unit_values() -> CoreResult<()> {
+    fn frame_unit_values() -> Result<(), Box<dyn std::error::Error>> {
         let arr = try_frame_array(3usize, || ())?;
-        assert_eq!(arr.len(), 3);
-        assert_eq!(arr.as_ref(), &[(), (), ()]);
+        check_assert_eq!(arr.len(), 3);
+        check_assert_eq!(arr.as_ref(), &[(), (), ()]);
         Ok(())
     }
 }

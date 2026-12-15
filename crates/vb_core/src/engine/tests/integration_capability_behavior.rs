@@ -13,10 +13,9 @@ fn cap(name: &str, action: ActionId) -> Capability {
     Capability::new(name.into(), action)
 }
 
-fn test_frame(slot_count: u16, step_count: u16) -> RunFrame {
+fn test_frame(slot_count: u16, step_count: u16) -> Result<RunFrame, String> {
     RunFrame::new(RunId::new(1), StepIdx::new(0), step_count, slot_count)
-        .ok()
-        .expect("test frame construction")
+        .map_err(|e| format!("test frame construction: {e:?}"))
 }
 
 fn ensure_equal<T: core::fmt::Debug + PartialEq>(actual: T, expected: T) -> Result<(), String> {
@@ -189,7 +188,7 @@ fn capability_set_serialization_roundtrip() -> Result<(), String> {
 fn idempotency_same_key_slots_twice_yields_same_ok_result() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -200,10 +199,10 @@ fn idempotency_same_key_slots_twice_yields_same_ok_result() -> Result<(), String
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([]),
     };
-    let mut frame = test_frame(2, 2);
+    let mut frame = test_frame(2, 2)?;
     let write_result =
         frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
-    assert!(write_result.is_ok());
+    check_condition!(write_result.is_ok());
     let key_slots = [SlotIdx::new(0)];
     let result_a = verify_idempotency(&contract, &key_slots, &frame);
     let result_b = verify_idempotency(&contract, &key_slots, &frame);
@@ -215,7 +214,7 @@ fn idempotency_same_key_slots_twice_yields_same_ok_result() -> Result<(), String
 fn idempotency_same_key_twice_yields_same_err_result() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(2),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -226,10 +225,10 @@ fn idempotency_same_key_twice_yields_same_err_result() -> Result<(), String> {
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([]),
     };
-    let mut frame = test_frame(2, 2);
+    let mut frame = test_frame(2, 2)?;
     let write_result =
         frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret);
-    assert!(write_result.is_ok());
+    check_condition!(write_result.is_ok());
     let key_slots = [SlotIdx::new(0)];
     let result_a = verify_idempotency(&contract, &key_slots, &frame);
     let result_b = verify_idempotency(&contract, &key_slots, &frame);
@@ -240,7 +239,7 @@ fn idempotency_same_key_twice_yields_same_err_result() -> Result<(), String> {
 fn idempotency_different_key_slots_produce_independent_results() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(3),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 2,
         output_slot_count: 2,
         max_input_bytes: 1024,
@@ -251,10 +250,16 @@ fn idempotency_different_key_slots_produce_independent_results() -> Result<(), S
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([]),
     };
-    let mut frame = test_frame(4, 2);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(2), Taint::Secret);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(2), SlotValue::I64(3), Taint::Clean);
+    let mut frame = test_frame(4, 2)?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(2), Taint::Secret)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(2), SlotValue::I64(3), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let clean_result = verify_idempotency(&contract, &[SlotIdx::new(0), SlotIdx::new(2)], &frame);
     ensure_equal(clean_result, Ok(()))?;
     let secret_result = verify_idempotency(&contract, &[SlotIdx::new(0), SlotIdx::new(1)], &frame);
@@ -265,7 +270,7 @@ fn idempotency_different_key_slots_produce_independent_results() -> Result<(), S
 fn idempotency_key_reuse_after_completion_deterministic() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(4),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -276,8 +281,10 @@ fn idempotency_key_reuse_after_completion_deterministic() -> Result<(), String> 
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([]),
     };
-    let mut frame = test_frame(2, 2);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Clean);
+    let mut frame = test_frame(2, 2)?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let key_slots = [SlotIdx::new(0)];
     let first = verify_idempotency(&contract, &key_slots, &frame);
     let second = verify_idempotency(&contract, &key_slots, &frame);
@@ -291,7 +298,7 @@ fn idempotency_key_reuse_after_completion_deterministic() -> Result<(), String> 
 fn idempotency_same_key_no_side_effect_always_ok_even_unsafe_retry() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(5),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 0,
         output_slot_count: 1,
         max_input_bytes: 0,
@@ -302,7 +309,7 @@ fn idempotency_same_key_no_side_effect_always_ok_even_unsafe_retry() -> Result<(
         retry_safety: RetrySafety::Unsafe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     let first = verify_idempotency(&contract, &[], &frame);
     let second = verify_idempotency(&contract, &[], &frame);
     ensure_equal(first.clone(), Ok(()))?;
@@ -313,7 +320,7 @@ fn idempotency_same_key_no_side_effect_always_ok_even_unsafe_retry() -> Result<(
 fn idempotency_storage_is_stateless_no_persistent_state_between_calls() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(6),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -324,12 +331,16 @@ fn idempotency_storage_is_stateless_no_persistent_state_between_calls() -> Resul
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([]),
     };
-    let mut frame = test_frame(2, 2);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
+    let mut frame = test_frame(2, 2)?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let key_slots = [SlotIdx::new(0)];
-    let _ = verify_idempotency(&contract, &key_slots, &frame);
-    let mut other_frame = test_frame(2, 2);
-    let _ = other_frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
+    ensure_equal(verify_idempotency(&contract, &key_slots, &frame), Ok(()))?;
+    let mut other_frame = test_frame(2, 2)?;
+    other_frame
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let result = verify_idempotency(&contract, &key_slots, &other_frame);
     ensure_equal(result, Ok(()))
 }
@@ -338,7 +349,7 @@ fn idempotency_storage_is_stateless_no_persistent_state_between_calls() -> Resul
 fn idempotency_stateless_new_frame_with_same_slots_returns_same_result() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(7),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -349,12 +360,16 @@ fn idempotency_stateless_new_frame_with_same_slots_returns_same_result() -> Resu
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([]),
     };
-    let mut frame_a = test_frame(2, 2);
-    let _ = frame_a.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
+    let mut frame_a = test_frame(2, 2)?;
+    frame_a
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let key = [SlotIdx::new(0)];
     let result_a = verify_idempotency(&contract, &key, &frame_a);
-    let mut frame_b = test_frame(2, 2);
-    let _ = frame_b.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
+    let mut frame_b = test_frame(2, 2)?;
+    frame_b
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let result_b = verify_idempotency(&contract, &key, &frame_b);
     ensure_equal(result_a.clone(), result_b)?;
     ensure_equal(result_a, Ok(()))
@@ -381,7 +396,7 @@ fn capability_and_idempotency_are_independent_correctness_dimensions() -> Result
     let required_cap = cap("network", ActionId::new(10));
     let contract = ActionContract {
         id: ActionId::new(10),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -394,8 +409,10 @@ fn capability_and_idempotency_are_independent_correctness_dimensions() -> Result
     };
     let cap_set = CapabilitySet::from_grants(Box::new([cap("network", ActionId::new(10))]));
     ensure_equal(cap_set.grants(&cap("network", ActionId::new(10))), true)?;
-    let mut frame = test_frame(2, 2);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
+    let mut frame = test_frame(2, 2)?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let key_slots = [SlotIdx::new(0)];
     let idem_result = verify_idempotency(&contract, &key_slots, &frame);
     ensure_equal(idem_result, Ok(()))?;
@@ -406,7 +423,7 @@ fn capability_and_idempotency_are_independent_correctness_dimensions() -> Result
 fn capability_grants_while_idempotency_fails_with_secret_key() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(11),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -419,8 +436,10 @@ fn capability_grants_while_idempotency_fails_with_secret_key() -> Result<(), Str
     };
     let cap_set = CapabilitySet::from_grants(Box::new([cap("network", ActionId::new(11))]));
     ensure_equal(cap_set.grants(&cap("network", ActionId::new(11))), true)?;
-    let mut frame = test_frame(2, 2);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret);
+    let mut frame = test_frame(2, 2)?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let key_slots = [SlotIdx::new(0)];
     let idem_result = verify_idempotency(&contract, &key_slots, &frame);
     ensure_equal(idem_result, Err(IdempotencyViolation::SecretInKey(0)))
@@ -430,7 +449,7 @@ fn capability_grants_while_idempotency_fails_with_secret_key() -> Result<(), Str
 fn retry_safety_safe_with_writes_passes() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -441,7 +460,7 @@ fn retry_safety_safe_with_writes_passes() -> Result<(), String> {
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     let result = verify_idempotency(&contract, &[], &frame);
     ensure_equal(result, Ok(()))
 }
@@ -450,7 +469,7 @@ fn retry_safety_safe_with_writes_passes() -> Result<(), String> {
 fn retry_safety_safe_with_sends_passes() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(2),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -461,7 +480,7 @@ fn retry_safety_safe_with_sends_passes() -> Result<(), String> {
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     ensure_equal(verify_idempotency(&contract, &[], &frame), Ok(()))
 }
 
@@ -469,7 +488,7 @@ fn retry_safety_safe_with_sends_passes() -> Result<(), String> {
 fn retry_safety_safe_with_creates_passes() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(3),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -480,7 +499,7 @@ fn retry_safety_safe_with_creates_passes() -> Result<(), String> {
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     ensure_equal(verify_idempotency(&contract, &[], &frame), Ok(()))
 }
 
@@ -488,7 +507,7 @@ fn retry_safety_safe_with_creates_passes() -> Result<(), String> {
 fn retry_safety_safe_with_destroys_passes() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(4),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -499,7 +518,7 @@ fn retry_safety_safe_with_destroys_passes() -> Result<(), String> {
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     ensure_equal(verify_idempotency(&contract, &[], &frame), Ok(()))
 }
 
@@ -507,7 +526,7 @@ fn retry_safety_safe_with_destroys_passes() -> Result<(), String> {
 fn retry_safety_unsafe_with_writes_fails() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(5),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -518,7 +537,7 @@ fn retry_safety_unsafe_with_writes_fails() -> Result<(), String> {
         retry_safety: RetrySafety::Unsafe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     ensure_equal(
         verify_idempotency(&contract, &[], &frame),
         Err(IdempotencyViolation::MissingKey(SideEffect::Writes)),
@@ -529,7 +548,7 @@ fn retry_safety_unsafe_with_writes_fails() -> Result<(), String> {
 fn retry_safety_unsafe_with_sends_fails() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(6),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -540,7 +559,7 @@ fn retry_safety_unsafe_with_sends_fails() -> Result<(), String> {
         retry_safety: RetrySafety::Unsafe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     ensure_equal(
         verify_idempotency(&contract, &[], &frame),
         Err(IdempotencyViolation::MissingKey(SideEffect::Sends)),
@@ -551,7 +570,7 @@ fn retry_safety_unsafe_with_sends_fails() -> Result<(), String> {
 fn retry_safety_unsafe_with_creates_fails() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(7),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -562,7 +581,7 @@ fn retry_safety_unsafe_with_creates_fails() -> Result<(), String> {
         retry_safety: RetrySafety::Unsafe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     ensure_equal(
         verify_idempotency(&contract, &[], &frame),
         Err(IdempotencyViolation::MissingKey(SideEffect::Creates)),
@@ -573,7 +592,7 @@ fn retry_safety_unsafe_with_creates_fails() -> Result<(), String> {
 fn retry_safety_unsafe_with_destroys_fails() -> Result<(), String> {
     let contract = ActionContract {
         id: ActionId::new(8),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -584,7 +603,7 @@ fn retry_safety_unsafe_with_destroys_fails() -> Result<(), String> {
         retry_safety: RetrySafety::Unsafe,
         required_capabilities: Box::new([]),
     };
-    let frame = test_frame(2, 2);
+    let frame = test_frame(2, 2)?;
     ensure_equal(
         verify_idempotency(&contract, &[], &frame),
         Err(IdempotencyViolation::MissingKey(SideEffect::Destroys)),
@@ -601,7 +620,7 @@ fn retry_safety_key_required_with_empty_keys_all_side_effects_fail() -> Result<(
     ] {
         let contract = ActionContract {
             id: ActionId::new(100),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
             input_slot_count: 1,
             output_slot_count: 1,
             max_input_bytes: 1024,
@@ -612,7 +631,7 @@ fn retry_safety_key_required_with_empty_keys_all_side_effects_fail() -> Result<(
             retry_safety: RetrySafety::KeyRequired,
             required_capabilities: Box::new([]),
         };
-        let frame = test_frame(2, 2);
+        let frame = test_frame(2, 2)?;
         ensure_equal(
             verify_idempotency(&contract, &[], &frame),
             Err(IdempotencyViolation::MissingKey(se)),
@@ -631,7 +650,7 @@ fn retry_safety_key_required_with_clean_keys_all_side_effects_pass() -> Result<(
     ] {
         let contract = ActionContract {
             id: ActionId::new(200),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
             input_slot_count: 1,
             output_slot_count: 1,
             max_input_bytes: 1024,
@@ -642,8 +661,10 @@ fn retry_safety_key_required_with_clean_keys_all_side_effects_pass() -> Result<(
             retry_safety: RetrySafety::KeyRequired,
             required_capabilities: Box::new([]),
         };
-        let mut frame = test_frame(2, 2);
-        let _ = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
+        let mut frame = test_frame(2, 2)?;
+        frame
+            .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)
+            .map_err(|e| format!("fixture write failed: {e:?}"))?;
         let key_slots = [SlotIdx::new(0)];
         ensure_equal(verify_idempotency(&contract, &key_slots, &frame), Ok(()))?;
     }
@@ -659,7 +680,7 @@ fn retry_safety_none_side_effect_passes_for_all_retry_safeties() -> Result<(), S
     ] {
         let contract = ActionContract {
             id: ActionId::new(300),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
             input_slot_count: 0,
             output_slot_count: 1,
             max_input_bytes: 0,
@@ -670,7 +691,7 @@ fn retry_safety_none_side_effect_passes_for_all_retry_safeties() -> Result<(), S
             retry_safety: rs,
             required_capabilities: Box::new([]),
         };
-        let frame = test_frame(2, 2);
+        let frame = test_frame(2, 2)?;
         ensure_equal(verify_idempotency(&contract, &[], &frame), Ok(()))?;
     }
     Ok(())
@@ -678,9 +699,9 @@ fn retry_safety_none_side_effect_passes_for_all_retry_safeties() -> Result<(), S
 
 #[test]
 fn taint_validation_secret_key_rejected() -> Result<(), String> {
-    let mut frame = test_frame(2, 2);
+    let mut frame = test_frame(2, 2)?;
     let wr = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Secret);
-    assert!(wr.is_ok());
+    check_condition!(wr.is_ok());
     let key_slots = [SlotIdx::new(0)];
     ensure_equal(
         validate_idempotency_key_ingredients(&key_slots, &frame),
@@ -690,13 +711,13 @@ fn taint_validation_secret_key_rejected() -> Result<(), String> {
 
 #[test]
 fn taint_validation_derived_from_secret_key_rejected() -> Result<(), String> {
-    let mut frame = test_frame(2, 2);
+    let mut frame = test_frame(2, 2)?;
     let wr = frame.write_slot_with_taint(
         SlotIdx::new(1),
         SlotValue::I64(99),
         Taint::DerivedFromSecret,
     );
-    assert!(wr.is_ok());
+    check_condition!(wr.is_ok());
     let key_slots = [SlotIdx::new(1)];
     ensure_equal(
         validate_idempotency_key_ingredients(&key_slots, &frame),
@@ -706,9 +727,9 @@ fn taint_validation_derived_from_secret_key_rejected() -> Result<(), String> {
 
 #[test]
 fn taint_validation_random_key_rejected() -> Result<(), String> {
-    let mut frame = test_frame(2, 2);
+    let mut frame = test_frame(2, 2)?;
     let wr = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Random);
-    assert!(wr.is_ok());
+    check_condition!(wr.is_ok());
     let key_slots = [SlotIdx::new(0)];
     ensure_equal(
         validate_idempotency_key_ingredients(&key_slots, &frame),
@@ -718,9 +739,9 @@ fn taint_validation_random_key_rejected() -> Result<(), String> {
 
 #[test]
 fn taint_validation_time_dependent_key_rejected() -> Result<(), String> {
-    let mut frame = test_frame(2, 2);
+    let mut frame = test_frame(2, 2)?;
     let wr = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::TimeDependent);
-    assert!(wr.is_ok());
+    check_condition!(wr.is_ok());
     let key_slots = [SlotIdx::new(0)];
     ensure_equal(
         validate_idempotency_key_ingredients(&key_slots, &frame),
@@ -730,9 +751,9 @@ fn taint_validation_time_dependent_key_rejected() -> Result<(), String> {
 
 #[test]
 fn taint_validation_clean_key_passes() -> Result<(), String> {
-    let mut frame = test_frame(2, 2);
+    let mut frame = test_frame(2, 2)?;
     let wr = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(10), Taint::Clean);
-    assert!(wr.is_ok());
+    check_condition!(wr.is_ok());
     let key_slots = [SlotIdx::new(0)];
     ensure_equal(
         validate_idempotency_key_ingredients(&key_slots, &frame),
@@ -743,9 +764,13 @@ fn taint_validation_clean_key_passes() -> Result<(), String> {
 #[test]
 fn taint_validation_mixed_key_first_clean_second_secret_short_circuits_on_secret()
 -> Result<(), String> {
-    let mut frame = test_frame(4, 2);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(2), Taint::Secret);
+    let mut frame = test_frame(4, 2)?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(2), Taint::Secret)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let key_slots = [SlotIdx::new(0), SlotIdx::new(1)];
     ensure_equal(
         validate_idempotency_key_ingredients(&key_slots, &frame),
@@ -755,9 +780,13 @@ fn taint_validation_mixed_key_first_clean_second_secret_short_circuits_on_secret
 
 #[test]
 fn taint_validation_first_of_two_both_secret_short_circuits_on_first() -> Result<(), String> {
-    let mut frame = test_frame(4, 2);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret);
-    let _ = frame.write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(2), Taint::Random);
+    let mut frame = test_frame(4, 2)?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
+    frame
+        .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(2), Taint::Random)
+        .map_err(|e| format!("fixture write failed: {e:?}"))?;
     let key_slots = [SlotIdx::new(0), SlotIdx::new(1)];
     ensure_equal(
         validate_idempotency_key_ingredients(&key_slots, &frame),

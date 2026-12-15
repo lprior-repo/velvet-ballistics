@@ -266,7 +266,7 @@ fn fanout_limit_as_usize_zero() {
 fn fanout_limit_as_usize_max_u32() {
     use super::FanoutLimit;
     let limit = FanoutLimit::new(u32::MAX);
-    assert_eq!(limit.as_usize(), u32::MAX as usize);
+    assert_eq!(u32::try_from(limit.as_usize()), Ok(u32::MAX));
 }
 
 #[test]
@@ -423,7 +423,7 @@ fn branch_idx_from_u16() {
 fn max_attempts_one_is_valid() -> Result<(), String> {
     use super::MaxAttempts;
     let attempts = MaxAttempts::try_new(1).map_err(|e| e.to_string())?;
-    assert_eq!(attempts.get(), 1);
+    check_assert_eq!(attempts.get(), 1);
     Ok(())
 }
 
@@ -431,7 +431,7 @@ fn max_attempts_one_is_valid() -> Result<(), String> {
 fn max_attempts_max_u16_is_valid() -> Result<(), String> {
     use super::MaxAttempts;
     let attempts = MaxAttempts::try_new(u16::MAX).map_err(|e| e.to_string())?;
-    assert_eq!(attempts.get(), u16::MAX);
+    check_assert_eq!(attempts.get(), u16::MAX);
     Ok(())
 }
 
@@ -443,45 +443,59 @@ fn max_attempts_zero_is_rejected() {
 }
 
 #[test]
-fn max_attempts_zero_returns_invalid_repeat_state() {
+fn max_attempts_zero_returns_invalid_repeat_state() -> Result<(), Box<dyn std::error::Error>> {
     use super::MaxAttempts;
-    let err = MaxAttempts::try_new(0).expect_err("zero must be rejected");
+    let err = MaxAttempts::try_new(0)
+        .err()
+        .ok_or("zero must be rejected")?;
     match err {
         super::super::errors::EngineError::InvalidRepeatState { reason } => {
-            assert_eq!(
+            check_assert_eq!(
                 reason.as_str(),
                 "max_attempts_cannot_be_zero",
                 "reason must be stable for downstream matching",
             );
         }
         other => {
-            panic!("expected EngineError::InvalidRepeatState for zero input, got {other:?}",)
+            return Err(format!(
+                "expected EngineError::InvalidRepeatState for zero input, got {other:?}",
+            )
+            .into());
         }
     }
+    Ok(())
 }
 
 #[test]
-fn max_attempts_zero_does_not_return_internal_invariant_violation() {
+fn max_attempts_zero_does_not_return_internal_invariant_violation()
+-> Result<(), Box<dyn std::error::Error>> {
     use super::MaxAttempts;
-    let err = MaxAttempts::try_new(0).expect_err("zero must be rejected");
-    assert!(
+    let err = MaxAttempts::try_new(0)
+        .err()
+        .ok_or("zero must be rejected")?;
+    check_condition!(
         !matches!(
             err,
             super::super::errors::EngineError::InternalInvariantViolation { .. },
         ),
         "try_new(0) must NOT return InternalInvariantViolation",
     );
+    Ok(())
 }
 
 #[test]
-fn max_attempts_invalid_repeat_state_display_mentions_repeat_state() {
+fn max_attempts_invalid_repeat_state_display_mentions_repeat_state()
+-> Result<(), Box<dyn std::error::Error>> {
     use super::MaxAttempts;
-    let err = MaxAttempts::try_new(0).expect_err("zero must be rejected");
+    let err = MaxAttempts::try_new(0)
+        .err()
+        .ok_or("zero must be rejected")?;
     let rendered = err.to_string();
-    assert!(
+    check_condition!(
         rendered.contains("repeat state"),
         "display string should mention 'repeat state', got: {rendered}",
     );
+    Ok(())
 }
 
 #[test]
@@ -780,7 +794,8 @@ fn cf013_all_numeric_id_types_construct_via_single_macro() -> Result<(), String>
 
 #[test]
 fn cf013_from_str_round_trip_for_all_numeric_id_types() -> Result<(), String> {
-    let cases: Vec<(&str, Box<dyn Fn(&str) -> Result<String, String>>)> = vec![
+    type ParseCase = (&'static str, Box<dyn Fn(&str) -> Result<String, String>>);
+    let cases: Vec<ParseCase> = vec![
         (
             "1",
             Box::new(|s| {

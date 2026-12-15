@@ -1,4 +1,3 @@
-
 #[test]
 fn whole_workflow_budget_max_total_slots_derives_from_contract() -> Result<(), String> {
     let nodes = single_node_workflow();
@@ -113,7 +112,6 @@ fn policy_rejects_steps_executable_exceeded() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn do_node_increments_action_tickets() -> Result<(), String> {
     let nodes = vec![
@@ -151,7 +149,6 @@ fn do_node_increments_action_tickets() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-
 #[test]
 fn multiple_for_each_accumulates_iterations() -> Result<(), String> {
     let nodes = vec![
@@ -174,7 +171,7 @@ fn multiple_for_each_accumulates_iterations() -> Result<(), String> {
                 output: SlotIdx::new(2),
             },
             Some(SlotIdx::new(2)),
-            None,
+            Some(StepIdx::new(3)),
         ),
         node(
             StepIdx::new(3),
@@ -198,16 +195,12 @@ fn multiple_for_each_accumulates_iterations() -> Result<(), String> {
             None,
         ),
     ];
-    let mut nodes = nodes;
-    nodes[2].routing.next = NodeContinuation::Step(StepIdx::new(3));
-
     let contract = test_contract(6, 6);
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
         .map_err(|e| e.to_string())?;
     ensure_equal(budget.max_for_each_iterations, 15)?;
     ensure_equal(budget.max_total_steps, 19)
 }
-
 
 #[test]
 fn jump_chain_counts_all_nodes() -> Result<(), String> {
@@ -264,7 +257,6 @@ fn jump_self_cycle_detected() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn default_policy_total_steps_is_one_million() -> Result<(), String> {
     ensure_equal(BoundednessPolicy::DEFAULT.max_total_steps, 1_000_000)
@@ -279,7 +271,6 @@ fn default_policy_max_fanout_is_64() -> Result<(), String> {
 fn default_policy_nesting_depth_is_8() -> Result<(), String> {
     ensure_equal(BoundednessPolicy::DEFAULT.max_nesting_depth, 8)
 }
-
 
 #[test]
 fn budget_error_implements_std_error() -> Result<(), String> {
@@ -348,7 +339,6 @@ fn budget_error_result_bytes_display() -> Result<(), String> {
     )
 }
 
-
 #[test]
 fn whole_workflow_budget_is_copy() -> Result<(), String> {
     let budget = test_budget(10, 100, 4, 2);
@@ -362,7 +352,6 @@ fn boundedness_policy_is_copy() -> Result<(), String> {
     let copy = policy;
     ensure_equal(policy, copy)
 }
-
 
 #[test]
 fn foreach_limit_one_exact_step_count() -> Result<(), String> {
@@ -395,7 +384,6 @@ fn foreach_limit_one_exact_step_count() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-
 #[test]
 fn repeat_start_zero_attempts_counts_as_one() -> Result<(), String> {
     let nodes = vec![
@@ -424,7 +412,6 @@ fn repeat_start_zero_attempts_counts_as_one() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     ensure_equal(budget.max_total_steps, 3)
 }
-
 
 #[test]
 fn linear_chain_set_const_copy_eval() -> Result<(), String> {
@@ -470,7 +457,6 @@ fn linear_chain_set_const_copy_eval() -> Result<(), String> {
     ensure_equal(budget.max_nesting_depth, 0)
 }
 
-
 #[test]
 fn collect_start_zero_limit_counts_as_one() -> Result<(), String> {
     let nodes = vec![
@@ -501,7 +487,6 @@ fn collect_start_zero_limit_counts_as_one() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     ensure_equal(budget.max_total_steps, 3)
 }
-
 
 #[test]
 fn foreach_multi_step_body() -> Result<(), String> {
@@ -546,7 +531,6 @@ fn foreach_multi_step_body() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 11)
 }
 
-
 #[test]
 fn repeat_start_one_attempt() -> Result<(), String> {
     let nodes = vec![
@@ -577,7 +561,6 @@ fn repeat_start_one_attempt() -> Result<(), String> {
     ensure_equal(budget.max_repeat_attempts, 1)
 }
 
-
 #[test]
 fn policy_reports_first_violation_steps_over_slots_over() -> Result<(), String> {
     let mut budget = test_budget(2_000_000, 200_000, 100, 20);
@@ -602,7 +585,6 @@ fn policy_reports_first_violation_steps_over_slots_over() -> Result<(), String> 
         other => Err(format!("expected TotalStepsExceeded, got {other:?}")),
     }
 }
-
 
 #[test]
 fn max_steps_executable_is_fixed_ceiling_independent_of_total_steps() -> Result<(), String> {
@@ -633,7 +615,6 @@ fn max_steps_executable_is_fixed_ceiling_independent_of_total_steps() -> Result<
     ensure_equal(budget.max_steps_executable, 32_768)
 }
 
-
 #[test]
 fn max_total_slots_written_equals_contract_max_slots() -> Result<(), String> {
     let nodes = single_node_workflow();
@@ -642,7 +623,6 @@ fn max_total_slots_written_equals_contract_max_slots() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     ensure_equal(budget.max_total_slots_written, 42)
 }
-
 
 #[test]
 fn error_handler_counts_body_and_handler() -> Result<(), String> {
@@ -680,7 +660,6 @@ fn error_handler_counts_body_and_handler() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-
 #[test]
 fn policy_check_order_total_steps_before_slots() -> Result<(), String> {
     let budget = test_budget(2_000_000, 200_000, 0, 0);
@@ -704,7 +683,6 @@ fn policy_check_order_slots_before_fanout() -> Result<(), String> {
         )),
     }
 }
-
 
 #[test]
 fn repeat_start_max_attempts_tracks_maximum_not_sum() -> Result<(), String> {
@@ -747,13 +725,11 @@ fn repeat_start_max_attempts_tracks_maximum_not_sum() -> Result<(), String> {
     ensure_equal(budget.max_repeat_attempts, 10)
 }
 
-
 #[test]
 fn step_budget_max_is_const_compatible() -> Result<(), String> {
     const _MAX: StepBudget = StepBudget::MAX;
     ensure_equal(_MAX.remaining(), crate::limits::MAX_STEP_BUDGET)
 }
-
 
 #[test]
 fn whole_workflow_budget_debug_format() -> Result<(), String> {

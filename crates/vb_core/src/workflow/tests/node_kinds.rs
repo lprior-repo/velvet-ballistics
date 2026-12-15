@@ -1,42 +1,45 @@
 #[test]
-fn compiled_node_kind_do_constructs() {
+fn compiled_node_kind_do_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::Do {
         action: ActionId::new(10),
         input: SlotIdx::new(0),
     };
     let CompiledNodeKind::Do { action, input } = kind else {
-        panic!("expected Do");
+        return Err("expected Do".into());
     };
-    assert_eq!(action, ActionId::new(10));
-    assert_eq!(input, SlotIdx::new(0));
+    check_assert_eq!(action, ActionId::new(10));
+    check_assert_eq!(input, SlotIdx::new(0));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_choose_constructs() {
+fn compiled_node_kind_choose_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::Choose {
         branches: Box::new([]),
         otherwise: Some(StepIdx::new(1)).into(),
     };
     let CompiledNodeKind::Choose { otherwise, .. } = kind else {
-        panic!("expected Choose");
+        return Err("expected Choose".into());
     };
-    assert_eq!(otherwise.step(), Some(StepIdx::new(1)));
+    check_assert_eq!(otherwise.step(), Some(StepIdx::new(1)));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_choose_slot_constructs() {
+fn compiled_node_kind_choose_slot_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::ChooseSlot {
         branches: Box::new([]),
         otherwise: Some(StepIdx::new(1)).into(),
     };
     let CompiledNodeKind::ChooseSlot { otherwise, .. } = kind else {
-        panic!("expected ChooseSlot");
+        return Err("expected ChooseSlot".into());
     };
-    assert_eq!(otherwise.step(), Some(StepIdx::new(1)));
+    check_assert_eq!(otherwise.step(), Some(StepIdx::new(1)));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_for_each_start_constructs() {
+fn compiled_node_kind_for_each_start_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::ForEachStart {
         input: SlotIdx::new(0),
         item_slot: SlotIdx::new(1),
@@ -45,50 +48,54 @@ fn compiled_node_kind_for_each_start_constructs() {
         done: StepIdx::new(2),
     };
     let CompiledNodeKind::ForEachStart { limit, .. } = kind else {
-        panic!("expected ForEachStart");
+        return Err("expected ForEachStart".into());
     };
-    assert_eq!(limit.get(), 100);
+    check_assert_eq!(limit.get(), 100);
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_for_each_next_constructs() {
+fn compiled_node_kind_for_each_next_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::ForEachNext {
         iterator_slot: SlotIdx::new(2),
         body: StepIdx::new(1),
         done: StepIdx::new(3),
     };
     let CompiledNodeKind::ForEachNext { iterator_slot, .. } = kind else {
-        panic!("expected ForEachNext");
+        return Err("expected ForEachNext".into());
     };
-    assert_eq!(iterator_slot, SlotIdx::new(2));
+    check_assert_eq!(iterator_slot, SlotIdx::new(2));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_for_each_join_constructs() {
+fn compiled_node_kind_for_each_join_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::ForEachJoin {
         output: SlotIdx::new(5),
     };
     let CompiledNodeKind::ForEachJoin { output } = kind else {
-        panic!("expected ForEachJoin");
+        return Err("expected ForEachJoin".into());
     };
-    assert_eq!(output, SlotIdx::new(5));
+    check_assert_eq!(output, SlotIdx::new(5));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_together_start_constructs() {
+fn compiled_node_kind_together_start_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::TogetherStart {
         branches: vec![StepIdx::new(1), StepIdx::new(2)].into_boxed_slice(),
         join: StepIdx::new(3),
     };
     let CompiledNodeKind::TogetherStart { branches, join } = kind else {
-        panic!("expected TogetherStart");
+        return Err("expected TogetherStart".into());
     };
-    assert_eq!(branches.len(), 2);
-    assert_eq!(join, StepIdx::new(3));
+    check_assert_eq!(branches.len(), 2);
+    check_assert_eq!(join, StepIdx::new(3));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_together_branch_constructs() {
+fn compiled_node_kind_together_branch_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::TogetherBranch {
         branch: 0.into(),
         entry: StepIdx::new(1),
@@ -96,25 +103,27 @@ fn compiled_node_kind_together_branch_constructs() {
         accumulator: SlotIdx::new(0),
     };
     let CompiledNodeKind::TogetherBranch { branch, .. } = kind else {
-        panic!("expected TogetherBranch");
+        return Err("expected TogetherBranch".into());
     };
-    assert_eq!(branch.get(), 0);
+    check_assert_eq!(branch.get(), 0);
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_together_join_constructs() {
+fn compiled_node_kind_together_join_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::TogetherJoin {
         branch_count: 2.into(),
         accumulator: SlotIdx::new(0),
     };
     let CompiledNodeKind::TogetherJoin { branch_count, .. } = kind else {
-        panic!("expected TogetherJoin");
+        return Err("expected TogetherJoin".into());
     };
-    assert_eq!(branch_count.get(), 2);
+    check_assert_eq!(branch_count.get(), 2);
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_collect_start_constructs() {
+fn compiled_node_kind_collect_start_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::CollectStart {
         source: SlotIdx::new(0),
         limit: 50.into(),
@@ -126,51 +135,55 @@ fn compiled_node_kind_collect_start_constructs() {
         limit, page_size, ..
     } = kind
     else {
-        panic!("expected CollectStart");
+        return Err("expected CollectStart".into());
     };
-    assert_eq!(limit.get(), 50);
-    assert_eq!(page_size, 10);
+    check_assert_eq!(limit.get(), 50);
+    check_assert_eq!(page_size, 10);
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_collect_page_constructs() {
+fn compiled_node_kind_collect_page_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::CollectPage {
         collector_slot: SlotIdx::new(3),
         body: StepIdx::new(1),
         done: StepIdx::new(2),
     };
     let CompiledNodeKind::CollectPage { collector_slot, .. } = kind else {
-        panic!("expected CollectPage");
+        return Err("expected CollectPage".into());
     };
-    assert_eq!(collector_slot, SlotIdx::new(3));
+    check_assert_eq!(collector_slot, SlotIdx::new(3));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_collect_next_constructs() {
+fn compiled_node_kind_collect_next_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::CollectNext {
         collector_slot: SlotIdx::new(3),
         body: StepIdx::new(1),
         done: StepIdx::new(2),
     };
     let CompiledNodeKind::CollectNext { collector_slot, .. } = kind else {
-        panic!("expected CollectNext");
+        return Err("expected CollectNext".into());
     };
-    assert_eq!(collector_slot, SlotIdx::new(3));
+    check_assert_eq!(collector_slot, SlotIdx::new(3));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_collect_finish_constructs() {
+fn compiled_node_kind_collect_finish_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::CollectFinish {
         collector_slot: SlotIdx::new(3),
     };
     let CompiledNodeKind::CollectFinish { collector_slot } = kind else {
-        panic!("expected CollectFinish");
+        return Err("expected CollectFinish".into());
     };
-    assert_eq!(collector_slot, SlotIdx::new(3));
+    check_assert_eq!(collector_slot, SlotIdx::new(3));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_reduce_start_constructs() {
+fn compiled_node_kind_reduce_start_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::ReduceStart {
         limit: 65_535,
         input: SlotIdx::new(0),
@@ -180,13 +193,14 @@ fn compiled_node_kind_reduce_start_constructs() {
         done: StepIdx::new(2),
     };
     let CompiledNodeKind::ReduceStart { accumulator, .. } = kind else {
-        panic!("expected ReduceStart");
+        return Err("expected ReduceStart".into());
     };
-    assert_eq!(accumulator, SlotIdx::new(1));
+    check_assert_eq!(accumulator, SlotIdx::new(1));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_reduce_next_constructs() {
+fn compiled_node_kind_reduce_next_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::ReduceNext {
         iterator_slot: SlotIdx::new(2),
         accumulator: SlotIdx::new(1),
@@ -194,84 +208,91 @@ fn compiled_node_kind_reduce_next_constructs() {
         done: StepIdx::new(3),
     };
     let CompiledNodeKind::ReduceNext { iterator_slot, .. } = kind else {
-        panic!("expected ReduceNext");
+        return Err("expected ReduceNext".into());
     };
-    assert_eq!(iterator_slot, SlotIdx::new(2));
+    check_assert_eq!(iterator_slot, SlotIdx::new(2));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_reduce_finish_constructs() {
+fn compiled_node_kind_reduce_finish_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::ReduceFinish {
         accumulator: SlotIdx::new(1),
     };
     let CompiledNodeKind::ReduceFinish { accumulator } = kind else {
-        panic!("expected ReduceFinish");
+        return Err("expected ReduceFinish".into());
     };
-    assert_eq!(accumulator, SlotIdx::new(1));
+    check_assert_eq!(accumulator, SlotIdx::new(1));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_repeat_start_constructs() {
+fn compiled_node_kind_repeat_start_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::RepeatStart {
         max_attempts: 5.into(),
         body: StepIdx::new(1),
         done: StepIdx::new(2),
     };
     let CompiledNodeKind::RepeatStart { max_attempts, .. } = kind else {
-        panic!("expected RepeatStart");
+        return Err("expected RepeatStart".into());
     };
-    assert_eq!(max_attempts.get(), 5);
+    check_assert_eq!(max_attempts.get(), 5);
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_repeat_attempt_constructs() {
+fn compiled_node_kind_repeat_attempt_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::RepeatAttempt {
         attempt_slot: SlotIdx::new(3),
         body: StepIdx::new(1),
         done: StepIdx::new(2),
     };
     let CompiledNodeKind::RepeatAttempt { attempt_slot, .. } = kind else {
-        panic!("expected RepeatAttempt");
+        return Err("expected RepeatAttempt".into());
     };
-    assert_eq!(attempt_slot, SlotIdx::new(3));
+    check_assert_eq!(attempt_slot, SlotIdx::new(3));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_repeat_check_constructs() {
+fn compiled_node_kind_repeat_check_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::RepeatCheck {
         attempt_slot: SlotIdx::new(3),
         done: StepIdx::new(2),
     };
     let CompiledNodeKind::RepeatCheck { attempt_slot, .. } = kind else {
-        panic!("expected RepeatCheck");
+        return Err("expected RepeatCheck".into());
     };
-    assert_eq!(attempt_slot, SlotIdx::new(3));
+    check_assert_eq!(attempt_slot, SlotIdx::new(3));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_repeat_finish_constructs() {
+fn compiled_node_kind_repeat_finish_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::RepeatFinish {
         result: SlotIdx::new(0),
     };
     let CompiledNodeKind::RepeatFinish { result } = kind else {
-        panic!("expected RepeatFinish");
+        return Err("expected RepeatFinish".into());
     };
-    assert_eq!(result, SlotIdx::new(0));
+    check_assert_eq!(result, SlotIdx::new(0));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_wait_until_constructs() {
+fn compiled_node_kind_wait_until_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::WaitUntil {
         deadline_slot: SlotIdx::new(4),
     };
     let CompiledNodeKind::WaitUntil { deadline_slot } = kind else {
-        panic!("expected WaitUntil");
+        return Err("expected WaitUntil".into());
     };
-    assert_eq!(deadline_slot, SlotIdx::new(4));
+    check_assert_eq!(deadline_slot, SlotIdx::new(4));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_wait_event_constructs() {
+fn compiled_node_kind_wait_event_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::WaitEvent {
         event: SlotIdx::new(5),
         timeout_slot: Some(SlotIdx::new(6)).into(),
@@ -281,62 +302,68 @@ fn compiled_node_kind_wait_event_constructs() {
         timeout_slot,
     } = kind
     else {
-        panic!("expected WaitEvent");
+        return Err("expected WaitEvent".into());
     };
-    assert_eq!(event, SlotIdx::new(5));
-    assert_eq!(timeout_slot.slot(), Some(SlotIdx::new(6)));
+    check_assert_eq!(event, SlotIdx::new(5));
+    check_assert_eq!(timeout_slot.slot(), Some(SlotIdx::new(6)));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_wait_event_without_timeout_constructs() {
+fn compiled_node_kind_wait_event_without_timeout_constructs()
+-> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::WaitEvent {
         event: SlotIdx::new(5),
         timeout_slot: None.into(),
     };
     let CompiledNodeKind::WaitEvent { timeout_slot, .. } = kind else {
-        panic!("expected WaitEvent");
+        return Err("expected WaitEvent".into());
     };
-    assert!(timeout_slot.slot().is_none());
+    check_condition!(timeout_slot.slot().is_none());
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_ask_constructs() {
+fn compiled_node_kind_ask_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::Ask {
         prompt: SlotIdx::new(7),
         timeout_slot: Some(SlotIdx::new(8)).into(),
     };
     let CompiledNodeKind::Ask { prompt, .. } = kind else {
-        panic!("expected Ask");
+        return Err("expected Ask".into());
     };
-    assert_eq!(prompt, SlotIdx::new(7));
+    check_assert_eq!(prompt, SlotIdx::new(7));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_ask_resume_constructs() {
+fn compiled_node_kind_ask_resume_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::AskResume {
         answer: SlotIdx::new(9),
     };
     let CompiledNodeKind::AskResume { answer } = kind else {
-        panic!("expected AskResume");
+        return Err("expected AskResume".into());
     };
-    assert_eq!(answer, SlotIdx::new(9));
+    check_assert_eq!(answer, SlotIdx::new(9));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_retry_check_constructs() {
+fn compiled_node_kind_retry_check_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::RetryCheck {
         policy_slot: SlotIdx::new(10),
         body: StepIdx::new(1),
         exhausted: StepIdx::new(2),
     };
     let CompiledNodeKind::RetryCheck { policy_slot, .. } = kind else {
-        panic!("expected RetryCheck");
+        return Err("expected RetryCheck".into());
     };
-    assert_eq!(policy_slot, SlotIdx::new(10));
+    check_assert_eq!(policy_slot, SlotIdx::new(10));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_error_handler_constructs() {
+fn compiled_node_kind_error_handler_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::ErrorHandler {
         body: StepIdx::new(1),
         handler: StepIdx::new(2),
@@ -348,35 +375,37 @@ fn compiled_node_kind_error_handler_constructs() {
         error_slot,
     } = kind
     else {
-        panic!("expected ErrorHandler");
+        return Err("expected ErrorHandler".into());
     };
-    assert_eq!(error_slot.slot(), None);
-    assert_eq!(body, StepIdx::new(1));
-    assert_eq!(handler, StepIdx::new(2));
+    check_assert_eq!(error_slot.slot(), None);
+    check_assert_eq!(body, StepIdx::new(1));
+    check_assert_eq!(handler, StepIdx::new(2));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_jump_constructs() {
+fn compiled_node_kind_jump_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::Jump {
         target: StepIdx::new(3),
     };
     let CompiledNodeKind::Jump { target } = kind else {
-        panic!("expected Jump");
+        return Err("expected Jump".into());
     };
-    assert_eq!(target, StepIdx::new(3));
+    check_assert_eq!(target, StepIdx::new(3));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_finish_constructs() {
+fn compiled_node_kind_finish_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::Finish {
         result: SlotIdx::new(0),
     };
     let CompiledNodeKind::Finish { result } = kind else {
-        panic!("expected Finish");
+        return Err("expected Finish".into());
     };
-    assert_eq!(result, SlotIdx::new(0));
+    check_assert_eq!(result, SlotIdx::new(0));
+    Ok(())
 }
-
 
 #[test]
 fn expr_op_load_slot_constructs() {
@@ -452,7 +481,6 @@ fn expr_op_collection_helpers_are_distinct() {
     assert_pairwise_distinct(&ops);
 }
 
-
 #[test]
 fn expr_program_single_load_slot_succeeds() -> Result<(), String> {
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))].into_boxed_slice();
@@ -510,7 +538,7 @@ fn expr_program_not_preserves_stack() -> Result<(), String> {
 
 #[test]
 fn expr_program_empty_ops_rejected() -> Result<(), String> {
-    let ops = Box::new([]) as Box<[ExprOp]>;
+    let ops: Box<[ExprOp]> = Box::new([]);
     match ExprProgram::try_from_ops(ops) {
         Err(CoreError::ExpressionStackUnderflow) => Ok(()),
         other => Err(format!("unexpected result: {other:?}")),
@@ -529,13 +557,12 @@ fn expr_program_try_from_parts_matches_computed_stack() -> Result<(), String> {
 
 #[test]
 fn expr_program_try_from_parts_rejects_empty_ops() -> Result<(), String> {
-    let ops = Box::new([]) as Box<[ExprOp]>;
+    let ops: Box<[ExprOp]> = Box::new([]);
     match ExprProgram::try_from_parts(ops, 0) {
         Err(CoreError::ExpressionStackUnderflow) => Ok(()),
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
 
 #[test]
 fn check_expr_stack_bound_single_load_returns_one() -> Result<(), String> {
@@ -556,7 +583,6 @@ fn check_expr_stack_bound_rejects_zero_capacity() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn accessor_program_empty_path_constructs() {
     let accessor = AccessorProgram {
@@ -575,7 +601,10 @@ fn accessor_program_field_path_constructs() {
     };
     assert_eq!(accessor.root, SlotIdx::new(1));
     assert_eq!(accessor.path.len(), 1);
-    assert_eq!(accessor.path[0], PathSegment::Field(SymbolId::new(42)));
+    assert_eq!(
+        accessor.path.first(),
+        Some(&PathSegment::Field(SymbolId::new(42)))
+    );
 }
 
 #[test]
@@ -584,7 +613,7 @@ fn accessor_program_index_path_constructs() {
         root: SlotIdx::new(0),
         path: vec![PathSegment::Index(7)].into_boxed_slice(),
     };
-    assert_eq!(accessor.path[0], PathSegment::Index(7));
+    assert_eq!(accessor.path.first(), Some(&PathSegment::Index(7)));
 }
 
 #[test]
@@ -624,7 +653,6 @@ fn path_segment_field_and_index_are_distinct() {
     assert_ne!(PathSegment::Field(SymbolId::new(0)), PathSegment::Index(0));
 }
 
-
 #[test]
 fn compiled_node_constructs_with_all_fields() {
     let node = crate::workflow::node_with_handler(
@@ -659,7 +687,6 @@ fn compiled_node_optional_fields_can_be_none() {
     assert!(node.routing.error.error_slot().is_none());
 }
 
-
 #[test]
 fn compiled_workflow_node_returns_some_for_valid_index() -> Result<(), String> {
     let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
@@ -687,7 +714,7 @@ fn compiled_workflow_constant_returns_some_for_valid_index() -> Result<(), Strin
     if constant.is_none() {
         return Err(String::from("expected Some for valid constant index"));
     }
-    assert_eq!(constant, Some(&ConstValue::Null));
+    check_assert_eq!(constant, Some(&ConstValue::Null));
     Ok(())
 }
 

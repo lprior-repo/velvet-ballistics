@@ -1,4 +1,3 @@
-
 #[test]
 fn value_store_arena_cap_fills_and_rejects() -> Result<(), String> {
     let mut store = ValueStore::with_max_slots(2);
@@ -17,31 +16,29 @@ fn value_store_arena_cap_fills_and_rejects() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn object_field_clean_creates_clean_taint() -> Result<(), String> {
     let field = ObjectField::clean(SymbolId::new(1), SlotValue::I64(42));
-    assert_eq!(field.taint, Taint::Clean);
-    assert_eq!(field.key, SymbolId::new(1));
-    assert_eq!(field.value, SlotValue::I64(42));
+    check_assert_eq!(field.taint, Taint::Clean);
+    check_assert_eq!(field.key, SymbolId::new(1));
+    check_assert_eq!(field.value, SlotValue::I64(42));
     Ok(())
 }
 
 #[test]
 fn object_field_with_taint_preserves_taint() -> Result<(), String> {
     let field = ObjectField::with_taint(SymbolId::new(2), SlotValue::Bool(true), Taint::Secret);
-    assert_eq!(field.taint, Taint::Secret);
-    assert_eq!(field.key, SymbolId::new(2));
-    assert_eq!(field.value, SlotValue::Bool(true));
+    check_assert_eq!(field.taint, Taint::Secret);
+    check_assert_eq!(field.key, SymbolId::new(2));
+    check_assert_eq!(field.value, SlotValue::Bool(true));
     Ok(())
 }
-
 
 #[test]
 fn value_store_debug_format() -> Result<(), String> {
     let store = ValueStore::new();
     let debug = format!("{:?}", store);
-    assert!(debug.contains("ValueStore"));
+    check_condition!(debug.contains("ValueStore"));
     Ok(())
 }
 
@@ -49,10 +46,9 @@ fn value_store_debug_format() -> Result<(), String> {
 fn object_field_debug_format() -> Result<(), String> {
     let field = ObjectField::clean(SymbolId::new(1), SlotValue::Null);
     let debug = format!("{:?}", field);
-    assert!(debug.contains("ObjectField"));
+    check_condition!(debug.contains("ObjectField"));
     Ok(())
 }
-
 
 #[test]
 fn value_store_symbol_id_allocates_sequential() -> Result<(), String> {
@@ -63,8 +59,8 @@ fn value_store_symbol_id_allocates_sequential() -> Result<(), String> {
     let id1 = store
         .insert_symbol(Box::<str>::from("b"))
         .map_err(|e| e.to_string())?;
-    assert_eq!(id0.get(), 0);
-    assert_eq!(id1.get(), 1);
+    check_assert_eq!(id0.get(), 0);
+    check_assert_eq!(id1.get(), 1);
     Ok(())
 }
 
@@ -77,8 +73,8 @@ fn value_store_list_id_allocates_sequential() -> Result<(), String> {
     let id1 = store
         .insert_list(vec![SlotValue::Null].into_boxed_slice())
         .map_err(|e| e.to_string())?;
-    assert_eq!(id0.get(), 0);
-    assert_eq!(id1.get(), 1);
+    check_assert_eq!(id0.get(), 0);
+    check_assert_eq!(id1.get(), 1);
     Ok(())
 }
 
@@ -91,8 +87,8 @@ fn value_store_object_id_allocates_sequential() -> Result<(), String> {
     let id1 = store
         .insert_object(vec![].into_boxed_slice())
         .map_err(|e| e.to_string())?;
-    assert_eq!(id0.get(), 0);
-    assert_eq!(id1.get(), 1);
+    check_assert_eq!(id0.get(), 0);
+    check_assert_eq!(id1.get(), 1);
     Ok(())
 }
 
@@ -103,11 +99,10 @@ fn value_store_blob_id_allocates_sequential() -> Result<(), String> {
     let id1 = store
         .insert_blob(Bytes::from_static(b"x"))
         .map_err(|e| e.to_string())?;
-    assert_eq!(id0.get(), 0);
-    assert_eq!(id1.get(), 1);
+    check_assert_eq!(id0.get(), 0);
+    check_assert_eq!(id1.get(), 1);
     Ok(())
 }
-
 
 #[test]
 fn validate_list_len_rejects_over_max() -> Result<(), String> {
@@ -153,10 +148,11 @@ fn validate_object_len_rejects_over_max() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn next_symbol_id_overflow_returns_error() -> Result<(), String> {
-    match super::next_symbol_id(u32::MAX as usize + 1) {
+    match super::next_symbol_id(
+        usize::try_from(u64::from(u32::MAX).saturating_add(1)).map_err(|e| e.to_string())?,
+    ) {
         Err(CoreError::ResourceLimitExceeded {
             resource: "symbols",
         }) => Ok(()),
@@ -166,7 +162,9 @@ fn next_symbol_id_overflow_returns_error() -> Result<(), String> {
 
 #[test]
 fn next_list_id_overflow_returns_error() -> Result<(), String> {
-    match super::next_list_id(u32::MAX as usize + 1) {
+    match super::next_list_id(
+        usize::try_from(u64::from(u32::MAX).saturating_add(1)).map_err(|e| e.to_string())?,
+    ) {
         Err(CoreError::ResourceLimitExceeded { resource: "lists" }) => Ok(()),
         other => Err(format!("expected error, got {:?}", other)),
     }
@@ -174,7 +172,9 @@ fn next_list_id_overflow_returns_error() -> Result<(), String> {
 
 #[test]
 fn next_object_id_overflow_returns_error() -> Result<(), String> {
-    match super::next_object_id(u32::MAX as usize + 1) {
+    match super::next_object_id(
+        usize::try_from(u64::from(u32::MAX).saturating_add(1)).map_err(|e| e.to_string())?,
+    ) {
         Err(CoreError::ResourceLimitExceeded {
             resource: "objects",
         }) => Ok(()),
@@ -195,7 +195,6 @@ fn next_blob_id_returns_valid_id() -> Result<(), String> {
         other => Err(format!("expected Ok(BlobId(100)), got {:?}", other)),
     }
 }
-
 
 #[test]
 fn symbol_index_converts_id_to_usize() -> Result<(), String> {
@@ -252,12 +251,11 @@ fn symbol_index_accepts_valid_id() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn value_store_default_has_zero_arena_entries() -> Result<(), String> {
     let store: ValueStore = Default::default();
-    assert_eq!(store.total_arena_count(), 0);
-    assert_eq!(store.max_arena_entries(), 0);
+    check_assert_eq!(store.total_arena_count(), 0);
+    check_assert_eq!(store.max_arena_entries(), 0);
     Ok(())
 }
 
@@ -270,38 +268,38 @@ fn deep_size_counts_scalars_symbols_and_blobs() -> Result<(), String> {
     let blob = store
         .insert_blob(Bytes::from_static(b"1234567"))
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::Null)
             .map_err(|e| format!("{e:?}"))?,
         0
     );
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::Bool(true))
             .map_err(|e| format!("{e:?}"))?,
         1
     );
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::I64(-3))
             .map_err(|e| format!("{e:?}"))?,
         8
     );
     let finite = crate::value::FiniteF64::new(1.5).map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::F64(finite))
             .map_err(|e| format!("{e:?}"))?,
         8
     );
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::Symbol(symbol))
             .map_err(|e| format!("{e:?}"))?,
         5
     );
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::Blob(blob))
             .map_err(|e| format!("{e:?}"))?,
@@ -322,7 +320,7 @@ fn deep_size_traverses_nested_list_and_object() -> Result<(), String> {
     let inner = store
         .insert_list(Box::from([SlotValue::I64(2), SlotValue::Blob(blob)]))
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::List(inner))
             .map_err(|e| format!("{e:?}"))?,
@@ -331,7 +329,7 @@ fn deep_size_traverses_nested_list_and_object() -> Result<(), String> {
     let object = store
         .insert_object(Box::from([ObjectField::clean(key, SlotValue::List(inner))]))
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::Object(object))
             .map_err(|e| format!("{e:?}"))?,
@@ -343,7 +341,7 @@ fn deep_size_traverses_nested_list_and_object() -> Result<(), String> {
             SlotValue::Bool(false),
         ]))
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::List(outer))
             .map_err(|e| format!("{e:?}"))?,
@@ -361,7 +359,7 @@ fn deep_size_counts_shared_handle_once() -> Result<(), String> {
     let twice_blob = store
         .insert_list(Box::from([SlotValue::Blob(blob), SlotValue::Blob(blob)]))
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::List(twice_blob))
             .map_err(|e| format!("{e:?}"))?,
@@ -373,7 +371,7 @@ fn deep_size_counts_shared_handle_once() -> Result<(), String> {
     let twice_inner = store
         .insert_list(Box::from([SlotValue::List(inner), SlotValue::List(inner)]))
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::List(twice_inner))
             .map_err(|e| format!("{e:?}"))?,
@@ -416,7 +414,7 @@ fn deep_size_terminates_on_checkpoint_restored_cycle() -> Result<(), String> {
         max_arena_entries: 0,
     };
     let store = ValueStore::from_checkpoint_v1(checkpoint).map_err(|e| format!("{e:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         store
             .deep_size(&SlotValue::List(ListId::new(0)))
             .map_err(|e| format!("{e:?}"))?,

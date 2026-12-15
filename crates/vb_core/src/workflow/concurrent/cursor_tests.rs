@@ -159,7 +159,7 @@ fn parent_join_cursor_write_is_rejected() -> Result<(), Box<dyn std::error::Erro
         writer: StepIdx::new(4),
         slot: SlotIdx::new(1),
     };
-    assert_eq!(checked(&parts), Err(expected));
+    check_assert_eq!(checked(&parts), Err(expected));
     Ok(())
 }
 
@@ -172,7 +172,7 @@ fn same_lane_foreign_cursor_write_is_rejected() -> Result<(), Box<dyn std::error
         writer: StepIdx::new(2),
         slot: SlotIdx::new(1),
     };
-    assert_eq!(checked(&parts), Err(expected));
+    check_assert_eq!(checked(&parts), Err(expected));
     Ok(())
 }
 

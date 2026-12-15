@@ -202,7 +202,7 @@ fn replay_for_each_start_empty_routes_done() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_for_each_start_limit_exceeded_errors() -> Result<(), CoreError> {
+fn replay_for_each_start_limit_exceeded_errors() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan_with_inputs(
         &[0],
         vec![
@@ -232,7 +232,7 @@ fn replay_for_each_start_limit_exceeded_errors() -> Result<(), CoreError> {
     )?;
 
     let result = replay_step(node_at(&plan, 0)?, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(ReplayError::Internal {
@@ -448,7 +448,7 @@ fn replay_together_start_creates_accumulator_and_forks() -> Result<(), CoreError
 }
 
 #[test]
-fn replay_together_start_empty_branches_errors() -> Result<(), CoreError> {
+fn replay_together_start_empty_branches_errors() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan_with_inputs(
         &[0],
         vec![
@@ -481,7 +481,7 @@ fn replay_together_start_empty_branches_errors() -> Result<(), CoreError> {
         join: StepIdx::new(1),
     };
     let malformed = malformed.clone();
-    assert!(matches!(
+    check_condition!(matches!(
         CompiledWorkflow::try_from_parts(malformed_parts),
         Err(crate::WorkflowError::SlotFlow(
             crate::workflow::SlotFlowError {
@@ -491,7 +491,7 @@ fn replay_together_start_empty_branches_errors() -> Result<(), CoreError> {
         ))
     ));
     let result = replay_step(&malformed, &mut run, &mut store, &plan);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(ReplayError::Internal {

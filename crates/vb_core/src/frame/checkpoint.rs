@@ -181,7 +181,7 @@ mod tests {
         let restored = RunFrame::from_checkpoint_v1(checkpoint.clone())
             .map_err(|error| format!("checkpoint restore failed: {error:?}"))?;
 
-        assert_eq!(restored.checkpoint_v1(), checkpoint);
+        check_assert_eq!(restored.checkpoint_v1(), checkpoint);
         Ok(())
     }
 

@@ -218,7 +218,7 @@ mod tests {
         let over_u64 = u64::try_from(over_max).map_err(|e| e.to_string())?;
 
         let cfg = PartitionConfig::new(ShardCount(over_max), KeyRange::full_keyspace());
-        assert_eq!(
+        check_assert_eq!(
             PartitionPlan::from_config(&cfg),
             Err(PartitionError::ShardCountExceedsMax {
                 requested: over_u64,
@@ -227,7 +227,7 @@ mod tests {
         );
 
         let huge_cfg = PartitionConfig::new(ShardCount(usize::MAX), KeyRange::full_keyspace());
-        assert!(matches!(
+        check_condition!(matches!(
             PartitionPlan::from_config(&huge_cfg),
             Err(PartitionError::ShardCountExceedsMax { .. })
         ));
@@ -246,7 +246,7 @@ mod tests {
         ];
         for (shard_count, keyspace) in cases {
             let cfg = PartitionConfig::new(shard_count, keyspace);
-            assert_eq!(
+            check_assert_eq!(
                 PartitionPlan::from_config(&cfg),
                 Err(PartitionError::ArithmeticOverflow { shard_index: 0 })
             );
@@ -261,10 +261,10 @@ mod tests {
             KeyRange::new(10, 12).map_err(|e| e.to_string())?,
         );
         let plan = PartitionPlan::from_config(&cfg).map_err(|e| e.to_string())?;
-        assert_eq!(plan.shard_count(), 3);
-        assert_eq!(plan.range_for(0), Some(&KeyRange::from_single_key(10)));
-        assert_eq!(plan.range_for(1), Some(&KeyRange::from_single_key(11)));
-        assert_eq!(plan.range_for(2), Some(&KeyRange::from_single_key(12)));
+        check_assert_eq!(plan.shard_count(), 3);
+        check_assert_eq!(plan.range_for(0), Some(&KeyRange::from_single_key(10)));
+        check_assert_eq!(plan.range_for(1), Some(&KeyRange::from_single_key(11)));
+        check_assert_eq!(plan.range_for(2), Some(&KeyRange::from_single_key(12)));
         plan.validate_invariants().map_err(String::from)?;
         Ok(())
     }

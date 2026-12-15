@@ -114,64 +114,64 @@
 
 
     #[test]
-    fn frame_mark_succeeded_on_pending_step_allows_overwrite() -> CoreResult<()> {
+    fn frame_mark_succeeded_on_pending_step_allows_overwrite() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
-        assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Pending);
+        check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Pending);
 
         frame.mark_running(StepIdx::new(0))?;
         frame.mark_succeeded(StepIdx::new(0))?;
-        assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
+        check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
 
         let result = frame.mark_running(StepIdx::new(0));
-        assert_eq!(
+        check_assert_eq!(
             result,
             Err(CoreError::InternalInvariantViolation {
                 reason: "invalid_state_transition".into()
             })
         );
-        assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
+        check_assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
 
         Ok(())
     }
 
 
     #[test]
-    fn frame_mark_succeeded_on_failed_step_allows_overwrite() -> CoreResult<()> {
+    fn frame_mark_succeeded_on_failed_step_allows_overwrite() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
 
         frame.mark_running(StepIdx::new(1))?;
         frame.mark_failed(StepIdx::new(1))?;
-        assert_eq!(frame.step_state(StepIdx::new(1))?, StepState::Failed);
+        check_assert_eq!(frame.step_state(StepIdx::new(1))?, StepState::Failed);
 
         let result = frame.mark_succeeded(StepIdx::new(1));
-        assert_eq!(
+        check_assert_eq!(
             result,
             Err(CoreError::InternalInvariantViolation {
                 reason: "invalid_state_transition".into()
             })
         );
-        assert_eq!(frame.step_state(StepIdx::new(1))?, StepState::Failed);
+        check_assert_eq!(frame.step_state(StepIdx::new(1))?, StepState::Failed);
 
         Ok(())
     }
 
 
     #[test]
-    fn frame_mark_running_on_cancelled_step_allows_overwrite() -> CoreResult<()> {
+    fn frame_mark_running_on_cancelled_step_allows_overwrite() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
 
         frame.mark_running(StepIdx::new(2))?;
         frame.mark_cancelled(StepIdx::new(2))?;
-        assert_eq!(frame.step_state(StepIdx::new(2))?, StepState::Cancelled);
+        check_assert_eq!(frame.step_state(StepIdx::new(2))?, StepState::Cancelled);
 
         let result = frame.mark_running(StepIdx::new(2));
-        assert_eq!(
+        check_assert_eq!(
             result,
             Err(CoreError::InternalInvariantViolation {
                 reason: "invalid_state_transition".into()
             })
         );
-        assert_eq!(frame.step_state(StepIdx::new(2))?, StepState::Cancelled);
+        check_assert_eq!(frame.step_state(StepIdx::new(2))?, StepState::Cancelled);
 
         Ok(())
     }
@@ -261,70 +261,70 @@
 
 
     #[test]
-    fn frame_increment_executed_overflow_returns_step_counter_overflow() -> CoreResult<()> {
+    fn frame_increment_executed_overflow_returns_step_counter_overflow() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1)?;
 
         (0..100).try_for_each(|_| frame.increment_executed())?;
-        assert_eq!(frame.executed(), 100);
+        check_assert_eq!(frame.executed(), 100);
 
         let max_frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1);
-        assert_eq!(max_frame.as_ref().map(RunFrame::step_count), Ok(2));
-        assert_eq!(max_frame.as_ref().map(RunFrame::slot_count), Ok(1));
-        assert_eq!(max_frame.as_ref().map(RunFrame::pc), Ok(StepIdx::ZERO));
-        assert_eq!(max_frame.as_ref().map(RunFrame::executed), Ok(0));
+        check_assert_eq!(max_frame.as_ref().map(RunFrame::step_count), Ok(2));
+        check_assert_eq!(max_frame.as_ref().map(RunFrame::slot_count), Ok(1));
+        check_assert_eq!(max_frame.as_ref().map(RunFrame::pc), Ok(StepIdx::ZERO));
+        check_assert_eq!(max_frame.as_ref().map(RunFrame::executed), Ok(0));
 
         Ok(())
     }
 
 
     #[test]
-    fn frame_set_pc_rejects_out_of_bounds_step() -> CoreResult<()> {
+    fn frame_set_pc_rejects_out_of_bounds_step() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
 
-        assert_eq!(
+        check_assert_eq!(
             frame.set_pc(StepIdx::new(9999)),
             Err(CoreError::InvalidProgramCounter {
                 step: StepIdx::new(9999)
             })
         );
-        assert_eq!(frame.pc(), StepIdx::ZERO);
+        check_assert_eq!(frame.pc(), StepIdx::ZERO);
 
         Ok(())
     }
 
 
     #[test]
-    fn frame_set_pc_accepts_valid_step() -> CoreResult<()> {
+    fn frame_set_pc_accepts_valid_step() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 5, 1)?;
 
-        assert_eq!(frame.set_pc(StepIdx::new(0)), Ok(()));
-        assert_eq!(frame.pc(), StepIdx::new(0));
+        check_assert_eq!(frame.set_pc(StepIdx::new(0)), Ok(()));
+        check_assert_eq!(frame.pc(), StepIdx::new(0));
 
-        assert_eq!(frame.set_pc(StepIdx::new(4)), Ok(()));
-        assert_eq!(frame.pc(), StepIdx::new(4));
+        check_assert_eq!(frame.set_pc(StepIdx::new(4)), Ok(()));
+        check_assert_eq!(frame.pc(), StepIdx::new(4));
 
-        assert_eq!(
+        check_assert_eq!(
             frame.set_pc(StepIdx::new(5)),
             Err(CoreError::InvalidProgramCounter {
                 step: StepIdx::new(5)
             })
         );
-        assert_eq!(frame.pc(), StepIdx::new(4));
+        check_assert_eq!(frame.pc(), StepIdx::new(4));
 
         Ok(())
     }
 
 
     #[test]
-    fn frame_taint_roundtrip_write_then_read() -> CoreResult<()> {
+    fn frame_taint_roundtrip_write_then_read() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
 
         frame.write_slot(SlotIdx::new(1), SlotValue::I64(42))?;
         frame.write_taint(SlotIdx::new(1), Taint::Secret)?;
-        assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::Secret);
+        check_assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::Secret);
 
         frame.write_taint(SlotIdx::new(1), Taint::DerivedFromSecret)?;
-        assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::DerivedFromSecret);
+        check_assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::DerivedFromSecret);
 
         Ok(())
     }
@@ -348,24 +348,24 @@
 
 
     #[test]
-    fn frame_write_slot_with_taint_sets_both_value_and_taint() -> CoreResult<()> {
+    fn frame_write_slot_with_taint_sets_both_value_and_taint() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
 
         frame.write_slot_with_taint(SlotIdx::ZERO, SlotValue::I64(42), Taint::Secret)?;
 
-        assert_eq!(frame.read_slot(SlotIdx::ZERO)?, &SlotValue::I64(42));
-        assert_eq!(frame.read_taint(SlotIdx::ZERO)?, Taint::Secret);
+        check_assert_eq!(frame.read_slot(SlotIdx::ZERO)?, &SlotValue::I64(42));
+        check_assert_eq!(frame.read_taint(SlotIdx::ZERO)?, Taint::Secret);
 
         Ok(())
     }
 
 
     #[test]
-    fn frame_reinitialize_step_count_zero_returns_invalid_compiled_workflow() -> CoreResult<()> {
+    fn frame_reinitialize_step_count_zero_returns_invalid_compiled_workflow() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
 
         let result = frame.reinitialize(RunId::new(2), StepIdx::ZERO, 0, 1);
-        assert_eq!(
+        check_assert_eq!(
             result,
             Err(CoreError::InvalidCompiledWorkflow {
                 reason: "step_count_zero"
@@ -378,11 +378,11 @@
 
     #[test]
     fn frame_reinitialize_first_step_out_of_bounds_returns_invalid_program_counter()
-    -> CoreResult<()> {
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
 
         let result = frame.reinitialize(RunId::new(2), StepIdx::new(5), 3, 1);
-        assert_eq!(
+        check_assert_eq!(
             result,
             Err(CoreError::InvalidProgramCounter {
                 step: StepIdx::new(5)

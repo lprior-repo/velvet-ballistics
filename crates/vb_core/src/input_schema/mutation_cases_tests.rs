@@ -86,16 +86,16 @@ fn default_value_selects_the_configured_source() -> Result<(), Box<dyn std::erro
     let mut cp = checkpoint();
     let mut scalar = CompiledInputConstraint::unconstrained();
     scalar.default_value = Some(SlotValue::I64(3));
-    assert_eq!(
+    check_assert_eq!(
         default_value(&scalar, &mut cp, Taint::Clean)?,
         Some(SlotValue::I64(3))
     );
     let none = CompiledInputConstraint::unconstrained();
-    assert_eq!(default_value(&none, &mut cp, Taint::Clean)?, None);
+    check_assert_eq!(default_value(&none, &mut cp, Taint::Clean)?, None);
     let mut both = CompiledInputConstraint::unconstrained();
     both.default_value = Some(SlotValue::I64(3));
     both.default_cold = Some(InputDefaultValue::I64(4));
-    assert_eq!(
+    check_assert_eq!(
         default_value(&both, &mut cp, Taint::Clean),
         Err(CoreError::ResourceLimitExceeded {
             resource: "input schema defaults"
@@ -104,10 +104,10 @@ fn default_value_selects_the_configured_source() -> Result<(), Box<dyn std::erro
     let mut cold = CompiledInputConstraint::unconstrained();
     cold.default_cold = Some(InputDefaultValue::Text(Box::from("seed")));
     let materialized = default_value(&cold, &mut cp, Taint::Clean)?;
-    assert_eq!(materialized, Some(SlotValue::Symbol(SymbolId::new(0))));
+    check_assert_eq!(materialized, Some(SlotValue::Symbol(SymbolId::new(0))));
     let mut unsupported = CompiledInputConstraint::unconstrained();
     unsupported.default_value = Some(SlotValue::List(ListId::new(0)));
-    assert_eq!(
+    check_assert_eq!(
         default_value(&unsupported, &mut cp, Taint::Clean),
         Err(CoreError::ResourceLimitExceeded {
             resource: "input schema defaults"
@@ -128,13 +128,23 @@ fn missing_fields_receive_their_defaults() -> Result<(), Box<dyn std::error::Err
         Taint::Clean,
         &mut cp,
     )?;
-    assert_eq!(taint, Taint::Clean);
-    let fields = cp.objects[0].as_ref();
-    assert_eq!(fields.len(), 1);
-    assert_eq!(fields[0].value, SlotValue::I64(9));
-    assert_eq!(fields[0].taint, Taint::Clean);
-    let key = usize::try_from(fields[0].key.get())?;
-    assert_eq!(cp.symbols[key].as_ref(), "g");
+    check_assert_eq!(taint, Taint::Clean);
+    let fields = cp
+        .objects
+        .first()
+        .ok_or("missing cp.objects entry 0")?
+        .as_ref();
+    check_assert_eq!(fields.len(), 1);
+    check_assert_eq!(
+        fields.first().ok_or("missing fields entry 0")?.value,
+        SlotValue::I64(9)
+    );
+    check_assert_eq!(
+        fields.first().ok_or("missing fields entry 0")?.taint,
+        Taint::Clean
+    );
+    let key = usize::try_from(fields.first().ok_or("missing fields entry 0")?.key.get())?;
+    check_assert_eq!(cp.symbols.get(key).ok_or("missing symbol")?.as_ref(), "g");
     Ok(())
 }
 
@@ -169,8 +179,16 @@ fn secret_secretness_propagates_to_fields_and_root() -> Result<(), Box<dyn std::
         Taint::Clean,
         &mut cp,
     )?;
-    assert_eq!(taint, Taint::Secret);
-    assert_eq!(cp.objects[0][0].taint, Taint::Secret);
+    check_assert_eq!(taint, Taint::Secret);
+    check_assert_eq!(
+        cp.objects
+            .first()
+            .ok_or("missing cp.objects entry 0")?
+            .first()
+            .ok_or("missing cp.objects entry 0")?
+            .taint,
+        Taint::Secret
+    );
     Ok(())
 }
 
@@ -198,9 +216,26 @@ fn root_defaults_route_to_the_declared_slot() -> Result<(), Box<dyn std::error::
         ),
     ];
     apply_root_schema_defaults(&mut roots, &declarations, &mut cp)?;
-    assert_eq!(cp.objects[0].len(), 0);
-    assert_eq!(cp.objects[1].len(), 1);
-    assert_eq!(cp.objects[1][0].value, SlotValue::I64(7));
+    check_assert_eq!(
+        cp.objects
+            .first()
+            .ok_or("missing cp.objects entry 0")?
+            .len(),
+        0
+    );
+    check_assert_eq!(
+        cp.objects.get(1).ok_or("missing cp.objects entry 1")?.len(),
+        1
+    );
+    check_assert_eq!(
+        cp.objects
+            .get(1)
+            .ok_or("missing cp.objects entry 1")?
+            .first()
+            .ok_or("missing cp.objects entry 0")?
+            .value,
+        SlotValue::I64(7)
+    );
     Ok(())
 }
 
@@ -219,7 +254,13 @@ fn stable_roots_converge_immediately() -> Result<(), Box<dyn std::error::Error>>
         Taint::Clean,
     )];
     apply_root_schema_defaults(&mut roots, &declarations, &mut cp)?;
-    assert_eq!(cp.objects[0].len(), 0);
+    check_assert_eq!(
+        cp.objects
+            .first()
+            .ok_or("missing cp.objects entry 0")?
+            .len(),
+        0
+    );
     Ok(())
 }
 
@@ -237,7 +278,7 @@ fn defaults_depth_boundary_is_sixty_four() -> Result<(), Box<dyn std::error::Err
         Taint::Clean,
         &mut ok_cp,
     )?;
-    assert_eq!(taint, Taint::Clean);
+    check_assert_eq!(taint, Taint::Clean);
     let mut deep_cp = chain_checkpoint(deep)?;
     let deep_constraint = object_constraint(deep_fields(0, deep));
     let result = apply_input_schema_defaults(
@@ -247,7 +288,7 @@ fn defaults_depth_boundary_is_sixty_four() -> Result<(), Box<dyn std::error::Err
         Taint::Clean,
         &mut deep_cp,
     );
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::ResourceLimitExceeded {
             resource: "input schema defaults"
@@ -271,12 +312,19 @@ fn find_field_does_not_match_a_different_name() -> Result<(), Box<dyn std::error
         Taint::Clean,
         &mut cp,
     )?;
-    assert_eq!(taint, Taint::Clean);
-    let fields = cp.objects[0].as_ref();
-    assert_eq!(fields.len(), 2);
-    let key = usize::try_from(fields[1].key.get())?;
-    assert_eq!(cp.symbols[key].as_ref(), "a");
-    assert_eq!(fields[1].value, SlotValue::I64(7));
+    check_assert_eq!(taint, Taint::Clean);
+    let fields = cp
+        .objects
+        .first()
+        .ok_or("missing cp.objects entry 0")?
+        .as_ref();
+    check_assert_eq!(fields.len(), 2);
+    let key = usize::try_from(fields.get(1).ok_or("missing fields entry 1")?.key.get())?;
+    check_assert_eq!(cp.symbols.get(key).ok_or("missing symbol")?.as_ref(), "a");
+    check_assert_eq!(
+        fields.get(1).ok_or("missing fields entry 1")?.value,
+        SlotValue::I64(7)
+    );
     Ok(())
 }
 
@@ -299,7 +347,7 @@ fn payload_taint_folds_object_field_taints() -> Result<(), Box<dyn std::error::E
         Taint::Clean,
         &mut cp,
     )?;
-    assert_eq!(taint, Taint::Secret);
+    check_assert_eq!(taint, Taint::Secret);
     Ok(())
 }
 
@@ -315,7 +363,7 @@ fn payload_taint_folds_list_taints() -> Result<(), Box<dyn std::error::Error>> {
         Taint::Clean,
         &mut cp,
     )?;
-    assert_eq!(taint, Taint::Secret);
+    check_assert_eq!(taint, Taint::Secret);
     Ok(())
 }
 
@@ -324,12 +372,12 @@ fn intern_reuses_existing_symbols() -> Result<(), Box<dyn std::error::Error>> {
     let mut cp = checkpoint();
     let first = intern(&mut cp, "alpha")?;
     let second = intern(&mut cp, "alpha")?;
-    assert_eq!(first, second);
-    assert_eq!(first, SymbolId::new(0));
-    assert_eq!(cp.symbols.len(), 1);
+    check_assert_eq!(first, second);
+    check_assert_eq!(first, SymbolId::new(0));
+    check_assert_eq!(cp.symbols.len(), 1);
     let other = intern(&mut cp, "beta")?;
-    assert_eq!(other, SymbolId::new(1));
-    assert_eq!(cp.symbols.len(), 2);
+    check_assert_eq!(other, SymbolId::new(1));
+    check_assert_eq!(cp.symbols.len(), 2);
     Ok(())
 }
 
@@ -341,7 +389,7 @@ fn reserve_entry_boundary() -> Result<(), Box<dyn std::error::Error>> {
         &mut fresh,
         Taint::Clean,
     )?;
-    assert_eq!(value, SlotValue::Symbol(SymbolId::new(0)));
+    check_assert_eq!(value, SlotValue::Symbol(SymbolId::new(0)));
     let mut full = checkpoint();
     full.max_arena_entries = 5;
     full.symbols.push(Box::from("a"));
@@ -350,7 +398,7 @@ fn reserve_entry_boundary() -> Result<(), Box<dyn std::error::Error>> {
     full.symbols.push(Box::from("d"));
     full.symbols.push(Box::from("e"));
     let result = intern(&mut full, "f");
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::ResourceLimitExceeded {
             resource: "input defaults"
@@ -361,7 +409,7 @@ fn reserve_entry_boundary() -> Result<(), Box<dyn std::error::Error>> {
     for symbol in ["a", "b", "c", "d"] {
         room.symbols.push(Box::from(symbol));
     }
-    assert_eq!(intern(&mut room, "f"), Ok(SymbolId::new(4)));
+    check_assert_eq!(intern(&mut room, "f"), Ok(SymbolId::new(4)));
     Ok(())
 }
 
@@ -375,12 +423,12 @@ fn list_chain(levels: usize) -> InputDefaultValue {
 fn decode_depth_boundary_is_sixty_four() -> Result<(), Box<dyn std::error::Error>> {
     let deepest = list_chain(MAX_INPUT_SCHEMA_DEPTH);
     let bytes = postcard::to_allocvec(&deepest)?;
-    assert_eq!(postcard::from_bytes::<InputDefaultValue>(&bytes)?, deepest);
+    check_assert_eq!(postcard::from_bytes::<InputDefaultValue>(&bytes)?, deepest);
     let over = MAX_INPUT_SCHEMA_DEPTH
         .checked_add(1)
         .ok_or("depth boundary overflow")?;
     let bytes = postcard::to_allocvec(&list_chain(over))?;
-    assert!(postcard::from_bytes::<InputDefaultValue>(&bytes).is_err());
+    check_condition!(postcard::from_bytes::<InputDefaultValue>(&bytes).is_err());
     Ok(())
 }
 
@@ -395,10 +443,10 @@ fn materialize_depth_boundary() -> Result<(), Box<dyn std::error::Error>> {
         &mut cp,
         Taint::Clean,
     )?;
-    assert!(matches!(ok, SlotValue::Object(_)));
+    check_condition!(matches!(ok, SlotValue::Object(_)));
     let mut deep_cp = checkpoint();
     let result = materialize_input_default(&nested_default(deep), &mut deep_cp, Taint::Clean);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::ResourceLimitExceeded {
             resource: "input defaults"

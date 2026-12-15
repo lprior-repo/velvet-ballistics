@@ -1,9 +1,10 @@
 #[test]
-fn ce_004_replay_invalid_program_counter_yields_typed_step_not_found() -> Result<(), CoreError> {
+fn ce_004_replay_invalid_program_counter_yields_typed_step_not_found()
+-> Result<(), Box<dyn std::error::Error>> {
     let invalid = super::engine_to_replay_err(CoreError::InvalidProgramCounter {
         step: StepIdx::new(99),
     });
-    assert_eq!(
+    check_assert_eq!(
         invalid,
         ReplayError::StepNotFound {
             step: StepIdx::new(99),
@@ -14,10 +15,10 @@ fn ce_004_replay_invalid_program_counter_yields_typed_step_not_found() -> Result
 }
 
 #[test]
-fn ce_004_engine_to_replay_err_reserves_internal_for_unexpected_failures() -> Result<(), CoreError>
-{
+fn ce_004_engine_to_replay_err_reserves_internal_for_unexpected_failures()
+-> Result<(), Box<dyn std::error::Error>> {
     let budget = super::engine_to_replay_err(CoreError::StepBudgetExhausted);
-    assert_eq!(
+    check_assert_eq!(
         budget,
         ReplayError::Internal {
             reason: "unexpected engine error during replay",
@@ -27,7 +28,7 @@ fn ce_004_engine_to_replay_err_reserves_internal_for_unexpected_failures() -> Re
     let slot = super::engine_to_replay_err(CoreError::SlotOutOfBounds {
         slot: SlotIdx::new(3),
     });
-    assert_eq!(
+    check_assert_eq!(
         slot,
         ReplayError::SlotNotAvailable {
             slot: SlotIdx::new(3),
@@ -38,7 +39,8 @@ fn ce_004_engine_to_replay_err_reserves_internal_for_unexpected_failures() -> Re
 }
 
 #[test]
-fn replay_slot_error_conversion_preserves_exact_slot_variants() -> Result<(), CoreError> {
+fn replay_slot_error_conversion_preserves_exact_slot_variants()
+-> Result<(), Box<dyn std::error::Error>> {
     let out_of_bounds = super::engine_to_replay_err(CoreError::SlotOutOfBounds {
         slot: SlotIdx::new(6),
     });
@@ -47,19 +49,19 @@ fn replay_slot_error_conversion_preserves_exact_slot_variants() -> Result<(), Co
     });
     let other = super::engine_to_replay_err(CoreError::StepBudgetExhausted);
 
-    assert_eq!(
+    check_assert_eq!(
         out_of_bounds,
         ReplayError::SlotNotAvailable {
             slot: SlotIdx::new(6)
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         uninitialized,
         ReplayError::SlotNotAvailable {
             slot: SlotIdx::new(7)
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         other,
         ReplayError::Internal {
             reason: "unexpected engine error during replay"
@@ -69,7 +71,7 @@ fn replay_slot_error_conversion_preserves_exact_slot_variants() -> Result<(), Co
 }
 
 #[test]
-fn replay_choose_expr_takes_true_branch() -> Result<(), CoreError> {
+fn replay_choose_expr_takes_true_branch() -> Result<(), Box<dyn std::error::Error>> {
     let expr = ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(0))].into())?;
     let plan = make_plan(
         vec![
@@ -123,12 +125,12 @@ fn replay_choose_expr_takes_true_branch() -> Result<(), CoreError> {
         .replay_frame_through(StepIdx::new(0), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(frame.pc(), StepIdx::new(1));
+    check_assert_eq!(frame.pc(), StepIdx::new(1));
     Ok(())
 }
 
 #[test]
-fn replay_collect_start_rejects_non_list_source() -> Result<(), CoreError> {
+fn replay_collect_start_rejects_non_list_source() -> Result<(), Box<dyn std::error::Error>> {
     let plan = collect_invalid_start_plan(4, 1)?;
     let mut run = RunFrame::new(
         RunId::new(95),
@@ -140,18 +142,19 @@ fn replay_collect_start_rejects_non_list_source() -> Result<(), CoreError> {
 
     match replay_step_error(&plan, &mut run, StepIdx::new(0)) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "collect slot was not list during replay");
+            check_assert_eq!(reason, "collect slot was not list during replay");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(()) => Err(CoreError::InternalInvariantViolation {
             reason: "expected non-list collect source error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_collect_page_rejects_non_list_collector() -> Result<(), CoreError> {
+fn replay_collect_page_rejects_non_list_collector() -> Result<(), Box<dyn std::error::Error>> {
     let plan = collect_page_finish_plan()?;
     let mut run = RunFrame::new(
         RunId::new(96),
@@ -163,18 +166,19 @@ fn replay_collect_page_rejects_non_list_collector() -> Result<(), CoreError> {
 
     match replay_step_error(&plan, &mut run, StepIdx::new(1)) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "collect slot was not list during replay");
+            check_assert_eq!(reason, "collect slot was not list during replay");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(()) => Err(CoreError::InternalInvariantViolation {
             reason: "expected non-list collect page error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_collect_start_rejects_missing_source_list() -> Result<(), CoreError> {
+fn replay_collect_start_rejects_missing_source_list() -> Result<(), Box<dyn std::error::Error>> {
     let plan = collect_invalid_start_plan(4, 1)?;
     let mut run = RunFrame::new(
         RunId::new(97),
@@ -186,18 +190,19 @@ fn replay_collect_start_rejects_missing_source_list() -> Result<(), CoreError> {
 
     match replay_step_error(&plan, &mut run, StepIdx::new(0)) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "collect source list missing during replay");
+            check_assert_eq!(reason, "collect source list missing during replay");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(()) => Err(CoreError::InternalInvariantViolation {
             reason: "expected missing collect source list error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_collect_start_reports_page_insert_failure() -> Result<(), CoreError> {
+fn replay_collect_start_reports_page_insert_failure() -> Result<(), Box<dyn std::error::Error>> {
     let plan = collect_invalid_start_plan(4, 1)?;
     let mut store = ValueStore::with_max_slots(1);
     let source = store
@@ -221,18 +226,19 @@ fn replay_collect_start_reports_page_insert_failure() -> Result<(), CoreError> {
 
     match super::step::replay_step_with_collect(node, &mut run, &mut store, &plan, &mut states) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "insert collect page failed during replay");
+            check_assert_eq!(reason, "insert collect page failed during replay");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected collect page insert failure".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_collect_next_rejects_missing_current_page() -> Result<(), CoreError> {
+fn replay_collect_next_rejects_missing_current_page() -> Result<(), Box<dyn std::error::Error>> {
     let plan = collect_page_finish_plan()?;
     let mut run = RunFrame::new(
         RunId::new(99),
@@ -244,18 +250,19 @@ fn replay_collect_next_rejects_missing_current_page() -> Result<(), CoreError> {
 
     match replay_step_error(&plan, &mut run, StepIdx::new(2)) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "collect current page missing during replay");
+            check_assert_eq!(reason, "collect current page missing during replay");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(()) => Err(CoreError::InternalInvariantViolation {
             reason: "expected missing collect current page error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_collect_next_rejects_changed_source_length() -> Result<(), CoreError> {
+fn replay_collect_next_rejects_changed_source_length() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let (plan, mut run) = collect_source_frame(&mut store)?;
     let mut states = super::step::ReplayCollectStates::new();
@@ -267,7 +274,8 @@ fn replay_collect_next_rejects_changed_source_length() -> Result<(), CoreError> 
         _ => {
             return Err(CoreError::InternalInvariantViolation {
                 reason: "collector slot not list after collect start".into(),
-            });
+            }
+            .into());
         }
     };
     let mut changed_store = ValueStore::new();
@@ -284,7 +292,8 @@ fn replay_collect_next_rejects_changed_source_length() -> Result<(), CoreError> 
     if changed_current_page != current_page {
         return Err(CoreError::InternalInvariantViolation {
             reason: "test current page handle mismatch".into(),
-        });
+        }
+        .into());
     }
 
     let node = plan
@@ -300,18 +309,19 @@ fn replay_collect_next_rejects_changed_source_length() -> Result<(), CoreError> 
         &mut states,
     ) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "collect source length changed during replay");
+            check_assert_eq!(reason, "collect source length changed during replay");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected changed collect source length replay error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_value_writers_report_missing_output_slots() -> Result<(), CoreError> {
+fn replay_value_writers_report_missing_output_slots() -> Result<(), Box<dyn std::error::Error>> {
     let expr = ExprProgram::try_from_ops(vec![ExprOp::LoadSlot(SlotIdx::new(0))].into())?;
     let plan = make_plan(
         vec![crate::workflow::node(
@@ -336,7 +346,7 @@ fn replay_value_writers_report_missing_output_slots() -> Result<(), CoreError> {
             value: ConstIdx::new(0),
         },
     )?;
-    assert_eq!(set_const, "SetConst node missing output slot");
+    check_assert_eq!(set_const, "SetConst node missing output slot");
 
     let copy = replay_node_error(
         &plan,
@@ -346,7 +356,7 @@ fn replay_value_writers_report_missing_output_slots() -> Result<(), CoreError> {
             source: SlotIdx::new(0),
         },
     )?;
-    assert_eq!(copy, "Copy node missing output slot");
+    check_assert_eq!(copy, "Copy node missing output slot");
 
     let eval_expr = replay_node_error(
         &plan,
@@ -356,7 +366,7 @@ fn replay_value_writers_report_missing_output_slots() -> Result<(), CoreError> {
             expr: ExprIdx::new(0),
         },
     )?;
-    assert_eq!(eval_expr, "EvalExpr node missing output slot");
+    check_assert_eq!(eval_expr, "EvalExpr node missing output slot");
 
     let build_object = replay_node_error(
         &plan,
@@ -366,7 +376,7 @@ fn replay_value_writers_report_missing_output_slots() -> Result<(), CoreError> {
             fields: vec![(SymbolId::new(0), SlotIdx::new(0))].into_boxed_slice(),
         },
     )?;
-    assert_eq!(build_object, "BuildObject node missing output slot");
+    check_assert_eq!(build_object, "BuildObject node missing output slot");
 
     let build_list = replay_node_error(
         &plan,
@@ -376,7 +386,7 @@ fn replay_value_writers_report_missing_output_slots() -> Result<(), CoreError> {
             items: vec![SlotIdx::new(0)].into_boxed_slice(),
         },
     )?;
-    assert_eq!(build_list, "BuildList node missing output slot");
+    check_assert_eq!(build_list, "BuildList node missing output slot");
     Ok(())
 }
 
@@ -405,7 +415,7 @@ fn replay_node_error(
 }
 
 #[test]
-fn replay_build_object_reports_insert_failure() -> Result<(), CoreError> {
+fn replay_build_object_reports_insert_failure() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -449,18 +459,19 @@ fn replay_build_object_reports_insert_failure() -> Result<(), CoreError> {
 
     match super::step::replay_step_with_collect(node, &mut run, &mut store, &plan, &mut states) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "insert_object failed");
+            check_assert_eq!(reason, "insert_object failed");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected build object insert failure".into(),
-        }),
+        }
+        .into()),
     }
 }
 
 #[test]
-fn replay_build_list_reports_insert_failure() -> Result<(), CoreError> {
+fn replay_build_list_reports_insert_failure() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -504,13 +515,14 @@ fn replay_build_list_reports_insert_failure() -> Result<(), CoreError> {
 
     match super::step::replay_step_with_collect(node, &mut run, &mut store, &plan, &mut states) {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "insert_list failed");
+            check_assert_eq!(reason, "insert_list failed");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected build list insert failure".into(),
-        }),
+        }
+        .into()),
     }
 }
 
@@ -524,4 +536,3 @@ fn replay_step_error(
     let node = plan.node(step).ok_or(ReplayError::StepNotFound { step })?;
     super::step::replay_step_with_collect(node, run, &mut store, plan, &mut states).map(|_| ())
 }
-

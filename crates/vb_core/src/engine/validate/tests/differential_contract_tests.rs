@@ -138,41 +138,42 @@ fn differential_at_limit_contracts_agree() {
 fn differential_at_limit_budget_governed_dims_documented() {
     use crate::budget::BudgetDimension;
 
-    let cases: [(fn(&mut ResourceContract), BudgetDimension); 6] = [
+    type Case = (fn(&mut ResourceContract), BudgetDimension);
+    let cases: [Case; 6] = [
         (
-            (|contract: &mut ResourceContract| {
+            |contract: &mut ResourceContract| {
                 contract.max_input_bytes = MAX_INPUT_BYTES;
-            }) as fn(&mut ResourceContract),
+            },
             BudgetDimension::InputBytes,
         ),
         (
-            (|contract: &mut ResourceContract| {
+            |contract: &mut ResourceContract| {
                 contract.max_output_bytes = MAX_OUTPUT_BYTES;
-            }) as fn(&mut ResourceContract),
+            },
             BudgetDimension::ResultBytes,
         ),
         (
-            (|contract: &mut ResourceContract| {
+            |contract: &mut ResourceContract| {
                 contract.max_blob_bytes = MAX_BLOB_BYTES;
-            }) as fn(&mut ResourceContract),
+            },
             BudgetDimension::BlobBytes,
         ),
         (
-            (|contract: &mut ResourceContract| {
+            |contract: &mut ResourceContract| {
                 contract.max_ipc_payload_bytes = MAX_IPC_PAYLOAD_BYTES;
-            }) as fn(&mut ResourceContract),
+            },
             BudgetDimension::IpcPayloadBytes,
         ),
         (
-            (|contract: &mut ResourceContract| {
+            |contract: &mut ResourceContract| {
                 contract.max_queue_depth = MAX_QUEUE_DEPTH;
-            }) as fn(&mut ResourceContract),
+            },
             BudgetDimension::QueueDepth,
         ),
         (
-            (|contract: &mut ResourceContract| {
+            |contract: &mut ResourceContract| {
                 contract.max_journal_batch_bytes = MAX_JOURNAL_BATCH_BYTES;
-            }) as fn(&mut ResourceContract),
+            },
             BudgetDimension::JournalBatchBytes,
         ),
     ];

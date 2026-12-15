@@ -102,74 +102,56 @@ fn test_parts_without_error_handler() -> WorkflowParts {
 }
 
 #[test]
-fn route_error_handler_routes_to_handler_when_configured() {
+fn route_error_handler_routes_to_handler_when_configured() -> Result<(), Box<dyn std::error::Error>>
+{
     let parts = test_parts_with_error_handler();
-    let plan = CompiledWorkflow::try_from_parts(parts)
-        .ok()
-        .expect("valid workflow");
-    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 4)
-        .ok()
-        .expect("valid frame");
+    let plan = CompiledWorkflow::try_from_parts(parts)?;
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 4)?;
     let error = EngineError::DivisionByZero;
 
-    let outcome = route_error_handler(&plan, &mut run, StepIdx::new(0), &error)
-        .ok()
-        .expect("routing should succeed");
+    let outcome = route_error_handler(&plan, &mut run, StepIdx::new(0), &error)?;
 
-    assert_eq!(outcome, ErrorHandlerOutcome::Routed);
-    assert_eq!(run.pc(), StepIdx::new(2));
-    let error_value = run
-        .read_slot(SlotIdx::new(1))
-        .ok()
-        .expect("slot should be written");
-    assert_eq!(*error_value, SlotValue::I64(0));
+    check_assert_eq!(outcome, ErrorHandlerOutcome::Routed);
+    check_assert_eq!(run.pc(), StepIdx::new(2));
+    let error_value = run.read_slot(SlotIdx::new(1))?;
+    check_assert_eq!(*error_value, SlotValue::I64(0));
+    Ok(())
 }
 
 #[test]
-fn route_error_handler_returns_no_handler_when_not_configured() {
+fn route_error_handler_returns_no_handler_when_not_configured()
+-> Result<(), Box<dyn std::error::Error>> {
     let parts = test_parts_without_error_handler();
-    let plan = CompiledWorkflow::try_from_parts(parts)
-        .ok()
-        .expect("valid workflow");
-    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2)
-        .ok()
-        .expect("valid frame");
+    let plan = CompiledWorkflow::try_from_parts(parts)?;
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2)?;
     let error = EngineError::DivisionByZero;
 
-    let outcome = route_error_handler(&plan, &mut run, StepIdx::new(0), &error)
-        .ok()
-        .expect("routing should succeed");
+    let outcome = route_error_handler(&plan, &mut run, StepIdx::new(0), &error)?;
 
-    assert_eq!(outcome, ErrorHandlerOutcome::NoHandler);
-    assert_eq!(run.pc(), StepIdx::new(0));
+    check_assert_eq!(outcome, ErrorHandlerOutcome::NoHandler);
+    check_assert_eq!(run.pc(), StepIdx::new(0));
+    Ok(())
 }
 
 #[test]
-fn route_error_handler_writes_error_slot_with_failed_step_index() {
+fn route_error_handler_writes_error_slot_with_failed_step_index()
+-> Result<(), Box<dyn std::error::Error>> {
     let parts = test_parts_with_error_handler();
-    let plan = CompiledWorkflow::try_from_parts(parts)
-        .ok()
-        .expect("valid workflow");
-    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 4)
-        .ok()
-        .expect("valid frame");
+    let plan = CompiledWorkflow::try_from_parts(parts)?;
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 4)?;
     let error = EngineError::SlotOutOfBounds {
         slot: SlotIdx::new(99),
     };
 
-    let _ = route_error_handler(&plan, &mut run, StepIdx::new(0), &error)
-        .ok()
-        .expect("routing should succeed");
+    let _ = route_error_handler(&plan, &mut run, StepIdx::new(0), &error)?;
 
-    let error_value = run
-        .read_slot(SlotIdx::new(1))
-        .ok()
-        .expect("error slot should be written");
-    assert_eq!(*error_value, SlotValue::I64(0));
+    let error_value = run.read_slot(SlotIdx::new(1))?;
+    check_assert_eq!(*error_value, SlotValue::I64(0));
+    Ok(())
 }
 
 #[test]
-fn route_error_handler_no_error_slot_still_routes() {
+fn route_error_handler_no_error_slot_still_routes() -> Result<(), Box<dyn std::error::Error>> {
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -210,20 +192,15 @@ fn route_error_handler_no_error_slot_still_routes() {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    let plan = CompiledWorkflow::try_from_parts(parts)
-        .ok()
-        .expect("valid workflow");
-    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2)
-        .ok()
-        .expect("valid frame");
+    let plan = CompiledWorkflow::try_from_parts(parts)?;
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2)?;
     let error = EngineError::DivisionByZero;
 
-    let outcome = route_error_handler(&plan, &mut run, StepIdx::new(0), &error)
-        .ok()
-        .expect("routing should succeed");
+    let outcome = route_error_handler(&plan, &mut run, StepIdx::new(0), &error)?;
 
-    assert_eq!(outcome, ErrorHandlerOutcome::Routed);
-    assert_eq!(run.pc(), StepIdx::new(1));
+    check_assert_eq!(outcome, ErrorHandlerOutcome::Routed);
+    check_assert_eq!(run.pc(), StepIdx::new(1));
+    Ok(())
 }
 
 #[test]

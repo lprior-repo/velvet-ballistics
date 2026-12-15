@@ -83,8 +83,9 @@ fn receipt_bind_rejects_zero_ids_invalid_approver_and_zero_digest() {
 }
 
 #[test]
-fn record_structural_validation_rejects_blank_fields_and_mismatched_receipt() {
-    let gate = gate();
+fn record_structural_validation_rejects_blank_fields_and_mismatched_receipt() -> Result<(), String>
+{
+    let gate = gate()?;
     let alice = ApproverId {
         value: String::from("alice"),
     };
@@ -125,23 +126,23 @@ fn record_structural_validation_rejects_blank_fields_and_mismatched_receipt() {
         decided_at_ms: 100,
         receipt,
     };
-    assert!(record.is_structurally_valid());
+    check_condition!(record.is_structurally_valid());
 
     let mut zero_gate = record.clone();
     zero_gate.gate = GateId::new(0);
-    assert!(!zero_gate.is_structurally_valid());
+    check_condition!(!zero_gate.is_structurally_valid());
 
     let mut blank_requester = record.clone();
     blank_requester.requester = ApproverId {
         value: String::from("   "),
     };
-    assert!(!blank_requester.is_structurally_valid());
+    check_condition!(!blank_requester.is_structurally_valid());
 
     let mut blank_approver = record.clone();
     blank_approver.approver = Some(ApproverId {
         value: String::from(" "),
     });
-    assert!(!blank_approver.is_structurally_valid());
+    check_condition!(!blank_approver.is_structurally_valid());
 
     let mut mismatched_receipt = record.clone();
     if let Some(ref mut r) = mismatched_receipt.receipt {
@@ -149,13 +150,13 @@ fn record_structural_validation_rejects_blank_fields_and_mismatched_receipt() {
             value: String::from("mallory"),
         };
     }
-    assert!(!mismatched_receipt.is_structurally_valid());
+    check_condition!(!mismatched_receipt.is_structurally_valid());
 
     let mut zero_receipt_digest = record.clone();
     if let Some(ref mut r) = zero_receipt_digest.receipt {
         r.digest = GateDigest::ZERO;
     }
-    assert!(!zero_receipt_digest.is_structurally_valid());
+    check_condition!(!zero_receipt_digest.is_structurally_valid());
 
     let bg_receipt = ApprovalReceipt::bind(
         gate.id,
@@ -175,12 +176,13 @@ fn record_structural_validation_rejects_blank_fields_and_mismatched_receipt() {
         receipt: bg_receipt,
         ..record
     };
-    assert!(!blank_bg.is_structurally_valid());
+    check_condition!(!blank_bg.is_structurally_valid());
+    Ok(())
 }
 
 #[test]
-fn bound_record_rejects_zero_receipt_digest_and_risk_separation_mismatch() {
-    let g = gate();
+fn bound_record_rejects_zero_receipt_digest_and_risk_separation_mismatch() -> Result<(), String> {
+    let g = gate()?;
     let binding = GateBinding {
         artifact_digest: digest(10),
         policy_digest: digest(11),
@@ -249,24 +251,25 @@ fn bound_record_rejects_zero_receipt_digest_and_risk_separation_mismatch() {
         operator_trust: Some(OperatorTrust::InProcessCaller),
         bound_receipt: Some(bound_receipt),
     };
-    assert!(bound_record.is_structurally_valid());
-    assert!(bound_record.matches_bound_gate(&bound_gate));
+    check_condition!(bound_record.is_structurally_valid());
+    check_condition!(bound_record.matches_bound_gate(&bound_gate));
 
     let mut zero_digest = bound_record.clone();
     if let Some(ref mut br) = zero_digest.bound_receipt {
         br.digest = GateDigest::ZERO;
     }
-    assert!(!zero_digest.is_structurally_valid());
+    check_condition!(!zero_digest.is_structurally_valid());
 
     let mut wrong_risk = bound_record.clone();
     if let Some(ref mut br) = wrong_risk.bound_receipt {
         br.risk = RiskClass::Low;
     }
-    assert!(!wrong_risk.matches_bound_gate(&bound_gate));
+    check_condition!(!wrong_risk.matches_bound_gate(&bound_gate));
 
     let mut wrong_sep = bound_record;
     if let Some(ref mut br) = wrong_sep.bound_receipt {
         br.separation = SeparationOfDuties::Disabled;
     }
-    assert!(!wrong_sep.matches_bound_gate(&bound_gate));
+    check_condition!(!wrong_sep.matches_bound_gate(&bound_gate));
+    Ok(())
 }

@@ -142,7 +142,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn retained_and_scratch_states_share_the_unchanged_cell_bound() -> FlowResult<()> {
+    fn retained_and_scratch_states_share_the_unchanged_cell_bound()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut budget = Budget {
             work: MAX_WORK,
             states: 0,
@@ -152,21 +153,21 @@ mod tests {
             budget.retain()?;
         }
         budget.scratch(4)?;
-        assert_eq!(budget.scratch(5), Err(capacity()));
+        check_assert_eq!(budget.scratch(5), Err(capacity()));
         budget.release()?;
         budget.scratch(5)?;
         Ok(())
     }
 
     #[test]
-    fn work_exhaustion_fails_closed_at_the_boundary() -> FlowResult<()> {
+    fn work_exhaustion_fails_closed_at_the_boundary() -> Result<(), Box<dyn std::error::Error>> {
         let mut budget = Budget {
             work: MAX_WORK,
             states: 0,
             slots: 1,
         };
         budget.charge(MAX_WORK)?;
-        assert_eq!(budget.charge(1), Err(capacity()));
+        check_assert_eq!(budget.charge(1), Err(capacity()));
         Ok(())
     }
 }

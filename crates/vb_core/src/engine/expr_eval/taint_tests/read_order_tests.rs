@@ -38,16 +38,16 @@ fn check_case(
     run.write_slot(SlotIdx::ZERO, SlotValue::List(source))?;
     run.write_slot(SlotIdx::new(1), SlotValue::I64(7))?;
     run.write_slot(SlotIdx::new(2), SlotValue::Bool(true))?;
-    assert_eq!(
+    check_assert_eq!(
         evaluate(backend, &plan, &run, &mut store)?,
         expected,
         "backend={backend}, op={op:?}, items={items:?}"
     );
-    assert_eq!(
+    check_assert_eq!(
         store.list_items_with_taint(source)?.collect::<Vec<_>>(),
         original
     );
-    assert_eq!(store.list_count(), 1);
+    check_assert_eq!(store.list_count(), 1);
     Ok(())
 }
 

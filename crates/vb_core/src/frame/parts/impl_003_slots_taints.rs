@@ -172,38 +172,39 @@ mod slot_read_backing_characterization {
     use super::*;
 
     #[test]
-    fn public_slot_read_preserves_backing_bounds_over_nominal_count() -> CoreResult<()> {
+    fn public_slot_read_preserves_backing_bounds_over_nominal_count()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut run = RunFrame::new(RunId::new(93), StepIdx::ZERO, 1, 1)?;
         run.write_slot(SlotIdx::new(0), SlotValue::Bool(false))?;
         run.slot_count = 0;
         let before = run.clone();
-        assert_eq!(run.read_slot(SlotIdx::new(0)), Ok(&SlotValue::Bool(false)));
-        assert_eq!(run, before);
+        check_assert_eq!(run.read_slot(SlotIdx::new(0)), Ok(&SlotValue::Bool(false)));
+        check_assert_eq!(run, before);
         run.cells = Box::new([crate::value::SlotCell::empty()]);
         run.slot_count = u16::MAX;
         let before = run.clone();
-        assert_eq!(
+        check_assert_eq!(
             run.read_slot(SlotIdx::new(0)),
             Err(CoreError::SlotUninitialized {
                 slot: SlotIdx::new(0)
             })
         );
-        assert_eq!(
+        check_assert_eq!(
             run.read_slot(SlotIdx::new(1)),
             Err(CoreError::SlotOutOfBounds {
                 slot: SlotIdx::new(1)
             })
         );
-        assert_eq!(run, before);
+        check_assert_eq!(run, before);
         run.cells = Box::new([]);
         let before = run.clone();
-        assert_eq!(
+        check_assert_eq!(
             run.read_slot(SlotIdx::new(0)),
             Err(CoreError::SlotOutOfBounds {
                 slot: SlotIdx::new(0)
             })
         );
-        assert_eq!(run, before);
+        check_assert_eq!(run, before);
         Ok(())
     }
 }

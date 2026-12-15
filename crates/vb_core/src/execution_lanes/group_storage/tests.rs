@@ -4,23 +4,23 @@ use crate::ids::StepIdx;
 use crate::value::{SlotValue, Taint};
 
 #[test]
-fn empty_foreach_is_terminal_and_retires() -> Result<(), GroupError> {
+fn empty_foreach_is_terminal_and_retires() -> crate::test_assertions::LaneTestResult {
     let mut storage = GroupStorage::reserve(0, 1)?;
-    assert_eq!(storage.active(), None);
-    assert_eq!(storage.active_mut().as_deref(), None);
+    check_assert_eq!(storage.active(), None);
+    check_assert_eq!(storage.active_mut().as_deref(), None);
 
     let id = GroupId::new(StepIdx::new(7), 1).map_err(GroupError::from)?;
     storage.activate(GroupMode::ForEachOrdered, id, 0, 1)?;
 
     let active = storage.active().ok_or(GroupError::InvalidTransition)?;
-    assert_eq!(active.phase(), GroupPhase::Terminal(Termination::Ordered));
-    assert_eq!(active.outcome(), GroupOutcome::Ordered(&[]));
-    assert_eq!(active.revision(), 0);
-    assert_eq!(active.live_count(), 0);
+    check_assert_eq!(active.phase(), GroupPhase::Terminal(Termination::Ordered));
+    check_assert_eq!(active.outcome(), GroupOutcome::Ordered(&[]));
+    check_assert_eq!(active.revision(), 0);
+    check_assert_eq!(active.live_count(), 0);
 
     storage.retire()?;
-    assert_eq!(storage.active(), None);
-    assert_eq!(storage.active_mut().as_deref(), None);
+    check_assert_eq!(storage.active(), None);
+    check_assert_eq!(storage.active_mut().as_deref(), None);
     Ok(())
 }
 
@@ -34,7 +34,7 @@ fn control(storage: &mut GroupStorage) -> Result<ActiveGroup<'_>, GroupError> {
 
 fn commit(prepared: PreparedGroupEvent<'_>) -> Result<GroupTransition, GroupError> {
     let receipt = GroupCommitReceipt::from_committed_event(prepared.event());
-    prepared.commit(receipt).map_err(GroupError::from)
+    prepared.commit(receipt)
 }
 
 fn admit(g: &mut ActiveGroup<'_>) -> Result<LaneToken, GroupError> {
@@ -50,10 +50,10 @@ fn complete(
     t: LaneToken,
     value: SlotValue,
     taint: Taint,
-) -> Result<(), GroupError> {
+) -> crate::test_assertions::LaneTestResult {
     let outcome = LaneCompletion::Succeeded { value, taint };
     let result = commit(g.prepare_completion(t, outcome)?)?;
-    assert_eq!(result, GroupTransition::Changed(g.phase()));
+    check_assert_eq!(result, GroupTransition::Changed(g.phase()));
     Ok(())
 }
 
@@ -86,7 +86,7 @@ fn reject_activation(
     storage: &mut GroupStorage,
     attempt: ActivationAttempt,
     error: GroupError,
-) -> Result<(), GroupError> {
+) -> crate::test_assertions::LaneTestResult {
     let before = format!("{storage:?}");
     let buffers = buffer_identity(storage);
     let result = storage.activate(
@@ -95,54 +95,57 @@ fn reject_activation(
         attempt.total_items,
         attempt.declared_cap,
     );
-    assert_eq!(result, Err(error));
-    assert_eq!(format!("{storage:?}"), before);
-    assert_eq!(buffer_identity(storage), buffers);
+    check_assert_eq!(result, Err(error));
+    check_assert_eq!(format!("{storage:?}"), before);
+    check_assert_eq!(buffer_identity(storage), buffers);
     Ok(())
 }
 
-fn finish_three(g: &mut ActiveGroup<'_>) -> Result<LaneToken, GroupError> {
+fn finish_three(g: &mut ActiveGroup<'_>) -> crate::test_assertions::LaneTestResult<LaneToken> {
     let t0 = admit(g)?;
-    assert_eq!(t0.item_ordinal(), 0);
+    check_assert_eq!(t0.item_ordinal(), 0);
     let t1 = admit(g)?;
-    assert_eq!(t1.item_ordinal(), 1);
+    check_assert_eq!(t1.item_ordinal(), 1);
     complete(g, t1, SlotValue::I64(20), Taint::Secret)?;
     let t2 = admit(g)?;
-    assert_eq!(t2.item_ordinal(), 2);
+    check_assert_eq!(t2.item_ordinal(), 2);
     complete(g, t0, SlotValue::I64(10), Taint::Clean)?;
     complete(g, t2, SlotValue::I64(30), Taint::DerivedFromSecret)?;
-    assert_eq!(g.outcome(), GroupOutcome::Ordered(&ordered_cells()));
-    assert_eq!(g.live_count(), 0);
-    assert_eq!(g.completed, 3);
+    check_assert_eq!(g.outcome(), GroupOutcome::Ordered(&ordered_cells()));
+    check_assert_eq!(g.live_count(), 0);
+    check_assert_eq!(g.completed, 3);
     Ok(t0)
 }
 
-fn finish_null(g: &mut ActiveGroup<'_>) -> Result<(), GroupError> {
+fn finish_null(g: &mut ActiveGroup<'_>) -> crate::test_assertions::LaneTestResult {
     let id = id(2)?;
     let t = admit(g)?;
-    assert_eq!(t.item_ordinal(), 0);
-    assert_eq!(t.group(), id);
+    check_assert_eq!(t.item_ordinal(), 0);
+    check_assert_eq!(t.group(), id);
     complete(g, t, SlotValue::Null, Taint::Clean)?;
-    assert_eq!(
+    check_assert_eq!(
         g.outcome(),
         GroupOutcome::Ordered(&[ResultCell::Value {
             value: SlotValue::Null,
             taint: Taint::Clean
         }])
     );
-    assert_eq!(g.live_count(), 0);
+    check_assert_eq!(g.live_count(), 0);
     Ok(())
 }
 
-fn reject_old_token(g: &mut ActiveGroup<'_>, old: LaneToken) -> Result<(), GroupError> {
+fn reject_old_token(
+    g: &mut ActiveGroup<'_>,
+    old: LaneToken,
+) -> crate::test_assertions::LaneTestResult {
     let before = GroupControl::clone(g);
     let outcome = LaneCompletion::Succeeded {
         value: SlotValue::Null,
         taint: Taint::Clean,
     };
     let rejection = g.prepare_completion(old, outcome).err();
-    assert_eq!(rejection, Some(GroupError::Lane(LaneError::Foreign)));
-    assert_eq!(**g, before);
+    check_assert_eq!(rejection, Some(GroupError::Lane(LaneError::Foreign)));
+    check_assert_eq!(**g, before);
     Ok(())
 }
 

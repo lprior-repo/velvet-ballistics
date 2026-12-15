@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::errors::{CoreError, CoreResult};
+    use crate::errors::CoreError;
     use crate::frame::{RunFrame, SlotIdx, SlotValue, StepIdx, StepState, Taint};
     use crate::ids::RunId;
 

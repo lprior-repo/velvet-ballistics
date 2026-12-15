@@ -20,7 +20,7 @@ fn ticket(run: u64, step: u16, seq: u64, action: u16, attempt: u16) -> ActionTic
 }
 
 #[test]
-fn journal_event_completed_roundtrips_fields() {
+fn journal_event_completed_roundtrips_fields() -> Result<(), Box<dyn std::error::Error>> {
     let ticket = ticket(11, 3, 4, 8, 1);
     let event = ActionJournalEvent::Completed {
         ticket,
@@ -33,19 +33,20 @@ fn journal_event_completed_roundtrips_fields() {
             attempt,
             output,
         } => {
-            assert_eq!(actual_ticket.run, RunId::new(11));
-            assert_eq!(attempt, 1);
-            assert_eq!(output.output_slot, SlotIdx::new(2));
-            assert_eq!(output.value, SlotValue::I64(7));
-            assert_eq!(output.taint, Taint::Secret);
-            assert_eq!(output.encoded_len, 3);
+            check_assert_eq!(actual_ticket.run, RunId::new(11));
+            check_assert_eq!(attempt, 1);
+            check_assert_eq!(output.output_slot, SlotIdx::new(2));
+            check_assert_eq!(output.value, SlotValue::I64(7));
+            check_assert_eq!(output.taint, Taint::Secret);
+            check_assert_eq!(output.encoded_len, 3);
         }
-        other => panic!("expected Completed, got {other:?}"),
+        other => return Err(format!("expected Completed, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn journal_event_failed_roundtrips_fields() {
+fn journal_event_failed_roundtrips_fields() -> Result<(), Box<dyn std::error::Error>> {
     let ticket = ticket(12, 4, 5, 9, 3);
     let event = ActionJournalEvent::Failed {
         ticket,
@@ -65,19 +66,20 @@ fn journal_event_failed_roundtrips_fields() {
             output_slot,
             failure,
         } => {
-            assert_eq!(actual_ticket.run, RunId::new(12));
-            assert_eq!(attempt, 3);
-            assert_eq!(output_slot, SlotIdx::new(2));
-            assert_eq!(failure.code, ActionFailureCode::Timeout);
-            assert_eq!(failure.retry_policy, RetryPolicy::Retryable);
-            assert_eq!(failure.encoded_len, 4);
+            check_assert_eq!(actual_ticket.run, RunId::new(12));
+            check_assert_eq!(attempt, 3);
+            check_assert_eq!(output_slot, SlotIdx::new(2));
+            check_assert_eq!(failure.code, ActionFailureCode::Timeout);
+            check_assert_eq!(failure.retry_policy, RetryPolicy::Retryable);
+            check_assert_eq!(failure.encoded_len, 4);
         }
-        other => panic!("expected Failed, got {other:?}"),
+        other => return Err(format!("expected Failed, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn journal_event_completed_serialization_roundtrip() {
+fn journal_event_completed_serialization_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     let ticket = ticket(50, 5, 10, 2, 1);
     let event = ActionJournalEvent::Completed {
         ticket,
@@ -90,15 +92,16 @@ fn journal_event_completed_serialization_roundtrip() {
         ),
     };
     let bytes = postcard::to_allocvec(&event);
-    assert!(bytes.is_ok());
-    let bytes = bytes.ok().expect("test setup");
+    check_condition!(bytes.is_ok());
+    let bytes = bytes?;
     let recovered: Result<ActionJournalEvent, _> = postcard::from_bytes(&bytes);
-    assert!(recovered.is_ok());
-    assert_eq!(recovered.ok().expect("test setup"), event);
+    check_condition!(recovered.is_ok());
+    check_assert_eq!(recovered?, event);
+    Ok(())
 }
 
 #[test]
-fn journal_event_failed_serialization_roundtrip() {
+fn journal_event_failed_serialization_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     let ticket = ticket(51, 6, 11, 4, 2);
     let event = ActionJournalEvent::Failed {
         ticket,
@@ -112,11 +115,12 @@ fn journal_event_failed_serialization_roundtrip() {
         ),
     };
     let bytes = postcard::to_allocvec(&event);
-    assert!(bytes.is_ok());
-    let bytes = bytes.ok().expect("test setup");
+    check_condition!(bytes.is_ok());
+    let bytes = bytes?;
     let recovered: Result<ActionJournalEvent, _> = postcard::from_bytes(&bytes);
-    assert!(recovered.is_ok());
-    assert_eq!(recovered.ok().expect("test setup"), event);
+    check_condition!(recovered.is_ok());
+    check_assert_eq!(recovered?, event);
+    Ok(())
 }
 
 fn ready_output(

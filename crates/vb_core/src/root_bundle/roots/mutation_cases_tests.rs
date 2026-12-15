@@ -82,11 +82,11 @@ fn valid_scalar_root_binds_to_its_slot() -> Result<(), Box<dyn std::error::Error
     let bundle = build(&wf, vec![(0, SlotValue::I64(1))])
         .ok()
         .ok_or("bundle")?;
-    assert!(matches!(
+    check_condition!(matches!(
         bundle.root(SlotIdx::new(0)),
         Some((SlotValue::I64(1), Taint::Clean))
     ));
-    assert_eq!(bundle.input_slot_count(), 1);
+    check_assert_eq!(bundle.input_slot_count(), 1);
     Ok(())
 }
 
@@ -94,14 +94,14 @@ fn valid_scalar_root_binds_to_its_slot() -> Result<(), Box<dyn std::error::Error
 fn missing_required_root_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let wf = workflow(1, vec![input(0, InputSlotKind::I64, required())]);
     let err = build(&wf, Vec::new()).err().ok_or("expected error")?;
-    assert!(matches!(err, OwnedRootBundleError::RootSlotMissing { .. }));
+    check_condition!(matches!(err, OwnedRootBundleError::RootSlotMissing { .. }));
     Ok(())
 }
 
 #[test]
 fn optional_root_without_default_may_be_absent() -> Result<(), Box<dyn std::error::Error>> {
     let wf = workflow(1, vec![input(0, InputSlotKind::I64, optional())]);
-    assert!(build(&wf, Vec::new()).is_ok());
+    check_condition!(build(&wf, Vec::new()).is_ok());
     Ok(())
 }
 
@@ -111,7 +111,7 @@ fn absent_optional_root_takes_its_default() -> Result<(), Box<dyn std::error::Er
     constraint.default_value = Some(SlotValue::I64(5));
     let wf = workflow(1, vec![input(0, InputSlotKind::I64, constraint)]);
     let bundle = build(&wf, Vec::new()).ok().ok_or("bundle")?;
-    assert!(matches!(
+    check_condition!(matches!(
         bundle.root(SlotIdx::new(0)),
         Some((SlotValue::I64(5), _))
     ));
@@ -124,7 +124,7 @@ fn required_root_with_default_is_not_missing() -> Result<(), Box<dyn std::error:
     constraint.default_value = Some(SlotValue::I64(9));
     let wf = workflow(1, vec![input(0, InputSlotKind::I64, constraint)]);
     let bundle = build(&wf, Vec::new()).ok().ok_or("bundle")?;
-    assert!(matches!(
+    check_condition!(matches!(
         bundle.root(SlotIdx::new(0)),
         Some((SlotValue::I64(9), _))
     ));

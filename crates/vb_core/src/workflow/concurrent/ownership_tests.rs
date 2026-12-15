@@ -5,7 +5,7 @@ use crate::workflow::concurrent_ownership::owners;
 fn own_scopes_are_source_bound() -> Result<(), Box<dyn std::error::Error>> {
     let parts = build_parts();
     let map = owners(&parts)?;
-    assert_eq!(
+    check_assert_eq!(
         map.as_slice(),
         &[None, Some((StepIdx::new(0), StepIdx::new(1))), None, None]
     );
@@ -18,7 +18,7 @@ fn root_cannot_enter_lane_body() -> Result<(), Box<dyn std::error::Error>> {
     parts.entry = StepIdx::new(1);
     let r = owners(&parts);
     let err = r.err();
-    assert_eq!(
+    check_assert_eq!(
         err,
         Some(WorkflowError::LoopRegionCrossing {
             control: StepIdx::new(0),
@@ -28,7 +28,7 @@ fn root_cannot_enter_lane_body() -> Result<(), Box<dyn std::error::Error>> {
     );
     let r2 = crate::workflow::CompiledWorkflow::try_from_concurrent_parts(parts).map(|_| ());
     let err2 = r2.err();
-    assert_eq!(
+    check_assert_eq!(
         err2,
         Some(WorkflowError::LoopRegionCrossing {
             control: StepIdx::new(0),
@@ -45,7 +45,7 @@ fn root_cannot_enter_join() -> Result<(), Box<dyn std::error::Error>> {
     parts.entry = StepIdx::new(2);
     let r = owners(&parts);
     let err = r.err();
-    assert_eq!(
+    check_assert_eq!(
         err,
         Some(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(2)
@@ -62,7 +62,7 @@ fn detached_root_node_rejected() -> Result<(), Box<dyn std::error::Error>> {
     parts.nodes = nodes.into_boxed_slice();
     let r = owners(&parts);
     let err = r.err();
-    assert_eq!(
+    check_assert_eq!(
         err,
         Some(WorkflowError::UnreachableNode {
             step: StepIdx::new(4)

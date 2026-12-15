@@ -41,8 +41,6 @@ fn phase46_rejects_unreachable_node_from_entry() -> Result<(), String> {
     }
 }
 
-
-
 #[test]
 fn phase46_rejects_accessor_field_symbol_out_of_bounds() -> Result<(), String> {
     let accessor = AccessorProgram {
@@ -158,7 +156,6 @@ fn phase46_rejects_accessor_field_symbol_zero_when_no_symbols() -> Result<(), St
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
 
 #[test]
 fn phase46_rejects_accessor_path_too_deep() -> Result<(), String> {
@@ -287,7 +284,6 @@ fn phase46_accepts_accessor_empty_path() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-
 #[test]
 fn phase46_rejects_constant_symbol_out_of_bounds() -> Result<(), String> {
     let parts = WorkflowParts {
@@ -386,7 +382,6 @@ fn phase46_rejects_constant_symbol_when_zero_symbols() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn phase46_rejects_build_object_symbol_out_of_bounds() -> Result<(), String> {
     let parts = construction_parts_with_symbols(
@@ -427,7 +422,6 @@ fn phase46_accepts_build_object_symbols_within_range() -> Result<(), String> {
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
-
 
 #[test]
 fn phase46_rejects_accessor_index_u32_max() -> Result<(), String> {
@@ -473,7 +467,6 @@ fn phase46_rejects_accessor_index_u32_max() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
 
 #[test]
 fn phase46_accepts_accessor_mixed_path() -> Result<(), String> {
@@ -562,7 +555,6 @@ fn phase46_rejects_mixed_path_with_bad_symbol() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn phase46_symbols_count_roundtrip() -> Result<(), String> {
     let parts = WorkflowParts {
@@ -605,7 +597,6 @@ fn phase46_symbols_count_roundtrip() -> Result<(), String> {
     }
     Ok(())
 }
-
 
 #[test]
 fn phase46_rejects_second_constant_symbol_out_of_bounds() -> Result<(), String> {
@@ -654,7 +645,6 @@ fn phase46_rejects_second_constant_symbol_out_of_bounds() -> Result<(), String> 
     }
 }
 
-
 #[test]
 fn phase46_rejects_accessor_root_slot_out_of_bounds() -> Result<(), String> {
     let accessor = AccessorProgram {
@@ -694,7 +684,6 @@ fn phase46_rejects_accessor_root_slot_out_of_bounds() -> Result<(), String> {
     }
 }
 
-
 #[test]
 fn compiled_node_kind_nop_constructs() {
     let kind = CompiledNodeKind::Nop;
@@ -703,56 +692,61 @@ fn compiled_node_kind_nop_constructs() {
 }
 
 #[test]
-fn compiled_node_kind_set_const_constructs() {
+fn compiled_node_kind_set_const_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::SetConst {
         value: ConstIdx::new(42),
     };
     let CompiledNodeKind::SetConst { value } = kind else {
-        panic!("expected SetConst");
+        return Err("expected SetConst".into());
     };
-    assert_eq!(value, ConstIdx::new(42));
+    check_assert_eq!(value, ConstIdx::new(42));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_copy_constructs() {
+fn compiled_node_kind_copy_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::Copy {
         source: SlotIdx::new(7),
     };
     let CompiledNodeKind::Copy { source } = kind else {
-        panic!("expected Copy");
+        return Err("expected Copy".into());
     };
-    assert_eq!(source, SlotIdx::new(7));
+    check_assert_eq!(source, SlotIdx::new(7));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_eval_expr_constructs() {
+fn compiled_node_kind_eval_expr_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::EvalExpr {
         expr: ExprIdx::new(3),
     };
     let CompiledNodeKind::EvalExpr { expr } = kind else {
-        panic!("expected EvalExpr");
+        return Err("expected EvalExpr".into());
     };
-    assert_eq!(expr, ExprIdx::new(3));
+    check_assert_eq!(expr, ExprIdx::new(3));
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_build_object_constructs() {
+fn compiled_node_kind_build_object_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::BuildObject {
         fields: vec![(SymbolId::new(1), SlotIdx::new(0))].into_boxed_slice(),
     };
     let CompiledNodeKind::BuildObject { fields } = kind else {
-        panic!("expected BuildObject");
+        return Err("expected BuildObject".into());
     };
-    assert_eq!(fields.len(), 1);
+    check_assert_eq!(fields.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn compiled_node_kind_build_list_constructs() {
+fn compiled_node_kind_build_list_constructs() -> Result<(), Box<dyn std::error::Error>> {
     let kind = CompiledNodeKind::BuildList {
         items: vec![SlotIdx::new(0), SlotIdx::new(1)].into_boxed_slice(),
     };
     let CompiledNodeKind::BuildList { items } = kind else {
-        panic!("expected BuildList");
+        return Err("expected BuildList".into());
     };
-    assert_eq!(items.len(), 2);
+    check_assert_eq!(items.len(), 2);
+    Ok(())
 }

@@ -8,7 +8,7 @@ use crate::value_store::{ObjectField, ValueStore};
 use crate::workflow::ExprOp;
 
 #[test]
-fn contains_finds_substring() -> Result<(), EngineError> {
+fn contains_finds_substring() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let haystack = store.insert_symbol("hello world")?;
     let needle = store.insert_symbol("world")?;
@@ -22,12 +22,12 @@ fn contains_finds_substring() -> Result<(), EngineError> {
         vec![ConstValue::Symbol(haystack), ConstValue::Symbol(needle)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn contains_rejects_missing_substring() -> Result<(), EngineError> {
+fn contains_rejects_missing_substring() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let haystack = store.insert_symbol("hello")?;
     let needle = store.insert_symbol("xyz")?;
@@ -41,12 +41,12 @@ fn contains_rejects_missing_substring() -> Result<(), EngineError> {
         vec![ConstValue::Symbol(haystack), ConstValue::Symbol(needle)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(false));
+    check_assert_eq!(result, SlotValue::Bool(false));
     Ok(())
 }
 
 #[test]
-fn starts_with_matches_prefix() -> Result<(), EngineError> {
+fn starts_with_matches_prefix() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let text = store.insert_symbol("hello world")?;
     let prefix = store.insert_symbol("hello")?;
@@ -60,12 +60,12 @@ fn starts_with_matches_prefix() -> Result<(), EngineError> {
         vec![ConstValue::Symbol(text), ConstValue::Symbol(prefix)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn ends_with_matches_suffix() -> Result<(), EngineError> {
+fn ends_with_matches_suffix() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let text = store.insert_symbol("hello world")?;
     let suffix = store.insert_symbol("world")?;
@@ -79,12 +79,12 @@ fn ends_with_matches_suffix() -> Result<(), EngineError> {
         vec![ConstValue::Symbol(text), ConstValue::Symbol(suffix)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn contains_finds_element_in_list() -> Result<(), EngineError> {
+fn contains_finds_element_in_list() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)].into_boxed_slice(),
@@ -101,12 +101,12 @@ fn contains_finds_element_in_list() -> Result<(), EngineError> {
         vec![ConstValue::I64(20)],
         &mut store,
     )?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn exists_checks_object_field() -> Result<(), EngineError> {
+fn exists_checks_object_field() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let sym = store.insert_symbol("key")?;
     let obj = store.insert_object(
@@ -120,12 +120,12 @@ fn exists_checks_object_field() -> Result<(), EngineError> {
 
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0)), ExprOp::Exists];
     let result = eval_expr_ops_with_store(&ops, vec![SlotValue::Object(obj)], vec![], &mut store)?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn length_counts_list_items() -> Result<(), EngineError> {
+fn length_counts_list_items() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)].into_boxed_slice(),
@@ -133,23 +133,23 @@ fn length_counts_list_items() -> Result<(), EngineError> {
 
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0)), ExprOp::Length];
     let result = eval_expr_ops_with_store(&ops, vec![SlotValue::List(list)], vec![], &mut store)?;
-    assert_eq!(result, SlotValue::I64(3));
+    check_assert_eq!(result, SlotValue::I64(3));
     Ok(())
 }
 
 #[test]
-fn empty_detects_empty_list() -> Result<(), EngineError> {
+fn empty_detects_empty_list() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(vec![].into_boxed_slice())?;
 
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0)), ExprOp::Empty];
     let result = eval_expr_ops_with_store(&ops, vec![SlotValue::List(list)], vec![], &mut store)?;
-    assert_eq!(result, SlotValue::Bool(true));
+    check_assert_eq!(result, SlotValue::Bool(true));
     Ok(())
 }
 
 #[test]
-fn append_adds_to_list() -> Result<(), EngineError> {
+fn append_adds_to_list() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(vec![SlotValue::I64(1)].into_boxed_slice())?;
 
@@ -170,16 +170,17 @@ fn append_adds_to_list() -> Result<(), EngineError> {
             return Err(EngineError::TypeMismatch {
                 expected: "list",
                 found: other.type_name(),
-            });
+            }
+            .into());
         }
     };
     let items = store.list(result_list_id)?;
-    assert_eq!(items.len(), 2);
+    check_assert_eq!(items.len(), 2);
     Ok(())
 }
 
 #[test]
-fn append_if_conditionally_adds() -> Result<(), EngineError> {
+fn append_if_conditionally_adds() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(vec![SlotValue::I64(1)].into_boxed_slice())?;
 
@@ -201,16 +202,17 @@ fn append_if_conditionally_adds() -> Result<(), EngineError> {
             return Err(EngineError::TypeMismatch {
                 expected: "list",
                 found: other.type_name(),
-            });
+            }
+            .into());
         }
     };
     let items = store.list(result_list_id)?;
-    assert_eq!(items.len(), 2);
+    check_assert_eq!(items.len(), 2);
     Ok(())
 }
 
 #[test]
-fn merge_combines_objects() -> Result<(), EngineError> {
+fn merge_combines_objects() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let sym1 = store.insert_symbol("a")?;
     let sym2 = store.insert_symbol("b")?;
@@ -248,16 +250,17 @@ fn merge_combines_objects() -> Result<(), EngineError> {
             return Err(EngineError::TypeMismatch {
                 expected: "object",
                 found: other.type_name(),
-            });
+            }
+            .into());
         }
     };
     let merged = store.object(result_obj_id)?;
-    assert_eq!(merged.len(), 2);
+    check_assert_eq!(merged.len(), 2);
     Ok(())
 }
 
 #[test]
-fn sum_computes_list_total() -> Result<(), EngineError> {
+fn sum_computes_list_total() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)].into_boxed_slice(),
@@ -265,23 +268,23 @@ fn sum_computes_list_total() -> Result<(), EngineError> {
 
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0)), ExprOp::Sum];
     let result = eval_expr_ops_with_store(&ops, vec![SlotValue::List(list)], vec![], &mut store)?;
-    assert_eq!(result, SlotValue::I64(6));
+    check_assert_eq!(result, SlotValue::I64(6));
     Ok(())
 }
 
 #[test]
-fn count_computes_list_length() -> Result<(), EngineError> {
+fn count_computes_list_length() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(vec![SlotValue::I64(1), SlotValue::I64(2)].into_boxed_slice())?;
 
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0)), ExprOp::Count];
     let result = eval_expr_ops_with_store(&ops, vec![SlotValue::List(list)], vec![], &mut store)?;
-    assert_eq!(result, SlotValue::I64(2));
+    check_assert_eq!(result, SlotValue::I64(2));
     Ok(())
 }
 
 #[test]
-fn unique_removes_duplicates() -> Result<(), EngineError> {
+fn unique_removes_duplicates() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = store.insert_list(
         vec![SlotValue::I64(1), SlotValue::I64(1), SlotValue::I64(2)].into_boxed_slice(),
@@ -295,10 +298,11 @@ fn unique_removes_duplicates() -> Result<(), EngineError> {
             return Err(EngineError::TypeMismatch {
                 expected: "list",
                 found: other.type_name(),
-            });
+            }
+            .into());
         }
     };
     let items = store.list(result_list_id)?;
-    assert_eq!(items.len(), 2);
+    check_assert_eq!(items.len(), 2);
     Ok(())
 }

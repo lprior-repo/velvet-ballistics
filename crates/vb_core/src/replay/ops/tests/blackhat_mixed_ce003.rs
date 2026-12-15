@@ -1,7 +1,5 @@
-
-
 #[test]
-fn blackhat_eval_div_min_by_neg_one_returns_error() -> Result<(), CoreError> {
+fn blackhat_eval_div_min_by_neg_one_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -13,16 +11,15 @@ fn blackhat_eval_div_min_by_neg_one_returns_error() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(-1)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Div, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "BLACKHAT BH-OPS-01: i64::MIN / -1 must overflow"
     );
     Ok(())
 }
 
-
 #[test]
-fn blackhat_eval_sub_min_by_one_returns_error() -> Result<(), CoreError> {
+fn blackhat_eval_sub_min_by_one_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -34,16 +31,15 @@ fn blackhat_eval_sub_min_by_one_returns_error() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(1)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Sub, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "BLACKHAT BH-OPS-02: i64::MIN - 1 must underflow"
     );
     Ok(())
 }
 
-
 #[test]
-fn blackhat_eval_add_max_plus_one_returns_error() -> Result<(), CoreError> {
+fn blackhat_eval_add_max_plus_one_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -55,16 +51,15 @@ fn blackhat_eval_add_max_plus_one_returns_error() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(1)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Add, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "BLACKHAT BH-OPS-03: i64::MAX + 1 must overflow"
     );
     Ok(())
 }
 
-
 #[test]
-fn blackhat_eval_mul_boundary_overflow() -> Result<(), CoreError> {
+fn blackhat_eval_mul_boundary_overflow() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -76,16 +71,15 @@ fn blackhat_eval_mul_boundary_overflow() -> Result<(), CoreError> {
         .map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(2)).map_err(replay_err_to_core)?;
     let result = eval_replay_op(&plan, &run, &mut store, ExprOp::Mul, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "BLACKHAT BH-OPS-04: i64::MIN * 2 must overflow"
     );
     Ok(())
 }
 
-
 #[test]
-fn blackhat_taint_joins_across_expression() -> Result<(), CoreError> {
+fn blackhat_taint_joins_across_expression() -> Result<(), Box<dyn std::error::Error>> {
     let expr = make_expr_program(vec![
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
@@ -122,12 +116,12 @@ fn blackhat_taint_joins_across_expression() -> Result<(), CoreError> {
     let (value, taint) = eval_expr_for_replay(&plan, &run, &mut store, ExprIdx::new(0))
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(
+    check_assert_eq!(
         value,
         SlotValue::I64(30),
         "BLACKHAT BH-OPS-05: value must be 30"
     );
-    assert_eq!(
+    check_assert_eq!(
         taint,
         Taint::Secret,
         "BLACKHAT BH-OPS-05: taint must be Secret when one operand is Secret"
@@ -135,27 +129,25 @@ fn blackhat_taint_joins_across_expression() -> Result<(), CoreError> {
     Ok(())
 }
 
-
 #[test]
-fn blackhat_expression_stack_overflow_is_safe() -> Result<(), CoreError> {
+fn blackhat_expression_stack_overflow_is_safe() -> Result<(), Box<dyn std::error::Error>> {
     let mut stack = ReplayExprStack::new(2).map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(1)).map_err(replay_err_to_core)?;
     stack.push(SlotValue::I64(2)).map_err(replay_err_to_core)?;
     let result = stack.push(SlotValue::I64(3));
-    assert!(
+    check_condition!(
         result.is_err(),
         "BLACKHAT BH-OPS-06: stack overflow must return error, not corrupt"
     );
 
     let first = stack.pop().map_err(replay_err_to_core)?;
-    assert_eq!(
+    check_assert_eq!(
         first,
         SlotValue::I64(2),
         "BLACKHAT BH-OPS-06: stack must remain consistent after overflow"
     );
     Ok(())
 }
-
 
 fn eval_stack_helper(
     op: ExprOp,
@@ -173,7 +165,10 @@ fn eval_stack_helper(
     stack.pop().map_err(replay_err_to_core)
 }
 
-fn check_helper_type_error(op: ExprOp, values: &[SlotValue]) -> Result<(), CoreError> {
+fn check_helper_type_error(
+    op: ExprOp,
+    values: &[SlotValue],
+) -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_minimal_plan_with_constants(vec![])?;
     let run = make_frame(4)?;
     let mut store = ValueStore::new();
@@ -183,7 +178,7 @@ fn check_helper_type_error(op: ExprOp, values: &[SlotValue]) -> Result<(), CoreE
         stack.push(*value).map_err(replay_err_to_core)?;
     }
     let result = eval_replay_op(&plan, &run, &mut store, op, &mut stack, &mut taint);
-    assert!(
+    check_condition!(
         matches!(result, Err(ReplayError::ExpressionEvalFailed { .. })),
         "BLACKHAT BH-OPS-07: {op:?} on wrong types must fail evaluation, not panic"
     );
@@ -265,14 +260,15 @@ fn blackhat_helper_ends_with_matches_engine() -> Result<(), CoreError> {
 }
 
 #[test]
-fn blackhat_helper_has_matches_engine_list_membership() -> Result<(), CoreError> {
+fn blackhat_helper_has_matches_engine_list_membership() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = insert_numbers(&mut store, &[1, 2, 3])?;
     let key = insert_text(&mut store, "present")?;
     let missing = insert_text(&mut store, "missing")?;
-    let object = store.insert_object(Box::from([
-        crate::value_store::ObjectField::clean(key, SlotValue::I64(2)),
-    ]))?;
+    let object = store.insert_object(Box::from([crate::value_store::ObjectField::clean(
+        key,
+        SlotValue::I64(2),
+    )]))?;
     let present = eval_stack_helper(
         ExprOp::Has,
         &mut store,
@@ -281,7 +277,8 @@ fn blackhat_helper_has_matches_engine_list_membership() -> Result<(), CoreError>
     if present != SlotValue::Bool(true) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: has should find object key".into(),
-        });
+        }
+        .into());
     }
     let absent = eval_stack_helper(
         ExprOp::Has,
@@ -291,20 +288,35 @@ fn blackhat_helper_has_matches_engine_list_membership() -> Result<(), CoreError>
     if absent != SlotValue::Bool(false) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: has should miss absent key".into(),
-        });
+        }
+        .into());
     }
     let (forward, replay) = helper_contract_results(
         ExprOp::Has,
         &mut store,
-        &[(SlotValue::List(list), Taint::Clean), (SlotValue::I64(2), Taint::Clean)],
+        &[
+            (SlotValue::List(list), Taint::Clean),
+            (SlotValue::I64(2), Taint::Clean),
+        ],
     )?;
-    assert_eq!(forward, Err(crate::EngineError::TypeMismatch { expected: "object", found: "list" }));
-    assert_eq!(replay, Err(ReplayError::ExpressionEvalFailed { step: StepIdx::new(1) }));
+    check_assert_eq!(
+        forward,
+        Err(crate::EngineError::TypeMismatch {
+            expected: "object",
+            found: "list"
+        })
+    );
+    check_assert_eq!(
+        replay,
+        Err(ReplayError::ExpressionEvalFailed {
+            step: StepIdx::new(1)
+        })
+    );
     Ok(())
 }
 
 #[test]
-fn blackhat_helper_exists_matches_engine() -> Result<(), CoreError> {
+fn blackhat_helper_exists_matches_engine() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let key = insert_text(&mut store, "k")?;
     let object = store
@@ -322,40 +334,44 @@ fn blackhat_helper_exists_matches_engine() -> Result<(), CoreError> {
     if present != SlotValue::Bool(true) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: exists should hold for non-empty object".into(),
-        });
+        }
+        .into());
     }
     let null = eval_stack_helper(ExprOp::Exists, &mut store, &[SlotValue::Null])?;
     if null != SlotValue::Bool(false) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: exists should fail for null".into(),
-        });
+        }
+        .into());
     }
     let (forward, replay) = helper_contract_results(
         ExprOp::Exists,
         &mut store,
         &[(SlotValue::I64(1), Taint::Clean)],
     )?;
-    assert_eq!(forward, Ok((SlotValue::Bool(true), Taint::Clean)));
-    assert_eq!(replay, Ok((SlotValue::Bool(true), Taint::Clean)));
+    check_assert_eq!(forward, Ok((SlotValue::Bool(true), Taint::Clean)));
+    check_assert_eq!(replay, Ok((SlotValue::Bool(true), Taint::Clean)));
     Ok(())
 }
 
 #[test]
-fn blackhat_helper_length_matches_engine() -> Result<(), CoreError> {
+fn blackhat_helper_length_matches_engine() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let text = insert_text(&mut store, "hello")?;
     let text_len = eval_stack_helper(ExprOp::Length, &mut store, &[SlotValue::Symbol(text)])?;
     if text_len != SlotValue::I64(5) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: length of text should be 5".into(),
-        });
+        }
+        .into());
     }
     let list = insert_numbers(&mut store, &[1, 2, 3])?;
     let list_len = eval_stack_helper(ExprOp::Length, &mut store, &[SlotValue::List(list)])?;
     if list_len != SlotValue::I64(3) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: length of list should be 3".into(),
-        });
+        }
+        .into());
     }
     check_helper_type_error(ExprOp::Length, &[SlotValue::Bool(true)])
 }
@@ -387,7 +403,7 @@ fn blackhat_helper_empty_matches_engine() -> Result<(), CoreError> {
 }
 
 #[test]
-fn blackhat_helper_append_matches_engine() -> Result<(), CoreError> {
+fn blackhat_helper_append_matches_engine() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = insert_numbers(&mut store, &[1, 2])?;
     let result = eval_stack_helper(
@@ -400,7 +416,8 @@ fn blackhat_helper_append_matches_engine() -> Result<(), CoreError> {
         _ => {
             return Err(CoreError::InternalInvariantViolation {
                 reason: "BLACKHAT BH-OPS-07: append must return a list".into(),
-            });
+            }
+            .into());
         }
     };
     let items = store
@@ -411,7 +428,8 @@ fn blackhat_helper_append_matches_engine() -> Result<(), CoreError> {
     if items != [SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)] {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: append should extend the list".into(),
-        });
+        }
+        .into());
     }
     check_helper_type_error(ExprOp::Append, &[SlotValue::I64(1), SlotValue::I64(2)])
 }
@@ -478,7 +496,7 @@ fn blackhat_helper_append_if_matches_engine() -> Result<(), CoreError> {
 }
 
 #[test]
-fn blackhat_helper_merge_matches_engine() -> Result<(), CoreError> {
+fn blackhat_helper_merge_matches_engine() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let key_a = insert_text(&mut store, "a")?;
     let key_b = insert_text(&mut store, "b")?;
@@ -514,7 +532,8 @@ fn blackhat_helper_merge_matches_engine() -> Result<(), CoreError> {
         _ => {
             return Err(CoreError::InternalInvariantViolation {
                 reason: "BLACKHAT BH-OPS-07: merge must return an object".into(),
-            });
+            }
+            .into());
         }
     };
     let fields = store
@@ -525,20 +544,22 @@ fn blackhat_helper_merge_matches_engine() -> Result<(), CoreError> {
     if fields.len() != 2 {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: merge should combine fields".into(),
-        });
+        }
+        .into());
     }
     check_helper_type_error(ExprOp::Merge, &[SlotValue::I64(1), SlotValue::I64(2)])
 }
 
 #[test]
-fn blackhat_helper_sum_matches_engine() -> Result<(), CoreError> {
+fn blackhat_helper_sum_matches_engine() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let list = insert_numbers(&mut store, &[1, 2, 3])?;
     let result = eval_stack_helper(ExprOp::Sum, &mut store, &[SlotValue::List(list)])?;
     if result != SlotValue::I64(6) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "BLACKHAT BH-OPS-07: sum should total list items".into(),
-        });
+        }
+        .into());
     }
     check_helper_type_error(ExprOp::Sum, &[SlotValue::I64(1)])
 }
@@ -581,7 +602,6 @@ fn blackhat_helper_unique_matches_engine() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
 
 fn f64_value(raw: f64) -> Result<SlotValue, CoreError> {
     FiniteF64::new(raw).map(SlotValue::F64)
@@ -650,19 +670,20 @@ fn replay_mixed_sub_mul_div_promote() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_mixed_div_by_zero_fails() -> Result<(), CoreError> {
+fn replay_mixed_div_by_zero_fails() -> Result<(), Box<dyn std::error::Error>> {
     check_helper_type_error(ExprOp::Div, &[SlotValue::I64(1), f64_value(0.0)?])?;
     check_helper_type_error(ExprOp::Div, &[f64_value(1.0)?, SlotValue::I64(0)])
 }
 
 #[test]
-fn replay_f64_add_and_div_by_zero() -> Result<(), CoreError> {
+fn replay_f64_add_and_div_by_zero() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let result = eval_stack_helper(ExprOp::Add, &mut store, &[f64_value(1.5)?, f64_value(2.5)?])?;
     if result != f64_value(4.0)? {
         return Err(CoreError::InternalInvariantViolation {
             reason: "F64(1.5) + F64(2.5) should be F64(4.0)".into(),
-        });
+        }
+        .into());
     }
     check_helper_type_error(ExprOp::Div, &[f64_value(1.0)?, f64_value(0.0)?])
 }
@@ -704,7 +725,7 @@ fn replay_mixed_comparisons_promote_operands() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_integer_error_contract_preserved() -> Result<(), CoreError> {
+fn replay_integer_error_contract_preserved() -> Result<(), Box<dyn std::error::Error>> {
     check_helper_type_error(ExprOp::Add, &[SlotValue::I64(i64::MAX), SlotValue::I64(1)])?;
     check_helper_type_error(ExprOp::Div, &[SlotValue::I64(10), SlotValue::I64(0)])?;
     check_helper_type_error(ExprOp::Div, &[SlotValue::I64(i64::MIN), SlotValue::I64(-1)])?;
@@ -758,7 +779,6 @@ fn replay_mixed_add_via_expr_program() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
 
 #[test]
 fn ce003_replay_object_field_taint_joins_segment() -> Result<(), CoreError> {
@@ -1121,6 +1141,6 @@ fn ce003_replay_lattice_random_respected() -> Result<(), CoreError> {
 }
 
 #[test]
-fn blackhat_helper_unique_rejects_non_list() -> Result<(), CoreError> {
+fn blackhat_helper_unique_rejects_non_list() -> Result<(), Box<dyn std::error::Error>> {
     check_helper_type_error(ExprOp::Unique, &[SlotValue::I64(7)])
 }

@@ -39,27 +39,27 @@ fn arb_bool_i64_null() -> impl proptest::strategy::Strategy<Value = SlotValue> {
 proptest! {
     #[test]
     fn empty_path_is_identity_for_all_scalar_types(val in arb_scalar_value()) {
-        let (workflow, run, mut store) = build_test_run_store(1, val).unwrap();
+        let (workflow, run, mut store) = build_test_run_store(1, val).map_err(TestCaseError::fail)?;
         let result = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0));
         prop_assert!(result.is_ok(), "empty path access should never fail");
-        prop_assert_eq!(result.unwrap(), val);
+        prop_assert_eq!(result?, val);
     }
 }
 
 proptest! {
     #[test]
     fn empty_path_identity_without_store(val in arb_scalar_value()) {
-        let (workflow, run, _store) = build_test_run_store(2, val).unwrap();
+        let (workflow, run, _store) = build_test_run_store(2, val).map_err(TestCaseError::fail)?;
         let result = eval_accessor(&workflow, &run, AccessorIdx::new(0));
         prop_assert!(result.is_ok(), "empty path access without store should never fail");
-        prop_assert_eq!(result.unwrap(), val);
+        prop_assert_eq!(result?, val);
     }
 }
 
 proptest! {
     #[test]
     fn empty_path_is_deterministic(val in arb_bool_i64_null()) {
-        let (workflow, run, mut store) = build_test_run_store(3, val).unwrap();
+        let (workflow, run, mut store) = build_test_run_store(3, val).map_err(TestCaseError::fail)?;
         let r1 = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0));
         let r2 = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0));
         prop_assert_eq!(r1, r2, "two accesses with same input must produce same result");
@@ -71,11 +71,11 @@ proptest! {
     fn invalid_index_always_errors(
         index in (1u32..u32::MAX),
     ) {
-        let workflow = accessor_workflow(vec![PathSegment::Index(index)].into_boxed_slice()).unwrap();
-        let mut run = test_frame(RunId::new(4), &workflow).unwrap();
+        let workflow = accessor_workflow(vec![PathSegment::Index(index)].into_boxed_slice())?;
+        let mut run = test_frame(RunId::new(4), &workflow).map_err(TestCaseError::fail)?;
         let mut store = test_store();
-        let list = store.insert_list(Vec::<SlotValue>::new().into_boxed_slice()).unwrap();
-        run.write_slot_with_taint(SlotIdx::new(0), SlotValue::List(list), Taint::Clean).unwrap();
+        let list = store.insert_list(Vec::<SlotValue>::new().into_boxed_slice())?;
+        run.write_slot_with_taint(SlotIdx::new(0), SlotValue::List(list), Taint::Clean)?;
 
         let result = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0));
         prop_assert!(result.is_err(), "invalid index must always produce an error");
@@ -94,10 +94,10 @@ proptest! {
             (0u64..1000).prop_map(|id| SlotValue::Blob(BlobId::new(id))),
         ]
     ) {
-        let workflow = accessor_workflow(vec![PathSegment::Field(SymbolId::new(1))].into_boxed_slice()).unwrap();
-        let mut run = test_frame(RunId::new(5), &workflow).unwrap();
+        let workflow = accessor_workflow(vec![PathSegment::Field(SymbolId::new(1))].into_boxed_slice())?;
+        let mut run = test_frame(RunId::new(5), &workflow).map_err(TestCaseError::fail)?;
         let mut store = test_store();
-        run.write_slot_with_taint(SlotIdx::new(0), val, Taint::Clean).unwrap();
+        run.write_slot_with_taint(SlotIdx::new(0), val, Taint::Clean)?;
 
         let result = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0));
         prop_assert!(result.is_err(), "field access on non-object must always produce an error");

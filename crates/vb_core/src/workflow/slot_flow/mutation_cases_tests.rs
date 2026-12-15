@@ -43,7 +43,7 @@ pub(super) fn parts(nodes: Vec<CompiledNode>, slots: u16) -> WorkflowParts {
         nodes: nodes.into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
-        constants: Box::new([] as [ConstValue; 0]),
+        constants: Box::<[ConstValue]>::default(),
         slot_count: slots,
         symbols_count: 0,
         entry: step(0),

@@ -59,22 +59,22 @@ fn bound_symbols_legacy_preserves_parts_and_wire() -> Result<(), Box<dyn std::er
     let original = parts(0);
     let bytes = postcard::to_allocvec(&original)?;
     let workflow = CompiledWorkflow::try_from_parts(original.clone())?;
-    assert_eq!(workflow.symbol_payloads(), None);
-    assert_eq!(
+    check_assert_eq!(workflow.symbol_payloads(), None);
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V1(original)
     );
-    assert_eq!(postcard::to_allocvec(&workflow.to_parts())?, bytes);
+    check_assert_eq!(postcard::to_allocvec(&workflow.to_parts())?, bytes);
     Ok(())
 }
 
 #[test]
-fn bound_symbols_legacy_nonzero_stays_unbound() -> Result<(), WorkflowError> {
+fn bound_symbols_legacy_nonzero_stays_unbound() -> Result<(), Box<dyn std::error::Error>> {
     let mut original = parts(1);
     original.constants = vec![ConstValue::Symbol(SymbolId::new(0))].into_boxed_slice();
     let workflow = CompiledWorkflow::try_from_parts(original.clone())?;
-    assert_eq!(workflow.symbol_payloads(), None);
-    assert_eq!(
+    check_assert_eq!(workflow.symbol_payloads(), None);
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V1(original)
     );
@@ -82,12 +82,12 @@ fn bound_symbols_legacy_nonzero_stays_unbound() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn bound_symbols_empty_table_is_explicit_v2() -> Result<(), WorkflowError> {
+fn bound_symbols_empty_table_is_explicit_v2() -> Result<(), Box<dyn std::error::Error>> {
     let original = parts(0);
     let workflow = CompiledWorkflow::try_from_parts_with_symbols(original.clone(), Box::new([]))?;
-    assert_eq!(workflow.symbol_payloads(), Some(payloads(&[]).as_ref()));
-    assert_eq!(workflow.to_parts(), original);
-    assert_eq!(
+    check_assert_eq!(workflow.symbol_payloads(), Some(payloads(&[]).as_ref()));
+    check_assert_eq!(workflow.to_parts(), original);
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V2(WorkflowIrV2 {
             wire_version: 2,
@@ -99,16 +99,16 @@ fn bound_symbols_empty_table_is_explicit_v2() -> Result<(), WorkflowError> {
 }
 
 #[test]
-fn bound_symbols_projection_retains_order_and_payloads() -> Result<(), WorkflowError> {
+fn bound_symbols_projection_retains_order_and_payloads() -> Result<(), Box<dyn std::error::Error>> {
     let mut original = parts(3);
     original.constants = vec![ConstValue::Symbol(SymbolId::new(1))].into_boxed_slice();
     let workflow =
         CompiledWorkflow::try_from_parts_with_symbols(original.clone(), payloads(&["z", "é", ""]))?;
-    assert_eq!(
+    check_assert_eq!(
         workflow.symbol_payloads(),
         Some(payloads(&["z", "é", ""]).as_ref())
     );
-    assert_eq!(
+    check_assert_eq!(
         workflow.to_versioned_parts(),
         VersionedWorkflowParts::V2(WorkflowIrV2 {
             wire_version: 2,
@@ -116,7 +116,7 @@ fn bound_symbols_projection_retains_order_and_payloads() -> Result<(), WorkflowE
             symbol_payloads: payloads(&["z", "é", ""]),
         })
     );
-    assert_eq!(
+    check_assert_eq!(
         workflow.clone().symbol_payloads(),
         workflow.symbol_payloads()
     );
@@ -162,7 +162,7 @@ fn bound_symbols_invalid_constant_reference_is_typed() {
 }
 
 #[test]
-fn bound_symbols_invalid_accessor_reference_is_typed() -> Result<(), WorkflowError> {
+fn bound_symbols_invalid_accessor_reference_is_typed() -> Result<(), Box<dyn std::error::Error>> {
     let mut original = parts(1);
     original.slot_count = 1;
     original.accessors = vec![AccessorProgram {
@@ -176,7 +176,7 @@ fn bound_symbols_invalid_accessor_reference_is_typed() -> Result<(), WorkflowErr
         path: vec![PathSegment::Field(SymbolId::new(1))].into_boxed_slice(),
     }]
     .into_boxed_slice();
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts_with_symbols(original, payloads(&["key"])),
         Err(WorkflowError::SymbolOutOfBounds {
             symbol: SymbolId::new(1)
@@ -206,12 +206,12 @@ fn object_parts(key: SymbolId) -> WorkflowParts {
 }
 
 #[test]
-fn bound_symbols_invalid_object_reference_is_typed() -> Result<(), WorkflowError> {
+fn bound_symbols_invalid_object_reference_is_typed() -> Result<(), Box<dyn std::error::Error>> {
     CompiledWorkflow::try_from_parts_with_symbols(
         object_parts(SymbolId::new(0)),
         payloads(&["key"]),
     )?;
-    assert_eq!(
+    check_assert_eq!(
         CompiledWorkflow::try_from_parts_with_symbols(
             object_parts(SymbolId::new(1)),
             payloads(&["key"])
@@ -239,13 +239,13 @@ fn bound_symbols_oversized_payload_is_typed() {
 }
 
 #[test]
-fn bound_symbols_exact_byte_limit_is_accepted() -> Result<(), WorkflowError> {
+fn bound_symbols_exact_byte_limit_is_accepted() -> Result<(), Box<dyn std::error::Error>> {
     let symbol = "é".repeat(2_048).into_boxed_str();
     let workflow = CompiledWorkflow::try_from_parts_with_symbols(
         parts(1),
         vec![symbol.clone()].into_boxed_slice(),
     )?;
-    assert_eq!(workflow.symbol_payloads(), Some(vec![symbol].as_slice()));
+    check_assert_eq!(workflow.symbol_payloads(), Some(vec![symbol].as_slice()));
     Ok(())
 }
 

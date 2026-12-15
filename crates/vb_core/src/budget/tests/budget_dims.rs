@@ -1,4 +1,3 @@
-
 fn ask_node(id: u16, next: Option<u16>) -> CompiledNode {
     test_node(
         id,
@@ -37,7 +36,7 @@ fn nop_node(id: u16, next: Option<u16>) -> CompiledNode {
 }
 
 #[test]
-fn budget_dimensions_count_ask_and_wait_event_nodes() {
+fn budget_dimensions_count_ask_and_wait_event_nodes() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = vec![
         nop_node(0, Some(1)),
         ask_node(1, Some(2)),
@@ -46,60 +45,70 @@ fn budget_dimensions_count_ask_and_wait_event_nodes() {
     ];
     let contract = test_contract(4, 2);
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
-        .expect("budget compute must succeed");
-    assert_eq!(budget.max_open_gates, 1, "one Ask node is one open gate");
-    assert_eq!(
-        budget.max_signal_subscriptions, 1,
+        .map_err(|error| format!("budget compute must succeed: {error:?}"))?;
+    check_assert_eq!(budget.max_open_gates, 1, "one Ask node is one open gate");
+    check_assert_eq!(
+        budget.max_signal_subscriptions,
+        1,
         "one WaitEvent node is one signal subscription"
     );
-    assert_eq!(
-        budget.max_timer_entries, 2,
+    check_assert_eq!(
+        budget.max_timer_entries,
+        2,
         "Ask and WaitEvent still count as timer entries"
     );
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_small_linear_counts_gates_and_signals() {
+fn budget_dimensions_small_linear_counts_gates_and_signals()
+-> Result<(), Box<dyn std::error::Error>> {
     let nodes = vec![ask_node(0, Some(1)), wait_event_node(1, None)];
     let contract = test_contract(2, 1);
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
-        .expect("small-linear budget compute must succeed");
-    assert_eq!(budget.max_open_gates, 1);
-    assert_eq!(budget.max_signal_subscriptions, 1);
+        .map_err(|error| format!("small-linear budget compute must succeed: {error:?}"))?;
+    check_assert_eq!(budget.max_open_gates, 1);
+    check_assert_eq!(budget.max_signal_subscriptions, 1);
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_transitions_include_retry_factor() {
+fn budget_dimensions_transitions_include_retry_factor() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ResourceContract {
         max_retry_attempts: 3,
         ..test_contract(1, 1)
     };
     let nodes = vec![finish_node(0)];
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
-        .expect("budget compute must succeed");
-    assert_eq!(
-        budget.max_transitions, 4,
+        .map_err(|error| format!("budget compute must succeed: {error:?}"))?;
+    check_assert_eq!(
+        budget.max_transitions,
+        4,
         "one step times the retry factor (1 + 3) is four transitions"
     );
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_journal_total_is_batch_times_steps() {
+fn budget_dimensions_journal_total_is_batch_times_steps() -> Result<(), Box<dyn std::error::Error>>
+{
     let contract = ResourceContract {
         max_journal_batch_bytes: 100,
         ..test_contract(3, 1)
     };
     let nodes = vec![nop_node(0, Some(1)), nop_node(1, Some(2)), finish_node(2)];
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
-        .expect("budget compute must succeed");
-    assert_eq!(
-        budget.max_journal_bytes_total, 300,
+        .map_err(|error| format!("budget compute must succeed: {error:?}"))?;
+    check_assert_eq!(
+        budget.max_journal_bytes_total,
+        300,
         "three steps at a 100-byte batch cap is 300 cumulative bytes"
     );
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_cost_units_equal_action_tickets() {
+fn budget_dimensions_cost_units_equal_action_tickets() -> Result<(), Box<dyn std::error::Error>> {
     let nodes = vec![
         do_node(0, 0, Some(1)),
         do_node(1, 1, Some(2)),
@@ -107,25 +116,30 @@ fn budget_dimensions_cost_units_equal_action_tickets() {
     ];
     let contract = test_contract(3, 1);
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
-        .expect("budget compute must succeed");
-    assert_eq!(budget.max_action_tickets, 2);
-    assert_eq!(budget.max_cost_units, 2, "one cost unit per action ticket");
+        .map_err(|error| format!("budget compute must succeed: {error:?}"))?;
+    check_assert_eq!(budget.max_action_tickets, 2);
+    check_assert_eq!(budget.max_cost_units, 2, "one cost unit per action ticket");
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_incidents_and_value_entries_bounded_by_steps() {
+fn budget_dimensions_incidents_and_value_entries_bounded_by_steps()
+-> Result<(), Box<dyn std::error::Error>> {
     let contract = test_contract(3, 2);
     let nodes = vec![nop_node(0, Some(1)), nop_node(1, Some(2)), finish_node(2)];
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
-        .expect("budget compute must succeed");
-    assert_eq!(
-        budget.max_incident_emissions, 3,
+        .map_err(|error| format!("budget compute must succeed: {error:?}"))?;
+    check_assert_eq!(
+        budget.max_incident_emissions,
+        3,
         "one incident per step at most"
     );
-    assert_eq!(
-        budget.max_value_store_entries, 6,
+    check_assert_eq!(
+        budget.max_value_store_entries,
+        6,
         "three steps plus two input slots plus one constant"
     );
+    Ok(())
 }
 
 #[test]
@@ -309,34 +323,36 @@ fn new_dimension_budget() -> AggregateResourceBudget {
 }
 
 #[test]
-fn budget_dimensions_aggregate_add_subtract_round_trip() {
+fn budget_dimensions_aggregate_add_subtract_round_trip() -> Result<(), Box<dyn std::error::Error>> {
     let budget = new_dimension_budget();
     let usage = AggregateResourceUsage::default()
         .try_add_budget(&budget)
-        .expect("add must succeed");
-    assert_eq!(usage.max_open_gates, 1);
-    assert_eq!(usage.max_signal_subscriptions, 1);
-    assert_eq!(usage.max_incident_emissions, 1);
-    assert_eq!(usage.max_transitions, 1);
-    assert_eq!(usage.max_journal_bytes_total, 1);
-    assert_eq!(usage.max_value_store_entries, 1);
-    assert_eq!(usage.max_cost_units, 1);
-    assert_eq!(usage.max_active_runs, 1);
+        .map_err(|error| format!("add must succeed: {error:?}"))?;
+    check_assert_eq!(usage.max_open_gates, 1);
+    check_assert_eq!(usage.max_signal_subscriptions, 1);
+    check_assert_eq!(usage.max_incident_emissions, 1);
+    check_assert_eq!(usage.max_transitions, 1);
+    check_assert_eq!(usage.max_journal_bytes_total, 1);
+    check_assert_eq!(usage.max_value_store_entries, 1);
+    check_assert_eq!(usage.max_cost_units, 1);
+    check_assert_eq!(usage.max_active_runs, 1);
     let back = usage
         .try_subtract_budget(&budget)
-        .expect("subtract must succeed");
-    assert_eq!(back, AggregateResourceUsage::default());
+        .map_err(|error| format!("subtract must succeed: {error:?}"))?;
+    check_assert_eq!(back, AggregateResourceUsage::default());
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_aggregate_fits_rejects_new_dimensions() {
+fn budget_dimensions_aggregate_fits_rejects_new_dimensions()
+-> Result<(), Box<dyn std::error::Error>> {
     let budget = new_dimension_budget();
     let usage = AggregateResourceUsage::default()
         .try_add_budget(&budget)
-        .expect("add must succeed");
+        .map_err(|error| format!("add must succeed: {error:?}"))?;
     let mut capacity = ample_capacity();
     capacity.max_open_gates = 0;
-    assert_eq!(
+    check_assert_eq!(
         usage.fits_within(&capacity),
         Err(AggregateBudgetError::CapacityExceeded {
             resource: "max_open_gates",
@@ -346,7 +362,7 @@ fn budget_dimensions_aggregate_fits_rejects_new_dimensions() {
     );
     let mut capacity = ample_capacity();
     capacity.global_quota_cost_units = 0;
-    assert_eq!(
+    check_assert_eq!(
         usage.fits_within(&capacity),
         Err(AggregateBudgetError::CapacityExceeded {
             resource: "global_quota_cost_units",
@@ -354,10 +370,11 @@ fn budget_dimensions_aggregate_fits_rejects_new_dimensions() {
             available: 0,
         })
     );
-    assert!(
+    check_condition!(
         usage.fits_within(&ample_capacity()).is_ok(),
         "ample capacity fits all new dimensions"
     );
+    Ok(())
 }
 
 #[test]
@@ -399,133 +416,139 @@ fn budget_dimensions_tenant_quota_checked_add_and_cap() {
 }
 
 #[test]
-fn shard_usage_snapshot_records_and_sums_per_tenant() {
+fn shard_usage_snapshot_records_and_sums_per_tenant() -> Result<(), Box<dyn std::error::Error>> {
     let mut snapshot = ShardUsageSnapshot::default();
-    assert_eq!(
+    check_assert_eq!(
         snapshot.tenant_cost_usage(TenantId::new(7)),
         Ok(0),
         "unrecorded tenant has zero usage"
     );
     snapshot
         .record_tenant_cost(TenantId::new(7), 5)
-        .expect("first record fits");
+        .map_err(|error| format!("first record fits: {error:?}"))?;
     snapshot
         .record_tenant_cost(TenantId::new(7), 6)
-        .expect("second record merges into the same entry");
+        .map_err(|error| format!("second record merges into the same entry: {error:?}"))?;
     snapshot
         .record_tenant_cost(TenantId::new(8), 3)
-        .expect("other tenant records independently");
-    assert_eq!(snapshot.tenant_cost_usage(TenantId::new(7)), Ok(11));
-    assert_eq!(snapshot.tenant_cost_usage(TenantId::new(8)), Ok(3));
-    assert_eq!(snapshot.tenant_entries().len(), 2);
-    assert_eq!(
+        .map_err(|error| format!("other tenant records independently: {error:?}"))?;
+    check_assert_eq!(snapshot.tenant_cost_usage(TenantId::new(7)), Ok(11));
+    check_assert_eq!(snapshot.tenant_cost_usage(TenantId::new(8)), Ok(3));
+    check_assert_eq!(snapshot.tenant_entries().len(), 2);
+    check_assert_eq!(
         snapshot.tenant_cost_usage(TenantId::new(9)),
         Ok(0),
         "unrecorded tenant stays zero after other tenants record"
     );
-    assert!(
+    check_condition!(
         check_tenant_quota(
             snapshot
                 .tenant_cost_usage(TenantId::new(7))
-                .expect("summed usage"),
+                .map_err(|error| format!("summed usage: {error:?}"))?,
             0,
             11,
         )
         .is_ok()
     );
+    Ok(())
 }
 
 #[test]
-fn shard_usage_snapshot_record_overflow_is_typed() {
+fn shard_usage_snapshot_record_overflow_is_typed() -> Result<(), Box<dyn std::error::Error>> {
     let mut snapshot = ShardUsageSnapshot::default();
     snapshot
         .record_tenant_cost(TenantId::new(7), u64::MAX)
-        .expect("max value itself records");
-    assert_eq!(
+        .map_err(|error| format!("max value itself records: {error:?}"))?;
+    check_assert_eq!(
         snapshot.record_tenant_cost(TenantId::new(7), 1),
         Err(AggregateBudgetError::Overflow {
             resource: "tenant_quota_cost_units",
         })
     );
+    Ok(())
 }
 
 #[test]
-fn tenant_release_returns_quota_exactly() {
+fn tenant_release_returns_quota_exactly() -> Result<(), Box<dyn std::error::Error>> {
     let mut snapshot = ShardUsageSnapshot::default();
     snapshot
         .record_tenant_cost(TenantId::new(7), 5)
-        .expect("first record fits");
+        .map_err(|error| format!("first record fits: {error:?}"))?;
     snapshot
         .record_tenant_cost(TenantId::new(7), 6)
-        .expect("second record merges");
+        .map_err(|error| format!("second record merges: {error:?}"))?;
     snapshot
         .release_tenant_cost(TenantId::new(7), 4)
-        .expect("partial release fits");
-    assert_eq!(snapshot.tenant_cost_usage(TenantId::new(7)), Ok(7));
+        .map_err(|error| format!("partial release fits: {error:?}"))?;
+    check_assert_eq!(snapshot.tenant_cost_usage(TenantId::new(7)), Ok(7));
     snapshot
         .release_tenant_cost(TenantId::new(7), 7)
-        .expect("exact remaining release fits");
-    assert_eq!(snapshot.tenant_cost_usage(TenantId::new(7)), Ok(0));
-    assert!(
+        .map_err(|error| format!("exact remaining release fits: {error:?}"))?;
+    check_assert_eq!(snapshot.tenant_cost_usage(TenantId::new(7)), Ok(0));
+    check_condition!(
         snapshot.tenant_entries().is_empty(),
         "fully released tenant entry is removed"
     );
+    Ok(())
 }
 
 #[test]
-fn tenant_release_rejects_over_release_without_mutation() {
+fn tenant_release_rejects_over_release_without_mutation() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut snapshot = ShardUsageSnapshot::default();
     snapshot
         .record_tenant_cost(TenantId::new(7), 5)
-        .expect("record fits");
-    assert_eq!(
+        .map_err(|error| format!("record fits: {error:?}"))?;
+    check_assert_eq!(
         snapshot.release_tenant_cost(TenantId::new(7), 6),
         Err(AggregateBudgetError::Underflow {
             resource: "tenant_quota_cost_units",
         }),
         "over-release is typed"
     );
-    assert_eq!(
+    check_assert_eq!(
         snapshot.tenant_cost_usage(TenantId::new(7)),
         Ok(5),
         "failed release does not consume part of the recorded total"
     );
-    assert_eq!(
+    check_assert_eq!(
         snapshot.release_tenant_cost(TenantId::new(8), 0),
         Err(AggregateBudgetError::Underflow {
             resource: "tenant_quota_cost_units",
         }),
         "releasing a tenant with no entry is a caller bug, not silent replenishment"
     );
+    Ok(())
 }
 
 #[test]
-fn tenant_release_leaves_other_tenants_untouched() {
+fn tenant_release_leaves_other_tenants_untouched() -> Result<(), Box<dyn std::error::Error>> {
     let mut snapshot = ShardUsageSnapshot::default();
     snapshot
         .record_tenant_cost(TenantId::new(7), 5)
-        .expect("tenant 7 records");
+        .map_err(|error| format!("tenant 7 records: {error:?}"))?;
     snapshot
         .record_tenant_cost(TenantId::new(8), 9)
-        .expect("tenant 8 records");
+        .map_err(|error| format!("tenant 8 records: {error:?}"))?;
     snapshot
         .release_tenant_cost(TenantId::new(7), 5)
-        .expect("tenant 7 releases");
-    assert_eq!(snapshot.tenant_cost_usage(TenantId::new(7)), Ok(0));
-    assert_eq!(snapshot.tenant_cost_usage(TenantId::new(8)), Ok(9));
+        .map_err(|error| format!("tenant 7 releases: {error:?}"))?;
+    check_assert_eq!(snapshot.tenant_cost_usage(TenantId::new(7)), Ok(0));
+    check_assert_eq!(snapshot.tenant_cost_usage(TenantId::new(8)), Ok(9));
+    Ok(())
 }
 
 #[test]
-fn tenant_release_restores_admission_capacity() {
+fn tenant_release_restores_admission_capacity() -> Result<(), Box<dyn std::error::Error>> {
     let mut snapshot = ShardUsageSnapshot::default();
     snapshot
         .record_tenant_cost(TenantId::new(7), 10)
-        .expect("record fits");
-    assert_eq!(
+        .map_err(|error| format!("record fits: {error:?}"))?;
+    check_assert_eq!(
         check_tenant_quota(
             snapshot
                 .tenant_cost_usage(TenantId::new(7))
-                .expect("summed usage"),
+                .map_err(|error| format!("summed usage: {error:?}"))?,
             10,
             10,
         ),
@@ -537,18 +560,19 @@ fn tenant_release_restores_admission_capacity() {
     );
     snapshot
         .release_tenant_cost(TenantId::new(7), 10)
-        .expect("terminal release");
-    assert_eq!(
+        .map_err(|error| format!("terminal release: {error:?}"))?;
+    check_assert_eq!(
         check_tenant_quota(
             snapshot
                 .tenant_cost_usage(TenantId::new(7))
-                .expect("summed usage"),
+                .map_err(|error| format!("summed usage: {error:?}"))?,
             10,
             10,
         ),
         Ok(()),
         "released tenant quota admits the next run at the exact limit"
     );
+    Ok(())
 }
 
 #[test]
@@ -571,9 +595,9 @@ fn budget_dimensions_global_quota_checked_add_and_cap() {
 }
 
 #[test]
-fn global_quota_release_restores_admission_capacity() {
-    assert_eq!(release_global_quota(15, 5), Ok(10));
-    assert_eq!(
+fn global_quota_release_restores_admission_capacity() -> Result<(), Box<dyn std::error::Error>> {
+    check_assert_eq!(release_global_quota(15, 5), Ok(10));
+    check_assert_eq!(
         check_global_quota(15, 6, 20),
         Err(AggregateBudgetError::CapacityExceeded {
             resource: "global_quota_cost_units",
@@ -581,65 +605,72 @@ fn global_quota_release_restores_admission_capacity() {
             available: 20,
         })
     );
-    let released = release_global_quota(15, 5).expect("terminal release fits");
-    assert_eq!(
+    let released =
+        release_global_quota(15, 5).map_err(|error| format!("terminal release fits: {error:?}"))?;
+    check_assert_eq!(
         check_global_quota(released, 10, 20),
         Ok(()),
         "released global quota admits the next run at the exact limit"
     );
-    assert_eq!(
+    check_assert_eq!(
         release_global_quota(5, 6),
         Err(AggregateBudgetError::Underflow {
             resource: "global_quota_cost_units",
         })
     );
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_remaining_gates_release_cycle() {
+fn budget_dimensions_remaining_gates_release_cycle() -> Result<(), Box<dyn std::error::Error>> {
     let mut counters = RemainingBudget::from_budget(&AggregateResourceBudget {
         max_open_gates: 1,
         ..new_dimension_budget()
     });
-    assert!(counters.try_open_gate().is_ok());
+    check_condition!(counters.try_open_gate().is_ok());
     let err = counters
         .try_open_gate()
-        .expect_err("second gate must exhaust the single slot");
-    assert_eq!(err, RemainingBudgetError::OpenGatesExhausted);
-    assert_eq!(err.outcome(), BudgetExhaustionOutcome::Suspend);
-    assert!(counters.release_gate().is_ok());
-    assert_eq!(counters.remaining_open_gates(), 1);
-    assert_eq!(
+        .err()
+        .ok_or("second gate must exhaust the single slot")?;
+    check_assert_eq!(err, RemainingBudgetError::OpenGatesExhausted);
+    check_assert_eq!(err.outcome(), BudgetExhaustionOutcome::Suspend);
+    check_condition!(counters.release_gate().is_ok());
+    check_assert_eq!(counters.remaining_open_gates(), 1);
+    check_assert_eq!(
         counters.release_gate(),
         Err(RemainingBudgetError::ReleaseAboveLimit {
             resource: "max_open_gates",
         })
     );
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_remaining_signals_release_cycle() {
+fn budget_dimensions_remaining_signals_release_cycle() -> Result<(), Box<dyn std::error::Error>> {
     let mut counters = RemainingBudget::from_budget(&AggregateResourceBudget {
         max_signal_subscriptions: 1,
         ..new_dimension_budget()
     });
-    assert!(counters.try_subscribe_signal().is_ok());
+    check_condition!(counters.try_subscribe_signal().is_ok());
     let err = counters
         .try_subscribe_signal()
-        .expect_err("second subscription must exhaust the single slot");
-    assert_eq!(err, RemainingBudgetError::SignalSubscriptionsExhausted);
-    assert_eq!(err.outcome(), BudgetExhaustionOutcome::Suspend);
-    assert!(counters.release_signal().is_ok());
-    assert_eq!(
+        .err()
+        .ok_or("second subscription must exhaust the single slot")?;
+    check_assert_eq!(err, RemainingBudgetError::SignalSubscriptionsExhausted);
+    check_assert_eq!(err.outcome(), BudgetExhaustionOutcome::Suspend);
+    check_condition!(counters.release_signal().is_ok());
+    check_assert_eq!(
         counters.release_signal(),
         Err(RemainingBudgetError::ReleaseAboveLimit {
             resource: "max_signal_subscriptions",
         })
     );
+    Ok(())
 }
 
 #[test]
-fn budget_dimensions_remaining_monotonic_dimensions_fail_on_exhaustion() {
+fn budget_dimensions_remaining_monotonic_dimensions_fail_on_exhaustion()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut counters = RemainingBudget::from_budget(&AggregateResourceBudget {
         max_transitions: 2,
         max_journal_bytes_total: 10,
@@ -648,31 +679,32 @@ fn budget_dimensions_remaining_monotonic_dimensions_fail_on_exhaustion() {
         max_cost_units: 5,
         ..new_dimension_budget()
     });
-    assert!(counters.try_consume_transition().is_ok());
-    assert!(counters.try_consume_transition().is_ok());
+    check_condition!(counters.try_consume_transition().is_ok());
+    check_condition!(counters.try_consume_transition().is_ok());
     let err = counters
         .try_consume_transition()
-        .expect_err("third transition must exhaust");
-    assert_eq!(err, RemainingBudgetError::TransitionsExhausted);
-    assert_eq!(err.outcome(), BudgetExhaustionOutcome::Fail);
+        .err()
+        .ok_or("third transition must exhaust")?;
+    check_assert_eq!(err, RemainingBudgetError::TransitionsExhausted);
+    check_assert_eq!(err.outcome(), BudgetExhaustionOutcome::Fail);
 
-    assert!(counters.try_append_journal_bytes(6).is_ok());
-    assert_eq!(counters.remaining_journal_bytes_total(), 4);
-    assert_eq!(
+    check_condition!(counters.try_append_journal_bytes(6).is_ok());
+    check_assert_eq!(counters.remaining_journal_bytes_total(), 4);
+    check_assert_eq!(
         counters.try_append_journal_bytes(5),
         Err(RemainingBudgetError::JournalBytesExhausted {
             requested: 5,
             remaining: 4,
         })
     );
-    assert_eq!(
+    check_assert_eq!(
         counters.remaining_journal_bytes_total(),
         4,
         "a failed append consumes nothing"
     );
 
-    assert!(counters.try_create_value_store_entries(3).is_ok());
-    assert_eq!(
+    check_condition!(counters.try_create_value_store_entries(3).is_ok());
+    check_assert_eq!(
         counters.try_create_value_store_entries(1),
         Err(RemainingBudgetError::ValueStoreEntriesExhausted {
             requested: 1,
@@ -680,20 +712,21 @@ fn budget_dimensions_remaining_monotonic_dimensions_fail_on_exhaustion() {
         })
     );
 
-    assert!(counters.try_emit_incident().is_ok());
-    assert_eq!(
+    check_condition!(counters.try_emit_incident().is_ok());
+    check_assert_eq!(
         counters.try_emit_incident(),
         Err(RemainingBudgetError::IncidentEmissionsExhausted)
     );
 
-    assert!(counters.try_spend_cost_units(5).is_ok());
-    assert_eq!(
+    check_condition!(counters.try_spend_cost_units(5).is_ok());
+    check_assert_eq!(
         counters.try_spend_cost_units(1),
         Err(RemainingBudgetError::CostUnitsExhausted {
             requested: 1,
             remaining: 0,
         })
     );
+    Ok(())
 }
 
 #[test]

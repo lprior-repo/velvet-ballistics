@@ -21,17 +21,20 @@ impl Shape {
         if self.two_branches { 2 } else { 1 }
     }
     pub(super) fn root(self, second: bool) -> SlotIdx {
-        SlotIdx::new(u16::from(self.shifted_roots) + u16::from(second != self.reverse_roots))
+        SlotIdx::new(
+            u16::from(self.shifted_roots).saturating_add(u16::from(second != self.reverse_roots)),
+        )
     }
     pub(super) fn slot_count(self) -> u16 {
-        2 + u16::from(self.shifted_roots)
+        2u16.saturating_add(u16::from(self.shifted_roots))
     }
     pub(super) fn node_count(self) -> u16 {
-        2 + u16::from(self.two_branches) + u16::from(self.otherwise)
+        2u16.saturating_add(u16::from(self.two_branches))
+            .saturating_add(u16::from(self.otherwise))
     }
     pub(super) fn otherwise_target(self) -> Option<StepIdx> {
         self.otherwise
-            .then_some(StepIdx::new(self.branch_count() + 1))
+            .then_some(StepIdx::new(self.branch_count().saturating_add(1)))
     }
     pub(super) fn branches(self) -> Box<[SlotBranch]> {
         let first = SlotBranch {
@@ -117,7 +120,7 @@ impl Shape {
         } else if self.two_branches && b {
             Some(2)
         } else if self.otherwise {
-            Some(self.branch_count() + 1)
+            Some(self.branch_count().saturating_add(1))
         } else {
             None
         };
@@ -147,14 +150,14 @@ impl Shape {
             _ => Box::new([choose, terminal(1), terminal(2)]),
         };
         let input = |second| CompiledInputSlot {
-            slot: SlotIdx::new(u16::from(self.shifted_roots) + u16::from(second)),
+            slot: SlotIdx::new(u16::from(self.shifted_roots).saturating_add(u16::from(second))),
             kind: InputSlotKind::Bool,
             constraint: CompiledInputConstraint {
                 presence: false.into(),
                 ..CompiledInputConstraint::unconstrained()
             },
         };
-        let slot_count = 2 + u16::from(self.shifted_roots);
+        let slot_count = 2u16.saturating_add(u16::from(self.shifted_roots));
         WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -168,7 +171,9 @@ impl Shape {
             symbols_count: 0,
             entry: StepIdx::ZERO,
             resource_contract: ResourceContract {
-                max_steps: 2 + u16::from(self.two_branches) + u16::from(self.otherwise),
+                max_steps: 2u16
+                    .saturating_add(u16::from(self.two_branches))
+                    .saturating_add(u16::from(self.otherwise)),
                 max_slots: slot_count,
                 max_constants: 0,
                 max_accessors: 0,

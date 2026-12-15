@@ -1,4 +1,3 @@
-
 #[test]
 fn build_list_with_taint_returns_random_when_any_item_is_random() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -84,7 +83,6 @@ fn build_list_with_taint_stores_per_item_random_taint_in_value_store() -> Result
         .map_err(|e| e.to_string())?;
     ensure_equal(item_taint, Taint::Random)
 }
-
 
 #[test]
 fn join_taint_full_625_quadruples_respect_lattice() {
@@ -180,7 +178,6 @@ fn join_taint_chain_matches_pairwise_max() {
     }
 }
 
-
 #[test]
 fn taint_postcard_roundtrip_preserves_all_five_variants() {
     let variants = [
@@ -240,7 +237,7 @@ fn postcard_roundtrip_preserves_join_taint_result() {
 }
 
 #[test]
-fn postcard_encoding_distinguishes_all_five_variants() {
+fn postcard_encoding_distinguishes_all_five_variants() -> Result<(), Box<dyn std::error::Error>> {
     let all = [
         Taint::Clean,
         Taint::DerivedFromSecret,
@@ -251,33 +248,36 @@ fn postcard_encoding_distinguishes_all_five_variants() {
     for (i, a) in all.iter().enumerate() {
         for (j, b) in all.iter().enumerate() {
             if i != j {
-                assert_ne!(a, b);
-                let bytes_a = postcard::to_allocvec(a).unwrap();
-                let bytes_b = postcard::to_allocvec(b).unwrap();
-                assert_ne!(
-                    bytes_a, bytes_b,
+                check_assert_ne!(a, b);
+                let bytes_a = postcard::to_allocvec(a)?;
+                let bytes_b = postcard::to_allocvec(b)?;
+                check_assert_ne!(
+                    bytes_a,
+                    bytes_b,
                     "postcard encoding must distinguish {a:?} from {b:?}"
                 );
             }
         }
     }
+    Ok(())
 }
 
 #[test]
 fn postcard_deserializes_unknown_taint_discriminant_to_valid_taint() {
     for disc in 0u8..=255u8 {
-        let bytes = postcard::to_allocvec(&disc);
-        match bytes {
-            Ok(bytes) => {
-                let recovered: Result<Taint, _> = postcard::from_bytes(&bytes);
-                let _ = recovered;
-            }
-            Err(_) => {
-            }
-        }
+        let expected = [
+            Taint::Clean,
+            Taint::DerivedFromSecret,
+            Taint::Secret,
+            Taint::Random,
+            Taint::TimeDependent,
+        ];
+        assert_eq!(
+            postcard::from_bytes::<Taint>(&[disc]).ok(),
+            expected.get(usize::from(disc)).copied()
+        );
     }
 }
-
 
 #[test]
 fn new_runframe_initializes_all_taint_to_clean() -> Result<(), String> {
@@ -310,9 +310,9 @@ fn taint_snapshot_defaults_to_clean_for_write_slot() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
 
     let snapshot = run.taint_snapshot();
-    assert_eq!(snapshot.len(), 2);
-    assert_eq!(snapshot[0], Taint::Clean);
-    assert_eq!(snapshot[1], Taint::Secret);
+    check_assert_eq!(snapshot.len(), 2);
+    check_assert_eq!(snapshot.first().copied(), Some(Taint::Clean));
+    check_assert_eq!(snapshot.get(1).copied(), Some(Taint::Secret));
     Ok(())
 }
 
@@ -332,7 +332,7 @@ fn initialized_slots_includes_taint_for_all_five_variants() -> Result<(), String
         .map_err(|e| e.to_string())?;
 
     let initialized = run.initialized_slots().map_err(|e| e.to_string())?;
-    assert_eq!(initialized.len(), 5);
+    check_assert_eq!(initialized.len(), 5);
 
     let mut seen = [false; 5];
     for (_, _, taint) in &initialized {
@@ -344,10 +344,9 @@ fn initialized_slots_includes_taint_for_all_five_variants() -> Result<(), String
             Taint::TimeDependent => seen[4] = true,
         }
     }
-    assert!(
+    check_condition!(
         seen.iter().all(|s| *s),
         "all five taint variants must appear"
     );
     Ok(())
 }
-

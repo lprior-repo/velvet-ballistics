@@ -17,7 +17,7 @@ fn successful_finish_cannot_hide_behind_error_handler() -> Result<(), Box<dyn st
     };
 
     let result = crate::workflow::concurrent_analyze::analyze(&parts);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(WorkflowError::LoopRegionUnpaired {
             control: StepIdx::new(0)

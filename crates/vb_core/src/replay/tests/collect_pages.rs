@@ -97,20 +97,22 @@ struct ReplayCollectPages {
 }
 
 #[test]
-fn replay_collect_state_restores_in_flight_ordering_and_taint() {
+fn replay_collect_state_restores_in_flight_ordering_and_taint()
+-> Result<(), Box<dyn std::error::Error>> {
     match replay_collect_pages_with_taint() {
         Ok(pages) => {
-            assert_eq!(&*pages.first.values, &[SlotValue::I64(10)]);
-            assert_eq!(pages.first.taint, Taint::Secret);
-            assert_eq!(&*pages.second.values, &[SlotValue::I64(20)]);
-            assert_eq!(pages.second.taint, Taint::Secret);
-            assert_eq!(&*pages.third.values, &[SlotValue::I64(30)]);
-            assert_eq!(pages.third.taint, Taint::Secret);
+            check_assert_eq!(&*pages.first.values, &[SlotValue::I64(10)]);
+            check_assert_eq!(pages.first.taint, Taint::Secret);
+            check_assert_eq!(&*pages.second.values, &[SlotValue::I64(20)]);
+            check_assert_eq!(pages.second.taint, Taint::Secret);
+            check_assert_eq!(&*pages.third.values, &[SlotValue::I64(30)]);
+            check_assert_eq!(pages.third.taint, Taint::Secret);
         }
         Err(err) => {
-            panic!("collect replay state failed: {err:?}");
+            return Err(format!("collect replay state failed: {err:?}").into());
         }
     }
+    Ok(())
 }
 
 fn replay_collect_pages_with_taint() -> Result<ReplayCollectPages, CoreError> {
@@ -267,7 +269,7 @@ fn replay_collect_start_page_bound() -> Result<Result<(), ReplayError>, CoreErro
 }
 
 #[test]
-fn replay_frame_through_executes_target_step() -> Result<(), CoreError> {
+fn replay_frame_through_executes_target_step() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -296,13 +298,13 @@ fn replay_frame_through_executes_target_step() -> Result<(), CoreError> {
         .replay_frame_through(StepIdx::new(0), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(64));
-    assert_eq!(frame.pc(), StepIdx::new(1));
+    check_assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(64));
+    check_assert_eq!(frame.pc(), StepIdx::new(1));
     Ok(())
 }
 
 #[test]
-fn replay_before_target_stops_when_finish_returns_none() -> Result<(), CoreError> {
+fn replay_before_target_stops_when_finish_returns_none() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -332,12 +334,12 @@ fn replay_before_target_stops_when_finish_returns_none() -> Result<(), CoreError
         .replay_up_to(StepIdx::new(2), &mut store)
         .map_err(replay_err_to_core)?;
 
-    assert_eq!(reached, StepIdx::new(1));
+    check_assert_eq!(reached, StepIdx::new(1));
     Ok(())
 }
 
 #[test]
-fn replay_collect_page_finish_and_empty_next_paths() -> Result<(), CoreError> {
+fn replay_collect_page_finish_and_empty_next_paths() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let plan = collect_page_finish_plan()?;
     let source = store
@@ -363,7 +365,7 @@ fn replay_collect_page_finish_and_empty_next_paths() -> Result<(), CoreError> {
     replay_plan_step(&plan, &mut run, &mut store, &mut states, StepIdx::new(2))?;
     let prior_pc = run.pc();
     let prior_collector = *run.read_slot(SlotIdx::new(1))?;
-    assert_eq!(prior_pc, StepIdx::new(3));
+    check_assert_eq!(prior_pc, StepIdx::new(3));
     let next = plan
         .node(StepIdx::new(2))
         .ok_or(CoreError::InvalidProgramCounter {
@@ -371,25 +373,25 @@ fn replay_collect_page_finish_and_empty_next_paths() -> Result<(), CoreError> {
         })?;
     let rejected =
         super::step::replay_step_with_collect(next, &mut run, &mut store, &plan, &mut states);
-    assert!(matches!(
+    check_condition!(matches!(
         rejected,
         Err(ReplayError::Internal {
             reason: "collect pagination state missing during replay",
         })
     ));
-    assert_eq!(run.pc(), prior_pc);
-    assert_eq!(*run.read_slot(SlotIdx::new(1))?, prior_collector);
+    check_assert_eq!(run.pc(), prior_pc);
+    check_assert_eq!(*run.read_slot(SlotIdx::new(1))?, prior_collector);
     replay_plan_step(&plan, &mut run, &mut store, &mut states, StepIdx::new(3))?;
 
-    assert_eq!(run.pc(), StepIdx::new(4));
-    assert_eq!(run.read_taint(SlotIdx::new(2))?, Taint::Secret);
-    assert_eq!(
+    check_assert_eq!(run.pc(), StepIdx::new(4));
+    check_assert_eq!(run.read_taint(SlotIdx::new(2))?, Taint::Secret);
+    check_assert_eq!(
         &*current_page_values(&run, &store)?,
         &[SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)]
     );
-    assert_eq!(*run.read_slot(SlotIdx::new(1))?, SlotValue::List(source));
-    assert_eq!(*run.read_slot(SlotIdx::new(2))?, SlotValue::List(source));
-    assert_eq!(run.read_taint(SlotIdx::new(1))?, Taint::Secret);
+    check_assert_eq!(*run.read_slot(SlotIdx::new(1))?, SlotValue::List(source));
+    check_assert_eq!(*run.read_slot(SlotIdx::new(2))?, SlotValue::List(source));
+    check_assert_eq!(run.read_taint(SlotIdx::new(1))?, Taint::Secret);
     Ok(())
 }
 
@@ -466,15 +468,15 @@ fn replay_plan_step(
 }
 
 #[test]
-fn replay_collect_start_empty_source_jumps_done() -> Result<(), CoreError> {
+fn replay_collect_start_empty_source_jumps_done() -> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let (plan, mut run) = collect_empty_source_frame(&mut store)?;
     let mut states = super::step::ReplayCollectStates::new();
 
     replay_plan_step(&plan, &mut run, &mut store, &mut states, StepIdx::new(0))?;
 
-    assert_eq!(run.pc(), StepIdx::new(2));
-    assert_eq!(&*current_page_values(&run, &store)?, &[]);
+    check_assert_eq!(run.pc(), StepIdx::new(2));
+    check_assert_eq!(&*current_page_values(&run, &store)?, &[]);
     Ok(())
 }
 
@@ -529,16 +531,17 @@ fn collect_empty_source_frame(
 }
 
 #[test]
-fn replay_collect_start_rejects_zero_page_size() -> Result<(), CoreError> {
+fn replay_collect_start_rejects_zero_page_size() -> Result<(), Box<dyn std::error::Error>> {
     match replay_collect_start_zero_page_size()? {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "collect page size was zero during replay");
+            check_assert_eq!(reason, "collect page size was zero during replay");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(()) => Err(CoreError::InternalInvariantViolation {
             reason: "expected zero page size replay error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
@@ -570,16 +573,17 @@ fn replay_collect_start_zero_page_size() -> Result<Result<(), ReplayError>, Core
 }
 
 #[test]
-fn replay_collect_start_rejects_source_over_limit() -> Result<(), CoreError> {
+fn replay_collect_start_rejects_source_over_limit() -> Result<(), Box<dyn std::error::Error>> {
     match replay_collect_start_source_over_limit()? {
         Err(ReplayError::Internal { reason }) => {
-            assert_eq!(reason, "collect item count exceeds limit during replay");
+            check_assert_eq!(reason, "collect item count exceeds limit during replay");
             Ok(())
         }
-        Err(other) => Err(replay_err_to_core(other)),
+        Err(other) => Err(replay_err_to_core(other).into()),
         Ok(()) => Err(CoreError::InternalInvariantViolation {
             reason: "expected source over limit replay error".into(),
-        }),
+        }
+        .into()),
     }
 }
 
@@ -649,7 +653,7 @@ fn collect_invalid_start_plan(
 }
 
 #[test]
-fn replay_error_handler_node_routes_to_body() -> Result<(), CoreError> {
+fn replay_error_handler_node_routes_to_body() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -706,13 +710,13 @@ fn replay_error_handler_node_routes_to_body() -> Result<(), CoreError> {
 
     match super::step::replay_step_with_collect(node, &mut run, &mut store, &plan, &mut states) {
         Ok(ReplayAction::Continue(next)) => {
-            assert_eq!(next, StepIdx::new(1));
+            check_assert_eq!(next, StepIdx::new(1));
             Ok(())
         }
         Ok(_) => Err(CoreError::InternalInvariantViolation {
             reason: "expected ErrorHandler replay to continue to body".into(),
-        }),
-        Err(other) => Err(replay_err_to_core(other)),
+        }
+        .into()),
+        Err(other) => Err(replay_err_to_core(other).into()),
     }
 }
-
