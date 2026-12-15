@@ -2,11 +2,17 @@
 # Check that splitting an atomic journal group is observable across process death.
 set -euo pipefail
 
+if [[ $# -gt 1 || ($# == 1 && $1 != --wal-sync) ]]; then
+    echo "Usage: $0 [--wal-sync]" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/.."
 work=$(mktemp -d /tmp/vb-crash-mutants.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 # Storage unit tests include the master document at compile time.
 cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml velvet-ballistics-MASTER.md "$work/"
+mkdir "$work/scripts"
+cp scripts/check-wal-sync.sh "$work/scripts/"
 cd "$work"
 export CARGO_TARGET_DIR="$work/target"
 test_name=queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary
@@ -24,6 +30,7 @@ if ! run_crash_test baseline ||
 fi
 echo "Baseline passed: $test_name"
 
+cp crates/vb_storage/src/queue/writer/group.rs group.original
 python3 - <<'PYTHON'
 from pathlib import Path
 
@@ -47,3 +54,26 @@ if ! grep -Fxq "test $test_name ... FAILED" split_group.log ||
     exit 1
 fi
 echo "Killed: split_group"
+
+if [[ ${1:-} == --wal-sync ]]; then
+    cp group.original crates/vb_storage/src/queue/writer/group.rs
+    scripts/check-wal-sync.sh
+    python3 - <<'PYTHON'
+from pathlib import Path
+
+source = Path("crates/vb_storage/src/queue/writer/flush.rs")
+original = source.read_bytes()
+needle = b"Some(fjall::PersistMode::SyncAll)"
+if original.count(needle) != 1:
+    raise SystemExit("Expected one WAL sync mutation site")
+source.write_bytes(original.replace(needle, b"Some(fjall::PersistMode::Buffer)"))
+PYTHON
+    status=0
+    scripts/check-wal-sync.sh >buffer.log 2>&1 || status=$?
+    if [[ $status != 1 ]] || ! grep -Eq '^Expected successful fsync at byte [1-9][0-9]* before the buffered batch, observed ([1-9][0-9]*)/\1 WAL bytes, synced=False$' buffer.log; then
+        cat buffer.log >&2
+        echo 'Expected a missing fsync with all bytes written' >&2
+        exit 1
+    fi
+    echo 'Killed: buffer_without_sync'
+fi

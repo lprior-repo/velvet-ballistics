@@ -6,6 +6,7 @@ use std::{cell::Cell, process::Command};
 use vb_core::{ActionId, RunId, StepIdx};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+mod torn_tail;
 const CHILD: &str = "queue::writer::crash_dst::child_flush";
 const BEFORE: i32 = 86;
 const COMMITTED: i32 = 87;
@@ -60,6 +61,9 @@ fn child_flush() -> TestResult {
     let phase = std::env::var("VB_CRASH_PHASE")?.parse::<i32>()?;
     let journal = FjallJournal::open(std::path::Path::new("journal"), None)?;
     let queue = workload()?;
+    if phase == torn_tail::BUFFERED {
+        return torn_tail::write_fixture(&journal, &queue);
+    }
     for (index, (start, end)) in GROUPS.into_iter().enumerate() {
         if index == target {
             CUT.set(Some(phase));
