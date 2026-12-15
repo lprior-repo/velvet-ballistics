@@ -1,0 +1,5 @@
+# Release benchmark measurements
+
+The three measurements compare adee33b0b and 8c320098e on one virtual CPU with six alternating pairs. All rounds are included. A separate process collected heaptrack and Callgrind data. Callgrind reports simulated whole-process instructions. Hardware counters and CPU frequency control were unavailable. The host was shared with model checking, so these measurements support the configured thresholds only. The slowest relative change is +2.87% for the small workflow against a 3% budget.
+
+Run the command in provenance.json from the development repository. The capture used prebuilt executables from the recorded Cargo commands. After correcting the instrumented process ID check and a checkout helper argument, the collector reused the existing completed samples and captured the missing profiles. The included run.py performs a fresh capture. The tracked files retain the Criterion new directories. Identical base copies were omitted. Log lines have trailing whitespace removed.

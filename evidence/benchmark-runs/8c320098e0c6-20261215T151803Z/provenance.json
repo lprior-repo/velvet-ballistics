@@ -1,0 +1,50 @@
+{
+  "cpu": 3,
+  "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+  "cpu_governor": "unavailable: host cpufreq interface absent",
+  "kernel_version": "6.18.64",
+  "rustc": "rustc 1.97.0-nightly (52b6e2c20 2026-04-27)",
+  "instruction_source": "Valgrind Callgrind simulated user-mode Ir totals for entire process; no hardware-counter signoff",
+  "instrument_version": "valgrind-3.24.0",
+  "heaptrack": "heaptrack 1.5.0",
+  "protocol": "AB BA AB BA AB BA, same CPU. No discarded rounds.",
+  "command": "python3 evidence/benchmark-runs/8c320098e0c6-20261215T151803Z/run.py --baseline adee33b0b5cd52169a1f4be632decb10fd611e1c --candidate 8c320098e0c621106c192a14a8e49a441e6a5e5a --cpu 3 --output /tmp/vb-bench-new --callgrind",
+  "builds": {
+    "A": {
+      "commit": "adee33b0b5cd52169a1f4be632decb10fd611e1c",
+      "binary_sha256": "f00dd595afa2aac6e214f6a9d4d3537ddb84be64ae42d8dd2f594c6161e80345",
+      "lock_sha256": "20a09970142d6a81359387a1f11f937a804c19e02134542f483c67e4e80334f7",
+      "harness_sha256": "27a4baab9a969c512909b4518bf753fb04fd44566d71e9d11fdb0a6fb58f066d",
+      "criterion": "0.8.2",
+      "cargo_log_sha256": "5557a3a57374a10e8109c1c6874836fafbc786020750cdbd87bf573b2bc67a05",
+      "command": "RUSTFLAGS=-Dwarnings CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 cargo bench --locked --no-run -p velvet-ballistics-workspace-tests --bench velvet_ballistics --message-format=json",
+      "profile": {
+        "opt_level": "3",
+        "debuginfo": 2,
+        "debug_assertions": false,
+        "overflow_checks": false,
+        "test": true
+      },
+      "features": [],
+      "artifact_name": "velvet_ballistics-1af8c8582c29d0f9"
+    },
+    "B": {
+      "commit": "8c320098e0c621106c192a14a8e49a441e6a5e5a",
+      "binary_sha256": "b287e86fe436f8b80d6fa90ddd1bd96fe4a66efd73fac68892d6dd1376b561fc",
+      "lock_sha256": "dfac6816543dd95fae12cb29fd42520dd01b3b657f8cd69d28d977315fbdd885",
+      "harness_sha256": "7d0deb98d022f41ec6ce567a35c35414543529e6eabc144aedad9527a510db19",
+      "criterion": "0.8.2",
+      "cargo_log_sha256": "daaced6762f48284f8dd77d1d5138000dd64825670714feff0bc8a321ee01d56",
+      "command": "RUSTFLAGS=-Dwarnings CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 cargo bench --locked --no-run -p velvet-ballistics-workspace-tests --bench velvet_ballistics --message-format=json",
+      "profile": {
+        "opt_level": "3",
+        "debuginfo": 2,
+        "debug_assertions": false,
+        "overflow_checks": false,
+        "test": true
+      },
+      "features": [],
+      "artifact_name": "velvet_ballistics-a769c66b27d763d9"
+    }
+  }
+}
