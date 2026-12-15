@@ -1,4 +1,4 @@
-//! Fjall 3.1.9 journal suffix-loss model. Only touch a fresh, stopped child database.
+//! Fjall 3.1.13 journal suffix-loss model. Only touch a fresh, stopped child database.
 //! The first group was synced. The next pair requested a buffer flush with no durability barrier.
 use super::{Cut, FjallJournal, JournalWriterQueue, RunId, TestResult, crash, event, workload};
 use std::{fs, io::Read, path::Path};

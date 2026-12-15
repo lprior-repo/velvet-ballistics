@@ -4,14 +4,14 @@
 //       Production `append.rs:1-3` has
 //        --> crates/vb_storage/src/journal/append.rs:11:31
 //   `append_strict` uses at crates/vb_storage/src/journal/append/ops.rs:20), the journal's events
-//   `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/lib.rs:147` (`batch::WriteBatch as OwnedWriteBatch`).
-// Source location: `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:100-184`.
-//   (1) `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:106` — journal-writer acquisition,
-//   (2) `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:109-111` — poisoned-flag pre-check, AFTER
-//   (3) `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:115-122` — WAL write, now fallible
-//   (4) `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:124-131` — fsync failure path, AFTER the WAL
-//   The memtable application loop is at `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:149-162`:
-//   `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/journal/writer.rs:203-234` `JournalWriter::persist` maps
+//   `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/lib.rs:147` (`batch::WriteBatch as OwnedWriteBatch`).
+// Source location: `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:100-184`.
+//   (1) `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:106` — journal-writer acquisition,
+//   (2) `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:109-111` — poisoned-flag pre-check, AFTER
+//   (3) `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:115-122` — WAL write, now fallible
+//   (4) `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:124-131` — fsync failure path, AFTER the WAL
+//   The memtable application loop is at `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:149-162`:
+//   `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/journal/writer.rs:203-234` `JournalWriter::persist` maps
 //   (`crates/vb_storage/src/batch/commit.rs:6-8`) sets
 //   * `crates/vb_storage/src/batch/commit.rs:6-8` `strict()` sets
 //   * `crates/vb_storage/src/batch/commit.rs:12-19` `commit()` runs
@@ -26,9 +26,9 @@ mod production;
 
 pub use production::{SpecFjallJournal, SpecJournalError, SpecJournalEvent};
 
-//   * `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:100-184`
-//     `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/lib.rs:147`) has FOUR Err exits —
-//   * `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/journal/writer.rs:203-234` maps `PersistMode::SyncAll` to
+//   * `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:100-184`
+//     `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/lib.rs:147`) has FOUR Err exits —
+//   * `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/journal/writer.rs:203-234` maps `PersistMode::SyncAll` to
 // at `crates/vb_storage/src/edge_case_tests.rs:68`.
 pub open spec fn spec_fjall_commit_atomic_on_err(
     journal_before: SpecFjallJournal,
@@ -66,10 +66,10 @@ pub assume_specification[ production::SpecFjallJournal::append_strict ](
                 &&& event.key_ok
                 &&& !old(journal).events@.contains(event.key)
                 &&& !commit_ok
-                //   fjall 3.1.9 `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:100-184`
-                //   `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/lib.rs:147`) has four Err exits —
+                //   fjall 3.1.13 `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:100-184`
+                //   `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/lib.rs:147`) has four Err exits —
                 //   crates/vb_storage/src/batch/commit.rs:6-8) maps to
-                //   fsync via `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/journal/writer.rs:220-225`
+                //   fsync via `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/journal/writer.rs:220-225`
                 // at crates/vb_storage/src/edge_case_tests.rs:68.
                 &&& spec_fjall_commit_atomic_on_err(*old(journal), *final(journal))
             },

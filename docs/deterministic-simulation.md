@@ -152,7 +152,7 @@ only the first row unless the entire pair survived. The test retries all groups
 and reopens the store to check for missing or duplicate events.
 
 This fault model covers a lost suffix of one buffered write. It depends on Fjall
-3.1.9's single preallocated journal and trailer encoding. Recheck those assumptions
+3.1.13's single preallocated journal and trailer encoding. Recheck those assumptions
 when upgrading Fjall. It excludes arbitrary sector reordering and device failures.
 
 On Linux with Python 3 and `strace`, run `scripts/check-wal-sync.sh` to verify

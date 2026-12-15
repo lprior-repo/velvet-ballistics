@@ -35,6 +35,7 @@ records candidate preparation. The storage contract is still pre-stable.
 
 ### Fixed
 
+- Upgrade Fjall to 3.1.13 to prevent a shutdown hang observed during the two-crash recovery campaign. Its worker pool can now close without blocking on a full channel.
 - Reject a stale journal batch if another writer committed any of its event keys after staging. Queue flushes now share the journal writer lock with direct appends. Existing records and their serialized format are unchanged.
 - Validate the full open-gate batch before publishing a recovered run. Preserve the journal cursor and suppress the successful submission trace on refused admission.
 - Tighten IPC frame bounds, HTTP body deadlines, journal key and receipt checks, CLI input handling and compiler validation.

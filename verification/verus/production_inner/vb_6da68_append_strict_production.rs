@@ -8,9 +8,9 @@
 //   * source: crates/vb_storage/src/journal/append.rs:38-60
 //   * source: crates/vb_storage/src/batch/commit.rs:5-19
 //   * source: crates/vb_storage/src/error/mod.rs:19-204 (variants
-//   `batch::WriteBatch` at `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/lib.rs:147`.
-//   Source location: `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:100-184`.
-//   Supporting: `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/journal/writer.rs:203-234` maps
+//   `batch::WriteBatch` at `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/lib.rs:147`.
+//   Source location: `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/batch/mod.rs:100-184`.
+//   Supporting: `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.13/src/journal/writer.rs:203-234` maps
 //   Production `strict()` (crates/vb_storage/src/batch/commit.rs:6-9)
 // at `crates/vb_storage/src/edge_case_tests.rs:84` proving the
 // assumption (the bug in a superseded artifact — that this
