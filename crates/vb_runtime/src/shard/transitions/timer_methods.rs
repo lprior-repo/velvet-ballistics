@@ -62,7 +62,9 @@ impl Shard {
             self.prepare_await_timer_generation(run, state, register_timer)?;
         let ask_boundary_seq = self.prepare_ask_boundary_sequence(run, kind);
         let (state, ask_boundary_seq) = self.preserve_await_state(run, state, ask_boundary_seq)?;
-        let timer = generation.map(|generation| Self::new_await_timer(step, kind, generation));
+        let timer = generation.map(|generation| {
+            self.pending_timer_for_awaiting(&state, step, kind, generation)
+        });
         let state = self.prepare_await_timer_storage(run, state, timer)?;
         Ok(AwaitTimerRegistration {
             state,
@@ -91,19 +93,6 @@ impl Shard {
                 }
                 Err(primary)
             }
-        }
-    }
-
-    fn new_await_timer(
-        step: vb_core::ids::StepIdx,
-        kind: PendingTimerKind,
-        generation: u64,
-    ) -> PendingTimer {
-        PendingTimer {
-            step,
-            kind,
-            generation,
-            deadline: Instant::now(),
         }
     }
 
@@ -161,7 +150,7 @@ impl Shard {
         ask_boundary_seq: Option<vb_storage::EventSeq>,
     ) -> RuntimeResult<TransitionOutcome> {
         if let Some(timer) = timer
-            && let Err(error) = self.pending_timer_insert(run, timer)
+            && let Err(error) = self.install_scheduled_timer(run, timer)
         {
             self.run_state_insert(run, state)?;
             return Err(error);

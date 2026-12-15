@@ -147,3 +147,43 @@ pub(crate) fn install_wall_clock_millis_guard(millis: u64) -> WallClockGuard {
     install_wall_clock_millis_for_test(millis);
     WallClockGuard
 }
+
+#[inline]
+pub(crate) fn monotonic_now() -> std::time::Instant {
+    #[cfg(test)]
+    if let Some(now) = TEST_INSTANT.get() {
+        return now;
+    }
+    std::time::Instant::now()
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_INSTANT: core::cell::Cell<Option<std::time::Instant>> =
+        const { core::cell::Cell::new(None) };
+}
+
+/// Pin both clocks for one synchronous scheduler operation. Nested operations
+/// restore the caller's clocks on every exit, including unwinding.
+#[cfg(test)]
+pub(crate) fn with_test_time<R>(
+    instant: std::time::Instant,
+    wall_ms: Option<u64>,
+    f: impl FnOnce() -> R,
+) -> R {
+    struct Restore {
+        instant: Option<std::time::Instant>,
+        wall: Option<Option<u64>>,
+    }
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TEST_INSTANT.set(self.instant);
+            TEST_WALL_CLOCK_MILLIS.set(self.wall);
+        }
+    }
+    let _restore = Restore {
+        instant: TEST_INSTANT.replace(Some(instant)),
+        wall: TEST_WALL_CLOCK_MILLIS.replace(Some(wall_ms)),
+    };
+    f()
+}

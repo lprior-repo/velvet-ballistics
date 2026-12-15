@@ -22,9 +22,7 @@ use crate::shard::types::{
 };
 
 fn current_timestamp() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_secs())
+    crate::shard::helpers::wall_clock_millis_since_epoch().unwrap_or(0) / 1_000
 }
 
 pub(crate) const MAX_ACTION_OUTPUT_BYTES: u32 = 64 * 1024;

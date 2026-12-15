@@ -440,7 +440,7 @@ tasks:
       fi
       mkdir -p target/moon-locks target/tlc-tmp
       export TMPDIR="$PWD/target/tlc-tmp"
-      for runner in check-crash-model check-retry-models check-reservation-model; do
+      for runner in check-crash-model check-retry-models check-reservation-model check-timer-model; do
         echo "Running $runner"
         flock --exclusive target/moon-locks/tlc-runner.lock timeout 15m bash "scripts/$runner.sh"
       done
@@ -453,6 +453,9 @@ tasks:
       - 'scripts/check-crash-model.sh'
       - 'scripts/check-retry-models.sh'
       - 'scripts/check-reservation-model.sh'
+      - 'scripts/check-timer-model.sh'
+      - 'scripts/timer-oracle.rs'
+      - 'crates/vb_runtime/tests/fixtures/timer_authority.txt'
       - 'scripts/queue-crash-oracle.rs'
       - 'scripts/reservation-oracle.rs'
       - 'scripts/reservation-graph.rs'
@@ -489,6 +492,11 @@ tasks:
       - 'crates/vb_core/src/budget.rs'
       - 'crates/vb_core/src/budget/dimension.rs'
       - 'verification/verus/shard_reservations.rs'
+      - 'verification/verus/timer_authority.rs'
+      - 'crates/vb_runtime/src/shard/mod.rs'
+      - 'crates/vb_runtime/src/shard/timer_authority.rs'
+      - 'crates/vb_runtime/src/shard/impl_parts/chunk_001/tick_drive.rs'
+      - 'crates/vb_runtime/src/shard/types/pending_timer.rs'
       - 'rust-toolchain.toml'
     options:
       runInCI: true
@@ -922,6 +930,11 @@ tasks:
       - 'crates/vb_core/src/budget.rs'
       - 'crates/vb_core/src/budget/dimension.rs'
       - 'verification/verus/shard_reservations.rs'
+      - 'verification/verus/timer_authority.rs'
+      - 'crates/vb_runtime/src/shard/mod.rs'
+      - 'crates/vb_runtime/src/shard/timer_authority.rs'
+      - 'crates/vb_runtime/src/shard/impl_parts/chunk_001/tick_drive.rs'
+      - 'crates/vb_runtime/src/shard/types/pending_timer.rs'
 
   sanitizer-address-check:
     script: 'RUSTFLAGS="-Zsanitizer=address" rustup run nightly-2026-04-28 cargo test -Zbuild-std --target x86_64-unknown-linux-gnu --workspace --all-features --no-run'

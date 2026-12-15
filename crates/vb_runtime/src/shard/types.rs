@@ -47,6 +47,7 @@ include!("types/command_queue_quota.rs");
 include!("types/run_aggregate.rs");
 
 include!("types/run_aggregate_terminal.rs");
+include!("types/timer_generations.rs");
 
 include!("types/shard.rs");
 

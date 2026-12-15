@@ -4,6 +4,11 @@ pub(crate) struct RunAggregate {
     terminal_runs: IndexSet<RunId>,
     pending_timer_wheel: crate::shard::fixed_timers::AdmittedTimers,
     pending_actions: IndexMap<RunId, ActionTicket>,
+    // A volatile timer can be rearmed at the same instant, even after cancel
+    // and reuse of a run ID. Keep one floor per shard across run cleanup.
+    retired_generation: u64,
+    generation_limit: u64,
+    manual_generations: IndexMap<RunId, u64>,
 }
 
 impl RunAggregate {
@@ -25,6 +30,9 @@ impl RunAggregate {
             terminal_runs: IndexSet::new(),
             pending_timer_wheel: timers,
             pending_actions: IndexMap::new(),
+            retired_generation: 0,
+            generation_limit: u64::MAX,
+            manual_generations: IndexMap::new(),
         }
     }
 

@@ -1,6 +1,8 @@
 //! Validate caller wiring and Verus JSON for the production binding gates.
 #![forbid(unsafe_code)]
 
+#[path = "dst-verus/timer.rs"]
+mod timer;
 #[path = "dst-verus/writer.rs"]
 mod writer;
 
@@ -134,6 +136,7 @@ fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
     match label {
         "queue" => queue(&production, &wrapper, &path),
         "reservation" => reservation(&production, &wrapper, &path),
+        "timer" => timer::check(Path::new(caller), &wrapper, &path),
         _ => Err("unknown source label".into()),
     }
 }
@@ -223,6 +226,8 @@ fn failure(body: &str) -> Check {
     let status = report.verification_results;
     let expected = if body.ends_with("/dimension.rs") {
         4
+    } else if body.ends_with("/shard/timer_authority.rs") {
+        3
     } else {
         6
     };

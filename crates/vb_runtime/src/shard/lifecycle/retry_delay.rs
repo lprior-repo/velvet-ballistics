@@ -41,14 +41,16 @@ impl Shard {
             .get()
             .checked_add(1)
             .ok_or(RuntimeError::InvalidTimerFire)?;
-        let deadline = Self::retry_timer_deadline(preflight.delay_ms)?;
         let mut timer = PendingTimer {
             step: preflight.ticket.step,
             kind: PendingTimerKind::Wait,
             generation,
-            deadline,
+            deadline: Self::retry_timer_deadline(preflight.delay_ms)?,
         };
         let event = self.retry_timer_event(run, preflight, timer)?;
+        // Keep the journal sequence in the record for every journal backend.
+        // A volatile delivery also has to survive local reuse of this run ID.
+        timer.generation = self.scheduled_timer_generation(run, 0)?;
         timer.deadline = Self::scheduled_retry_deadline(&event)?;
         self.prepare_pending_timer(run, timer)?;
         Ok(Some(RetryTimerPlan { timer, event }))
@@ -95,7 +97,7 @@ impl Shard {
     }
 
     fn retry_timer_deadline(delay_ms: u64) -> RuntimeResult<std::time::Instant> {
-        std::time::Instant::now()
+        crate::shard::helpers::timer::monotonic_now()
             .checked_add(std::time::Duration::from_millis(delay_ms))
             .ok_or(RuntimeError::InvalidTimerFire)
     }

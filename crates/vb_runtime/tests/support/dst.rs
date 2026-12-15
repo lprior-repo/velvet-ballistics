@@ -36,7 +36,10 @@ impl Simulation {
 impl Drop for Simulation {
     fn drop(&mut self) {
         if std::thread::panicking() {
-            eprintln!(
+            // A broken stderr during unwinding must not trigger a second panic.
+            use std::io::Write;
+            let _diagnostic = writeln!(
+                std::io::stderr().lock(),
                 "Replay with VB_DST_SEED={} VB_DST_CASES=1 ({} draws)",
                 self.seed(),
                 self.draws

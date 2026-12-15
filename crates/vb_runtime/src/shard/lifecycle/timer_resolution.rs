@@ -12,7 +12,7 @@ impl Shard {
         if !current_timer.matches_authority(generation, deadline, kind) {
             return Err(RuntimeError::InvalidTimerFire);
         }
-        if current_timer.deadline > std::time::Instant::now() {
+        if current_timer.deadline > crate::shard::helpers::timer::monotonic_now() {
             return Err(RuntimeError::InvalidTimerFire);
         }
         let state_ref = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
@@ -54,7 +54,7 @@ impl Shard {
             .ok_or_else(|| RuntimeError::from(vb_storage::JournalError::SequenceOverflow))
     }
 
-    fn pending_timer_for_awaiting(
+    pub(super) fn pending_timer_for_awaiting(
         &self,
         state: &RunState,
         step: StepIdx,

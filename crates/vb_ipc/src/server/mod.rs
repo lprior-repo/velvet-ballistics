@@ -26,6 +26,19 @@ mod impl_tests;
 #[cfg(test)]
 mod reactor_tests;
 
+#[cfg(test)]
+thread_local! {
+    static TEST_NOW: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+fn now() -> std::time::Instant {
+    #[cfg(test)]
+    if let Some(instant) = TEST_NOW.get() {
+        return instant;
+    }
+    std::time::Instant::now()
+}
+
 use crate::{
     IPC_HEADER_LEN, IpcActionOutputPayload, IpcCommand, IpcError, IpcFrameHeader, IpcPayload,
     IpcTraceEvent, IpcTraceEventKind, MaxPayloadBytes, SubmitRunPayload,

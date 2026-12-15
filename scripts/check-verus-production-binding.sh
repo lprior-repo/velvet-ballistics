@@ -54,6 +54,14 @@ verify_shard_reservations() {
         dimension::add_dim dimension::sub_dim dimension::fits reserve reserve_and_release
 }
 
+verify_timer_authority() {
+    local proof="$1" shard="$REPO_ROOT/crates/vb_runtime/src/shard"
+    local body="$shard/timer_authority.rs"
+    check_binding source timer "$shard/mod.rs" "$proof" "$body" || return 1
+    verify_production_body timer "$proof" "$body" \
+        authority::next_generation authority::matches_generation rearm exhausted
+}
+
 verify_production_body() {
     local label="$1" proof="$2" body="$3" result
     shift 3
@@ -72,11 +80,14 @@ verify_queue_selection "$VERIFICATION_DIR/queue_crash.rs"
 strong_files+=("verification/verus/queue_crash.rs")
 verify_shard_reservations "$VERIFICATION_DIR/shard_reservations.rs"
 strong_files+=("verification/verus/shard_reservations.rs")
+verify_timer_authority "$VERIFICATION_DIR/timer_authority.rs"
+strong_files+=("verification/verus/timer_authority.rs")
 
 while IFS= read -r -d '' file; do
     rel="${file#${REPO_ROOT}/}"
 
-    if [[ "$rel" == verification/verus/queue_crash.rs || "$rel" == verification/verus/shard_reservations.rs ]]; then
+    if [[ "$rel" == verification/verus/queue_crash.rs || "$rel" == verification/verus/shard_reservations.rs ||
+          "$rel" == verification/verus/timer_authority.rs ]]; then
         continue # Checked unconditionally above, including when the file is missing.
     fi
 

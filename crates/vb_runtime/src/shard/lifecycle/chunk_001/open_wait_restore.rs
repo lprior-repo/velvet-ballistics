@@ -34,7 +34,7 @@ impl Shard {
         timer: Option<PendingTimer>,
     ) -> RuntimeResult<bool> {
         let timer = timer.ok_or(RuntimeError::InvalidTimerFire)?;
-        self.pending_timer_insert(run, timer)?;
+        self.install_scheduled_timer(run, timer)?;
         self.apply(run, RuntimeEvent::AwaitTimer)?;
         Ok(true)
     }

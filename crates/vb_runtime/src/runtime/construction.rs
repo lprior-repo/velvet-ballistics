@@ -32,16 +32,17 @@ impl Runtime {
         quota: &crate::quota::SharedQuotaLedger,
     ) -> RuntimeResult<Vec<Shard>> {
         let mut shards = Vec::new();
-        shards
-            .try_reserve_exact(shard_count.get())
-            .map_err(|_| RuntimeError::ShardAllocationFailed { requested: shard_count.get() })?;
+        shards.try_reserve_exact(shard_count.get()).map_err(|_| {
+            RuntimeError::ShardAllocationFailed {
+                requested: shard_count.get(),
+            }
+        })?;
         let mut index = 0usize;
         while index < shard_count.get() {
-            shards.push(Shard::new_with_journal_and_quota(
-                config,
-                journal.clone(),
-                quota.clone(),
-            )?);
+            let mut shard =
+                Shard::new_with_journal_and_quota(config, journal.clone(), quota.clone())?;
+            shard.partition_timer_generations(index, shard_count)?;
+            shards.push(shard);
             index = index.saturating_add(1);
         }
         Ok(shards)

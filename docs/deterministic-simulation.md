@@ -39,8 +39,9 @@ at 16 when both bases are zero. Each range wraps at 2^64. Set
 `plan` and `shard`. Each worker can execute up to 1,000,000 runtime and
 4,096 workflow seeds. Empty ranges are omitted and a wholly empty worker
 returns an error. The JSON manifest describes assignments only. Keep the
-logs from every worker and run the fixed crash and corruption matrices
-with the full command.
+logs from every worker and run the fixed crash, corruption, timer and IPC
+cases once with `VB_DST_CASES=1 VB_DST_WORKFLOW_CASES=1 cargo dst check`.
+Run `cargo dst verify` for the release campaign and mutation controls.
 
 ## Replay and minimize
 
@@ -68,7 +69,56 @@ wrong-fence completions. Each history runs twice.
 conflicting retry and checks identical redelivery. A separate Rust model
 predicts queue observations, client reports and durable prefixes, including
 the encoded record bytes. The workers follow fixed schedules.
-A shared clock spanning IPC, retries and durable recovery remains future work.
+### Deadline and restart tests
+
+Rust unit tests pin wall time and monotonic time separately for synchronous
+runtime operations. The IPC reactor has its own scoped monotonic clock. Both
+overrides compile only in tests. There is no shared virtual network, disk or
+process clock. The following fixed histories run in every full campaign.
+
+* Submit two waits in reverse run order. At 9 ms neither may resolve. At 10 ms
+  the lower ID resolves first unless a command takes the tick. Compare both
+  cancellation orders and reject early, stale and duplicate deliveries.
+* Deliver two zero-delay waits at one instant. Cancel and resubmit the same
+  ID, then exercise reuse after a pending submission moves between shards.
+  Runtime-issued volatile timer generations advance past retired generations.
+  Each shard has a disjoint range within a runtime. The public low-level
+  insertion API still accepts caller-selected identities. A manual jump
+  reserves one of at most `max_active_runs` exceptional IDs until the shard
+  catches up. Callers must keep replacement identities fresh.
+* Stop a failed action with a retry due at Unix time 1,100 ms. Reopen the
+  journal at elapsed time 20 ms with normal, rewound, due or overdue wall time.
+  Refuse a missing wall clock or a time before submission without enqueuing
+  work. Verify the persisted deadline plus the one-millisecond guard, then
+  advance only the monotonic clock to the exact delivery instant. Retry events
+  retain their sequence-based identity even for a volatile journal.
+* Drive two real Unix clients through a fragmented request and a spurious
+  wakeup. Check both service and eviction at equality, including reconnect
+  with a new client token. A separate test decodes IPC frames directly, rejects
+  invalid requests, discards volatile state before execution and before flush,
+  then redelivers the same request. It compares all ten journal rows, retained
+  input, result and terminal recovery across a fresh Fjall open. These drops
+  model lost process state. They do not simulate power loss.
+
+### Timer model and executable checks
+
+`scripts/check-timer-model.sh` runs TLC on two already-due waits for one
+run with a FIFO of up to two deliveries. The Rust exporter checks the graph
+and regenerates the shortest path to the source of each transition plus
+that transition. It compares all 53 traces from 22 states with
+`crates/vb_runtime/tests/fixtures/timer_authority.txt`. The runtime test
+replays the 216 operations with a volatile journal. It compares enqueue and
+dispatch outcomes, queue depth, resolution history, timer identity and
+completion. A separate FIFO predicts delivery order. The test drains each
+remaining suffix to observe its effects.
+
+PO-VERUS-034 checks the production generation arithmetic and comparison
+for all u64 inputs, including exhaustion. It proves stale rejection after
+rearming given the previous generation. The caller must retain that value.
+Shard ranges, storage, migration and the clock are outside this proof.
+The TLC model assumes successful journal writes and makes no progress claim.
+The negative controls cover generation reuse, stale enqueue and dispatch,
+automatic expiry bypassing queued work, early retry and late idle eviction.
 
 ### Two-run queue replay
 
@@ -259,6 +309,7 @@ VB_DST_CASES=4 cargo mutants --package vb_runtime \
     --timeout 30 --cargo-arg=--test=timer_wheel_dst
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-retry-models.sh
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-reservation-model.sh
+TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-timer-model.sh
 bash scripts/verify-verus.sh
 bash scripts/check-verus-production-binding.sh
 scripts/check-queue-verus-mutants.sh

@@ -1,5 +1,35 @@
 impl Shard {
+    /// Install a caller-selected timer. A generation jump reserves one of
+    /// `max_active_runs` manual IDs until normal generations catch up. A jump
+    /// to the maximum can therefore retain that slot for the shard lifetime.
+    /// Callers replacing an entry must provide a fresh identity themselves.
     pub fn pending_timer_insert(
+        &mut self,
+        run_id: RunId,
+        timer: PendingTimer,
+    ) -> RuntimeResult<Option<PendingTimer>> {
+        if !self
+            .run_aggregate
+            .run_is_live_for_boundary(&self.runs, run_id)
+        {
+            return Err(RuntimeError::RunNotFound);
+        }
+        let jump = self
+            .next_pending_timer_generation(run_id)
+            .is_some_and(|next| timer.generation > next);
+        if jump {
+            self.run_aggregate
+                .reserve_manual_generation(run_id, self.max_active_runs)?;
+        }
+        let old = self.install_scheduled_timer(run_id, timer)?;
+        if jump {
+            self.run_aggregate
+                .record_manual_generation(run_id, timer.generation);
+        }
+        Ok(old)
+    }
+
+    pub(crate) fn install_scheduled_timer(
         &mut self,
         run_id: RunId,
         timer: PendingTimer,

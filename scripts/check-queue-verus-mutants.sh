@@ -14,7 +14,15 @@ group=crates/vb_storage/src/queue/writer/group
 proof=verification/verus/queue_crash.rs
 budget=crates/vb_core/src/budget
 reservations=verification/verus/shard_reservations.rs
+shard=crates/vb_runtime/src/shard
+timer=verification/verus/timer_authority.rs
+generation="$shard/impl_parts/chunk_001/tick_drive.rs"
+pending="$shard/types/pending_timer.rs"
 mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
+mkdir -p "$work/$shard/impl_parts/chunk_001" "$work/$shard/types"
+for file in "$timer" "$shard/mod.rs" "$shard/timer_authority.rs" "$generation" "$pending"; do
+    cp "$file" "$work/$file"
+done
 cp "$budget.rs" "$work/$budget.rs"
 cp "$budget/dimension.rs" "$work/$budget/dimension.rs"
 cp "$reservations" "$work/$reservations"
@@ -42,6 +50,11 @@ postcondition_mutant() {
         echo "Survived: $name" >&2
         exit 1
     fi
+    if [[ "$module" == "$timer" ]] && ! grep -Fq -- "$after" failure.log; then
+        cat failure.log >&2
+        echo "Expected a postcondition failure at the mutated timer expression" >&2
+        exit 1
+    fi
     cargo run --quiet --locked --manifest-path "$manifest" \
         -p velvet-ballistics-workspace-tests --bin dst-verus -- failure "$body" < report.json
     echo "Killed: $name"
@@ -58,6 +71,11 @@ postcondition_mutant "$reservations" "$budget/dimension.rs" \
     'current.checked_sub(requested)' 'current.checked_add(requested)' 'release adds'
 postcondition_mutant "$reservations" "$budget/dimension.rs" \
     '    requested <= available' '    requested < available' 'exact capacity refused'
+# Use the same two expressions as the equal-deadline Rust controls.
+postcondition_mutant "$timer" "$shard/timer_authority.rs" \
+    '    latest.checked_add(1)' '    latest.min(current).checked_add(1)' 'timer ignores retired generation'
+postcondition_mutant "$timer" "$shard/timer_authority.rs" \
+    '    current == captured' '    current >= captured' 'timer accepts older capture'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" > audit.log 2>&1; then
@@ -124,6 +142,23 @@ writer_mutant 'use self::selection::{Selection, select_group};' \
     'use self::selection::Selection;' 'missing selector import' 'queue selection import mismatch'
 
 # Production can bypass a verified helper without changing its proof.
+cp "$generation" original.rs
+replace_once "$generation" 'self.run_aggregate.retired_generation(run)' '0'
+expect_rejected_binding 'timer forgets retired generation' 'timer wiring mismatch in next_pending_timer_generation'
+mv original.rs "$generation"
+
+cp "$pending" original.rs
+replace_once "$pending" 'matches_generation(self.generation, generation)' 'matches_generation(generation, generation)'
+expect_rejected_binding 'timer compares capture to itself' 'timer wiring mismatch in matches_authority'
+mv original.rs "$pending"
+
+cp "$timer" original.rs
+cp "$shard/timer_authority.rs" verification/verus/shadow.rs
+replace_once "$timer" "../../$shard/timer_authority.rs" 'shadow.rs'
+verus --no-cheating --crate-type=lib "$timer"
+expect_rejected_binding 'timer proof uses a private copy' 'timer proof path mismatch'
+mv original.rs "$timer"
+
 cp "$budget.rs" original.rs
 replace_once "$budget.rs" '!dimension::fits(requested, available)' 'requested >= available'
 expect_rejected_binding 'budget bypasses comparison' 'reservation wiring mismatch'

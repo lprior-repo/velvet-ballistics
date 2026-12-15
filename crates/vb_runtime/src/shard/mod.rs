@@ -12,6 +12,7 @@ pub mod lifecycle;
 mod secrets;
 pub mod snapshot;
 pub mod tests;
+mod timer_authority;
 pub mod timer_wheel;
 pub mod transitions;
 pub mod transitions_cleanup;

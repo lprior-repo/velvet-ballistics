@@ -98,7 +98,16 @@ impl RunAggregate {
             return Err(crate::RuntimeError::RunNotFound);
         }
         self.reserve_pending_timer_slot(run, capacity)?;
-        self.pending_timer_wheel.insert(run, timer, capacity)
+        let previous = self.pending_timer_wheel.insert(run, timer, capacity)?;
+        if let Some(old) = previous
+            && old.generation != timer.generation
+        {
+            self.retire_generation(run, old.generation);
+        }
+        if let Some(manual) = self.manual_generations.get_mut(&run) {
+            *manual = (*manual).max(timer.generation);
+        }
+        Ok(previous)
     }
 
     pub(crate) fn pending_timer_get(&self, run: RunId) -> Option<PendingTimer> {
@@ -110,7 +119,9 @@ impl RunAggregate {
     }
 
     pub(crate) fn pending_timer_remove(&mut self, run: RunId) -> Option<PendingTimer> {
-        self.pending_timer_wheel.remove(run)
+        let timer = self.pending_timer_wheel.remove(run)?;
+        self.retire_generation(run, timer.generation);
+        Some(timer)
     }
 
     pub(crate) fn pending_timer_contains(&self, run: RunId) -> bool {
@@ -122,6 +133,10 @@ impl RunAggregate {
     }
 
     pub(crate) fn pending_timer_clear(&mut self) {
+        self.retired_generation = self
+            .pending_timer_wheel
+            .highest_generation(&self.manual_generations)
+            .max(self.retired_generation);
         self.pending_timer_wheel.clear();
     }
 

@@ -47,3 +47,17 @@ traces::storage::tests::storage_trace_rejects_simulated_faults_and_wrong_backend
 journal::tests::persist_corrupt_snapshot_survives_reopen_and_fails_closed
 traces::tests::changing_confirmation_rejected
 traces::storage::tests::every_group_boundary_reopens_with_or_without_a_lost_reply
+ipc_submission_survives_queued_restart
+runtime::tests::scenarios::timer_dst_equal_deadlines_expire_in_run_order
+runtime::tests::scenarios::timer_dst_early_and_stale_fires_preserve_authority
+runtime::tests::scenarios::timer_dst_deadline_cancel_precedes_automatic_expiry
+runtime::tests::scenarios::retry_dst::retry_recovery_obeys_both_clocks
+shard::lifecycle::await_deadline_tests::numeric_delays_saturate_only_on_positive_overflow
+shard::lifecycle::await_deadline_tests::deadline_saturates_at_platform_instant_limit
+shard::lifecycle::await_deadline_tests::oversized_finite_wait_stays_pending_after_idle_tick
+shard::lifecycle::tests::private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once
+runtime::tests::scenarios::repeated_timer_dst::repeated_timer_dst_rejects_duplicate_fire
+runtime::tests::scenarios::repeated_timer_dst::repeated_timer_dst_replays_every_tlc_edge
+runtime::tests::scenarios::retry_dst::retry_dst_resubmission_retains_wire_identity
+runtime::tests::scenarios::migrated_timer_dst_rejects_prior_owner
+runtime::tests::scenarios::timer_dst_manual_exhaustion_is_local

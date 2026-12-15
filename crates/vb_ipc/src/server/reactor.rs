@@ -7,6 +7,10 @@ use mio::{Interest, Token};
 use std::time::{Duration, Instant};
 use vb_runtime::runtime::Runtime;
 
+#[cfg(test)]
+#[path = "deadline_dst.rs"]
+mod deadline_dst;
+
 impl IpcServer {
     #[must_use]
     pub const fn rejected_clients(&self) -> u64 {
@@ -33,7 +37,7 @@ impl IpcServer {
         let timeout = if self.has_ready_work() {
             Some(Duration::ZERO)
         } else {
-            self.effective_poll_timeout(timeout, Instant::now())
+            self.effective_poll_timeout(timeout, super::now())
         };
         self.poll
             .poll(&mut self.events, timeout)
@@ -41,7 +45,7 @@ impl IpcServer {
         self.record_events();
         self.accept_pending()?;
         self.service_clients(runtime, resolver)?;
-        self.evict_idle_clients(Instant::now());
+        self.evict_idle_clients(super::now());
         Ok(())
     }
 
@@ -238,6 +242,6 @@ fn new_client(stream: mio::net::UnixStream) -> ClientConnection {
         read_ready: true,
         write_ready: false,
         close_policy: ClosePolicy::KeepAlive,
-        last_activity: Instant::now(),
+        last_activity: super::now(),
     }
 }

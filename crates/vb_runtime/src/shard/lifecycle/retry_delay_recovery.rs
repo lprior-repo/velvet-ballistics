@@ -49,7 +49,7 @@ fn retry_deadline(deadline_unix_ms: u64) -> RuntimeResult<std::time::Instant> {
         .saturating_sub(now)
         .checked_add(1)
         .ok_or(RuntimeError::InvalidTimerFire)?;
-    std::time::Instant::now()
+    crate::shard::helpers::timer::monotonic_now()
         .checked_add(std::time::Duration::from_millis(remaining))
         .ok_or(RuntimeError::InvalidTimerFire)
 }

@@ -11,7 +11,7 @@ fn parse(path: &str) -> Result<File, Box<dyn std::error::Error>> {
 
 // A second cfg-selected module, inline replacement or path attribute can
 // bypass the file checked by Verus. Require a single ordinary declaration.
-fn external_module(file: &File, name: &str) -> bool {
+pub(super) fn external_module(file: &File, name: &str) -> bool {
     let mut modules = file.items.iter().filter_map(|item| match item {
         Item::Mod(module) if module.ident == name => Some(module),
         _ => None,

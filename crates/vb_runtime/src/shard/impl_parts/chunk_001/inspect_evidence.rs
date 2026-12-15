@@ -11,7 +11,7 @@ impl Shard {
         ShardCommand::TimerFired {
             run,
             generation: 0,
-            deadline: std::time::Instant::now(),
+            deadline: crate::shard::helpers::timer::monotonic_now(),
             kind: PendingTimerKind::Wait,
         }
     }

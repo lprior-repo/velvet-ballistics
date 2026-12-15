@@ -23,6 +23,8 @@ impl PendingTimer {
         deadline: Instant,
         kind: PendingTimerKind,
     ) -> bool {
-        self.generation == generation && self.deadline == deadline && self.kind == kind
+        crate::shard::timer_authority::matches_generation(self.generation, generation)
+            && self.deadline == deadline
+            && self.kind == kind
     }
 }

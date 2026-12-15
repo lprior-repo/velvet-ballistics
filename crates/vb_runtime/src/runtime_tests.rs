@@ -60,6 +60,18 @@ pub(crate) mod scenarios {
 
     include!("runtime_tests/scheduler_timers_and_snapshots.rs");
 
+    include!("runtime_tests/timer_dst.rs");
+
+    mod repeated_timer_dst {
+        use super::*;
+        include!("runtime_tests/repeated_timer_dst.rs");
+    }
+
+    mod retry_dst {
+        use super::*;
+        include!("runtime_tests/retry_dst.rs");
+    }
+
     include!("runtime_tests/recovery_verifier_contract_tests.rs");
     include!("runtime_tests/action_completion_before_frame_mutation.rs");
 }

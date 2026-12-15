@@ -194,7 +194,7 @@ impl Shard {
         timer: Option<PendingTimer>,
     ) -> Result<(), DriveApplyFailure> {
         if let Some(timer) = timer {
-            self.pending_timer_insert(run, timer)
+            self.install_scheduled_timer(run, timer)
                 .map_err(DriveApplyFailure::AfterCommit)?;
         }
         Ok(())

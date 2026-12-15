@@ -1059,6 +1059,11 @@ verus_registry:
     verus: verification/verus/shard_reservations.rs
     production: crates/vb_core/src/budget/dimension.rs
 
+  - id: PO-VERUS-034
+    description: "Verify the production generation increment and equality check. For two registrations at the same deadline, passing the first generation back as retired makes the second strictly newer and rejects the first capture. Exhaustion of either input refuses allocation. Retention of retired generations, dispatch, clock behavior and journal recovery are outside this arithmetic proof."
+    verus: verification/verus/timer_authority.rs
+    production: crates/vb_runtime/src/shard/timer_authority.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

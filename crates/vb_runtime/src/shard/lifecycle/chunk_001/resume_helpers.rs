@@ -23,7 +23,7 @@ impl Shard {
             .get()
             .checked_add(1)
             .ok_or(RuntimeError::InvalidTimerFire)?;
-        self.pending_timer_insert(
+        self.install_scheduled_timer(
             run,
             PendingTimer {
                 step,

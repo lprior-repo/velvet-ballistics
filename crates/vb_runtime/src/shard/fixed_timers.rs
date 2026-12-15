@@ -224,6 +224,17 @@ impl AdmittedTimers {
             .filter_map(|(run, _)| self.get(*run).map(|timer| (*run, timer)))
     }
 
+    pub(crate) fn highest_generation(&self, manual: &indexmap::IndexMap<RunId, u64>) -> u64 {
+        self.entries
+            .iter()
+            .take(self.len)
+            .flatten()
+            .filter(|entry| !manual.contains_key(&entry.run))
+            .map(|entry| entry.generation)
+            .max()
+            .unwrap_or(0)
+    }
+
     pub(crate) fn clear(&mut self) {
         self.entries.fill(None);
         self.steps.fill(None);

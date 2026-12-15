@@ -57,6 +57,17 @@ impl crate::journal::RuntimeJournal for TimerScheduleFailsOnce {
 #[test]
 fn private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once()
 -> proptest::test_runner::TestCaseResult {
+    let origin = std::time::Instant::now();
+    crate::shard::helpers::timer::with_test_time(origin, Some(1_000), || {
+        retry_timer_registration_at(origin)
+    })
+}
+
+fn retry_timer_registration_at(
+    origin: std::time::Instant,
+) -> proptest::test_runner::TestCaseResult {
+    use crate::shard::helpers::timer::with_test_time;
+
     let target = RunId::new(86_100);
     let peer = RunId::new(86_101);
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
@@ -65,11 +76,21 @@ fn private_timer_registration_append_refusal_preserves_old_and_peer_then_retries
         armed: std::sync::atomic::AtomicBool::new(false),
     });
     let mut shard = Shard::new_with_journal(small_config(), wrapper.clone())?;
-    let future = std::time::Instant::now()
+    let future = origin
         .checked_add(std::time::Duration::from_secs(86_400))
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("shared future deadline"))?;
+    let early = origin
+        .checked_add(std::time::Duration::from_millis(9))
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("early tick"))?;
+    let due = origin
+        .checked_add(std::time::Duration::from_millis(10))
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("wait deadline"))?;
     for run in [target, peer] {
         timer_due_regression_submit_wait(&mut shard, run)?;
+        proptest::prop_assert_eq!(
+            shard.timer_entry(run).map(|timer| timer.deadline),
+            Some(due)
+        );
         timer_due_regression_set_deadline(&mut shard, run, future)?;
     }
     let before = [target, peer]
@@ -142,9 +163,23 @@ fn private_timer_registration_append_refusal_preserves_old_and_peer_then_retries
             .ok_or_else(|| proptest::test_runner::TestCaseError::fail("next generation"))?
     );
     proptest::prop_assert!(replacement.deadline < future);
+    proptest::prop_assert_eq!(
+        replacement.deadline,
+        due,
+        "empty evidence must preserve the wait duration"
+    );
     proptest::prop_assert_eq!(shard.pending_timer_count(), 2);
     proptest::prop_assert_eq!(shard.command_queue_len(), 0);
-    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    let before_due = journal.snapshot()?;
+    proptest::prop_assert_eq!(
+        with_test_time(early, Some(1_009), || shard.tick()),
+        Ok(true)
+    );
+    proptest::prop_assert!(!shard.terminal_runs_contains(target));
+    proptest::prop_assert_eq!(shard.pending_timer_get(target), Some(replacement));
+    proptest::prop_assert_eq!(shard.pending_timer_get(peer), Some(peer_timer));
+    proptest::prop_assert_eq!(journal.snapshot()?, before_due);
+    proptest::prop_assert_eq!(with_test_time(due, Some(1_010), || shard.tick()), Ok(true));
     proptest::prop_assert!(shard.terminal_runs_contains(target));
     proptest::prop_assert_eq!(shard.run_state_get(target), None);
     proptest::prop_assert_eq!(shard.pending_timer_get(target), None);
@@ -181,7 +216,7 @@ fn private_timer_registration_append_refusal_preserves_old_and_peer_then_retries
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
     let counters = shard.counters().snapshot();
     let boundary = shard.pending_boundary_snapshot(0, 4);
-    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert_eq!(with_test_time(due, Some(1_010), || shard.tick()), Ok(true));
     proptest::prop_assert_eq!(shard.pending_boundary_snapshot(0, 4), boundary);
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
     proptest::prop_assert_eq!(journal.snapshot()?, after);

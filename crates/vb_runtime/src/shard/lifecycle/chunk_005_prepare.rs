@@ -26,7 +26,7 @@ fn awaiting_schedule_event(
 }
 
 pub(crate) fn awaiting_deadline(state: &RunState, step: StepIdx) -> std::time::Instant {
-    let now = std::time::Instant::now();
+    let now = crate::shard::helpers::timer::monotonic_now();
     let Some(slot) = awaiting_timeout_slot(state, step) else {
         return now;
     };
@@ -34,8 +34,38 @@ pub(crate) fn awaiting_deadline(state: &RunState, step: StepIdx) -> std::time::I
         return now;
     };
     let millis = awaiting_timeout_millis(value);
-    now.checked_add(std::time::Duration::from_millis(millis))
-        .unwrap_or(now)
+    saturating_await_deadline(now, std::time::Duration::from_millis(millis))
+}
+
+fn saturating_await_deadline(
+    now: std::time::Instant,
+    delay: std::time::Duration,
+) -> std::time::Instant {
+    if let Some(deadline) = now.checked_add(delay) {
+        return deadline;
+    }
+    // Instant has a platform-specific range. On overflow, find the last
+    // representable deadline between the known good and bad offsets.
+    // Duration::MAX is less than 2^94 nanoseconds. Each bisection
+    // removes at least one bit of uncertainty down to one nanosecond.
+    const MAX_BISECTIONS: u32 = 94;
+    let mut good = std::time::Duration::ZERO;
+    let mut bad = delay;
+    let mut latest = now;
+    for _ in 0..MAX_BISECTIONS {
+        let half = bad.saturating_sub(good).checked_div(2).unwrap_or_default();
+        if half.is_zero() {
+            break;
+        }
+        let candidate = good.saturating_add(half);
+        if let Some(deadline) = now.checked_add(candidate) {
+            good = candidate;
+            latest = deadline;
+        } else {
+            bad = candidate;
+        }
+    }
+    latest
 }
 
 fn awaiting_timeout_slot(state: &RunState, step: StepIdx) -> Option<vb_core::ids::SlotIdx> {
@@ -58,11 +88,17 @@ fn awaiting_timeout_millis(value: &vb_core::value::SlotValue) -> u64 {
     match value {
         vb_core::value::SlotValue::I64(value) => u64::try_from((*value).max(0)).unwrap_or(0),
         vb_core::value::SlotValue::F64(value) => {
-            let seconds = (*value).get() / 1000.0;
+            let seconds = (*value).get().max(0.0) / 1000.0;
             std::time::Duration::try_from_secs_f64(seconds)
-                .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
-                .unwrap_or(0)
+                .ok()
+                .and_then(|duration| u64::try_from(duration.as_millis()).ok())
+                .unwrap_or(u64::MAX)
         }
         _ => 0,
     }
+}
+
+#[cfg(test)]
+mod await_deadline_tests {
+    include!("await_deadline_tests.rs");
 }

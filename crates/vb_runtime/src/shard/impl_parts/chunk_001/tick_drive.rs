@@ -14,10 +14,14 @@ impl Shard {
 
     #[must_use]
     pub fn next_pending_timer_generation(&self, run: RunId) -> Option<u64> {
-        match self.pending_timer_get(run) {
-            Some(timer) => timer.generation.checked_add(1),
-            None => Some(1),
-        }
+        let current = self
+            .pending_timer_get(run)
+            .map_or(0, |timer| timer.generation);
+        crate::shard::timer_authority::next_generation(
+            current,
+            self.run_aggregate.retired_generation(run),
+        )
+        .filter(|next| *next <= self.run_aggregate.generation_limit())
     }
 
     #[must_use]
@@ -49,7 +53,7 @@ impl Shard {
     }
 
     fn drive_one_ready_run(&mut self) -> RuntimeResult<()> {
-        let now = std::time::Instant::now();
+        let now = crate::shard::helpers::timer::monotonic_now();
         let Some(timer) = self.run_aggregate.pending_timer_due_peek(now) else {
             return self.drive_one_pending_run();
         };

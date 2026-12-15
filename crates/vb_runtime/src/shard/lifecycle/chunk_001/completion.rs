@@ -212,7 +212,7 @@ impl Shard {
             .frame
             .mark_waiting(timer.step)
             .map_err(|_| RuntimeError::InvalidActionCompletion)?;
-        self.pending_timer_insert(run, timer)?;
+        self.install_scheduled_timer(run, timer)?;
         self.apply(run, RuntimeEvent::AwaitTimer)
     }
 }
