@@ -1,0 +1,1009 @@
+reading file "/tmp/v1-perf-rust/instrumentation/engine_run_until_blocked_budget_10_small_workflow.data.zst" - please wait, this might take some time...
+Debuggee command was: /tmp/v1bench-rust-B ^runtime_core/engine_run_until_blocked_budget_10_small_workflow; --bench --noplot --sample-size 10 --warm-up-time 1 --measurement-time 1 --nresamples 1000
+finished reading file, now analyzing data:
+
+MOST CALLS TO ALLOCATION FUNCTIONS
+3863707 calls to allocation functions with 1.20M peak consumption from
+0x5580dbe4a86b
+  in /tmp/v1bench-rust-B
+1048575 calls with 0B peak consumption from:
+    0x5580dbefd389
+      in /tmp/v1bench-rust-B
+    0x5580dc0ac631
+      in /tmp/v1bench-rust-B
+    0x5580dc14dd74
+      in /tmp/v1bench-rust-B
+    0x5580dc19550a
+      in /tmp/v1bench-rust-B
+    0x5580dc0cad9e
+      in /tmp/v1bench-rust-B
+    0x5580dc1072cc
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1048575 calls with 0B peak consumption from:
+    0x5580dbee4a8e
+      in /tmp/v1bench-rust-B
+    0x5580dbefd2e8
+      in /tmp/v1bench-rust-B
+    0x5580dc0ac631
+      in /tmp/v1bench-rust-B
+    0x5580dc14dd74
+      in /tmp/v1bench-rust-B
+    0x5580dc19550a
+      in /tmp/v1bench-rust-B
+    0x5580dc0cad9e
+      in /tmp/v1bench-rust-B
+    0x5580dc1072cc
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+853380 calls with 0B peak consumption from:
+    0x5580dbefd389
+      in /tmp/v1bench-rust-B
+    0x5580dc0ac631
+      in /tmp/v1bench-rust-B
+    0x5580dc099677
+      in /tmp/v1bench-rust-B
+    0x5580dc1c66f9
+      in /tmp/v1bench-rust-B
+    0x5580dc14dbcb
+      in /tmp/v1bench-rust-B
+    0x5580dc195d7d
+      in /tmp/v1bench-rust-B
+    0x5580dc0cad9e
+      in /tmp/v1bench-rust-B
+    0x5580dc1072cc
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+853380 calls with 0B peak consumption from:
+    0x5580dbee4a8e
+      in /tmp/v1bench-rust-B
+    0x5580dbefd2e8
+      in /tmp/v1bench-rust-B
+    0x5580dc0ac631
+      in /tmp/v1bench-rust-B
+    0x5580dc099677
+      in /tmp/v1bench-rust-B
+    0x5580dc1c66f9
+      in /tmp/v1bench-rust-B
+    0x5580dc14dbcb
+      in /tmp/v1bench-rust-B
+    0x5580dc195d7d
+      in /tmp/v1bench-rust-B
+    0x5580dc0cad9e
+      in /tmp/v1bench-rust-B
+    0x5580dc1072cc
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+3000 calls with 0B peak consumption from:
+    0x5580dbb80f92
+      in /tmp/v1bench-rust-B
+    0x5580dbfff9fe
+      in /tmp/v1bench-rust-B
+    0x5580dbfeb76e
+      in /tmp/v1bench-rust-B
+    0x5580dc02b76a
+      in /tmp/v1bench-rust-B
+    0x5580dc0ed0ff
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 56797 from 11512 other places
+
+72 calls to allocation functions with 0B peak consumption from
+0x7f7c2eb845ca
+  in /lib/x86_64-linux-gnu/libc.so.6
+18 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe48e04
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe43a57
+      in /tmp/v1bench-rust-B
+    0x5580dbe573bd
+      in /tmp/v1bench-rust-B
+    0x5580dc0f3710
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+18 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe48e04
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe43a57
+      in /tmp/v1bench-rust-B
+    0x5580dbe573bd
+      in /tmp/v1bench-rust-B
+    0x5580dc0f3768
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+13 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe48e04
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe43a57
+      in /tmp/v1bench-rust-B
+    0x5580dbe573bd
+      in /tmp/v1bench-rust-B
+    0x5580dc0f3710
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+13 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe48e04
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe48f9f
+      in /tmp/v1bench-rust-B
+    0x5580dbe43a57
+      in /tmp/v1bench-rust-B
+    0x5580dbe573bd
+      in /tmp/v1bench-rust-B
+    0x5580dc0f3768
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    pthread_attr_setaffinity_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe4bcde
+      in /tmp/v1bench-rust-B
+    0x5580dbe4c439
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb988ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 7 from 7 other places
+
+6 calls to allocation functions with 0B peak consumption from
+__cxa_thread_atexit_impl
+  in /lib/x86_64-linux-gnu/libc.so.6
+2 calls with 0B peak consumption from:
+    0x5580dbe38657
+      in /tmp/v1bench-rust-B
+    0x5580dbca0f0c
+      in /tmp/v1bench-rust-B
+    0x5580dbcab6a3
+      in /tmp/v1bench-rust-B
+    0x5580dbe4c443
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb988ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5580dbe46e42
+      in /tmp/v1bench-rust-B
+    0x5580dbd7c09e
+      in /tmp/v1bench-rust-B
+    0x5580dbd77cb2
+      in /tmp/v1bench-rust-B
+    0x5580dbd79dc6
+      in /tmp/v1bench-rust-B
+    0x5580dbe2f9e8
+      in /tmp/v1bench-rust-B
+    0x5580dbd7bceb
+      in /tmp/v1bench-rust-B
+    0x5580dbc423fb
+      in /tmp/v1bench-rust-B
+    0x5580dc0cbbbb
+      in /tmp/v1bench-rust-B
+    0x5580dc1072cc
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5580dbe38657
+      in /tmp/v1bench-rust-B
+    0x5580dbd79bbc
+      in /tmp/v1bench-rust-B
+    0x5580dbd7a15c
+      in /tmp/v1bench-rust-B
+    0x5580dbe4c443
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb988ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5580dbd7703f
+      in /tmp/v1bench-rust-B
+    0x5580dbd7b04c
+      in /tmp/v1bench-rust-B
+    0x5580dbd7b1fa
+      in /tmp/v1bench-rust-B
+    0x5580dbd7b2c2
+      in /tmp/v1bench-rust-B
+    0x5580dbd7a5b1
+      in /tmp/v1bench-rust-B
+    0x5580dbd79bd6
+      in /tmp/v1bench-rust-B
+    0x5580dbd7a16a
+      in /tmp/v1bench-rust-B
+    0x5580dbe4c443
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb988ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5580dbce6e9f
+      in /tmp/v1bench-rust-B
+    0x5580dbceb896
+      in /tmp/v1bench-rust-B
+    0x5580dbd018b5
+      in /tmp/v1bench-rust-B
+    0x5580dbd1b7e1
+      in /tmp/v1bench-rust-B
+    0x5580dbd45400
+      in /tmp/v1bench-rust-B
+    0x5580dc02b49f
+      in /tmp/v1bench-rust-B
+    0x5580dc0ed0ff
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+4 calls to allocation functions with 0B peak consumption from
+pthread_getattr_np
+  in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    0x5580dbe4bcde
+      in /tmp/v1bench-rust-B
+    0x5580dbe4c439
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb988ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5580dbe416fd
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+4 calls to allocation functions with 0B peak consumption from
+pthread_attr_setaffinity_np
+  in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe4bcde
+      in /tmp/v1bench-rust-B
+    0x5580dbe4c439
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb988ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe416fd
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+3 calls to allocation functions with 0B peak consumption from
+0x7f7c2ee62f62
+  in /lib64/ld-linux-x86-64.so.2
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe2f743
+      in /tmp/v1bench-rust-B
+    0x5580dbd7c228
+      in /tmp/v1bench-rust-B
+    0x5580dbd77cb2
+      in /tmp/v1bench-rust-B
+    0x5580dbd79dc6
+      in /tmp/v1bench-rust-B
+    0x5580dbe2f9e8
+      in /tmp/v1bench-rust-B
+    0x5580dbd7bceb
+      in /tmp/v1bench-rust-B
+    0x5580dbc423fb
+      in /tmp/v1bench-rust-B
+    0x5580dc0cbbbb
+      in /tmp/v1bench-rust-B
+    0x5580dc1072cc
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe2f743
+      in /tmp/v1bench-rust-B
+    0x5580dbcd2f24
+      in /tmp/v1bench-rust-B
+    0x5580dbcbf2a2
+      in /tmp/v1bench-rust-B
+    0x5580dbcb6ac5
+      in /tmp/v1bench-rust-B
+    0x5580dbcb7267
+      in /tmp/v1bench-rust-B
+    0x5580dbcb7604
+      in /tmp/v1bench-rust-B
+    0x5580dc0b61ef
+      in /tmp/v1bench-rust-B
+    0x5580dc0ecdd1
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe2f743
+      in /tmp/v1bench-rust-B
+    0x5580dbcd2f24
+      in /tmp/v1bench-rust-B
+    0x5580dbcbf2a2
+      in /tmp/v1bench-rust-B
+    0x5580dbcb6ac5
+      in /tmp/v1bench-rust-B
+    0x5580dbcb7267
+      in /tmp/v1bench-rust-B
+    0x5580dbcb7604
+      in /tmp/v1bench-rust-B
+    0x5580dc0b61ef
+      in /tmp/v1bench-rust-B
+    0x5580dc0ecfaa
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+2 calls to allocation functions with 0B peak consumption from
+__getdelim
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe416fd
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe416fd
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+1 calls to allocation functions with 0B peak consumption from
+_IO_file_doallocate
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _IO_doallocbuf
+      in /lib/x86_64-linux-gnu/libc.so.6
+    _IO_file_underflow
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __getdelim
+      in /lib/x86_64-linux-gnu/libc.so.6
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe416fd
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+1 calls to allocation functions with 73.73K peak consumption from
+0x7f7c2e930b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+1 calls with 73.73K peak consumption from:
+    0x7f7c2ee56dcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f7c2ee56e9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f7c2ee6e2ef
+      in /lib64/ld-linux-x86-64.so.2
+
+
+PEAK MEMORY CONSUMERS
+1.20M peak memory consumed over 3863707 calls from
+0x5580dbe4a86b
+  in /tmp/v1bench-rust-B
+1.18M consumed over 14 calls from:
+    0x5580dc0d552c
+      in /tmp/v1bench-rust-B
+    0x5580dc0e258a
+      in /tmp/v1bench-rust-B
+    0x5580dc1011ec
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+2.05K consumed over 1 calls from:
+    0x5580dbd89dfc
+      in /tmp/v1bench-rust-B
+    0x5580dbd9bc07
+      in /tmp/v1bench-rust-B
+    0x5580dbdb3b83
+      in /tmp/v1bench-rust-B
+    0x5580dbdc097a
+      in /tmp/v1bench-rust-B
+    0x5580dc11aa6d
+      in /tmp/v1bench-rust-B
+    0x5580dc0fd7e6
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+2.00K consumed over 1 calls from:
+    0x5580dbda920a
+      in /tmp/v1bench-rust-B
+    0x5580dbd7d4ef
+      in /tmp/v1bench-rust-B
+    0x5580dbd7d99a
+      in /tmp/v1bench-rust-B
+    0x5580dc128b90
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa281
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.61K consumed over 1 calls from:
+    0x5580dbd7f66a
+      in /tmp/v1bench-rust-B
+    0x5580dbdad17c
+      in /tmp/v1bench-rust-B
+    0x5580dbda920a
+      in /tmp/v1bench-rust-B
+    0x5580dbd7d4ef
+      in /tmp/v1bench-rust-B
+    0x5580dbd7d99a
+      in /tmp/v1bench-rust-B
+    0x5580dc128b90
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa281
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.61K consumed over 1 calls from:
+    0x5580dbd7f66a
+      in /tmp/v1bench-rust-B
+    0x5580dbdac594
+      in /tmp/v1bench-rust-B
+    0x5580dbda920a
+      in /tmp/v1bench-rust-B
+    0x5580dbd7d4ef
+      in /tmp/v1bench-rust-B
+    0x5580dbd7d99a
+      in /tmp/v1bench-rust-B
+    0x5580dc128b90
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa281
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 17.14K from 11512 other places
+
+73.73K peak memory consumed over 1 calls from
+0x7f7c2e930b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+73.73K consumed over 1 calls from:
+    0x7f7c2ee56dcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f7c2ee56e9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f7c2ee6e2ef
+      in /lib64/ld-linux-x86-64.so.2
+
+
+MOST TEMPORARY ALLOCATIONS
+28155 temporary allocations of 3863707 allocations in total (0.73%) from
+0x5580dbe4a86b
+  in /tmp/v1bench-rust-B
+2000 temporary allocations of 3000 allocations in total (66.67%) from:
+    0x5580dbb80f92
+      in /tmp/v1bench-rust-B
+    0x5580dbfff9fe
+      in /tmp/v1bench-rust-B
+    0x5580dbfeb76e
+      in /tmp/v1bench-rust-B
+    0x5580dc02b76a
+      in /tmp/v1bench-rust-B
+    0x5580dc0ed0ff
+      in /tmp/v1bench-rust-B
+    0x5580dc1076a8
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5580dbf20a9b
+      in /tmp/v1bench-rust-B
+    0x5580dbf124e0
+      in /tmp/v1bench-rust-B
+    0x5580dbef79f2
+      in /tmp/v1bench-rust-B
+    0x5580dc0e756c
+      in /tmp/v1bench-rust-B
+    0x5580dc1044bd
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5580dbf20a9b
+      in /tmp/v1bench-rust-B
+    0x5580dbef8edf
+      in /tmp/v1bench-rust-B
+    0x5580dbf21170
+      in /tmp/v1bench-rust-B
+    0x5580dbf1352c
+      in /tmp/v1bench-rust-B
+    0x5580dbef79f2
+      in /tmp/v1bench-rust-B
+    0x5580dc0e756c
+      in /tmp/v1bench-rust-B
+    0x5580dc0e84c2
+      in /tmp/v1bench-rust-B
+    0x5580dc1076b5
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5580dbf20a9b
+      in /tmp/v1bench-rust-B
+    0x5580dbf20ed4
+      in /tmp/v1bench-rust-B
+    0x5580dbf1311b
+      in /tmp/v1bench-rust-B
+    0x5580dbef79f2
+      in /tmp/v1bench-rust-B
+    0x5580dc0e756c
+      in /tmp/v1bench-rust-B
+    0x5580dc0e84c2
+      in /tmp/v1bench-rust-B
+    0x5580dc1076b5
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5580dbf20a9b
+      in /tmp/v1bench-rust-B
+    0x5580dbf124e0
+      in /tmp/v1bench-rust-B
+    0x5580dbef79f2
+      in /tmp/v1bench-rust-B
+    0x5580dc0e756c
+      in /tmp/v1bench-rust-B
+    0x5580dc10eafd
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 22.15K from 11512 other places
+
+1 temporary allocations of 1 allocations in total (100.00%) from
+0x7f7c2e930b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    0x7f7c2ee56dcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f7c2ee56e9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f7c2ee6e2ef
+      in /lib64/ld-linux-x86-64.so.2
+
+1 temporary allocations of 72 allocations in total (1.39%) from
+0x7f7c2eb845ca
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    posix_spawn_file_actions_adddup2
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe2e38b
+      in /tmp/v1bench-rust-B
+    0x5580dbe40176
+      in /tmp/v1bench-rust-B
+    0x5580dbc891e8
+      in /tmp/v1bench-rust-B
+    0x5580dbc202a1
+      in /tmp/v1bench-rust-B
+    0x5580dbe2f9e8
+      in /tmp/v1bench-rust-B
+    0x5580dbbca0a3
+      in /tmp/v1bench-rust-B
+    0x5580dbc20316
+      in /tmp/v1bench-rust-B
+    0x5580dbe2f9e8
+      in /tmp/v1bench-rust-B
+    0x5580dbbca0f5
+      in /tmp/v1bench-rust-B
+    0x5580dbc71777
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa26e
+      in /tmp/v1bench-rust-B
+    0x5580dc0fa140
+      in /tmp/v1bench-rust-B
+    0x5580dc0d1052
+      in /tmp/v1bench-rust-B
+    0x5580dc0dbc08
+      in /tmp/v1bench-rust-B
+    0x5580dbe418f6
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 0B from 7 other places
+
+1 temporary allocations of 2 allocations in total (50.00%) from
+__getdelim
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5580dbe416fd
+      in /tmp/v1bench-rust-B
+    0x5580dc1ae97b
+      in /tmp/v1bench-rust-B
+    0x7f7c2eb2fca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+
+total runtime: 2.70s.
+calls to allocation functions: 3863800 (1433160/s)
+temporary memory allocations: 28158 (10444/s)
+peak heap memory consumption: 1.28M
+peak RSS (including heaptrack overhead): 12.47M
+total memory leaked: 18.31K
