@@ -526,3 +526,109 @@ fn migration_tighter_target_limit_refuses_without_committing_prefix() -> Result<
     assert_migration_front(&runtime, target, inspect, None)?;
     Ok(())
 }
+
+#[test]
+fn migrated_submission_checks_destination_capacity() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::shard::ShardStatus;
+    use vb_core::{AggregateResourceCapacity, AggregateResourceUsage};
+
+    fn capacity(max_active_runs: u64) -> AggregateResourceCapacity {
+        AggregateResourceCapacity {
+            max_steps_executable: u64::MAX,
+            max_action_tickets: u64::MAX,
+            max_parallel_in_flight: u32::MAX,
+            max_gather_pages: u64::MAX,
+            max_gather_items: u64::MAX,
+            max_result_bytes: u64::MAX,
+            max_total_slots_written: u64::MAX,
+            max_timer_entries: u64::MAX,
+            max_trace_events: u64::MAX,
+            max_active_runs,
+            max_queue_depth: u64::MAX,
+            max_journal_batch_bytes: u64::MAX,
+            max_ipc_payload_bytes: u64::MAX,
+            max_blob_bytes: u64::MAX,
+            max_input_bytes: u64::MAX,
+            max_step_budget_per_tick: u64::MAX,
+            max_transitions_per_tick: u64::MAX,
+            max_open_gates: u64::MAX,
+            max_signal_subscriptions: u64::MAX,
+            max_incident_emissions: u64::MAX,
+            max_transitions: u64::MAX,
+            max_journal_bytes_total: u64::MAX,
+            max_value_store_entries: u64::MAX,
+            max_cost_units: u64::MAX,
+            tenant_quota_cost_units: u64::MAX,
+            global_quota_cost_units: u64::MAX,
+        }
+    }
+
+    fn check_idle(status: &ShardStatus, cap: Option<AggregateResourceCapacity>, queued: usize) {
+        assert_eq!(status.aggregate_capacity, cap);
+        assert_eq!(status.command_queue_depth, queued);
+        assert_eq!(status.active_runs, 0);
+        assert_eq!(status.active_usage, AggregateResourceUsage::default());
+    }
+
+    fn migrate(runtime: &mut Runtime, source: u32, target: u32, cost: u64) {
+        assert_eq!(
+            runtime.tick_shard(source, ShardDirective::Migrate { target }),
+            Ok(false)
+        );
+        assert_migration_lifecycle_charge(runtime, cost);
+    }
+
+    fn check_refusal(runtime: &mut Runtime, target: u32) {
+        assert_eq!(
+            runtime.tick_shard(target, ShardDirective::Continue),
+            Err(RuntimeError::ResourceQuotaExceeded {
+                resource: "max_active_runs",
+                requested: 1,
+                available: 0,
+            })
+        );
+        assert_migration_lifecycle_charge(runtime, 0);
+    }
+
+    fn check_live(status: &ShardStatus, cost: u64) {
+        assert_eq!(status.aggregate_capacity, Some(capacity(1)));
+        assert_eq!(status.command_queue_depth, 0);
+        assert_eq!(status.active_runs, 1);
+        assert_eq!(status.active_usage.max_active_runs, 1);
+        assert_eq!(status.active_usage.max_cost_units, cost);
+    }
+
+    let (mut runtime, cost, home, destination) = migration_quota_fixture()?;
+    let source = shard_error_index(home);
+    let target = shard_error_index(destination);
+    runtime.set_resource_quotas(cost, cost)?;
+    runtime.set_shard_aggregate_capacity(target, capacity(0))?;
+    check_idle(&runtime.shard_status(source)?, None, 1);
+
+    migrate(&mut runtime, source, target, cost);
+    check_idle(&runtime.shard_status(source)?, None, 0);
+    check_idle(&runtime.shard_status(target)?, Some(capacity(0)), 1);
+    check_refusal(&mut runtime, target);
+    check_idle(&runtime.shard_status(target)?, Some(capacity(0)), 0);
+
+    // The refused command was consumed. A fresh submission routes home again.
+    submit_suspended_tenant(
+        &runtime,
+        RunId::new(28_001),
+        suspended_workflow().ok_or("suspended workflow")?,
+        vb_core::ids::TenantId::new(281),
+    )?;
+    check_idle(&runtime.shard_status(source)?, None, 1);
+    migrate(&mut runtime, source, target, cost);
+    check_idle(&runtime.shard_status(target)?, Some(capacity(0)), 1);
+
+    // Admission uses the destination limit at dispatch, even after migration.
+    runtime.set_shard_aggregate_capacity(target, capacity(1))?;
+    runtime.tick_shard(target, ShardDirective::Continue)?;
+    check_live(&runtime.shard_status(target)?, cost);
+    check_idle(&runtime.shard_status(source)?, None, 0);
+    assert_migration_lifecycle_charge(&runtime, cost);
+    finish_migration_lifecycle(&mut runtime, destination)?;
+    check_idle(&runtime.shard_status(target)?, Some(capacity(1)), 0);
+    Ok(())
+}
