@@ -3,8 +3,21 @@
 use vb_core::WorkflowDigest;
 use vb_storage::{BlobRecord, FjallJournal, JournalError};
 
-fn check_blob(actual: Option<BlobRecord>, expected: Option<&BlobRecord>) {
-    assert_eq!(actual.as_ref(), expected);
+fn check_blob(actual: Option<&BlobRecord>, expected: &BlobRecord) {
+    assert_eq!(actual, Some(expected));
+    assert_eq!(actual.map(|record| record.digest), Some(expected.digest));
+    assert_eq!(
+        actual.map(|record| *blake3::hash(&record.bytes).as_bytes()),
+        Some(expected.digest)
+    );
+    assert_eq!(
+        actual.map(|record| record.bytes.as_slice()),
+        Some(expected.bytes.as_slice())
+    );
+}
+
+fn check_absent(actual: Option<BlobRecord>) {
+    assert_eq!(actual, None);
 }
 
 fn check_missing(result: Result<(), JournalError>, digest: [u8; 32]) {
@@ -33,20 +46,20 @@ fn blob_point_reads_and_trim_preserve_other_digest_payloads()
         journal.put_blob(record)?;
     }
     for record in &records {
-        check_blob(journal.blob(record.digest)?, Some(record));
+        check_blob(journal.blob(record.digest)?.as_ref(), record);
     }
     let target = records.get(1).ok_or("missing target fixture")?;
     journal.trim_blob(target.digest)?;
-    check_blob(journal.blob(target.digest)?, None);
+    check_absent(journal.blob(target.digest)?);
     let missing = *blake3::hash(b"never inserted").as_bytes();
     for digest in [target.digest, missing] {
         check_missing(journal.trim_blob(digest), digest);
-        check_blob(journal.blob(digest)?, None);
+        check_absent(journal.blob(digest)?);
         for record in records
             .iter()
             .filter(|record| record.digest != target.digest)
         {
-            check_blob(journal.blob(record.digest)?, Some(record));
+            check_blob(journal.blob(record.digest)?.as_ref(), record);
         }
     }
     Ok(())

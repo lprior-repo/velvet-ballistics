@@ -18,9 +18,70 @@ use vb_storage::journal::FjallJournal;
 use vb_storage::records::RecordKind;
 use vb_storage::types::EventSeq;
 
-#[path = "common/comparison.rs"]
-mod comparison;
-use comparison::compare;
+fn check_decision_header(event: &JournalEvent, envelope_kind: u16, decoded: &JournalEvent) {
+    assert_eq!(event.record_kind(), RecordKind::PolicyDecision);
+    assert_eq!(event.record_kind().id(), 38);
+    assert_eq!(event.run_id(), RunId::new(100));
+    assert_eq!(event.seq(), EventSeq::new(42));
+
+    assert_eq!(envelope_kind, 38);
+    assert_eq!(decoded, event);
+}
+
+fn check_denied_decision(r: RunId, s: EventSeq, d: &DecisionRecord, decision: &DecisionRecord) {
+    assert_eq!(r, RunId::new(100));
+    assert_eq!(s, EventSeq::new(42));
+    assert_eq!(d.outcome, DecisionCode::Denied);
+    assert_eq!(d.layer, PolicyLayer::Emergency);
+    assert_eq!(d.taint, Taint::Secret);
+    assert_eq!(d.emergency_influence, InfluenceState::Active);
+    assert_eq!(d.compat_influence, InfluenceState::NotEvaluated);
+    assert_eq!(d.ticket.run, RunId::new(100));
+    assert_eq!(d.ticket.step, StepIdx::new(2));
+    assert_eq!(d.ticket.seq, SeqNo::new(7));
+    assert_eq!(d.ticket.action, ActionId::new(5));
+    assert_eq!(d.ticket.run_attempt, 2);
+    assert_eq!(d.ticket.attempt, 3);
+    let expected_key = vb_core::action::compute_action_idempotency_key(
+        RunId::new(100),
+        2,
+        SeqNo::new(7),
+        ActionId::new(5),
+    );
+    assert_eq!(d.ticket.idempotency_key, expected_key);
+    assert_eq!(d.ticket.capacity, 10);
+    assert_eq!(&d.admission, &decision.admission);
+    assert_eq!(&d.current_live, &decision.current_live);
+    assert_eq!(d.input_digest, decision.input_digest);
+}
+
+fn check_roundtrip(decoded: &JournalEvent, event: &JournalEvent) {
+    assert_eq!(decoded, event);
+    assert_eq!(decoded.record_kind(), RecordKind::PolicyDecision);
+}
+
+fn check_persisted(actual: &[JournalEvent], expected: &[JournalEvent]) {
+    assert_eq!(actual, expected);
+    for (seq, event) in (0_u64..).zip(actual) {
+        assert_eq!(event.seq(), EventSeq::new(seq));
+        assert_eq!(event.record_kind(), RecordKind::PolicyDecision);
+        assert_eq!(event.record_kind().id(), 38);
+    }
+}
+
+fn check_sequences(event: &JournalEvent, d: &DecisionRecord) {
+    assert_eq!(event.seq(), EventSeq::new(42));
+    assert_eq!(d.ticket.seq, SeqNo::new(7));
+    assert_ne!(d.ticket.seq, SeqNo::new(42));
+    assert_eq!(event.run_id(), d.ticket.run);
+}
+
+fn check_legacy_event(event: &JournalEvent, wire: &[u8], decoded: &JournalEvent) {
+    assert_eq!(event.record_kind(), RecordKind::RunAccepted);
+    assert_eq!(event.record_kind().id(), 10);
+    assert_eq!(wire.first().copied(), Some(10));
+    assert_eq!(decoded, event);
+}
 
 #[test]
 fn policy_decision_event_round_trip() -> Result<(), Box<dyn std::error::Error>> {
@@ -30,11 +91,6 @@ fn policy_decision_event_round_trip() -> Result<(), Box<dyn std::error::Error>> 
         seq: EventSeq::new(42),
         decision: decision.clone(),
     };
-
-    compare(event.record_kind(), RecordKind::PolicyDecision)?;
-    compare(event.record_kind().id(), 38)?;
-    compare(event.run_id(), RunId::new(100))?;
-    compare(event.seq(), EventSeq::new(42))?;
 
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -50,39 +106,14 @@ fn policy_decision_event_round_trip() -> Result<(), Box<dyn std::error::Error>> 
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
 
-    compare(envelope.record_kind, 38)?;
-    compare(&decoded, &event)?;
-
+    check_decision_header(&event, envelope.record_kind, &decoded);
     match &decoded {
         JournalEvent::PolicyDecisionEvent {
             decision: d,
             run: r,
             seq: s,
         } => {
-            compare(*r, RunId::new(100))?;
-            compare(*s, EventSeq::new(42))?;
-            compare(d.outcome, DecisionCode::Denied)?;
-            compare(d.layer, PolicyLayer::Emergency)?;
-            compare(d.taint, Taint::Secret)?;
-            compare(d.emergency_influence, InfluenceState::Active)?;
-            compare(d.compat_influence, InfluenceState::NotEvaluated)?;
-            compare(d.ticket.run, RunId::new(100))?;
-            compare(d.ticket.step, StepIdx::new(2))?;
-            compare(d.ticket.seq, SeqNo::new(7))?;
-            compare(d.ticket.action, ActionId::new(5))?;
-            compare(d.ticket.run_attempt, 2)?;
-            compare(d.ticket.attempt, 3)?;
-            let expected_key = vb_core::action::compute_action_idempotency_key(
-                RunId::new(100),
-                2,
-                SeqNo::new(7),
-                ActionId::new(5),
-            );
-            compare(d.ticket.idempotency_key, expected_key)?;
-            compare(d.ticket.capacity, 10)?;
-            compare(&d.admission, &decision.admission)?;
-            compare(&d.current_live, &decision.current_live)?;
-            compare(d.input_digest, decision.input_digest)?;
+            check_denied_decision(*r, *s, d, &decision);
         }
         _ => {
             return Err("decoded event is not PolicyDecisionEvent".into());
@@ -159,7 +190,7 @@ fn all_decision_enum_variants_round_trip() -> Result<(), Box<dyn std::error::Err
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
 
-        compare(&decoded, &event)?;
+        check_roundtrip(&decoded, &event);
     }
 
     Ok(())
@@ -186,7 +217,7 @@ fn fjall_persistence_survives_reopen() -> Result<(), Box<dyn std::error::Error>>
     let read_events = reopened.events_for_run(run)?;
     drop(reopened);
 
-    compare(read_events, vec![event])?;
+    check_persisted(&read_events, &[event]);
 
     Ok(())
 }
@@ -229,7 +260,7 @@ fn multiple_ordered_policy_events() -> Result<(), Box<dyn std::error::Error>> {
     let read_events = reopened.events_for_run(run)?;
     drop(reopened);
 
-    compare(read_events, events)?;
+    check_persisted(&read_events, &events);
 
     Ok(())
 }
@@ -387,8 +418,7 @@ fn policy_decode_rejects_mismatched_run() -> Result<(), Box<dyn std::error::Erro
         seq: EventSeq::new(0),
         decision: decision.clone(),
     };
-    compare(decoded, expected)
-        .map_err(|e| format!("full decoded event must equal expected full record: {e}"))?;
+    check_roundtrip(&decoded, &expected);
 
     let mismatch_tuple = (RunId::new(999), EventSeq::new(0), decision.clone());
     let mut mismatch_wire = Vec::new();
@@ -419,14 +449,9 @@ fn journal_seq_not_ticket_seq() -> Result<(), Box<dyn std::error::Error>> {
         decision: decision.clone(),
     };
 
-    compare(event.seq(), EventSeq::new(42))?;
-
     match &event {
         JournalEvent::PolicyDecisionEvent { decision: d, .. } => {
-            compare(d.ticket.seq, SeqNo::new(7))?;
-            if d.ticket.seq == SeqNo::new(42) {
-                return Err("ticket sequence was replaced by journal sequence".into());
-            }
+            check_sequences(&event, d);
         }
         _ => {
             return Err("event is not PolicyDecisionEvent".into());
@@ -449,10 +474,7 @@ fn journal_seq_not_ticket_seq() -> Result<(), Box<dyn std::error::Error>> {
 
     match &decoded {
         JournalEvent::PolicyDecisionEvent { decision: d, .. } => {
-            compare(d.ticket.seq, SeqNo::new(7))?;
-            if d.ticket.seq == SeqNo::new(42) {
-                return Err("ticket sequence was replaced by journal sequence".into());
-            }
+            check_sequences(&decoded, d);
         }
         _ => {
             return Err("decoded event is not PolicyDecisionEvent".into());
@@ -470,14 +492,10 @@ fn old_tag_10_fixture_unchanged() -> Result<(), Box<dyn std::error::Error>> {
         workflow: WorkflowDigest::from_bytes([15; 32]),
     };
 
-    compare(event.record_kind(), RecordKind::RunAccepted)?;
-    compare(event.record_kind().id(), 10)?;
-
     let wire = postcard::to_allocvec(&event)?;
-    compare(wire.first().copied(), Some(10))?;
 
     let decoded: JournalEvent = postcard::from_bytes(&wire)?;
-    compare(&decoded, &event)?;
+    check_legacy_event(&event, &wire, &decoded);
 
     Ok(())
 }
@@ -576,7 +594,7 @@ fn all_outcome_layers_taints_round_trip() -> Result<(), Box<dyn std::error::Erro
     let read_events = reopened.events_for_run(run)?;
     drop(reopened);
 
-    compare(read_events, expected_events)?;
+    check_persisted(&read_events, &expected_events);
 
     Ok(())
 }

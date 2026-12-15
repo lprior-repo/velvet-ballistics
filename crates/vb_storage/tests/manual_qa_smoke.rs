@@ -3,11 +3,22 @@
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 use vb_storage::constants::DIGEST_BYTES;
 use vb_storage::{EventSeq, JournalEvent, RunHeaderRecord, RunSnapshot};
-use vb_storage::{FjallJournal, TrimError, TrimPolicy, TrimStatus};
+use vb_storage::{FjallJournal, TrimError, TrimPolicy, TrimStatus, TrimmedRunResult};
 
-#[path = "common/comparison.rs"]
-mod comparison;
-use comparison::compare;
+fn check_trim(run: RunId, result: TrimmedRunResult, remaining: &[JournalEvent]) {
+    assert_eq!(result.run, run);
+    assert_eq!(result.status, TrimStatus::Trimmed);
+    assert_eq!(result.deleted_count, 3);
+    assert_eq!(remaining.len(), 2);
+}
+
+fn check_repeat_trim(run: RunId, first: TrimmedRunResult, second: TrimmedRunResult) {
+    assert_eq!(first.run, run);
+    assert_eq!(first.status, TrimStatus::Trimmed);
+    assert_eq!(second.run, run);
+    assert_eq!(second.status, TrimStatus::NoOp);
+    assert_eq!(second.deleted_count, 0);
+}
 
 fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), Box<dyn std::error::Error>> {
     let temp = tempfile::tempdir()?;
@@ -69,12 +80,10 @@ fn smoke_happy_path_trim() -> Result<(), Box<dyn std::error::Error>> {
 
     let result = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("Happy path trim result: {:?}", result);
-    compare(result.status, TrimStatus::Trimmed)?;
-    compare(result.deleted_count, 3)?;
 
     let remaining = journal.events_for_run(run)?;
     println!("Remaining events after trim: {}", remaining.len());
-    compare(remaining.len(), 2)?;
+    check_trim(run, result, &remaining);
     Ok(())
 }
 
@@ -166,11 +175,9 @@ fn smoke_idempotency() -> Result<(), Box<dyn std::error::Error>> {
 
     let r1 = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("First trim: {:?}", r1);
-    compare(r1.status, TrimStatus::Trimmed)?;
 
     let r2 = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("Second trim: {:?}", r2);
-    compare(r2.status, TrimStatus::NoOp)?;
-    compare(r2.deleted_count, 0)?;
+    check_repeat_trim(run, r1, r2);
     Ok(())
 }

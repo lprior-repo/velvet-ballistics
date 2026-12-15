@@ -63,6 +63,20 @@ fn encode_envelope<T: serde::Serialize>(
     )
 }
 
+fn check_encoding(kind: RecordKind, legacy: &[u8], current: &[u8]) {
+    assert_eq!(legacy, current, "legacy encoding differs for {kind:?}");
+}
+
+fn check_decoding(
+    kind: RecordKind,
+    envelope_kind: u16,
+    decoded: &JournalEvent,
+    expected: &JournalEvent,
+) {
+    assert_eq!(envelope_kind, kind.id());
+    assert_eq!(decoded, expected);
+}
+
 fn check_historic_layout<T: serde::Serialize>(
     kind: RecordKind,
     legacy_payload: &T,
@@ -70,27 +84,13 @@ fn check_historic_layout<T: serde::Serialize>(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let legacy_bytes = encode_envelope(kind, legacy_payload)?;
     let current_bytes = encode_envelope(kind, current_event)?;
-    if legacy_bytes != current_bytes {
-        return Err(format!(
-            "legacy encoding differs for {kind:?}: {legacy_bytes:?} vs {current_bytes:?}"
-        )
-        .into());
-    }
+    check_encoding(kind, &legacy_bytes, &current_bytes);
     let (envelope, decoded) = decode_journal_event(
         &legacy_bytes,
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    if envelope.record_kind != kind.id() {
-        return Err(format!(
-            "expected {kind:?}, got record kind {}",
-            envelope.record_kind
-        )
-        .into());
-    }
-    if decoded != *current_event {
-        return Err(format!("expected {current_event:?}, decoded {decoded:?}").into());
-    }
+    check_decoding(kind, envelope.record_kind, &decoded, current_event);
     Ok(())
 }
 
