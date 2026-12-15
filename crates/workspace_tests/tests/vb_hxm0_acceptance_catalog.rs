@@ -129,14 +129,34 @@ fn assert_bdd_kyyf_007_catalog_target_matches_planned_po_007(
         .iter()
         .find(|scenario| scenario.id == "BDD-KYYF-007" && scenario.related_bead == "vb-kyyf")
         .and_then(|scenario| scenario.executable_evidence_target);
-    let planned = fs::read_to_string(workspace_root()?.join(VB_KYYF_PROOF_OBLIGATIONS_PATH))?;
-    let po_007_declares_traceability_path = planned
-        .lines()
-        .find(|line| line.contains("\"id\": \"PO-007\""))
-        .map(|line| line.contains(VB_KYYF_TRACEABILITY_PATH));
-
-    assert_eq!(actual_target, Some(VB_KYYF_TRACEABILITY_PATH));
-    assert_eq!(po_007_declares_traceability_path, Some(true));
+    // Source archives omit the tracker. Keep the public contract checked in
+    // and detect drift against the plan whenever the checkout contains it.
+    let fixture = include_str!("fixtures/acceptance-traceability.json").trim();
+    let path = workspace_root()?.join(VB_KYYF_PROOF_OBLIGATIONS_PATH);
+    if path.try_exists()? {
+        let planned = fs::read_to_string(path)?;
+        if !planned.lines().any(|line| line.trim() == fixture) {
+            return Err(io::Error::other(
+                "PO-007 fixture differs from the tracked plan",
+            ));
+        }
+    }
+    let obligation: serde_json::Value = serde_json::from_str(fixture)?;
+    if actual_target != Some(VB_KYYF_TRACEABILITY_PATH)
+        || obligation.get("id").and_then(serde_json::Value::as_str) != Some("PO-007")
+        || obligation
+            .get("requirement_id")
+            .and_then(serde_json::Value::as_str)
+            != Some("BDD-KYYF-007")
+        || !obligation
+            .get("expected_evidence")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|text| text.contains(VB_KYYF_TRACEABILITY_PATH))
+    {
+        return Err(io::Error::other(
+            "acceptance catalog target differs from PO-007",
+        ));
+    }
 
     Ok(())
 }
