@@ -1,0 +1,969 @@
+use super::*;
+use crate::RuntimeResult;
+use crate::journal::SharedRuntimeJournal;
+use proptest::test_runner::{TestCaseError, TestCaseResult};
+use proptest::{prop_assert, prop_assert_eq};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+include!("wait_sim_dst_model.rs");
+include!("wait_sim_dst_trace.rs");
+include!("wait_sim_dst_labels.rs");
+
+type SimResult<T> = Result<T, TestCaseError>;
+
+// Refuses the next batch that durably schedules wait 2, or the next batch that
+// finishes the run, while the matching flag is armed. A refusal consumes its
+// flag, so a later attempt succeeds. Each reopen starts with both flags clear.
+#[derive(Clone)]
+struct Armed {
+    schedule: Arc<AtomicBool>,
+    finish: Arc<AtomicBool>,
+}
+
+impl Armed {
+    fn new() -> Self {
+        Self {
+            schedule: Arc::new(AtomicBool::new(false)),
+            finish: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
+struct ArmedRefusal {
+    inner: StorageRuntimeJournal,
+    armed_schedule: Arc<AtomicBool>,
+    armed_finish: Arc<AtomicBool>,
+}
+
+impl RuntimeJournal for ArmedRefusal {
+    fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
+        self.inner.durability_profile()
+    }
+
+    fn storage_journal(&self) -> Option<Arc<FjallJournal>> {
+        self.inner.storage_journal()
+    }
+
+    fn append(&self, event: RuntimeJournalEvent) -> RuntimeResult<()> {
+        self.inner.append(event)
+    }
+
+    fn append_admission_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        seq: vb_storage::EventSeq,
+        inputs: vb_storage::RunInputsRecord,
+    ) -> RuntimeResult<()> {
+        self.inner.append_admission_batch(events, seq, inputs)
+    }
+
+    fn append_sequenced(
+        &self,
+        event: RuntimeJournalEvent,
+        seq: vb_storage::EventSeq,
+    ) -> RuntimeResult<()> {
+        self.append_sequenced_batch(&[event], seq)
+    }
+
+    fn convert_to_storage_event(
+        &self,
+        event: RuntimeJournalEvent,
+        seq: vb_storage::EventSeq,
+    ) -> RuntimeResult<JournalEvent> {
+        self.inner.convert_to_storage_event(event, seq)
+    }
+
+    fn append_sequenced_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        seq: vb_storage::EventSeq,
+    ) -> RuntimeResult<()> {
+        for event in events {
+            let refusal = match event {
+                RuntimeJournalEvent::WaitScheduled { run, step }
+                    if *run == TRACE_RUN && step.get() == 2 =>
+                {
+                    Some((&self.armed_schedule, "refused_second_schedule"))
+                }
+                RuntimeJournalEvent::RunFinished { run, .. } if *run == TRACE_RUN => {
+                    Some((&self.armed_finish, "refused_finish"))
+                }
+                _ => None,
+            };
+            if let Some((armed, operation)) = refusal
+                && armed.swap(false, Ordering::SeqCst)
+            {
+                return Err(RuntimeError::UnsupportedOperation { operation });
+            }
+        }
+        self.inner.append_sequenced_batch(events, seq)
+    }
+
+    fn probe(&self) -> RuntimeResult<()> {
+        self.inner.probe()
+    }
+}
+
+fn error_label(error: &RuntimeError) -> String {
+    match error {
+        RuntimeError::QueueFull => "QueueFull".to_owned(),
+        RuntimeError::RunAlreadyExists => "RunAlreadyExists".to_owned(),
+        RuntimeError::AdmissionHeaderPersistenceFailed { .. } => {
+            "AdmissionHeaderPersistenceFailed".to_owned()
+        }
+        other => format!("{other:?}"),
+    }
+}
+
+fn outcome_of_unit(result: RuntimeResult<()>) -> Outcome {
+    match result {
+        Ok(()) => Outcome::Accepted,
+        Err(RuntimeError::InvalidTimerFire) => Outcome::InvalidTimerFire,
+        Err(RuntimeError::RunNotFound) => Outcome::RunNotFound,
+        Err(RuntimeError::UnsupportedOperation {
+            operation: "refused_second_schedule" | "refused_finish",
+        }) => Outcome::Refused,
+        Err(error) => Outcome::Rejected(error_label(&error)),
+    }
+}
+
+fn outcome_of_tick(result: RuntimeResult<bool>) -> Outcome {
+    match result {
+        Ok(true) => Outcome::Accepted,
+        Ok(false) => Outcome::Rejected("ShutDown".to_owned()),
+        Err(error) => outcome_of_unit(Err(error)),
+    }
+}
+
+fn runtime_on(db: &Arc<FjallJournal>, armed: &Armed) -> SimResult<Runtime> {
+    let port: SharedRuntimeJournal = Arc::new(ArmedRefusal {
+        inner: StorageRuntimeJournal::strict(Arc::clone(db)),
+        armed_schedule: Arc::clone(&armed.schedule),
+        armed_finish: Arc::clone(&armed.finish),
+    });
+    Ok(Runtime::new(
+        NonZeroUsize::MIN,
+        ShardConfig {
+            policy: RuntimePolicy::Strict,
+            command_queue_capacity: MODEL_QUEUE_CAPACITY,
+            ..runtime_config()
+        },
+        port,
+    )?)
+}
+
+/// Durable rows of the run in journal order. Projection problems are returned
+/// as `(kind, detail)` so the driver can report them as divergences.
+fn rows_of(events: &[JournalEvent]) -> SimResult<(Vec<Row>, Option<(&'static str, String)>)> {
+    let mut rows = Vec::new();
+    let mut problem: Option<(&'static str, String)> = None;
+    for (index, event) in events.iter().enumerate() {
+        let expected_seq = u64::try_from(index)?;
+        if problem.is_none() && event.run_id() != TRACE_RUN {
+            problem = Some(("run-id", format!("row {index} belongs to another run")));
+        }
+        if problem.is_none() && event.seq().get() != expected_seq {
+            problem = Some((
+                "seq-contiguity",
+                format!("row {index} has sequence {}", event.seq().get()),
+            ));
+        }
+        match event {
+            JournalEvent::WaitScheduledEvent { step, attempt, .. } => {
+                if problem.is_none() && *attempt != 1 {
+                    problem = Some(("attempt", format!("schedule attempt {attempt}")));
+                }
+                rows.push(Row::Scheduled(step.get()));
+            }
+            JournalEvent::WaitResolvedEvent { step, attempt, .. } => {
+                if problem.is_none() && *attempt != 1 {
+                    problem = Some(("attempt", format!("resolution attempt {attempt}")));
+                }
+                rows.push(Row::Resolved(step.get()));
+            }
+            JournalEvent::RunFinished {
+                result, attempt, ..
+            } => {
+                if problem.is_none() && (*result, *attempt) != (SlotIdx::ZERO, 1) {
+                    problem = Some((
+                        "attempt",
+                        "finish with unexpected result or attempt".to_owned(),
+                    ));
+                }
+                rows.push(Row::Finished);
+            }
+            _ => {}
+        }
+    }
+    for wait in [1u16, 2u16] {
+        let resolved = rows
+            .iter()
+            .filter(|row| **row == Row::Resolved(wait))
+            .count();
+        if problem.is_none() && resolved > 1 {
+            problem = Some((
+                "duplicate-resolution",
+                format!("wait {wait} resolved {resolved} times"),
+            ));
+        }
+    }
+    Ok((rows, problem))
+}
+
+/// Everything the driver needs about one open journal and runtime. Timer
+/// tokens are learned from production captures; a fire with no learned token
+/// uses a token that cannot match, so it is rejected at enqueue.
+struct Rig {
+    dir: PathBuf,
+    at: Instant,
+    armed: Armed,
+    db: Option<Arc<FjallJournal>>,
+    runtime: Option<Runtime>,
+    first: Option<TimerEntry>,
+    second: Option<TimerEntry>,
+}
+
+impl Rig {
+    fn open(dir: &Path, at: Instant) -> SimResult<Self> {
+        let db = Arc::new(FjallJournal::open(dir, None)?);
+        let workflow = strict_workflow()?;
+        vb_storage::submit_artifact_with_contracts(&db, &workflow, RuntimePolicy::Strict, &[])?;
+        let armed = Armed::new();
+        let runtime = runtime_on(&db, &armed)?;
+        Ok(Self {
+            dir: dir.to_path_buf(),
+            at,
+            armed,
+            db: Some(db),
+            runtime: Some(runtime),
+            first: None,
+            second: None,
+        })
+    }
+
+    fn runtime(&self) -> SimResult<&Runtime> {
+        self.runtime
+            .as_ref()
+            .ok_or_else(|| TestCaseError::fail("runtime is not open"))
+    }
+
+    fn runtime_mut(&mut self) -> SimResult<&mut Runtime> {
+        self.runtime
+            .as_mut()
+            .ok_or_else(|| TestCaseError::fail("runtime is not open"))
+    }
+
+    fn events(&self) -> SimResult<Vec<JournalEvent>> {
+        let db = self
+            .db
+            .as_ref()
+            .ok_or_else(|| TestCaseError::fail("journal is not open"))?;
+        Ok(db.events_for_run_full(TRACE_RUN)?)
+    }
+
+    /// Process state is lost: the runtime and every handle to Fjall go first.
+    /// Recovery runs only when the run is durable, as a cold restart would.
+    /// Returns whether the cold recovery needs its tick. A run that was never
+    /// submitted has nothing to recover. A finished run is recovered as terminal
+    /// with no command to dispatch.
+    fn reopen(&mut self) -> SimResult<bool> {
+        self.runtime = None;
+        self.db = None;
+        self.armed = Armed::new();
+        let db = Arc::new(FjallJournal::open(&self.dir, None)?);
+        let runtime = runtime_on(&db, &self.armed)?;
+        let rows = db.events_for_run_full(TRACE_RUN)?;
+        let finished = rows
+            .iter()
+            .any(|event| matches!(event, JournalEvent::RunFinished { .. }));
+        let needs_tick = !rows.is_empty() && !finished;
+        if needs_tick {
+            match runtime.recover_product(TRACE_RUN)? {
+                crate::recovery::RuntimeRecoveryProduct::Resumable(_) => {
+                    runtime.recover_and_resume(TRACE_RUN)?;
+                }
+                other => {
+                    return Err(TestCaseError::fail(format!(
+                        "cold recovery returned {other:?}"
+                    )));
+                }
+            }
+        }
+        self.db = Some(db);
+        self.runtime = Some(runtime);
+        Ok(needs_tick)
+    }
+
+    fn fire(&self, token: Option<TimerEntry>) -> SimResult<Outcome> {
+        let entry = token.unwrap_or(TimerEntry {
+            run: TRACE_RUN,
+            generation: u64::MAX,
+            deadline: self.at,
+            kind: PendingTimerKind::Wait,
+        });
+        Ok(outcome_of_unit(self.runtime()?.timer_entry_fired(entry)))
+    }
+
+    fn observe(&mut self, rows: &[Row]) -> SimResult<Observation> {
+        let runtime = self
+            .runtime
+            .as_ref()
+            .ok_or_else(|| TestCaseError::fail("runtime is not open"))?;
+        let (pc, executed) = match runtime.inspect_run_state(TRACE_RUN) {
+            Ok(state) => (Some(state.frame.pc().get()), Some(state.frame.executed())),
+            Err(RuntimeError::RunNotFound) => (None, None),
+            Err(error) => return Err(TestCaseError::fail(format!("inspect failed: {error:?}"))),
+        };
+        let pending = match runtime.capture_timer_entry(TRACE_RUN) {
+            Ok(entry) => {
+                let slot = match rows.last() {
+                    Some(Row::Scheduled(1)) => Some(&mut self.first),
+                    Some(Row::Scheduled(2)) => Some(&mut self.second),
+                    _ => None,
+                };
+                if let Some(slot) = slot.filter(|slot| slot.is_none()) {
+                    *slot = Some(entry);
+                }
+                if self.first == Some(entry) {
+                    Pending::First
+                } else if self.second == Some(entry) {
+                    Pending::Second
+                } else {
+                    Pending::Other
+                }
+            }
+            Err(RuntimeError::InvalidTimerFire | RuntimeError::RunNotFound) => Pending::None,
+            Err(error) => return Err(TestCaseError::fail(format!("capture failed: {error:?}"))),
+        };
+        let queued = runtime.shard_status(0)?.command_queue_depth;
+        Ok(Observation {
+            pc,
+            executed,
+            pending,
+            queued,
+            rows: rows.to_vec(),
+            completed: rows.contains(&Row::Finished),
+        })
+    }
+}
+
+#[derive(Debug, Default)]
+struct Trace {
+    ops: Vec<Op>,
+    steps: Vec<Step>,
+    visits: Vec<(Model, Op, Outcome)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Divergence {
+    index: usize,
+    op: Op,
+    kind: String,
+    reason: String,
+    expected: Step,
+    actual: Step,
+    /// Every executed op up to and including the divergent one.
+    ops: Vec<Op>,
+}
+
+struct Driver {
+    rig: Rig,
+    model: Model,
+    variant: Variant,
+    trace: Trace,
+    prev_events: Vec<JournalEvent>,
+    prev_executed: Option<u64>,
+}
+
+fn field_difference(expected: &Observation, actual: &Observation) -> Option<&'static str> {
+    if expected.pc != actual.pc {
+        Some("pc")
+    } else if expected.executed != actual.executed {
+        Some("executed")
+    } else if expected.pending != actual.pending {
+        Some("pending")
+    } else if expected.queued != actual.queued {
+        Some("queued")
+    } else if expected.rows != actual.rows {
+        Some("rows")
+    } else if expected.completed != actual.completed {
+        Some("completed")
+    } else {
+        None
+    }
+}
+
+impl Driver {
+    fn exec(&mut self, op: Op) -> SimResult<Result<(), Divergence>> {
+        let before = self.model.clone();
+        let (expected_outcome, next_model) = self.model.step(op, self.variant);
+        let actual_outcome = match op {
+            Op::Submit => {
+                let workflow = strict_workflow()?;
+                outcome_of_unit(self.rig.runtime()?.submit_direct_with_grants_and_contracts(
+                    TRACE_RUN,
+                    workflow,
+                    CapabilitySet::empty(),
+                    Box::default(),
+                ))
+            }
+            Op::Tick => outcome_of_tick(self.rig.runtime_mut()?.tick_all()),
+            Op::FireFirst => {
+                let token = self.rig.first;
+                self.rig.fire(token)?
+            }
+            Op::FireSecond => {
+                let token = self.rig.second;
+                self.rig.fire(token)?
+            }
+            Op::ArmRefusal => {
+                self.rig.armed.schedule.store(true, Ordering::SeqCst);
+                Outcome::Accepted
+            }
+            Op::ArmFinishRefusal => {
+                self.rig.armed.finish.store(true, Ordering::SeqCst);
+                Outcome::Accepted
+            }
+            Op::Reopen => {
+                if self.rig.reopen()? {
+                    outcome_of_tick(self.rig.runtime_mut()?.tick_all())
+                } else {
+                    Outcome::Accepted
+                }
+            }
+        };
+        self.trace.ops.push(op);
+        let events = self.rig.events()?;
+        let (rows, problem) = rows_of(&events)?;
+        let observation = self.rig.observe(&rows)?;
+        let executed = observation.executed;
+        let expected = Step {
+            outcome: expected_outcome.clone(),
+            observation: next_model.observation(),
+        };
+        let actual = Step {
+            outcome: actual_outcome.clone(),
+            observation,
+        };
+        self.trace
+            .visits
+            .push((before, op, expected_outcome.clone()));
+        self.trace.steps.push(actual.clone());
+        self.model = next_model;
+
+        let index = self.trace.ops.len().saturating_sub(1);
+        let mismatch = if let Some((kind, detail)) = problem {
+            Some((kind.to_owned(), detail))
+        } else if !events.starts_with(&self.prev_events) {
+            Some((
+                "history-prefix".to_owned(),
+                "durable history was rewritten".to_owned(),
+            ))
+        } else if matches!(op, Op::FireFirst | Op::FireSecond)
+            && actual_outcome != Outcome::Accepted
+            && events != self.prev_events
+        {
+            Some((
+                "error-changed-history".to_owned(),
+                "rejected delivery appended rows".to_owned(),
+            ))
+        } else if op == Op::Tick
+            && actual_outcome == Outcome::InvalidTimerFire
+            && events != self.prev_events
+        {
+            Some((
+                "error-changed-history".to_owned(),
+                "stale dispatch appended rows".to_owned(),
+            ))
+        } else if matches!((self.prev_executed, executed), (Some(before), Some(now)) if now < before)
+        {
+            Some((
+                "executed-decrease".to_owned(),
+                "executed count moved backwards".to_owned(),
+            ))
+        } else if expected.outcome != actual.outcome {
+            Some((
+                "outcome".to_owned(),
+                format!("expected {:?} got {:?}", expected.outcome, actual.outcome),
+            ))
+        } else {
+            field_difference(&expected.observation, &actual.observation)
+                .map(|field| (field.to_owned(), format!("model {field} differs")))
+        };
+        self.prev_events = events;
+        if let Some(value) = executed {
+            self.prev_executed = Some(value);
+        }
+        Ok(match mismatch {
+            None => Ok(()),
+            Some((kind, reason)) => Err(Divergence {
+                index,
+                op,
+                kind,
+                reason,
+                expected,
+                actual,
+                ops: self.trace.ops.clone(),
+            }),
+        })
+    }
+}
+
+const HEAL_BOUND: usize = 12;
+
+fn converged_rows() -> Vec<Row> {
+    vec![
+        Row::Scheduled(1),
+        Row::Resolved(1),
+        Row::Scheduled(2),
+        Row::Resolved(2),
+        Row::Finished,
+    ]
+}
+
+/// Run one schedule, then the fault-free heal suffix. Every op is checked
+/// against the reference model and the durable invariants.
+fn drive(
+    ops: &[Op],
+    variant: Variant,
+    dir: &Path,
+    at: Instant,
+) -> SimResult<Result<Trace, Divergence>> {
+    let mut driver = Driver {
+        rig: Rig::open(dir, at)?,
+        model: Model::start(),
+        variant,
+        trace: Trace::default(),
+        prev_events: Vec::new(),
+        prev_executed: None,
+    };
+    for op in ops {
+        if let Err(divergence) = driver.exec(*op)? {
+            return Ok(Err(divergence));
+        }
+    }
+    for _ in 0..HEAL_BOUND {
+        let Some(op) = heal_op(&driver.model) else {
+            break;
+        };
+        if let Err(divergence) = driver.exec(op)? {
+            return Ok(Err(divergence));
+        }
+    }
+    if driver.model.phase != Phase::Done || driver.model.rows != converged_rows() {
+        let last = driver.trace.ops.last().copied().unwrap_or(Op::Tick);
+        let index = driver.trace.ops.len().saturating_sub(1);
+        let step = driver
+            .trace
+            .steps
+            .last()
+            .cloned()
+            .ok_or_else(|| TestCaseError::fail("heal suffix produced no steps"))?;
+        return Ok(Err(Divergence {
+            index,
+            op: last,
+            kind: "convergence".to_owned(),
+            reason: format!("heal stopped in {:?}", driver.model.phase),
+            expected: Step {
+                outcome: Outcome::Accepted,
+                observation: driver.model.observation(),
+            },
+            actual: step,
+            ops: driver.trace.ops.clone(),
+        }));
+    }
+    Ok(Ok(driver.trace))
+}
+
+fn run_schedule(ops: &[Op], variant: Variant) -> SimResult<Result<Trace, Divergence>> {
+    let dir = tempfile::tempdir()?;
+    let at = Instant::now();
+    with_test_time(at, Some(1_000), || drive(ops, variant, dir.path(), at))
+}
+
+/// Shrink a failing schedule: drop one op at a time while the same divergence
+/// kind persists. Returns the smallest schedule and its divergence.
+fn minimize(ops: &[Op], kind: &str, variant: Variant) -> SimResult<(Vec<Op>, Divergence)> {
+    let mut current = ops.to_vec();
+    let mut best = match run_schedule(&current, variant)? {
+        Ok(_) => return Err(TestCaseError::fail("schedule to minimize does not diverge")),
+        Err(divergence) => divergence,
+    };
+    let mut index = 0usize;
+    while index < current.len() {
+        let mut candidate = current.clone();
+        candidate.remove(index);
+        match run_schedule(&candidate, variant)? {
+            Err(divergence) if divergence.kind == kind => {
+                current = candidate;
+                best = divergence;
+            }
+            _ => index = index.saturating_add(1),
+        }
+    }
+    Ok((current, best))
+}
+
+struct SplitMix64(u64);
+
+impl SplitMix64 {
+    fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    fn below(&mut self, bound: u64) -> u64 {
+        self.next_u64().checked_rem(bound).unwrap_or(0)
+    }
+}
+
+/// A pure function of the seed and its case offset. Cases inside the cover
+/// plan replay that plan entry, so the first cases together reach every
+/// reachable (state, op) pair. Later cases walk the model, preferring pairs
+/// the walk has not tried yet.
+fn schedule_for_case(seed: u64, case: u64) -> Vec<Op> {
+    static PLAN: std::sync::OnceLock<Vec<Vec<Op>>> = std::sync::OnceLock::new();
+    let plan = PLAN.get_or_init(coverage_plan);
+    if let Some(planned) = usize::try_from(case).ok().and_then(|index| plan.get(index)) {
+        return planned.clone();
+    }
+    let mut rng = SplitMix64(seed);
+    let length = usize::try_from(1 + rng.below(24)).unwrap_or(1);
+    let mut model = Model::start();
+    let mut tried = std::collections::HashSet::new();
+    let mut ops = Vec::with_capacity(length);
+    for _ in 0..length {
+        let fresh: Vec<Op> = ALL_OPS
+            .iter()
+            .copied()
+            .filter(|op| !tried.contains(&(model.clone(), *op)))
+            .collect();
+        let pool = if fresh.is_empty() || rng.below(4) == 0 {
+            ALL_OPS.to_vec()
+        } else {
+            fresh
+        };
+        let choice = usize::try_from(rng.below(pool.len() as u64)).unwrap_or(0);
+        let op = pool.get(choice).copied().unwrap_or(Op::Tick);
+        tried.insert((model.clone(), op));
+        model = model.step(op, Variant::Reference).1;
+        ops.push(op);
+    }
+    ops
+}
+
+const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+
+fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(FNV_PRIME);
+    }
+    hash
+}
+
+fn env_u64(name: &str, default: u64) -> SimResult<u64> {
+    match std::env::var(name) {
+        Ok(value) => Ok(value.parse::<u64>()?),
+        Err(std::env::VarError::NotPresent) => Ok(default),
+        Err(error) => Err(TestCaseError::fail(format!("{name}: {error}"))),
+    }
+}
+
+fn revision() -> String {
+    std::env::var("VB_DST_REVISION")
+        .ok()
+        .map(|value| value.split_whitespace().collect::<Vec<_>>().join("-"))
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "unknown".to_owned())
+}
+
+fn write_artifact(name: &str, body: &str) -> SimResult<Option<PathBuf>> {
+    let Ok(dir) = std::env::var("VB_DST_ARTIFACT_DIR") else {
+        return Ok(None);
+    };
+    let path = Path::new(&dir).join(name);
+    std::fs::write(&path, body)?;
+    Ok(Some(path))
+}
+
+fn sequence_from_code(code: usize, length: usize) -> Vec<Op> {
+    let mut rest = code;
+    let mut ops = Vec::with_capacity(length);
+    for _ in 0..length {
+        let digit = rest.checked_rem(ALL_OPS.len()).unwrap_or(0);
+        ops.push(ALL_OPS.get(digit).copied().unwrap_or(Op::Tick));
+        rest = rest.checked_div(ALL_OPS.len()).unwrap_or(0);
+    }
+    ops
+}
+
+#[test]
+fn wait_sim_dst_seeded_histories_match_reference() -> TestCaseResult {
+    let first_seed = env_u64("VB_DST_SEED", 0)?;
+    let cases = env_u64("VB_DST_CASES", 128)?.min(4096);
+    let reachable = enumerate_reachable();
+    let mut hit_transitions = std::collections::HashSet::new();
+    let mut hit_faults = std::collections::BTreeSet::new();
+    let mut total_ops = 0u64;
+    let mut digest = FNV_OFFSET;
+    for offset in 0..cases {
+        let seed = first_seed
+            .checked_add(offset)
+            .ok_or_else(|| TestCaseError::fail("seed range overflows u64"))?;
+        let ops = schedule_for_case(seed, offset);
+        total_ops = total_ops.saturating_add(u64::try_from(ops.len())?);
+        match run_schedule(&ops, Variant::Reference)? {
+            Ok(trace) => {
+                for (state, op, outcome) in &trace.visits {
+                    for fault in faults_of(state, *op, outcome) {
+                        hit_faults.insert(fault);
+                    }
+                    hit_transitions.insert((state.clone(), *op, outcome.clone()));
+                }
+                for step in &trace.steps {
+                    digest = fnv1a(digest, format!("{step:?}").as_bytes());
+                    digest = fnv1a(digest, b"\n");
+                }
+            }
+            Err(divergence) => {
+                let (minimal, minimal_divergence) =
+                    minimize(&ops, &divergence.kind, Variant::Reference)?;
+                let body = render_trace(&revision(), seed, &minimal, Some(&minimal_divergence))?;
+                let name = format!("wait-sim-failure-{seed}.trace");
+                let location = match write_artifact(&name, &body)? {
+                    Some(path) => path.display().to_string(),
+                    None => "VB_DST_ARTIFACT_DIR not set".to_owned(),
+                };
+                return Err(TestCaseError::fail(format!(
+                    "seed {seed} diverged at op {} ({}): {}; minimized to {} ops, trace {location}",
+                    divergence.index,
+                    divergence.kind,
+                    divergence.reason,
+                    minimal.len()
+                )));
+            }
+        }
+    }
+    let hit = reachable
+        .transitions
+        .iter()
+        .filter(|transition| hit_transitions.contains(*transition))
+        .count();
+    let coverage = format!(
+        "wait-sim-v1 seeds={cases} ops={total_ops} transitions={hit}/{} faults={}/{} digest={digest:016x}",
+        reachable.transitions.len(),
+        hit_faults.len(),
+        reachable.faults.len(),
+    );
+    write_artifact("wait-sim-coverage.txt", &format!("{coverage}\n"))?;
+    if cases >= 128 {
+        prop_assert_eq!(
+            hit,
+            reachable.transitions.len(),
+            "unexercised model transitions"
+        );
+        prop_assert_eq!(
+            hit_faults.len(),
+            FAULT_CLASSES.len(),
+            "unexercised fault classes"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn wait_sim_dst_identical_seeds_reproduce_history() -> TestCaseResult {
+    let first_seed = env_u64("VB_DST_SEED", 0)?;
+    for offset in 0..16u64 {
+        let seed = first_seed
+            .checked_add(offset)
+            .ok_or_else(|| TestCaseError::fail("seed range overflows u64"))?;
+        let ops = schedule_for_case(seed, offset);
+        let first = run_schedule(&ops, Variant::Reference)?;
+        let second = run_schedule(&ops, Variant::Reference)?;
+        let (Ok(first), Ok(second)) = (first, second) else {
+            return Err(TestCaseError::fail(format!("seed {seed} diverged")));
+        };
+        prop_assert_eq!(&first.steps, &second.steps, "seed {}", seed);
+        let digest = |trace: &Trace| {
+            trace.steps.iter().fold(FNV_OFFSET, |hash, step| {
+                fnv1a(fnv1a(hash, format!("{step:?}").as_bytes()), b"\n")
+            })
+        };
+        prop_assert_eq!(digest(&first), digest(&second));
+    }
+    Ok(())
+}
+
+#[test]
+fn wait_sim_dst_exhaustive_short_schedules() -> TestCaseResult {
+    // Each schedule opens its own Fjall database. The tempdir is dropped inside
+    // run_schedule before the next schedule starts, so only one is alive at a time.
+    let depth = usize::try_from(env_u64("VB_DST_EXHAUSTIVE_DEPTH", 3)?)?;
+    let mut checked = 0usize;
+    for length in 0..=depth {
+        let total = ALL_OPS
+            .len()
+            .checked_pow(u32::try_from(length)?)
+            .unwrap_or(0);
+        for code in 0..total {
+            let mut ops = vec![Op::Submit];
+            ops.extend(sequence_from_code(code, length));
+            if let Err(divergence) = run_schedule(&ops, Variant::Reference)? {
+                return Err(TestCaseError::fail(format!(
+                    "schedule {ops:?} diverged at op {} ({}): {}",
+                    divergence.index, divergence.kind, divergence.reason
+                )));
+            }
+            checked = checked.saturating_add(1);
+        }
+    }
+    prop_assert!(checked > 0);
+    Ok(())
+}
+
+#[test]
+fn wait_sim_dst_replays_regression_traces() -> TestCaseResult {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wait_sim");
+    let mut paths = Vec::new();
+    for entry in std::fs::read_dir(&fixtures)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|ext| ext == "trace") {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    prop_assert!(
+        paths.len() >= 3,
+        "expected at least three regression traces"
+    );
+    if let Ok(extra) = std::env::var("VB_DST_SIM_TRACE") {
+        paths.push(PathBuf::from(extra));
+    }
+    for path in paths {
+        let text = std::fs::read_to_string(&path)?;
+        let parsed = parse_trace(&text).map_err(TestCaseError::fail)?;
+        prop_assert!(
+            parsed.divergence.is_none() || path.ends_with("VB_DST_SIM_TRACE"),
+            "{} is a regression trace with a recorded divergence",
+            path.display()
+        );
+        match run_schedule(&parsed.ops, Variant::Reference)? {
+            Ok(_) => {}
+            Err(divergence) => {
+                return Err(TestCaseError::fail(format!(
+                    "{} diverged at op {} ({}): {}",
+                    path.display(),
+                    divergence.index,
+                    divergence.kind,
+                    divergence.reason
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn wait_sim_dst_reducer_keeps_first_divergence() -> TestCaseResult {
+    // Reopen during wait 2 must keep the executed count. The wrong model forgets
+    // it, so the schedule diverges on that reopen.
+    let schedule = [
+        Op::Submit,
+        Op::Tick,
+        Op::FireFirst,
+        Op::Tick,
+        Op::Reopen,
+        Op::Tick,
+    ];
+    let first = match run_schedule(&schedule, Variant::ForgetReopenCharge)? {
+        Ok(_) => return Err(TestCaseError::fail("wrong model was not detected")),
+        Err(divergence) => divergence,
+    };
+    prop_assert_eq!(first.kind.as_str(), "executed");
+    let (minimal, divergence) = minimize(&schedule, &first.kind, Variant::ForgetReopenCharge)?;
+    prop_assert!(minimal.len() <= schedule.len());
+    prop_assert_eq!(divergence.kind.as_str(), "executed");
+    let body = render_trace("reducer-test", 0, &minimal, Some(&divergence))?;
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("wait-sim-failure-reducer.trace");
+    std::fs::write(&path, &body)?;
+    let parsed = parse_trace(&std::fs::read_to_string(&path)?).map_err(TestCaseError::fail)?;
+    prop_assert_eq!(parsed.ops, minimal);
+    prop_assert!(parsed.divergence.is_some());
+    Ok(())
+}
+
+#[test]
+fn wait_sim_dst_sequence_codes_enumerate_all_ops() -> TestCaseResult {
+    prop_assert_eq!(sequence_from_code(0, 2), vec![Op::Submit, Op::Submit]);
+    prop_assert_eq!(sequence_from_code(1, 1), vec![Op::Tick]);
+    prop_assert_eq!(schedule_for_case(7, 3), schedule_for_case(7, 3));
+    Ok(())
+}
+
+#[test]
+fn wait_sim_dst_model_invariants_hold_on_all_reachable_states() -> TestCaseResult {
+    // Pure model: breadth-first over every reachable state, no database.
+    let converged = converged_rows();
+    let mut seen = std::collections::HashSet::new();
+    let mut frontier = std::collections::VecDeque::new();
+    seen.insert(Model::start());
+    frontier.push_back(Model::start());
+    let mut transitions = 0usize;
+    while let Some(state) = frontier.pop_front() {
+        // Heal: a fault-free suffix from this state must reach Done in bound.
+        let mut healing = state.clone();
+        let mut steps = 0usize;
+        while let Some(op) = heal_op(&healing) {
+            steps = steps.saturating_add(1);
+            prop_assert!(steps <= HEAL_BOUND, "heal from {state:?} exceeds the bound");
+            healing = healing.step(op, Variant::Reference).1;
+        }
+        prop_assert_eq!(healing.phase, Phase::Done, "heal from {:?}", state);
+        prop_assert_eq!(&healing.rows, &converged, "heal from {:?}", state);
+
+        for op in ALL_OPS {
+            let (outcome, next) = state.step(op, Variant::Reference);
+            transitions = transitions.saturating_add(1);
+            // The durable list is always a prefix of the five-row history.
+            prop_assert!(
+                converged.starts_with(&next.rows),
+                "rows {:?} not a prefix after {op:?} from {state:?}",
+                next.rows
+            );
+            // At most one resolution per wait.
+            for wait in [1u16, 2u16] {
+                let resolved = next
+                    .rows
+                    .iter()
+                    .filter(|row| **row == Row::Resolved(wait))
+                    .count();
+                prop_assert!(resolved <= 1, "wait {wait} resolved twice after {op:?}");
+            }
+            // Executed never decreases.
+            prop_assert!(
+                next.executed >= state.executed,
+                "executed fell after {op:?} from {state:?}"
+            );
+            // A rejected op leaves the durable list unchanged.
+            if matches!(
+                outcome,
+                Outcome::InvalidTimerFire | Outcome::RunNotFound | Outcome::Rejected(_)
+            ) {
+                prop_assert_eq!(&next.rows, &state.rows, "{:?} changed rows", op);
+            }
+            if seen.insert(next.clone()) {
+                frontier.push_back(next);
+            }
+        }
+    }
+    prop_assert!(transitions > 0 && seen.len() > 1);
+    Ok(())
+}

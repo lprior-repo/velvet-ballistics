@@ -448,3 +448,7 @@ mod strict_timer_dst {
 mod strict_restart_matrix {
     include!("strict_restart_matrix.rs");
 }
+
+mod wait_sim_dst {
+    include!("wait_sim_dst.rs");
+}

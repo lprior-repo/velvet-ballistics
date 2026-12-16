@@ -1,0 +1,13 @@
+wait-sim-v1
+revision regression
+seed 0
+config max_ops=24 workflow=consecutive_waits policy=strict journal=fjall
+op 0 Submit
+op 1 Tick
+op 2 Reopen
+op 3 FireFirst
+op 4 Tick
+op 5 FireFirst
+op 6 Tick
+op 7 FireSecond
+op 8 Tick
