@@ -8,19 +8,31 @@ projects:
 
 defaultProject: velvet-ballistics
 
-versionConstraint: '>=1.0.0'
-
+versionConstraint: '>=2.6.10'
 
 hasher:
-  optimization: 'performance'
+  optimization: 'accuracy'
   walkStrategy: 'vcs'
 
 experiments:
-  asyncAffectedTracking: true
-  asyncGraphBuilding: true
+  casOutputsCache: true
+
+cache:
+  unstable_sharedWorktreeCache: true
+  cas:
+    maxSize: '1gib'
+    verifyIntegrity: true
+
+remote:
+  host: 'grpc://127.0.0.1:9092'
+  cache:
+    instanceName: velvet-ballistics
+    compression: zstd
+    verifyIntegrity: true
+    localReadOnly: false
 
 pipeline:
   installDependencies: false
-  syncWorkspace: true
+  syncWorkspace: false
 
 telemetry: false

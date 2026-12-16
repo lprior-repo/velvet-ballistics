@@ -637,6 +637,7 @@ tasks:
     outputs:
       - 'target/supply-chain/**'
     options:
+      cache: false
       runInCI: true
 
   feature-powerset:
@@ -685,6 +686,7 @@ tasks:
     outputs:
       - 'target/llvm-cov/**'
     options:
+      cache: false
       runInCI: true
 
   mutants-smoke:
@@ -786,6 +788,7 @@ tasks:
       - 'crates/vb_ipc/**/*'
       - 'crates/vb_storage/**/*'
     options:
+      cache: false
       runInCI: true
     outputs:
       - 'target/fuzz-smoke/**'
@@ -991,6 +994,7 @@ tasks:
     outputs:
       - 'target/release/deps/**'
     options:
+      cache: false
       runInCI: true
 
   benchmark-regression-policy:
@@ -1028,6 +1032,7 @@ tasks:
       - '@globs(sources)'
       - '@globs(configs)'
     options:
+      cache: false
       runInCI: false
   verify-fast:
     command: 'bash scripts/rust-verification-gauntlet.sh fast'
