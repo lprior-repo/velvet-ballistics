@@ -1,0 +1,44 @@
+{
+  "full_id": "runtime_core/engine_run_until_blocked_budget_10_small_workflow;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p95-p99-by-criterion;measurement=criterion-timing;external-counters=separate-evidence;fixture=small_workflow;surface=engine_run;fixture_bytes=187;fixture_digest=fe397fe5493044211a952f53dbd940c9d9babd7fd4972db04726ed05d8c5cbe7",
+  "heap_bytes": 63089864,
+  "heap_calls": 3932332,
+  "mean_ps": {
+    "A": 159078,
+    "B": 139648
+  },
+  "means_ns": {
+    "A": [
+      167.07983496493318,
+      173.2481718106601,
+      161.78741400457227,
+      145.56027715230798,
+      145.98380085084193,
+      160.81107410742806
+    ],
+    "B": [
+      136.3463603834084,
+      168.67686542602394,
+      136.79515775564423,
+      142.3263520477688,
+      134.45713388416894,
+      119.28835554329376
+    ]
+  },
+  "percentiles_ps": {
+    "A": {
+      "50": 157138,
+      "95": 206083,
+      "99": 242323
+    },
+    "B": {
+      "50": 130926,
+      "95": 200768,
+      "99": 295458
+    }
+  },
+  "process_instructions": {
+    "A": 353264068,
+    "B": 311833438
+  },
+  "trace_sha256": "1ff082930c6e9b16eecab853101c136a1fa5d2a1c3c06d8323b694a06bd98413"
+}

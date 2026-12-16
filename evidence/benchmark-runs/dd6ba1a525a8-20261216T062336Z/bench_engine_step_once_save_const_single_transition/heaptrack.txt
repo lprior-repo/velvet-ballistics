@@ -1,0 +1,1007 @@
+reading file "/tmp/v1-perf-dd6ba/instrumentation/bench_engine_step_once_save_const_single_transition.data.zst" - please wait, this might take some time...
+Debuggee command was: /tmp/v1bench-dd6ba-B ^runtime_core/bench_engine_step_once_save_const_single_transition; --bench --noplot --sample-size 10 --warm-up-time 1 --measurement-time 1 --nresamples 1000
+finished reading file, now analyzing data:
+
+MOST CALLS TO ALLOCATION FUNCTIONS
+3822139 calls to allocation functions with 1.20M peak consumption from
+0x5581e31f746b
+  in /tmp/v1bench-dd6ba-B
+1048575 calls with 0B peak consumption from:
+    0x5581e32a99c9
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3457117
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34f9094
+      in /tmp/v1bench-dd6ba-B
+    0x5581e353f4fa
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347657e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b1ed8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1048575 calls with 0B peak consumption from:
+    0x5581e329168e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32a9928
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3457117
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34f9094
+      in /tmp/v1bench-dd6ba-B
+    0x5581e353f4fa
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347657e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b1ed8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+832590 calls with 0B peak consumption from:
+    0x5581e32a99c9
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3457117
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3444fa7
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3571e39
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34f8eeb
+      in /tmp/v1bench-dd6ba-B
+    0x5581e353fd6d
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347657e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b1ed8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+832590 calls with 0B peak consumption from:
+    0x5581e329168e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32a9928
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3457117
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3444fa7
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3571e39
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34f8eeb
+      in /tmp/v1bench-dd6ba-B
+    0x5581e353fd6d
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347657e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b1ed8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+3000 calls with 0B peak consumption from:
+    0x5581e2f2db92
+      in /tmp/v1bench-dd6ba-B
+    0x5581e33ab42e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e339719e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e33d719a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e349880f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 56809 from 11514 other places
+
+72 calls to allocation functions with 0B peak consumption from
+0x7f1d777c95ca
+  in /lib/x86_64-linux-gnu/libc.so.6
+18 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31f5a04
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f0657
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3203fbd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e349ee20
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+18 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31f5a04
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f0657
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3203fbd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e349ee78
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+13 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31f5a04
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f0657
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3203fbd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e349ee20
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+13 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31f5a04
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f5b9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f0657
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3203fbd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e349ee78
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    pthread_attr_setaffinity_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31f88de
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f9039
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d777dd8ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 7 from 7 other places
+
+6 calls to allocation functions with 0B peak consumption from
+__cxa_thread_atexit_impl
+  in /lib/x86_64-linux-gnu/libc.so.6
+2 calls with 0B peak consumption from:
+    0x5581e31e5257
+      in /tmp/v1bench-dd6ba-B
+    0x5581e304db0c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e30582a3
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f9043
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d777dd8ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5581e31f3a42
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3128c9e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31248b2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31269c6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31dc5e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31288eb
+      in /tmp/v1bench-dd6ba-B
+    0x5581e2feeffb
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347739b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b1ed8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5581e31e5257
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31267bc
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3126d5c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f9043
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d777dd8ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5581e3123c3f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3127c4c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3127dfa
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3127ec2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31271b1
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31267d6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3126d6a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f9043
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d777dd8ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5581e3093a9f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3098496
+      in /tmp/v1bench-dd6ba-B
+    0x5581e30ae4b5
+      in /tmp/v1bench-dd6ba-B
+    0x5581e30c83e1
+      in /tmp/v1bench-dd6ba-B
+    0x5581e30f2000
+      in /tmp/v1bench-dd6ba-B
+    0x5581e33d6ecf
+      in /tmp/v1bench-dd6ba-B
+    0x5581e349880f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+4 calls to allocation functions with 0B peak consumption from
+pthread_getattr_np
+  in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    0x5581e31f88de
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f9039
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d777dd8ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5581e31ee2fd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+4 calls to allocation functions with 0B peak consumption from
+pthread_attr_setaffinity_np
+  in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31f88de
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31f9039
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d777dd8ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31ee2fd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+3 calls to allocation functions with 0B peak consumption from
+0x7f1d77aa7f62
+  in /lib64/ld-linux-x86-64.so.2
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31dc343
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3128e28
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31248b2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31269c6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31dc5e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31288eb
+      in /tmp/v1bench-dd6ba-B
+    0x5581e2feeffb
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347739b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b1ed8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31dc343
+      in /tmp/v1bench-dd6ba-B
+    0x5581e307fb24
+      in /tmp/v1bench-dd6ba-B
+    0x5581e306bea2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e30636c5
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3063e67
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3064204
+      in /tmp/v1bench-dd6ba-B
+    0x5581e346198f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34984e1
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31dc343
+      in /tmp/v1bench-dd6ba-B
+    0x5581e307fb24
+      in /tmp/v1bench-dd6ba-B
+    0x5581e306bea2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e30636c5
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3063e67
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3064204
+      in /tmp/v1bench-dd6ba-B
+    0x5581e346198f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34986ba
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+2 calls to allocation functions with 0B peak consumption from
+__getdelim
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31ee2fd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31ee2fd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+1 calls to allocation functions with 0B peak consumption from
+_IO_file_doallocate
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _IO_doallocbuf
+      in /lib/x86_64-linux-gnu/libc.so.6
+    _IO_file_underflow
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __getdelim
+      in /lib/x86_64-linux-gnu/libc.so.6
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31ee2fd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+1 calls to allocation functions with 73.73K peak consumption from
+0x7f1d77575b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+1 calls with 73.73K peak consumption from:
+    0x7f1d77a9bdcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f1d77a9be9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f1d77ab32ef
+      in /lib64/ld-linux-x86-64.so.2
+
+
+PEAK MEMORY CONSUMERS
+1.20M peak memory consumed over 3822139 calls from
+0x5581e31f746b
+  in /tmp/v1bench-dd6ba-B
+1.18M consumed over 14 calls from:
+    0x5581e3480d0c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e348dc9a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34ac8fc
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+2.00K consumed over 1 calls from:
+    0x5581e3155e0a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e312a0ef
+      in /tmp/v1bench-dd6ba-B
+    0x5581e312a59a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34d42a0
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5991
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.66K consumed over 1 calls from:
+    0x5581e312c26a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3159194
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3155e0a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e312a0ef
+      in /tmp/v1bench-dd6ba-B
+    0x5581e312a59a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34d42a0
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5991
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.66K consumed over 1 calls from:
+    0x5581e312c26a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3159d7c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3155e0a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e312a0ef
+      in /tmp/v1bench-dd6ba-B
+    0x5581e312a59a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34d42a0
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5991
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.45K consumed over 1 calls from:
+    0x5581e312a0ef
+      in /tmp/v1bench-dd6ba-B
+    0x5581e312a59a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34d42a0
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5991
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 16.29K from 11514 other places
+
+73.73K peak memory consumed over 1 calls from
+0x7f1d77575b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+73.73K consumed over 1 calls from:
+    0x7f1d77a9bdcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f1d77a9be9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f1d77ab32ef
+      in /lib64/ld-linux-x86-64.so.2
+
+
+MOST TEMPORARY ALLOCATIONS
+28158 temporary allocations of 3822139 allocations in total (0.74%) from
+0x5581e31f746b
+  in /tmp/v1bench-dd6ba-B
+2000 temporary allocations of 3000 allocations in total (66.67%) from:
+    0x5581e2f2db92
+      in /tmp/v1bench-dd6ba-B
+    0x5581e33ab42e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e339719e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e33d719a
+      in /tmp/v1bench-dd6ba-B
+    0x5581e349880f
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34b2db8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5581e32ccd1b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32cd154
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32bf41b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32a45f2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3492c7c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34ba20d
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5581e32ccd1b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32a5adf
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32cd3f0
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32bf82c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32a45f2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3492c7c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34ba20d
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5581e32ccd1b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32a5adf
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32cd3f0
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32bf82c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32a45f2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3492c7c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34afbcd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5581e32ccd1b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32cd154
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32bf41b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e32a45f2
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3492c7c
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34afbcd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 22.15K from 11514 other places
+
+1 temporary allocations of 1 allocations in total (100.00%) from
+0x7f1d77575b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    0x7f1d77a9bdcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f1d77a9be9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f1d77ab32ef
+      in /lib64/ld-linux-x86-64.so.2
+
+1 temporary allocations of 72 allocations in total (1.39%) from
+0x7f1d777c95ca
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    posix_spawn_file_actions_adddup2
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31daf8b
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ecd76
+      in /tmp/v1bench-dd6ba-B
+    0x5581e3035de8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e2fccea1
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31dc5e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e2f76ca3
+      in /tmp/v1bench-dd6ba-B
+    0x5581e2fccf16
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31dc5e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e2f76cf5
+      in /tmp/v1bench-dd6ba-B
+    0x5581e301e377
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a597e
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34a5850
+      in /tmp/v1bench-dd6ba-B
+    0x5581e347c832
+      in /tmp/v1bench-dd6ba-B
+    0x5581e34873e8
+      in /tmp/v1bench-dd6ba-B
+    0x5581e31ee4f6
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 0B from 7 other places
+
+1 temporary allocations of 2 allocations in total (50.00%) from
+__getdelim
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5581e31ee2fd
+      in /tmp/v1bench-dd6ba-B
+    0x5581e355a08b
+      in /tmp/v1bench-dd6ba-B
+    0x7f1d77774ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+
+total runtime: 3.49s.
+calls to allocation functions: 3822232 (1096452/s)
+temporary memory allocations: 28161 (8078/s)
+peak heap memory consumption: 1.28M
+peak RSS (including heaptrack overhead): 12.74M
+total memory leaked: 18.31K
