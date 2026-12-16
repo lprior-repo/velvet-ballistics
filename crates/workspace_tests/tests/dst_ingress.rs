@@ -22,9 +22,10 @@ use vb_storage::{
     DurabilityProfile, EventSeq, FjallJournal, JournalEvent, JournalWriterQueue, RunInputsRecord,
     StorageLimits,
     admission::submit_artifact,
+    recovery::complete_scalar::replay_scalar_success_with_inputs,
     slot_extra::{DecodedSlotWrittenExtra, decode_slot_written_extra},
 };
-use velvet_ballistics_workspace_tests::try_assert_eq;
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const RUN: RunId = RunId::new(731);
@@ -68,13 +69,21 @@ struct Node {
 
 impl Node {
     fn open(path: &Path) -> TestResult<Self> {
+        Self::open_with(path, DurabilityProfile::Journaled, 16)
+    }
+
+    fn open_with(
+        path: &Path,
+        profile: DurabilityProfile,
+        step_budget_per_tick: u64,
+    ) -> TestResult<Self> {
         let journal = Arc::new(FjallJournal::open(path, None)?);
         let queue = Arc::new(JournalWriterQueue::new(128, 64, StorageLimits::DEFAULT)?);
-        let shared = RuntimeJournalConfig::new(DurabilityProfile::Journaled)
+        let shared = RuntimeJournalConfig::new(profile)
             .shared_journal(Arc::clone(&journal), Arc::clone(&queue))?;
         let config = ShardConfig {
             policy: RuntimePolicy::Strict,
-            step_budget_per_tick: 16,
+            step_budget_per_tick,
             ..ShardConfig::default()
         };
         let runtime = Runtime::new(NonZeroUsize::MIN, config, shared)?;
@@ -290,12 +299,11 @@ fn snapshot(journal: &FjallJournal, inputs: &RunInputsRecord) -> TestResult<Vec<
     Ok(rows)
 }
 
-#[test]
-fn ipc_submission_survives_queued_restart() -> TestResult {
-    let dir = tempfile::tempdir()?;
-    let workflow = vb_compile::compile_workflow(SOURCE)?;
-    let mut node = Node::open(dir.path())?;
-    let artifact = submit_artifact(&node.journal, &workflow, RuntimePolicy::Strict)?;
+fn submission(
+    node: &Node,
+    workflow: &CompiledWorkflow,
+) -> TestResult<(RunInputsRecord, SubmitRunPayload)> {
+    let artifact = submit_artifact(&node.journal, workflow, RuntimePolicy::Strict)?;
     let [input] = workflow.input_slots() else {
         return Err("expected one input".into());
     };
@@ -303,7 +311,7 @@ fn ipc_submission_survives_queued_restart() -> TestResult {
         RUN,
         artifact.digest,
         workflow.digest(),
-        &workflow,
+        workflow,
         Box::new([(input.slot, SlotValue::I64(41))]),
     )?;
     let submit = SubmitRunPayload {
@@ -311,6 +319,97 @@ fn ipc_submission_survives_queued_restart() -> TestResult {
         workflow: workflow.digest(),
         input: postcard::to_allocvec([SlotValue::I64(41)].as_slice())?,
     };
+    Ok((expected, submit))
+}
+
+fn check_input_replay(
+    rows: &[JournalEvent],
+    workflow: &CompiledWorkflow,
+    retained: &RunInputsRecord,
+) -> TestResult {
+    let [(slot, value)] = retained.inputs() else {
+        return Err("expected one retained scalar input".into());
+    };
+    let replay =
+        |value, taint| replay_scalar_success_with_inputs(rows, workflow, &[(*slot, value, taint)]);
+    let frame = replay(*value, Taint::Clean)?
+        .ok_or("missing scalar replay for a successful input step")?
+        .into_frame();
+    try_assert_eq!((frame.pc().get(), frame.executed()), (1, 1))?;
+    try_assert_eq!(frame.read_slot(*slot)?, &SlotValue::I64(41))?;
+    let [
+        ..,
+        JournalEvent::SlotWrittenEvent { slot: answer, .. },
+        JournalEvent::StepSucceeded { .. },
+    ] = rows
+    else {
+        return Err("missing the first step's durable answer".into());
+    };
+    try_assert_eq!(frame.read_slot(*answer)?, &SlotValue::I64(42))?;
+    try_assert_eq!(frame.read_taint(*answer)?, Taint::Clean)?;
+    ensure!(replay(SlotValue::I64(40), Taint::Clean).is_err())?;
+    ensure!(replay(*value, Taint::Secret).is_err())?;
+    Ok(())
+}
+
+#[test]
+fn ipc_replays_success_after_input_cut() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let workflow = vb_compile::compile_workflow(SOURCE)?;
+    let mut node = Node::open_with(dir.path(), DurabilityProfile::Strict, 1)?;
+    let (expected, submit) = submission(&node, &workflow)?;
+    let request = wire(&IpcPayload::SubmitRun(submit))?;
+    let mut resolver = Resolver {
+        workflow: &workflow,
+        calls: Vec::new(),
+    };
+    try_assert_eq!(
+        node.dispatch(&request, &mut resolver)?,
+        IpcResponse::AcceptedRun { run_id: RUN.get() }
+    )?;
+    node.runtime.tick_all()?;
+    let live = node.runtime.inspect_run_state(RUN)?;
+    try_assert_eq!((live.frame.pc().get(), live.frame.executed()), (1, 1))?;
+    let rows = node.journal.events_for_run_full(RUN)?;
+    try_assert_eq!(rows.len(), 7)?;
+    let Some(JournalEvent::StepSucceeded { step, .. }) = rows.last() else {
+        return Err(format!("expected first-step success, got {rows:?}").into());
+    };
+    try_assert_eq!(step.get(), 0)?;
+    drop(node);
+
+    let mut reopened = Node::open_with(dir.path(), DurabilityProfile::Strict, 1)?;
+    let retained = reopened
+        .journal
+        .run_inputs(RUN)?
+        .ok_or("missing retained input")?;
+    try_assert_eq!(&retained, &expected)?;
+    check_input_replay(&rows, &workflow, &retained)?;
+    reopened.runtime.recover_and_resume(RUN)?;
+    try_assert_eq!(&reopened.journal.events_for_run_full(RUN)?, &rows)?;
+
+    // Only Finish may run. The snapshot checks the exact three-row suffix,
+    // the clean result 42, and the retained admission inputs.
+    reopened.runtime.tick_all()?;
+    try_assert_eq!(reopened.runtime.counters_snapshot().runs_completed, 1)?;
+    ensure!(
+        reopened
+            .journal
+            .events_for_run_full(RUN)?
+            .starts_with(&rows)
+    )?;
+    let durable = snapshot(&reopened.journal, &expected)?;
+    reopened.runtime.tick_all()?;
+    try_assert_eq!(snapshot(&reopened.journal, &expected)?, durable)?;
+    Ok(())
+}
+
+#[test]
+fn ipc_submission_survives_queued_restart() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let workflow = vb_compile::compile_workflow(SOURCE)?;
+    let mut node = Node::open(dir.path())?;
+    let (expected, submit) = submission(&node, &workflow)?;
     let request = wire(&IpcPayload::SubmitRun(submit.clone()))?;
     let mut resolver = Resolver {
         workflow: &workflow,

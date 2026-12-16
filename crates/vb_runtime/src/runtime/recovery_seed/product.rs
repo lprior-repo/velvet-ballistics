@@ -15,12 +15,6 @@ struct RecoveredAccounting {
     tenant: Option<vb_core::ids::TenantId>,
 }
 
-impl RecoveredResumableComponents {
-    pub(super) fn has_open_gate(&self) -> bool {
-        !self.open_gates.is_empty() || !self.bound_open_gates.is_empty()
-    }
-}
-
 struct ResumableAuthority {
     summary: vb_storage::recovery::RecoveryRuntimeSummary,
     artifact_digest: vb_core::WorkflowDigest,

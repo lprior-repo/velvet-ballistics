@@ -13,9 +13,11 @@ mod action_complete;
 mod action_wait;
 mod capture;
 pub(crate) mod driver;
+mod retained;
 mod steps;
 
 pub use driver::OwnedCollectReplaySnapshot;
+pub use retained::replay_scalar_success_with_inputs;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TraceReplayMode {
@@ -54,10 +56,18 @@ pub fn replay_complete_scalar(
     events: &[E],
     plan: &CompiledWorkflow,
 ) -> RecoveryResult<Option<CompleteScalarReplay>> {
-    if !eligible(events, plan)? {
+    if !plan.input_slots().is_empty() || !eligible(events, plan, &[])? {
         return Ok(None);
     }
     let frame = driver::replay(events, plan)?;
+    completed(events, plan, frame).map(Some)
+}
+
+fn completed(
+    events: &[E],
+    plan: &CompiledWorkflow,
+    frame: RunFrame,
+) -> RecoveryResult<CompleteScalarReplay> {
     let summary = super::replay::summarize_recovery_events(events)?.summary();
     let mut steps = Vec::new();
     let mut pending_actions = Vec::new();
@@ -102,14 +112,17 @@ pub fn replay_complete_scalar(
         pending_actions,
         unsupported: UnsupportedRecoveryState::SUPPORTED,
     });
-    Ok(Some(CompleteScalarReplay { frame, seed }))
+    Ok(CompleteScalarReplay { frame, seed })
 }
 
-fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
-    if !plan.input_slots().is_empty()
-        || !events
-            .iter()
-            .any(|event| matches!(event, E::StepStarted { .. }))
+fn eligible(
+    events: &[E],
+    plan: &CompiledWorkflow,
+    inputs: &[(SlotIdx, SlotValue)],
+) -> RecoveryResult<bool> {
+    if !events
+        .iter()
+        .any(|event| matches!(event, E::StepStarted { .. }))
     {
         return Ok(false);
     }
@@ -121,7 +134,7 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
     }) {
         return Ok(false);
     }
-    let empty = crate::inputs::compute_input_digest(&[])
+    let digest = crate::inputs::compute_input_digest(inputs)
         .map_err(|e| invalid(plan.entry(), e.to_string()))?;
     let bound = events.iter().any(|event| match event {
         E::RunAdmission {
@@ -133,10 +146,13 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
             input_digest: RunInputBinding::Digest(input),
             policy_pin: RunPolicyPin::Pinned(_),
             ..
-        } => *input == empty,
+        } => *input == digest,
         _ => false,
     });
     if !bound {
+        if !inputs.is_empty() {
+            return Err(invalid(plan.entry(), "scalar input binding mismatch"));
+        }
         return Ok(false);
     }
     let mut repeated = false;
@@ -176,10 +192,11 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
             _ => return Ok(false),
         }
     }
-    // Plans with a wait used the summary path before scalar wait replay.
-    // Preserve that path for unrelated branches and terminal interruptions
-    // without a matching completion receipt.
-    if waits && !has_replayable_wait(events, plan) {
+    // A tick budget can stop execution before the first wait. A later gate
+    // or resume marker does not tell us which edge the completed step took.
+    // Replay the receipts against the plan to recover that edge and charge.
+    let success_cut = ends_after_success(events);
+    if waits && !success_cut && !has_replayable_wait(events, plan) {
         return Ok(false);
     }
     for event in events {
@@ -200,7 +217,7 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
     if repeated && actions {
         return Ok(false);
     }
-    let needs_replay = repeated || actions || waits;
+    let needs_replay = repeated || actions || waits || success_cut;
     if needs_replay
         && events
             .iter()
@@ -209,6 +226,21 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
         return Err(invalid(plan.entry(), "unproven bound run attempt"));
     }
     Ok(needs_replay)
+}
+
+fn ends_after_success(events: &[E]) -> bool {
+    for event in events.iter().rev() {
+        match event {
+            E::RunResumed { .. }
+            | E::GateOpenedEvent { .. }
+            | E::GateDecisionEvent { .. }
+            | E::GateOpenedBoundEvent { .. }
+            | E::GateDecisionBoundEvent { .. } => continue,
+            E::StepSucceeded { .. } => return true,
+            _ => return false,
+        }
+    }
+    false
 }
 
 fn has_replayable_wait(events: &[E], plan: &CompiledWorkflow) -> bool {

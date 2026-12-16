@@ -198,12 +198,10 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         &[
             "--bin",
             "dst",
-            "--test",
-            "dst_races",
-            "--test",
-            "dst_lostack",
-            "--test",
-            "dst_ingress",
+            "--test=dst_races",
+            "--test=dst_lostack",
+            "--test=dst_ingress",
+            "--test=runtime_fjall_pending_action_recovery",
         ],
         &[],
     )?;

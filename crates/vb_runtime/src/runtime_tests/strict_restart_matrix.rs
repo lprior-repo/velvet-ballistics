@@ -943,9 +943,9 @@ fn violations(
     Ok(found)
 }
 
-// Every non-boundary prefix (lengths 5, 6, 7, 8, 11, 14, 15) and every
-// single-row deletion of the completed history. Illegal histories must not
-// re-execute durable steps. Refusal or error is acceptable.
+// Cut the normal drive batches and delete each single row of the completed
+// history. No cut may re-execute durable steps. P7 is also a legitimate
+// one-step tick boundary, so the tests below require exact replay there.
 //
 // P5 and P6 recover as Resumable, and the first tick durably fails the run
 // (RunFailed plus RetryCheckpoint). That is a permanent decision, not a
@@ -1003,9 +1003,9 @@ fn strict_restart_matrix_illegal_prefixes_never_reexecute() -> TestCaseResult {
 }
 
 // Cut the first strict drive batch after its SetConst success but before
-// the next step starts. Refusal must survive repeated cold opens.
+// the next step starts. Replay must derive the successor from the workflow.
 #[test]
-fn strict_restart_matrix_refuses_succeeded_step_without_successor() -> TestCaseResult {
+fn strict_restart_matrix_replays_succeeded_step_without_successor() -> TestCaseResult {
     let at = Instant::now();
     with_test_time(at, Some(1_000), || -> TestCaseResult {
         let workflow = strict_workflow()?;
@@ -1028,7 +1028,7 @@ fn strict_restart_matrix_refuses_succeeded_step_without_successor() -> TestCaseR
             seq: EventSeq::new(7),
             timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         });
-        // A lifecycle marker does not establish the next instruction.
+        // A lifecycle marker leaves the proven instruction unchanged.
         for prefix in [rows, with_marker.as_slice()] {
             let dir = tempfile::tempdir()?;
             drop(seed_journal(
@@ -1038,50 +1038,104 @@ fn strict_restart_matrix_refuses_succeeded_step_without_successor() -> TestCaseR
                 admission,
                 prefix,
             )?);
-            assert_refused_on_reopen(dir.path(), prefix)?;
+            assert_replayed_on_reopen(dir.path(), prefix, &full)?;
         }
         Ok(())
     })
 }
 
-fn assert_refused_on_reopen(path: &Path, rows: &[JournalEvent]) -> TestCaseResult {
-    for _ in 0..2 {
-        let db = Arc::new(FjallJournal::open(path, None)?);
+#[test]
+fn strict_restart_matrix_refuses_unproven_success_after_unrelated_answer() -> TestCaseResult {
+    let at = Instant::now();
+    with_test_time(at, Some(1_000), || -> TestCaseResult {
+        let reference_dir = tempfile::tempdir()?;
+        let (full, inputs) = reference_history(reference_dir.path())?;
+        let mut rows = full
+            .get(..7)
+            .ok_or_else(|| TestCaseError::fail("short history"))?
+            .to_vec();
+        // This workflow never asks a question. The trailing row cannot
+        // establish a continuation, and summary recovery still points at 0.
+        rows.push(JournalEvent::RunAnswered {
+            run: TRACE_RUN,
+            seq: EventSeq::new(7),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
+            slot_idx: SlotIdx::ZERO,
+            answer: vb_core::ConstValue::I64(0),
+        });
+        let dir = tempfile::tempdir()?;
+        let admission = full.get(..4).ok_or_else(|| TestCaseError::fail("short admission"))?;
+        drop(seed_journal(dir.path(), &strict_workflow()?, &inputs, admission, &rows)?);
+        let db = Arc::new(FjallJournal::open(dir.path(), None)?);
         let mut runtime = strict_runtime(port(&db, None))?;
-        let product = runtime.recover_product(TRACE_RUN)?;
-        prop_assert_eq!(
-            product.cannot_resume_reason(),
-            Some("missing_step_successor")
-        );
         prop_assert_eq!(
             runtime.recover_and_resume(TRACE_RUN),
             Err(RuntimeError::RecoveryCannotResume {
                 reason: String::from("missing_step_successor"),
             })
         );
-        for _ in 0..2 {
-            prop_assert_eq!(runtime.tick_all(), Ok(true));
-            prop_assert!(matches!(
-                runtime.inspect_run_state(TRACE_RUN),
-                Err(RuntimeError::RunNotFound)
-            ));
-            prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, rows);
-        }
+        prop_assert_eq!(runtime.tick_all(), Ok(true));
+        prop_assert!(matches!(
+            runtime.inspect_run_state(TRACE_RUN),
+            Err(RuntimeError::RunNotFound)
+        ));
+        prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, rows);
+        Ok(())
+    })
+}
+
+fn assert_replayed_on_reopen(
+    path: &Path,
+    rows: &[JournalEvent],
+    reference: &[JournalEvent],
+) -> TestCaseResult {
+    let workflow = strict_workflow()?;
+    let frame = replay_complete_scalar(rows, &workflow)?
+        .ok_or_else(|| TestCaseError::fail("successful SetConst skipped scalar replay"))?
+        .into_frame();
+    prop_assert_eq!((frame.pc(), frame.executed()), (StepIdx::new(1), 1));
+    // Crash after enqueueing recovery, before the first tick can schedule wait 1.
+    {
+        let db = Arc::new(FjallJournal::open(path, None)?);
+        let runtime = strict_runtime(port(&db, None))?;
+        let RuntimeRecoveryProduct::Resumable(product) = runtime.recover_product(TRACE_RUN)? else {
+            return Err(TestCaseError::fail("successful SetConst did not resume"));
+        };
+        prop_assert_eq!(product.into_recover_command().frame, frame);
+        runtime.recover_and_resume(TRACE_RUN)?;
+        prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, rows);
+    }
+    let (mut runtime, db) = reopen_ticked(path, rows)?;
+    let state = snapshot(&runtime, &db)?;
+    prop_assert_eq!((state.pc, state.executed), (StepIdx::new(1), 2));
+    prop_assert_eq!((state.slot, state.taint), (SlotValue::I64(0), Taint::Clean));
+    let full = finish(&mut runtime, &db)?;
+    prop_assert!(full.starts_with(rows));
+    // A RunResumed marker shifts the sequence numbers of the entire suffix.
+    if matches!(rows.last(), Some(JournalEvent::RunResumed { .. })) {
+        let suffix = full
+            .get(rows.len()..)
+            .ok_or_else(|| TestCaseError::fail("missing replay suffix"))?;
+        let expected = reference
+            .get(7..)
+            .ok_or_else(|| TestCaseError::fail("short reference history"))?;
+        prop_assert_eq!(labels(suffix), labels(expected));
+    } else {
+        prop_assert_eq!(full, reference);
     }
     Ok(())
 }
 
-// A one-step tick can commit the same seven rows as a cut inside a
-// larger batch. The live frame knows the successor, but the summary
-// alone does not authorize another execution of step zero.
+// A one-step tick commits the same seven rows as a cut inside a larger
+// batch. Both histories must resume at the live frame's successor.
 #[test]
-fn strict_restart_matrix_refuses_ambiguous_one_step_budget_cut() -> TestCaseResult {
+fn strict_restart_matrix_replays_ambiguous_one_step_budget_cut() -> TestCaseResult {
     let at = Instant::now();
     with_test_time(at, Some(1_000), || -> TestCaseResult {
         let reference_dir = tempfile::tempdir()?;
-        let reference = first_life(reference_dir.path(), Stop::AfterFirst)?;
+        let reference = uninterrupted(reference_dir.path())?;
         let prefix = reference
-            .rows
+            .full
             .get(..7)
             .ok_or_else(|| TestCaseError::fail("short first wait history"))?;
         let dir = tempfile::tempdir()?;
@@ -1109,6 +1163,6 @@ fn strict_restart_matrix_refuses_ambiguous_one_step_budget_cut() -> TestCaseResu
                 if *step == StepIdx::ZERO),
             "one-step budget must end at SetConst success"
         );
-        assert_refused_on_reopen(dir.path(), &rows)
+        assert_replayed_on_reopen(dir.path(), &rows, &reference.full)
     })
 }

@@ -310,16 +310,26 @@ every truncated prefix of the finished history.
 At the matrix's usual tick budget, cutting a strict batch at seven rows
 leaves `StepSucceeded` as the last row. With `step_budget_per_tick = 1`,
 a normal tick commits exactly those seven rows. The live frame has
-advanced to step 1, but summary recovery still points at step 0.
-When neither a full frame, a suspension nor an open gate establishes
-how to continue, recovery refuses both histories with reason
-`missing_step_successor`. A `RunResumed` marker alone cannot establish
-the successor. This prevents a duplicate start but leaves the legitimate
-one-step cut unavailable for automatic resume.
-`strict_restart_matrix_refuses_ambiguous_one_step_budget_cut` compares
-the real commit with the injected prefix and checks refusal after reopen.
-`strict_restart_matrix_refuses_succeeded_step_without_successor` checks both
-prefixes across two cold opens. Neither may install a run or append a row.
+advanced to step 1, but the summary alone points at step 0.
+`strict_restart_matrix_replays_ambiguous_one_step_budget_cut` compares
+the real commit with the injected prefix. Scalar replay checks the
+receipts against the compiled workflow and reconstructs step 1 with
+one step charged. The test reopens twice and compares the finished
+journal with uninterrupted execution. A variant includes `RunResumed`.
+
+Gate approvals also need the successor. The bound-gate tests stop after
+step 15 and check that approval starts step 16, both live and after a
+cold reopen. A gate or lifecycle marker alone cannot establish the next
+step. If only a summary is available and it still points at a succeeded
+step without a suspension, recovery refuses with `missing_step_successor`.
+The restart matrix checks that an unrelated answer cannot authorize a
+restart, install a run or append rows.
+
+`ipc_replays_success_after_input_cut` submits an expression through IPC,
+commits its first step and reopens Fjall. The replay checks the admitted
+input digest and the declared taint before evaluating the expression.
+The test verifies input 41, result 42 and one finish. It also tries a
+different input value and a different taint. Both must fail replay.
 
 ### Two-run queue replay
 

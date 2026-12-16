@@ -11,8 +11,8 @@ use vb_core::action::{
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, ConstIdx, ListId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::manual_gate::{
-    ApproverId, ApproverRole, BoundManualGate, GateBinding, GateDigest, GateId, ManualGate,
-    RiskClass, SeparationOfDuties,
+    ApproverId, ApproverRole, BoundManualGate, GateBinding, GateDecision, GateDecisionInput,
+    GateDigest, GateId, GateOutcome, ManualGate, RiskClass, SeparationOfDuties,
 };
 use vb_core::policy::RuntimePolicy;
 use vb_core::value::{ConstValue, SlotValue, Taint};
@@ -2057,4 +2057,128 @@ fn runtime_recovers_bound_gate_and_blocks_resume_after_fjall_reopen() -> Result<
             if blocked == run && gate == GateId::new(7)
     ))?;
     Ok(())
+}
+
+fn gate_approval(gate: &BoundManualGate, decided_at_ms: u64) -> Result<GateDecisionInput, String> {
+    Ok(GateDecisionInput {
+        gate: gate.gate.id,
+        decision: GateDecision::Approve,
+        approver: person("alice")?,
+        approver_role: gate.gate.required_role.clone(),
+        requester: person("bob")?,
+        reason: Some(String::from("reviewed deployment evidence")),
+        evidence_shown: true,
+        evidence_bundle_digest: gate.gate.evidence_bundle_digest,
+        delegated_to: None,
+        break_glass_justification: None,
+        decided_at_ms,
+    })
+}
+
+fn started_steps(events: &[JournalEvent]) -> Vec<u16> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            JournalEvent::StepStarted { step, .. } => Some(step.get()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn check_approval_suffix(before: &[JournalEvent], after: &[JournalEvent]) -> Result<(), String> {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
+    let suffix = after.strip_prefix(before).ok_or("journal prefix changed")?;
+    try_assert_eq!(
+        started_steps(suffix).first().copied(),
+        Some(16),
+        "first step after approval"
+    )?;
+    ensure!(
+        suffix.iter().any(|event| matches!(
+            event,
+            JournalEvent::GateDecisionBoundEvent { record, .. }
+                if record.record.outcome == GateOutcome::Approved
+        )),
+        "missing bound approval"
+    )?;
+    ensure!(
+        suffix
+            .iter()
+            .any(|event| matches!(event, JournalEvent::RunResumed { .. })),
+        "missing run resume"
+    )
+}
+
+fn check_bound_gate_approval(reopen: bool) -> Result<(), Box<dyn std::error::Error>> {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
+    let temp = tempfile::tempdir()?;
+    let run = RunId::new(8_802);
+    let workflow = chain_then_finish_workflow()?;
+    let mut journal = open_journal(temp.path())?;
+    let artifact =
+        submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Strict, &Box::from([]))?;
+    let gate = bound_gate(run, artifact.digest, artifact.policy_digest)?;
+    let shared = StorageRuntimeJournal::shared_strict(journal.clone());
+    let mut runtime = Runtime::new(shard_count(1)?, strict_config(), shared)?;
+    runtime.submit_direct_with_grants_and_contracts(
+        run,
+        workflow,
+        CapabilitySet::empty(),
+        Box::from([]),
+    )?;
+    runtime.tick_all()?;
+
+    let now_ms = u64::try_from(SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis())?;
+    let opened_ms = now_ms.checked_sub(100).ok_or("clock before 100 ms")?;
+    let approval = gate_approval(&gate, now_ms)?;
+    runtime.open_bound_gate(run, gate, opened_ms, approval.requester.clone())?;
+    runtime.tick_all()?;
+    let before = journal.events_for_run_full(run)?;
+    try_assert_eq!(started_steps(&before), (0..16_u16).collect::<Vec<_>>())?;
+    if reopen {
+        drop(runtime);
+        drop(journal);
+        journal = open_journal(temp.path())?;
+        let shared = StorageRuntimeJournal::shared_strict(journal.clone());
+        runtime = Runtime::new(shard_count(1)?, strict_config(), shared)?;
+        runtime.recover_and_resume(run)?;
+        runtime.tick_all()?;
+        ensure!(
+            journal.events_for_run_full(run)? == before,
+            "recovery changed the paused journal"
+        )?;
+    }
+
+    runtime.submit_bound_gate_decision(run, approval)?;
+    let resumed = runtime.tick_all();
+    check_approval_suffix(&before, &journal.events_for_run_full(run)?)?;
+    resumed?;
+
+    runtime.tick_all()?;
+    let events = journal.events_for_run_full(run)?;
+    try_assert_eq!(started_steps(&events), (0..=33_u16).collect::<Vec<_>>())?;
+    ensure!(matches!(
+        events.last(),
+        Some(JournalEvent::RunFinished { .. })
+    ))?;
+    ensure!(
+        !events
+            .iter()
+            .any(|event| matches!(event, JournalEvent::RunFailedEvent { .. }))
+    )?;
+    Ok(())
+}
+
+#[test]
+fn bound_gate_approval_continues_after_last_success_live() -> Result<(), Box<dyn std::error::Error>>
+{
+    check_bound_gate_approval(false)
+}
+
+#[test]
+fn bound_gate_approval_continues_after_last_success_across_fjall_reopen()
+-> Result<(), Box<dyn std::error::Error>> {
+    check_bound_gate_approval(true)
 }

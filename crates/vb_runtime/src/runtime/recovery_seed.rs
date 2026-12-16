@@ -15,6 +15,11 @@ impl Runtime {
         {
             return Ok(evidence);
         }
+        if let Some(evidence) =
+            Self::recover_scalar_input_success(events, workflow, retained_inputs)?
+        {
+            return Ok(evidence);
+        }
         let (seed, repaired_failure_route) =
             Self::recover_seed_for_loaded_workflow(events, workflow)?;
         let complete_frame = Self::complete_scalar_frame(events, workflow, repaired_failure_route)?;
@@ -22,6 +27,31 @@ impl Runtime {
             seed,
             complete_frame,
             recovered_store: None,
+        })
+    }
+
+    fn recover_scalar_input_success(
+        events: &[vb_storage::JournalEvent],
+        workflow: &CompiledWorkflow,
+        retained: &crate::recovery::RecoveredRetainedInputs,
+    ) -> RuntimeResult<Option<RecoveredSeedEvidence>> {
+        if retained.store().is_some() {
+            return Ok(None);
+        }
+        vb_storage::recovery::complete_scalar::replay_scalar_success_with_inputs(
+            events,
+            workflow,
+            retained.initial_inputs(),
+        )
+        .map(|result| {
+            result.map(|replay| RecoveredSeedEvidence {
+                seed: replay.seed().clone(),
+                complete_frame: Some(replay.into_frame()),
+                recovered_store: None,
+            })
+        })
+        .map_err(|error| RuntimeError::Recovery {
+            error: error.to_string(),
         })
     }
 
@@ -125,11 +155,11 @@ impl Runtime {
         retained_inputs: &crate::recovery::RecoveredRetainedInputs,
         store: Option<&vb_core::value_store::ValueStore>,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
-        // Hydration takes the complete frame and reconstructs the live gates.
-        // A gate restores a blocked run without starting its last step again.
+        // Hydration takes the complete frame and validates gate histories.
+        // Even a blocked run needs a proven successor before later approval.
         let missing_successor = product::missing_step_successor(&context);
         let components = resumable_components(&mut context, retained_inputs, store)?;
-        if missing_successor && !components.has_open_gate() {
+        if missing_successor {
             return Ok(
                 crate::recovery::RuntimeRecoveryProduct::cannot_resume_with_reason(
                     context.seed.summary(),
