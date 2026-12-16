@@ -62,6 +62,7 @@ pub(crate) fn controls() -> Result<(), String> {
         "reservation-model",
         "timer-model",
         "strict-timer-model",
+        "wait-recovery-model",
         "runtime-models",
         "queue-verus-mutants",
         "queue-mutants",
