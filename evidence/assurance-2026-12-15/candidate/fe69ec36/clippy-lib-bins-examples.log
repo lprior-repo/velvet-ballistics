@@ -1,0 +1,9 @@
+cargo clippy --locked --workspace --lib --bins --examples --all-features -- -D warnings   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+    Checking vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+    Checking vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+    Checking velvet-ballistics-workspace-tests v0.1.0 (/home/claude/velvet-ballistics/crates/workspace_tests)
+    Checking vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+    Checking velvet-ballistics-fuzz v0.1.0 (/home/claude/velvet-ballistics/fuzz)
+    Checking velvet-ballistics v0.1.0 (/home/claude/velvet-ballistics/crates/velvet_ballistics)
+    Finished `dev` profile [unoptimized] target(s) in 12.81s
+exit=0 wall=13 revision=fe69ec366f26de37e53f2dac535537e33d4fe3ee

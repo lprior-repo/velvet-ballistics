@@ -1,0 +1,42 @@
+cargo clippy --locked --workspace --all-targets -- -D warnings   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+    Checking vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+    Checking vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+    Checking vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+    Checking velvet-ballistics v0.1.0 (/home/claude/velvet-ballistics/crates/velvet_ballistics)
+    Checking velvet-ballistics-workspace-tests v0.1.0 (/home/claude/velvet-ballistics/crates/workspace_tests)
+    Checking velvet-ballistics-fuzz v0.1.0 (/home/claude/velvet-ballistics/fuzz)
+error: used `panic!()` or assertion in a function that returns `Result`
+   --> crates/workspace_tests/src/bin/dst/waitsim/tests.rs:145:1
+    |
+145 | / fn trace_includes_the_failed_operation_even_during_recovery() -> TestResult {
+146 | |     for (count, last) in [(1, 0), (24, 23), (25, 24), (36, 35)] {
+147 | |         let trace = parse_trace(&with_ops(count, last))?;
+148 | |         assert_eq!(trace.ops.len(), count);
+...   |
+159 | |     Ok(())
+160 | | }
+    | |_^
+    |
+    = help: `panic!()` or assertions should not be used in a function that returns `Result` as `Result` is expected to return an error instead of crashing
+note: return Err() instead of panicking
+   --> crates/workspace_tests/src/bin/dst/waitsim/tests.rs:148:9
+    |
+148 |           assert_eq!(trace.ops.len(), count);
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+149 |           assert_eq!(trace.divergence.index, last);
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+152 |       assert_eq!(parse_trace(&with_ops(24, 0))?.divergence.index, 0);
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+153 |       for (count, index) in [(0, 0), (1, 1), (36, 36), (36, u64::MAX), (37, 0)] {
+154 | /         assert!(
+155 | |             parse_trace(&with_ops(count, index)).is_err(),
+156 | |             "{count}/{index}"
+157 | |         );
+    | |_________^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#panic_in_result_fn
+    = note: requested on the command line with `-F clippy::panic-in-result-fn`
+
+error: could not compile `velvet-ballistics-workspace-tests` (bin "dst" test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+exit=101 wall=36 revision=fe69ec366f26de37e53f2dac535537e33d4fe3ee

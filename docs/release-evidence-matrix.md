@@ -4,7 +4,7 @@
 
 | Item | Value |
 |---|---|
-| Revisions covered | `8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5` (column "8fbdb0ad") and `91094e5acb664dec77e7a5138736060a3de93fde` (column "91094e5a"), and the candidate `a49a525540e4aa8d8af7b0df6b4868d4bddde875` (column "Candidate", section 8) |
+| Revisions covered | `8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5` (column "8fbdb0ad") and `91094e5acb664dec77e7a5138736060a3de93fde` (column "91094e5a"), and the candidate `a49a525540e4aa8d8af7b0df6b4868d4bddde875` (column "Candidate", section 8), and the candidate `85944d25bf8f3abef14110a8569863da2b715e96` (section 9) |
 | origin/main compared against | `91094e5acb664dec77e7a5138736060a3de93fde` (checked immediately before the final commit) |
 | Date | 2026-12-15 and 2026-12-16 UTC |
 | Machine | 2 vCPU, 7 GB RAM, Linux x86-64, shared with four other agents compiling |
@@ -256,3 +256,34 @@ A run at `180f14d1`, three commits before the candidate, found two tests that fa
 The benchmark policy fails because it counts every file under `crates/vb_runtime/src` and `.moon/tasks/all.yml` as performance-relevant. The candidate adds test-only files there and one model runner to the Moon task. No production source changed since `91094e5a`. The gate needs the benchmarks measured again at the candidate on the benchmark host. This host is not suitable for that.
 
 Not run on the candidate: `cargo check` (covered by Clippy and the test build), the compatibility targets as a separate command (they are part of the full workspace run), the workspace-wide benchmark build, LLVM coverage, sanitizers, release and hardened builds, supply-chain tools, Kani, fuzzing, mutation testing and the live Beads checks. Bounded model checking and seed counts are evidence for the stated bounds and seeds only.
+
+## 9. Candidate `85944d25`
+
+`85944d25bf8f3abef14110a8569863da2b715e96` is main `ba9cd90f` plus two recovery fixes in production code, the commit-boundary census and a Clippy fix in a runner test. The lead ran these gates one at a time with the same environment as section 8. Logs are in `evidence/assurance-2026-12-15/candidate/85944d25/`.
+
+| Gate | Exact command | Status | Key numbers | Log |
+|---|---|---|---|---|
+| Formatting | `cargo fmt --all -- --check` | passing | exit 0 | `fmt.log` |
+| Source length, test integrity | `bash scripts/check-source-length.sh`, `bash scripts/check-test-integrity.sh` | passing | exit 0 each | `script-*.log` |
+| Clippy, lib/bins/examples | `cargo clippy --locked --workspace --lib --bins --examples --all-features -- -D warnings` | passing | exit 0 | `clippy-lib-bins-examples.log` |
+| Clippy, all targets | `cargo clippy --locked --workspace --all-targets -- -D warnings` | passing | exit 0; failed at `ba9cd90f` and `fe69ec36` | `clippy-all-targets.log`, `../fe69ec36/clippy-all-targets.log` |
+| Full workspace tests | `cargo test --locked --workspace --all-features --no-fail-fast` | passing at `fe69ec36` | 535 targets, 19,754 passed, 0 failed, 4 ignored | `../fe69ec36/test-workspace-all-features.log` |
+| Runner unit tests | `cargo test --locked -p velvet-ballistics-workspace-tests --bin dst` | passing | 59 passed | `test-dst-runner.log` |
+| Doc tests | `cargo test --locked --doc --workspace` | passing | 9 passed, 0 failed | `test-doc.log` |
+| Strict timer model | `bash scripts/check-strict-timer-model.sh` | passing | fixture identical | `model-strict-timer.log` |
+| Wait recovery model | `bash scripts/check-wait-recovery-model.sh` | passing | 75,675 generated, 13,390 distinct, 820 transitions | `model-wait-recovery.log` |
+| Four runtime models | `bash scripts/check-runtime-models.sh` | passing | pinned counts match | `model-runtime-models.log` |
+| Verus registry | `bash scripts/verify-verus.sh` | passing | 38 targets, 0 errors, Verus `0.2026.12.13.c2ee748` | `verus-registry.log` |
+| Verus production binding | `bash scripts/check-verus-production-binding.sh "$PWD"` | passing | STRONG 4, WEAK 33, VACUUM 0 | `verus-production-binding.log` |
+| Production-inner drift | `timeout 1200 bash scripts/check-production-inner-drift.sh` | passing | 0 drift findings | `verus-inner-drift.log` |
+| Miri smoke | `bash scripts/run-miri-smoke.sh` | passing | 1 test | `miri-smoke.log` |
+| DST default campaign | `cargo dst` | passing | 128 runtime seeds, 8 workflow seeds, 241 distinct passing tests; wait simulation digest `a7f61b3abbccaee4` | `dst-check.log` |
+| DST release campaign | `cargo dst release` | passing | 4,096 runtime seeds, 64 workflow seeds, 241 distinct passing tests; wait simulation digest `fa78cc5a200a19b9`; 682 s | `dst-release.log` |
+
+The full workspace run is from `fe69ec36`, the parent of `85944d25`. The two revisions differ only in `crates/workspace_tests/src/bin/dst/waitsim/tests.rs`, and the runner unit tests cover that file at `85944d25`.
+
+`cargo clippy --locked --workspace --all-targets -- -D warnings` failed on main at `ba9cd90f`: a runner test used assertions in a function that returns `Result`. `85944d25` fixes it without weakening an assertion.
+
+Not rerun on this candidate: benchmark build and benchmark policy. This candidate changes production recovery code, so the benchmarks must be measured again on the benchmark host. The crash, retry, reservation and timer model scripts, coverage, sanitizers, release and hardened builds, supply-chain tools, Kani and fuzzing were not run. Mutation testing and the live Beads checks stay skipped on the owner's instruction.
+
+The census pins one open defect family, described in `docs/proof-gaps.md` section 12. A green run of this matrix does not mean that defect is absent. It means the defect is unchanged.

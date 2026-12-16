@@ -1,0 +1,359 @@
+bash scripts/verify-verus.sh   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0; TLA+ tools 1.8.0; Verus 0.2026.12.13.c2ee748
+[verus] verus --crate-type=lib verification/verus/taint_lattice.rs
+warning: `#[verifier(verifier::verify)]` is deprecated, use `verus! { ... }` or `#[verus_spec(...)]` or `#[verus_verify(...)]` instead
+  --> verification/verus/../../crates/vb_core/src/value/taint.rs:15:30
+   |
+15 | #[cfg_attr(verus_keep_ghost, verifier::verify)]
+   |                              ^^^^^^^^^^^^^^^^
+
+verification results:: 34 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/step_state_machine.rs
+warning: autoderive `Clone` impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/step_state_machine_production.rs:37:10
+   |
+37 | #[derive(Clone)]
+   |          ^^^^^
+   |
+   = help: to suppress this warning, use `#[verifier::allow(autoderive_clone_without_spec)]` on the surrounding function, datatype, or module or `#![verifier::allow(autoderive_clone_without_spec)]` in the module or crate
+
+verification results:: 33 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/step_budget.rs
+warning: autoderive `Clone` impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:27:10
+   |
+27 | #[derive(Clone)]
+   |          ^^^^^
+   |
+   = help: to suppress this warning, use `#[verifier::allow(autoderive_clone_without_spec)]` on the surrounding function, datatype, or module or `#![verifier::allow(autoderive_clone_without_spec)]` in the module or crate
+
+verification results:: 21 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --no-lifetime --crate-type=lib verification/verus/budget_bounded.rs
+verification results:: 80 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/budget_computation.rs
+verification results:: 55 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/vb_jpq724_events_for_run_production.rs
+verification results:: 37 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/vb_runtime_execute_do_spec.rs
+verification results:: 34 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/budget_monotonic.rs
+verification results:: 59 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/run_frame_invariant.rs
+warning: autoderive `Clone` impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/run_frame_invariant_production.rs:111:10
+    |
+111 | #[derive(Clone)]
+    |          ^^^^^
+    |
+    = help: to suppress this warning, use `#[verifier::allow(autoderive_clone_without_spec)]` on the surrounding function, datatype, or module or `#![verifier::allow(autoderive_clone_without_spec)]` in the module or crate
+
+verification results:: 48 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/value_store_invariant.rs
+warning: autoderive `Clone` impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/value_store_invariant.rs:20:17
+   |
+20 | #[derive(Debug, Clone, PartialEq, Eq)]
+   |                 ^^^^^
+   |
+   = help: to suppress this warning, use `#[verifier::allow(autoderive_clone_without_spec)]` on the surrounding function, datatype, or module or `#![verifier::allow(autoderive_clone_without_spec)]` in the module or crate
+
+verification results:: 23 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/signals_invariant.rs
+warning: autoderive `Clone` impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:27:10
+   |
+27 | #[derive(Clone)]
+   |          ^^^^^
+   |
+   = help: to suppress this warning, use `#[verifier::allow(autoderive_clone_without_spec)]` on the surrounding function, datatype, or module or `#![verifier::allow(autoderive_clone_without_spec)]` in the module or crate
+
+verification results:: 21 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/signals_try_take.rs
+warning: autoderive `Clone` impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:27:10
+   |
+27 | #[derive(Clone)]
+   |          ^^^^^
+   |
+   = help: to suppress this warning, use `#[verifier::allow(autoderive_clone_without_spec)]` on the surrounding function, datatype, or module or `#![verifier::allow(autoderive_clone_without_spec)]` in the module or crate
+
+verification results:: 20 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/step_offset.rs
+verification results:: 15 verified, 0 errors
+[verus] verus --crate-type=lib --edition=2024 --extern vb_core=/home/claude/velvet-ballistics/target/verus-native-build/debug/libvb_core.rlib --extern vb_storage=/home/claude/velvet-ballistics/target/verus-native-build/debug/libvb_storage.rlib -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/arrayref/dddd158645493a29/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/arrayvec/8a71a744939c8b0a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/bitflags/a76b4f89784414b7/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/blake3/b38cb9b9b06e5d99/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/byteorder-lite/b55ba5fd8db2d889/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/bytes/2e9f1c52f6d34cc1/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/byteview/fc8f220f81ad58e5/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/cc/9d202efd99bee1a6/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/cfg-if/1fe106e13d6f7a62/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/cobs/a911d16a3065a4c2/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/compare/8c8fc00866ae3587/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/constant_time_eq/ccecdd152b3889f0/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/cpufeatures/ad81259cb02b269b/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/crc32c/b05db125fedb98b0/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/crossbeam-epoch/5d5c9782937acf56/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/crossbeam-skiplist/76ab790bb5205daa/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/crossbeam-utils/23015a333132ce1e/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/dashmap/420162800f3ad52c/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/deranged/991f95100027c609/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/enum_dispatch/803c6c15aab9c81f/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/equivalent/cdf1ed2714321243/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/fastrand/954be7ce89f03e36/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/find-msvc-tools/d74dcec6c564b7c4/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/fjall/b0d32e88b94d8c2c/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/flume/27543145eac9c7ee/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/getrandom/2985ed0ad7d5b26f/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/hashbrown/18bb8fe0145f387a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/hashbrown/3dcca92989e81ec8/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/hashbrown/9c3d013d5503a276/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/indexmap/a5054ab7e289b78d/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/interval-heap/700912eb5d573421/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/libc/a97a12018eb60473/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/linux-raw-sys/accd4978ec72cd78/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/lock_api/4736b85aff6b1682/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/log/bc8b0aa61015f22a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/lsm-tree/b4b22ff5e703118a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/lz4_flex/2c27043761bf73ef/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/num-conv/4c8878d6bbb3dddb/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/once_cell/4449ca4f49ed5474/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/parking_lot_core/d11f86bc33d88eff/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/postcard/1bab4a986eb3e68c/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/powerfmt/08b48bfd469bd5d7/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/proc-macro2/4d130d3d8e195c84/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/quick_cache/864f28028953a0db/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/quote/c2b9712447c42237/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/rustc-hash/f45328b0a83afaff/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/rustc_version/7f011c15d7acdb68/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/rustix/ce206231c27c09a0/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/scopeguard/ef656bebfa24dbbe/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/self_cell/f5a85d48efaa2eec/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/semver/e3a7ed1b24cb6423/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/serde/d320d11b8b4ba075/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/serde_core/b6984431bd910fb1/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/serde_derive/2886aef6ca415475/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/sfa/295d4cd8d8fef60b/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/shlex/5546dd132447ac78/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/smallvec/ea6d96d15613688e/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/spin/665770ad3278a27c/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/syn/6b17bf43a7cc607a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/tempfile/5baa24f056c5be10/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/thiserror-impl/561b30af9d50aa47/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/thiserror/beebd82405f8c66b/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/time-core/e561778f5f0abc20/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/time/f7cd91a53120be29/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/twox-hash/980b76ef703a2e3a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/unicode-ident/73e476832e9b5240/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/varint-rs/4dbe08e5addd48a4/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/vb_validate/394529bb96b705db/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/xxhash-rust/fc6a278d96c1d5c1/out verification/verus/try_from_parts.rs
+verification results:: 271 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/admission_artifact_model.rs
+verification results:: 46 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/capability_artifact_model.rs
+verification results:: 18 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/accepted_artifact_admission_decision.rs
+verification results:: 20 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/accepted_run_atomic_admission.rs
+verification results:: 25 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/accepted_envelope_model.rs
+verification results:: 15 verified, 0 errors
+warning: function `PREPARED_GATE_COUNT` should have a snake case name
+  --> verification/verus/accepted_envelope_model.rs:21:18
+   |
+21 | pub open spec fn PREPARED_GATE_COUNT() -> int {
+   |                  ^^^^^^^^^^^^^^^^^^^ help: convert the identifier to snake case: `prepared_gate_count`
+   |
+   = note: `#[warn(non_snake_case)]` (part of `#[warn(nonstandard_style)]`) on by default
+
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/accepted_cli_digest_binding.rs
+verification results:: 17 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/strict_admission_witness.rs
+verification results:: 16 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/idempotency_decision.rs
+verification results:: 15 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/recovery_verification.rs
+verification results:: 134 verified, 0 errors
+[verus] verus --crate-type=lib --edition=2024 --extern vb_core=/home/claude/velvet-ballistics/target/verus-native-build/debug/libvb_core.rlib --extern vb_storage=/home/claude/velvet-ballistics/target/verus-native-build/debug/libvb_storage.rlib -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/arrayref/dddd158645493a29/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/arrayvec/8a71a744939c8b0a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/bitflags/a76b4f89784414b7/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/blake3/b38cb9b9b06e5d99/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/byteorder-lite/b55ba5fd8db2d889/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/bytes/2e9f1c52f6d34cc1/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/byteview/fc8f220f81ad58e5/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/cc/9d202efd99bee1a6/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/cfg-if/1fe106e13d6f7a62/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/cobs/a911d16a3065a4c2/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/compare/8c8fc00866ae3587/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/constant_time_eq/ccecdd152b3889f0/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/cpufeatures/ad81259cb02b269b/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/crc32c/b05db125fedb98b0/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/crossbeam-epoch/5d5c9782937acf56/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/crossbeam-skiplist/76ab790bb5205daa/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/crossbeam-utils/23015a333132ce1e/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/dashmap/420162800f3ad52c/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/deranged/991f95100027c609/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/enum_dispatch/803c6c15aab9c81f/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/equivalent/cdf1ed2714321243/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/fastrand/954be7ce89f03e36/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/find-msvc-tools/d74dcec6c564b7c4/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/fjall/b0d32e88b94d8c2c/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/flume/27543145eac9c7ee/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/getrandom/2985ed0ad7d5b26f/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/hashbrown/18bb8fe0145f387a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/hashbrown/3dcca92989e81ec8/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/hashbrown/9c3d013d5503a276/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/indexmap/a5054ab7e289b78d/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/interval-heap/700912eb5d573421/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/libc/a97a12018eb60473/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/linux-raw-sys/accd4978ec72cd78/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/lock_api/4736b85aff6b1682/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/log/bc8b0aa61015f22a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/lsm-tree/b4b22ff5e703118a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/lz4_flex/2c27043761bf73ef/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/num-conv/4c8878d6bbb3dddb/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/once_cell/4449ca4f49ed5474/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/parking_lot_core/d11f86bc33d88eff/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/postcard/1bab4a986eb3e68c/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/powerfmt/08b48bfd469bd5d7/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/proc-macro2/4d130d3d8e195c84/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/quick_cache/864f28028953a0db/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/quote/c2b9712447c42237/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/rustc-hash/f45328b0a83afaff/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/rustc_version/7f011c15d7acdb68/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/rustix/ce206231c27c09a0/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/scopeguard/ef656bebfa24dbbe/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/self_cell/f5a85d48efaa2eec/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/semver/e3a7ed1b24cb6423/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/serde/d320d11b8b4ba075/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/serde_core/b6984431bd910fb1/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/serde_derive/2886aef6ca415475/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/sfa/295d4cd8d8fef60b/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/shlex/5546dd132447ac78/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/smallvec/ea6d96d15613688e/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/spin/665770ad3278a27c/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/syn/6b17bf43a7cc607a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/tempfile/5baa24f056c5be10/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/thiserror-impl/561b30af9d50aa47/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/thiserror/beebd82405f8c66b/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/time-core/e561778f5f0abc20/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/time/f7cd91a53120be29/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/twox-hash/980b76ef703a2e3a/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/unicode-ident/73e476832e9b5240/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/varint-rs/4dbe08e5addd48a4/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/vb_validate/394529bb96b705db/out -L dependency=/home/claude/velvet-ballistics/target/verus-native-build/debug/build/xxhash-rust/fc6a278d96c1d5c1/out verification/verus/idempotency_replay_tracker.rs
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:226:5
+    |
+226 | /     exists|key: (SpecActionId, SpecStepIdx)|
+227 | |         {
+228 | |             &&& key.0.0 as int == action
+229 | |             &&& key.1.0 as int == step
+230 | |             &&& tracker.completed@.contains(key)
+231 | |         }
+    | |_________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:230:17
+    |
+230 |             &&& tracker.completed@.contains(key)
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:243:5
+    |
+243 | /     exists|key: (SpecActionId, SpecStepIdx)|
+244 | |         {
+245 | |             &&& key.0.0 as int == action
+246 | |             &&& key.1.0 as int == step
+247 | |             &&& tracker.failed@.contains(key)
+248 | |         }
+    | |_________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:247:17
+    |
+247 |             &&& tracker.failed@.contains(key)
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:277:9
+    |
+277 | /         forall|a: int, s: int|
+278 | |             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+279 | |                 ==> spec_has_completed(*old(tracker), a, s) == spec_has_completed(
+280 | |                 *final(tracker),
+281 | |                 a,
+282 | |                 s,
+283 | |             ),
+    | |_____________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:278:13
+    |
+278 |             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:284:9
+    |
+284 | /         forall|a: int, s: int|
+285 | |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+286 | |                 == spec_has_failed(*final(tracker), a, s),
+    | |_________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:285:13
+    |
+285 |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:299:9
+    |
+299 | /         forall|a: int, s: int|
+300 | |             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+301 | |                 ==> spec_has_failed(*old(tracker), a, s) == spec_has_failed(*final(tracker), a, s),
+    | |__________________________________________________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:300:13
+    |
+300 |             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:302:9
+    |
+302 | /         forall|a: int, s: int|
+303 | |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+304 | |                 == spec_has_completed(*final(tracker), a, s),
+    | |____________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:303:13
+    |
+303 |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:353:9
+    |
+353 | /         forall|a: int, s: int|
+354 | |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+355 | |                 == spec_has_failed(*final(tracker), a, s),
+    | |_________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:354:13
+    |
+354 |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:370:9
+    |
+370 | /         forall|a: int, s: int|
+371 | |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+372 | |                 == spec_has_completed(*final(tracker), a, s),
+    | |____________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:371:13
+    |
+371 |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:391:9
+    |
+391 | /         forall|a: int, s: int|
+392 | |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+393 | |                 == spec_has_failed(*final(tracker), a, s),
+    | |_________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:392:13
+    |
+392 |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:412:9
+    |
+412 | /         forall|a: int, s: int|
+413 | |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+414 | |                 == spec_has_completed(*final(tracker), a, s),
+    | |____________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:413:13
+    |
+413 |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: Verus printed one or more automatically chosen quantifier triggers
+      because it had low confidence in the chosen triggers.
+      To suppress these messages, do one of the following:
+        (1) manually annotate a single desired trigger using `#[trigger]`
+            (example: `forall|i: int, j: int| f(i) && #[trigger] g(i) && #[trigger] h(j)`),
+        (2) manually annotate multiple desired triggers using `#![trigger ...]`
+            (example: `forall|i: int| #![trigger f(i)] #![trigger g(i)] f(i) && g(i)`),
+        (3) accept the automatically chosen trigger using `#![auto]`
+            (example: `forall|i: int, j: int| #![auto] f(i) && g(i) && h(j)`)
+        (4) use the `--triggers-mode silent` command-line option to suppress all printing of triggers.
+      (Note: triggers are used by the underlying SMT theorem prover to instantiate quantifiers;
+      the theorem prover instantiates a quantifier whenever some expression matches the
+      pattern specified by one of the quantifier's triggers.)
+   --> verification/verus/idempotency_replay_tracker.rs:412:9
+    |
+412 | /         forall|a: int, s: int|
+413 | |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+414 | |                 == spec_has_completed(*final(tracker), a, s),
+    | |____________________________________________________________^
+
+verification results:: 13 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/ipc_capacity_bounds.rs
+verification results:: 27 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/ipc_runtime_transitions.rs
+warning: verifier mode attribute has no effect because item is already marked external
+   --> verification/verus/ipc_runtime_transitions.rs:272:1
+    |
+272 | / pub exec fn mirror_runtime_event_is_terminal(event: MirrorRuntimeEvent) -> bool {
+273 | |     matches!(
+274 | |         event,
+275 | |         MirrorRuntimeEvent::Fail
+...   |
+279 | | }
+    | |_^
+
+warning: verifier mode attribute has no effect because item is already marked external
+   --> verification/verus/ipc_runtime_transitions.rs:283:1
+    |
+283 | / pub exec fn mirror_runtime_event_is_resumable(event: MirrorRuntimeEvent) -> bool {
+284 | |     matches!(
+285 | |         event,
+286 | |         MirrorRuntimeEvent::AwaitAction
+...   |
+290 | | }
+    | |_^
+
+warning: verifier mode attribute has no effect because item is already marked external
+   --> verification/verus/ipc_runtime_transitions.rs:294:1
+    |
+294 | / pub exec fn mirror_runtime_state_is_resumable(state: MirrorRuntimeState) -> bool {
+295 | |     matches!(state, MirrorRuntimeState::Resumable)
+296 | | }
+    | |_^
+
+verification results:: 64 verified, 0 errors
+warning: 3 warnings emitted
+
+[verus] verus --crate-type=lib verification/verus/ipc_strict_admission.rs
+verification results:: 8 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/collect_lowering.rs
+verification results:: 31 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/collect_ir_structure.rs
+verification results:: 39 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/emit_single_body_set.rs
+verification results:: 3 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/error_parity.rs
+verification results:: 3 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/v1_primitive_lowering.rs
+verification results:: 67 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/diagnostic_envelope_verus.rs
+verification results:: 13 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/cancel_kill_lattice.rs
+verification results:: 33 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/vb-6da68-append-strict-commit.rs
+verification results:: 15 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/queue_crash.rs
+verification results:: 7 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/shard_reservations.rs
+verification results:: 5 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/timer_authority.rs
+verification results:: 6 verified, 0 errors
+VERUS_REGISTRY_OK evidence=.evidence/verus
+exit=0 wall=59 revision=85944d25bf8f3abef14110a8569863da2b715e96

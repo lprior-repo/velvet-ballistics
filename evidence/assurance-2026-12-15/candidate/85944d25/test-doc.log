@@ -1,0 +1,98 @@
+cargo test --locked --doc --workspace   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0; TLA+ tools 1.8.0; Verus 0.2026.12.13.c2ee748
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+   Compiling velvet-ballistics-workspace-tests v0.1.0 (/home/claude/velvet-ballistics/crates/workspace_tests)
+   Compiling vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+   Compiling velvet-ballistics v0.1.0 (/home/claude/velvet-ballistics/crates/velvet_ballistics)
+   Compiling velvet-ballistics-fuzz v0.1.0 (/home/claude/velvet-ballistics/fuzz)
+    Finished `test` profile [unoptimized] target(s) in 10.27s
+   Doc-tests vb_compile
+
+running 1 test
+test crates/vb_compile/src/lib.rs - (line 7) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.34s; merged doctests compilation took 0.33s
+   Doc-tests vb_core
+
+running 3 tests
+test crates/vb_core/src/workflow/node_assembly.rs - workflow::node_assembly::node (line 6) ... ok
+test crates/vb_core/src/value/display.rs - value::display::SlotValueDisplay (line 7) ... ok
+test crates/vb_core/src/workflow/node_assembly.rs - workflow::node_assembly::node_with_handler (line 32) ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test crates/vb_core/src/action/payload.rs - action::payload::EncodedActionInputLen (line 18) - compile fail ... ok
+test crates/vb_core/src/execution_lanes/group_storage/control.rs - execution_lanes::leases::storage::control::ActiveGroup (line 6) - compile fail ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+all doctests ran in 0.38s; merged doctests compilation took 0.32s
+   Doc-tests vb_expr
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vb_http
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vb_ipc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vb_runtime
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vb_storage
+
+running 3 tests
+test crates/vb_storage/src/keys/decode.rs - keys::decode::decode_storage_key (line 110) ... ok
+test crates/vb_storage/src/headers/scan.rs - headers::scan::FjallJournal::try_for_each_run_header_bounded (line 19) ... ok
+test crates/vb_storage/src/keys/decode.rs - keys::decode::try_key_prefix (line 61) ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.32s; merged doctests compilation took 0.31s
+   Doc-tests vb_validate
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests vb_yaml
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests velvet_ballistics
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests fuzz_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests velvet_ballistics_workspace_tests
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit=0 wall=14 revision=85944d25bf8f3abef14110a8569863da2b715e96

@@ -1,0 +1,7 @@
+timeout 1800 bash scripts/run-miri-smoke.sh   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0; TLA+ tools 1.8.0; Verus 0.2026.12.13.c2ee748
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3437 filtered out; finished in 0.50s
+
+exit=0 wall=20 revision=85944d25bf8f3abef14110a8569863da2b715e96

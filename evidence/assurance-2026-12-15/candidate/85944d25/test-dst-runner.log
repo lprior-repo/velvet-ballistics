@@ -1,0 +1,79 @@
+cargo test --locked -p velvet-ballistics-workspace-tests --bin dst   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0; TLA+ tools 1.8.0; Verus 0.2026.12.13.c2ee748
+    Finished `test` profile [unoptimized] target(s) in 0.17s
+     Running unittests src/bin/dst/main.rs (target/debug/deps/dst-396a041df9123ff2)
+
+running 59 tests
+test clock::tests::cancellation_and_tick_share_a_deadline ... ok
+test clock::tests::monotonic_retry_and_relative_restart ... ok
+test clock::tests::replacement_and_equal_deadline_ties ... ok
+test clock::tests::tied_child_follows_cause_and_budget_is_enforced ... ok
+test clock::tests::wall_jumps_outage_and_checked_overflow ... ok
+test clock::tests::all_orders_repeat_exactly ... ok
+test receipts::tests::individual_and_combined_streams ... ok
+test receipts::tests::rejects_corrupt_transcripts ... ok
+test receipts::tests::files_cover_wrapped_and_sparse_streams ... ok
+test retry_journal::tests::event_codes_distinguish_action_attempt_and_step ... ok
+test receipts::tests::rejects_unclean_mismatched_and_overlapping_campaign_files ... ok
+test retry_journal::tests::rejects_wrong_outcome_and_changed_neighbor ... ok
+test runner::audit::tests::allow_list_names_only_the_storage_crash_tests ... ok
+test runner::audit::tests::check_mode_keeps_working_and_marks_unclean_runs ... ok
+test runner::audit::tests::dirty_start_cannot_be_upgraded_to_clean_evidence ... ok
+test runner::audit::tests::empty_selection_fails_closed ... ok
+test runner::audit::tests::ignored_reports_need_an_exact_allow_list_entry ... ok
+test runner::audit::tests::manifest_is_unique_nonblank_and_at_least_the_pinned_size ... ok
+test runner::audit::tests::release_and_shards_reject_revision_drift_including_after_the_last_test ... ok
+test runner::audit::tests::release_refuses_unclean_revisions_unless_allowed ... ok
+test runner::audit::tests::required_names_match_whole_paths_or_boundary_suffixes_only ... ok
+test runner::audit::tests::toolchain_and_cargo_changes_mark_the_campaign_dirty ... ok
+test runner::missing_ignored_and_lookalike_tests_fail_closed ... ok
+test seedplan::tests::independent_bases_and_omitted_empty_shards ... ok
+test seedplan::tests::limits_apply_before_partitioning ... ok
+test seedplan::tests::manifest_has_lossless_decimal_strings_and_separate_environment_keys ... ok
+test seedplan::tests::reject_corrupt_worker_offset_seed_count_or_coverage ... ok
+test seedplan::tests::reject_uneven_split_even_with_exact_union ... ok
+test seedplan::tests::release_intervals_are_independent ... ok
+test retry_journal::tests::rejects_truncated_noncanonical_or_duplicate_input ... ok
+test seedplan::tests::wraps_inside_and_between_shards ... ok
+test traces::storage::tests::mixed_group_survives_lost_report_and_retry ... ok
+test traces::storage::tests::storage_trace_rejects_simulated_faults_and_wrong_backend ... ok
+test traces::tests::budgets_count_all_attempts ... ok
+test traces::tests::changing_confirmation_rejected ... ok
+test traces::tests::correct_replay_and_fault_boundaries ... ok
+test traces::tests::incompatible_and_sensitive_values_never_echoed ... ok
+test traces::tests::lost_report_requires_restart ... ok
+test traces::tests::reproducible_typed_roundtrip ... ok
+test traces::tests::shorter_wrong_failure_is_rejected ... ok
+test waitsim::tests::accepts_canonical_coverage ... ok
+test waitsim::tests::accepts_canonical_trace ... ok
+test waitsim::tests::campaign_names_are_required_by_the_manifest ... ok
+test waitsim::tests::failed_validation_survives_a_clean_retry_in_the_same_parent ... ok
+test waitsim::tests::failing_group_preserves_replay_and_reports_its_directory ... ok
+test waitsim::tests::rejects_malformed_coverage ... ok
+test waitsim::tests::rejects_malformed_traces ... ok
+test waitsim::tests::short_campaigns_may_partially_cover_the_same_model ... ok
+test waitsim::tests::show_names_the_first_divergence_and_both_values ... ok
+test waitsim::tests::trace_includes_the_failed_operation_even_during_recovery ... ok
+test waitsim::tests::validate_dir_accepts_complete_deep_coverage ... ok
+test waitsim::tests::validate_dir_caps_expected_seeds_at_4096 ... ok
+test waitsim::tests::validate_dir_rejects_a_run_with_no_operations ... ok
+test waitsim::tests::validate_dir_rejects_changed_model_totals ... ok
+test waitsim::tests::validate_dir_rejects_missing_coverage ... ok
+test waitsim::tests::validate_dir_rejects_short_coverage ... ok
+wait-sim-v1
+revision 0123456789abcdef0123456789abcdef01234567
+seed 73
+config max_ops=24 workflow=consecutive_waits policy=strict journal=fjall
+op 0 Submit
+op 1 Tick
+op 2 FireFirst
+divergence 2 second wait resolved early
+expected pending
+actual resolved
+garbage
+test waitsim::tests::validate_dir_reports_a_failure_trace_by_seed_and_divergence ... ok
+test waitsim::tests::validate_dir_requires_full_transitions_and_faults_at_128_seeds ... ok
+test traces::storage::tests::every_group_boundary_reopens_with_or_without_a_lost_reply ... ok
+
+test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.20s
+
+exit=0 wall=2 revision=85944d25bf8f3abef14110a8569863da2b715e96
