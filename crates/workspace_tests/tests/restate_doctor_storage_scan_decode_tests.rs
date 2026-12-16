@@ -856,9 +856,13 @@ mod parse_decode_error_tests {
 
     #[test]
     fn parse_decode_error_invalid_keyspace_path() -> Result<(), Box<dyn std::error::Error>> {
-        let nonexistent = Path::new("/nonexistent/path/12345/vb_t6hx_test");
+        // A path below a regular file cannot be created by any user, root included.
+        let dir = temp_dir()?;
+        let blocker = dir.path().join("not-a-directory");
+        std::fs::write(&blocker, b"")?;
+        let nonexistent = blocker.join("vb_t6hx_test");
 
-        let result = FjallJournal::open(nonexistent, None);
+        let result = FjallJournal::open(&nonexistent, None);
 
         ensure!(result.is_err(), "expected error opening nonexistent path")?;
 

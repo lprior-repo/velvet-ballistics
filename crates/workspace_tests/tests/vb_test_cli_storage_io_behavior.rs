@@ -910,7 +910,11 @@ fn event_name_returns_correct_static_strings() -> std::result::Result<(), Box<dy
 #[test]
 fn journal_open_fails_for_missing_directory() -> std::result::Result<(), Box<dyn std::error::Error>>
 {
-    let result = FjallJournal::open("/nonexistent/path/to/journal", None);
+    // A path below a regular file cannot be created by any user, root included.
+    let dir = test_tempdir()?;
+    let blocker = dir.path().join("not-a-directory");
+    std::fs::write(&blocker, b"")?;
+    let result = FjallJournal::open(blocker.join("journal"), None);
     ensure!(
         result.is_err(),
         "journal open must fail for missing directory"
