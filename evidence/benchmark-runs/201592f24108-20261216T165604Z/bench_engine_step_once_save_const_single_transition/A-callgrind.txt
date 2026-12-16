@@ -1,0 +1,6 @@
+sha256=7be46455d68d525b54895067371461396df7a408e97c2b8b741a5d736803b48e
+version: 1
+creator: callgrind-3.24.0
+events: Ir
+summary: 288704244
+totals: 288704244
