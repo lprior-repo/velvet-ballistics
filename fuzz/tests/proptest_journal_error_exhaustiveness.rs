@@ -67,6 +67,7 @@ fn assert_known_journal_error(error: JournalError) -> Result<(), TestCaseError> 
         | JournalError::KeyCapacity
         | JournalError::DuplicateEvent { .. }
         | JournalError::DuplicateStagedKey { .. }
+        | JournalError::AppendBeforeRetainedBaseline { .. }
         | JournalError::WriteLockPoisoned
         | JournalError::QueueCapacity
         | JournalError::QueueFull
