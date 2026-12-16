@@ -1,0 +1,1009 @@
+reading file "/workspace/scratch/vb-checks/retry/perf/instrumentation/bench_engine_step_once_save_const_single_transition.data.zst" - please wait, this might take some time...
+Debuggee command was: /workspace/scratch/vb-checks/retry/handler-B ^runtime_core/bench_engine_step_once_save_const_single_transition; --bench --noplot --sample-size 10 --warm-up-time 1 --measurement-time 1 --nresamples 1000
+finished reading file, now analyzing data:
+
+MOST CALLS TO ALLOCATION FUNCTIONS
+3746457 calls to allocation functions with 1.20M peak consumption from
+0x55dd4d2654eb
+  in /workspace/scratch/vb-checks/retry/handler-B
+1048575 calls with 0B peak consumption from:
+    0x55dd4d2ff70e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d3179a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4c4d07
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d566c84
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5ad0ea
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4e416e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51fac8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1048575 calls with 0B peak consumption from:
+    0x55dd4d317a49
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4c4d07
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d566c84
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5ad0ea
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4e416e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51fac8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+794750 calls with 0B peak consumption from:
+    0x55dd4d2ff70e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d3179a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4c4d07
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4b2b97
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5df9f9
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d566adb
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5ad95d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4e416e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51fac8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+794750 calls with 0B peak consumption from:
+    0x55dd4d317a49
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4c4d07
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4b2b97
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5df9f9
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d566adb
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5ad95d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4e416e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51fac8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+3000 calls with 0B peak consumption from:
+    0x55dd4cf9bc12
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d41901e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d404d8e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d444d8a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5063ff
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 56807 from 11512 other places
+
+72 calls to allocation functions with 0B peak consumption from
+0x7f794b7ed5ca
+  in /lib/x86_64-linux-gnu/libc.so.6
+18 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d263a84
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25e6d7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d27203d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d50ca10
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+18 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d263a84
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25e6d7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d27203d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d50ca68
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+13 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d263a84
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25e6d7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d27203d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d50ca10
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+13 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d263a84
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d263c1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25e6d7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d27203d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d50ca68
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    pthread_attr_setaffinity_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d26695e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d2670b9
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b8018ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 7 from 7 other places
+
+6 calls to allocation functions with 0B peak consumption from
+__cxa_thread_atexit_impl
+  in /lib/x86_64-linux-gnu/libc.so.6
+2 calls with 0B peak consumption from:
+    0x55dd4d2532d7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0bbb8c
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0c6323
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d2670c3
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b8018ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x55dd4d261ac2
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d196d1e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d192932
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d194a46
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d24a668
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19696b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d05d07b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4e4f8b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51fac8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x55dd4d2532d7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19483c
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d194ddc
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d2670c3
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b8018ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x55dd4d191cbf
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d195ccc
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d195e7a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d195f42
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d195231
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d194856
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d194dea
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d2670c3
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b8018ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x55dd4d101b1f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d106516
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d11c535
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d136461
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d160080
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d444abf
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5063ff
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+4 calls to allocation functions with 0B peak consumption from
+pthread_getattr_np
+  in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    0x55dd4d26695e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d2670b9
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b8018ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x55dd4d25c37d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+4 calls to allocation functions with 0B peak consumption from
+pthread_attr_setaffinity_np
+  in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d26695e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d2670b9
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b8018ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d25c37d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+3 calls to allocation functions with 0B peak consumption from
+0x7f794bacbf62
+  in /lib64/ld-linux-x86-64.so.2
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d24a3c3
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d196ea8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d192932
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d194a46
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d24a668
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19696b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d05d07b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4e4f8b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51fac8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d24a3c3
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0edba4
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0d9f22
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0d1745
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0d1ee7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0d2284
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4cf57f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5060d1
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d24a3c3
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0edba4
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0d9f22
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0d1745
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0d1ee7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0d2284
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4cf57f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5062aa
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+2 calls to allocation functions with 0B peak consumption from
+__getdelim
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d25c37d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d25c37d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+1 calls to allocation functions with 0B peak consumption from
+_IO_file_doallocate
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _IO_doallocbuf
+      in /lib/x86_64-linux-gnu/libc.so.6
+    _IO_file_underflow
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __getdelim
+      in /lib/x86_64-linux-gnu/libc.so.6
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d25c37d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+1 calls to allocation functions with 73.73K peak consumption from
+0x7f794b599b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+1 calls with 73.73K peak consumption from:
+    0x7f794babfdcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f794babfe9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f794bad72ef
+      in /lib64/ld-linux-x86-64.so.2
+
+
+PEAK MEMORY CONSUMERS
+1.20M peak memory consumed over 3746457 calls from
+0x55dd4d2654eb
+  in /workspace/scratch/vb-checks/retry/handler-B
+1.18M consumed over 14 calls from:
+    0x55dd4d4ee8fc
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4fb88a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51a4ec
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+2.00K consumed over 1 calls from:
+    0x55dd4d1c3e8a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19816f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19861a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d541e90
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513581
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.66K consumed over 1 calls from:
+    0x55dd4d19a2ea
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d1c7dfc
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d1c3e8a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19816f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19861a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d541e90
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513581
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.66K consumed over 1 calls from:
+    0x55dd4d19a2ea
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d1c7214
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d1c3e8a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19816f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19861a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d541e90
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513581
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.45K consumed over 1 calls from:
+    0x55dd4d19816f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d19861a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d541e90
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513581
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 16.35K from 11512 other places
+
+73.73K peak memory consumed over 1 calls from
+0x7f794b599b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+73.73K consumed over 1 calls from:
+    0x7f794babfdcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f794babfe9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f794bad72ef
+      in /lib64/ld-linux-x86-64.so.2
+
+
+MOST TEMPORARY ALLOCATIONS
+28157 temporary allocations of 3746457 allocations in total (0.75%) from
+0x55dd4d2654eb
+  in /workspace/scratch/vb-checks/retry/handler-B
+2000 temporary allocations of 3000 allocations in total (66.67%) from:
+    0x55dd4cf9bc12
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d41901e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d404d8e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d444d8a
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5063ff
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209a8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x55dd4d33ad9b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d33b1d4
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d32d49b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d312672
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d50086c
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51d7bd
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x55dd4d33ad9b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d32c860
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d312672
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d50086c
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5017c2
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209b5
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x55dd4d33ad9b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d33b1d4
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d32d49b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d312672
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d50086c
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5017c2
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209b5
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x55dd4d33ad9b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d313b5f
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d33b470
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d32d8ac
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d312672
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d50086c
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5017c2
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5209b5
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 22.15K from 11512 other places
+
+1 temporary allocations of 1 allocations in total (100.00%) from
+0x7f794b599b8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    0x7f794babfdcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f794babfe9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7f794bad72ef
+      in /lib64/ld-linux-x86-64.so.2
+
+1 temporary allocations of 72 allocations in total (1.39%) from
+0x7f794b7ed5ca
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    posix_spawn_file_actions_adddup2
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d24900b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25adf6
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d0a3e68
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d03af21
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d24a668
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4cfe4d23
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d03af96
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d24a668
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4cfe4d75
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d08c3f7
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d51356e
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d513440
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4ea422
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d4f4fd8
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d25c576
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 0B from 7 other places
+
+1 temporary allocations of 2 allocations in total (50.00%) from
+__getdelim
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x55dd4d25c37d
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x55dd4d5c7c7b
+      in /workspace/scratch/vb-checks/retry/handler-B
+    0x7f794b798ca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+
+total runtime: 3.09s.
+calls to allocation functions: 3746550 (1212083/s)
+temporary memory allocations: 28160 (9110/s)
+peak heap memory consumption: 1.28M
+peak RSS (including heaptrack overhead): 12.85M
+total memory leaked: 18.34K

@@ -10,7 +10,7 @@ use crate::recovery::types::{
 
 use super::accumulator::FrameSeedAccumulator;
 use super::derive_entries::{dimension_count, recovered_pending_actions, recovered_steps};
-use super::hydrate::RecoveredSlots;
+use super::hydrate::{RecoveredSlots, SuspensionReceipts};
 
 pub struct RecoveryFrameSeedBuilder<'a> {
     workflow: Option<&'a CompiledWorkflow>,
@@ -150,25 +150,27 @@ fn recover_runtime_frame_seed_from_events_inner(
         .first()
         .ok_or(RecoveryError::NoRecoveryData { run: RunId::new(0) })?;
     let run = first.run_id();
-    let accumulator = recover_frame_seed_accumulator(events, run, first.seq(), workflow.is_some())?;
-    build_recovery_frame_seed(accumulator, workflow)
+    let receipts = workflow.map(|plan| SuspensionReceipts::from_events(events, plan));
+    let accumulator = recover_frame_seed_accumulator(events, run, first.seq(), receipts.as_ref())?;
+    build_recovery_frame_seed(accumulator, workflow, receipts.unwrap_or_default())
 }
 
 fn recover_frame_seed_accumulator(
     events: &[JournalEvent],
     run: RunId,
     first_seq: crate::EventSeq,
-    replay_actions: bool,
+    receipts: Option<&SuspensionReceipts>,
 ) -> RecoveryResult<FrameSeedAccumulator> {
     events.iter().try_fold(
-        FrameSeedAccumulator::new(run, first_seq, replay_actions),
-        |accumulator, event| accumulator.apply(event),
+        FrameSeedAccumulator::new(run, first_seq, receipts.is_some()),
+        |accumulator, event| accumulator.apply(event, receipts),
     )
 }
 
 fn build_recovery_frame_seed(
     mut accumulator: FrameSeedAccumulator,
     workflow: Option<&CompiledWorkflow>,
+    mut receipts: SuspensionReceipts,
 ) -> RecoveryResult<RecoveryFrameSeed> {
     let run = accumulator.run;
     let observed_step_count = dimension_count(accumulator.max_step_idx, run)?;
@@ -183,7 +185,7 @@ fn build_recovery_frame_seed(
     if let (Some(plan), Some(_)) = (workflow, accumulator.last_succeeded_step) {
         reject_unbound_retry_policy(plan)?;
     }
-    let slots = super::hydrate::recover_slots(&mut accumulator, workflow)?;
+    let slots = super::hydrate::recover_slots(&mut accumulator, workflow, &mut receipts)?;
     let unsupported = seed_unsupported_state(&accumulator, &slots);
     let steps = recovered_steps(accumulator.step_states);
     let pending_actions = recovered_pending_actions(accumulator.pending_actions);

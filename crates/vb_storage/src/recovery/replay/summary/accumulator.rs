@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use vb_core::{ActionId, ActionTicket, RunId, SlotIdx, SlotValue, StepIdx, Taint};
+use vb_core::{ActionId, ActionTicket, RunId, SlotIdx, StepIdx};
 
 use crate::recovery::hydrate_support::verify_action_ticket_event;
 use crate::recovery::types::{
@@ -12,15 +12,20 @@ use crate::recovery::types::{
 use crate::{EventSeq, JournalEvent};
 
 use super::apply::{ActionCompletionEnvelopeApply, apply_summary_event};
-use super::hydrate::{max_slot, max_step, min_step, record_slot_write};
+use super::hydrate::{SuspensionReceipts, max_slot, max_step, min_step, record_slot_write};
+
+#[derive(Debug)]
+pub(super) struct CapturedSlot {
+    pub(super) at: EventSeq,
+    pub(super) entry: RecoveredSlotEntry,
+}
 
 #[derive(Debug)]
 pub(super) struct FrameSeedAccumulator {
     pub(super) run: RunId,
     pub(super) summary: RecoveryRuntimeSummary,
     pub(super) step_states: HashMap<StepIdx, RecoveredStepState>,
-    pub(super) slot_values: HashMap<SlotIdx, SlotValue>,
-    pub(super) slot_taint: HashMap<SlotIdx, Taint>,
+    pub(super) slot_values: HashMap<SlotIdx, CapturedSlot>,
     // Original outputs, indexed by the action that produced them, not the
     // final value of the slot (which a later step may overwrite).
     pub(super) action_results: Option<HashMap<(ActionId, StepIdx), RecoveredSlotEntry>>,
@@ -54,7 +59,6 @@ impl FrameSeedAccumulator {
             },
             step_states: HashMap::new(),
             slot_values: HashMap::new(),
-            slot_taint: HashMap::new(),
             action_results: replay_actions.then(HashMap::new),
             pending_actions: HashSet::new(),
             action_tracker: ActionReplayTracker::new(),
@@ -68,7 +72,11 @@ impl FrameSeedAccumulator {
         }
     }
 
-    pub(super) fn apply(mut self, event: &JournalEvent) -> RecoveryResult<Self> {
+    pub(super) fn apply(
+        mut self,
+        event: &JournalEvent,
+        receipts: Option<&SuspensionReceipts>,
+    ) -> RecoveryResult<Self> {
         if event.run_id() != self.run {
             return Err(RecoveryError::ReplayDivergence {
                 step: StepIdx::ZERO,
@@ -92,10 +100,14 @@ impl FrameSeedAccumulator {
         ) {
             apply_summary_event(&mut self.summary, event);
         }
-        self.apply_frame_event(event)
+        self.apply_frame_event(event, receipts)
     }
 
-    fn apply_frame_event(mut self, event: &JournalEvent) -> RecoveryResult<Self> {
+    fn apply_frame_event(
+        mut self,
+        event: &JournalEvent,
+        receipts: Option<&SuspensionReceipts>,
+    ) -> RecoveryResult<Self> {
         match event {
             JournalEvent::StepStarted { step, .. } => {
                 Ok(self.record_step(*step, RecoveredStepState::Running))
@@ -130,6 +142,7 @@ impl FrameSeedAccumulator {
                 ..
             } => self.record_action_failed(*action, *step, *attempt),
             JournalEvent::ActionCompletedEnvelope {
+                seq,
                 run,
                 ticket,
                 output,
@@ -141,6 +154,7 @@ impl FrameSeedAccumulator {
                 action_abi_digest,
                 ..
             } => self.record_action_completion_envelope(ActionCompletionEnvelopeApply {
+                seq: *seq,
                 run: *run,
                 ticket: *ticket,
                 output: *output,
@@ -161,17 +175,37 @@ impl FrameSeedAccumulator {
             JournalEvent::AskScheduledEvent { step, .. } => {
                 Ok(self.record_step(*step, RecoveredStepState::Asking))
             }
-            JournalEvent::AskTimedOutEvent { step, .. } => Ok(self
-                .record_step(*step, RecoveredStepState::Succeeded)
-                .record_last_succeeded(*step)),
+            JournalEvent::AskTimedOutEvent { step, seq, .. }
+                if receipts.is_none_or(|evidence| evidence.resolved_timer(*step, *seq)) =>
+            {
+                Ok(self
+                    .record_step(*step, RecoveredStepState::Succeeded)
+                    .record_last_succeeded(*step))
+            }
+            JournalEvent::WaitResolvedEvent { step, seq, .. }
+                if receipts.is_some_and(|evidence| evidence.resolved_timer(*step, *seq)) =>
+            {
+                Ok(self
+                    .record_step(*step, RecoveredStepState::Succeeded)
+                    .record_last_succeeded(*step))
+            }
             JournalEvent::SlotWrittenEvent {
-                slot, value, extra, ..
-            } => record_slot_write(self, *slot, value, extra),
+                seq,
+                slot,
+                value,
+                extra,
+                ..
+            } => record_slot_write(self, *seq, *slot, value, extra),
             JournalEvent::RunFinished { result, .. } => Ok(self.record_slot(*result)),
             JournalEvent::ActionAbandoned { ticket, .. } => self.record_action_abandoned(*ticket),
             JournalEvent::RunCancelled { .. } => Ok(self),
             _ => Ok(self),
         }
+    }
+
+    pub(super) fn capture_slot(&mut self, at: EventSeq, entry: RecoveredSlotEntry) {
+        self.slot_values
+            .insert(entry.slot, CapturedSlot { at, entry });
     }
 
     pub(super) fn record_step(mut self, step: StepIdx, state: RecoveredStepState) -> Self {

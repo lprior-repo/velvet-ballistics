@@ -12,9 +12,11 @@ pub mod expr_stack;
 pub mod helpers;
 pub mod ops;
 pub mod step;
+mod suspension;
 
 pub use expr_stack::ReplayExprStack;
 pub use step::{ReplayAction, SuspensionKind};
+pub use suspension::ReplaySuspensionOutcome;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -81,23 +83,17 @@ impl<'a> ReplayEngine<'a> {
 
     /// Derive slots through a durable success boundary. At a suspension on the
     /// target itself, stop before it; the caller can merge the target's writes.
-    /// To pass an earlier `Do`, the caller must supply its verified output and
-    /// taint. Replay never dispatches the action.
+    /// To pass an earlier suspension, the caller must supply its verified
+    /// journal outcome. Replay never dispatches actions or starts timers.
     pub fn replay_frame_at_boundary(
         &self,
         target_step: StepIdx,
         store: &mut ValueStore,
-        action_result: impl FnMut(&CompiledNode) -> Option<(SlotValue, Taint)>,
+        outcome: impl FnMut(&CompiledNode) -> Option<ReplaySuspensionOutcome>,
     ) -> Result<RunFrame, ReplayError> {
         self.ensure_step_exists(target_step)?;
         let run = self.new_replay_frame()?;
-        self.replay_until(
-            target_step,
-            store,
-            run,
-            ReplayTargetMode::Boundary,
-            action_result,
-        )
+        self.replay_until(target_step, store, run, ReplayTargetMode::Boundary, outcome)
     }
 
     fn ensure_step_exists(&self, step: StepIdx) -> Result<(), ReplayError> {
@@ -123,7 +119,7 @@ impl<'a> ReplayEngine<'a> {
         store: &mut ValueStore,
         run: RunFrame,
         mode: ReplayTargetMode,
-        mut action_result: impl FnMut(&CompiledNode) -> Option<(SlotValue, Taint)>,
+        mut outcome: impl FnMut(&CompiledNode) -> Option<ReplaySuspensionOutcome>,
     ) -> Result<RunFrame, ReplayError> {
         let collect_states = step::ReplayCollectStates::new();
         std::iter::successors(Some(self.plan.entry()), |step| Some(*step))
@@ -138,11 +134,18 @@ impl<'a> ReplayEngine<'a> {
                         if current == target_step {
                             None
                         } else {
-                            action_result(node)
+                            outcome(node)
                         }
                     });
                     match next {
                         Ok(Some(step)) if current != target_step => Ok((frame, step, states)),
+                        Ok(None)
+                            if mode == ReplayTargetMode::Boundary && current != target_step =>
+                        {
+                            Err(ReplayFoldStop::Error(ReplayError::Internal {
+                                reason: "replay finished before the journaled success boundary",
+                            }))
+                        }
                         Ok(_) => Err(ReplayFoldStop::Done(frame)),
                         Err(ReplayError::NonDeterministicStep { step, .. })
                             if mode == ReplayTargetMode::Boundary
@@ -168,7 +171,7 @@ impl<'a> ReplayEngine<'a> {
         run: &mut RunFrame,
         store: &mut ValueStore,
         collect_states: &mut step::ReplayCollectStates,
-        action_result: impl FnOnce(&CompiledNode) -> Option<(SlotValue, Taint)>,
+        outcome: impl FnOnce(&CompiledNode) -> Option<ReplaySuspensionOutcome>,
     ) -> Result<Option<StepIdx>, ReplayError> {
         let node = self
             .plan
@@ -177,14 +180,10 @@ impl<'a> ReplayEngine<'a> {
         match step::replay_step_with_collect(node, run, store, self.plan, collect_states)? {
             step::ReplayAction::Continue(next) => Ok(Some(next)),
             step::ReplayAction::Finished => Ok(None),
-            step::ReplayAction::Suspended { step, kind } => {
-                if kind == SuspensionKind::ActionPending
-                    && let Some((value, taint)) = action_result(node)
-                {
-                    return step::apply_action_result(node, run, value, taint).map(Some);
-                }
-                Err(ReplayError::NonDeterministicStep { step, kind })
-            }
+            step::ReplayAction::Suspended { step, kind } => match outcome(node) {
+                Some(outcome) => suspension::apply(self.plan, node, run, kind, outcome).map(Some),
+                None => Err(ReplayError::NonDeterministicStep { step, kind }),
+            },
         }
     }
 }

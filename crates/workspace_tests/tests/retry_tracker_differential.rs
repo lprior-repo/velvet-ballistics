@@ -288,6 +288,10 @@ impl Pair {
         assert_eq!(self.rust.has_completed(t.action, t.step), completed);
         assert_eq!(self.model.has_completed(m.action, m.step), completed);
         assert_eq!(
+            self.rust.scheduled_input(t.action, t.step),
+            Some(SlotIdx::new(r.input))
+        );
+        assert_eq!(
             self.rust.require_scheduled_ticket(
                 t,
                 SlotIdx::new(r.output),
@@ -313,7 +317,8 @@ impl Pair {
 #[test]
 fn retry_masks_preserve_independent_authority() {
     let primary = Request::new(1, 1);
-    for peer in [Request::new(1, 2), Request::new(2, 1)] {
+    for mut peer in [Request::new(1, 2), Request::new(2, 1)] {
+        peer.input = 2;
         let mut base = Pair::default();
         base.pending(primary);
         base.pending(peer);

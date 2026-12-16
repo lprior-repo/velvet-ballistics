@@ -17,14 +17,18 @@ pub(crate) fn restore_completed_step_continuation(
     let Some(step) = completed_tail_step(events, workflow) else {
         return;
     };
-    if seed.pc != step {
+    if seed.pc != step
+        || !seed
+            .steps
+            .iter()
+            .any(|entry| entry.step == step && entry.state == RecoveredStepState::Succeeded)
+    {
         return;
     }
     let successor = workflow
         .node(step)
         .and_then(|node| node.routing.next.step());
     if let Some(next) = successor {
-        mark_succeeded(seed, step);
         seed.pc = next;
     }
 }
@@ -43,8 +47,28 @@ pub(super) fn completed_tail_step(
         {
             Some(*step)
         }
+        JournalEvent::AskTimedOutEvent { step, .. }
+            if matches!(
+                kind(*step),
+                Some(CompiledNodeKind::Ask {
+                    timeout_slot: vb_core::Deadline::Slot(_),
+                    ..
+                })
+            ) =>
+        {
+            Some(*step)
+        }
         JournalEvent::WaitResolvedEvent { step, .. }
-            if matches!(kind(*step), Some(CompiledNodeKind::WaitUntil { .. })) =>
+            if matches!(
+                kind(*step),
+                Some(
+                    CompiledNodeKind::WaitUntil { .. }
+                        | CompiledNodeKind::WaitEvent {
+                            timeout_slot: vb_core::Deadline::Slot(_),
+                            ..
+                        }
+                )
+            ) =>
         {
             Some(*step)
         }
@@ -54,11 +78,5 @@ pub(super) fn completed_tail_step(
             Some(ticket.step)
         }
         _ => None,
-    }
-}
-
-fn mark_succeeded(seed: &mut RecoveryFrameSeed, step: StepIdx) {
-    if let Some(entry) = seed.steps.iter_mut().find(|entry| entry.step == step) {
-        entry.state = RecoveredStepState::Succeeded;
     }
 }

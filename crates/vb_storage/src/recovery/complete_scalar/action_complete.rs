@@ -8,9 +8,8 @@ use crate::recovery::hydrate_support::verified_action_envelope_digest;
 use vb_core::action::ActionTicket;
 use vb_core::{SlotIdx, SlotValue, WorkflowDigest};
 
-// Summary replay cannot cross a Do to recover a later successful step.
-// Select the checked driver from the dispatch, so a missing completion
-// is rejected by replay. Leave routed failures on their existing path.
+// Prefer full, checked replay for supported downstream success histories.
+// Routed failures and delayed retries use their separate recovery paths.
 pub(super) fn success_after_dispatch(events: &[crate::JournalEvent]) -> bool {
     use crate::JournalEvent as E;
 

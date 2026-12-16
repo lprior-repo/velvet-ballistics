@@ -1,8 +1,9 @@
 use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
-use vb_core::action::ActionFailureCode;
-use vb_core::{SlotValue, StepState, Taint};
+use vb_core::action::{ActionFailureCode, ActionOutputReady, ActionTicket};
+use vb_core::{CompiledNodeKind, CompiledWorkflow, SlotValue, StepIdx, StepState, Taint};
 use vb_runtime::recovery::RuntimeRecoveryProduct;
+use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::AskAnswer;
 use vb_storage::JournalEvent;
 
@@ -11,6 +12,130 @@ use super::support::{
     live_routed_failure_prefix, open, pending_ask, recorded_slot_writes, routed_failure_source,
     scratch_store, submit,
 };
+
+#[test]
+fn recovery_matches_live_rows_after_the_handler_answer_and_resume() -> TestResult {
+    let source = routed_failure_source().replace(
+        "  - id: done",
+        "  - id: after\n    do: {action: '0', input: '$recovered'}\n  - id: done",
+    );
+    let workflow = vb_compile::compile_workflow(source.as_bytes())?;
+    let work = action_step(&workflow)?;
+    let ask = ask_step(&workflow)?;
+    let after = (0..workflow.node_count())
+        .map(StepIdx::new)
+        .find(|step| {
+            *step != work
+                && matches!(
+                    workflow.node(*step).map(|node| &node.kind),
+                    Some(CompiledNodeKind::Do { .. })
+                )
+        })
+        .ok_or("action after the handler answer")?;
+    let contracts = [contract()?];
+    let directory = tempfile::tempdir()?;
+    let (journal, mut live) = open(directory.path())?;
+    submit(&journal, &mut live, &workflow, &contracts)?;
+    let ticket = pending_action(&live, work)?;
+    live.fail_action(ticket, ActionFailureCode::InvalidInput.into())?;
+    let ticket = pending_ask(&mut live, ask)?;
+    live.answer_ask(AskAnswer::new(
+        ticket,
+        ticket.answer_slot(),
+        SlotValue::I64(99),
+        Taint::Clean,
+    ))?;
+    live.tick_all()?;
+    let downstream = pending_action(&live, after)?;
+    let executed = live.inspect_run_state(RUN)?.frame.executed();
+    try_assert_eq!(executed, 3, "seed, ask and AskResume, but not either Do")?;
+    let before_completion = journal.events_for_run_full(RUN)?;
+    let answered = before_completion
+        .iter()
+        .position(|event| matches!(event, JournalEvent::StepSucceeded { step, .. } if *step == ask))
+        .ok_or("answered ask commit")?;
+    let answered_prefix = before_completion
+        .get(..=answered)
+        .ok_or("answered prefix range")?;
+    complete_downstream(&mut live, &workflow, downstream)?;
+    let reference = journal.events_for_run_full(RUN)?;
+    let retained = journal.run_inputs(RUN)?.ok_or("retained inputs")?;
+
+    for (prefix, ticket_committed) in [
+        (answered_prefix, false),
+        (before_completion.as_slice(), true),
+    ] {
+        let (_dir, reopened, mut recovered) =
+            scratch_store(&workflow, prefix, &contracts, &retained)?;
+        recovered.recover_and_resume(RUN)?;
+        recovered.tick_all()?;
+        let frame = &recovered.inspect_run_state(RUN)?.frame;
+        try_assert_eq!(frame.step_state(work)?, StepState::Failed)?;
+        try_assert_eq!(frame.pc(), after)?;
+        try_assert_eq!(frame.executed(), executed)?;
+        try_assert_eq!(*frame.read_slot(ticket.answer_slot())?, SlotValue::I64(99))?;
+        try_assert_eq!(frame.read_taint(ticket.answer_slot())?, Taint::Clean)?;
+        let restored = pending_action(&recovered, after)?;
+        ensure!(restored.same_invocation(&downstream))?;
+        ensure!(restored.fencing_token != 0, "dispatch must have a fence")?;
+        if ticket_committed {
+            try_assert_eq!(restored, downstream, "keep the exact durable ticket")?;
+        }
+        complete_downstream(&mut recovered, &workflow, restored)?;
+        let mut rows = reopened.events_for_run_full(RUN)?;
+        if !ticket_committed {
+            // The reopened shard issues a fresh fence for an action that had
+            // not yet been scheduled. Every other field must match live.
+            let tail = rows.get_mut(prefix.len()..).ok_or("recovered tail")?;
+            for row in tail {
+                if let JournalEvent::ActionScheduledTicket { ticket, .. }
+                | JournalEvent::ActionCompletedEnvelope { ticket, .. } = row
+                {
+                    try_assert_eq!(
+                        *ticket,
+                        restored,
+                        "rows must bind to the newly issued ticket"
+                    )?;
+                    ticket.fencing_token = downstream.fencing_token;
+                }
+            }
+        }
+        try_assert_eq!(
+            rows,
+            reference,
+            "recovery must not repeat either suspension"
+        )?;
+    }
+    Ok(())
+}
+
+fn pending_action(runtime: &Runtime, step: StepIdx) -> TestResult<ActionTicket> {
+    runtime
+        .lookup_pending_action_ticket(RUN, u64::from(step.get()))
+        .ok_or_else(|| format!("action {step:?} did not suspend").into())
+}
+
+fn complete_downstream(
+    runtime: &mut Runtime,
+    plan: &CompiledWorkflow,
+    ticket: ActionTicket,
+) -> TestResult {
+    let output_slot = plan
+        .node(ticket.step)
+        .and_then(|node| node.output.slot())
+        .ok_or("action output slot")?;
+    let value = SlotValue::I64(133);
+    runtime.complete_action_with_output(
+        ticket,
+        ActionOutputReady {
+            output_slot,
+            value,
+            taint: Taint::Clean,
+            encoded_len: u32::try_from(postcard::to_allocvec(&value)?.len())?,
+        },
+    )?;
+    drain_until_completed(runtime)
+}
 
 #[test]
 fn recovered_unrouted_action_failure_restores_the_handler_without_reissuing_the_action()

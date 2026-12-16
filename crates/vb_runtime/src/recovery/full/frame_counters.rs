@@ -67,7 +67,7 @@ impl RecoveredFrameCounters {
     }
 }
 
-/// `Ask` and `WaitUntil` charge one step at suspension. With parallel branches
+/// Asks and waits charge one step at suspension. With parallel branches
 /// a ticket minted in another branch may already include that charge.
 fn suspension_charge(
     boundary: RecoveredRunBoundary,
@@ -90,7 +90,9 @@ fn suspension_charge(
             .is_some_and(|node| {
                 matches!(
                     node.kind,
-                    CompiledNodeKind::Ask { .. } | CompiledNodeKind::WaitUntil { .. }
+                    CompiledNodeKind::Ask { .. }
+                        | CompiledNodeKind::WaitUntil { .. }
+                        | CompiledNodeKind::WaitEvent { .. }
                 )
             })
     };
