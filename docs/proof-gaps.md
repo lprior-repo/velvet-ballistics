@@ -1,6 +1,6 @@
 # Proof gaps: what is proved about what
 
-Base: `91094e5a` (rebased from `8fbdb0ad`). Evidence: `/home/claude/logs/proof/*.log` (each file's first line is the command, last line `exit=<code> wall=<s>`). Logs 01-22 were produced at `8fbdb0ad`; the specs, scripts and Verus inputs they cover are byte-identical at `91094e5a` except `scripts/timer-oracle.rs` (re-run, log 42). Logs 30-32, 40-43 were produced at `91094e5a`.
+Base: `91094e5a` (rebased from `8fbdb0ad`). Evidence: `evidence/assurance-2026-12-15/proof/*.log` (each file's first line is the command, last line `exit=<code> wall=<s>`). Logs 01-22 were produced at `8fbdb0ad`; the specs, scripts and Verus inputs they cover are byte-identical at `91094e5a` except `scripts/timer-oracle.rs` (re-run, log 42). Logs 30-32, 40-43 were produced at `91094e5a`.
 
 Rules for reading this document. Bounded model checking explores every state inside the stated constants and nothing else; it is not a proof about the implementation. A "replay" ties a model's transition graph to Rust only for the transitions that the fixture lists. A Verus proof with `#[path]` to a production file verifies that file's code; one using `assume_specification` over an `extern_*.rs` companion trusts the stated specification of the production function and proves things about the surrounding model.
 
@@ -11,9 +11,10 @@ Rules for reading this document. Bounded model checking explores every state ins
 | `verusfmt` | `cargo install verusfmt --locked` succeeded (v0.7.5) | 00 |
 | Installed Verus `0.2026.05.05.d03e906` vs repo proofs | `queue_crash.rs` (uses `ISet`, absent from this vstd), `shard_reservations.rs` and `timer_authority.rs` (type inference errors, `Ok(current)` / `(None, None)`) do NOT compile with the installed Verus. These are exactly the three "strong binding" proofs (PO-VERUS-032/033/034). The other 35 targets that ran (35 `verification results ... 0 errors` lines in the log; try_from_parts and idempotency_replay_tracker use native-binding variants) verify with 0 errors. | 20, 21 |
 | `scripts/verify-verus.sh` | fails fast at `queue_crash.rs`; a copy that only continues past per-target failures (log 21) shows every other target passing | 20, 21 |
-| `scripts/check-verus-production-binding.sh` | fails at its first step (`queue`), so the shard-reservation and timer binding checks never executed here | 22 |
+| `scripts/check-verus-production-binding.sh` | fails at its first step (`queue`) with Verus `0.2026.05.05.d03e906` | 22 |
+| Verus `0.2026.12.13.c2ee748` (Rust 1.100.1), run by the lead at `91094e5a` | `bash scripts/verify-verus.sh` exits 0 with 38 passing targets and 0 errors; `scripts/check-verus-production-binding.sh` exits 0 (STRONG 4, WEAK 33, VACUUM 0) | `proof-lead/verify-verus-91094e5a.log`, `proof-lead/verus-binding-91094e5a.log` |
 
-Consequence: the repository's headline Verus claim for queue/reservation/timer is NOT reproducible with the Verus binary provisioned here. Either a newer Verus than `0.2026.05.05.d03e906` is needed or the proofs have drifted; `to-fix/wave3/agent-09-verus.md:4` states the same version string, so the discrepancy is unexplained.
+Consequence: the Verus results depend on the Verus release, and the repository does not pin one. The three strong-binding proofs (queue, reservations, timer) need a release newer than `0.2026.05.05.d03e906`, the version named in `to-fix/wave3/agent-09-verus.md:4`; they verify with `0.2026.12.13.c2ee748`. Until a Verus version is pinned next to `rust-toolchain.toml`, a Verus pass is evidence only for the named release.
 
 ## 2. Verus obligations (`contracts/proof_obligations.yaml`, `verus_registry`)
 
@@ -106,8 +107,8 @@ Callers: `shard/lifecycle/timer_resolution.rs:85` (live scheduling) and `shard/l
 
 1. `complete_scalar` wait replay is not bound to any model function; only 69 witnesses of one workflow.
 2. Pending-timer shard migration is unmodelled.
-3. Verus strong-binding proofs for queue/reservations/timer do not compile with the provisioned Verus; the binding script cannot complete here.
-4. No Rust simulation consumes `wait_recovery.txt` and no gate runs `WaitRecovery`; `.moon/tasks/all.yml` and `scripts/` (not editable here) need a `check-wait-model` runner that runs TLC and regenerates the fixture.
+3. The Verus release is not pinned: the strong-binding proofs fail with `0.2026.05.05.d03e906` and pass with `0.2026.12.13.c2ee748`.
+4. `scripts/check-wait-recovery-model.sh` now runs `WaitRecovery` in the model gate and regenerates the fixture; how far the Rust wait simulation agrees with `wait_recovery.txt` is recorded in section 10.
 5. R2/Finished batch atomicity, torn writes, Fjall ordering: assumed, not proved.
 6. IPC reactor, shutdown draining, clocks: no model.
 7. `crash_prefixes.txt` has no Rust-side count pin; `LifecycleJournal`, `AskAnswerLifecycle`, `admission_header_before_ack`, most of `specs/tla/*` are in no gate; four newly reworked `specs/tla` models have no Rust replay.

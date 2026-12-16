@@ -227,6 +227,75 @@ counts. Each reopen drops the owner and starts a new one on the same Fjall
 directory. These traces exercise the bounded safety properties. The
 liveness result comes from TLC.
 
+### Wait simulation beyond the model bounds
+
+The `wait_sim_dst` tests drive the same two-wait workflow on a strict
+runtime with a real Fjall directory, and compare every step with a
+reference model written as plain Rust data. The model makes no call into
+the runtime, storage or core crates. Schedules use seven operations:
+`Submit`, `Tick`, `FireFirst`, `FireSecond`, `ArmRefusal`,
+`ArmFinishRefusal` and `Reopen`. `Reopen` drops the runtime and the journal
+handle and recovers from the directory. The two arm operations refuse the
+next batch that schedules the second wait or finishes the run.
+
+After each operation the driver compares the outcome, program counter,
+executed steps, pending timer and durable boundary rows with the model.
+It also checks that sequence numbers stay contiguous, that history only
+grows, that a rejected delivery appends nothing and that executed steps
+never decrease. A fault-free suffix must then finish the run.
+
+```bash
+VB_DST_SEED=0 VB_DST_CASES=512 VB_DST_ARTIFACT_DIR=/tmp/wait-sim \
+  cargo test --locked -p vb_runtime --lib -- wait_sim_dst
+cargo dst wait-sim-show /tmp/wait-sim/wait-sim-failure-73.trace
+cargo dst wait-sim-replay /tmp/wait-sim/wait-sim-failure-73.trace
+```
+
+The first cases replay a fixed cover plan that reaches every reachable
+model transition. Later cases come from the seed alone. The model has six
+durable phases, 1,064 reachable transitions and 11 fault classes. A
+campaign of 128 or more cases fails unless all of them ran against the
+runtime. The campaign also fails if the coverage line is missing or a
+failure trace exists. A failure trace records the revision, seed,
+configuration, minimized operations, first divergence, expected state and
+actual state. Sixteen seeds run twice and must produce identical histories.
+All schedules of up to three operations after `Submit` run exhaustively.
+
+This simulation has no bound on reopens or refusals within a schedule and
+includes queued duplicate deliveries. `StrictTimerRecovery` stops at two
+reopens and one refusal. [`WaitRecovery`](../specs/WaitRecovery.tla) is a
+second bounded TLC model with three reopens, two refusals and a delivery
+queue of two. `scripts/check-wait-recovery-model.sh` checks it and
+regenerates its 195 observable transitions.
+
+### What the wait fault model covers
+
+The simulated faults are a refused batch append, loss of all process state
+between two commits, and stale, duplicate or early-queued timer deliveries.
+Time is pinned, so every wait is already due. One run executes on one
+shard.
+
+The simulation does not inject torn writes, partial batches, media
+corruption, I/O delays, clock movement, cancellation, migration or
+concurrent runs. Other tests in this guide cover torn tails, process
+crashes and two-run queues separately. External side effects are absent
+from this workflow, so the simulation says nothing about action delivery.
+
+`strict_restart_matrix` covers what the simulation leaves out for this
+workflow. It checks the commit boundaries (4, 9, 10, 12, 13 and 16 rows),
+three reopens at each boundary, recovered slot values and taints, and
+every truncated prefix of the finished history.
+
+### Known recovery defect
+
+A history cut inside a strict batch can end at `StepSucceeded` with no
+following row. The runtime cannot write this prefix itself, because each
+strict batch commits atomically. Recovery still classifies it as resumable.
+The next tick journals a second `StepStarted` for the finished step and
+then fails the run. The step body does not run again.
+`strict_restart_matrix_known_defect_succeeded_step_without_successor_restarts_then_fails`
+pins this behaviour until recovery refuses such a history.
+
 ### Two-run queue replay
 
 The mixed-run trace keeps the three atomic groups from `specs/QueueCrash.tla`. The following table maps its one-based rows to journal keys and shows the only legal durable prefixes. Each pair is a run ID and an event sequence number.
