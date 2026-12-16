@@ -42,13 +42,31 @@ struct RecoveredSeedProductContext {
     seed: vb_storage::recovery::RecoveryFrameSeedProduct,
     boundary: crate::recovery::RecoveredRunBoundary,
     complete_frame: Option<vb_core::RunFrame>,
+    summary_counters: Option<crate::recovery::RecoveredFrameCounters>,
     recovered_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
 }
 
 struct RecoveredSeedEvidence {
     seed: vb_storage::recovery::RecoveryFrameSeedProduct,
     complete_frame: Option<vb_core::RunFrame>,
+    summary_counters: Option<crate::recovery::RecoveredFrameCounters>,
     recovered_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
+}
+
+impl RecoveredSeedEvidence {
+    /// Evidence from engine replay. The replayed frame carries its own counters.
+    const fn replayed(
+        seed: vb_storage::recovery::RecoveryFrameSeedProduct,
+        frame: vb_core::RunFrame,
+        recovered_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
+    ) -> Self {
+        Self {
+            seed,
+            complete_frame: Some(frame),
+            summary_counters: None,
+            recovered_store,
+        }
+    }
 }
 
 fn u32_to_f32_exact(n: u32) -> f32 {

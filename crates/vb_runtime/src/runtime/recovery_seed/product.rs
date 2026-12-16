@@ -87,12 +87,7 @@ pub(super) fn resumable_components(
 ) -> RuntimeResult<RecoveredResumableComponents> {
     let frame = match context.complete_frame.take() {
         Some(frame) => frame,
-        None => crate::recovery::hydrate_frame_for_full_recovery_with_inputs(
-            context.seed.seed(),
-            context.boundary,
-            retained_inputs.initial_inputs().to_vec(),
-            store,
-        )?,
+        None => summary_frame(context, retained_inputs, store)?,
     };
     let collect_states = Runtime::hydrate_recovered_collect_states(&context.prefix.events)?;
     let open_gates = crate::manual_gate::reconstruct_open_gates(&context.prefix.events)
@@ -105,6 +100,24 @@ pub(super) fn resumable_components(
         open_gates,
         bound_open_gates,
     })
+}
+
+// The summary seed carries no counters. Restore the ones the journal proves.
+fn summary_frame(
+    context: &RecoveredSeedProductContext,
+    retained_inputs: &crate::recovery::RecoveredRetainedInputs,
+    store: Option<&vb_core::value_store::ValueStore>,
+) -> RuntimeResult<vb_core::RunFrame> {
+    let mut frame = crate::recovery::hydrate_frame_for_full_recovery_with_inputs(
+        context.seed.seed(),
+        context.boundary,
+        retained_inputs.initial_inputs().to_vec(),
+        store,
+    )?;
+    if let Some(counters) = context.summary_counters {
+        counters.apply(&mut frame)?;
+    }
+    Ok(frame)
 }
 
 fn recovered_accounting(

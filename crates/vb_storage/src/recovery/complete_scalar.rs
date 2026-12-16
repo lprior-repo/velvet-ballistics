@@ -52,15 +52,34 @@ pub(super) fn invalid(step: StepIdx, reason: impl Into<String>) -> RecoveryError
     }
 }
 
+/// How far recovery depends on engine replay for one history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ReplayNeed {
+    /// The summary path recovers this history.
+    None,
+    /// The summary path recovers it too, but only replay keeps the executed
+    /// count. A history replay refuses stays on the summary path.
+    CountOnly,
+    /// Only replay recovers the program counter. A refusal is an error.
+    Required,
+}
+
 pub fn replay_complete_scalar(
     events: &[E],
     plan: &CompiledWorkflow,
 ) -> RecoveryResult<Option<CompleteScalarReplay>> {
-    if !plan.input_slots().is_empty() || !eligible(events, plan, &[])? {
+    if !plan.input_slots().is_empty() {
         return Ok(None);
     }
-    let frame = driver::replay(events, plan)?;
-    completed(events, plan, frame).map(Some)
+    let need = replay_need(events, plan, &[])?;
+    if need == ReplayNeed::None {
+        return Ok(None);
+    }
+    let replayed = driver::replay(events, plan).and_then(|frame| completed(events, plan, frame));
+    if need == ReplayNeed::CountOnly {
+        return Ok(replayed.ok());
+    }
+    replayed.map(Some)
 }
 
 fn completed(
@@ -115,16 +134,16 @@ fn completed(
     Ok(CompleteScalarReplay { frame, seed })
 }
 
-fn eligible(
+fn replay_need(
     events: &[E],
     plan: &CompiledWorkflow,
     inputs: &[(SlotIdx, SlotValue)],
-) -> RecoveryResult<bool> {
+) -> RecoveryResult<ReplayNeed> {
     if !events
         .iter()
         .any(|event| matches!(event, E::StepStarted { .. }))
     {
-        return Ok(false);
+        return Ok(ReplayNeed::None);
     }
     if events.iter().any(|event| {
         matches!(
@@ -132,7 +151,7 @@ fn eligible(
             E::RetryCheckpoint { .. } | E::RetryTimerScheduled { .. }
         )
     }) {
-        return Ok(false);
+        return Ok(ReplayNeed::None);
     }
     let digest = crate::inputs::compute_input_digest(inputs)
         .map_err(|e| invalid(plan.entry(), e.to_string()))?;
@@ -153,17 +172,19 @@ fn eligible(
         if !inputs.is_empty() {
             return Err(invalid(plan.entry(), "scalar input binding mismatch"));
         }
-        return Ok(false);
+        return Ok(ReplayNeed::None);
     }
     let mut repeated = false;
     let mut actions = false;
     let mut waits = false;
+    let mut asks = false;
+    let mut timed_asks = false;
     for raw in 0..plan.node_count() {
         let node = plan
             .node(StepIdx::new(raw))
             .ok_or_else(|| invalid(StepIdx::new(raw), "compiled node missing"))?;
         if node.routing.error.error_slot().is_some() {
-            return Ok(false);
+            return Ok(ReplayNeed::None);
         }
         match node.kind {
             // A resolved wait advances along routing.next without a StepSucceeded
@@ -183,13 +204,16 @@ fn eligible(
             | K::Finish { .. }
             | K::Jump { .. }
             | K::Choose { .. }
-            | K::ChooseSlot { .. }
-            | K::AskResume { .. }
+            | K::ChooseSlot { .. } => {}
+            // A pending ask has charged its step. Replay it so the frame keeps
+            // that charge; the summary path would restart the count at zero.
+            K::AskResume { .. }
             | K::Ask {
                 timeout_slot: vb_core::workflow::Deadline::Unset,
                 ..
-            } => {}
-            _ => return Ok(false),
+            } => asks = true,
+            K::Ask { .. } => timed_asks = true,
+            _ => return Ok(ReplayNeed::None),
         }
     }
     // A tick budget can stop execution before the first wait. A later gate
@@ -197,7 +221,7 @@ fn eligible(
     // Replay the receipts against the plan to recover that edge and charge.
     let success_cut = ends_after_success(events);
     if waits && !success_cut && !has_replayable_wait(events, plan) {
-        return Ok(false);
+        return Ok(ReplayNeed::None);
     }
     for event in events {
         if let E::SlotWrittenEvent {
@@ -210,22 +234,33 @@ fn eligible(
                 value,
                 SlotValue::List(_) | SlotValue::Object(_) | SlotValue::Blob(_)
             ) {
-                return Ok(false);
+                return Ok(ReplayNeed::None);
             }
         }
     }
     if repeated && actions {
-        return Ok(false);
+        return Ok(ReplayNeed::None);
     }
-    let needs_replay = repeated || actions || waits || success_cut;
-    if needs_replay
-        && events
+    let first_attempt = || {
+        events
             .iter()
-            .any(|event| event.attempt().is_some_and(|attempt| attempt != 1))
-    {
+            .all(|event| event.attempt().is_none_or(|attempt| attempt == 1))
+    };
+    let required = repeated || actions || waits || success_cut;
+    // The summary path recovered these histories before asks joined replay:
+    // any plan with a timed ask, and an ask plan with nothing else to replay.
+    if timed_asks || !required {
+        let count = (asks || timed_asks) && first_attempt();
+        return Ok(if count {
+            ReplayNeed::CountOnly
+        } else {
+            ReplayNeed::None
+        });
+    }
+    if !first_attempt() {
         return Err(invalid(plan.entry(), "unproven bound run attempt"));
     }
-    Ok(needs_replay)
+    Ok(ReplayNeed::Required)
 }
 
 fn ends_after_success(events: &[E]) -> bool {

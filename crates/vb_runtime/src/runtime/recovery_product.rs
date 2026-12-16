@@ -216,9 +216,15 @@ impl Runtime {
         retained_inputs: &crate::recovery::RecoveredRetainedInputs,
         expected: &[(vb_core::ActionId, WorkflowDigest)],
     ) -> RuntimeResult<(RecoveredSeedEvidence, crate::recovery::RecoveredRunBoundary)> {
-        let evidence = Self::recover_seed_evidence(events, workflow, retained_inputs)?;
+        let mut evidence = Self::recover_seed_evidence(events, workflow, retained_inputs)?;
         let boundary =
             Self::recovered_boundary_from_events(&evidence.seed, events, workflow, expected)?;
+        if evidence.complete_frame.is_none() {
+            // Engine replay carries its own counters. The summary frame has none.
+            evidence.summary_counters = Some(
+                crate::recovery::RecoveredFrameCounters::from_journal(boundary, events, workflow)?,
+            );
+        }
         attempts::validate_pending_action_capacity(
             boundary,
             workflow,

@@ -118,7 +118,7 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
         .error
         .handler()
         .ok_or("workflow must route the failure")?;
-    let (prefix, inputs) = {
+    let (prefix, inputs, live_executed) = {
         let (journal, mut runtime) = open(directory.path())?;
         submit(&journal, &mut runtime, &workflow, &[contract()?])?;
         let ticket = runtime
@@ -126,6 +126,8 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
             .ok_or("scheduled action ticket")?;
         runtime.fail_action(ticket, ActionFailureCode::InvalidInput.into())?;
         pending_ask(&mut runtime, ask)?;
+        let live_executed = runtime.inspect_run_state(RUN)?.frame.executed();
+        try_assert_eq!(live_executed, 2, "seed step, then the handler ask")?;
         let inputs = journal.run_inputs(RUN)?.ok_or("retained inputs absent")?;
         let events = journal.events_for_run_full(RUN)?;
         let failed = events
@@ -144,6 +146,7 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
         (
             events.get(..=started).ok_or("prefix range")?.to_vec(),
             inputs,
+            live_executed,
         )
     };
 
@@ -169,8 +172,8 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
     )?;
     try_assert_eq!(
         recovered.frame.executed(),
-        1,
-        "recovery executes the handler body once; its StepStarted was already durable"
+        live_executed,
+        "the recovered count equals the uninterrupted run's: earlier steps stay charged and the handler body runs once"
     )?;
     let events = journal.events_for_run_full(RUN)?;
     let tail = events.get(prefix.len()..).ok_or("tail range")?;

@@ -282,72 +282,11 @@ fn commit_boundary_census_seeded_crash_chains() -> TestCaseResult {
     with_test_time(at, Some(1_000), || chains_for(&original_shapes()))
 }
 
-const RETRY_MISMATCH: &str = "retry timer: rescheduled action authority mismatch";
-const RETRY_INVALID: &str = "invalid durable retry authority";
-
-// KNOWN DEFECT (open): summary-path recovery does not restore the executed-step count or the parallel limit. See docs/proof-gaps.md.
-// (seed, crash points, error class) for each failing retry chain of the default
-// 32 seeds.
-const KNOWN_FAILING_RETRY_CHAINS: &[(u64, &[usize], &str)] = &[
-    (1, &[9, 11, 14, 15], RETRY_MISMATCH),
-    (2, &[9, 11, 15], RETRY_INVALID),
-    (6, &[9, 14], RETRY_MISMATCH),
-    (9, &[9, 11, 14], RETRY_MISMATCH),
-    (12, &[9, 11, 14], RETRY_MISMATCH),
-    (13, &[9, 15], RETRY_INVALID),
-    (16, &[9, 14], RETRY_MISMATCH),
-    (17, &[9, 15], RETRY_INVALID),
-    (20, &[9, 15], RETRY_INVALID),
-    (23, &[9, 14, 15], RETRY_MISMATCH),
-    (24, &[9, 14, 15], RETRY_MISMATCH),
-    (26, &[9, 14], RETRY_MISMATCH),
-    (29, &[9, 11, 15], RETRY_INVALID),
-];
-
+// Every chain of the retry shape: a crash at the pending first attempt and a
+// second crash after the retry is scheduled once failed 13 of the default 32
+// seeds, because the recovered frame restarted the action sequence number.
 #[test]
 fn commit_boundary_census_retry_seeded_crash_chains() -> TestCaseResult {
     let at = Instant::now();
-    with_test_time(at, Some(1_000), || -> TestCaseResult {
-        let base = env_u64("VB_DST_SEED", 0);
-        let cases = env_u64("VB_DST_CASES", 32).clamp(1, 512);
-        let mut failing: Vec<(u64, Vec<usize>, &'static str)> = Vec::new();
-        for offset in 0..cases {
-            let seed_value = base.wrapping_add(offset);
-            let (shape, picks) = chain_plan(seed_value, &[Shape::Retry])?;
-            let reference = reference_run(shape)?;
-            let label = format!("seed {seed_value}");
-            if let Err(failure) = crash_chain_with(shape, &reference, &picks, &label) {
-                let text = format!("{failure:?}");
-                let class = if text.contains(RETRY_MISMATCH) {
-                    RETRY_MISMATCH
-                } else if text.contains(RETRY_INVALID) {
-                    RETRY_INVALID
-                } else {
-                    "unclassified"
-                };
-                failing.push((seed_value, picks, class));
-            }
-        }
-        // Structural fact: every failing chain crashes at boundary 9 and again
-        // at a later boundary. A chain without that pattern must not fail.
-        for (seed_value, picks, _) in &failing {
-            let pattern = picks.contains(&9) && picks.iter().any(|boundary| *boundary > 9);
-            prop_assert!(
-                pattern,
-                "seed {seed_value} fails without boundary 9 followed by a later crash: {picks:?}"
-            );
-        }
-        if base == 0 && cases == 32 {
-            let observed: Vec<(u64, &[usize], &str)> = failing
-                .iter()
-                .map(|(seed_value, picks, class)| (*seed_value, picks.as_slice(), *class))
-                .collect();
-            prop_assert!(
-                observed.as_slice() == KNOWN_FAILING_RETRY_CHAINS,
-                "failing retry chains changed; observed {:?}",
-                observed
-            );
-        }
-        Ok(())
-    })
+    with_test_time(at, Some(1_000), || chains_for(&[Shape::Retry]))
 }

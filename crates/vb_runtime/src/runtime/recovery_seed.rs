@@ -26,6 +26,7 @@ impl Runtime {
         Ok(RecoveredSeedEvidence {
             seed,
             complete_frame,
+            summary_counters: None,
             recovered_store: None,
         })
     }
@@ -47,6 +48,7 @@ impl Runtime {
             result.map(|replay| RecoveredSeedEvidence {
                 seed: replay.seed().clone(),
                 complete_frame: Some(replay.into_frame()),
+                summary_counters: None,
                 recovered_store: None,
             })
         })
@@ -136,6 +138,7 @@ impl Runtime {
             seed: evidence.seed,
             boundary,
             complete_frame: evidence.complete_frame,
+            summary_counters: evidence.summary_counters,
             recovered_store: evidence.recovered_store,
         };
         Self::product_from_recovered_context(context, &retained_inputs)

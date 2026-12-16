@@ -6,6 +6,7 @@ mod arena;
 mod boundary;
 mod completed_continuation;
 mod event_wait;
+mod frame_counters;
 mod full_ask_schedule;
 mod full_wait_schedule;
 mod pending;
@@ -40,6 +41,7 @@ pub use boundary::{
     RecoveredOpenAsk, RecoveredRunBoundary, RecoveredRunBoundaryKind, RecoveredTimerSuspension,
 };
 pub(crate) use completed_continuation::restore_completed_step_continuation;
+pub(crate) use frame_counters::RecoveredFrameCounters;
 pub(crate) use pending::{pending_action_ticket_from_events, validate_replayed_action_abi_events};
 pub(crate) use product::ResumableRecoveryParts;
 pub use product::{

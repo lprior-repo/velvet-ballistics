@@ -189,7 +189,9 @@ fn recovered_handler_ask_conversion_failure_retains_state_and_reopens() -> TestR
     try_assert_eq!(state.frame.step_state(work)?, StepState::Failed)?;
     try_assert_eq!(state.frame.step_state(ask)?, StepState::Asking)?;
     try_assert_eq!(state.frame.pc(), ask)?;
-    try_assert_eq!(state.frame.executed(), 1)?;
+    // The seed step before the crash and the handler ask after it, as in the
+    // uninterrupted run. Recovery once restarted this count at zero.
+    try_assert_eq!(state.frame.executed(), 2)?;
     ensure!(runtime.lookup_pending_ask_ticket(RUN, ask).is_none())?;
     ensure!(
         runtime

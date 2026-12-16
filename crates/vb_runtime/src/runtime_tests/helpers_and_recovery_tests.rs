@@ -482,6 +482,7 @@ fn runtime_product_without_ask_schedule(
         crate::runtime::RecoveredSeedEvidence {
             seed,
             complete_frame: None,
+            summary_counters: None,
             recovered_store: None,
         },
         boundary,

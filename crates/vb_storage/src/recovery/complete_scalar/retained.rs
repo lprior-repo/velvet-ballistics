@@ -1,33 +1,54 @@
 use super::{
-    CompiledWorkflow, CompleteScalarReplay, E, RecoveryResult, SlotIdx, SlotValue, Taint,
-    TraceReplayInput, TraceReplayMode, completed, driver, eligible, ends_after_success, invalid,
+    CompiledWorkflow, CompleteScalarReplay, E, RecoveryResult, ReplayNeed, SlotIdx, SlotValue,
+    Taint, TraceReplayInput, TraceReplayMode, completed, driver, ends_after_success, invalid,
+    replay_need,
 };
 
-/// Replay a completed scalar step using the admitted inputs for this run.
+/// Replay a scalar history using the admitted inputs for this run.
 /// The caller checks the artifact and run identity before loading the roots.
 /// Recheck the input digest and declared taints before executing the prefix.
+///
+/// After a durable success only replay recovers the next step, so a refusal
+/// is an error. At any other cut the summary path recovers the history, and
+/// older journals carry rows replay refuses. Replay there only keeps the
+/// executed count the engine charged before the crash; a refused history
+/// stays on the summary path.
 pub fn replay_scalar_success_with_inputs(
     events: &[E],
     plan: &CompiledWorkflow,
     inputs: &[(SlotIdx, SlotValue, Taint)],
 ) -> RecoveryResult<Option<CompleteScalarReplay>> {
-    if inputs.is_empty() || !ends_after_success(events) {
+    if inputs.is_empty() {
         return Ok(None);
     }
+    let replayed = replay_with_roots(events, plan, inputs);
+    if ends_after_success(events) {
+        return replayed;
+    }
+    Ok(replayed.ok().flatten())
+}
+
+fn replay_with_roots(
+    events: &[E],
+    plan: &CompiledWorkflow,
+    inputs: &[(SlotIdx, SlotValue, Taint)],
+) -> RecoveryResult<Option<CompleteScalarReplay>> {
     let roots = checked_roots(plan, inputs)?;
-    if !eligible(events, plan, &roots)? {
+    let need = replay_need(events, plan, &roots)?;
+    if need == ReplayNeed::None {
         return Ok(None);
     }
-    let frame = driver::replay_with_inputs(
-        events,
-        plan,
-        &TraceReplayInput {
-            initial_inputs: inputs,
-            store_checkpoint: None,
-            mode: TraceReplayMode::Scalar,
-        },
-    )?;
-    completed(events, plan, frame).map(Some)
+    let input = TraceReplayInput {
+        initial_inputs: inputs,
+        store_checkpoint: None,
+        mode: TraceReplayMode::Scalar,
+    };
+    let replayed = driver::replay_with_inputs(events, plan, &input)
+        .and_then(|frame| completed(events, plan, frame));
+    if need == ReplayNeed::CountOnly {
+        return Ok(replayed.ok());
+    }
+    replayed.map(Some)
 }
 
 fn checked_roots(

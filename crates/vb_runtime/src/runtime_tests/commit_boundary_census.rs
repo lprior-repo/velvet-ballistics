@@ -22,7 +22,7 @@ use vb_core::workflow::node;
 use vb_storage::recovery::recover_runtime_frame_seed_from_events_with_workflow;
 use vb_storage::{FjallJournal, JournalEvent, RunInputsRecord};
 
-const SHAPES: [Shape; 11] = [
+const SHAPES: [Shape; 12] = [
     Shape::Ask,
     Shape::Action,
     Shape::Wait,
@@ -34,6 +34,7 @@ const SHAPES: [Shape; 11] = [
     Shape::InputWait,
     Shape::HandlerAction,
     Shape::AskDeadline,
+    Shape::HandlerAsk,
 ];
 const MAX_ROUNDS: usize = 16;
 
@@ -52,6 +53,9 @@ enum Shape {
     InputWait,
     HandlerAction,
     AskDeadline,
+    // An action with an error handler, then an ask: the summary path at a
+    // completed action, with the next suspension left to observe the count.
+    HandlerAsk,
 }
 
 impl Shape {
@@ -68,6 +72,7 @@ impl Shape {
             Self::InputWait => "input_wait",
             Self::HandlerAction => "handler_action",
             Self::AskDeadline => "ask_deadline",
+            Self::HandlerAsk => "handler_action_ask",
         }
     }
 
@@ -77,13 +82,16 @@ impl Shape {
     }
 
     fn has_ask(self) -> bool {
-        matches!(self, Self::Ask | Self::InputAsk | Self::AskDeadline)
+        matches!(
+            self,
+            Self::Ask | Self::InputAsk | Self::AskDeadline | Self::HandlerAsk
+        )
     }
 
     fn ask_step(self) -> StepIdx {
         match self {
             Self::InputAsk => StepIdx::ZERO,
-            Self::AskDeadline => StepIdx::new(2),
+            Self::AskDeadline | Self::HandlerAsk => StepIdx::new(2),
             _ => StepIdx::new(1),
         }
     }
@@ -92,7 +100,9 @@ impl Shape {
     fn action_step(self) -> Option<StepIdx> {
         match self {
             Self::InputAction => Some(StepIdx::ZERO),
-            Self::Action | Self::Retry | Self::HandlerAction => Some(StepIdx::new(1)),
+            Self::Action | Self::Retry | Self::HandlerAction | Self::HandlerAsk => {
+                Some(StepIdx::new(1))
+            }
             Self::Wait => Some(StepIdx::new(2)),
             Self::Ask
             | Self::Pure
@@ -105,7 +115,12 @@ impl Shape {
 
     fn contracts(self) -> Vec<ActionContract> {
         match self {
-            Self::Action | Self::Wait | Self::Retry | Self::InputAction | Self::HandlerAction => {
+            Self::Action
+            | Self::Wait
+            | Self::Retry
+            | Self::InputAction
+            | Self::HandlerAction
+            | Self::HandlerAsk => {
                 vec![ActionContract {
                     required_capabilities: Box::default(),
                     ..action_contract(ActionId::new(0), 1, 1)
@@ -255,7 +270,8 @@ impl Shape {
             | Self::InputAsk
             | Self::InputWait
             | Self::HandlerAction
-            | Self::AskDeadline => return extra::workflow(self),
+            | Self::AskDeadline
+            | Self::HandlerAsk => return extra::workflow(self),
         };
         let mut parts = WorkflowParts {
             semantic_source_identity: None,
@@ -867,7 +883,8 @@ fn check_boundary(
     })
 }
 
-fn census(shape: Shape) -> TestCaseResult {
+// Every finding of one cold restart per commit boundary, with the full table.
+fn census_findings(shape: Shape) -> TraceResult<(Vec<String>, String)> {
     let reference = reference_run(shape)?;
     let mut table = format!("reference stimuli: {:?}\n", reference.stimuli);
     let mut findings = Vec::new();
@@ -879,6 +896,11 @@ fn census(shape: Shape) -> TestCaseResult {
             findings.push(format!("len {length}: {finding}"));
         }
     }
+    Ok((findings, table))
+}
+
+fn census(shape: Shape) -> TestCaseResult {
+    let (findings, table) = census_findings(shape)?;
     prop_assert!(
         findings.is_empty(),
         "shape {} has {} finding(s):\n{}\nfull table (boundary -> last row -> product -> rows appended):\n{}",
@@ -929,7 +951,7 @@ fn exact_for(pool: &[Shape]) -> TestCaseResult {
 
 // The boundaries the reference run commits at, per shape. A change in batch
 // layout shows up here first.
-const PINNED: [(&str, &[usize]); 11] = [
+const PINNED: [(&str, &[usize]); 12] = [
     ("ask", &[4, 9, 12, 17]),
     ("action", &[4, 9, 10, 13]),
     ("wait_action", &[4, 9, 10, 12, 13, 16]),
@@ -941,6 +963,7 @@ const PINNED: [(&str, &[usize]); 11] = [
     ("input_wait", &[4, 9, 10, 13]),
     ("handler_action", &[4, 9, 10, 13]),
     ("ask_deadline", &[4, 12, 15, 20]),
+    ("handler_action_ask", &[4, 9, 10, 12, 15, 20]),
 ];
 
 #[test]
@@ -1041,8 +1064,9 @@ mod accounting {
     include!("commit_boundary_census_accounting.rs");
 }
 
-// KNOWN DEFECT (open): summary-path recovery does not restore the executed-step count or the parallel limit. See docs/proof-gaps.md.
+// A retry scheduled after recovery at the pending first attempt writes the
+// same rows as the uninterrupted run.
 #[test]
 fn commit_boundary_census_retry_exact_rows_match_reference() -> TestCaseResult {
-    accounting::retry_exact_defect()
+    accounting::retry_rows_match_after_recovery()
 }

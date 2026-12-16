@@ -1,6 +1,7 @@
-// Child of commit_boundary_census. Step accounting after recovery, and the
-// retry defects that remain open. Each pinned constant below states what fails
-// today; a fix or a new loss changes the observed set and fails the test.
+// Child of commit_boundary_census. Step accounting after recovery: the executed
+// count and parallel limit of a recovered frame must equal the uninterrupted
+// run's at the same durable length, and a retry scheduled after recovery must
+// write the same rows the uninterrupted run writes.
 
 // The live frame's executed-step count and parallel limit, or None when the
 // run has no live frame.
@@ -84,20 +85,6 @@ fn recovered_point(
     Ok(Some((after, observe(&runtime))))
 }
 
-// KNOWN DEFECT (open): summary-path recovery does not restore the executed-step count or the parallel limit. See docs/proof-gaps.md.
-// (shape, boundary, post-tick length, reference, recovered) for every resumable
-// boundary whose recovered frame differs from the uninterrupted run at the same
-// durable length today.
-const KNOWN_ACCOUNTING_DEFECTS: &[(&str, usize, usize, Option<Accounting>, Accounting)] = &[
-    ("ask", 9, 9, Some(Some((2, 0))), Some((0, 65535))),
-    ("retry", 9, 9, Some(Some((1, 0))), Some((0, 65535))),
-    ("input_action", 6, 6, Some(Some((0, 0))), Some((0, 65535))),
-    ("input_ask", 6, 6, Some(Some((1, 0))), Some((0, 65535))),
-    ("input_wait", 9, 9, Some(Some((2, 0))), Some((0, 65535))),
-    ("handler_action", 9, 9, Some(Some((1, 0))), Some((0, 65535))),
-    ("ask_deadline", 12, 12, Some(Some((3, 0))), Some((0, 65535))),
-];
-
 #[test]
 fn commit_boundary_census_recovered_step_accounting() -> TestCaseResult {
     let at = Instant::now();
@@ -141,35 +128,30 @@ fn commit_boundary_census_recovered_step_accounting() -> TestCaseResult {
             ));
         }
         eprintln!("{table}");
-        prop_assert!(
-            observed.as_slice() == KNOWN_ACCOUNTING_DEFECTS,
-            "observed accounting differences differ from the pinned set; observed {:?}\n{}",
+        prop_assert_eq!(
             observed,
+            Vec::<(&str, usize, usize, Option<Accounting>, Accounting)>::new(),
+            "recovered accounting differs from the uninterrupted run:\n{}",
             table
         );
         Ok(())
     })
 }
 
-// The retry shape's remaining exact-row differences at boundary 9: row 10 is the
-// RetryTimerScheduled whose checkpoint carries the frame accounting; rows 13 and
-// 14 are the re-scheduled action's ticket and its completion, which carry
-// SeqNo 0 where the reference carries SeqNo 1.
-const RETRY_EXACT_BOUNDARY: usize = 9;
-const RETRY_EXACT_ROWS: &[usize] = &[10, 13, 14];
+// Boundary 9 of the retry shape is the pending first attempt. Its recovered
+// frame once restarted the executed count at zero, so the retry scheduled
+// after recovery wrote a checkpoint (row 10) and a ticket (rows 13 and 14)
+// that the reference never wrote. Every row must now equal the reference.
+const RETRY_PENDING_BOUNDARY: usize = 9;
 
-// KNOWN DEFECT (open): summary-path recovery does not restore the executed-step count or the parallel limit. See docs/proof-gaps.md.
-pub(super) fn retry_exact_defect() -> TestCaseResult {
+pub(super) fn retry_rows_match_after_recovery() -> TestCaseResult {
     let at = Instant::now();
     with_test_time(at, Some(1_000), || -> TestCaseResult {
         let reference = reference_run(Shape::Retry)?;
         let mut table = String::new();
         let mut unexpected = Vec::new();
         for length in crash_boundaries(&reference) {
-            // Boundary 9 is compared row by row below, so it is checked without
-            // the exact-row finding. Every other boundary keeps exact rows.
-            let exact = length != RETRY_EXACT_BOUNDARY;
-            let verdict = check_boundary(&reference, Shape::Retry, length, exact)?;
+            let verdict = check_boundary(&reference, Shape::Retry, length, true)?;
             table.push_str(&verdict.line);
             table.push('\n');
             for finding in &verdict.findings {
@@ -179,12 +161,11 @@ pub(super) fn retry_exact_defect() -> TestCaseResult {
         prop_assert_eq!(
             unexpected,
             Vec::<String>::new(),
-            "retry findings beyond boundary {}:\n{}",
-            RETRY_EXACT_BOUNDARY,
+            "retry findings:\n{}",
             table
         );
 
-        let recovered = recover_from(&reference, Shape::Retry, RETRY_EXACT_BOUNDARY)?;
+        let recovered = recover_from(&reference, Shape::Retry, RETRY_PENDING_BOUNDARY)?;
         prop_assert_eq!(recovered.combined.len(), reference.rows.len());
         let differing: Vec<usize> = recovered
             .combined
@@ -194,9 +175,9 @@ pub(super) fn retry_exact_defect() -> TestCaseResult {
             .filter(|(_, (got, want))| got != want)
             .map(|(index, _)| index)
             .collect();
-        prop_assert_eq!(differing.as_slice(), RETRY_EXACT_ROWS);
+        prop_assert_eq!(differing, Vec::<usize>::new());
 
-        // Row 10: the checkpoint frame fields, then everything else equal.
+        // Row 10: decode the checkpoint so a regression names the field that moved.
         let (rec_timer, ref_timer) = match (recovered.combined.get(10), reference.rows.get(10)) {
             (
                 Some(JournalEvent::RetryTimerScheduled { timer: got, .. }),
@@ -212,10 +193,10 @@ pub(super) fn retry_exact_defect() -> TestCaseResult {
             .map_err(|error| TestCaseError::fail(format!("recovered checkpoint: {error}")))?;
         let ref_ck = crate::run_checkpoint::decode_checkpoint_payload(&ref_timer.checkpoint)
             .map_err(|error| TestCaseError::fail(format!("reference checkpoint: {error}")))?;
-        prop_assert_eq!(rec_ck.frame.executed, 0u64, "recovered executed");
+        prop_assert_eq!(rec_ck.frame.executed, 1u64, "recovered executed");
         prop_assert_eq!(
             rec_ck.frame.max_parallel_in_flight,
-            65_535u16,
+            0u16,
             "recovered max_parallel_in_flight"
         );
         prop_assert_eq!(ref_ck.frame.executed, 1u64, "reference executed");
@@ -224,13 +205,10 @@ pub(super) fn retry_exact_defect() -> TestCaseResult {
             0u16,
             "reference max_parallel_in_flight"
         );
-        let mut rec_frame = rec_ck.frame.clone();
-        rec_frame.executed = ref_ck.frame.executed;
-        rec_frame.max_parallel_in_flight = ref_ck.frame.max_parallel_in_flight;
         prop_assert_eq!(
-            rec_frame,
+            rec_ck.frame.clone(),
             ref_ck.frame.clone(),
-            "frame beyond the two accounting fields"
+            "checkpoint frame"
         );
         prop_assert_eq!(rec_ck.version, ref_ck.version, "checkpoint version");
         prop_assert_eq!(rec_ck.run_id, ref_ck.run_id, "checkpoint run_id");
@@ -264,11 +242,10 @@ pub(super) fn retry_exact_defect() -> TestCaseResult {
             &ref_ck.collect_states,
             "collect_states"
         );
-        // A second pinned difference in the same checkpoint: the recovered run
-        // counts 2 more journal bytes than the reference.
+        // The journal byte count once ran 2 bytes ahead of the reference.
         prop_assert_eq!(
             rec_ck.journal_bytes_written,
-            868u64,
+            866u64,
             "recovered journal_bytes_written"
         );
         prop_assert_eq!(
@@ -287,19 +264,15 @@ pub(super) fn retry_exact_defect() -> TestCaseResult {
         prop_assert_eq!(rec_timer.scheduled_unix_ms, ref_timer.scheduled_unix_ms);
         prop_assert_eq!(rec_timer.deadline_unix_ms, ref_timer.deadline_unix_ms);
 
-        // Rows 13 and 14: equal once the ticket sequence number and the
-        // idempotency key that follows from it are normalised.
+        // Rows 13 and 14: the re-scheduled action's ticket and its completion
+        // carry the reference sequence number and idempotency key.
         for index in [13usize, 14] {
-            let got = format!("{:?}", recovered.combined.get(index)).replace(
-                "idempotency_key: 85349105109133885912190084585069294818",
-                "idempotency_key: 85349105109133885918806410740632683036",
-            );
-            let got = got.replace("SeqNo(0)", "SeqNo(1)");
+            let got = format!("{:?}", recovered.combined.get(index));
             let want = format!("{:?}", reference.rows.get(index));
             prop_assert_eq!(
                 got,
                 want,
-                "row {} differs beyond the ticket sequence number",
+                "row {} differs from the reference",
                 index
             );
         }

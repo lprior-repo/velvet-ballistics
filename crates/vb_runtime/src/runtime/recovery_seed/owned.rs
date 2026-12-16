@@ -33,11 +33,11 @@ impl Runtime {
         };
         Self::validate_replayed_collect_snapshots(events, workflow, &evidence.collect_snapshots)?;
         let replay = evidence.replay;
-        Ok(Some(RecoveredSeedEvidence {
-            seed: replay.product,
-            complete_frame: Some(replay.frame),
-            recovered_store: Some(replay.store),
-        }))
+        Ok(Some(RecoveredSeedEvidence::replayed(
+            replay.product,
+            replay.frame,
+            Some(replay.store),
+        )))
     }
 }
 
