@@ -1,12 +1,6 @@
-// Child of commit_boundary_census. Shapes that scalar replay refuses. Scalar
-// replay is used only when eligible() in vb_storage/src/recovery/complete_scalar.rs
-// holds. Each shape here breaks one of its conditions:
-//   input_action, input_ask, input_wait  an input slot is declared, and the admission
-//                                        input digest is no longer the empty digest
-//   handler_action                       a Do node has an error handler (not taken)
-//   handler_action_ask                   the same handler, followed by an ask
-// ask_deadline was refused too until timed asks joined scalar replay. It stays
-// here as the timed-ask case.
+// Child of commit_boundary_census. Exercise retained inputs, timed asks and
+// successful actions with an unused error handler. HandlerAsk also tests the
+// durable cut after an answer, when both external values must survive replay.
 use vb_core::workflow::{CompiledInputConstraint, CompiledInputSlot, ErrorRouting, InputSlotKind};
 
 // Builds the workflow for one of the shapes above. Input slot 0 is declared
@@ -225,26 +219,80 @@ fn commit_boundary_census_ask_deadline_recovers_at_every_boundary() -> TestCaseR
     with_test_time(at, Some(1_000), || census(Shape::AskDeadline))
 }
 
-// KNOWN DEFECT (open): after the ask is answered, recovery of a plan whose
-// action has an error handler is refused, so the run cannot continue from that
-// boundary. Step accounting is not involved. See docs/proof-gaps.md.
-const HANDLER_ASK_OPEN_FINDINGS: [&str; 2] = [
-    "len 15: product Err(Recovery { error: \"replay divergence at step StepIdx(1): replay blocked by non-deterministic Do step\" }) at a legal boundary",
-    "len 15: first difference at row 15: got None want Some(Proj { kind: \"StepStarted\", step: Some(\"StepIdx(3)\"), attempt: Some(\"1\"), slot: None, value: None }) (lengths 15 vs 20)",
-];
+// Finish reads only the answer. Give the action a distinct taint so that
+// losing its output or replacing its taint is observable before the next tick.
+fn secret_action_reference() -> TraceResult<(Vec<JournalEvent>, RunInputsRecord)> {
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(FjallJournal::open(dir.path(), None)?);
+    let mut runtime = strict_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
+    submit(&db, &mut runtime, Shape::HandlerAsk)?;
+    runtime.tick_all()?;
+    let Some(Delivery::Complete(ticket)) = next_delivery(&runtime, Shape::HandlerAsk) else {
+        return Err(TestCaseError::fail("expected a pending action"));
+    };
+    let value = output_value(Shape::HandlerAsk);
+    runtime.complete_action_with_output(
+        ticket,
+        vb_core::action::ActionOutputReady {
+            output_slot: SlotIdx::new(1),
+            value,
+            taint: Taint::Secret,
+            encoded_len: encoded_len(&value),
+        },
+    )?;
+    drive(&mut runtime, &db, Shape::HandlerAsk).map_err(TestCaseError::fail)?;
+    let inputs = db
+        .run_inputs(TRACE_RUN)?
+        .ok_or_else(|| TestCaseError::fail("missing retained inputs"))?;
+    Ok((db.events_for_run_full(TRACE_RUN)?, inputs))
+}
 
-// Every boundary before the answered ask recovers. The table above pins the
-// one that does not, so a fix or a new loss changes the observed set.
+fn check_answered_frame(runtime: &Runtime) -> TestCaseResult {
+    let crate::recovery::RuntimeRecoveryProduct::Resumable(product) =
+        runtime.recover_product(TRACE_RUN)?
+    else {
+        return Err(TestCaseError::fail("answered ask was not resumable"));
+    };
+    let frame = product.into_recover_command().frame;
+    prop_assert_eq!((frame.pc(), frame.executed()), (StepIdx::new(3), 3));
+    prop_assert_eq!(frame.max_parallel_in_flight(), 0);
+    prop_assert_eq!(frame.read_slot(SlotIdx::new(1))?, &SlotValue::I64(99));
+    prop_assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::Secret);
+    prop_assert_eq!(frame.read_slot(SlotIdx::new(2))?, &SlotValue::I64(7));
+    prop_assert_eq!(frame.read_taint(SlotIdx::new(2))?, Taint::Clean);
+    Ok(())
+}
+
 #[test]
-fn commit_boundary_census_handler_action_ask_findings_are_pinned() -> TestCaseResult {
+fn commit_boundary_census_handler_action_ask_recovers_at_every_boundary() -> TestCaseResult {
     let at = Instant::now();
     with_test_time(at, Some(1_000), || -> TestCaseResult {
-        let (findings, table) = census_findings(Shape::HandlerAsk)?;
-        let pinned: Vec<String> = HANDLER_ASK_OPEN_FINDINGS
-            .iter()
-            .map(|finding| (*finding).to_string())
-            .collect();
-        prop_assert_eq!(findings, pinned, "full table:\n{}", table);
+        census_exact(Shape::HandlerAsk)?;
+        let (rows, inputs) = secret_action_reference()?;
+        prop_assert_eq!(rows.len(), 20);
+        let admission = rows
+            .get(..4)
+            .ok_or_else(|| TestCaseError::fail("short admission"))?;
+        let answered = rows
+            .get(..15)
+            .ok_or_else(|| TestCaseError::fail("short ask history"))?;
+        let dir = tempfile::tempdir()?;
+        drop(seed(
+            dir.path(),
+            &Shape::HandlerAsk.workflow()?,
+            &Shape::HandlerAsk.contracts(),
+            &inputs,
+            admission,
+            answered,
+        )?);
+        let db = Arc::new(FjallJournal::open(dir.path(), None)?);
+        let mut runtime = strict_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
+        check_answered_frame(&runtime)?;
+        runtime.recover_and_resume(TRACE_RUN)?;
+        prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, answered);
+        runtime.tick_all()?;
+        prop_assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+        prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, rows);
         Ok(())
     })
 }

@@ -176,6 +176,7 @@ fn replay_need(
     }
     let mut repeated = false;
     let mut actions = false;
+    let mut handled_action = false;
     let mut waits = false;
     let mut asks = false;
     let mut timed_asks = false;
@@ -194,8 +195,9 @@ fn replay_need(
             | K::RepeatAttempt { .. }
             | K::RepeatCheck { .. }
             | K::RepeatFinish { .. } => repeated = true,
-            K::Do { .. } if node.retry.is_none() && node.routing.error.handler().is_none() => {
+            K::Do { .. } if node.retry.is_none() => {
                 actions = true;
+                handled_action |= node.routing.error.handler().is_some();
             }
             K::Nop
             | K::SetConst { .. }
@@ -216,9 +218,10 @@ fn replay_need(
             _ => return Ok(ReplayNeed::None),
         }
     }
-    // A tick budget can stop execution before the first wait. A later gate
-    // or resume marker does not tell us which edge the completed step took.
-    // Replay the receipts against the plan to recover that edge and charge.
+    if handled_action && !action_complete::success_after_dispatch(events) {
+        return Ok(ReplayNeed::None);
+    }
+    // A tick budget can stop execution before the first wait.
     let success_cut = ends_after_success(events);
     if waits && !success_cut && !has_replayable_wait(events, plan) {
         return Ok(ReplayNeed::None);

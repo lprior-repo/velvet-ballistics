@@ -44,13 +44,12 @@ fn reference_snapshots(shape: Shape) -> TraceResult<Vec<(usize, Accounting)>> {
 }
 
 // Recovery from the prefix ending at `length`, then recover_and_resume and one
-// tick. Returns the durable length after that tick and the frame read there.
-// None when the product is not resumable.
+// tick. Every nonterminal commit in this census must be resumable.
 fn recovered_point(
     reference: &Reference,
     shape: Shape,
     length: usize,
-) -> TraceResult<Option<(usize, Accounting)>> {
+) -> TraceResult<(usize, Accounting)> {
     let prefix = reference
         .rows
         .get(..length)
@@ -71,18 +70,14 @@ fn recovered_point(
         prefix,
     )?;
     let mut runtime = strict_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
-    match runtime.recover_product(TRACE_RUN) {
-        Ok(product) if product.is_resumable() => {}
-        _ => return Ok(None),
-    }
     runtime
         .recover_and_resume(TRACE_RUN)
-        .map_err(|error| TestCaseError::fail(format!("resume at {length}: {error:?}")))?;
-    if let Err(error) = runtime.tick_all() {
-        eprintln!("recovered tick at {length} of {shape:?}: {error:?}");
-    }
+        .map_err(|error| TestCaseError::fail(format!("{shape:?} resume at {length}: {error:?}")))?;
+    runtime
+        .tick_all()
+        .map_err(|error| TestCaseError::fail(format!("{shape:?} tick at {length}: {error:?}")))?;
     let after = db.events_for_run_full(TRACE_RUN)?.len();
-    Ok(Some((after, observe(&runtime))))
+    Ok((after, observe(&runtime)))
 }
 
 #[test]
@@ -98,9 +93,7 @@ fn commit_boundary_census_recovered_step_accounting() -> TestCaseResult {
             let mut total = 0usize;
             let mut matched = 0usize;
             for length in crash_boundaries(&reference) {
-                let Some((after, recovered)) = recovered_point(&reference, shape, length)? else {
-                    continue;
-                };
+                let (after, recovered) = recovered_point(&reference, shape, length)?;
                 let expected = snapshots
                     .iter()
                     .find(|(tick_length, _)| *tick_length == after)

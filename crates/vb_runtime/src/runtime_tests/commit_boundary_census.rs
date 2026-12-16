@@ -47,14 +47,13 @@ enum Shape {
     Retry,
     Pure,
     Repeat,
-    // Round two: plans scalar replay refuses. See commit_boundary_census_extra.rs.
+    // Retained inputs, action handlers and deadlines exercise both recovery paths.
     InputAction,
     InputAsk,
     InputWait,
     HandlerAction,
     AskDeadline,
-    // An action with an error handler, then an ask: the summary path at a
-    // completed action, with the next suspension left to observe the count.
+    // An unused handler, followed by an ask. Replay must preserve both values.
     HandlerAsk,
 }
 
@@ -1062,6 +1061,11 @@ mod extra {
 mod accounting {
     use super::*;
     include!("commit_boundary_census_accounting.rs");
+}
+
+mod receipts {
+    use super::*;
+    include!("commit_boundary_census_receipts.rs");
 }
 
 // A retry scheduled after recovery at the pending first attempt writes the
