@@ -142,21 +142,22 @@ fn rejects_malformed_traces() {
 }
 
 #[test]
-fn trace_includes_the_failed_operation_even_during_recovery() -> TestResult {
+fn trace_includes_the_failed_operation_even_during_recovery() {
+    // Assertions stay exact; the test returns nothing so a failure may panic.
     for (count, last) in [(1, 0), (24, 23), (25, 24), (36, 35)] {
-        let trace = parse_trace(&with_ops(count, last))?;
-        assert_eq!(trace.ops.len(), count);
-        assert_eq!(trace.divergence.index, last);
+        let parsed = parse_trace(&with_ops(count, last));
+        assert_eq!(parsed.as_ref().map(|trace| trace.ops.len()), Ok(count));
+        assert_eq!(parsed.map(|trace| trace.divergence.index), Ok(last));
     }
     // Older traces can include operations after the first divergence.
-    assert_eq!(parse_trace(&with_ops(24, 0))?.divergence.index, 0);
+    let early = parse_trace(&with_ops(24, 0)).map(|trace| trace.divergence.index);
+    assert_eq!(early, Ok(0));
     for (count, index) in [(0, 0), (1, 1), (36, 36), (36, u64::MAX), (37, 0)] {
         assert!(
             parse_trace(&with_ops(count, index)).is_err(),
             "{count}/{index}"
         );
     }
-    Ok(())
 }
 
 #[test]
