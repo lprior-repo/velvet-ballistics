@@ -1,0 +1,13 @@
+cargo test --locked -p vb_runtime --test aggregate_admission_dst shard_reservations
+    Blocking waiting for file lock on build directory
+   Compiling vb_runtime v0.1.0 (/home/claude/wt/terra-proof/crates/vb_runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 30s
+     Running tests/aggregate_admission_dst.rs (/home/claude/target-terra/debug/deps/aggregate_admission_dst-880ef724e9243dbc)
+
+running 2 tests
+test shard_reservations::replay_projected_reservation_matrix ... ok
+test shard_reservations::recovery_matrix::recover_every_projected_pending_action ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 8.60s
+
+exit=0 wall=100

@@ -1,0 +1,2 @@
+bash scripts/check-nightly-features.sh
+exit=0 wall=24 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

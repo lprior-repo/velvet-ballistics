@@ -1,0 +1,17 @@
+bash scripts/check-ignored-fallible-results.sh   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0; TLA+ tools 1.8.0; Verus 0.2026.12.13.c2ee748
+FixturePass: clean production-like fixture exit=0
+FixturePass: DISCARD-001 bare fallible call exit=2
+FixturePass: DISCARD-002 let underscore exit=2
+FixturePass: DISCARD-003 ok err lossy exit=2
+FixturePass: DISCARD-003 embedded ok lossy exit=2
+FixturePass: DISCARD-003 split ok lossy exit=2
+FixturePass: DISCARD-004 swallowed Err exit=2
+FixturePass: DISCARD-005 drop fallible exit=2
+FixturePass: DISCARD-006 undocumented allow marker exit=2
+FixturePass: path-bound justified exception exit=0
+FixturePass: overbroad exception rejected exit=3
+FixturePass: malformed exception rejected exit=3
+ScanDomain: crates/*/src
+NonProductionExcluded: tests benches examples fuzz target .beads fixtures
+NoViolationFound
+exit=0 wall=72 revision=a49a525540e4aa8d8af7b0df6b4868d4bddde875

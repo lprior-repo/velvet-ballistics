@@ -1,0 +1,11 @@
+timeout 1200 bash scripts/check-production-inner-drift.sh
+DRIFT: native production build failed; see target/verus-drift/drift.log
+
+=== Summary ===
+Mirror files checked:  34
+Extern files scanned:  33
+Drift findings:        1
+Log:                   target/verus-drift/drift.log
+
+PRODUCTION-INNER DRIFT DETECTED. See target/verus-drift/drift.log
+exit=1 wall=11 revision=91094e5acb664dec77e7a5138736060a3de93fde

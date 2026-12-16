@@ -1,0 +1,29 @@
+bash scripts/prepare-public-release.sh --dry-run
+==============================================================================
+Public Release Bloat Audit (DRY-RUN — no changes made)
+Repository: /home/claude/wt/terra-evidence
+==============================================================================
+
+TARGET                      TRACKED          BYTES         SIZE  STATUS
+---------------------- ------------ -------------- ------------  ------------------------
+.beads/                       15042      523536070   499.28 MiB  tracked dir
+.evidence/                      822      104869673   100.01 MiB  tracked dir
+evidence/                      4177       50773334    48.42 MiB  tracked dir
+to-fix/                          91        1106717     1.06 MiB  tracked dir
+local/                            2          10982    10.72 KiB  tracked dir
+bd/                              11          85295    83.30 KiB  tracked dir
+config.yaml                       0              0          0 B  absent
+RULES-README.md                   1          28595    27.92 KiB  tracked file
+AGENTS.md                         0              0          0 B  absent
+restate/                          1              0          0 B  tracked (empty gitlink)
+crash-* (root)                    4              8          8 B  tracked root glob
+vb-* (root)                      30         740698   723.34 KiB  tracked root glob
+---------------------- ------------ -------------- ------------
+TOTAL BLOAT                   20181      681151372   649.60 MiB  (81.77% of 24679 tracked files)
+
+Next steps:
+  1. Remove bloat from index & working tree (no history rewrite):
+       ./scripts/prepare-public-release.sh --apply-working-tree
+  2. Print history-scrubbing (git filter-repo) & orphan v0.1.0 commands:
+       ./scripts/prepare-public-release.sh --print-filter-repo
+exit=0 wall=1 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

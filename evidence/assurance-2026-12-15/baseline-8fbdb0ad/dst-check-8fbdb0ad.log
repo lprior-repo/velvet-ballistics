@@ -1,0 +1,677 @@
+DST revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5 seed=0 runtime_cases=128 workflow_cases=8
+ Downloading crates ...
+  Downloaded ciborium-io v0.2.2
+  Downloaded alloca v0.4.0
+  Downloaded cast v0.3.0
+  Downloaded crossbeam-queue v0.3.12
+  Downloaded bit-set v0.8.0
+  Downloaded beef v0.5.2
+  Downloaded clap_lex v1.1.0
+  Downloaded ciborium-ll v0.2.2
+  Downloaded fnv v1.0.7
+  Downloaded byteorder v1.5.0
+  Downloaded crossbeam-deque v0.8.6
+  Downloaded encoding_rs_io v0.1.7
+  Downloaded lazy_static v1.5.0
+  Downloaded logos-derive v0.15.1
+  Downloaded rand_xorshift v0.4.0
+  Downloaded wait-timeout v0.2.1
+  Downloaded bit-vec v0.8.0
+  Downloaded ciborium v0.2.2
+  Downloaded nohash-hasher v0.2.0
+  Downloaded either v1.16.0
+  Downloaded same-file v1.0.6
+  Downloaded unarray v0.1.4
+  Downloaded anstyle v1.0.14
+  Downloaded plotters-backend v0.3.7
+  Downloaded plotters-svg v0.3.7
+  Downloaded oorandom v11.1.5
+  Downloaded page_size v0.6.0
+  Downloaded quick-error v1.2.3
+  Downloaded tinytemplate v1.2.1
+  Downloaded version_check v0.9.5
+  Downloaded walkdir v2.5.0
+  Downloaded ahash v0.8.12
+  Downloaded anes v0.1.6
+  Downloaded annotate-snippets v0.12.16
+  Downloaded clap v4.6.1
+  Downloaded crc32fast v1.5.0
+  Downloaded criterion-plot v0.8.2
+  Downloaded half v2.7.1
+  Downloaded rusty-fork v0.3.1
+  Downloaded logos-codegen v0.15.1
+  Downloaded rtrb v0.3.5
+  Downloaded base64 v0.22.1
+  Downloaded rayon-core v1.13.0
+  Downloaded crossbeam-channel v0.5.15
+  Downloaded saphyr-parser-bw v0.0.611
+  Downloaded itertools v0.13.0
+  Downloaded mio v1.2.0
+  Downloaded criterion v0.8.2
+  Downloaded clap_builder v4.6.0
+  Downloaded plotters v0.3.7
+  Downloaded rayon v1.12.0
+  Downloaded proptest v1.11.0
+  Downloaded unicode-width v0.2.2
+  Downloaded serde-saphyr v0.0.25
+  Downloaded encoding_rs v0.8.35
+  Downloaded logos v0.15.1
+   Compiling zerocopy v0.8.48
+   Compiling zerocopy-derive v0.8.48
+   Compiling num-traits v0.2.19
+   Compiling vb_core v0.1.0 (/home/claude/velvet-ballistics/crates/vb_core)
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling serde_json v1.0.157
+   Compiling rand v0.9.4
+   Compiling ordered-float v5.3.0
+   Compiling saphyr v0.0.6
+   Compiling fnv v1.0.7
+   Compiling logos-codegen v0.15.1
+   Compiling beef v0.5.2
+   Compiling anstyle v1.0.14
+   Compiling lazy_static v1.5.0
+   Compiling vb_validate v0.1.0 (/home/claude/velvet-ballistics/crates/vb_validate)
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+   Compiling version_check v0.9.5
+   Compiling ahash v0.8.12
+   Compiling logos-derive v0.15.1
+   Compiling rayon-core v1.13.0
+   Compiling either v1.16.0
+   Compiling logos v0.15.1
+   Compiling half v2.7.1
+   Compiling crossbeam-deque v0.8.6
+   Compiling alloca v0.4.0
+   Compiling crossbeam-queue v0.3.12
+   Compiling encoding_rs v0.8.35
+   Compiling velvet-ballistics-workspace-tests v0.1.0 (/home/claude/velvet-ballistics/crates/workspace_tests)
+   Compiling clap_lex v1.1.0
+   Compiling unicode-width v0.2.2
+   Compiling rtrb v0.3.5
+   Compiling crc32fast v1.5.0
+   Compiling ciborium-io v0.2.2
+   Compiling plotters-backend v0.3.7
+   Compiling plotters-svg v0.3.7
+   Compiling ciborium-ll v0.2.2
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+   Compiling annotate-snippets v0.12.16
+   Compiling clap_builder v4.6.0
+   Compiling encoding_rs_io v0.1.7
+   Compiling vb_expr v0.1.0 (/home/claude/velvet-ballistics/crates/vb_expr)
+   Compiling itertools v0.13.0
+   Compiling vb_yaml v0.1.0 (/home/claude/velvet-ballistics/crates/vb_yaml)
+   Compiling saphyr-parser-bw v0.0.611
+   Compiling mio v1.2.0
+   Compiling crossbeam-channel v0.5.15
+   Compiling wait-timeout v0.2.1
+   Compiling same-file v1.0.6
+   Compiling bit-vec v0.8.0
+   Compiling quick-error v1.2.3
+   Compiling cast v0.3.0
+   Compiling nohash-hasher v0.2.0
+   Compiling byteorder v1.5.0
+   Compiling base64 v0.22.1
+   Compiling vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+   Compiling serde-saphyr v0.0.25
+   Compiling criterion-plot v0.8.2
+   Compiling rusty-fork v0.3.1
+   Compiling bit-set v0.8.0
+   Compiling walkdir v2.5.0
+   Compiling vb_compile v0.1.0 (/home/claude/velvet-ballistics/crates/vb_compile)
+   Compiling rayon v1.12.0
+   Compiling clap v4.6.1
+   Compiling ciborium v0.2.2
+   Compiling plotters v0.3.7
+   Compiling tinytemplate v1.2.1
+   Compiling rand_xorshift v0.4.0
+   Compiling page_size v0.6.0
+   Compiling anes v0.1.6
+   Compiling oorandom v11.1.5
+   Compiling unarray v0.1.4
+   Compiling proptest v1.11.0
+   Compiling criterion v0.8.2
+   Compiling velvet-ballistics v0.1.0 (/home/claude/velvet-ballistics/crates/velvet_ballistics)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 54.34s
+     Running unittests src/bin/dst/main.rs (target/debug/deps/dst-96580194a8c5ab2a)
+     Running tests/dst_ingress.rs (target/debug/deps/dst_ingress-afbcfca7ded30f9a)
+     Running tests/dst_lostack.rs (target/debug/deps/dst_lostack-f3d8b0cdc2da9605)
+     Running tests/dst_races.rs (target/debug/deps/dst_races-f170ae11af376ddb)
+
+running 30 tests
+test clock::tests::cancellation_and_tick_share_a_deadline ... ok
+test clock::tests::monotonic_retry_and_relative_restart ... ok
+test clock::tests::replacement_and_equal_deadline_ties ... ok
+test clock::tests::tied_child_follows_cause_and_budget_is_enforced ... ok
+test clock::tests::wall_jumps_outage_and_checked_overflow ... ok
+test clock::tests::all_orders_repeat_exactly ... ok
+test receipts::tests::individual_and_combined_streams ... ok
+test receipts::tests::rejects_corrupt_transcripts ... ok
+test retry_journal::tests::event_codes_distinguish_action_attempt_and_step ... ok
+test receipts::tests::files_cover_wrapped_and_sparse_streams ... ok
+test retry_journal::tests::rejects_truncated_noncanonical_or_duplicate_input ... ok
+test runner::missing_ignored_and_lookalike_tests_fail_closed ... ok
+test retry_journal::tests::rejects_wrong_outcome_and_changed_neighbor ... ok
+test seedplan::tests::limits_apply_before_partitioning ... ok
+test seedplan::tests::manifest_has_lossless_decimal_strings_and_separate_environment_keys ... ok
+test seedplan::tests::reject_corrupt_worker_offset_seed_count_or_coverage ... ok
+test seedplan::tests::reject_uneven_split_even_with_exact_union ... ok
+test seedplan::tests::independent_bases_and_omitted_empty_shards ... ok
+test seedplan::tests::release_intervals_are_independent ... ok
+test seedplan::tests::wraps_inside_and_between_shards ... ok
+test traces::storage::tests::mixed_group_survives_lost_report_and_retry ... ok
+test traces::storage::tests::storage_trace_rejects_simulated_faults_and_wrong_backend ... ok
+test traces::tests::budgets_count_all_attempts ... ok
+test traces::tests::changing_confirmation_rejected ... ok
+test traces::tests::correct_replay_and_fault_boundaries ... ok
+test traces::tests::incompatible_and_sensitive_values_never_echoed ... ok
+test traces::tests::lost_report_requires_restart ... ok
+test traces::tests::reproducible_typed_roundtrip ... ok
+test traces::tests::shorter_wrong_failure_is_rejected ... ok
+test traces::storage::tests::every_group_boundary_reopens_with_or_without_a_lost_reply ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+
+
+running 1 test
+test ipc_submission_survives_queued_restart ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+
+running 8 tests
+test oracle::tests::atomic_pair_survives_small_limit_conflict_and_duplicate_retry ... ok
+test oracle::tests::capacity_refuses_the_whole_group ... ok
+test oracle::tests::exit_ledgers_distinguish_acceptance_commit_and_delivery ... ok
+test oracle::tests::rejects_conflicting_row_with_valid_checksums ... ok
+test oracle::tests::rejects_premature_client_delivery ... ok
+test oracle::tests::rejects_queue_retired_after_conflict ... ok
+test oracle::tests::rejects_torn_pair_at_reopen ... ok
+test lost_acknowledgement_preserves_atomic_prefix ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+
+running 2 tests
+test cancellation_and_completion_obey_fifo_at_each_delivery_tick ... ok
+test multi::interleaved_workflows_preserve_ticket_and_reservation_ownership ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling unicode-ident v1.0.24
+   Compiling once_cell v1.21.4
+   Compiling proc-macro2 v1.0.106
+   Compiling tempfile v3.27.0
+   Compiling quote v1.0.45
+   Compiling regex-automata v0.4.14
+   Compiling syn v2.0.117
+   Compiling rusty-fork v0.3.1
+   Compiling regex v1.12.3
+   Compiling rand v0.9.4
+   Compiling zerocopy-derive v0.8.48
+   Compiling serde_derive v1.0.228
+   Compiling zerocopy v0.8.48
+   Compiling serde v1.0.228
+   Compiling thiserror-impl v2.0.18
+   Compiling thiserror v2.0.18
+   Compiling half v2.7.1
+   Compiling ppv-lite86 v0.2.21
+   Compiling ciborium-ll v0.2.2
+   Compiling rand_chacha v0.9.0
+   Compiling ciborium v0.2.2
+   Compiling cobs v0.3.0
+   Compiling tinytemplate v1.2.1
+   Compiling bytes v1.11.1
+   Compiling arrayvec v0.7.6
+   Compiling proptest v1.11.0
+   Compiling vb_core v0.1.0 (/home/claude/velvet-ballistics/crates/vb_core)
+   Compiling criterion v0.8.2
+   Compiling blake3 v1.8.5
+   Compiling postcard v1.1.3
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.34s
+     Running tests/aggregate_usage_dimensions.rs (target/debug/deps/aggregate_usage_dimensions-a771a03f210439d6)
+
+running 25 tests
+test global_quota_cost_units ... ok
+test max_action_tickets ... ok
+test max_active_runs ... ok
+test max_blob_bytes ... ok
+test max_cost_units ... ok
+test max_gather_items ... ok
+test max_gather_pages ... ok
+test max_incident_emissions ... ok
+test max_input_bytes ... ok
+test max_ipc_payload_bytes ... ok
+test max_journal_batch_bytes ... ok
+test max_journal_bytes_total ... ok
+test max_open_gates ... ok
+test max_parallel_in_flight ... ok
+test max_queue_depth ... ok
+test max_result_bytes ... ok
+test max_signal_subscriptions ... ok
+test max_step_budget_per_tick ... ok
+test max_steps_executable ... ok
+test max_timer_entries ... ok
+test max_total_slots_written ... ok
+test max_trace_events ... ok
+test max_transitions ... ok
+test max_transitions_per_tick ... ok
+test max_value_store_entries ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+ Downloading crates ...
+  Downloaded scoped-tls v1.0.1
+  Downloaded matchers v0.2.0
+  Downloaded rustversion v1.0.22
+  Downloaded nu-ansi-term v0.50.3
+  Downloaded thread_local v1.1.9
+  Downloaded tracing-log v0.2.0
+  Downloaded generator v0.8.8
+  Downloaded pin-project-lite v0.2.19
+  Downloaded sharded-slab v0.1.7
+  Downloaded tracing-core v0.1.36
+  Downloaded loom v0.7.2
+  Downloaded tracing-subscriber v0.3.23
+  Downloaded tracing v0.1.44
+   Compiling serde_core v1.0.228
+   Compiling log v0.4.29
+   Compiling serde v1.0.228
+   Compiling rustversion v1.0.22
+   Compiling sfa v1.0.0
+   Compiling enum_dispatch v0.3.13
+   Compiling tracing-core v0.1.36
+   Compiling lsm-tree v3.1.10
+   Compiling bytes v1.11.1
+   Compiling vb_core v0.1.0 (/home/claude/velvet-ballistics/crates/vb_core)
+   Compiling num-traits v0.2.19
+   Compiling generator v0.8.8
+   Compiling regex-automata v0.4.14
+   Compiling lazy_static v1.5.0
+   Compiling pin-project-lite v0.2.19
+   Compiling tracing v0.1.44
+   Compiling sharded-slab v0.1.7
+   Compiling postcard v1.1.3
+   Compiling vb_validate v0.1.0 (/home/claude/velvet-ballistics/crates/vb_validate)
+   Compiling matchers v0.2.0
+   Compiling fjall v3.1.13
+   Compiling tracing-log v0.2.0
+   Compiling thread_local v1.1.9
+   Compiling nu-ansi-term v0.50.3
+   Compiling tracing-subscriber v0.3.23
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+   Compiling scoped-tls v1.0.1
+   Compiling proptest v1.11.0
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+   Compiling loom v0.7.2
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 29.77s
+     Running tests/action_queue_dst.rs (target/debug/deps/action_queue_dst-7fa1fb2363f90471)
+     Running tests/aggregate_admission_dst.rs (target/debug/deps/aggregate_admission_dst-880ef724e9243dbc)
+     Running tests/timer_wheel_dst.rs (target/debug/deps/timer_wheel_dst-00a49095f4c89f91)
+
+running 2 tests
+test dst::schedule_is_stable ... ok
+test seeded_queue_and_warning_schedules ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+
+running 8 tests
+test dst::schedule_is_stable ... ok
+test incident_limit_refuses_overcommit_and_shrink_until_release ... ok
+test refused_admission_header_never_publishes_submission ... ok
+test rejected_submission_releases_only_its_own_charge ... ok
+test cold_recovery::cold_recovery_refusals_preserve_ticket_and_release_budget ... ok
+test seeded_aggregate_admission_history ... ok
+test shard_reservations::replay_projected_reservation_matrix ... ok
+test shard_reservations::recovery_matrix::recover_every_projected_pending_action ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.97s
+
+
+running 2 tests
+test dst::schedule_is_stable ... ok
+test virtual_time_matches_insertion_order_log ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 39.33s
+     Running unittests src/lib.rs (target/debug/deps/vb_runtime-ad223d6870049c59)
+
+running 20 tests
+test runtime::tests::scenarios::migrated_submission_checks_destination_capacity ... ok
+test runtime::tests::scenarios::migrated_timer_dst_rejects_prior_owner ... ok
+test runtime::tests::scenarios::repeated_timer_dst::repeated_timer_dst_rejects_duplicate_fire ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_preserves_terminal_summaries ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_rejects_invalid_resolution ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_rejects_nonnumeric_ask_deadline ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_reopen_after_refusal ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_reopen_after_second_schedule ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_reopen_before_resolution ... ok
+test runtime::tests::scenarios::retry_dst::retry_dst_resubmission_retains_wire_identity ... ok
+test runtime::tests::scenarios::retry_dst::retry_recovery_obeys_both_clocks ... ok
+test runtime::tests::scenarios::timer_dst_deadline_cancel_precedes_automatic_expiry ... ok
+test runtime::tests::scenarios::timer_dst_early_and_stale_fires_preserve_authority ... ok
+test runtime::tests::scenarios::timer_dst_equal_deadlines_expire_in_run_order ... ok
+test runtime::tests::scenarios::timer_dst_manual_exhaustion_is_local ... ok
+test shard::lifecycle::await_deadline_tests::deadline_saturates_at_platform_instant_limit ... ok
+test shard::lifecycle::await_deadline_tests::numeric_delays_saturate_only_on_positive_overflow ... ok
+test shard::lifecycle::await_deadline_tests::oversized_finite_wait_stays_pending_after_idle_tick ... ok
+test shard::lifecycle::tests::private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once ... ok
+test runtime::tests::scenarios::repeated_timer_dst::repeated_timer_dst_replays_every_tlc_edge ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 2874 filtered out; finished in 3.18s
+
+   Compiling serde v1.0.228
+   Compiling lsm-tree v3.1.10
+   Compiling bytes v1.11.1
+   Compiling vb_core v0.1.0 (/home/claude/velvet-ballistics/crates/vb_core)
+   Compiling ppv-lite86 v0.2.21
+   Compiling postcard v1.1.3
+   Compiling rand_chacha v0.9.0
+   Compiling fjall v3.1.13
+   Compiling proptest v1.11.0
+   Compiling vb_validate v0.1.0 (/home/claude/velvet-ballistics/crates/vb_validate)
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.25s
+     Running tests/stale_batch.rs (target/debug/deps/stale_batch-9166a9c94eb54036)
+
+running 1 test
+test stale_batch_rejects_lowest_conflict_without_partial_writes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.29s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-400f36c4830a138e)
+
+running 1 test
+test queue::writer::queue_failure_tests::poisoned_writer_stops_both_flush_modes_before_staging_or_retirement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 0.08s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-400f36c4830a138e)
+
+running 7 tests
+test queue::writer::crash_dst::child_flush ... ignored, subprocess entry point for durable_prefix_recovers_at_every_boundary
+test queue::writer::crash_dst::replay_survives_second_crash ... ignored, full two-crash matrix runs in scripts/check-dst.sh
+test queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups ... ignored, all byte offsets run in scripts/check-dst.sh
+test queue::writer::queue_bytes_tests::grouped_flush_dst_preserves_prefix_and_exact_byte_reservations ... ok
+test queue::writer::retry_journal_dst::committed_duplicate_matrix_survives_faults_and_reopen ... ok
+test recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule ... ok
+test queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary ... ok
+
+test result: ok. 4 passed; 0 failed; 3 ignored; 0 measured; 2012 filtered out; finished in 1.27s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-400f36c4830a138e)
+
+running 1 test
+test journal::tests::persist_corrupt_snapshot_survives_reopen_and_fails_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 0.04s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-400f36c4830a138e)
+
+running 1 test
+test queue::writer::crash_dst::replay_survives_second_crash ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 14.52s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-400f36c4830a138e)
+
+running 1 test
+test queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 21.88s
+
+   Compiling velvet-ballistics-workspace-tests v0.1.0 (/home/claude/velvet-ballistics/crates/workspace_tests)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.58s
+     Running tests/retry_tracker_differential.rs (target/debug/deps/retry_tracker_differential-03dac5ae5b8081b0)
+     Running tests/runtime_strict_resume_crash_prefix.rs (target/debug/deps/runtime_strict_resume_crash_prefix-3db8423bff8badce)
+     Running tests/vopr_deterministic_runtime_sim/main.rs (target/debug/deps/vopr_deterministic_runtime_sim-fbf9d96d0e65bf12)
+     Running tests/vopr_deterministic_storage_sim.rs (target/debug/deps/vopr_deterministic_storage_sim-dd6316d55640e1ee)
+
+running 5 tests
+test exhausted_retry_cannot_reopen_the_failed_ticket ... ok
+test completion_taint_is_part_of_duplicate_identity ... ok
+test schedule_guard_rejects_individual_completion_changes ... ok
+test separate_runs_cannot_spend_each_others_retry ... ok
+test retry_masks_preserve_independent_authority ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+
+running 4 tests
+test durable_completion_before_continuation_recovers_without_reissuing_action ... ok
+test durable_completion_and_interrupted_resume_recover_without_reissuing_action ... ok
+test scripted_resume_refusals_preserve_retry_authority ... ok
+test seeded_strict_workflow_replay_matches_uninterrupted ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+
+
+running 3 tests
+test lattice::vopr_cancel_kill_lattice_monotonicity_simulation ... ok
+test fencing::vopr_fencing_token_epoch_attempt_simulation ... ok
+test slot_taint::vopr_slot_cell_and_join_taint_monotonicity_simulation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+
+running 4 tests
+test vopr_codec_bitflip_and_torn_tail_fault_injection_across_300_seeds ... ok
+test vopr_disk_corrupt_record_fail_closed_across_24_seeds ... ok
+test vopr_isolated_fresh_db_recovery_equivalence_across_16_seeds ... ok
+test vopr_multi_run_crash_recovery_durability_across_256_seeds ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.34s
+
+   Compiling serde_json v1.0.157
+   Compiling vb_core v0.1.0 (/home/claude/velvet-ballistics/crates/vb_core)
+   Compiling tinytemplate v1.2.1
+   Compiling criterion v0.8.2
+   Compiling vb_yaml v0.1.0 (/home/claude/velvet-ballistics/crates/vb_yaml)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.22s
+     Running unittests src/lib.rs (target/debug/deps/vb_yaml-5776dd59aa89ca00)
+
+running 1 test
+test yaml_profile::profile_tests::duplicate_nested_key_exact ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 217 filtered out; finished in 0.00s
+
+   Compiling logos-codegen v0.15.1
+   Compiling logos-derive v0.15.1
+   Compiling logos v0.15.1
+   Compiling vb_expr v0.1.0 (/home/claude/velvet-ballistics/crates/vb_expr)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.30s
+     Running tests/helper_boundary_recovery.rs (target/debug/deps/helper_boundary_recovery-dd8e32c24b30eaa4)
+
+running 4 tests
+test count_and_length_wrong_arity_report_the_called_helper ... ok
+test has_rejects_dangling_key_in_direct_and_bytecode_apis ... ok
+test has_distinguishes_present_and_valid_missing_keys ... ok
+test valid_count_and_length_results_are_unchanged ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling ordered-float v5.3.0
+   Compiling vb_expr v0.1.0 (/home/claude/velvet-ballistics/crates/vb_expr)
+   Compiling saphyr v0.0.6
+   Compiling vb_yaml v0.1.0 (/home/claude/velvet-ballistics/crates/vb_yaml)
+   Compiling proptest v1.11.0
+   Compiling vb_compile v0.1.0 (/home/claude/velvet-ballistics/crates/vb_compile)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.79s
+     Running tests/digest_ask_determinism.rs (target/debug/deps/digest_ask_determinism-972cd349833779bf)
+
+running 5 tests
+test canonical_digest_is_deterministic_when_called_multiple_times_with_ask_and_timeout ... ok
+test canonical_digest_is_deterministic_when_called_multiple_times_with_set_finish_source ... ok
+test canonical_digest_is_deterministic_when_called_multiple_times_with_ask_empty_prompt_none_timeout ... ok
+test digest_step_primitive_hashes_ask_fields_in_deterministic_order_same_source_twice ... ok
+test canonical_digest_produces_same_digest_for_same_fields_different_declaration_order ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling vb_validate v0.1.0 (/home/claude/velvet-ballistics/crates/vb_validate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.27s
+     Running tests/concurrent_gate_recovery.rs (target/debug/deps/concurrent_gate_recovery-d577c567a1b43053)
+
+running 10 tests
+test gate_10_rejects_first_success_bad_join ... ok
+test gate_10_rejects_concurrent_foreach_bad_slot ... ok
+test gate_10_rejects_group_join_bad_owner ... ok
+test gate_10_rejects_lane_end_bad_owner ... ok
+test gate_10_rejects_together_bad_branch ... ok
+test gate_11_rejects_join_owned_by_wrong_start ... ok
+test gate_11_rejects_missing_matching_join ... ok
+test gate_11_rejects_out_of_range_concurrent_body ... ok
+test standalone_gates_keep_legacy_graphs_accepted ... ok
+test standalone_gates_accept_all_concurrent_modes ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+ Downloading crates ...
+  Downloaded zeroize v1.9.1
+  Downloaded utf8-zero v0.8.1
+  Downloaded untrusted v0.9.0
+  Downloaded percent-encoding v2.3.2
+  Downloaded subtle v2.6.1
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded httparse v1.10.1
+  Downloaded getrandom v0.2.17
+  Downloaded ureq-proto v0.7.1
+  Downloaded rustls-webpki v0.103.17
+  Downloaded base64 v0.23.1
+  Downloaded webpki-roots v1.0.12
+  Downloaded http v1.5.0
+  Downloaded ureq v3.5.2
+  Downloaded rustls v0.23.46
+  Downloaded ring v0.17.14
+   Compiling syn v2.0.117
+   Compiling ring v0.17.14
+   Compiling serde_derive v1.0.228
+   Compiling zeroize v1.9.1
+   Compiling rustls-pki-types v1.16.0
+   Compiling thiserror-impl v2.0.18
+   Compiling getrandom v0.2.17
+   Compiling untrusted v0.9.0
+   Compiling httparse v1.10.1
+   Compiling serde v1.0.228
+   Compiling bytes v1.11.1
+   Compiling thiserror v2.0.18
+   Compiling rustls v0.23.46
+   Compiling http v1.5.0
+   Compiling rustls-webpki v0.103.17
+   Compiling subtle v2.6.1
+   Compiling base64 v0.23.1
+   Compiling ureq-proto v0.7.1
+   Compiling cobs v0.3.0
+   Compiling webpki-roots v1.0.12
+   Compiling percent-encoding v2.3.2
+   Compiling utf8-zero v0.8.1
+   Compiling postcard v1.1.3
+   Compiling vb_core v0.1.0 (/home/claude/velvet-ballistics/crates/vb_core)
+   Compiling ureq v3.5.2
+   Compiling vb_http v0.1.0 (/home/claude/velvet-ballistics/crates/vb_http)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.69s
+     Running unittests src/lib.rs (target/debug/deps/vb_http-1e5265bb87a775e3)
+
+running 1 test
+test decode::syntax_tests::target_duplicates_are_detected_after_key_escape_decoding_regardless_of_type ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 132 filtered out; finished in 0.00s
+
+   Compiling vb_core v0.1.0 (/home/claude/velvet-ballistics/crates/vb_core)
+   Compiling vb_validate v0.1.0 (/home/claude/velvet-ballistics/crates/vb_validate)
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+   Compiling vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 25.09s
+     Running unittests src/lib.rs (target/debug/deps/vb_ipc-7218adabc3c25c8b)
+
+running 1 test
+test server::impl_tests::partial_write_exact::handle_writable_preserves_exact_bytes_after_positive_partial_progress ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 610 filtered out; finished in 0.25s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running unittests src/lib.rs (target/debug/deps/vb_ipc-7218adabc3c25c8b)
+
+running 1 test
+test server::reactor::deadline_dst::fragmented_clients_obey_exact_idle_deadlines ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 610 filtered out; finished in 0.00s
+
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+   Compiling anstyle v1.0.14
+   Compiling annotate-snippets v0.12.16
+   Compiling ahash v0.8.12
+   Compiling vb_yaml v0.1.0 (/home/claude/velvet-ballistics/crates/vb_yaml)
+   Compiling saphyr-parser-bw v0.0.611
+   Compiling serde-saphyr v0.0.25
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+   Compiling vb_compile v0.1.0 (/home/claude/velvet-ballistics/crates/vb_compile)
+   Compiling vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+   Compiling velvet-ballistics v0.1.0 (/home/claude/velvet-ballistics/crates/velvet_ballistics)
+   Compiling proptest v1.11.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.38s
+     Running tests/ipc_process_crash_recovery.rs (target/debug/deps/ipc_process_crash_recovery-704d20cdcf10809b)
+
+running 1 test
+test real_ipc_process_recovers_untimed_ask_after_sigkill ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+ Downloading crates ...
+  Downloaded jobserver v0.1.35
+  Downloaded derive_arbitrary v1.4.2
+  Downloaded libfuzzer-sys v0.4.13
+  Downloaded arbitrary v1.4.2
+   Compiling syn v2.0.117
+   Compiling jobserver v0.1.35
+   Compiling cc v1.2.62
+   Compiling blake3 v1.8.5
+   Compiling logos-codegen v0.15.1
+   Compiling thiserror-impl v2.0.18
+   Compiling serde_derive v1.0.228
+   Compiling thiserror v2.0.18
+   Compiling cobs v0.3.0
+   Compiling enum_dispatch v0.3.13
+   Compiling lsm-tree v3.1.10
+   Compiling serde v1.0.228
+   Compiling bytes v1.11.1
+   Compiling vb_core v0.1.0 (/home/claude/velvet-ballistics/crates/vb_core)
+   Compiling postcard v1.1.3
+   Compiling fjall v3.1.13
+   Compiling logos-derive v0.15.1
+   Compiling logos v0.15.1
+   Compiling derive_arbitrary v1.4.2
+   Compiling libfuzzer-sys v0.4.13
+   Compiling vb_validate v0.1.0 (/home/claude/velvet-ballistics/crates/vb_validate)
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+   Compiling vb_yaml v0.1.0 (/home/claude/velvet-ballistics/crates/vb_yaml)
+   Compiling vb_expr v0.1.0 (/home/claude/velvet-ballistics/crates/vb_expr)
+   Compiling arbitrary v1.4.2
+   Compiling vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+   Compiling vb_compile v0.1.0 (/home/claude/velvet-ballistics/crates/vb_compile)
+   Compiling velvet-ballistics-fuzz v0.1.0 (/home/claude/velvet-ballistics/fuzz)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 03s
+     Running tests/proptest_roundtrip_determinism.rs (target/debug/deps/proptest_roundtrip_determinism-dd51e87f020db41d)
+
+running 2 tests
+test proptest_journal_event_roundtrip ... ok
+test proptest_step_started_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+DST complete, 147 distinct passing tests
+
+real	6m32.300s
+user	8m42.134s
+sys	1m14.119s
+exit=0

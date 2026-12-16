@@ -1,0 +1,10 @@
+rustc --edition=2024 -Dwarnings --test scripts/timer-oracle.rs -o /tmp/tp/timer-oracle-tests && TIMER_DOT=/tmp/tp/timer.dot /tmp/tp/timer-oracle-tests
+
+running 3 tests
+test tests::malformed_state_is_rejected ... ok
+test tests::redirected_and_missing_edges_are_rejected ... ok
+test tests::renamed_ids_and_reordered_edges_keep_the_same_traces ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit=0 wall=1

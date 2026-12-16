@@ -1,0 +1,702 @@
+bash scripts/verify-verus.sh  (VERUS_EVIDENCE_DIR=/tmp/tp/evidence)
+[verus] verus --crate-type=lib verification/verus/taint_lattice.rs
+verification results:: 32 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/step_state_machine.rs
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/step_state_machine_production.rs:16:10
+   |
+16 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/step_state_machine_production.rs:37:10
+   |
+37 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/step_state_machine_production.rs:45:10
+   |
+45 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/step_state_machine_production.rs:64:10
+   |
+64 | #[derive(Clone)]
+   |          ^^^^^
+
+verification results:: 33 verified, 0 errors
+warning: 4 warnings emitted
+
+[verus] verus --crate-type=lib verification/verus/step_budget.rs
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:13:10
+   |
+13 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:27:10
+   |
+27 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/signals_production.rs:102:10
+    |
+102 | #[derive(Clone)]
+    |          ^^^^^
+
+verification results:: 21 verified, 0 errors
+warning: 3 warnings emitted
+
+[verus] verus --no-lifetime --crate-type=lib verification/verus/budget_bounded.rs
+verification results:: 80 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/budget_computation.rs
+verification results:: 55 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/vb_jpq724_events_for_run_production.rs
+verification results:: 37 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/vb_runtime_execute_do_spec.rs
+verification results:: 34 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/budget_monotonic.rs
+verification results:: 59 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/run_frame_invariant.rs
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/run_frame_invariant_production.rs:111:10
+    |
+111 | #[derive(Clone)]
+    |          ^^^^^
+
+verification results:: 48 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/value_store_invariant.rs
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/value_store_invariant.rs:20:17
+   |
+20 | #[derive(Debug, Clone, PartialEq, Eq)]
+   |                 ^^^^^
+
+verification results:: 20 verified, 0 errors
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/signals_invariant.rs
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:13:10
+   |
+13 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:27:10
+   |
+27 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/signals_production.rs:102:10
+    |
+102 | #[derive(Clone)]
+    |          ^^^^^
+
+verification results:: 21 verified, 0 errors
+warning: 3 warnings emitted
+
+[verus] verus --crate-type=lib verification/verus/signals_try_take.rs
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:13:10
+   |
+13 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/signals_production.rs:27:10
+   |
+27 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/signals_production.rs:102:10
+    |
+102 | #[derive(Clone)]
+    |          ^^^^^
+
+verification results:: 20 verified, 0 errors
+warning: 3 warnings emitted
+
+[verus] verus --crate-type=lib verification/verus/step_offset.rs
+verification results:: 13 verified, 0 errors
+[verus] verus --crate-type=lib --edition=2024 --extern vb_core=/home/claude/wt/terra-proof/target/verus-native-build/debug/libvb_core.rlib --extern vb_storage=/home/claude/wt/terra-proof/target/verus-native-build/debug/libvb_storage.rlib -L dependency=/home/claude/wt/terra-proof/target/verus-native-build/debug -L dependency=/home/claude/wt/terra-proof/target/verus-native-build/debug/deps verification/verus/try_from_parts.rs
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/extern_try_from_parts.rs:270:10
+    |
+270 | #[derive(Clone)]
+    |          ^^^^^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/extern_try_from_parts.rs:386:10
+    |
+386 | #[derive(Clone)]
+    |          ^^^^^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/extern_try_from_parts.rs:408:10
+    |
+408 | #[derive(Clone)]
+    |          ^^^^^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/extern_try_from_parts.rs:421:10
+    |
+421 | #[derive(Clone)]
+    |          ^^^^^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/extern_try_from_parts.rs:486:10
+    |
+486 | #[derive(Clone)]
+    |          ^^^^^
+
+verification results:: 271 verified, 0 errors
+warning: 5 warnings emitted
+
+[verus] verus --crate-type=lib verification/verus/admission_artifact_model.rs
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/production_inner/admission_artifact_production.rs:32:10
+   |
+32 | #[derive(Clone)]
+   |          ^^^^^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/admission_artifact_production.rs:107:10
+    |
+107 | #[derive(Clone)]
+    |          ^^^^^
+
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/admission_artifact_production.rs:122:10
+    |
+122 | #[derive(Clone)]
+    |          ^^^^^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/admission_artifact_production.rs:135:10
+    |
+135 | #[derive(Clone)]
+    |          ^^^^^
+
+verification results:: 46 verified, 0 errors
+warning: 4 warnings emitted
+
+[verus] verus --crate-type=lib verification/verus/capability_artifact_model.rs
+verification results:: 18 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/accepted_artifact_admission_decision.rs
+verification results:: 20 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/accepted_run_atomic_admission.rs
+verification results:: 25 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/accepted_envelope_model.rs
+warning: autoderive Clone impl does not take the form Verus expects; continuing, but without adding a specification for the derived Clone impl
+  --> verification/verus/extern_accepted_envelope.rs:15:17
+   |
+15 | #[derive(Debug, Clone, PartialEq, Eq)]
+   |                 ^^^^^
+
+verification results:: 13 verified, 0 errors
+warning: 1 warning emitted
+
+warning: function `PREPARED_GATE_COUNT` should have a snake case name
+  --> verification/verus/accepted_envelope_model.rs:21:18
+   |
+21 | pub open spec fn PREPARED_GATE_COUNT() -> int {
+   |                  ^^^^^^^^^^^^^^^^^^^ help: convert the identifier to snake case: `prepared_gate_count`
+   |
+   = note: `#[warn(non_snake_case)]` (part of `#[warn(nonstandard_style)]`) on by default
+
+warning: 1 warning emitted
+
+[verus] verus --crate-type=lib verification/verus/accepted_cli_digest_binding.rs
+verification results:: 17 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/strict_admission_witness.rs
+verification results:: 16 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/idempotency_decision.rs
+verification results:: 15 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/recovery_verification.rs
+verification results:: 123 verified, 0 errors
+[verus] verus --crate-type=lib --edition=2024 --extern vb_core=/home/claude/wt/terra-proof/target/verus-native-build/debug/libvb_core.rlib --extern vb_storage=/home/claude/wt/terra-proof/target/verus-native-build/debug/libvb_storage.rlib -L dependency=/home/claude/wt/terra-proof/target/verus-native-build/debug -L dependency=/home/claude/wt/terra-proof/target/verus-native-build/debug/deps verification/verus/idempotency_replay_tracker.rs
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:226:5
+    |
+226 | /     exists|key: (SpecActionId, SpecStepIdx)|
+227 | |         {
+228 | |             &&& key.0.0 as int == action
+229 | |             &&& key.1.0 as int == step
+230 | |             &&& tracker.completed@.contains(key)
+231 | |         }
+    | |_________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:230:17
+    |
+230 |             &&& tracker.completed@.contains(key)
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:243:5
+    |
+243 | /     exists|key: (SpecActionId, SpecStepIdx)|
+244 | |         {
+245 | |             &&& key.0.0 as int == action
+246 | |             &&& key.1.0 as int == step
+247 | |             &&& tracker.failed@.contains(key)
+248 | |         }
+    | |_________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:247:17
+    |
+247 |             &&& tracker.failed@.contains(key)
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:277:9
+    |
+277 | /         forall|a: int, s: int|
+278 | |             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+279 | |                 ==> spec_has_completed(*old(tracker), a, s) == spec_has_completed(
+280 | |                 *final(tracker),
+281 | |                 a,
+282 | |                 s,
+283 | |             ),
+    | |_____________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:278:13
+    |
+278 |             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:284:9
+    |
+284 | /         forall|a: int, s: int|
+285 | |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+286 | |                 == spec_has_failed(*final(tracker), a, s),
+    | |_________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:285:13
+    |
+285 |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:299:9
+    |
+299 | /         forall|a: int, s: int|
+300 | |             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+301 | |                 ==> spec_has_failed(*old(tracker), a, s) == spec_has_failed(*final(tracker), a, s),
+    | |__________________________________________________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:300:13
+    |
+300 |             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:302:9
+    |
+302 | /         forall|a: int, s: int|
+303 | |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+304 | |                 == spec_has_completed(*final(tracker), a, s),
+    | |____________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:303:13
+    |
+303 |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:353:9
+    |
+353 | /         forall|a: int, s: int|
+354 | |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+355 | |                 == spec_has_failed(*final(tracker), a, s),
+    | |_________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:354:13
+    |
+354 |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:370:9
+    |
+370 | /         forall|a: int, s: int|
+371 | |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+372 | |                 == spec_has_completed(*final(tracker), a, s),
+    | |____________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:371:13
+    |
+371 |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:391:9
+    |
+391 | /         forall|a: int, s: int|
+392 | |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+393 | |                 == spec_has_failed(*final(tracker), a, s),
+    | |_________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:392:13
+    |
+392 |             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: automatically chose triggers for this expression:
+   --> verification/verus/idempotency_replay_tracker.rs:412:9
+    |
+412 | /         forall|a: int, s: int|
+413 | |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+414 | |                 == spec_has_completed(*final(tracker), a, s),
+    | |____________________________________________________________^
+
+note:   trigger 1 of 1:
+   --> verification/verus/idempotency_replay_tracker.rs:413:13
+    |
+413 |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: Verus printed one or more automatically chosen quantifier triggers
+      because it had low confidence in the chosen triggers.
+      To suppress these messages, do one of the following:
+        (1) manually annotate a single desired trigger using #[trigger]
+            (example: forall|i: int, j: int| f(i) && #[trigger] g(i) && #[trigger] h(j)),
+        (2) manually annotate multiple desired triggers using #![trigger ...]
+            (example: forall|i: int| #![trigger f(i)] #![trigger g(i)] f(i) && g(i)),
+        (3) accept the automatically chosen trigger using #![auto]
+            (example: forall|i: int, j: int| #![auto] f(i) && g(i) && h(j))
+        (4) use the --triggers-mode silent command-line option to suppress all printing of triggers.
+      (Note: triggers are used by the underlying SMT theorem prover to instantiate quantifiers;
+      the theorem prover instantiates a quantifier whenever some expression matches the
+      pattern specified by one of the quantifier's triggers.)
+   --> verification/verus/idempotency_replay_tracker.rs:412:9
+    |
+412 | /         forall|a: int, s: int|
+413 | |             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
+414 | |                 == spec_has_completed(*final(tracker), a, s),
+    | |____________________________________________________________^
+
+verification results:: 13 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/ipc_capacity_bounds.rs
+verification results:: 27 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/ipc_runtime_transitions.rs
+warning: verifier mode attribute has no effect because item is already marked external
+   --> verification/verus/ipc_runtime_transitions.rs:272:1
+    |
+272 | / pub exec fn mirror_runtime_event_is_terminal(event: MirrorRuntimeEvent) -> bool {
+273 | |     matches!(
+274 | |         event,
+275 | |         MirrorRuntimeEvent::Fail
+...   |
+279 | | }
+    | |_^
+
+warning: verifier mode attribute has no effect because item is already marked external
+   --> verification/verus/ipc_runtime_transitions.rs:283:1
+    |
+283 | / pub exec fn mirror_runtime_event_is_resumable(event: MirrorRuntimeEvent) -> bool {
+284 | |     matches!(
+285 | |         event,
+286 | |         MirrorRuntimeEvent::AwaitAction
+...   |
+290 | | }
+    | |_^
+
+warning: verifier mode attribute has no effect because item is already marked external
+   --> verification/verus/ipc_runtime_transitions.rs:294:1
+    |
+294 | / pub exec fn mirror_runtime_state_is_resumable(state: MirrorRuntimeState) -> bool {
+295 | |     matches!(state, MirrorRuntimeState::Resumable)
+296 | | }
+    | |_^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/ipc_runtime_transitions_production.rs:208:10
+    |
+208 | #[derive(Clone)]
+    |          ^^^^^
+
+warning: Verus does not (yet) support autoderive Clone impl when the clone is not a copy; continuing, but without adding a specification for the derived Clone impl
+   --> verification/verus/production_inner/ipc_runtime_transitions_production.rs:260:10
+    |
+260 | #[derive(Clone)]
+    |          ^^^^^
+
+verification results:: 61 verified, 0 errors
+warning: 5 warnings emitted
+
+[verus] verus --crate-type=lib verification/verus/ipc_strict_admission.rs
+verification results:: 8 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/collect_lowering.rs
+warning: verus-related attribute has no effect because item is already marked external
+  --> verification/verus/production_inner/lower_canonical_collect_production.rs:19:5
+   |
+19 | /     pub const fn new(value: u16) -> Self {
+20 | |         Self(value)
+21 | |     }
+   | |_____^
+
+warning: verus-related attribute has no effect because item is already marked external
+  --> verification/verus/production_inner/lower_canonical_collect_production.rs:24:5
+   |
+24 | /     pub const fn get(self) -> u16 {
+25 | |         self.0
+26 | |     }
+   | |_____^
+
+warning: verus-related attribute has no effect because item is already marked external
+  --> verification/verus/production_inner/lower_canonical_collect_production.rs:29:5
+   |
+29 | /     pub const fn as_usize(self) -> usize {
+30 | |         self.0 as usize
+31 | |     }
+   | |_____^
+
+warning: verus-related attribute has no effect because item is already marked external
+  --> verification/verus/production_inner/lower_canonical_collect_production.rs:34:5
+   |
+34 | /     pub const fn checked_add(self, n: u16) -> Option<Self> {
+35 | |         match self.0.checked_add(n) {
+36 | |             Some(v) => Some(Self(v)),
+37 | |             None => None,
+38 | |         }
+39 | |     }
+   | |_____^
+
+warning: verus-related attribute has no effect because item is already marked external
+  --> verification/verus/production_inner/lower_canonical_collect_production.rs:48:5
+   |
+48 | /     pub const fn new(value: u16) -> Self {
+49 | |         Self(value)
+50 | |     }
+   | |_____^
+
+warning: verus-related attribute has no effect because item is already marked external
+  --> verification/verus/production_inner/lower_canonical_collect_production.rs:53:5
+   |
+53 | /     pub const fn get(self) -> u16 {
+54 | |         self.0
+55 | |     }
+   | |_____^
+
+warning: verus-related attribute has no effect because item is already marked external
+  --> verification/verus/production_inner/lower_canonical_collect_production.rs:58:5
+   |
+58 | /     pub const fn as_usize(self) -> usize {
+59 | |         self.0 as usize
+60 | |     }
+   | |_____^
+
+verification results:: 25 verified, 0 errors
+warning: 7 warnings emitted
+
+[verus] verus --crate-type=lib verification/verus/collect_ir_structure.rs
+verification results:: 33 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/emit_single_body_set.rs
+verification results:: 3 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/error_parity.rs
+verification results:: 3 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/v1_primitive_lowering.rs
+verification results:: 55 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/diagnostic_envelope_verus.rs
+verification results:: 11 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/cancel_kill_lattice.rs
+verification results:: 33 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/vb-6da68-append-strict-commit.rs
+verification results:: 9 verified, 0 errors
+[verus] verus --crate-type=lib verification/verus/queue_crash.rs
+error[E0425]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:24:48
+   |
+24 | pub open spec fn rows(start: int, end: int) -> ISet<int> {
+   |                                                ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+24 - pub open spec fn rows(start: int, end: int) -> ISet<int> {
+24 + pub open spec fn rows(start: int, end: int) -> Set<int> {
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:31:46
+   |
+31 | pub open spec fn valid(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int) -> bool {
+   |                                              ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+31 - pub open spec fn valid(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int) -> bool {
+31 + pub open spec fn valid(b: Seq<int>, durable: Set<int>, groups: int, cursor: int) -> bool {
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:48:43
+   |
+48 | pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+   |                                           ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+48 - pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+48 + pub proof fn commit(b: Seq<int>, durable: Set<int>, groups: int, cursor: int, after: ISet<int>)
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:48:87
+   |
+48 | pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+   |                                                                                       ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+48 - pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+48 + pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: Set<int>)
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:87:27
+   |
+87 |     Ghost(durable): Ghost<ISet<int>>,
+   |                           ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+87 -     Ghost(durable): Ghost<ISet<int>>,
+87 +     Ghost(durable): Ghost<Set<int>>,
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:90:25
+   |
+90 |     Ghost(after): Ghost<ISet<int>>,
+   |                         ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+90 -     Ghost(after): Ghost<ISet<int>>,
+90 +     Ghost(after): Ghost<Set<int>>,
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+   --> verification/verus/queue_crash.rs:123:43
+    |
+123 | pub proof fn retire(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+    |                                           ^^^^
+    |
+   --> vstd/set.rs:31:0
+    |
+    = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+    |
+123 - pub proof fn retire(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+123 + pub proof fn retire(b: Seq<int>, durable: Set<int>, groups: int, cursor: int)
+    |
+
+error[E0425]: cannot find type `ISet` in this scope
+   --> verification/verus/queue_crash.rs:142:44
+    |
+142 | pub proof fn restart(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+    |                                            ^^^^
+    |
+   --> vstd/set.rs:31:0
+    |
+    = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+    |
+142 - pub proof fn restart(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+142 + pub proof fn restart(b: Seq<int>, durable: Set<int>, groups: int, cursor: int)
+    |
+
+error[E0425]: cannot find type `ISet` in this scope
+   --> verification/verus/queue_crash.rs:172:44
+    |
+172 | pub proof fn mixed_run_projection(durable: ISet<int>, groups: int, cursor: int, i: int, j: int)
+    |                                            ^^^^
+    |
+   --> vstd/set.rs:31:0
+    |
+    = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+    |
+172 - pub proof fn mixed_run_projection(durable: ISet<int>, groups: int, cursor: int, i: int, j: int)
+172 + pub proof fn mixed_run_projection(durable: Set<int>, groups: int, cursor: int, i: int, j: int)
+    |
+
+error[E0433]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:25:5
+   |
+25 |     ISet::new(|i: int| start <= i < end)
+   |     ^^^^ use of undeclared type `ISet`
+   |
+help: a struct with a similar name exists
+   |
+25 -     ISet::new(|i: int| start <= i < end)
+25 +     Set::new(|i: int| start <= i < end)
+   |
+
+error[E0433]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:41:18
+   |
+41 |         valid(b, ISet::empty(), 0, 0),
+   |                  ^^^^ use of undeclared type `ISet`
+   |
+help: a struct with a similar name exists
+   |
+41 -         valid(b, ISet::empty(), 0, 0),
+41 +         valid(b, Set::empty(), 0, 0),
+   |
+
+error[E0433]: cannot find type `ISet` in this scope
+  --> verification/verus/queue_crash.rs:43:12
+   |
+43 |     assert(ISet::<int>::empty() =~= rows(0, b[0]));
+   |            ^^^^ use of undeclared type `ISet`
+   |
+help: a struct with a similar name exists
+   |
+43 -     assert(ISet::<int>::empty() =~= rows(0, b[0]));
+43 +     assert(Set::<int>::empty() =~= rows(0, b[0]));
+   |
+
+error: aborting due to 12 previous errors
+
+Some errors have detailed explanations: E0425, E0433.
+For more information about an error, try `rustc --explain E0425`.
+Verus target failed: verification/verus/queue_crash.rs (exit 1)
+exit=1 wall=128

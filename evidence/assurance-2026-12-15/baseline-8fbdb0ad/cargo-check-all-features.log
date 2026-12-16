@@ -1,0 +1,15 @@
+cargo check --locked --workspace --all-targets --all-features
+    Checking vb_core v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_core)
+    Checking vb_validate v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_validate)
+    Checking vb_expr v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_expr)
+    Checking vb_storage v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_storage)
+    Checking vb_yaml v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_yaml)
+    Checking vb_compile v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_compile)
+    Checking vb_runtime v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_runtime)
+    Checking velvet-ballistics-workspace-tests v0.1.0 (/home/claude/wt/terra-evidence/crates/workspace_tests)
+    Checking vb_ipc v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_ipc)
+    Checking velvet-ballistics v0.1.0 (/home/claude/wt/terra-evidence/crates/velvet_ballistics)
+    Checking velvet-ballistics-fuzz v0.1.0 (/home/claude/wt/terra-evidence/fuzz)
+    Checking vb_http v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_http)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 18s
+exit=0 wall=201 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

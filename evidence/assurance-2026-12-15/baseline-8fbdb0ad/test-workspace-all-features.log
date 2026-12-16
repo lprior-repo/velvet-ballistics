@@ -1,0 +1,83 @@
+cargo test --locked --workspace --all-features
+    Blocking waiting for file lock on build directory
+   Compiling syn v2.0.117
+   Compiling jobserver v0.1.35
+   Compiling cc v1.2.62
+   Compiling blake3 v1.8.5
+   Compiling logos-codegen v0.15.1
+   Compiling serde_derive v1.0.228
+   Compiling thiserror-impl v2.0.18
+   Compiling thiserror v2.0.18
+   Compiling zerocopy-derive v0.8.48
+   Compiling serde v1.0.228
+   Compiling bytes v1.11.1
+   Compiling zerocopy v0.8.48
+   Compiling vb_core v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_core)
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.4
+   Compiling cobs v0.3.0
+   Compiling postcard v1.1.3
+   Compiling proptest v1.11.0
+   Compiling vb_validate v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_validate)
+   Compiling enum_dispatch v0.3.13
+   Compiling lsm-tree v3.1.10
+   Compiling logos-derive v0.15.1
+   Compiling logos v0.15.1
+   Compiling vb_expr v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_expr)
+   Compiling vb_yaml v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_yaml)
+   Compiling fjall v3.1.13
+   Compiling vb_storage v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_storage)
+   Compiling vb_compile v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_compile)
+   Compiling vb_runtime v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_runtime)
+   Compiling mio v1.2.0
+   Compiling regex-automata v0.4.14
+   Compiling vb_ipc v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_ipc)
+   Compiling regex v1.12.3
+   Compiling half v2.7.1
+   Compiling alloca v0.4.0
+   Compiling ciborium-ll v0.2.2
+   Compiling ciborium v0.2.2
+   Compiling tinytemplate v1.2.1
+   Compiling criterion v0.8.2
+   Compiling ahash v0.8.12
+   Compiling saphyr-parser-bw v0.0.611
+   Compiling serde-saphyr v0.0.25
+   Compiling velvet-ballistics v0.1.0 (/home/claude/wt/terra-evidence/crates/velvet_ballistics)
+   Compiling serde_yaml v0.9.34+deprecated
+   Compiling derive_arbitrary v1.4.2
+   Compiling libfuzzer-sys v0.4.13
+   Compiling velvet-ballistics-workspace-tests v0.1.0 (/home/claude/wt/terra-evidence/crates/workspace_tests)
+   Compiling arbitrary v1.4.2
+   Compiling generator v0.8.8
+   Compiling matchers v0.2.0
+   Compiling tracing-subscriber v0.3.23
+   Compiling loom v0.7.2
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.46
+   Compiling rustls-webpki v0.103.17
+   Compiling http v1.5.0
+   Compiling velvet-ballistics-fuzz v0.1.0 (/home/claude/wt/terra-evidence/fuzz)
+   Compiling ureq-proto v0.7.1
+   Compiling ureq v3.5.2
+   Compiling vb_http v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_http)
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+error: could not compile `velvet-ballistics-workspace-tests` (test "cancel_kill_lattice_tests")
+
+Caused by:
+  No space left on device (os error 28)
+
+Caused by:
+  failed to parse process output: `/root/.rustup/toolchains/nightly-2026-04-28-x86_64-unknown-linux-gnu/bin/rustc --crate-name cancel_kill_lattice_tests --edition=2024 crates/workspace_tests/tests/cancel_kill_lattice_tests.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::suspicious' --deny=rust_2018_idioms '--deny=clippy::perf' '--deny=clippy::correctness' '--deny=clippy::complexity' '--forbid=clippy::unwrap_used' --deny=unused_must_use --forbid=unsafe_code --deny=unreachable_pub '--forbid=clippy::unimplemented' --warn=unexpected_cfgs '--forbid=clippy::todo' '--forbid=clippy::string_slice' '--warn=clippy::result_large_err' '--forbid=clippy::panic_in_result_fn' '--forbid=clippy::panic' '--deny=clippy::let_underscore_must_use' '--warn=clippy::large_types_passed_by_value' '--warn=clippy::large_stack_arrays' '--deny=clippy::indexing_slicing' '--deny=clippy::get_unwrap' '--forbid=clippy::expect_used' '--forbid=clippy::dbg_macro' '--deny=clippy::await_holding_lock' '--deny=clippy::as_conversions' '--deny=clippy::arithmetic_side_effects' --check-cfg 'cfg(flux)' --check-cfg 'cfg(fuzzing)' --check-cfg 'cfg(kani)' --check-cfg 'cfg(loom)' --check-cfg 'cfg(verus)' --check-cfg 'cfg(verus_keep_ghost)' --check-cfg 'cfg(docsrs,test)' --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=c7c3089585e9df74 -C extra-filename=-35ff5c3ca9c39085 --out-dir /home/claude/target-terra/debug/deps -C incremental=/home/claude/target-terra/debug/incremental -L dependency=/home/claude/target-terra/debug/deps --extern blake3=/home/claude/target-terra/debug/deps/libblake3-41e046a248db4849.rlib --extern bytes=/home/claude/target-terra/debug/deps/libbytes-2aba55b6ba607015.rlib --extern crc32c=/home/claude/target-terra/debug/deps/libcrc32c-23ad4d5fa03e2a6c.rlib --extern criterion=/home/claude/target-terra/debug/deps/libcriterion-a87bae3f05373e53.rlib --extern crossbeam_queue=/home/claude/target-terra/debug/deps/libcrossbeam_queue-24cdd37cbcca9539.rlib --extern fjall=/home/claude/target-terra/debug/deps/libfjall-fa99cf7d74de8b30.rlib --extern mio=/home/claude/target-terra/debug/deps/libmio-4b7a3961932704e8.rlib --extern postcard=/home/claude/target-terra/debug/deps/libpostcard-955cc66f17da66e6.rlib --extern proptest=/home/claude/target-terra/debug/deps/libproptest-69ffb09614896df8.rlib --extern rand=/home/claude/target-terra/debug/deps/librand-964c8db50aae31ad.rlib --extern regex=/home/claude/target-terra/debug/deps/libregex-1e9cd85c032ee748.rlib --extern rtrb=/home/claude/target-terra/debug/deps/librtrb-d863f536ee5ffbc8.rlib --extern saphyr=/home/claude/target-terra/debug/deps/libsaphyr-23bc5a57a84c4df0.rlib --extern serde=/home/claude/target-terra/debug/deps/libserde-23cfcbe6a0e0e980.rlib --extern serde_json=/home/claude/target-terra/debug/deps/libserde_json-d61af656a737b73e.rlib --extern serde_yaml=/home/claude/target-terra/debug/deps/libserde_yaml-8a1375d418ae0959.rlib --extern syn=/home/claude/target-terra/debug/deps/libsyn-e60a27177b5e3886.rlib --extern tempfile=/home/claude/target-terra/debug/deps/libtempfile-d4383d56acc77517.rlib --extern thiserror=/home/claude/target-terra/debug/deps/libthiserror-3d675e995ef22fc8.rlib --extern toml=/home/claude/target-terra/debug/deps/libtoml-76e6f46254ed7b27.rlib --extern vb_compile=/home/claude/target-terra/debug/deps/libvb_compile-f8313cc68ee768c4.rlib --extern vb_core=/home/claude/target-terra/debug/deps/libvb_core-51a9b1acd9ccd84e.rlib --extern vb_expr=/home/claude/target-terra/debug/deps/libvb_expr-d666d4a9235d7649.rlib --extern vb_ipc=/home/claude/target-terra/debug/deps/libvb_ipc-8812e4367987f915.rlib --extern vb_runtime=/home/claude/target-terra/debug/deps/libvb_runtime-02a5b42c510cf41a.rlib --extern vb_storage=/home/claude/target-terra/debug/deps/libvb_storage-05dfc6492709c746.rlib --extern vb_validate=/home/claude/target-terra/debug/deps/libvb_validate-655c5d2214258de8.rlib --extern vb_yaml=/home/claude/target-terra/debug/deps/libvb_yaml-eddc710e2680924c.rlib --extern velvet_ballistics=/home/claude/target-terra/debug/deps/libvelvet_ballistics-502fbba255b50843.rlib --extern velvet_ballistics_workspace_tests=/home/claude/target-terra/debug/deps/libvelvet_ballistics_workspace_tests-8bd2a26ef409fd47.rlib -L native=/home/claude/target-terra/debug/build/blake3-a5b8777e8644689f/out -L native=/home/claude/target-terra/debug/build/blake3-a5b8777e8644689f/out -L native=/home/claude/target-terra/debug/build/alloca-62087beb7b078238/out` (exit status: 101)
+warning: build failed, waiting for other jobs to finish...
+error: linking with `cc` failed: exit status: 1
+  |
+  = note:  "cc" "-m64" "/home/claude/target-terra/debug/deps/rustczygZLm/symbols.o" "<49 object files omitted>" "-Wl,--as-needed" "-Wl,-Bstatic" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib/{libtest-*,libgetopts-*,librustc_std_workspace_std-*}.rlib" "/home/claude/target-terra/debug/deps/{libvb_runtime-02a5b42c510cf41a,librtrb-d863f536ee5ffbc8,libcrossbeam_queue-24cdd37cbcca9539,libvb_storage-05dfc6492709c746,libcrc32c-23ad4d5fa03e2a6c,libvb_validate-655c5d2214258de8,libblake3-41e046a248db4849,libconstant_time_eq-1c3ace9e5b6f0486,libcpufeatures-f494bcc60a25581e,libarrayref-bab01a88f4a232aa,libpostcard-955cc66f17da66e6,libcobs-c5a0911d5763ab52,libarrayvec-44ea645ca678cd85,libvb_core-51a9b1acd9ccd84e,libbytes-2aba55b6ba607015,libtime-eeacd85ac8fe1037,libpowerfmt-a06d5d34e88f8864,libnum_conv-28466fa64871de94,libderanged-92b6cb195553e0b3,libtime_core-acd5ba187777e494,libvelvet_ballistics_workspace_tests-8bd2a26ef409fd47,libfjall-fa99cf7d74de8b30,libflume-8635237dc8ba3b06,libdashmap-8dfe9d4942f0aba5,liblock_api-d1d37f09ad02cdd4,libscopeguard-6e62551cfd863a5f,libhashbrown-891d00f4f424748d,libparking_lot_core-51eff29d3bd8f7c6,libsmallvec-e5a76d5c9118a81f,liblsm_tree-2b92539de786d824,liblz4_flex-e98a8666fca3892b,libtwox_hash-b265a9f5b3990183,libtempfile-d4383d56acc77517,libgetrandom-40f344f529d9b907,libfastrand-d0e6503adeda6168,libonce_cell-6a19dc6db25ae8e2,librustix-6a414d513e0f2b0b,libbitflags-6a1a4c9e6206f6d9,liblinux_raw_sys-05c7c178e6cf9858,librustc_hash-d127c0e3f0f4058b,libbyteview-b16f74b53e5f3946,libsfa-a589f4ff82c6628b,libxxhash_rust-3632373d4cffc1cb,liblog-d5b5a1145f92cb87,libself_cell-ec98b6ebe0a80488,libinterval_heap-b222a0e30a63218a,libcompare-278977404f90ace9,libcrossbeam_skiplist-34f33f4e43c7b8eb,libcrossbeam_epoch-efe0db0cba963a8e,libcrossbeam_utils-ccc84edacaadd735,libquick_cache-1dfd958c34d05fde,libhashbrown-2d2e099788006647,libvarint_rs-a7cd37bb405fcc26,libbyteorder_lite-02feb045648bd2e2,libserde_json-d61af656a737b73e,libmemchr-8707340f12931d42,libzmij-4be394fcd552b71b,libserde_yaml-8a1375d418ae0959,libryu-7c3cba70f93e93ac,libitoa-7513f2cf66bc818f,libindexmap-5f5313c2fd603a8a,libequivalent-dd7e17ae47971c1c,libhashbrown-15ec1dcfa28f1a7f,libunsafe_libyaml-0d785369ef8e26ad,libthiserror-3d675e995ef22fc8,librand-964c8db50aae31ad,librand_chacha-9cb00b460bb1b10f,libppv_lite86-5ad5fcaae3431e5f,libzerocopy-f8df1064069af3ec,librand_core-331e9e625a845e87,libgetrandom-8fd19837f98ab77a,liblibc-17d1ab9acad3a0d5,libcfg_if-f9f8fce67dfba441,libserde-23cfcbe6a0e0e980,libserde_core-e3150660e9725c94}.rlib" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib/{libstd-*,libpanic_unwind-*,libobject-*,libmemchr-*,libaddr2line-*,libgimli-*,libcfg_if-*,librustc_demangle-*,libstd_detect-*,libhashbrown-*,librustc_std_workspace_alloc-*,libminiz_oxide-*,libadler2-*,libunwind-*,liblibc-*,librustc_std_workspace_core-*,liballoc-*,libcore-*,libcompiler_builtins-*}.rlib" "-Wl,-Bdynamic" "-lgcc_s" "-lutil" "-lrt" "-lpthread" "-lm" "-ldl" "-lc" "-L" "/home/claude/target-terra/debug/deps/rustczygZLm/raw-dylibs" "-B<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld" "-fuse-ld=lld" "-Wl,--eh-frame-hdr" "-Wl,-z,noexecstack" "-L" "/home/claude/target-terra/debug/build/blake3-a5b8777e8644689f/out" "-L" "/home/claude/target-terra/debug/build/alloca-62087beb7b078238/out" "-L" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib" "-o" "/home/claude/target-terra/debug/deps/nested_fixed_group_budget-8c99c4f1238e2bc5" "-Wl,--gc-sections" "-pie" "-Wl,-z,relro,-z,now" "-nodefaultlibs"
+  = note: some arguments are omitted. use `--verbose` to show all linker arguments
+  = note: PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace and instructions to reproduce the bug.
+          collect2: fatal error: ld terminated with signal 7 [Bus error]
+          compilation terminated.
+          
+
+error: could not compile `velvet-ballistics-workspace-tests` (test "nested_fixed_group_budget") due to 1 previous error
+exit=101 wall=369 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

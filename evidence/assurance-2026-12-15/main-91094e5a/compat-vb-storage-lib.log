@@ -1,0 +1,38 @@
+cargo test --locked -p vb_storage --lib --all-features -- compat wire
+   Compiling vb_core v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_core)
+   Compiling vb_validate v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_validate)
+   Compiling vb_storage v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_storage)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.05s
+     Running unittests src/lib.rs (/home/claude/target-terra/debug/deps/vb_storage-fe87fa76d6624cec)
+
+running 26 tests
+test codec::tests::admission_receipt::bound_and_historical_admission_receipts_have_distinct_stable_wire_tags ... ok
+test codec::tests::journal_event_parity_enforcement_rejects_noncompat_mismatch_with_exact_variant ... ok
+test codec::tests::kind_id_matches_wire_value_for_every_variant ... ok
+test codec::tests::schema_one_compat_pair_rejected_by_strict_accepted_by_decoded ... ok
+test codec::tests::schema_one_fixture_shared_envelope_records_decode_through_compatibility_path ... ok
+test codec::tests::timestamp_compat::timestamped_journal_events_preserve_pre_migration_bytes ... ok
+test compat::tests::admission_gate_blocks_rejected ... ok
+test compat::tests::artifact_ir_version_inputs_classify_against_current ... ok
+test compat::tests::boundary_matrix_covers_all_twelve_boundaries ... ok
+test compat::tests::admission_gate_blocks_migration_required_but_journals_first ... ok
+test compat::tests::evidence_routing_maps_legacy_to_migration_and_unknown_to_reject ... ok
+test compat::tests::compatible_versions_pass_both_gates ... ok
+test compat::tests::journal_envelope_classification ... ok
+test compat::tests::gate_run_start_blocks_journaled_replay_only_and_migration ... ok
+test compat::tests::journal_round_trip_for_decision_event ... ok
+test compat::tests::reopen_preserves_decision_rule_and_schema_digests ... ok
+test compat::tests::rule_digest_is_deterministic_and_rule_specific ... ok
+test compat::tests::schema_version_digest_is_deterministic_and_version_specific ... ok
+test compat::tests::sdk_absent_and_future_metadata_fail_closed ... ok
+test compat::tests::wire_seam_preserves_journal_barrier_errors ... ok
+test error_code_tests::cases::artifact_version_incompatible_maps_to_artifact_malformed_code ... ok
+test events::wire::legacy::tests::pre_token_action_abandoned_decodes_with_zero_fencing_token ... ok
+test events::wire::legacy::tests::pre_token_scheduled_ticket_decodes_with_zero_fencing_token ... ok
+test tests::cases::ask_timed_out_wire_id_is_29_in_schema_1 ... ok
+test tests::cases::record_kind_id_returns_correct_wire_ids ... ok
+test compat::tests::replay_only_passes_admission_but_never_live_dispatch ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 1993 filtered out; finished in 0.36s
+
+exit=0 wall=37 revision=91094e5acb664dec77e7a5138736060a3de93fde

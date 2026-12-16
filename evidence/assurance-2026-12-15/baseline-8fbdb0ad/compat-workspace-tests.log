@@ -1,0 +1,347 @@
+cargo test --locked -p velvet-ballistics-workspace-tests --all-features --test legacy_wire_decoder --test master_wire_contract --test postcard_envelope_wire_tests --test fjall_keyspace_manifest_tests --test restate_postcard_newtype_compat_tests --test run_admission_human_compat --test restate_storage_blackhat_fixture_corpus --test vb_c4hzw_legacy_admission --test vb_c4hzw_historical_replay --test vb_eyij7_migration_regression --test restate_explicit_migration_skeleton_tests --test restate_decode_error_taxonomy_tests
+   Compiling zerocopy-derive v0.8.48
+   Compiling num-traits v0.2.19
+   Compiling vb_core v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_core)
+   Compiling zerocopy v0.8.48
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.4
+   Compiling ordered-float v5.3.0
+   Compiling saphyr v0.0.6
+   Compiling serde_json v1.0.157
+   Compiling vb_validate v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_validate)
+   Compiling vb_storage v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_storage)
+   Compiling anstyle v1.0.14
+   Compiling logos-codegen v0.15.1
+   Compiling logos-derive v0.15.1
+   Compiling either v1.16.0
+   Compiling logos v0.15.1
+   Compiling half v2.7.1
+   Compiling crossbeam-deque v0.8.6
+   Compiling alloca v0.4.0
+   Compiling encoding_rs v0.8.35
+   Compiling velvet-ballistics-workspace-tests v0.1.0 (/home/claude/wt/terra-evidence/crates/workspace_tests)
+   Compiling ciborium-io v0.2.2
+   Compiling plotters-backend v0.3.7
+   Compiling unicode-width v0.2.2
+   Compiling clap_lex v1.1.0
+   Compiling clap_builder v4.6.0
+   Compiling vb_runtime v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_runtime)
+   Compiling annotate-snippets v0.12.16
+   Compiling plotters-svg v0.3.7
+   Compiling ciborium-ll v0.2.2
+   Compiling encoding_rs_io v0.1.7
+   Compiling rayon-core v1.13.0
+   Compiling ahash v0.8.12
+   Compiling vb_expr v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_expr)
+   Compiling itertools v0.13.0
+   Compiling vb_yaml v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_yaml)
+   Compiling saphyr-parser-bw v0.0.611
+   Compiling mio v1.2.0
+   Compiling crossbeam-channel v0.5.15
+   Compiling byteorder v1.5.0
+   Compiling same-file v1.0.6
+   Compiling nohash-hasher v0.2.0
+   Compiling base64 v0.22.1
+   Compiling cast v0.3.0
+   Compiling criterion-plot v0.8.2
+   Compiling serde-saphyr v0.0.25
+   Compiling walkdir v2.5.0
+   Compiling vb_ipc v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_ipc)
+   Compiling vb_compile v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_compile)
+   Compiling rayon v1.12.0
+   Compiling ciborium v0.2.2
+   Compiling plotters v0.3.7
+   Compiling crc32fast v1.5.0
+   Compiling clap v4.6.1
+   Compiling tinytemplate v1.2.1
+   Compiling page_size v0.6.0
+   Compiling anes v0.1.6
+   Compiling oorandom v11.1.5
+   Compiling criterion v0.8.2
+   Compiling proptest v1.11.0
+   Compiling velvet-ballistics v0.1.0 (/home/claude/wt/terra-evidence/crates/velvet_ballistics)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 02s
+     Running tests/fjall_keyspace_manifest_tests.rs (/home/claude/target-terra/debug/deps/fjall_keyspace_manifest_tests-7e12f620210139b8)
+
+running 23 tests
+test all_prefixes_distinct_unit ... ok
+test bigendian_u64_ordering ... ok
+test declared_keyspaces_contains_required_names ... ok
+test declared_keyspaces_count ... ok
+test cross_keyspace_non_collision ... ok
+test encode_determinism_blob ... ok
+test encode_determinism_compiled_ir ... ok
+test encode_determinism_index_action ... ok
+test encode_determinism_run_event ... ok
+test encode_determinism_run_header ... ok
+test encode_determinism_workflow_source ... ok
+test encode_exact_length_blob ... ok
+test encode_exact_length_compiled_ir ... ok
+test encode_exact_length_index_action ... ok
+test encode_exact_length_run_event ... ok
+test encode_exact_length_run_header ... ok
+test encode_exact_length_workflow_source ... ok
+test declared_keyspaces_no_duplicates ... ok
+test max_sequence_ordering ... ok
+test index_action_ordering ... ok
+test run_event_ordering ... ok
+test smoke_test_module_loads ... ok
+test prefix_distinctness ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/legacy_wire_decoder.rs (/home/claude/target-terra/debug/deps/legacy_wire_decoder-a76ff071cb36412f)
+
+running 5 tests
+test legacy_golden_fixtures_have_valid_envelopes ... ok
+test legacy_golden_provenance_and_limitations ... ok
+test legacy_high_values_rejected_by_current_decoder ... ok
+test legacy_max_attempt_capacity_rejected_by_current_decoder ... ok
+test legacy_small_canonical_rejected_by_current_decoder ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/master_wire_contract.rs (/home/claude/target-terra/debug/deps/master_wire_contract-264ed08e907a8f30)
+
+running 1 test
+test master_wire_contract_lists_ask_timed_out_kind_29 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/postcard_envelope_wire_tests.rs (/home/claude/target-terra/debug/deps/postcard_envelope_wire_tests-0f3b0665e9124451)
+
+running 23 tests
+test po_3t44_010_step_started_roundtrip ... ok
+test po_3t44_009_run_accepted_roundtrip ... ok
+test po_3t44_012_action_scheduled_roundtrip ... ok
+test po_3t44_013_action_completed_roundtrip ... ok
+test po_3t44_014_action_failed_roundtrip ... ok
+test po_3t44_011_slot_written_roundtrip ... ok
+test po_3t44_015_wait_scheduled_roundtrip ... ok
+test po_3t44_016_ask_scheduled_roundtrip ... ok
+test po_3t44_018_retry_scheduled_roundtrip ... ok
+test po_3t44_019_run_cancelled_roundtrip ... ok
+test po_3t44_017_ask_answered_roundtrip ... ok
+test po_3t44_020_run_finished_roundtrip ... ok
+test po_3t44_022_step_succeeded_roundtrip ... ok
+test po_3t44_021_run_failed_roundtrip ... ok
+test po_3t44_023_wrong_magic_rejected_first ... ok
+test po_3t44_024_payload_digest_mismatch_is_exact ... ok
+test po_3t44_024b_header_checksum_wins_when_header_and_payload_corrupt ... ok
+test po_3t44_025_payload_too_large_rejected ... ok
+test po_3t44_026_all_record_kind_ids_valid ... ok
+test po_3t44_027_small_payload_roundtrip ... ok
+test po_3t44_028_truncated_data_rejected ... ok
+test po_3t44_029_header_checksum_mismatch ... ok
+test po_3t44_030_valid_record_decodes ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/restate_decode_error_taxonomy_tests.rs (/home/claude/target-terra/debug/deps/restate_decode_error_taxonomy_tests-bd6277f583dc2c4a)
+
+running 6 tests
+test ipc_header_constants_are_current_public_contract ... ok
+test ipc_payload_too_large_precedes_read_property ... ok
+test ipc_decode_order_proptest ... ok
+test storage_numeric_fields_are_observable ... ok
+test storage_payload_too_large_precedes_read_property ... ok
+test storage_decode_order_proptest ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/restate_explicit_migration_skeleton_tests.rs (/home/claude/target-terra/debug/deps/restate_explicit_migration_skeleton_tests-6b9904c7bc7bab5f)
+
+running 51 tests
+test advance_from_cleaned_phase_succeeds ... ok
+test advance_from_committed_phase_is_idempotent ... ok
+test advance_from_verified_with_cleanup_done_succeeds ... ok
+test advance_manifest_from_copied_phase_is_rejected ... ok
+test advance_manifest_from_planned_phase_is_rejected ... ok
+test advance_rejected_manifest_version_stays_old ... ok
+test batch_size_at_limit_with_zero_delta_succeeds ... ok
+test checked_add_at_exact_limit_succeeds ... ok
+test checked_add_matrix_covers_all_cases ... ok
+test checked_add_over_limit_returns_batch_limit_exceeded ... ok
+test checked_add_succeeds_when_within_bounds ... ok
+test checked_add_u64_max_plus_one_returns_batch_limit_exceeded ... ok
+test checked_add_u64_max_plus_u64_max_returns_batch_limit_exceeded ... ok
+test checked_add_with_zero_delta_returns_current ... ok
+test cleanup_excess_records_returns_failed_with_remaining_count ... ok
+test cleanup_empty_old_keyspace_reports_no_cleanup_needed ... ok
+test migration_from_empty_old_keyspace_produces_noop ... ok
+test cleanup_with_old_records_reports_correct_deleted_count ... ok
+test migration_from_nonempty_old_keyspace_produces_migrated ... ok
+test proptest_cleanup_outcome_deterministic ... ok
+test proptest_detection_no_side_effects ... ok
+test proptest_registry_lookup_idempotent ... ok
+test registry_lookup_at_max_supported_version_boundary ... ok
+test registry_lookup_duplicate_entry_returns_typed_error ... ok
+test registry_lookup_matrix_covers_all_version_classes ... ok
+test registry_lookup_missing_entry_returns_typed_error ... ok
+test registry_lookup_no_duplicate_entry_succeeds ... ok
+test registry_lookup_rejects_u16_max_version ... ok
+test registry_lookup_returns_entry_for_known_version ... ok
+test registry_lookup_returns_expected_name_for_supported_version ... ok
+test reopen_current_store_records_readable ... ok
+test reopen_does_not_rerun_migration ... ok
+test runtime_open_future_version_returns_unsupported_schema_version ... ok
+test runtime_open_missing_registry_entry_returns_error ... ok
+test runtime_open_never_invokes_cold_path ... ok
+test vb_aoah_cleanup_empty_old_keyspace_postcondition ... ok
+test vb_aoah_cleanup_nonempty_returns_typed_error ... ok
+test vb_aoah_empty_noop_cannot_claim_verified ... ok
+test proptest_manifest_version_monotonic ... ok
+test vb_aoah_empty_old_keyspace_explicit_noop ... ok
+test vb_aoah_migration_accounting_overflow_returns_error ... ok
+test vb_aoah_manifest_version_gates_all_paths ... ok
+test vb_aoah_migration_registry_totality_uniqueness ... ok
+test vb_aoah_no_cleanup_required_skips ... ok
+test vb_aoah_reopen_after_migration_idempotent ... ok
+test vb_aoah_reopen_counter_unchanged ... ok
+test vb_aoah_runtime_open_future_version_rejected ... ok
+test vb_aoah_runtime_open_migration_required_no_side_effects ... ok
+test vb_aoah_runtime_open_version_classification ... ok
+test vb_aoah_verify_before_manifest_advance ... ok
+test vb_aoah_runtime_open_never_invokes_cold_path ... ok
+
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/restate_postcard_newtype_compat_tests.rs (/home/claude/target-terra/debug/deps/restate_postcard_newtype_compat_tests-65352f617cce4654)
+
+running 39 tests
+test migration_required::migration_required_record_kind_byte_change_without_migration_name_fails ... ok
+test migration_required::migration_required_run_id_zero_byte_change_without_migration_name_fails ... ok
+test migration_required::migration_required_tag_is_nonempty ... ok
+test migration_required::migration_required_workflow_digest_byte_change_without_migration_name_fails ... ok
+test missing_bytes::decode_record_header_does_not_return_unexpected_eof_for_exact_header_length ... ok
+test missing_bytes::decode_record_header_returns_unexpected_eof_for_header_minus_one_bytes ... ok
+test missing_bytes::decode_record_header_returns_unexpected_eof_for_one_byte ... ok
+test missing_bytes::decode_record_header_returns_unexpected_eof_for_zero_bytes ... ok
+test missing_bytes::decode_record_returns_postcard_decode_failed_for_corrupted_payload ... ok
+test record_kind::record_kind_postcard_enum_bytes_differ_from_envelope_id_u16_le_run_accepted ... ok
+test record_kind::record_kind_postcard_enum_bytes_differ_from_envelope_id_u16_le_run_header ... ok
+test record_kind::record_kind_run_accepted_envelope_id_u16_le_equals_10 ... ok
+test record_kind::record_kind_run_accepted_postcard_enum_bytes_equal_golden_fixture ... ok
+test record_kind::record_kind_run_header_envelope_id_u16_le_equals_3 ... ok
+test record_kind::record_kind_run_header_postcard_enum_bytes_equal_golden_fixture ... ok
+test run_id::run_id_decode_from_golden_fixture_max_yields_run_id_max ... ok
+test run_id::run_id_decode_from_golden_fixture_zero_yields_run_id_zero ... ok
+test run_id::run_id_max_postcard_bytes_equal_golden_fixture ... ok
+test run_id::run_id_new_get_roundtrips_for_edge_value_max_u64 ... ok
+test run_id::run_id_new_get_roundtrips_for_edge_value_zero ... ok
+test run_id::run_id_new_get_roundtrips_for_selected_u64_values ... ok
+test run_id::run_id_postcard_roundtrip_holds_for_any_u64 ... ok
+test missing_bytes::decode_record_header_returns_unexpected_eof_for_any_short_input ... ok
+test run_id::run_id_zero_postcard_bytes_equal_golden_fixture ... ok
+test run_id::run_id_zero_postcard_bytes_match_run_id_new_zero_bytes ... ok
+test run_id::run_id_zero_constant_equals_run_id_new_zero ... ok
+test trailing_bytes::trailing_bytes_rejected_for_any_suffix_on_run_id ... ok
+test trailing_bytes::trailing_bytes_rejected_for_any_suffix_on_workflow_digest ... ok
+test trailing_bytes::trailing_bytes_run_id_rejected_with_multiple_extra_bytes ... ok
+test trailing_bytes::trailing_bytes_workflow_digest_rejected_with_extra_byte ... ok
+test trailing_bytes::trailing_bytes_workflow_digest_rejected_with_multiple_extra_bytes ... ok
+test workflow_digest::workflow_digest_decode_from_golden_fixture_yields_original ... ok
+test trailing_bytes::trailing_bytes_run_id_rejected_with_extra_byte ... ok
+test workflow_digest::workflow_digest_from_bytes_as_bytes_roundtrip_for_nontrivial_pattern ... ok
+test workflow_digest::workflow_digest_from_bytes_as_bytes_roundtrip_for_zero_array ... ok
+test workflow_digest::workflow_digest_nontrivial_postcard_bytes_equal_golden_fixture ... ok
+test workflow_digest::workflow_digest_from_bytes_as_bytes_roundtrip_for_any_32_bytes ... ok
+test workflow_digest::workflow_digest_zero_postcard_bytes_equal_golden_fixture ... ok
+test workflow_digest::workflow_digest_postcard_roundtrip_holds_for_any_32_bytes ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/restate_storage_blackhat_fixture_corpus.rs (/home/claude/target-terra/debug/deps/restate_storage_blackhat_fixture_corpus-a4249000d6160bf8)
+
+running 21 tests
+test corrupt_envelope_errors_include_diagnostics ... ok
+test future_schema_is_unsupported ... ok
+test divergent_duplicate_is_typed ... ok
+test header_crc_corruption_returns_checksum_mismatch ... ok
+test invalid_postcard_payload_returns_decode_failed ... ok
+test known_good_journal_event_decodes_successfully ... ok
+test known_good_journal_event_encodes_successfully ... ok
+test known_good_journal_event_round_trips_identically ... ok
+test known_good_snapshot_envelope_decodes_successfully ... ok
+test known_good_snapshot_envelope_encodes_successfully ... ok
+test known_good_snapshot_envelope_round_trips_identically ... ok
+test missing_manifest_keyspace_is_typed ... ok
+test oversized_declared_record_returns_payload_too_large ... ok
+test missing_side_index_is_typed ... ok
+test record_kind_family_mismatch_rejected_with_diagnostics ... ok
+test sequence_gap_is_typed ... ok
+test stale_snapshot_replays_tail ... ok
+test payload_digest_corruption_returns_digest_mismatch ... ok
+test unknown_magic_bytes_return_bad_magic ... ok
+test unknown_record_kind_rejected_with_diagnostics ... ok
+test truncated_header_is_unexpected_eof ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/run_admission_human_compat.rs (/home/claude/target-terra/debug/deps/run_admission_human_compat-0980e178f8f74c4e)
+
+running 4 tests
+test current_human_record_roundtrips_bound_input_digest ... ok
+test current_human_record_roundtrips_all_ten_fields ... ok
+test human_record_without_input_digest_is_rejected ... ok
+test human_record_without_idempotency_evidence_is_rejected ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/vb_c4hzw_historical_replay.rs (/home/claude/target-terra/debug/deps/vb_c4hzw_historical_replay-74da78b997b0e565)
+
+running 1 test
+test historical_replay_preserves_state_under_current_deny ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/vb_c4hzw_legacy_admission.rs (/home/claude/target-terra/debug/deps/vb_c4hzw_legacy_admission-8d12c5f1fbb302a1)
+
+running 3 tests
+test legacy_admission_test::current_valid_admission_denies_live_effect_without_mutation ... ok
+test forged_admission_test::forged_policy_pin_rejected_before_recovery_mutation ... ok
+test legacy_admission_test::legacy_unverified_admission_is_rejected_before_resume ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+
+     Running tests/vb_eyij7_migration_regression.rs (/home/claude/target-terra/debug/deps/vb_eyij7_migration_regression-953a8fbe753bed6d)
+
+running 33 tests
+test expr_division_by_zero_error_variant ... ok
+test expr_error_from_core_error_fallback_is_unexpected_eof ... ok
+test expr_error_from_core_error_preserves_division_by_zero ... ok
+test expr_error_from_core_error_preserves_non_finite ... ok
+test expr_error_from_core_error_preserves_stack_overflow ... ok
+test expr_error_from_core_error_preserves_stack_underflow ... ok
+test expr_error_from_core_error_preserves_type_mismatch ... ok
+test expr_overflow_error_variant ... ok
+test expr_stack_underflow_via_bytecode ... ok
+test fuzz_package_exists_and_is_member ... ok
+test fuzz_targets_exist ... ok
+test vb_compile_has_no_duplicate_expr_modules ... ok
+test vb_compile_has_no_duplicate_yaml_modules ... ok
+test vb_compile_reexports_expr_error ... ok
+test vb_compile_reexports_parse_workflow_source ... ok
+test vb_compile_reexports_parse_yaml_events ... ok
+test vb_expr_compile_returns_bytecode ... ok
+test vb_expr_eval_returns_result ... ok
+test vb_expr_lex_returns_tokens ... ok
+test vb_expr_parse_returns_ast ... ok
+test vb_yaml_parse_yaml_events_is_ok_for_valid_yaml ... ok
+test vb_yaml_rejects_anchors_with_specific_error ... ok
+test vb_yaml_rejects_duplicate_keys_with_specific_error ... ok
+test vb_yaml_rejects_merge_keys_with_specific_error ... ok
+test vb_yaml_rejects_multiple_documents_with_specific_error ... ok
+test vb_yaml_source_map_builds_correctly ... ok
+test velvet_ballistics_binary_name_is_correct ... ok
+test velvet_ballistics_lib_name_is_correct ... ok
+test velvet_ballistics_package_name_is_correct ... ok
+test workspace_has_exactly_12_members ... ok
+test workspace_members_are_in_canonical_order ... ok
+test workspace_no_old_member_names ... ok
+test cargo_metadata_resolves_exactly_12_packages ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+exit=0 wall=124 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

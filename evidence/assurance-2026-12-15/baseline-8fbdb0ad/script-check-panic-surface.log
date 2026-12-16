@@ -1,0 +1,6 @@
+bash scripts/check-panic-surface.sh
+OwnershipLexerSelfTest: PASS
+OwnershipGraphSelfTest: PASS
+NoViolationFound
+ExitCode: 0
+exit=0 wall=6 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

@@ -1,0 +1,12 @@
+rustc --edition 2024 -Dwarnings verification/retry-journal-project.rs -o /tmp/tp/rjp && TLA2TOOLS_JAR=... /tmp/tp/rjp /tmp/tp/rj
+RetryJournal 13713 states generated, 857 distinct states found, 0 states left on queue.
+Width 1 detected swapped outcomes
+Width 1 detected repeated input
+Width 1 detected changed neighbor
+Width 1 656 rows, [inserted, exact, rejected] = [80, 72, 504]
+RetryJournal_test 173601 states generated, 5425 distinct states found, 0 states left on queue.
+Width 2 detected swapped outcomes
+Width 2 detected repeated input
+Width 2 detected changed neighbor
+Width 2 4640 rows, [inserted, exact, rejected] = [288, 272, 4080]
+exit=0 wall=11

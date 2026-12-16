@@ -1,0 +1,19 @@
+cargo test --locked -p vb_http --lib --all-features -- wire
+   Compiling vb_core v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_core)
+   Compiling vb_http v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_http)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.37s
+     Running unittests src/lib.rs (/home/claude/target-terra/debug/deps/vb_http-112b6dd667fadf51)
+
+running 8 tests
+test actions::wire_tests::request_digest_binds_each_finite_wire_and_projection_profile_field ... ok
+test decode::boundary_tests::decoded_key_bytes_not_escape_wire_length_determine_string_bounds ... ok
+test decode::boundary_tests::input_budget_counts_all_wire_bytes_including_trailing_whitespace ... ok
+test request_profile::tests::every_wire_or_projection_dimension_separates_serialized_identity ... ok
+test request_profile::tests::github_profile_has_exact_finite_wire_and_projection_constants ... ok
+test request_profile::tests::profile_serialization_has_a_literal_deterministic_wire_identity ... ok
+test actions::wire_tests::workflow_observation_sends_the_finite_wire_profile_once ... ok
+test transport::header_tests::occurrence_and_wire_header_limits_reject_without_truncation ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 147 filtered out; finished in 0.01s
+
+exit=0 wall=15 revision=91094e5acb664dec77e7a5138736060a3de93fde

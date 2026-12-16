@@ -1,0 +1,2 @@
+rustc --edition=2024 -Dwarnings scripts/timer-oracle.rs -o /tmp/tp/timer-oracle
+exit=0 wall=1

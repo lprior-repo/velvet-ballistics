@@ -1,0 +1,6 @@
+cargo test --locked --doc --workspace
+   Compiling vb_core v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_core)
+error: couldn't create a temp dir: No space left on device (os error 28) at path "/home/claude/target-terra/debug/deps/rmetav0tdjH"
+
+error: could not compile `vb_core` (lib) due to 1 previous error
+exit=101 wall=6 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

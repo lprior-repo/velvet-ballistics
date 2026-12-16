@@ -1,0 +1,49 @@
+cargo test --locked -p vb_http --lib --all-features -- wire
+   Compiling syn v2.0.117
+   Compiling ring v0.17.14
+   Compiling serde_derive v1.0.228
+   Compiling zeroize v1.9.1
+   Compiling once_cell v1.21.4
+   Compiling rustls-pki-types v1.16.0
+   Compiling thiserror-impl v2.0.18
+   Compiling getrandom v0.2.17
+   Compiling untrusted v0.9.0
+   Compiling serde v1.0.228
+   Compiling bytes v1.11.1
+   Compiling thiserror v2.0.18
+   Compiling tempfile v3.27.0
+   Compiling rustls-webpki v0.103.17
+   Compiling http v1.5.0
+   Compiling rustls v0.23.46
+   Compiling httparse v1.10.1
+   Compiling subtle v2.6.1
+   Compiling base64 v0.23.1
+   Compiling rusty-fork v0.3.1
+   Compiling ureq-proto v0.7.1
+   Compiling cobs v0.3.0
+   Compiling webpki-roots v1.0.12
+   Compiling utf8-zero v0.8.1
+   Compiling arrayvec v0.7.6
+   Compiling percent-encoding v2.3.2
+   Compiling proptest v1.11.0
+   Compiling ureq v3.5.2
+   Compiling blake3 v1.8.5
+   Compiling postcard v1.1.3
+   Compiling vb_core v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_core)
+   Compiling vb_http v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_http)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 35.44s
+     Running unittests src/lib.rs (/home/claude/target-terra/debug/deps/vb_http-112b6dd667fadf51)
+
+running 8 tests
+test actions::wire_tests::request_digest_binds_each_finite_wire_and_projection_profile_field ... ok
+test decode::boundary_tests::decoded_key_bytes_not_escape_wire_length_determine_string_bounds ... ok
+test decode::boundary_tests::input_budget_counts_all_wire_bytes_including_trailing_whitespace ... ok
+test request_profile::tests::every_wire_or_projection_dimension_separates_serialized_identity ... ok
+test request_profile::tests::github_profile_has_exact_finite_wire_and_projection_constants ... ok
+test request_profile::tests::profile_serialization_has_a_literal_deterministic_wire_identity ... ok
+test actions::wire_tests::workflow_observation_sends_the_finite_wire_profile_once ... ok
+test transport::header_tests::occurrence_and_wire_header_limits_reject_without_truncation ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 147 filtered out; finished in 0.01s
+
+exit=0 wall=36 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

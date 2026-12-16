@@ -1,0 +1,11 @@
+rustc --edition=2024 -Dwarnings --test scripts/reservation-oracle.rs -o /tmp/tp/ro-tests && /tmp/tp/ro-tests; rustc --edition=2024 -Dwarnings scripts/reservation-oracle.rs -o /tmp/tp/ro && /tmp/tp/ro /tmp/tp/res.dot > /tmp/tp/rows.txt && diff -u crates/vb_runtime/tests/fixtures/shard_reservations.txt /tmp/tp/rows.txt && echo FIXTURE_IDENTICAL; wc -l /tmp/tp/rows.txt
+
+running 2 tests
+test graph::tests::redirect_requires_one_edge_and_a_new_destination ... ok
+test graph::tests::validates_live_and_durable_sets_independently ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+FIXTURE_IDENTICAL
+35 /tmp/tp/rows.txt
+exit=0 wall=1

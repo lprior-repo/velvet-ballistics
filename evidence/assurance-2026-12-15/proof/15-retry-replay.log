@@ -1,0 +1,4 @@
+cargo dst replay-retry /tmp/tp/rj/projection/retry-journal-traces.txt
+RetryJournal: 5296 fresh runs, counts by (width, mode, outcome): {(1, 0, 1): 40, (1, 0, 3): 288, (1, 1, 1): 40, (1, 1, 2): 72, (1, 1, 3): 216, (2, 0, 1): 144, (2, 0, 3): 2176, (2, 1, 1): 144, (2, 1, 2): 272, (2, 1, 3): 1904}
+RetryJournal replay passed 5296 transitions
+exit=0 wall=120

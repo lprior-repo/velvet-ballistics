@@ -1,0 +1,40 @@
+bash scripts/forbidden-scan.sh
+error[E0583]: file not found for module `command`
+ --> /home/claude/wt/terra-evidence/scripts/forbidden_scan.rs:5:1
+  |
+5 | mod command;
+  | ^^^^^^^^^^^^
+  |
+  = help: to create the module `command`, create file "/home/claude/wt/terra-evidence/scripts/command.rs" or "/home/claude/wt/terra-evidence/scripts/command/mod.rs"
+  = note: if there is a `mod command` elsewhere in the crate already, import it with `use crate::...` instead
+
+error[E0583]: file not found for module `patterns`
+ --> /home/claude/wt/terra-evidence/scripts/forbidden_scan.rs:6:1
+  |
+6 | mod patterns;
+  | ^^^^^^^^^^^^^
+  |
+  = help: to create the module `patterns`, create file "/home/claude/wt/terra-evidence/scripts/patterns.rs" or "/home/claude/wt/terra-evidence/scripts/patterns/mod.rs"
+  = note: if there is a `mod patterns` elsewhere in the crate already, import it with `use crate::...` instead
+
+error[E0583]: file not found for module `scan`
+ --> /home/claude/wt/terra-evidence/scripts/forbidden_scan.rs:7:1
+  |
+7 | mod scan;
+  | ^^^^^^^^^
+  |
+  = help: to create the module `scan`, create file "/home/claude/wt/terra-evidence/scripts/scan.rs" or "/home/claude/wt/terra-evidence/scripts/scan/mod.rs"
+  = note: if there is a `mod scan` elsewhere in the crate already, import it with `use crate::...` instead
+
+error[E0583]: file not found for module `types`
+ --> /home/claude/wt/terra-evidence/scripts/forbidden_scan.rs:8:1
+  |
+8 | mod types;
+  | ^^^^^^^^^^
+  |
+  = help: to create the module `types`, create file "/home/claude/wt/terra-evidence/scripts/types.rs" or "/home/claude/wt/terra-evidence/scripts/types/mod.rs"
+  = note: if there is a `mod types` elsewhere in the crate already, import it with `use crate::...` instead
+
+For more information about this error, try `rustc --explain E0583`.
+error: could not compile `vb-forbidden-scan-runner` (bin "vb-forbidden-scan-runner") due to 4 previous errors
+exit=101 wall=0 revision=91094e5acb664dec77e7a5138736060a3de93fde

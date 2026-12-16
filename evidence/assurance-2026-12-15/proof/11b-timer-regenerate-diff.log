@@ -1,0 +1,6 @@
+/tmp/tp/timer-oracle /tmp/tp/timer.dot > /tmp/tp/timer-traces.txt && wc -l /tmp/tp/timer-traces.txt crates/vb_runtime/tests/fixtures/timer_authority.txt && diff -u crates/vb_runtime/tests/fixtures/timer_authority.txt /tmp/tp/timer-traces.txt && echo FIXTURE_IDENTICAL
+  53 /tmp/tp/timer-traces.txt
+  53 crates/vb_runtime/tests/fixtures/timer_authority.txt
+ 106 total
+FIXTURE_IDENTICAL
+exit=0 wall=0

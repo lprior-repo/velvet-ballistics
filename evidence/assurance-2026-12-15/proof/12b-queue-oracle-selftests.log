@@ -1,0 +1,8 @@
+rustc --edition=2024 -Dwarnings --test scripts/queue-crash-oracle.rs -o /tmp/tp/qco-tests && QUEUE_CRASH_DOT=/tmp/tp/queue.dot /tmp/tp/qco-tests
+
+running 1 test
+test reject_malformed_tlc_graphs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+exit=0 wall=0

@@ -1,0 +1,4 @@
+rustc --edition=2024 -Dwarnings scripts/queue-crash-oracle.rs -o /tmp/tp/qco && /tmp/tp/qco /tmp/tp/queue.dot > /tmp/tp/prefixes.txt && diff -u crates/vb_storage/src/queue/writer/crash_prefixes.txt /tmp/tp/prefixes.txt && echo FIXTURE_IDENTICAL; wc -l /tmp/tp/prefixes.txt
+FIXTURE_IDENTICAL
+9 /tmp/tp/prefixes.txt
+exit=0 wall=1

@@ -1,0 +1,9 @@
+bash scripts/check-verus-production-binding.sh PWD  # verus 0.2026.12.13.c2ee748, rev 91094e5acb664dec77e7a5138736060a3de93fde
+================================================================
+  Verus production-binding audit (ABSOLUTE — no exceptions)
+================================================================
+  STRONG (direct crates/ binding): 4
+  WEAK (production_inner/ mirror): 33
+  VACUUM (no production binding):  0
+
+exit=0 wall=10

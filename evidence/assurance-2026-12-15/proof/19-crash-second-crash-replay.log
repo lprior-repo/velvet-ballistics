@@ -1,0 +1,12 @@
+cargo test --locked -p vb_storage --lib crash_dst::replay_survives_second_crash -- --ignored
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 42s
+     Running unittests src/lib.rs (/home/claude/target-terra/debug/deps/vb_storage-400f36c4830a138e)
+
+running 1 test
+test queue::writer::crash_dst::replay_survives_second_crash has been running for over 60 seconds
+test queue::writer::crash_dst::replay_survives_second_crash ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 77.22s
+
+exit=0 wall=240

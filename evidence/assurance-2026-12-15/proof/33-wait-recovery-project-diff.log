@@ -1,0 +1,3 @@
+rustc --edition=2024 -Dwarnings verification/wait-recovery-project.rs -o /tmp/tp/wrp && /tmp/tp/wrp /tmp/tp/wr.dot | diff - crates/vb_runtime/tests/fixtures/wait_recovery.txt
+FIXTURE_IDENTICAL
+exit=0 wall=1

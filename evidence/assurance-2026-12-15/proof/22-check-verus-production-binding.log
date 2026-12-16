@@ -1,0 +1,178 @@
+bash scripts/check-verus-production-binding.sh "$PWD"
+error[E0425]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:24:48
+   |
+24 | pub open spec fn rows(start: int, end: int) -> ISet<int> {
+   |                                                ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+24 - pub open spec fn rows(start: int, end: int) -> ISet<int> {
+24 + pub open spec fn rows(start: int, end: int) -> Set<int> {
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:31:46
+   |
+31 | pub open spec fn valid(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int) -> bool {
+   |                                              ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+31 - pub open spec fn valid(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int) -> bool {
+31 + pub open spec fn valid(b: Seq<int>, durable: Set<int>, groups: int, cursor: int) -> bool {
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:48:43
+   |
+48 | pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+   |                                           ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+48 - pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+48 + pub proof fn commit(b: Seq<int>, durable: Set<int>, groups: int, cursor: int, after: ISet<int>)
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:48:87
+   |
+48 | pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+   |                                                                                       ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+48 - pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+48 + pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: Set<int>)
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:87:27
+   |
+87 |     Ghost(durable): Ghost<ISet<int>>,
+   |                           ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+87 -     Ghost(durable): Ghost<ISet<int>>,
+87 +     Ghost(durable): Ghost<Set<int>>,
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:90:25
+   |
+90 |     Ghost(after): Ghost<ISet<int>>,
+   |                         ^^^^
+   |
+  --> vstd/set.rs:31:0
+   |
+   = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+   |
+90 -     Ghost(after): Ghost<ISet<int>>,
+90 +     Ghost(after): Ghost<Set<int>>,
+   |
+
+error[E0425]: cannot find type `ISet` in this scope
+   --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:123:43
+    |
+123 | pub proof fn retire(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+    |                                           ^^^^
+    |
+   --> vstd/set.rs:31:0
+    |
+    = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+    |
+123 - pub proof fn retire(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+123 + pub proof fn retire(b: Seq<int>, durable: Set<int>, groups: int, cursor: int)
+    |
+
+error[E0425]: cannot find type `ISet` in this scope
+   --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:142:44
+    |
+142 | pub proof fn restart(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+    |                                            ^^^^
+    |
+   --> vstd/set.rs:31:0
+    |
+    = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+    |
+142 - pub proof fn restart(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+142 + pub proof fn restart(b: Seq<int>, durable: Set<int>, groups: int, cursor: int)
+    |
+
+error[E0425]: cannot find type `ISet` in this scope
+   --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:172:44
+    |
+172 | pub proof fn mixed_run_projection(durable: ISet<int>, groups: int, cursor: int, i: int, j: int)
+    |                                            ^^^^
+    |
+   --> vstd/set.rs:31:0
+    |
+    = note: similarly named struct `Set` defined here
+help: a struct with a similar name exists
+    |
+172 - pub proof fn mixed_run_projection(durable: ISet<int>, groups: int, cursor: int, i: int, j: int)
+172 + pub proof fn mixed_run_projection(durable: Set<int>, groups: int, cursor: int, i: int, j: int)
+    |
+
+error[E0433]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:25:5
+   |
+25 |     ISet::new(|i: int| start <= i < end)
+   |     ^^^^ use of undeclared type `ISet`
+   |
+help: a struct with a similar name exists
+   |
+25 -     ISet::new(|i: int| start <= i < end)
+25 +     Set::new(|i: int| start <= i < end)
+   |
+
+error[E0433]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:41:18
+   |
+41 |         valid(b, ISet::empty(), 0, 0),
+   |                  ^^^^ use of undeclared type `ISet`
+   |
+help: a struct with a similar name exists
+   |
+41 -         valid(b, ISet::empty(), 0, 0),
+41 +         valid(b, Set::empty(), 0, 0),
+   |
+
+error[E0433]: cannot find type `ISet` in this scope
+  --> /home/claude/wt/terra-proof/verification/verus/queue_crash.rs:43:12
+   |
+43 |     assert(ISet::<int>::empty() =~= rows(0, b[0]));
+   |            ^^^^ use of undeclared type `ISet`
+   |
+help: a struct with a similar name exists
+   |
+43 -     assert(ISet::<int>::empty() =~= rows(0, b[0]));
+43 +     assert(Set::<int>::empty() =~= rows(0, b[0]));
+   |
+
+error: aborting due to 12 previous errors
+
+Some errors have detailed explanations: E0425, E0433.
+For more information about an error, try `rustc --explain E0425`.
+ERROR: queue Verus invocation failed
+exit=1 wall=383

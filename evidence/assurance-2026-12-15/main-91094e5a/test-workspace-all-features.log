@@ -1,0 +1,28 @@
+cargo test --locked --workspace --all-features --no-fail-fast
+   Compiling vb_core v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_core)
+   Compiling vb_validate v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_validate)
+   Compiling vb_storage v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_storage)
+   Compiling vb_expr v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_expr)
+   Compiling vb_yaml v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_yaml)
+   Compiling vb_runtime v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_runtime)
+   Compiling vb_compile v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_compile)
+   Compiling vb_ipc v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_ipc)
+   Compiling velvet-ballistics v0.1.0 (/home/claude/wt/terra-evidence/crates/velvet_ballistics)
+   Compiling velvet-ballistics-workspace-tests v0.1.0 (/home/claude/wt/terra-evidence/crates/workspace_tests)
+   Compiling velvet-ballistics-fuzz v0.1.0 (/home/claude/wt/terra-evidence/fuzz)
+   Compiling vb_http v0.1.0 (/home/claude/wt/terra-evidence/crates/vb_http)
+error: linking with `cc` failed: exit status: 1
+  |
+  = note:  "cc" "-m64" "/home/claude/target-terra/debug/deps/rustcVTnaW1/symbols.o" "<174 object files omitted>" "-Wl,--as-needed" "-Wl,-Bstatic" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib/{libtest-*,libgetopts-*,librustc_std_workspace_std-*}.rlib" "/home/claude/target-terra/debug/deps/{libproptest-69ffb09614896df8,libunarray-40f6bdefa18266d0,libregex_syntax-cd44ad0f93de0621,librand_xorshift-21999566017dccab,librusty_fork-f4da6fec976e7021,libwait_timeout-d9e1845003dc13a4,libfnv-f92f3866429d07f7,libquick_error-1796e918f27c8d86,libbit_set-4db9f55b08c574b2,libbit_vec-c0cf312af003a9a7,libvelvet_ballistics_workspace_tests-8bd2a26ef409fd47,libfjall-fa99cf7d74de8b30,libflume-8635237dc8ba3b06,libdashmap-8dfe9d4942f0aba5,liblock_api-d1d37f09ad02cdd4,libscopeguard-6e62551cfd863a5f,libhashbrown-891d00f4f424748d,libparking_lot_core-51eff29d3bd8f7c6,libsmallvec-e5a76d5c9118a81f,liblsm_tree-2b92539de786d824,liblz4_flex-e98a8666fca3892b,libtwox_hash-b265a9f5b3990183,libtempfile-d4383d56acc77517,libgetrandom-40f344f529d9b907,libfastrand-d0e6503adeda6168,libonce_cell-6a19dc6db25ae8e2,librustix-6a414d513e0f2b0b,libbitflags-6a1a4c9e6206f6d9,liblinux_raw_sys-05c7c178e6cf9858,librustc_hash-d127c0e3f0f4058b,libbyteview-b16f74b53e5f3946,libsfa-a589f4ff82c6628b,libxxhash_rust-3632373d4cffc1cb,liblog-d5b5a1145f92cb87,libself_cell-ec98b6ebe0a80488,libinterval_heap-b222a0e30a63218a,libcompare-278977404f90ace9,libcrossbeam_skiplist-34f33f4e43c7b8eb,libcrossbeam_epoch-efe0db0cba963a8e,libcrossbeam_utils-ccc84edacaadd735,libquick_cache-1dfd958c34d05fde,libhashbrown-2d2e099788006647,libvarint_rs-a7cd37bb405fcc26,libbyteorder_lite-02feb045648bd2e2,libserde_json-d61af656a737b73e,libmemchr-8707340f12931d42,libzmij-4be394fcd552b71b,libserde_yaml-8a1375d418ae0959,libryu-7c3cba70f93e93ac,libitoa-7513f2cf66bc818f,libunsafe_libyaml-0d785369ef8e26ad,librand-964c8db50aae31ad,librand_chacha-9cb00b460bb1b10f,libppv_lite86-5ad5fcaae3431e5f,libzerocopy-f8df1064069af3ec,librand_core-331e9e625a845e87,libgetrandom-8fd19837f98ab77a,liblibc-17d1ab9acad3a0d5,libcfg_if-f9f8fce67dfba441,libvb_core-51a9b1acd9ccd84e,libindexmap-5f5313c2fd603a8a,libequivalent-dd7e17ae47971c1c,libhashbrown-15ec1dcfa28f1a7f,libbytes-2aba55b6ba607015,libtime-eeacd85ac8fe1037,libpowerfmt-a06d5d34e88f8864,libnum_conv-28466fa64871de94,libderanged-92b6cb195553e0b3,libtime_core-acd5ba187777e494,libthiserror-3d675e995ef22fc8,libserde-23cfcbe6a0e0e980,libserde_core-e3150660e9725c94}.rlib" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib/{libstd-*,libpanic_unwind-*,libobject-*,libmemchr-*,libaddr2line-*,libgimli-*,libcfg_if-*,librustc_demangle-*,libstd_detect-*,libhashbrown-*,librustc_std_workspace_alloc-*,libminiz_oxide-*,libadler2-*,libunwind-*,liblibc-*,librustc_std_workspace_core-*,liballoc-*,libcore-*,libcompiler_builtins-*}.rlib" "-Wl,-Bdynamic" "-lgcc_s" "-lutil" "-lrt" "-lpthread" "-lm" "-ldl" "-lc" "-L" "/home/claude/target-terra/debug/deps/rustcVTnaW1/raw-dylibs" "-B<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld" "-fuse-ld=lld" "-Wl,--eh-frame-hdr" "-Wl,-z,noexecstack" "-L" "/home/claude/target-terra/debug/build/blake3-a5b8777e8644689f/out" "-L" "/home/claude/target-terra/debug/build/alloca-62087beb7b078238/out" "-L" "<sysroot>/lib/rustlib/x86_64-unknown-linux-gnu/lib" "-o" "/home/claude/target-terra/debug/deps/vb_f1_owned_root_bundle-38760a45a6b42c02" "-Wl,--gc-sections" "-pie" "-Wl,-z,relro,-z,now" "-nodefaultlibs"
+  = note: some arguments are omitted. use `--verbose` to show all linker arguments
+  = note: PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace and instructions to reproduce the bug.
+          collect2: fatal error: ld terminated with signal 7 [Bus error]
+          compilation terminated.
+          
+
+error: could not compile `velvet-ballistics-workspace-tests` (test "vb_f1_owned_root_bundle") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: failed to write file /home/claude/target-terra/debug/incremental/retry_tracker_differential-0gi4m3wc876k6/s-hp488mrdla-028dken-working/dep-graph.part.bin: No space left on device (os error 28)"
+
+error: could not compile `velvet-ballistics-workspace-tests` (test "retry_tracker_differential") due to 1 previous error
+exit=101 wall=257 revision=91094e5acb664dec77e7a5138736060a3de93fde

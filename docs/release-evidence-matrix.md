@@ -4,9 +4,9 @@
 
 | Item | Value |
 |---|---|
-| Revisions covered | `8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5` (column "8fbdb0ad") and `91094e5acb664dec77e7a5138736060a3de93fde` (column "91094e5a") |
+| Revisions covered | `8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5` (column "8fbdb0ad") and `91094e5acb664dec77e7a5138736060a3de93fde` (column "91094e5a"), and the candidate `a49a525540e4aa8d8af7b0df6b4868d4bddde875` (column "Candidate", section 8) |
 | origin/main compared against | `91094e5acb664dec77e7a5138736060a3de93fde` (checked immediately before the final commit) |
-| Date | 2026-12-15 UTC |
+| Date | 2026-12-15 and 2026-12-16 UTC |
 | Machine | 2 vCPU, 7 GB RAM, Linux x86-64, shared with four other agents compiling |
 | Toolchain | `rustc 1.97.0-nightly (52b6e2c20 2026-04-27)`, host x86_64-unknown-linux-gnu, LLVM 22.1.2, commit-hash `52b6e2c208b73276ccb36ec0b68456913a801c96`; `cargo 1.97.0-nightly (eb9b60f1f 2026-04-24)`; pinned by `rust-toolchain.toml` as `nightly-2026-04-28` |
 | Other tools | `moon 2.6.10` (installed via npm, not used to run tasks), node v22.23.5, ripgrep, flock, strace, java present. NOT installed: cargo-hack, cargo-nextest, cargo-llvm-cov, cargo-deny, cargo-audit, cargo-vet, cargo-fuzz, verus, kani, TLC jar |
@@ -31,49 +31,49 @@ Outside `crates/`: `.moon/tasks/all.yml`, `docs/deterministic-simulation.md`, ne
 
 ## 2. Matrix
 
-Commands run from the repository root. `cargo` commands use `--locked`. "Candidate" is `(lead to fill)` throughout.
+Commands run from the repository root. `cargo` commands use `--locked`. "Candidate" is `a49a5255`; section 8 lists its commands, numbers and logs.
 
 | Gate | Exact command | 8fbdb0ad | 91094e5a | Candidate | Key numbers | Log file (same name in both log directories unless noted) | Notes |
 |---|---|---|---|---|---|---|---|
-| Formatting | `cargo fmt --all -- --check` | passing | passing | (lead to fill) | exit 0 | `fmt.log` | |
-| Source length | `bash scripts/check-source-length.sh` | passing | passing | (lead to fill) | over_limit=0 in every category; production scanned 1713 warn 193 (8fbdb0ad), scanned 1715 warn 192 (91094e5a) | `script-check-source-length.log` | |
-| Test integrity | `bash scripts/check-test-integrity.sh` | passing | passing | (lead to fill) | exit 0 | `script-check-test-integrity.log` | |
-| Forbidden scan | `bash scripts/forbidden-scan.sh` | failed | failed | (lead to fill) | exit 101 | `script-forbidden-scan.log` | Tool failure, see section 6. Not named by RELEASE_CHECKLIST.md or any Moon task |
-| No RUSTC_BOOTSTRAP | `bash scripts/check-no-rustc-bootstrap.sh` | passing | passing | (lead to fill) | exit 0 | `script-check-no-rustc-bootstrap.log` | |
-| Panic surface | `bash scripts/check-panic-surface.sh` | passing | passing | (lead to fill) | exit 0 | `script-check-panic-surface.log` | |
-| Ignored fallible results | `bash scripts/check-ignored-fallible-results.sh` | passing | passing | (lead to fill) | exit 0; fixture self-tests pass | `script-check-ignored-fallible-results.log` | |
-| Nightly features | `bash scripts/check-nightly-features.sh` | passing | passing | (lead to fill) | exit 0 | `script-check-nightly-features.log` | |
-| Workspace assertions | `bash scripts/check-workspace-assertions.sh` | passing | passing | (lead to fill) | exit 0 | `script-check-workspace-assertions.log` | |
-| Production-inner drift | `timeout 1200 bash scripts/check-production-inner-drift.sh` | failed | failed | (lead to fill) | 8fbdb0ad: 34 mirror files, 33 extern files, 1 drift finding (the native build step) | `script-check-production-inner-drift.log` | Tool failure: `verus` not installed. See section 6 |
-| Zero-test guard | `scripts/guard-zero-tests.sh` | unverified | unverified | (lead to fill) | | none | A wrapper that needs `-- <cargo test args>`; not a standalone gate. Not exercised |
-| Error exhaustiveness | `bash scripts/check-error-exhaustiveness.sh` | unverified | unverified | (lead to fill) | | none | Not run: needs a workspace_tests build (`cargo run`); builds were stopped by disk exhaustion |
-| Doc taint consistency | `bash scripts/check-doc-taint-consistency.sh` | unverified | unverified | (lead to fill) | | none | Same reason as above |
-| Safety lints present | `grep` of `Cargo.toml` | passing | unverified | (lead to fill) | see section 3 | n/a (inspection) | `Cargo.toml` is byte-identical between the two revisions |
-| Public release dry-run | `bash scripts/prepare-public-release.sh --dry-run` | passing | passing | (lead to fill) | exit 0 means the audit ran; it reports internal bloat that would ship, see section 5 | `prepare-public-release-dry-run.log` | Read-only |
-| Clippy, lib/bins/examples | `cargo clippy --locked --workspace --lib --bins --examples --all-features -- -D warnings` | passing | passing | (lead to fill) | exit 0 | `clippy-lib-bins-examples.log` | |
-| Clippy, all targets | `cargo clippy --locked --workspace --all-targets -- -D warnings` | passing | passing | (lead to fill) | exit 0 | `clippy-all-targets.log` | |
-| Check, all targets | `cargo check --locked --workspace --all-targets` | passing | passing | (lead to fill) | exit 0 | `cargo-check-all-targets.log` | |
-| Check, all targets and features (`cargo check-all`) | `cargo check --locked --workspace --all-targets --all-features` | passing | passing | (lead to fill) | exit 0 | `cargo-check-all-features.log` | `--no-default-features` and `cargo hack` feature powerset not run, see section 4 |
-| Compat: workspace_tests targets | `cargo test --locked -p velvet-ballistics-workspace-tests --all-features --test legacy_wire_decoder --test master_wire_contract --test postcard_envelope_wire_tests --test fjall_keyspace_manifest_tests --test restate_postcard_newtype_compat_tests --test run_admission_human_compat --test restate_storage_blackhat_fixture_corpus --test vb_c4hzw_legacy_admission --test vb_c4hzw_historical_replay --test vb_eyij7_migration_regression --test restate_explicit_migration_skeleton_tests --test restate_decode_error_taxonomy_tests` | passing | passing | (lead to fill) | 210 passed, 0 failed, 0 ignored, identical at both revisions (per-target counts below) | `compat-workspace-tests.log` | |
-| Compat: vb_storage lib | `cargo test --locked -p vb_storage --lib --all-features -- compat wire` | passing | passing | (lead to fill) | 26 passed, 0 failed, 0 ignored, 1993 filtered out | `compat-vb-storage-lib.log` | |
-| Compat: vb_http lib | `cargo test --locked -p vb_http --lib --all-features -- wire` | passing | passing | (lead to fill) | 8 passed, 0 failed, 0 ignored, 147 filtered out | `compat-vb-http-lib.log` | |
-| Full workspace tests | 8fbdb0ad: `cargo test --locked --workspace --all-features`; 91094e5a: same with `--no-fail-fast` | failed | failed | (lead to fill) | No `test result:` line was produced at either revision. Total passed, failed and ignored are therefore unknown | `test-workspace-all-features.log` | not completed (disk exhausted on a 2 vCPU / 7 GB host). Linker `Bus error` / `No space left on device`; classified infrastructure timeout/resource limit. No ignored-test list exists |
-| Doc tests | `cargo test --locked --doc --workspace` | failed | unverified | (lead to fill) | none | `test-doc-workspace.log` (baseline only) | 8fbdb0ad: not completed (disk exhausted on a 2 vCPU / 7 GB host), died in 6 s with `couldn't create a temp dir: No space left on device`. Not run at 91094e5a |
-| Benchmark build | `cargo bench --locked -p vb_core --bench aggregate_resource_budget --all-features --no-run`; `cargo bench --locked --workspace --no-run` | unverified | unverified | (lead to fill) | | `bench-build-vb_core.log`, `bench-build-workspace.log`, `benchmark-policy.log` exist in the 8fbdb0ad directory but are 0 bytes | Not run: the run was stopped before these commands started. The empty files are not evidence |
-| Benchmark regression policy | `cargo run --quiet --locked -p velvet-ballistics-workspace-tests --bin benchmark-policy --all-features -- --budget contracts/perf-budget.yaml --evidence evidence/benchmark-evidence.jsonl` | unverified | unverified | (lead to fill) | | see above | Not run. A Rust implementation exists; `scripts/check-benchmark-regression-policy.py` is Python and was not run (Python excluded by owner) |
-| Miri smoke | `bash scripts/run-miri-smoke.sh` then `bash scripts/check-miri-smoke-result.sh` | unverified | unverified | (lead to fill) | | none | Not run (resource limit, see section 4) |
-| LLVM coverage | Moon `coverage`: `cargo llvm-cov test -p vb_core --lib --all-features --lcov ...` (one test); release task `release-llvm-cov-workspace` | unverified | unverified | (lead to fill) | | none | `cargo-llvm-cov` not installed; not run |
-| Sanitizers | Moon `sanitizer-address-check` (build only): `RUSTFLAGS="-Zsanitizer=address" cargo test -Zbuild-std --target x86_64-unknown-linux-gnu --workspace --all-features --no-run`; release task `release-sanitizer-executable` runs the tests for vb_runtime, vb_ipc, vb_storage and workspace_tests | unverified | unverified | (lead to fill) | | none | A sanitizer gate IS defined in the repo. Not run (resource limit) |
-| Release build | `cargo build --locked --workspace --release` | unverified | unverified | (lead to fill) | | none | Not run |
-| Hardened build | `cargo build --workspace --profile hardened` | unverified | unverified | (lead to fill) | | none | Not run |
-| cargo audit / deny / vet | `cargo audit`, `cargo deny check`, `cargo vet` | unverified | unverified | (lead to fill) | | none | Tools not installed; not installed within the time budget |
-| Mutation testing | Moon `mutants-smoke`, `verify-dst-mutants`, `release-mutants-vb-core`, `verify-queue-verus-mutants` | skipped | skipped | (lead to fill) | | none | `skipped (owner instruction)`. Definitions intact, see section 3a |
-| Live Beads checks | Moon `remote-tracker`, `blocker-closure-evidence` | skipped | skipped | (lead to fill) | | none | `skipped (owner instruction)`. Definitions intact, see section 3a |
-| DST default campaign (`verify-dst`) | `cargo dst ...` via `scripts/check-dst.sh` | (lead to fill for the release candidate) | (lead to fill for the release candidate) | (lead to fill) | | | Run by the lead, not by this review |
-| `cargo dst release` | | (lead to fill for the release candidate) | (lead to fill for the release candidate) | (lead to fill) | | | |
-| TLC models | `verify-dst-models` | (lead to fill for the release candidate) | (lead to fill for the release candidate) | (lead to fill) | | | 91094e5a adds `StrictTimerRecovery` and rewrites four models in `specs/tla/` |
-| Verus registry (`bash scripts/verify-verus.sh`) | `bash scripts/verify-verus.sh` | unverified | passing (reported by lead, Verus 0.2026.12.13.c2ee748, toolchain 1.100.1) | (lead to fill) | exit 0, 38 passing targets | `proof-lead/verify-verus-91094e5a.log` (run by the lead, not by this review) | With Verus 0.2026.05.05.d03e906 three proofs do not compile. The repository does not pin a Verus version |
-| Verus production binding | `bash scripts/check-verus-production-binding.sh` | unverified | passing (reported by lead, same Verus version) | (lead to fill) | exit 0; STRONG 4 / WEAK 33 / VACUUM 0 | `proof-lead/verus-binding-91094e5a.log` (run by the lead) | Not run at 8fbdb0ad |
+| Formatting | `cargo fmt --all -- --check` | passing | passing | passing | exit 0 | `fmt.log` | |
+| Source length | `bash scripts/check-source-length.sh` | passing | passing | passing | over_limit=0 in every category; production scanned 1713 warn 193 (8fbdb0ad), scanned 1715 warn 192 (91094e5a) | `script-check-source-length.log` | |
+| Test integrity | `bash scripts/check-test-integrity.sh` | passing | passing | passing | exit 0 | `script-check-test-integrity.log` | |
+| Forbidden scan | `bash scripts/forbidden-scan.sh` | failed | failed | unverified | exit 101 | `script-forbidden-scan.log` | Tool failure, see section 6. Not named by RELEASE_CHECKLIST.md or any Moon task |
+| No RUSTC_BOOTSTRAP | `bash scripts/check-no-rustc-bootstrap.sh` | passing | passing | passing | exit 0 | `script-check-no-rustc-bootstrap.log` | |
+| Panic surface | `bash scripts/check-panic-surface.sh` | passing | passing | passing | exit 0 | `script-check-panic-surface.log` | |
+| Ignored fallible results | `bash scripts/check-ignored-fallible-results.sh` | passing | passing | passing | exit 0; fixture self-tests pass | `script-check-ignored-fallible-results.log` | |
+| Nightly features | `bash scripts/check-nightly-features.sh` | passing | passing | passing | exit 0 | `script-check-nightly-features.log` | |
+| Workspace assertions | `bash scripts/check-workspace-assertions.sh` | passing | passing | passing | exit 0 | `script-check-workspace-assertions.log` | |
+| Production-inner drift | `timeout 1200 bash scripts/check-production-inner-drift.sh` | failed | failed | unverified | 8fbdb0ad: 34 mirror files, 33 extern files, 1 drift finding (the native build step) | `script-check-production-inner-drift.log` | Tool failure: `verus` not installed. See section 6 |
+| Zero-test guard | `scripts/guard-zero-tests.sh` | unverified | unverified | unverified | | none | A wrapper that needs `-- <cargo test args>`; not a standalone gate. Not exercised |
+| Error exhaustiveness | `bash scripts/check-error-exhaustiveness.sh` | unverified | unverified | unverified | | none | Not run: needs a workspace_tests build (`cargo run`); builds were stopped by disk exhaustion |
+| Doc taint consistency | `bash scripts/check-doc-taint-consistency.sh` | unverified | unverified | unverified | | none | Same reason as above |
+| Safety lints present | `grep` of `Cargo.toml` | passing | unverified | unverified | see section 3 | n/a (inspection) | `Cargo.toml` is byte-identical between the two revisions |
+| Public release dry-run | `bash scripts/prepare-public-release.sh --dry-run` | passing | passing | unverified | exit 0 means the audit ran; it reports internal bloat that would ship, see section 5 | `prepare-public-release-dry-run.log` | Read-only |
+| Clippy, lib/bins/examples | `cargo clippy --locked --workspace --lib --bins --examples --all-features -- -D warnings` | passing | passing | passing | exit 0 | `clippy-lib-bins-examples.log` | |
+| Clippy, all targets | `cargo clippy --locked --workspace --all-targets -- -D warnings` | passing | passing | passing | exit 0 | `clippy-all-targets.log` | |
+| Check, all targets | `cargo check --locked --workspace --all-targets` | passing | passing | unverified | exit 0 | `cargo-check-all-targets.log` | |
+| Check, all targets and features (`cargo check-all`) | `cargo check --locked --workspace --all-targets --all-features` | passing | passing | unverified | exit 0 | `cargo-check-all-features.log` | `--no-default-features` and `cargo hack` feature powerset not run, see section 4 |
+| Compat: workspace_tests targets | `cargo test --locked -p velvet-ballistics-workspace-tests --all-features --test legacy_wire_decoder --test master_wire_contract --test postcard_envelope_wire_tests --test fjall_keyspace_manifest_tests --test restate_postcard_newtype_compat_tests --test run_admission_human_compat --test restate_storage_blackhat_fixture_corpus --test vb_c4hzw_legacy_admission --test vb_c4hzw_historical_replay --test vb_eyij7_migration_regression --test restate_explicit_migration_skeleton_tests --test restate_decode_error_taxonomy_tests` | passing | passing | passing (within the full workspace run) | 210 passed, 0 failed, 0 ignored, identical at both revisions (per-target counts below) | `compat-workspace-tests.log` | |
+| Compat: vb_storage lib | `cargo test --locked -p vb_storage --lib --all-features -- compat wire` | passing | passing | passing (within the full workspace run) | 26 passed, 0 failed, 0 ignored, 1993 filtered out | `compat-vb-storage-lib.log` | |
+| Compat: vb_http lib | `cargo test --locked -p vb_http --lib --all-features -- wire` | passing | passing | passing (within the full workspace run) | 8 passed, 0 failed, 0 ignored, 147 filtered out | `compat-vb-http-lib.log` | |
+| Full workspace tests | 8fbdb0ad: `cargo test --locked --workspace --all-features`; 91094e5a: same with `--no-fail-fast` | failed | failed | passing | No `test result:` line was produced at either revision. Total passed, failed and ignored are therefore unknown | `test-workspace-all-features.log` | not completed (disk exhausted on a 2 vCPU / 7 GB host). Linker `Bus error` / `No space left on device`; classified infrastructure timeout/resource limit. No ignored-test list exists |
+| Doc tests | `cargo test --locked --doc --workspace` | failed | unverified | passing | none | `test-doc-workspace.log` (baseline only) | 8fbdb0ad: not completed (disk exhausted on a 2 vCPU / 7 GB host), died in 6 s with `couldn't create a temp dir: No space left on device`. Not run at 91094e5a |
+| Benchmark build | `cargo bench --locked -p vb_core --bench aggregate_resource_budget --all-features --no-run`; `cargo bench --locked --workspace --no-run` | unverified | unverified | passing (one benchmark target) | | `bench-build-vb_core.log`, `bench-build-workspace.log`, `benchmark-policy.log` exist in the 8fbdb0ad directory but are 0 bytes | Not run: the run was stopped before these commands started. The empty files are not evidence |
+| Benchmark regression policy | `cargo run --quiet --locked -p velvet-ballistics-workspace-tests --bin benchmark-policy --all-features -- --budget contracts/perf-budget.yaml --evidence evidence/benchmark-evidence.jsonl` | unverified | unverified | failed | | see above | Not run. A Rust implementation exists; `scripts/check-benchmark-regression-policy.py` is Python and was not run (Python excluded by owner) |
+| Miri smoke | `bash scripts/run-miri-smoke.sh` then `bash scripts/check-miri-smoke-result.sh` | unverified | unverified | passing | | none | Not run (resource limit, see section 4) |
+| LLVM coverage | Moon `coverage`: `cargo llvm-cov test -p vb_core --lib --all-features --lcov ...` (one test); release task `release-llvm-cov-workspace` | unverified | unverified | unverified | | none | `cargo-llvm-cov` not installed; not run |
+| Sanitizers | Moon `sanitizer-address-check` (build only): `RUSTFLAGS="-Zsanitizer=address" cargo test -Zbuild-std --target x86_64-unknown-linux-gnu --workspace --all-features --no-run`; release task `release-sanitizer-executable` runs the tests for vb_runtime, vb_ipc, vb_storage and workspace_tests | unverified | unverified | unverified | | none | A sanitizer gate IS defined in the repo. Not run (resource limit) |
+| Release build | `cargo build --locked --workspace --release` | unverified | unverified | unverified | | none | Not run |
+| Hardened build | `cargo build --workspace --profile hardened` | unverified | unverified | unverified | | none | Not run |
+| cargo audit / deny / vet | `cargo audit`, `cargo deny check`, `cargo vet` | unverified | unverified | unverified | | none | Tools not installed; not installed within the time budget |
+| Mutation testing | Moon `mutants-smoke`, `verify-dst-mutants`, `release-mutants-vb-core`, `verify-queue-verus-mutants` | skipped | skipped | skipped | | none | `skipped (owner instruction)`. Definitions intact, see section 3a |
+| Live Beads checks | Moon `remote-tracker`, `blocker-closure-evidence` | skipped | skipped | skipped | | none | `skipped (owner instruction)`. Definitions intact, see section 3a |
+| DST default campaign (`verify-dst`) | `cargo dst ...` via `scripts/check-dst.sh` | passing | unverified | passing | | | Run by the lead, not by this review |
+| `cargo dst release` | `cargo dst release` | unverified | unverified | passing | 4,096 runtime seeds, 64 workflow seeds, 189 distinct passing tests | `candidate/a49a5255/dst-release.log` | See section 8 |
+| TLC models | `verify-dst-models` | passing (non-mutation parts) | passing (non-mutation parts) | passing (three runners; others unchanged since 91094e5a) | | | 91094e5a adds `StrictTimerRecovery` and rewrites four models in `specs/tla/` |
+| Verus registry (`bash scripts/verify-verus.sh`) | `bash scripts/verify-verus.sh` | unverified | passing (reported by lead, Verus 0.2026.12.13.c2ee748, toolchain 1.100.1) | passing | exit 0, 38 passing targets | `proof-lead/verify-verus-91094e5a.log` (run by the lead, not by this review) | With Verus 0.2026.05.05.d03e906 three proofs do not compile. The repository does not pin a Verus version |
+| Verus production binding | `bash scripts/check-verus-production-binding.sh` | unverified | passing (reported by lead, same Verus version) | passing | exit 0; STRONG 4 / WEAK 33 / VACUUM 0 | `proof-lead/verus-binding-91094e5a.log` (run by the lead) | Not run at 8fbdb0ad |
 
 ### Per-target counts for the compat workspace_tests run (identical at both revisions)
 
@@ -223,3 +223,36 @@ The drift log shows `verus: command not found`. The script's native-build step c
 - The repository is a shallow clone, so claims about revisions older than `28c15cfc` cannot be checked.
 - The candidate column is empty. The lead will rerun the gates on the release candidate and extend the table.
 - The Verus version is not pinned by the repository. Results differ by version: the two Verus rows record the version used by the lead; a different version may fail (three proofs do not compile with 0.2026.05.05.d03e906). Those rows are lead-reported and were not run by this review.
+
+## 8. Candidate `a49a5255`
+
+The lead ran these gates one at a time on `a49a525540e4aa8d8af7b0df6b4868d4bdddeb18`, which is main `91094e5a` plus the assurance commits. Logs are in `evidence/assurance-2026-12-15/candidate/a49a5255/`. Every cargo command ran with `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`. Debug information was switched off because the full workspace test build exhausted the disk with it on. Debug assertions and overflow checks stay enabled in these profiles.
+
+| Gate | Exact command | Status | Key numbers | Log |
+|---|---|---|---|---|
+| Formatting | `cargo fmt --all -- --check` | passing | exit 0 | `fmt.log` |
+| Seven script gates | `bash scripts/check-{source-length,test-integrity,no-rustc-bootstrap,panic-surface,ignored-fallible-results,nightly-features,workspace-assertions}.sh` | passing | exit 0 each | `script-*.log` |
+| Clippy, lib/bins/examples | `cargo clippy --locked --workspace --lib --bins --examples --all-features -- -D warnings` | passing | exit 0 | `clippy-lib-bins-examples.log` |
+| Clippy, all targets | `cargo clippy --locked --workspace --all-targets -- -D warnings` | passing | exit 0 | `clippy-all-targets.log` |
+| Full workspace tests | `cargo test --locked --workspace --all-features --no-fail-fast` | passing | 535 targets, 19,724 passed, 0 failed, 4 ignored | `test-workspace-all-features.log` |
+| Doc tests | `cargo test --locked --doc --workspace` | passing | 9 passed, 0 failed | `test-doc.log` |
+| Strict timer model | `bash scripts/check-strict-timer-model.sh` | passing | 70 generated, 33 distinct, fixture identical | `model-strict-timer.log` |
+| Wait recovery model | `bash scripts/check-wait-recovery-model.sh` | passing | 75,675 generated, 13,390 distinct, 820 transitions, fixture identical | `model-wait-recovery.log` |
+| Four runtime models | `bash scripts/check-runtime-models.sh` | passing | pinned counts match | `model-runtime-models.log` |
+| Verus registry | `bash scripts/verify-verus.sh` | passing | 38 targets, 0 errors, Verus `0.2026.12.13.c2ee748` | `verus-registry.log` |
+| Verus production binding | `bash scripts/check-verus-production-binding.sh "$PWD"` | passing | STRONG 4, WEAK 33, VACUUM 0 | `verus-production-binding.log` |
+| DST default campaign | `cargo dst` | passing | 128 runtime seeds, 8 workflow seeds, 189 distinct passing tests; wait simulation 1,064/1,064 transitions, 11/11 fault classes, digest `a7f61b3abbccaee4` | `dst-check.log` |
+| DST release campaign | `cargo dst release` | passing | 4,096 runtime seeds, 64 workflow seeds, 189 distinct passing tests; wait simulation 4,096 cases, 52,053 operations, 1,064/1,064 transitions, 11/11 fault classes, digest `fa78cc5a200a19b9`; 449 s | `dst-release.log` |
+| Miri smoke | `bash scripts/run-miri-smoke.sh` | passing | 1 test, exit 0 | `miri-smoke.log` |
+| Benchmark build | `cargo bench --locked -p vb_core --bench aggregate_resource_budget --all-features --no-run` | passing | exit 0; the workspace-wide benchmark build was not run | `bench-build.log` |
+| Benchmark regression policy | `cargo run --quiet --locked -p velvet-ballistics-workspace-tests --bin benchmark-policy --all-features -- --budget contracts/perf-budget.yaml --evidence evidence/benchmark-evidence.jsonl` | failed | exit 1: evidence measured at `e6c7e785` is stale for the candidate | `benchmark-policy.log` |
+
+The four ignored tests are `crash_child_marker`, `queue::writer::crash_dst::child_flush`, `queue::writer::crash_dst::replay_survives_second_crash` and `queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups`. The first two are subprocess entry points. The simulation campaign runs the last two with `--ignored --exact`.
+
+The crash, retry, reservation and timer model scripts interleave TLC with mutant runs, so they were not run as scripts on the candidate. Their non-mutation parts passed at `8fbdb0ad` and `91094e5a` (see `docs/proof-gaps.md`), and their specs, oracles and fixtures are unchanged since `91094e5a`.
+
+A run at `180f14d1`, three commits before the candidate, found two tests that fail when the suite runs as root: `parse_decode_error_invalid_keyspace_path` and `journal_open_fails_for_missing_directory`. Both opened a journal under `/nonexistent`, which root can create. They are test defects, and the candidate changes each to use a path below a regular file. The log is `candidate/test-workspace-all-features.pre-180f14d1.log`. Its third failure was the model comparison test, which was stale at that commit and was updated in the next one.
+
+The benchmark policy fails because it counts every file under `crates/vb_runtime/src` and `.moon/tasks/all.yml` as performance-relevant. The candidate adds test-only files there and one model runner to the Moon task. No production source changed since `91094e5a`. The gate needs the benchmarks measured again at the candidate on the benchmark host. This host is not suitable for that.
+
+Not run on the candidate: `cargo check` (covered by Clippy and the test build), the compatibility targets as a separate command (they are part of the full workspace run), the workspace-wide benchmark build, LLVM coverage, sanitizers, release and hardened builds, supply-chain tools, Kani, fuzzing, mutation testing and the live Beads checks. Bounded model checking and seed counts are evidence for the stated bounds and seeds only.

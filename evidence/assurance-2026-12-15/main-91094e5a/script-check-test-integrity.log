@@ -1,0 +1,3 @@
+bash scripts/check-test-integrity.sh
+test integrity: PASS base=91094e5acb664dec77e7a5138736060a3de93fde
+exit=0 wall=1 revision=91094e5acb664dec77e7a5138736060a3de93fde

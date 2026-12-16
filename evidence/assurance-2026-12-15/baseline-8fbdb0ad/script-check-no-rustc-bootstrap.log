@@ -1,0 +1,4 @@
+bash scripts/check-no-rustc-bootstrap.sh
+[check-no-rustc-bootstrap] scanning for RUSTC_BOOTSTRAP references...
+[check-no-rustc-bootstrap] OK: no RUSTC_BOOTSTRAP references found.
+exit=0 wall=0 revision=8fbdb0ad69348e7f782083b1d86c7611f4b1d3a5

@@ -1,0 +1,2 @@
+bash scripts/check-nightly-features.sh   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0; TLA+ tools 1.8.0; Verus 0.2026.12.13.c2ee748
+exit=0 wall=13 revision=a49a525540e4aa8d8af7b0df6b4868d4bddde875
