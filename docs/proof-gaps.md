@@ -141,3 +141,20 @@ For eligible scalar workflows, replay now checks the completed step against the 
 Another one-step cut used a retained numeric input. The previous summary path evaluated the expression without loading its input slot. Replay of an eligible scalar success now validates the retained roots against the admission digest and declared taints. The IPC regression checks both the resulting value and the journal suffix. This path does not extend replay to unbound inputs or arbitrary owned values.
 
 Two neighbouring prefixes, ending at `StepStarted` or `SlotWritten` for step 0, are also resumable. Their next tick fails the run durably without restarting the step.
+
+## 12. Recovery defects found by the commit-boundary census
+
+`commit_boundary_census` crashes eleven workflow shapes at every commit boundary on real Fjall (see `docs/deterministic-simulation.md`). No model covers these paths: `StrictTimerRecovery` and `WaitRecovery` describe one scalar-replay workflow, and `RecoveryReplay` has no waits, asks or summary path. The findings came from executing production code, not from a proof.
+
+Fixed, each with a census test that failed at `dd6ba1a5`:
+
+| Defect | Reachable by | Fix |
+|---|---|---|
+| A summary-path plan restarted a completed action or an answered timed ask and failed the run, or reported a pending timer for a resolved wait | one crash between the completion batch and the continuation batch, for a plan with input slots, an error handler, a retry or a timed ask | `recovery/full/completed_continuation.rs`: the seed continues at the step's unconditional successor |
+| The attempt after a recovered retry timer reused the failed attempt's fencing token | one crash while the retry timer is pending | `retry_delay_recovery.rs`: the counter is restored from the failed ticket |
+
+`missing_step_successor` still refuses a durable success at the recovered program counter when the journal does not end at that completion or the step's successor is conditional.
+
+Open: summary-path frame hydration (`hydrate_shape_checked_run_frame_with_inputs` in `crates/vb_runtime/src/recovery/frame.rs`) restores step states, slots and the program counter only. After a recovery at a pending ask, action or wait the frame has executed 0 and parallel limit 65,535. The action sequence number restarts, so a retried ticket gets a different idempotency key, and the journal byte count is off. A retry checkpoint written afterwards is rejected by the next recovery. The census pins the seven affected shape boundaries, the three differing rows of the retry history and the thirteen failing retry chains. The fix needs the summary path to rebuild these counters from the journal, with the same rule scalar replay gets from the engine.
+
+`PO-VERUS-018` proves classification over assumed specifications, and the bounded models stop at scalar-replay workflows, so neither could see these defects.

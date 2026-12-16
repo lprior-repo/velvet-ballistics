@@ -214,6 +214,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "migrated_submission_checks_destination_capacity",
             "timer_dst_",
             "strict_restart_matrix_",
+            "commit_boundary_census_",
             "retry_dst::",
             "await_deadline_tests::",
             "private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once",

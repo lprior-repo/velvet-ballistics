@@ -331,6 +331,65 @@ input digest and the declared taint before evaluating the expression.
 The test verifies input 41, result 42 and one finish. It also tries a
 different input value and a different taint. Both must fail replay.
 
+### Recovery at every commit boundary
+
+`commit_boundary_census` asks one question of eleven workflow shapes: can
+the run recover from a crash after any commit? Each shape first runs
+uninterrupted through a journal that records the durable length after every
+commit. For each of those lengths the test seeds a fresh Fjall directory
+with that prefix, recovers, delivers the same answers, completions and timer
+fires, and requires the finished history to match the uninterrupted one.
+
+| Shape | Plan | Commit lengths |
+|---|---|---|
+| `ask` | constant, ask, finish | 4, 9, 12, 17 |
+| `action` | constant, action, finish | 4, 9, 10, 13 |
+| `wait_action` | constant, wait, action, finish | 4, 9, 10, 12, 13, 16 |
+| `retry` | action that fails once and succeeds on retry | 4, 9, 11, 14, 15, 18 |
+| `repeat` | two-iteration loop | 4, 15, 23 |
+| `pure` | constant, copy, finish | 4, 13 |
+| `input_action` | action with an input slot | 4, 6, 7, 10 |
+| `input_ask` | ask with an input slot | 4, 6, 9, 14 |
+| `input_wait` | wait with an input slot | 4, 9, 10, 13 |
+| `handler_action` | action with an unused error handler | 4, 9, 10, 13 |
+| `ask_deadline` | ask with a deadline, answered in time | 4, 12, 15, 20 |
+
+Seeded crash chains reopen one directory at several boundaries in turn.
+
+At `dd6ba1a5` five shapes failed at a legal commit boundary: `retry`,
+`input_action`, `input_wait`, `handler_action` and `ask_deadline`. In each,
+the journal ended at a completed action, a resolved wait or an answered
+ask, and the batch that starts the next step had not committed. Recovery
+restarted the finished step and failed the run. `input_wait` instead
+reported a pending timer and could not resume. These plans are outside
+scalar replay, so the summary path left the program counter on the finished
+step. Recovery now continues at that step's unconditional successor.
+
+The census also found that the attempt after a recovered retry timer reused
+the failed attempt's fencing token. Recovery now restores the counter from
+the failed ticket.
+
+### Open recovery defect
+
+Summary-path recovery does not restore the per-run counters. After a
+recovery at a pending ask, action or wait, the live frame has an executed
+count of 0 and a parallel limit of 65,535, where the uninterrupted run has
+its real count and limit. The action sequence number and the journal byte
+count are also wrong. Seven shape boundaries show it: `ask`, `retry`,
+`input_action`, `input_ask`, `input_wait`, `handler_action` and
+`ask_deadline`, each at its pending boundary.
+
+Two consequences are measured. The step budget is not enforced across such
+a crash. A retry scheduled after such a recovery carries a checkpoint and
+an idempotency key that a later recovery rejects, so the run cannot recover
+from a second crash. Thirteen of the 32 default seeded retry chains end
+that way, each with a crash at length 9 followed by a later one.
+
+Three tests pin this exactly and fail if it changes:
+`commit_boundary_census_recovered_step_accounting`,
+`commit_boundary_census_retry_exact_rows_match_reference` and
+`commit_boundary_census_retry_seeded_crash_chains`.
+
 ### Two-run queue replay
 
 The mixed-run trace keeps the three atomic groups from `specs/QueueCrash.tla`. The following table maps its one-based rows to journal keys and shows the only legal durable prefixes. Each pair is a run ID and an event sequence number.

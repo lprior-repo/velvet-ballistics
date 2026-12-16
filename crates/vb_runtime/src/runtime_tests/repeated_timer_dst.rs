@@ -452,3 +452,7 @@ mod strict_restart_matrix {
 mod wait_sim_dst {
     include!("wait_sim_dst.rs");
 }
+
+mod commit_boundary_census {
+    include!("commit_boundary_census.rs");
+}

@@ -129,7 +129,7 @@ fn refused(operation: &'static str) -> RuntimeError {
     RuntimeError::UnsupportedOperation { operation }
 }
 
-fn strict_runtime(port: SharedRuntimeJournal) -> TraceResult<Runtime> {
+pub(super) fn strict_runtime(port: SharedRuntimeJournal) -> TraceResult<Runtime> {
     Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
@@ -583,10 +583,10 @@ fn strict_restart_matrix_recovered_slots_and_taints_match_uninterrupted() -> Tes
 
 // Records the durable length after each journal call. A strict batch commits
 // in one Fjall write batch, so each recorded length is a commit boundary.
-struct CountingJournal {
-    inner: StorageRuntimeJournal,
-    db: Arc<FjallJournal>,
-    log: std::sync::Mutex<Vec<(&'static str, usize)>>,
+pub(super) struct CountingJournal {
+    pub(super) inner: StorageRuntimeJournal,
+    pub(super) db: Arc<FjallJournal>,
+    pub(super) log: std::sync::Mutex<Vec<(&'static str, usize)>>,
 }
 
 impl CountingJournal {
@@ -650,7 +650,7 @@ impl RuntimeJournal for CountingJournal {
 }
 
 // Short labels for rows, used in reports.
-fn label(row: &JournalEvent) -> String {
+pub(super) fn label(row: &JournalEvent) -> String {
     match row {
         JournalEvent::RunAccepted { .. } => "Accepted".into(),
         JournalEvent::RunAdmissionBudget { .. } => "AdmissionBudget".into(),
@@ -698,14 +698,14 @@ fn seed_journal(
 }
 
 // What one cold restart of an incomplete history did.
-struct Observation {
-    product: String,
-    resume: String,
-    tick: String,
-    state: Option<(StepIdx, u64)>,
-    combined: Rows,
+pub(super) struct Observation {
+    pub(super) product: String,
+    pub(super) resume: String,
+    pub(super) tick: String,
+    pub(super) state: Option<(StepIdx, u64)>,
+    pub(super) combined: Rows,
     // Set when the journal cannot be read back (for example a sequence gap).
-    unreadable: Option<String>,
+    pub(super) unreadable: Option<String>,
 }
 
 fn observe(
@@ -856,7 +856,7 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
 // rows rewritten, a second start, write or wait of a step already durable,
 // a step charged twice, a wait scheduled or resolved twice, or a pc ahead of
 // the durable evidence. Appended rows are the only thing allowed to change.
-fn violations(
+pub(super) fn violations(
     rows: &[JournalEvent],
     obs: &Observation,
     workflow: &CompiledWorkflow,
