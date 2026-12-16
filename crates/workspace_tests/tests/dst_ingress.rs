@@ -416,14 +416,16 @@ fn ipc_submission_survives_queued_restart() -> TestResult {
         calls: Vec::new(),
     };
     reject_invalid(&mut node, &mut resolver, submit)?;
-    // Lose first the command, then the queued rows. Redeliver the very same
-    // bytes only after proving that neither cut retained any admission data.
+    // In-process dispatch admits the run, but this harness owns the journal
+    // flush. Drop before and after execution without flushing the queued rows.
     for execute in [false, true] {
         try_assert_eq!(
             node.dispatch(&request, &mut resolver)?,
             IpcResponse::AcceptedRun { run_id: RUN.get() }
         )?;
-        node.idle()?;
+        try_assert_eq!(node.runtime.counters_snapshot().runs_submitted, 1)?;
+        try_assert_eq!(node.runtime.counters_snapshot().steps_executed, 0)?;
+        node.check_queue(4)?;
         node.empty_storage()?;
         if execute {
             node.complete()?;

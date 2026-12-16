@@ -43,7 +43,8 @@ fn journal_wrapped_error_delegates_to_inner_diagnostic_code() {
 }
 
 #[test]
-fn diagnostic_returns_eligible_and_blocked_runs() -> crate::test_assertions::TestResult {
+fn diagnostic_distinguishes_destructive_trim_from_no_snapshot() -> crate::test_assertions::TestResult
+{
     let (_temp, journal) = temp_journal()?;
     let run_a = RunId::new(10_000);
     let run_b = RunId::new(10_001);
@@ -77,46 +78,23 @@ fn diagnostic_returns_eligible_and_blocked_runs() -> crate::test_assertions::Tes
     let diag = journal.trim_eligibility_diagnostic(TrimPolicy::default())?;
 
     check_assert_eq!(diag.total_runs, 2, "should report 2 total runs");
-    check_assert_eq!(diag.eligible_runs, 1, "run A should be eligible");
-    check_assert_eq!(diag.blocked_runs, 1, "run B should be blocked");
-
-    let eligible = diag
-        .runs
-        .iter()
-        .find(|r| matches!(r, TrimEligibility::Eligible { run, .. } if run == &run_a));
-    let Some(&TrimEligibility::Eligible {
-        run: eligible_run, ..
-    }) = eligible
-    else {
-        return Err(format!(
-            "run A should be Eligible in diagnostic, got: {:?}",
-            diag.runs
-        )
-        .into());
-    };
-    check_assert_eq!(eligible_run, run_a, "eligible run must match run A");
-
-    let blocked = diag
-        .runs
-        .iter()
-        .find(|r| matches!(r, TrimEligibility::Blocked { run, .. } if run == &run_b));
-    let Some(&TrimEligibility::Blocked {
-        run: blocked_run, ..
-    }) = blocked
-    else {
-        return Err(format!(
-            "run B should be Blocked in diagnostic, got: {:?}",
-            diag.runs
-        )
-        .into());
-    };
-    check_assert_eq!(blocked_run, run_b, "blocked run must match run B");
+    check_assert_eq!(diag.eligible_runs, 0);
+    check_assert_eq!(diag.blocked_runs, 2);
+    check_assert_eq!(diag.total_events_trimmable, 0);
+    check_condition!(diag.runs.contains(&TrimEligibility::Blocked {
+        run: run_a,
+        blocker: TrimBlocker::DestructiveTrimDisabled,
+    }));
+    check_condition!(diag.runs.contains(&TrimEligibility::Blocked {
+        run: run_b,
+        blocker: TrimBlocker::NoDurableSnapshot,
+    }));
     Ok(())
 }
 
 #[test]
-fn diagnostic_reports_correct_safe_point_and_trimmable_count() -> crate::test_assertions::TestResult
-{
+fn diagnostic_reports_noop_safe_point_and_zero_trimmable_events()
+-> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(11_000);
     let digest = WorkflowDigest::from_bytes([0x66; DIGEST_BYTES]);
@@ -136,7 +114,7 @@ fn diagnostic_reports_correct_safe_point_and_trimmable_count() -> crate::test_as
 
     let snapshot = RunSnapshot {
         run,
-        seq: EventSeq::new(5),
+        seq: EventSeq::ZERO,
         workflow: digest,
         slots: vec![0u8],
         taint: vec![],
@@ -156,13 +134,9 @@ fn diagnostic_reports_correct_safe_point_and_trimmable_count() -> crate::test_as
     let Some((safe_point, trimmable)) = eligible else {
         return Err(format!("run should be Eligible in diagnostic, got {:?}", diag.runs).into());
     };
-    check_assert_eq!(safe_point, EventSeq::new(5), "safe point should be seq 5");
-    check_assert_eq!(trimmable, 5, "should report 5 trimmable events (0-4)");
-    check_assert_eq!(
-        diag.total_events_trimmable,
-        5,
-        "aggregate trimmable should be 5"
-    );
+    check_assert_eq!(safe_point, EventSeq::ZERO);
+    check_assert_eq!(trimmable, 0);
+    check_assert_eq!(diag.total_events_trimmable, 0);
     Ok(())
 }
 
@@ -258,62 +232,6 @@ fn diagnostic_blocks_recent_terminal_run_under_retention() -> crate::test_assert
 }
 
 #[test]
-fn diagnostic_allows_non_terminal_run_despite_retention() -> crate::test_assertions::TestResult {
-    let (_temp, journal) = temp_journal()?;
-    let run = RunId::new(14_000);
-    let workflow_id = WorkflowId::new(4);
-    let digest = WorkflowDigest::from_bytes([0x99; DIGEST_BYTES]);
-
-    let events: Vec<JournalEvent> = (0..3u16)
-        .map(|step| {
-            let i = u64::from(step);
-            if i == 0 {
-                make_event(run, i)
-            } else {
-                make_step_started(run, i, step.saturating_sub(1))
-            }
-        })
-        .collect();
-    journal.append_strict_batch(&events)?;
-    write_header_with_workflow(&journal, run, workflow_id, digest, 14_000)?;
-
-    let snapshot = RunSnapshot {
-        run,
-        seq: EventSeq::new(1),
-        workflow: digest,
-        slots: vec![0u8],
-        taint: vec![],
-    };
-    journal.put_snapshot(&snapshot)?;
-
-    let policy = TrimPolicy {
-        skip_noop_runs: true,
-        retain_last_n_terminal: 10,
-    };
-    let diag = journal.trim_eligibility_diagnostic(policy)?;
-
-    check_assert_eq!(diag.total_runs, 1);
-    check_assert_eq!(diag.eligible_runs, 1);
-    check_assert_eq!(diag.blocked_runs, 0);
-
-    let eligible = diag.runs.first().ok_or("should have one run result")?;
-    match eligible {
-        TrimEligibility::Eligible {
-            run: r,
-            safe_point,
-            events_trimmable,
-        } => {
-            check_assert_eq!(r, &run);
-            check_assert_eq!(safe_point, &EventSeq::new(1));
-            check_assert_eq!(events_trimmable, &1);
-        }
-
-        _ => return Err(format!("non-terminal run should be eligible, got {:?}", eligible).into()),
-    }
-    Ok(())
-}
-
-#[test]
 fn diagnostic_does_not_delete_events() -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(15_000);
@@ -341,19 +259,12 @@ fn diagnostic_does_not_delete_events() -> crate::test_assertions::TestResult {
     };
     journal.put_snapshot(&snapshot)?;
 
-    let before = journal.events_for_run(run)?;
-    check_assert_eq!(before.len(), 1, "events after snapshot should be 1 (seq 4)");
+    let before = journal.events_for_run_full(run)?;
+    check_assert_eq!(before, events);
 
     let _diag = journal.trim_eligibility_diagnostic(TrimPolicy::default())?;
 
-    let after = journal.events_for_run(run)?;
-    check_assert_eq!(
-        after.len(),
-        before.len(),
-        "diagnostic must not delete events, before={} after={}",
-        before.len(),
-        after.len()
-    );
+    check_assert_eq!(journal.events_for_run_full(run)?, before);
     Ok(())
 }
 

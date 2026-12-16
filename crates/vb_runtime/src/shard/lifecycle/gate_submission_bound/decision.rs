@@ -116,51 +116,9 @@ impl Shard {
         gate: GateId,
         record: BoundGateOutcomeRecord,
     ) -> RuntimeResult<()> {
-        self.checked_out_run_insert(run)?;
-        let projected = match self.append_bound_gate_failure_strict(record) {
-            Ok(Some(projected)) => projected,
-            Ok(None) => {
-                self.checked_out_run_remove(run);
-                return self.fail_bound_gate_run_on_budget(run, gate);
-            }
-            Err(error) => {
-                self.checked_out_run_remove(run);
-                return Err(error);
-            }
-        };
-        self.bound_open_gates.shift_remove(&gate);
-        let Some(mut state) = self.run_state_remove(run) else {
-            self.checked_out_run_remove(run);
-            return Err(RuntimeError::RunNotFound);
-        };
-        state.journal_bytes_written = projected;
-        let retry_step = state.frame.pc();
-        self.fail_run_state_with_retry_checkpoint(run, retry_step, state)?;
-        self.apply(run, RuntimeEvent::Fail)
-    }
-
-    fn fail_bound_gate_run_on_budget(&mut self, run: RunId, gate: GateId) -> RuntimeResult<()> {
-        let state = self.take_run_state(run)?;
-        let rollback = state.clone();
-        match self.fail_run_on_journal_budget(run, state, Vec::new()) {
-            Ok(()) => {}
-            Err(DriveApplyFailure::BeforeCommit(error)) => {
-                if let Err(rollback_error) = self.run_state_insert(run, rollback) {
-                    return Err(RuntimeError::rollback_failed(
-                        "bound_gate_journal_budget",
-                        error,
-                        rollback_error,
-                    ));
-                }
-                return Err(error);
-            }
-            Err(DriveApplyFailure::AfterCommit(error)) => {
-                self.bound_open_gates.shift_remove(&gate);
-                return Err(error);
-            }
-        }
-        self.bound_open_gates.shift_remove(&gate);
-        Err(RuntimeError::GateJournalBudgetExceeded { gate })
+        self.fail_gate_run(run, gate, |shard| {
+            shard.append_bound_gate_failure_strict(record)
+        })
     }
 
     pub(crate) fn escalate_timed_out_bound_gate(

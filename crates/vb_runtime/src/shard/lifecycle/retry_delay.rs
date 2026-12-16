@@ -2,11 +2,11 @@ impl Shard {
     fn resolving_retry_timer(&self, run: RunId, state: &RunState) -> bool {
         let step = state.frame.pc();
         self.pending_timer_get(run)
-            .is_some_and(|timer| timer.step == step)
-            && state
-                .workflow
-                .node(step)
-                .is_some_and(|node| node.retry.is_some())
+            .is_some_and(|timer| timer.step == step && timer.kind == PendingTimerKind::Wait)
+            && state.workflow.node(step).is_some_and(|node| {
+                matches!(node.kind, vb_core::CompiledNodeKind::Do { .. })
+                    && node.retry.is_some_and(|policy| policy.delay_ms > 0)
+            })
     }
 
     fn append_retry_timer_resolution(
@@ -56,22 +56,17 @@ impl Shard {
         Ok(Some(RetryTimerPlan { timer, event }))
     }
 
-    fn pending_retry_timer(&self, run: RunId, step: StepIdx) -> bool {
-        self.pending_timer_get(run)
-            .is_some_and(|timer| timer.step == step)
-            && self.run_state_get(run).is_some_and(|state| {
-                state.workflow.node(step).is_some_and(|node| {
-                    matches!(node.kind, vb_core::CompiledNodeKind::Do { .. })
-                        && node.retry.is_some()
-                })
-            })
+    fn pending_retry_timer(&self, run: RunId) -> bool {
+        self.run_state_get(run)
+            .is_some_and(|state| self.resolving_retry_timer(run, state))
     }
 
-    fn handle_retry_timer(&mut self, run: RunId, timer: PendingTimer) -> RuntimeResult<()> {
+    fn handle_retry_timer(&mut self, run: RunId) -> RuntimeResult<()> {
         self.can_retry(run)?;
         let mut state = self.take_run_state(run)?;
         let rollback = state.clone();
-        crate::shard::helpers::advance_after_timer_fire(&mut state, timer)?;
+        // Keep the due timer installed until its resolution and new ticket
+        // commit together. On refusal the original suspension remains live.
         let mut evidence = EvidenceCollector::new();
         let result = self.drive_state(run, &mut state, self.step_budget_per_tick, &mut evidence);
         match self.apply_drive_result(run, state, result, &mut evidence) {

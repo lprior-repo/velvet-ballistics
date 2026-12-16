@@ -101,6 +101,7 @@ pub enum IpcResponse {
     CountOutOfRange { actual: usize, limit: u32 },
     FrameError { message: String },
     RuntimeError { message: String },
+    SubmissionRefused { diagnostic: u16, message: String },
 }
 
 pub trait WorkflowResolver {

@@ -1,47 +1,4 @@
 #[test]
-fn trim_preserves_events_at_or_after_snapshot() -> crate::test_assertions::TestResult {
-    let (_temp, journal) = temp_journal()?;
-    let run = RunId::new(900);
-    let digest = WorkflowDigest::from_bytes([0xEF; DIGEST_BYTES]);
-
-    let events: Vec<JournalEvent> = (0..4u16)
-        .map(|step| {
-            let i = u64::from(step);
-            if i == 0 {
-                make_event(run, i)
-            } else {
-                make_step_started(run, i, step.saturating_sub(1))
-            }
-        })
-        .collect();
-    journal.append_strict_batch(&events)?;
-
-    let snapshot = RunSnapshot {
-        run,
-        seq: EventSeq::new(2),
-        workflow: digest,
-        slots: vec![0u8],
-        taint: vec![],
-    };
-    journal.put_snapshot(&snapshot)?;
-
-    let result = journal.trim_events_for_run(run, TrimPolicy::default())?;
-    check_assert_eq!(result.deleted_count, 2, "should delete events 0-1");
-    check_assert_eq!(result.status, TrimStatus::Trimmed);
-
-    let remaining = journal.events_for_run(run)?;
-    check_assert_eq!(remaining.len(), 1, "should preserve event 3 only");
-    for event in &remaining {
-        check_condition!(
-            event.seq().get() >= 3,
-            "event seq {} should be >= 2",
-            event.seq().get()
-        );
-    }
-    Ok(())
-}
-
-#[test]
 fn terminal_retention_blocks_recent_terminal_runs() -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(1000);
@@ -86,7 +43,8 @@ fn terminal_retention_blocks_recent_terminal_runs() -> crate::test_assertions::T
 }
 
 #[test]
-fn terminal_retention_allows_older_terminal_runs() -> crate::test_assertions::TestResult {
+fn older_terminal_runs_are_blocked_by_recovery_not_retention() -> crate::test_assertions::TestResult
+{
     let (_temp, journal) = temp_journal()?;
     let workflow_id = WorkflowId::new(1);
     let digest = WorkflowDigest::from_bytes([0x22; DIGEST_BYTES]);
@@ -122,9 +80,10 @@ fn terminal_retention_allows_older_terminal_runs() -> crate::test_assertions::Te
         retain_last_n_terminal: 3,
     };
 
-    let result = journal.trim_events_for_run(RunId::new(1), policy)?;
-    check_assert_eq!(result.status, TrimStatus::Trimmed);
-    check_assert_eq!(result.deleted_count, 1);
+    let oldest = RunId::new(1);
+    check_condition!(matches!(journal.trim_events_for_run(oldest, policy),
+        Err(TrimError::DestructiveTrimDisabled { run, cutoff_seq })
+            if run == oldest && cutoff_seq == EventSeq::new(1)));
     Ok(())
 }
 
@@ -159,16 +118,17 @@ fn non_terminal_runs_ignore_retention_policy() -> crate::test_assertions::TestRe
 
     let policy = TrimPolicy {
         skip_noop_runs: true,
-        retain_last_n_terminal: 0,
+        retain_last_n_terminal: 10,
     };
-    let result = journal.trim_events_for_run(run, policy)?;
-    check_assert_eq!(result.status, TrimStatus::Trimmed);
-    check_assert_eq!(result.deleted_count, 1);
+    check_condition!(matches!(
+        journal.trim_events_for_run(run, policy),
+        Err(TrimError::DestructiveTrimDisabled { .. })
+    ));
     Ok(())
 }
 
 #[test]
-fn replay_equivalence_after_trim() -> crate::test_assertions::TestResult {
+fn tail_replay_is_unchanged_after_refused_trim() -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(3000);
     let digest = WorkflowDigest::from_bytes([0x44; DIGEST_BYTES]);
@@ -194,31 +154,12 @@ fn replay_equivalence_after_trim() -> crate::test_assertions::TestResult {
     };
     journal.put_snapshot(&snapshot)?;
 
-    let trim_result = journal.trim_events_for_run(run, TrimPolicy::default())?;
-    check_assert_eq!(trim_result.deleted_count, 3, "should delete events 0-2");
-
-    let after_trim = journal.events_for_run(run)?;
-    check_assert_eq!(after_trim.len(), 2, "should preserve events 4-5");
-    for (i, event) in after_trim.iter().enumerate() {
-        let expected_seq = 4 + u64::try_from(i)?;
-        check_assert_eq!(
-            event.seq().get(),
-            expected_seq,
-            "event at index {} should have seq {}",
-            i,
-            expected_seq
-        );
-    }
-
-    for seq in 0..3u64 {
-        let key = crate::keys::run_event_key(run, EventSeq::new(seq))?;
-        let got = journal.events.get(key)?;
-        check_condition!(
-            got.is_none(),
-            "event seq {} should be deleted after trim, but was found: {:?}",
-            seq,
-            got
-        );
-    }
+    let before = journal.events_for_run(run)?;
+    check_assert_eq!(before, events.iter().skip(4).cloned().collect::<Vec<_>>());
+    check_condition!(matches!(
+        journal.trim_events_for_run(run, TrimPolicy::default()),
+        Err(TrimError::DestructiveTrimDisabled { .. })
+    ));
+    check_assert_eq!(journal.events_for_run(run)?, before);
     Ok(())
 }

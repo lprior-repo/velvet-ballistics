@@ -47,17 +47,6 @@ pub(super) fn completed_tail_step(
         {
             Some(*step)
         }
-        JournalEvent::AskTimedOutEvent { step, .. }
-            if matches!(
-                kind(*step),
-                Some(CompiledNodeKind::Ask {
-                    timeout_slot: vb_core::Deadline::Slot(_),
-                    ..
-                })
-            ) =>
-        {
-            Some(*step)
-        }
         JournalEvent::WaitResolvedEvent { step, .. }
             if matches!(
                 kind(*step),

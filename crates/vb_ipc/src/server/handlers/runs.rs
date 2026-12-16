@@ -6,7 +6,8 @@ use vb_core::workflow::CompiledWorkflow;
 use vb_runtime::runtime::Runtime;
 
 use super::{MAX_SUBMIT_INPUT_LEN, decode_payload, ipc_error_response, sanitize_runtime_error};
-use crate::server::{IpcResponse, WorkflowResolutionError, WorkflowResolver};
+use crate::server::{IpcResponse, IpcServerError, WorkflowResolutionError, WorkflowResolver};
+use vb_runtime::RuntimeError;
 
 use crate::{IpcCommand, SubmitRunPayload};
 
@@ -16,17 +17,37 @@ pub fn handle_submit_run(
     runtime: &mut Runtime,
     resolver: Option<&mut dyn WorkflowResolver>,
 ) -> IpcResponse {
-    let decoded = match decode_payload::<crate::IpcPayload>(payload) {
-        Ok(d) => d,
-        Err(response) => return response,
-    };
+    decode_submit(header.command, payload).map_or_else(
+        |response| response,
+        |submit| submit_resolved_workflow(header.command, submit, runtime, resolver),
+    )
+}
 
-    match (header.command, decoded) {
+pub(crate) fn handle_socket_submit(
+    command: IpcCommand,
+    payload: &[u8],
+    runtime: &mut Runtime,
+    resolver: Option<&mut dyn WorkflowResolver>,
+) -> Result<IpcResponse, IpcServerError> {
+    let submit = match decode_submit(command, payload) {
+        Ok(submit) => submit,
+        Err(response) => return Ok(response),
+    };
+    let run = submit.run_id;
+    let response = admit_submission(submit, runtime, resolver)?;
+    if matches!(response, IpcResponse::AcceptedRun { .. }) {
+        runtime
+            .persist_admitted_run(run)
+            .map_err(|source| IpcServerError::SubmissionFailed { source })?;
+    }
+    Ok(response)
+}
+
+fn decode_submit(command: IpcCommand, payload: &[u8]) -> Result<SubmitRunPayload, IpcResponse> {
+    match (command, decode_payload::<crate::IpcPayload>(payload)?) {
         (IpcCommand::SubmitRun, crate::IpcPayload::SubmitRun(submit))
-        | (IpcCommand::SubmitRunInline, crate::IpcPayload::SubmitRunInline(submit)) => {
-            submit_resolved_workflow(header.command, submit, runtime, resolver)
-        }
-        _ => IpcResponse::CommandPayloadMismatch,
+        | (IpcCommand::SubmitRunInline, crate::IpcPayload::SubmitRunInline(submit)) => Ok(submit),
+        _ => Err(IpcResponse::CommandPayloadMismatch),
     }
 }
 
@@ -45,23 +66,46 @@ pub fn submit_resolved_workflow(
     runtime: &mut Runtime,
     resolver: Option<&mut dyn WorkflowResolver>,
 ) -> IpcResponse {
+    if !matches!(command, IpcCommand::SubmitRun | IpcCommand::SubmitRunInline) {
+        return IpcResponse::CommandPayloadMismatch;
+    }
+    admit_submission(submit, runtime, resolver).unwrap_or_else(|error| IpcResponse::RuntimeError {
+        message: sanitize_runtime_error(&error),
+    })
+}
+
+fn admit_submission(
+    submit: SubmitRunPayload,
+    runtime: &mut Runtime,
+    resolver: Option<&mut dyn WorkflowResolver>,
+) -> Result<IpcResponse, IpcServerError> {
+    if submit.run_id.get() == 0 {
+        return Ok(IpcResponse::BadRequest);
+    }
     if let Some(response) = submit_input_error(&submit) {
-        return response;
+        return Ok(response);
     }
     let Some(resolver) = resolver else {
-        return IpcResponse::WorkflowResolutionRequired;
+        return Ok(IpcResponse::WorkflowResolutionRequired);
     };
     let resolved = match resolve_submission(&submit, resolver) {
         Ok(resolved) => resolved,
-        Err(response) => return response,
+        Err(response) => return Ok(response),
     };
-    match dispatch_submission(command, &submit, runtime, resolver, resolved) {
-        Ok(()) => IpcResponse::AcceptedRun {
-            run_id: submit.run_id.get(),
-        },
-        Err(response) => response,
+    resolver.prepare_runtime(runtime, &resolved.workflow);
+    let run = submit.run_id;
+    match runtime.admit_compiled_submission(
+        run,
+        resolved.workflow,
+        &resolved.inputs,
+        resolved.grants,
+        &resolved.contracts,
+    ) {
+        Ok(()) => Ok(IpcResponse::AcceptedRun { run_id: run.get() }),
+        Err(error) => submission_error(error),
     }
 }
+
 fn submit_input_error(submit: &SubmitRunPayload) -> Option<IpcResponse> {
     if submit.input.len() <= MAX_SUBMIT_INPUT_LEN {
         return None;
@@ -107,39 +151,27 @@ fn resolve_submission(
     })
 }
 
-fn dispatch_submission(
-    command: IpcCommand,
-    submit: &SubmitRunPayload,
-    runtime: &mut Runtime,
-    resolver: &mut dyn WorkflowResolver,
-    resolved: ResolvedSubmission,
-) -> Result<(), IpcResponse> {
-    if !matches!(command, IpcCommand::SubmitRun | IpcCommand::SubmitRunInline) {
-        return Err(IpcResponse::CommandPayloadMismatch);
+fn submission_error(error: RuntimeError) -> Result<IpcResponse, IpcServerError> {
+    match error {
+        RuntimeError::RunAlreadyExists
+        | RuntimeError::QueueFull
+        | RuntimeError::JournalFull { .. }
+        | RuntimeError::ActiveRunCapacityExceeded { .. }
+        | RuntimeError::ResourceQuotaExceeded { .. } => Ok(IpcResponse::SubmissionRefused {
+            diagnostic: error.diagnostic_code().code(),
+            message: sanitize_runtime_error(&error),
+        }),
+        RuntimeError::StorageJournalAppend { .. }
+        | RuntimeError::AdmissionHeaderPersistenceFailed { .. }
+        | RuntimeError::JournalPoisoned
+        | RuntimeError::RollbackFailed { .. }
+        | RuntimeError::ResourceAccountingUnderflow { .. }
+        | RuntimeError::UnsupportedAsyncStrictAck
+        | RuntimeError::EncodeFailed => Err(IpcServerError::SubmissionFailed { source: error }),
+        _ => Ok(IpcResponse::RuntimeError {
+            message: sanitize_runtime_error(&error),
+        }),
     }
-    resolver.prepare_runtime(runtime, &resolved.workflow);
-    submit_runtime(runtime, submit, resolved)
-}
-
-fn submit_runtime(
-    runtime: &mut Runtime,
-    submit: &SubmitRunPayload,
-    resolved: ResolvedSubmission,
-) -> Result<(), IpcResponse> {
-    let result = if resolved.contracts.is_empty() && resolved.grants.is_empty() {
-        runtime.submit_compiled_with_inputs(submit.run_id, resolved.workflow, resolved.inputs)
-    } else {
-        runtime.submit_direct_with_inputs_grants_and_contracts(
-            submit.run_id,
-            resolved.workflow,
-            resolved.inputs,
-            resolved.grants,
-            resolved.contracts,
-        )
-    };
-    result.map_err(|error| IpcResponse::RuntimeError {
-        message: sanitize_runtime_error(&error),
-    })
 }
 
 fn map_submit_inputs(

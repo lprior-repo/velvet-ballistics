@@ -30,29 +30,27 @@ fn trim_run_projection_preserves_exact_rows_fields_and_order() {
             TrimEligibility::Eligible {
                 run: RunId::new(71),
                 safe_point: EventSeq::new(13),
-                events_trimmable: 7,
+                events_trimmable: 0,
             },
             TrimEligibility::Blocked {
                 run: RunId::new(72),
                 blocker: TrimBlocker::NoDurableSnapshot,
             },
-            TrimEligibility::Eligible {
+            TrimEligibility::Blocked {
                 run: RunId::new(74),
-                safe_point: EventSeq::ZERO,
-                events_trimmable: 0,
+                blocker: TrimBlocker::DestructiveTrimDisabled,
             },
         ],
         total_runs: 4,
-        eligible_runs: 2,
-        blocked_runs: 2,
-        total_events_trimmable: 7,
+        eligible_runs: 1,
+        blocked_runs: 3,
+        total_events_trimmable: 0,
     };
     let expected = vec![
         serde_json::json!({"run": 73, "status": "blocked", "blocker": "retention_policy"}),
-        serde_json::json!({"run": 71, "status": "eligible", "safe_point": 13, "events_trimmable": 7}),
+        serde_json::json!({"run": 71, "status": "eligible", "safe_point": 13, "events_trimmable": 0}),
         serde_json::json!({"run": 72, "status": "blocked", "blocker": "no_durable_snapshot"}),
-        serde_json::json!({"run": 74, "status": "eligible", "safe_point": 0, "events_trimmable": 0}),
+        serde_json::json!({"run": 74, "status": "blocked", "blocker": "destructive_trim_disabled"}),
     ];
-    assert_eq!(build_trim_runs_json(&diagnostic), expected);
     assert_eq!(build_trim_runs_json(&diagnostic), expected);
 }

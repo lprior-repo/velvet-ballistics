@@ -41,6 +41,7 @@ fn code_registry_category_matches_numeric_high_byte() -> Result<(), String> {
             "NO_DURABLE_SNAPSHOT" => Some((0x4101, 0x41)),
             "INCOMPLETE_TRIM" => Some((0x4102, 0x41)),
             "RETENTION_POLICY_BLOCKS" => Some((0x4103, 0x41)),
+            "DESTRUCTIVE_TRIM_DISABLED" => Some((0x4104, 0x41)),
             "VERIFICATION_WARNING_SCHEMA_MISMATCH" => Some((0x5001, 0x50)),
             _ => None,
         };

@@ -86,7 +86,7 @@ pub(super) fn commands() -> Value {
         command(
             "events",
             run_query_command(
-                "List durable events for a run.",
+                "List durable events for a run. Filter by event lifecycle status, then limit rows in journal order.",
                 serde_json::json!({
                     "--status": event_status_flag(),
                     "--limit": {"type": "i64"}

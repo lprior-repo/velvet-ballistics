@@ -43,6 +43,7 @@ impl JournalError {
 
     pub const EMERGENCY_DENY_UNSUPPORTED_VERSION_CODE: DiagnosticCode = DiagnosticCode::new(0x4042);
     pub const EMERGENCY_DENY_MALFORMED_CODE: DiagnosticCode = DiagnosticCode::new(0x4043);
+    pub const APPEND_BEFORE_RETAINED_BASELINE_CODE: DiagnosticCode = DiagnosticCode::new(0x4044);
 
     pub const INVALID_CONFIG_CODE: DiagnosticCode = DiagnosticCode::new(0x4033);
     pub const UNSUPPORTED_READ_ONLY_CODE: DiagnosticCode = DiagnosticCode::new(0x4034);
@@ -57,6 +58,7 @@ impl JournalError {
             Self::KeyCapacity => Self::KEY_CAPACITY_CODE,
             Self::DuplicateEvent { .. } => Self::DUPLICATE_EVENT_CODE,
             Self::DuplicateStagedKey { .. } => Self::DUPLICATE_STAGED_KEY_CODE,
+            Self::AppendBeforeRetainedBaseline { .. } => Self::APPEND_BEFORE_RETAINED_BASELINE_CODE,
             Self::WriteLockPoisoned => Self::WRITE_LOCK_POISONED_CODE,
             Self::QueueCapacity => Self::QUEUE_CAPACITY_CODE,
             Self::QueueFull => Self::QUEUE_FULL_CODE,
@@ -141,6 +143,7 @@ impl JournalError {
             Self::KeyCapacity => "JOURNAL_KEY_CAPACITY",
             Self::DuplicateEvent { .. } => "DUPLICATE_EVENT",
             Self::DuplicateStagedKey { .. } => "JOURNAL_DUPLICATE_STAGED_KEY",
+            Self::AppendBeforeRetainedBaseline { .. } => "APPEND_BEFORE_RETAINED_BASELINE",
             Self::WriteLockPoisoned => "WRITE_LOCK_POISONED",
             Self::QueueCapacity => "QUEUE_CAPACITY_ZERO",
             Self::QueueFull => "JOURNAL_QUEUE_FULL",

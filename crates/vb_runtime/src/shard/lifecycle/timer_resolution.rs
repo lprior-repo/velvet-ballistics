@@ -20,22 +20,28 @@ impl Shard {
         Ok(current_timer)
     }
 
-    fn append_timer_resolution_event(
-        &mut self,
-        run: RunId,
-        timer: PendingTimer,
-    ) -> RuntimeResult<bool> {
-        let event = match timer.kind {
-            PendingTimerKind::Wait => RuntimeJournalEvent::WaitResolved {
+    fn handle_ask_timeout(&mut self, run: RunId, step: StepIdx) -> RuntimeResult<()> {
+        self.reserve_checked_out_run_slot(run)?;
+        self.reserve_terminal_run_slot(run)?;
+        let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
+        let attempt = state.run_attempt.get();
+        // Keep the run, timer, and answer authority intact until the terminal
+        // append commits, including the journal-budget failure fallback.
+        if self.append_command_journal_events(
+            run,
+            [
+                RuntimeJournalEvent::AskTimedOut { run, step },
+                RuntimeJournalEvent::RunFailed { run, attempt },
+            ],
+        )? {
+            self.record_command_journal_events(
                 run,
-                step: timer.step,
-            },
-            PendingTimerKind::Ask => RuntimeJournalEvent::AskTimedOut {
-                run,
-                step: timer.step,
-            },
-        };
-        self.append_command_journal_events(run, [event])
+                [RuntimeJournalEvent::RunFailed { run, attempt }],
+            )?;
+        }
+        let state = self.take_run_state(run)?;
+        self.fail_run_state_after_journaled(run, state)?;
+        self.apply(run, RuntimeEvent::Fail)
     }
 }
 

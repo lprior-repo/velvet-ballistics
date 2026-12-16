@@ -681,9 +681,17 @@ fn real_socket_both_submit_commands_preserve_three_scalar_kinds_and_finish_outpu
         )?;
         try_assert_eq!(
             runtime.pending_boundary_snapshot(4).command_queue_depth(),
-            1
+            0
         )?;
-        ensure!(journal.snapshot()?.is_empty())?;
+        let admitted = journal.snapshot()?;
+        ensure!(
+            matches!(admitted.first(), Some(RuntimeJournalEvent::RunSubmitted { run: id, .. }) if *id == run)
+        )?;
+        ensure!(
+            !admitted
+                .iter()
+                .any(|event| matches!(event, RuntimeJournalEvent::StepStarted { .. }))
+        )?;
         ensure!(runtime.tick_all()?)?;
         let events = journal.snapshot()?;
         let mut outputs = Vec::new();

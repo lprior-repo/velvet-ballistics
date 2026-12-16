@@ -31,17 +31,18 @@ impl Driver<'_> {
             node,
         )
         .map_err(|error| invalid(step, format!("{error:?}")))?;
-        let action = match concurrent.or(ask_failure_action(self.plan, &mut self.frame, node)?) {
-            Some(action) => action,
-            None => vb_core::replay::step::replay_step_with_collect(
-                node,
-                &mut self.frame,
-                &mut self.store,
-                self.plan,
-                &mut self.collect,
-            )
-            .map_err(|e| invalid(step, format!("artifact replay failed: {e:?}")))?,
-        };
+        let action =
+            match concurrent.or(suspension_failure_action(self.plan, &mut self.frame, node)?) {
+                Some(action) => action,
+                None => vb_core::replay::step::replay_step_with_collect(
+                    node,
+                    &mut self.frame,
+                    &mut self.store,
+                    self.plan,
+                    &mut self.collect,
+                )
+                .map_err(|e| invalid(step, format!("artifact replay failed: {e:?}")))?,
+            };
         mark_untimed_wait(step, &node.kind, &action, &mut self.frame)?;
         let prefix = self
             .plan
@@ -223,21 +224,12 @@ fn mark_untimed_wait(
     Ok(())
 }
 
-fn ask_failure_action(
+fn suspension_failure_action(
     plan: &vb_core::CompiledWorkflow,
     frame: &mut vb_core::RunFrame,
     node: &vb_core::CompiledNode,
 ) -> RecoveryResult<Option<ReplayAction>> {
-    let K::Ask {
-        prompt,
-        timeout_slot,
-    } = node.kind
-    else {
-        return Ok(None);
-    };
-    let Err(error) =
-        vb_core::engine::suspension::validate_ask_inputs(frame, prompt, timeout_slot.slot())
-    else {
+    let Err(error) = validate_suspension_inputs(frame, &node.kind) else {
         return Ok(None);
     };
     frame
@@ -250,5 +242,29 @@ fn ask_failure_action(
             Ok(Some(ReplayAction::Continue(frame.pc())))
         }
         _ => Err(invalid(node.id, error.to_string())),
+    }
+}
+
+fn validate_suspension_inputs(frame: &vb_core::RunFrame, kind: &K) -> vb_core::CoreResult<()> {
+    use vb_core::engine::suspension::{validate_ask_inputs, validate_numeric};
+    match *kind {
+        K::Ask {
+            prompt,
+            timeout_slot,
+        } => validate_ask_inputs(frame, prompt, timeout_slot.slot()),
+        K::WaitUntil { deadline_slot } => {
+            validate_numeric(*frame.read_slot(deadline_slot)?, "deadline")
+        }
+        K::WaitEvent {
+            event,
+            timeout_slot,
+        } => {
+            validate_numeric(*frame.read_slot(event)?, "event")?;
+            if let Some(slot) = timeout_slot.slot() {
+                validate_numeric(*frame.read_slot(slot)?, "timeout")?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
     }
 }

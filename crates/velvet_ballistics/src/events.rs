@@ -1,6 +1,8 @@
 use crate::app_impl::prelude::*;
 use crate::inspect::write_vb_kyyf_trace;
 use crate::replay::{event_to_json, write_locked_read_surface};
+use vb_core::workflow::LifecycleState;
+use vb_storage::JournalEvent;
 
 pub(crate) fn cmd_events(
     run_id: &str,
@@ -9,8 +11,6 @@ pub(crate) fn cmd_events(
     status: Option<EventStatus>,
     limit: Option<i64>,
 ) -> ExitCode {
-    let _status_filter = status.map(|value| value.as_str());
-    let _limit_filter = limit;
     let rid = match parse_run_id(run_id, output) {
         Ok(id) => id,
         Err(code) => return code,
@@ -31,67 +31,110 @@ pub(crate) fn cmd_events(
         }
     };
 
-    match journal.events_for_run(rid) {
-        Ok(events) => {
-            if events.is_empty() {
-                if output != OutputFormat::Text {
-                    json_error(
-                        &serde_json::json!({
-                            "success": false,
-                            "run_id": run_id,
-                            "status": "not_found",
-                            "events": [],
-                            "total": 0,
-                            "error": format!("run {run_id}: no events found")
-                        }),
-                        output,
-                    );
-                } else {
-                    errln!("run {run_id}: no events found");
-                }
-                return CliExitCode::ValidationFailed.into();
-            } else {
-                match output {
-                    OutputFormat::Yaml | OutputFormat::Postcard => {
-                        let event_list: Vec<serde_json::Value> =
-                            events.iter().map(event_to_json).collect();
-                        emit_json_or_return!(
-                            &serde_json::json!({
-                                "schema_version": cli_envelope::SCHEMA_VERSION,
-                                "kind": "events_report",
-                                "run_id": run_id,
-                                "events": event_list,
-                                "total": events.len()
-                            }),
-                            output,
-                        );
-                    }
-                    OutputFormat::Text => {
-                        for event in &events {
-                            print_event(event);
-                        }
-                        outln!("{} event(s) total", events.len());
-                        write_vb_kyyf_trace("events", run_id, events.len());
-                    }
-                }
-            }
+    match read_events(&journal, rid) {
+        Ok(Some(events)) => {
+            let limit = limit
+                .and_then(|value| usize::try_from(value).ok())
+                .unwrap_or(usize::MAX);
+            let selected = events
+                .iter()
+                .filter(|event| status.is_none_or(|status| event_status(event) == status.as_str()))
+                .take(limit);
+            emit_events(run_id, output, selected)
         }
-        Err(e) => {
-            if output != OutputFormat::Text {
+        Ok(None) => {
+            if output == OutputFormat::Text {
+                errln!("run {run_id}: no events found");
+            } else {
                 json_error(
                     &serde_json::json!({
                         "success": false,
-                        "error": format!("error reading events for run {run_id}: {e}")
+                        "run_id": run_id,
+                        "status": "not_found",
+                        "events": [],
+                        "total": 0,
+                        "error": format!("run {run_id}: no events found")
                     }),
                     output,
                 );
-            } else {
-                errln!("error reading events for run {run_id}: {e}");
             }
-            return CliExitCode::StorageError.into();
+            CliExitCode::ValidationFailed.into()
+        }
+        Err(error) => {
+            let message = format!("error reading events for run {run_id}: {error}");
+            if output == OutputFormat::Text {
+                errln!("{message}");
+            } else {
+                json_error(
+                    &serde_json::json!({"success": false, "error": message}),
+                    output,
+                );
+            }
+            CliExitCode::StorageError.into()
         }
     }
+}
 
+fn read_events(
+    journal: &vb_storage::FjallJournal,
+    run: vb_core::RunId,
+) -> vb_storage::trimming::TrimResult<Option<Vec<JournalEvent>>> {
+    let events = journal.events_for_run(run)?;
+    let known = !events.is_empty()
+        || journal.run_header(run)?.is_some()
+        || journal.latest_durable_snapshot_seq(run)?.is_some();
+    Ok(known.then_some(events))
+}
+
+// Use run lifecycle for journal rows, with admission pending and Ask timeouts failed.
+fn event_status(event: &JournalEvent) -> &'static str {
+    let state = match event {
+        JournalEvent::RunAccepted { .. }
+        | JournalEvent::RunAdmission { .. }
+        | JournalEvent::RunAdmissionBudget { .. }
+        | JournalEvent::TenantAdmissionEvent { .. }
+        | JournalEvent::CompatibilityDecisionEvent { .. }
+        | JournalEvent::RunBudgetOriginEvent { .. } => LifecycleState::Pending,
+        JournalEvent::AskTimedOutEvent { .. } => LifecycleState::Failed,
+        _ => vb_storage::journal::incident::event_to_lifecycle(event),
+    };
+    match state {
+        LifecycleState::Pending => "pending",
+        LifecycleState::Active => "active",
+        LifecycleState::WaitingAnswer => "waiting_answer",
+        LifecycleState::Cancelled => "cancelled",
+        LifecycleState::Completed => "completed",
+        LifecycleState::Failed => "failed",
+        _ => "active",
+    }
+}
+
+fn emit_events<'a>(
+    run_id: &str,
+    output: OutputFormat,
+    events: impl Iterator<Item = &'a JournalEvent>,
+) -> ExitCode {
+    match output {
+        OutputFormat::Text => {
+            let count = events.inspect(|event| print_event(event)).count();
+            outln!("{count} event(s) total");
+            write_vb_kyyf_trace("events", run_id, count);
+        }
+        OutputFormat::Yaml | OutputFormat::Postcard => {
+            let events: Vec<_> = events.map(event_to_json).collect();
+            let total = events.len();
+            emit_json_or_return!(
+                &serde_json::json!({
+                    "schema_version": cli_envelope::SCHEMA_VERSION,
+                    "kind": "events_report",
+                    "run_id": run_id,
+                    "events": events,
+                    "total": total
+                }),
+                output,
+            );
+        }
+    }
     ExitCode::SUCCESS
 }
 
@@ -115,6 +158,9 @@ pub(crate) fn print_event(event: &vb_storage::JournalEvent) {
                 step.get(),
                 output.get()
             );
+        }
+        vb_storage::JournalEvent::StepFailed { seq, step, .. } => {
+            outln!("  seq={}: StepFailed step={}", seq.get(), step.get());
         }
         vb_storage::JournalEvent::ActionScheduled {
             seq, step, action, ..
@@ -157,6 +203,9 @@ pub(crate) fn print_event(event: &vb_storage::JournalEvent) {
         }
         vb_storage::JournalEvent::AskAnsweredEvent { seq, step, .. } => {
             outln!("  seq={}: AskAnswered step={}", seq.get(), step.get());
+        }
+        vb_storage::JournalEvent::AskTimedOutEvent { seq, step, .. } => {
+            outln!("  seq={}: AskTimedOut step={}", seq.get(), step.get());
         }
         vb_storage::JournalEvent::RetryScheduledEvent { seq, step, .. } => {
             outln!("  seq={}: RetryScheduled step={}", seq.get(), step.get());

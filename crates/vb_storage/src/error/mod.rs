@@ -29,6 +29,12 @@ pub enum JournalError {
     DuplicateEvent { run: RunId, seq: EventSeq },
     #[error("duplicate journal event staged in the same batch for run {run:?} seq {seq:?}")]
     DuplicateStagedKey { run: RunId, seq: EventSeq },
+    #[error("cannot append event {seq:?} for run {run:?} before retained baseline {baseline:?}")]
+    AppendBeforeRetainedBaseline {
+        run: RunId,
+        seq: EventSeq,
+        baseline: EventSeq,
+    },
     #[error("journal write lock is poisoned")]
     WriteLockPoisoned,
     #[error("journal writer queue capacity must be non-zero")]

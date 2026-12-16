@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 use super::dispatch::dispatch_command_with_resolver;
+use super::handlers::runs::handle_socket_submit;
 use super::helpers::{MagicValidationState, validate_magic_early};
 use super::{
     ClientConnection, ClosePolicy, IpcResponse, IpcServer, IpcServerError, WorkflowResolver,
@@ -78,7 +79,12 @@ impl IpcServer {
             &mut client.read_buffer,
             super::frame_total_len(&request.header)?,
         )?;
-        let response = dispatch_command_with_resolver(&request.header, &payload, runtime, resolver);
+        let response = match request.header.command {
+            command @ (crate::IpcCommand::SubmitRun | crate::IpcCommand::SubmitRunInline) => {
+                handle_socket_submit(command, &payload, runtime, resolver)?
+            }
+            _ => dispatch_command_with_resolver(&request.header, &payload, runtime, resolver),
+        };
         let close = queue_response(client, registry, request.token, &request.header, &response)?;
         self.shutdown_requested |= matches!(response, IpcResponse::ShuttingDown);
         Ok(close)

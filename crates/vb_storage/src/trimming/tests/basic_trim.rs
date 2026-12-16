@@ -1,7 +1,7 @@
 #[test]
-fn trim_given_run_with_events_seq_0_to_9_and_snapshot_at_seq_5_trims_0_to_4()
+fn refused_destructive_trim_preserves_full_cold_recovery_after_reopen()
 -> crate::test_assertions::TestResult {
-    let (_temp, journal) = temp_journal()?;
+    let (temp, journal) = temp_journal()?;
     let run = RunId::new(100);
     let digest = WorkflowDigest::from_bytes([0xAB; DIGEST_BYTES]);
 
@@ -26,22 +26,17 @@ fn trim_given_run_with_events_seq_0_to_9_and_snapshot_at_seq_5_trims_0_to_4()
     };
     journal.put_snapshot(&snapshot)?;
 
-    let result = journal.trim_events_for_run(run, TrimPolicy::default())?;
+    let result = journal.trim_events_for_run(run, TrimPolicy::default());
+    check_condition!(
+        matches!(result, Err(TrimError::DestructiveTrimDisabled { run: actual, cutoff_seq })
+        if actual == run && cutoff_seq == EventSeq::new(5))
+    );
+    drop(journal);
 
-    check_assert_eq!(result.run, run);
-    check_assert_eq!(result.deleted_count, 5, "should delete events 0-4");
-    check_assert_eq!(result.cutoff_seq, EventSeq::new(5));
-    check_assert_eq!(result.status, TrimStatus::Trimmed);
-
-    let remaining = journal.events_for_run(run)?;
-    check_assert_eq!(remaining.len(), 4, "should preserve events 6-9");
-    for event in &remaining {
-        check_condition!(
-            event.seq().get() >= 6,
-            "event seq {} should be >= 6 (after snapshot at 5)",
-            event.seq().get()
-        );
-    }
+    let reopened = FjallJournal::open(&temp, None)?;
+    let mut tracker = crate::recovery::ActionReplayTracker::new();
+    let recovered = crate::recovery::recover_full_journal(&reopened, run, &mut tracker, &[], &[])?;
+    check_assert_eq!(recovered, events);
     Ok(())
 }
 
@@ -72,13 +67,26 @@ fn trim_given_run_already_trimmed_is_noop() -> crate::test_assertions::TestResul
     };
     journal.put_snapshot(&snapshot)?;
 
-    let result1 = journal.trim_events_for_run(run, TrimPolicy::default())?;
-    check_assert_eq!(result1.deleted_count, 5);
-    check_assert_eq!(result1.status, TrimStatus::Trimmed);
+    // Emulate the legacy format: only seq 5 survives, with no trim marker.
+    let mut legacy_trim = journal.database.batch();
+    for seq in 0..5 {
+        legacy_trim.remove(
+            &journal.events,
+            crate::keys::run_event_key(run, EventSeq::new(seq))?,
+        );
+    }
+    legacy_trim.commit()?;
 
-    let result2 = journal.trim_events_for_run(run, TrimPolicy::default())?;
-    check_assert_eq!(result2.deleted_count, 0);
-    check_assert_eq!(result2.status, TrimStatus::NoOp);
+    let result = journal.trim_events_for_run(run, TrimPolicy::default())?;
+    check_assert_eq!(
+        result,
+        TrimmedRunResult {
+            run,
+            deleted_count: 0,
+            cutoff_seq: snapshot.seq,
+            status: TrimStatus::NoOp,
+        }
+    );
     Ok(())
 }
 
@@ -108,7 +116,7 @@ fn trim_zero_deletes_returns_noop_when_skip_noop_disabled() -> crate::test_asser
     check_assert_eq!(
         result.deleted_count,
         0,
-        "no events should be deleted when snapshot is ahead"
+        "a snapshot at sequence zero has no prefix to delete"
     );
     check_assert_eq!(
         result.status,
@@ -136,7 +144,7 @@ fn trim_given_run_with_no_snapshot_returns_error() -> crate::test_assertions::Te
 }
 
 #[test]
-fn trim_preserves_run_header_and_snapshot() -> crate::test_assertions::TestResult {
+fn refused_trim_preserves_run_header_and_snapshot() -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(400);
     let digest = WorkflowDigest::from_bytes([0xEF; DIGEST_BYTES]);
@@ -163,7 +171,10 @@ fn trim_preserves_run_header_and_snapshot() -> crate::test_assertions::TestResul
     };
     journal.put_snapshot(&snapshot)?;
 
-    journal.trim_events_for_run(run, TrimPolicy::default())?;
+    check_condition!(matches!(
+        journal.trim_events_for_run(run, TrimPolicy::default()),
+        Err(TrimError::DestructiveTrimDisabled { .. })
+    ));
 
     let header = journal.run_header(run)?;
     let Some(header_rec) = header else {
@@ -204,7 +215,7 @@ fn trim_all_eligible_runs_skips_runs_without_snapshots() -> crate::test_assertio
 
     let snapshot_a = RunSnapshot {
         run: run_a,
-        seq: EventSeq::new(1),
+        seq: EventSeq::ZERO,
         workflow: digest,
         slots: vec![],
         taint: vec![],
@@ -213,27 +224,17 @@ fn trim_all_eligible_runs_skips_runs_without_snapshots() -> crate::test_assertio
 
     let results = journal.trim_all_eligible_runs(TrimPolicy::default())?;
 
-    check_assert_eq!(results.len(), 1, "only run A should be trimmed");
     check_assert_eq!(
-        results
-            .first()
-            .ok_or("results fixture index out of range")?
-            .run,
-        run_a
+        results,
+        vec![TrimmedRunResult {
+            run: run_a,
+            deleted_count: 0,
+            cutoff_seq: EventSeq::ZERO,
+            status: TrimStatus::NoOp,
+        }]
     );
-    check_assert_eq!(
-        results
-            .first()
-            .ok_or("results fixture index out of range")?
-            .deleted_count,
-        1
-    );
-
-    let remaining_a = journal.events_for_run(run_a)?;
-    check_assert_eq!(remaining_a.len(), 0);
-
-    let remaining_b = journal.events_for_run(run_b)?;
-    check_assert_eq!(remaining_b.len(), 2, "run B should be untouched");
+    check_assert_eq!(journal.events_for_run_full(run_a)?, events_a);
+    check_assert_eq!(journal.events_for_run_full(run_b)?, events_b);
     Ok(())
 }
 

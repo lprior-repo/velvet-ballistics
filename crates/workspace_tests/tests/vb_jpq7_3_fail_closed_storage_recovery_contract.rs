@@ -189,24 +189,6 @@ fn given_zero_replay_limit_when_constructed_then_limit_is_rejected_before_replay
 }
 
 #[test]
-fn given_snapshot_index_read_fails_when_events_for_run_starts_then_error_is_not_erased()
--> Result<(), String> {
-    let erases_trim_error = JOURNAL_REPLAY_SOURCE
-        .contains(".latest_durable_snapshot_seq(run)\n            .ok()")
-        || JOURNAL_REPLAY_SOURCE
-            .contains(".ok()\n            .flatten()\n            .unwrap_or(EventSeq::new(0))");
-    let defaults_after_lookup = JOURNAL_REPLAY_SOURCE.contains("unwrap_or(EventSeq::new(0))");
-
-    let propagates_snapshot_lookup =
-        JOURNAL_REPLAY_SOURCE.contains("latest_durable_snapshot_seq(run)?");
-
-    try_assert_eq!(erases_trim_error, false)?;
-    try_assert_eq!(defaults_after_lookup, false)?;
-    try_assert_eq!(propagates_snapshot_lookup, true)?;
-    Ok(())
-}
-
-#[test]
 fn given_public_hydration_tail_slot_cannot_be_dimensioned_when_recovery_runs_then_clean_taint_is_not_defaulted()
 -> Result<(), String> {
     let run = RunId::new(73_008);

@@ -1,5 +1,5 @@
 use crate::keys::decode_storage_key;
-use crate::trimming::helpers::snapshot_prefix_key;
+use crate::snapshots::decode_snapshot_seq;
 use crate::trimming::{
     TrimBlocker, TrimDiagnostic, TrimEligibility, TrimError, TrimPolicy, TrimResult, TrimStatus,
     TrimmedRunResult,
@@ -11,69 +11,38 @@ use vb_core::RunId;
 
 impl FjallJournal {
     pub fn latest_durable_snapshot_seq(&self, run: RunId) -> TrimResult<Option<EventSeq>> {
-        let prefix_key = snapshot_prefix_key(run);
-        let Some(item) = self.run_snapshot.prefix(prefix_key).next_back() else {
+        let view = self.database.snapshot();
+        let Some(item) = self.latest_snapshot_row(&view, run) else {
             return Ok(None);
         };
-        let (key, _) = item.into_inner().map_err(TrimError::from)?;
-        decode_snapshot_seq_for_trim(key.as_ref(), run).map(Some)
+        let key = item.key()?;
+        decode_snapshot_seq(key.as_ref(), run).map(Some)
     }
 
+    /// Refuses to remove any history while cold recovery requires replay from sequence zero.
+    ///
+    /// # Errors
+    /// Returns the applicable snapshot or retention error, or `DestructiveTrimDisabled`
+    /// if any events precede the snapshot. Storage and validation failures are propagated.
     pub fn trim_events_for_run(
         &self,
         run: RunId,
         policy: TrimPolicy,
     ) -> TrimResult<TrimmedRunResult> {
-        let Some(cutoff_seq) = self.latest_durable_snapshot_seq(run)? else {
-            return Err(TrimError::NoDurableSnapshot { run });
-        };
-
-        match self.snapshot(run, cutoff_seq)? {
-            Some(_) => {}
-            None => return Err(TrimError::NoDurableSnapshot { run }),
-        }
-
-        self.check_retention_policy(run, &policy)?;
-
-        let prefix_key = crate::keys::run_prefix_key(run)?;
-        let mut batch = self
-            .database
-            .batch()
-            .durability(Some(fjall::PersistMode::SyncAll));
-        let mut deleted_count: u64 = 0;
-
-        let mut key_buf: Vec<u8> = Vec::with_capacity(64);
-        for item in self.events.prefix(prefix_key) {
-            let key = item.key().map_err(TrimError::from)?;
-            let seq = decode_event_seq_for_trim(key.as_ref(), run, deleted_count)?;
-
-            if seq < cutoff_seq {
-                key_buf.clear();
-                key_buf.extend_from_slice(key.as_ref());
-                batch.remove(&self.events, key_buf.as_slice());
-                deleted_count = deleted_count.saturating_add(1);
-            }
-        }
-
-        if deleted_count == 0 {
-            return Ok(TrimmedRunResult {
-                run,
-                deleted_count: 0,
-                cutoff_seq,
-                status: TrimStatus::NoOp,
-            });
-        }
-
-        batch.commit()?;
-
+        let cutoff_seq = self.trim_noop_cutoff(run, &policy)?;
         Ok(TrimmedRunResult {
             run,
-            deleted_count,
+            deleted_count: 0,
             cutoff_seq,
-            status: TrimStatus::Trimmed,
+            status: TrimStatus::NoOp,
         })
     }
 
+    /// Reports no-op results for eligible runs. Runs blocked by policy, missing
+    /// snapshots, or full-journal recovery requirements are skipped.
+    ///
+    /// # Errors
+    /// Returns storage or validation errors encountered while inspecting runs.
     pub fn trim_all_eligible_runs(&self, policy: TrimPolicy) -> TrimResult<Vec<TrimmedRunResult>> {
         let headers = self.run_headers()?;
         let mut results = Vec::new();
@@ -81,8 +50,11 @@ impl FjallJournal {
         for header in headers {
             match self.trim_events_for_run(header.run, policy) {
                 Ok(result) => results.push(result),
-                Err(TrimError::NoDurableSnapshot { .. }) => continue,
-                Err(TrimError::RetentionPolicyBlocks { .. }) => continue,
+                Err(
+                    TrimError::NoDurableSnapshot { .. }
+                    | TrimError::RetentionPolicyBlocks { .. }
+                    | TrimError::DestructiveTrimDisabled { .. },
+                ) => continue,
                 Err(e) => return Err(e),
             }
         }
@@ -90,6 +62,10 @@ impl FjallJournal {
         Ok(results)
     }
 
+    /// Reports runs that would be no-ops and why other runs cannot be trimmed.
+    ///
+    /// # Errors
+    /// Returns storage or validation errors encountered while inspecting runs.
     pub fn trim_eligibility_diagnostic(
         &self,
         policy: TrimPolicy,
@@ -99,60 +75,25 @@ impl FjallJournal {
         let mut total_runs: u64 = 0;
         let mut eligible_runs: u64 = 0;
         let mut blocked_runs: u64 = 0;
-        let mut total_events_trimmable: u64 = 0;
 
         for header in headers {
             total_runs = total_runs.saturating_add(1);
-
-            let safe_point = match self.latest_durable_snapshot_seq(header.run) {
-                Ok(Some(seq)) => seq,
-                Ok(None) => {
-                    blocked_runs = blocked_runs.saturating_add(1);
-                    runs.push(TrimEligibility::Blocked {
-                        run: header.run,
-                        blocker: TrimBlocker::NoDurableSnapshot,
+            let run = header.run;
+            match self.trim_noop_cutoff(run, &policy) {
+                Ok(safe_point) => {
+                    eligible_runs = eligible_runs.saturating_add(1);
+                    runs.push(TrimEligibility::Eligible {
+                        run,
+                        safe_point,
+                        events_trimmable: 0,
                     });
-                    continue;
                 }
-                Err(e) => {
-                    return Err(JournalError::from(e));
-                }
-            };
-
-            if self.snapshot(header.run, safe_point)?.is_none() {
-                blocked_runs = blocked_runs.saturating_add(1);
-                runs.push(TrimEligibility::Blocked {
-                    run: header.run,
-                    blocker: TrimBlocker::NoDurableSnapshot,
-                });
-                continue;
-            }
-
-            match self.check_retention_policy(header.run, &policy) {
-                Ok(()) => {}
-                Err(TrimError::RetentionPolicyBlocks { .. }) => {
+                Err(error) => {
+                    let blocker = trim_blocker(error, &policy)?;
                     blocked_runs = blocked_runs.saturating_add(1);
-                    runs.push(TrimEligibility::Blocked {
-                        run: header.run,
-                        blocker: TrimBlocker::RetentionPolicy {
-                            retain_last_n_terminal: policy.retain_last_n_terminal,
-                        },
-                    });
-                    continue;
+                    runs.push(TrimEligibility::Blocked { run, blocker });
                 }
-                Err(e) => return Err(JournalError::from(e)),
             }
-
-            let events_trimmable = self.count_trimmable_events(header.run, safe_point)?;
-
-            eligible_runs = eligible_runs.saturating_add(1);
-            total_events_trimmable = total_events_trimmable.saturating_add(events_trimmable);
-
-            runs.push(TrimEligibility::Eligible {
-                run: header.run,
-                safe_point,
-                events_trimmable,
-            });
         }
 
         Ok(TrimDiagnostic {
@@ -160,37 +101,53 @@ impl FjallJournal {
             total_runs,
             eligible_runs,
             blocked_runs,
-            total_events_trimmable,
+            total_events_trimmable: 0,
         })
     }
 
-    fn count_trimmable_events(
-        &self,
-        run: RunId,
-        safe_point: EventSeq,
-    ) -> Result<u64, JournalError> {
-        let prefix_key = crate::keys::run_prefix_key(run)?;
-        let snap = self.database.snapshot();
-        let mut count: u64 = 0;
-
-        for item in snap.prefix(&self.events, prefix_key) {
-            let key = item.key().map_err(JournalError::from)?;
-            let seq =
-                decode_event_seq_for_trim(key.as_ref(), run, count).map_err(JournalError::from)?;
-
-            if seq < safe_point {
-                count = count.saturating_add(1);
-            }
+    fn trim_noop_cutoff(&self, run: RunId, policy: &TrimPolicy) -> TrimResult<EventSeq> {
+        let view = self.database.snapshot();
+        let snapshot = self
+            .latest_snapshot_in(&view, run)?
+            .ok_or(TrimError::NoDurableSnapshot { run })?;
+        self.check_retention_policy(run, policy)?;
+        if self.count_pre_snapshot_events(&view, run, snapshot.seq)? != 0 {
+            return Err(TrimError::DestructiveTrimDisabled {
+                run,
+                cutoff_seq: snapshot.seq,
+            });
         }
+        Ok(snapshot.seq)
+    }
 
-        Ok(count)
+    fn count_pre_snapshot_events(
+        &self,
+        view: &fjall::Snapshot,
+        run: RunId,
+        cutoff: EventSeq,
+    ) -> TrimResult<u64> {
+        let prefix = crate::keys::run_prefix_key(run)?;
+        view.prefix(&self.events, prefix)
+            .try_fold(0u64, |count, row| {
+                let key = row.key()?;
+                let seq = decode_event_seq_for_trim(key.as_ref(), run, count)?;
+                Ok(if seq < cutoff {
+                    count.saturating_add(1)
+                } else {
+                    count
+                })
+            })
     }
 }
 
-fn decode_snapshot_seq_for_trim(key: &[u8], run: RunId) -> TrimResult<EventSeq> {
-    match decode_storage_key(key) {
-        Ok(StorageKey::RunSnapshot { run: key_run, seq }) if key_run == run => Ok(seq),
-        _ => Err(TrimError::IncompleteTrim { deleted_count: 0 }),
+fn trim_blocker(error: TrimError, policy: &TrimPolicy) -> Result<TrimBlocker, JournalError> {
+    match error {
+        TrimError::NoDurableSnapshot { .. } => Ok(TrimBlocker::NoDurableSnapshot),
+        TrimError::RetentionPolicyBlocks { .. } => Ok(TrimBlocker::RetentionPolicy {
+            retain_last_n_terminal: policy.retain_last_n_terminal,
+        }),
+        TrimError::DestructiveTrimDisabled { .. } => Ok(TrimBlocker::DestructiveTrimDisabled),
+        other => Err(other.into()),
     }
 }
 

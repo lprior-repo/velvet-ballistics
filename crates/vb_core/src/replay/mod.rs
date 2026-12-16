@@ -91,8 +91,27 @@ impl<'a> ReplayEngine<'a> {
         store: &mut ValueStore,
         outcome: impl FnMut(&CompiledNode) -> Option<ReplaySuspensionOutcome>,
     ) -> Result<RunFrame, ReplayError> {
+        self.replay_frame_at_boundary_with_inputs(target_step, store, &[], outcome)
+    }
+
+    /// As in `replay_frame_at_boundary`, with caller-verified initial slots.
+    /// The store must resolve any handles used by the compiled plan or inputs.
+    ///
+    /// # Errors
+    /// Returns a replay error for invalid slots or a divergent execution path.
+    pub fn replay_frame_at_boundary_with_inputs(
+        &self,
+        target_step: StepIdx,
+        store: &mut ValueStore,
+        inputs: &[(SlotIdx, SlotValue, Taint)],
+        outcome: impl FnMut(&CompiledNode) -> Option<ReplaySuspensionOutcome>,
+    ) -> Result<RunFrame, ReplayError> {
         self.ensure_step_exists(target_step)?;
-        let run = self.new_replay_frame()?;
+        let mut run = self.new_replay_frame()?;
+        inputs.iter().try_for_each(|&(slot, value, taint)| {
+            run.write_slot_with_taint(slot, value, taint)
+                .map_err(engine_to_replay_err)
+        })?;
         self.replay_until(target_step, store, run, ReplayTargetMode::Boundary, outcome)
     }
 

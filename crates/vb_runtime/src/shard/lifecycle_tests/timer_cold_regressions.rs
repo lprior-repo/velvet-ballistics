@@ -243,10 +243,73 @@ fn strict_cold_timer_case(
         (PendingTimerKind::Wait, vb_storage::JournalEvent::WaitResolvedEvent { run: found, step: found_step, .. })
         | (PendingTimerKind::Ask, vb_storage::JournalEvent::AskTimedOutEvent { run: found, step: found_step, .. })
             if *found == run && *found_step == step)).count(), 1);
+    if kind == PendingTimerKind::Ask {
+        use vb_storage::JournalEvent;
+        proptest::prop_assert!(
+            matches!(
+                events.events.get(suspended.events.len()..),
+                Some([
+                    JournalEvent::AskTimedOutEvent { run: timed_out, step: expired, attempt: 1, .. },
+                    JournalEvent::RunFailedEvent { run: failed, attempt: 1, .. },
+                ]) if *timed_out == run && *failed == run && *expired == step
+            ),
+            "only the atomic Ask timeout and failure may follow suspension"
+        );
+    }
     let counters = runtime.counters_snapshot();
     proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
     proptest::prop_assert_eq!(cold_timer_events(&journal, run)?, events);
     proptest::prop_assert_eq!(runtime.counters_snapshot(), counters);
+    Ok(())
+}
+
+#[test]
+fn strict_fjall_legacy_standalone_ask_timeout_is_terminal_on_cold_recovery()
+-> proptest::test_runner::TestCaseResult {
+    use proptest::test_runner::TestCaseError;
+    let run = RunId::new(84_064);
+    let step = StepIdx::new(2);
+    let ColdTimerFixture {
+        runtime,
+        journal,
+        _directory,
+    } = hydrate_strict_cold_timer(
+        ask_workflow().ok_or_else(|| TestCaseError::fail("ask workflow"))?,
+        run,
+        step,
+        PendingTimerKind::Ask,
+        std::time::Duration::from_secs(10),
+    )?;
+    let events = journal.events_for_run_full(run)?;
+    let seq = events
+        .last()
+        .and_then(|event| event.seq().get().checked_add(1))
+        .ok_or_else(|| TestCaseError::fail("sequence after Ask schedule"))?;
+    let mut batch = journal.batch();
+    batch.append_event(&vb_storage::JournalEvent::AskTimedOutEvent {
+        run,
+        step,
+        seq: vb_storage::EventSeq::new(seq),
+        attempt: 1,
+    })?;
+    batch.commit()?;
+    let expected = cold_timer_events(&journal, run)?;
+    drop(runtime);
+    drop(journal);
+    let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(_directory.path(), None)?);
+    let mut runtime = strict_cold_timer_runtime(journal.clone())?;
+    proptest::prop_assert_eq!(
+        runtime.recover_and_resume(run),
+        Err(RuntimeError::RecoveryCannotResume {
+            reason: "terminal_state".into(),
+        })
+    );
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(
+        runtime.pending_boundary_snapshot(8).pending_timer_count(),
+        0
+    );
+    proptest::prop_assert_eq!(cold_timer_events(&journal, run)?, expected);
     Ok(())
 }
 

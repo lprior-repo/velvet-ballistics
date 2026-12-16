@@ -1,8 +1,46 @@
 mod ops;
 
-use crate::{error::JournalError, journal::FjallJournal};
+use crate::{
+    error::JournalError,
+    journal::FjallJournal,
+    keys::{decode_run_event_key, run_event_key, run_prefix_key},
+    snapshots::decode_snapshot_seq,
+    types::EventSeq,
+};
+use fjall::Readable;
+use vb_core::RunId;
 
 impl FjallJournal {
+    pub(crate) fn check_append_baseline(
+        &self,
+        run: RunId,
+        seq: EventSeq,
+    ) -> Result<(), JournalError> {
+        // Snapshots on complete histories are replay optimizations, not fences.
+        // Sequence zero, once present, cannot be removed by the current writer.
+        if self
+            .events
+            .contains_key(run_event_key(run, EventSeq::ZERO)?)?
+        {
+            return Ok(());
+        }
+        let view = self.database.snapshot();
+        let Some(snapshot_row) = self.latest_snapshot_row(&view, run) else {
+            return Ok(());
+        };
+        // Legacy trimming left no marker. Use the first retained event, not the
+        // latest snapshot (which may have advanced since the prefix was removed).
+        let baseline = match view.prefix(&self.events, run_prefix_key(run)?).next() {
+            Some(row) => decode_run_event_key(row.key()?.as_ref(), run)?.1,
+            // A cutoff beyond the last event could have removed every event.
+            None => decode_snapshot_seq(snapshot_row.key()?.as_ref(), run)?,
+        };
+        if seq < baseline {
+            return Err(JournalError::AppendBeforeRetainedBaseline { run, seq, baseline });
+        }
+        Ok(())
+    }
+
     pub fn persist_strict(&self) -> Result<(), JournalError> {
         #[cfg(test)]
         if self.consume_persist_failure_for_test() {

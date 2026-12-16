@@ -109,6 +109,40 @@ fn actual_startup_checks_present_names_and_retains_them_for_dynamic_workflow() -
 }
 
 #[test]
+fn actual_startup_skips_completed_secret_run_without_secret_name() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
+    let directory = tempfile::tempdir()?;
+    let workflow = workflow(KEY_A, true)?;
+    let run = RunId::new(88);
+    store(directory.path(), &[&workflow])?;
+    let (first, mut stream) = Server::start(directory.path(), &[KEY_A])?;
+    check_assert_eq!(
+        submit(&mut stream, &workflow, run, false)?,
+        vb_ipc::server::IpcResponse::AcceptedRun { run_id: run.get() }
+    );
+    answer(&mut stream, &workflow, run, 88)?;
+    first.stop()?;
+    let before = journal_events(directory.path(), run)?;
+    assert_answer_result(&before, 88)?;
+    check_condition!(matches!(
+        before.last(),
+        Some(vb_storage::JournalEvent::RunFinished { .. })
+    ));
+    let (reopened, mut stream) = Server::start(directory.path(), &[])?;
+    check_assert_eq!(
+        request(
+            &mut stream,
+            vb_ipc::IpcCommand::Health,
+            vb_ipc::IpcPayload::Health
+        )?,
+        vb_ipc::server::IpcResponse::Healthy
+    );
+    reopened.stop()?;
+    check_assert_eq!(journal_events(directory.path(), run)?, before);
+    Ok(())
+}
+
+#[test]
 fn actual_startup_missing_name_rejects_without_new_journal_evidence() -> TestResult {
     let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;

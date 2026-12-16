@@ -47,11 +47,7 @@ pub(crate) fn build_trim_runs_json(diag: &vb_storage::TrimDiagnostic) -> Vec<ser
                 }));
             }
             vb_storage::TrimEligibility::Blocked { run: r, blocker } => {
-                let blocker_name = match blocker {
-                    vb_storage::TrimBlocker::NoDurableSnapshot => "no_durable_snapshot",
-                    vb_storage::TrimBlocker::RetentionPolicy { .. } => "retention_policy",
-                    _ => "unknown",
-                };
+                let blocker_name = trim_blocker_name(blocker);
                 runs.push(serde_json::json!({
                     "run": r.get(),
                     "status": "blocked",
@@ -94,11 +90,7 @@ pub(crate) fn print_trim_summary_text(journal: &vb_storage::FjallJournal) {
                 );
             }
             vb_storage::TrimEligibility::Blocked { run: r, blocker } => {
-                let blocker_name = match blocker {
-                    vb_storage::TrimBlocker::NoDurableSnapshot => "no_durable_snapshot",
-                    vb_storage::TrimBlocker::RetentionPolicy { .. } => "retention_policy",
-                    _ => "unknown",
-                };
+                let blocker_name = trim_blocker_name(blocker);
                 outln!(
                     "doctor:   run {} blocked — blocker={}",
                     r.get(),
@@ -109,6 +101,15 @@ pub(crate) fn print_trim_summary_text(journal: &vb_storage::FjallJournal) {
                 outln!("doctor:   unknown trim eligibility");
             }
         }
+    }
+}
+
+fn trim_blocker_name(blocker: &vb_storage::TrimBlocker) -> &'static str {
+    match blocker {
+        vb_storage::TrimBlocker::NoDurableSnapshot => "no_durable_snapshot",
+        vb_storage::TrimBlocker::RetentionPolicy { .. } => "retention_policy",
+        vb_storage::TrimBlocker::DestructiveTrimDisabled => "destructive_trim_disabled",
+        _ => "unknown",
     }
 }
 

@@ -68,6 +68,16 @@ pub(crate) fn submit(
     workflow: &CompiledWorkflow,
     contracts: &[ActionContract],
 ) -> TestResult {
+    submit_with_inputs(journal, runtime, workflow, contracts, Box::new([]))
+}
+
+pub(crate) fn submit_with_inputs(
+    journal: &FjallJournal,
+    runtime: &mut Runtime,
+    workflow: &CompiledWorkflow,
+    contracts: &[ActionContract],
+    inputs: Box<[(SlotIdx, SlotValue)]>,
+) -> TestResult {
     vb_storage::submit_artifact_with_contracts(
         journal,
         workflow,
@@ -77,7 +87,7 @@ pub(crate) fn submit(
     runtime.submit_direct_with_inputs_grants_and_contracts(
         RUN,
         workflow.clone(),
-        Box::new([]),
+        inputs,
         CapabilitySet::empty(),
         contracts.to_vec().into_boxed_slice(),
     )?;

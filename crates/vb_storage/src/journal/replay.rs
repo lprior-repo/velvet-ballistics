@@ -63,17 +63,21 @@ impl FjallJournal {
         run: vb_core::RunId,
         limit: EventReplayLimit,
     ) -> Result<Vec<JournalEvent>, JournalError> {
-        let (start_seq, first_event) = match self.latest_durable_snapshot_seq(run)? {
-            Some(seq) => {
-                if self.snapshot(run, seq)?.is_none() {
-                    return Err(JournalError::UnexpectedEof);
-                }
-                let tail_start = crate::codec::next_seq(seq)?;
-                (tail_start, tail_start)
-            }
-            None => (EventSeq::new(0), EventSeq::new(0)),
+        let view = self.database.snapshot();
+        self.replay_tail_in(&view, run, limit)
+    }
+
+    fn replay_tail_in(
+        &self,
+        view: &fjall::Snapshot,
+        run: vb_core::RunId,
+        limit: EventReplayLimit,
+    ) -> Result<Vec<JournalEvent>, JournalError> {
+        let start = match self.latest_snapshot_in(view, run)? {
+            Some(snapshot) => crate::codec::next_seq(snapshot.seq)?,
+            None => EventSeq::ZERO,
         };
-        self.events_for_run_from(run, start_seq, first_event, limit)
+        self.events_for_run_from(view, run, start, limit)
     }
 
     pub fn events_for_run_full_bounded(
@@ -81,24 +85,23 @@ impl FjallJournal {
         run: vb_core::RunId,
         limit: EventReplayLimit,
     ) -> Result<Vec<JournalEvent>, JournalError> {
-        let start = EventSeq::new(0);
-        self.events_for_run_from(run, start, start, limit)
+        let view = self.database.snapshot();
+        self.events_for_run_from(&view, run, EventSeq::ZERO, limit)
     }
 
-    pub(crate) fn events_for_run_from(
+    fn events_for_run_from(
         &self,
+        view: &fjall::Snapshot,
         run: vb_core::RunId,
         start_seq: EventSeq,
-        first_event: EventSeq,
         limit: EventReplayLimit,
     ) -> Result<Vec<JournalEvent>, JournalError> {
         let mut replay = Vec::new();
-        let mut expected = Some(first_event);
+        let mut expected = Some(start_seq);
         let start_key = run_event_key(run, start_seq)?;
         let run_prefix = run_prefix_key(run)?;
-        let snap = self.database.snapshot();
 
-        for item in snap.range(&self.events, start_key..) {
+        for item in view.range(&self.events, start_key..) {
             let (key, value) = item.into_inner_if(|key| key.as_ref().starts_with(&run_prefix))?;
             let Some(value) = value else {
                 break;
@@ -177,3 +180,73 @@ fn push_replay_event(
 #[cfg(test)]
 #[path = "replay/push_limit_tests.rs"]
 mod push_limit_tests;
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+    use crate::RunSnapshot;
+    use vb_core::{RunId, StepIdx, WorkflowDigest};
+
+    #[test]
+    fn tail_replay_uses_pinned_snapshot_key_value_and_events() -> crate::test_assertions::TestResult
+    {
+        let dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(&dir, None)?;
+        let run = RunId::new(71);
+        let snapshot = RunSnapshot {
+            run,
+            seq: EventSeq::ZERO,
+            workflow: WorkflowDigest::from_bytes([0x11; 32]),
+            slots: vec![],
+            taint: vec![],
+        };
+        let first = JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(1),
+            step: StepIdx::new(0),
+            attempt: 1,
+        };
+        journal.put_snapshot(&snapshot)?;
+        journal.append_strict(&first)?;
+        let view = journal.database.snapshot();
+
+        // All three independently read pieces have changed in the live view.
+        journal
+            .run_snapshot
+            .insert(crate::keys::run_snapshot_key(run, snapshot.seq)?, [0u8])?;
+        let next_snapshot = RunSnapshot {
+            seq: first.seq(),
+            ..snapshot
+        };
+        journal.put_snapshot(&next_snapshot)?;
+        let second = JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(2),
+            step: StepIdx::new(1),
+            attempt: 1,
+        };
+        journal.append_strict(&second)?;
+
+        check_assert_eq!(
+            journal.replay_tail_in(&view, run, EventReplayLimit::DEFAULT)?,
+            vec![first]
+        );
+        check_assert_eq!(journal.events_for_run(run)?, vec![second]);
+        Ok(())
+    }
+
+    #[test]
+    fn tail_replay_propagates_malformed_latest_snapshot_key() -> crate::test_assertions::TestResult
+    {
+        let dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(&dir, None)?;
+        let run = RunId::new(72);
+        journal
+            .run_snapshot
+            .insert(crate::trimming::helpers::snapshot_prefix_key(run), [0u8])?;
+        check_condition!(matches!(journal.events_for_run(run),
+            Err(JournalError::Trim(inner)) if matches!(*inner, crate::TrimError::IncompleteTrim { deleted_count: 0 })
+        ));
+        Ok(())
+    }
+}

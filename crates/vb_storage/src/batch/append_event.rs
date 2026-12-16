@@ -26,6 +26,8 @@ impl<'j> JournalWriteBatch<'j> {
                 seq: event.seq(),
             });
         }
+        self.journal
+            .check_append_baseline(event.run_id(), event.seq())?;
         if self.inner.len() >= MAX_BATCH_COUNT {
             return Err(JournalError::QueueFull);
         }

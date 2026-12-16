@@ -1,4 +1,29 @@
 impl Runtime {
+    /// Admits a resolved submission on its owning shard without driving any steps.
+    /// Returns backpressure if the shard has earlier queued work. The next tick
+    /// drives the admitted frame. Journal durability follows the configured port.
+    pub fn admit_compiled_submission(
+        &mut self,
+        run: RunId,
+        workflow: CompiledWorkflow,
+        inputs: &[(SlotIdx, SlotValue)],
+        caps: CapabilitySet,
+        contracts: &[ActionContract],
+    ) -> RuntimeResult<()> {
+        self.shard_for_mut(run)?
+            .admit_compiled_submission(run, workflow, inputs, caps, contracts)
+    }
+
+    /// Makes an admitted run's journal prefix durable before acknowledging it to
+    /// an external submitter. Volatile runtimes have no prefix to flush to disk.
+    pub fn persist_admitted_run(&self, run: RunId) -> RuntimeResult<()> {
+        self.journal.flush_run_prefix(run)?;
+        if let Some(journal) = self.journal.storage_journal() {
+            journal.persist_strict()?;
+        }
+        Ok(())
+    }
+
     pub fn submit_direct(&self, run: RunId, workflow: CompiledWorkflow) -> RuntimeResult<()> {
         self.submit_direct_with_grants(run, workflow, CapabilitySet::empty())
     }

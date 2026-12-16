@@ -1,4 +1,3 @@
-
 impl Shard {
     pub(crate) fn handle_timer(
         &mut self,
@@ -8,15 +7,18 @@ impl Shard {
         kind: PendingTimerKind,
     ) -> RuntimeResult<()> {
         let current_timer = self.validate_timer_authority(run, generation, deadline, kind)?;
-        if self.pending_retry_timer(run, current_timer.step) {
-            return self.handle_retry_timer(run, current_timer);
-        }
-        let budget_exceeded = self.append_timer_resolution_event(run, current_timer)?;
-        if budget_exceeded {
-            return self.fail_command_run_on_journal_budget(run);
-        }
         if kind == PendingTimerKind::Ask {
-            self.clear_pending_ask_authority(run);
+            return self.handle_ask_timeout(run, current_timer.step);
+        }
+        if self.pending_retry_timer(run) {
+            return self.handle_retry_timer(run);
+        }
+        let resolved = RuntimeJournalEvent::WaitResolved {
+            run,
+            step: current_timer.step,
+        };
+        if self.append_command_journal_events(run, [resolved])? {
+            return self.fail_command_run_on_journal_budget(run);
         }
         let state = self.take_run_state(run)?;
         self.drive_resolved_timer(run, state)

@@ -23,7 +23,9 @@ pub enum ReplaySuspensionOutcome {
         taint: Taint,
     },
     WaitResolved,
-    AskTimedOut,
+    WaitFailed {
+        handler: StepIdx,
+    },
 }
 
 pub(super) fn apply(
@@ -41,6 +43,9 @@ pub(super) fn apply(
         (K::Do { .. }, O::ActionFailed { handler }) => {
             apply_failure(plan, node, frame, kind, handler)
         }
+        (K::WaitEvent { .. } | K::WaitUntil { .. }, O::WaitFailed { handler }) => {
+            apply_wait_failure(plan, node, frame, kind, handler)
+        }
         (K::Ask { .. }, O::AskAnswered { slot, value, taint })
             if ask_answer_slot(plan, node) == Some(slot) =>
         {
@@ -56,13 +61,6 @@ pub(super) fn apply(
                 ..
             },
             O::WaitResolved,
-        )
-        | (
-            K::Ask {
-                timeout_slot: Deadline::Slot(_),
-                ..
-            },
-            O::AskTimedOut,
         ) => complete_suspension(node, frame),
         _ => Err(ReplayError::NonDeterministicStep {
             step: node.id,
@@ -89,6 +87,33 @@ fn complete_suspension(node: &CompiledNode, frame: &mut RunFrame) -> Result<Step
     // The live executor charges this step at suspension, not at resolution.
     frame.increment_executed().map_err(engine_to_replay_err)?;
     Ok(next)
+}
+
+fn apply_wait_failure(
+    plan: &CompiledWorkflow,
+    node: &CompiledNode,
+    frame: &mut RunFrame,
+    kind: SuspensionKind,
+    handler: StepIdx,
+) -> Result<StepIdx, ReplayError> {
+    if node.routing.error.handler() != Some(handler) {
+        return Err(ReplayError::NonDeterministicStep {
+            step: node.id,
+            kind,
+        });
+    }
+    frame.mark_failed(node.id).map_err(engine_to_replay_err)?;
+    if let Some(slot) = plan.resolved_error_slot(node) {
+        frame
+            .write_slot(slot, SlotValue::I64(i64::from(node.id.get())))
+            .map_err(engine_to_replay_err)?;
+    }
+    crate::engine::abandon_together_scopes(plan, frame, node.id, handler)
+        .map_err(engine_to_replay_err)?;
+    frame.set_pc(handler).map_err(engine_to_replay_err)?;
+    // A synchronous step failure is charged when it routes to its handler.
+    frame.increment_executed().map_err(engine_to_replay_err)?;
+    Ok(handler)
 }
 
 fn apply_failure(

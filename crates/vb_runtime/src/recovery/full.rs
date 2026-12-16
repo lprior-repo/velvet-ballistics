@@ -153,6 +153,11 @@ pub(crate) fn run_is_currently_terminal(events: &[vb_storage::JournalEvent]) -> 
             current_attempt = attempt;
         }
     }
+    // Legacy journals could commit the Ask expiry without the RunFailed row.
+    if matches!(events.last(), Some(vb_storage::JournalEvent::AskTimedOutEvent { attempt, .. }) if *attempt == current_attempt)
+    {
+        return true;
+    }
     events.iter().rev().any(|event| {
         vb_storage::recovery::is_terminal_event(event)
             && event.attempt().unwrap_or(1) == current_attempt

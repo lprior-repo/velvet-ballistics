@@ -1,15 +1,18 @@
 #![forbid(unsafe_code)]
 
 use crate::{
-    codec::encode_record,
+    codec::{decode_record, encode_record},
     constants::{MAGIC_SNAPSHOT, MAX_SNAPSHOT_BYTES},
     error::JournalError,
     keys::run_snapshot_key,
     recovery::RunSnapshot,
-    types::{EventSeq, RecordEnvelope},
+    trimming::{TrimError, TrimResult, helpers::snapshot_prefix_key},
+    types::{EventSeq, RecordEnvelope, StorageKey},
 };
 
 use crate::journal::FjallJournal;
+use fjall::Readable;
+use vb_core::RunId;
 
 impl FjallJournal {
     pub fn put_snapshot(&self, snapshot: &RunSnapshot) -> Result<(), JournalError> {
@@ -21,11 +24,41 @@ impl FjallJournal {
             snapshot,
             MAX_SNAPSHOT_BYTES,
         )?;
+        // Serialize publication with append checks that infer a legacy baseline.
+        let _write_guard = self
+            .write_lock
+            .lock()
+            .map_err(|_| JournalError::WriteLockPoisoned)?;
         let mut batch = self.database.batch();
         batch.insert(&self.run_snapshot, key.to_vec(), value);
         let batch = batch.durability(Some(fjall::PersistMode::SyncAll));
         batch.commit()?;
         Ok(())
+    }
+
+    pub(crate) fn latest_snapshot_row(
+        &self,
+        view: &fjall::Snapshot,
+        run: RunId,
+    ) -> Option<fjall::Guard> {
+        view.prefix(&self.run_snapshot, snapshot_prefix_key(run))
+            .next_back()
+    }
+
+    pub(crate) fn latest_snapshot_in(
+        &self,
+        view: &fjall::Snapshot,
+        run: RunId,
+    ) -> TrimResult<Option<RunSnapshot>> {
+        let Some(row) = self.latest_snapshot_row(view, run) else {
+            return Ok(None);
+        };
+        let (key, value) = row.into_inner()?;
+        let seq = decode_snapshot_seq(key.as_ref(), run)?;
+        let (envelope, snapshot) =
+            decode_record(value.as_ref(), MAGIC_SNAPSHOT, MAX_SNAPSHOT_BYTES)?;
+        validate_snapshot_read(&envelope, run, seq, &snapshot)?;
+        Ok(Some(snapshot))
     }
 
     pub fn snapshot(
@@ -41,6 +74,13 @@ impl FjallJournal {
             MAX_SNAPSHOT_BYTES,
             |envelope, snapshot| validate_snapshot_read(envelope, run, seq, snapshot),
         )
+    }
+}
+
+pub(crate) fn decode_snapshot_seq(key: &[u8], run: RunId) -> TrimResult<EventSeq> {
+    match crate::keys::decode_storage_key(key) {
+        Ok(StorageKey::RunSnapshot { run: key_run, seq }) if key_run == run => Ok(seq),
+        _ => Err(TrimError::IncompleteTrim { deleted_count: 0 }),
     }
 }
 

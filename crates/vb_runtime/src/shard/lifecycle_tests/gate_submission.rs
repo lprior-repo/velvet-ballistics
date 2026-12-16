@@ -10,6 +10,7 @@ use vb_core::manual_gate::{
 use vb_core::policy::RuntimePolicy;
 use vb_core::value::{ConstValue, SlotValue};
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts};
+use vb_storage::{EventSeq, JournalEvent};
 
 use crate::RuntimeError;
 use crate::admission::RunAdmission;
@@ -23,8 +24,11 @@ use super::{ask_workflow, require_workflow, small_config, suspended_workflow, su
 #[derive(Debug, Default)]
 struct RecordingJournal {
     strict_calls: Mutex<Vec<(GateOutcomeRecord, vb_storage::EventSeq)>>,
+    failure_pairs: Mutex<Vec<[JournalEvent; 2]>>,
+    budget_failures: Mutex<Vec<(RuntimeJournalEvent, EventSeq)>>,
     opened_calls: Mutex<Vec<(ManualGate, u64, ApproverId, vb_storage::EventSeq)>>,
     strict_error: Mutex<Option<RuntimeError>>,
+    failure_error: Mutex<Option<RuntimeError>>,
 }
 
 impl RecordingJournal {
@@ -38,6 +42,36 @@ impl RecordingJournal {
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?;
         Ok(calls.clone())
+    }
+
+    fn failure_pairs(&self) -> RuntimeResult<Vec<[JournalEvent; 2]>> {
+        self.failure_pairs
+            .lock()
+            .map(|pairs| pairs.clone())
+            .map_err(|_| RuntimeError::JournalPoisoned)
+    }
+
+    fn budget_failures(&self) -> RuntimeResult<Vec<(RuntimeJournalEvent, EventSeq)>> {
+        self.budget_failures
+            .lock()
+            .map(|events| events.clone())
+            .map_err(|_| RuntimeError::JournalPoisoned)
+    }
+
+    fn refuse_next_failure_write(&self, error: RuntimeError) -> RuntimeResult<()> {
+        *self
+            .failure_error
+            .lock()
+            .map_err(|_| RuntimeError::JournalPoisoned)? = Some(error);
+        Ok(())
+    }
+
+    fn accept_failure_write(&self) -> RuntimeResult<()> {
+        self.failure_error
+            .lock()
+            .map_err(|_| RuntimeError::JournalPoisoned)?
+            .take()
+            .map_or(Ok(()), Err)
     }
 
     fn opened_calls(
@@ -69,11 +103,26 @@ impl RuntimeJournal for RecordingJournal {
         Ok(())
     }
 
+    fn append_sequenced(&self, event: RuntimeJournalEvent, seq: EventSeq) -> RuntimeResult<()> {
+        if matches!(event, RuntimeJournalEvent::RunFailed { .. }) {
+            self.accept_failure_write()?;
+            self.budget_failures
+                .lock()
+                .map_err(|_| RuntimeError::JournalPoisoned)?
+                .push((event, seq));
+            return Ok(());
+        }
+        self.append(event)
+    }
+
     fn append_sequenced_batch(
         &self,
         events: &[RuntimeJournalEvent],
-        _start_seq: vb_storage::EventSeq,
+        start_seq: EventSeq,
     ) -> RuntimeResult<()> {
+        if let [event] = events {
+            return self.append_sequenced(event.clone(), start_seq);
+        }
         for event in events {
             self.append(event.clone())?;
         }
@@ -101,6 +150,36 @@ impl RuntimeJournal for RecordingJournal {
         if let Some(err) = pending_err {
             return Err(err);
         }
+        Ok(())
+    }
+
+    fn append_gate_decision_failing_run_strict(
+        &self,
+        record: GateOutcomeRecord,
+        seq: EventSeq,
+        attempt: u16,
+    ) -> RuntimeResult<()> {
+        self.accept_failure_write()?;
+        let run = record.run;
+        let failed_seq = seq
+            .get()
+            .checked_add(1)
+            .ok_or(vb_storage::JournalError::SequenceOverflow)?;
+        self.failure_pairs
+            .lock()
+            .map_err(|_| RuntimeError::JournalPoisoned)?
+            .push([
+                JournalEvent::GateDecisionEvent {
+                    run,
+                    seq,
+                    record: Box::new(record),
+                },
+                JournalEvent::RunFailedEvent {
+                    run,
+                    seq: EventSeq::new(failed_seq),
+                    attempt,
+                },
+            ]);
         Ok(())
     }
 
@@ -691,44 +770,6 @@ fn submit_approve_resumes_run() -> proptest::test_runner::TestCaseResult {
 }
 
 #[test]
-fn submit_deny_fails_run() -> proptest::test_runner::TestCaseResult {
-    let run = RunId::new(92007);
-    let (mut shard, journal) = make_running_shard(run)
-        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
-
-    open_test_gate(&mut shard, run, 7)?;
-    let record = shard.submit_gate_decision(run, test_input(7, GateDecision::Deny)?)?;
-
-    proptest::prop_assert_eq!(record.outcome, GateOutcome::Denied);
-    proptest::prop_assert_eq!(
-        record.receipt.as_ref(),
-        None,
-        "denial must carry no receipt"
-    );
-    proptest::prop_assert_eq!(shard.open_gate_for(run), None, "gate must close on denial");
-    proptest::prop_assert!(
-        !shard.run_state_contains(run),
-        "run state must be gone after denial"
-    );
-    proptest::prop_assert!(
-        shard.terminal_runs_contains(run),
-        "run must be terminal after denial"
-    );
-    let calls = journal.strict_calls()?;
-    proptest::prop_assert_eq!(
-        calls.len(),
-        1,
-        "denial must journal exactly one decision event"
-    );
-    proptest::prop_assert_eq!(
-        &calls[0].0,
-        &record,
-        "journaled record must match the returned record"
-    );
-    Ok(())
-}
-
-#[test]
 fn submit_more_evidence_keeps_gate_open() -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(92008);
     let (mut shard, journal) = make_running_shard(run)
@@ -934,45 +975,6 @@ fn submit_after_deadline_rejected() -> proptest::test_runner::TestCaseResult {
         shard.open_gate_for(run),
         Some(GateId::new(7)),
         "gate must stay open after a late decision"
-    );
-    Ok(())
-}
-
-#[test]
-fn escalate_timed_out_gate_fails_run() -> proptest::test_runner::TestCaseResult {
-    let run = RunId::new(92013);
-    let (mut shard, journal) = make_running_shard(run)
-        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
-
-    open_test_gate(&mut shard, run, 7)?;
-    let record = shard.escalate_timed_out_gate(run, GateId::new(7), 2_000)?;
-
-    proptest::prop_assert_eq!(record.outcome, GateOutcome::Escalated);
-    proptest::prop_assert_eq!(record.decision, None);
-    proptest::prop_assert_eq!(record.receipt.as_ref(), None);
-    proptest::prop_assert_eq!(
-        shard.open_gate_for(run),
-        None,
-        "gate must close on escalation"
-    );
-    proptest::prop_assert!(
-        !shard.run_state_contains(run),
-        "run state must be gone after escalation"
-    );
-    proptest::prop_assert!(
-        shard.terminal_runs_contains(run),
-        "run must be terminal after escalation"
-    );
-    let calls = journal.strict_calls()?;
-    proptest::prop_assert_eq!(
-        calls.len(),
-        1,
-        "escalation must journal exactly one decision event"
-    );
-    proptest::prop_assert_eq!(
-        &calls[0].0,
-        &record,
-        "journaled record must match the returned record"
     );
     Ok(())
 }

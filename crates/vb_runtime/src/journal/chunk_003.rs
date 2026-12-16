@@ -145,6 +145,24 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
             .map_err(RuntimeError::from)
     }
 
+    fn append_gate_decision_failing_run_strict(
+        &self,
+        record: vb_core::manual_gate::GateOutcomeRecord,
+        seq: EventSeq,
+        attempt: u16,
+    ) -> RuntimeResult<()> {
+        let batch = legacy_gate_failure_batch(record, seq, attempt)?;
+        self.queue
+            .probe_accepting_writes()
+            .map_err(RuntimeError::from)?;
+        self.queue
+            .drain_all(self.journal.as_ref())
+            .map_err(RuntimeError::from)?;
+        self.journal
+            .append_strict_batch(&batch)
+            .map_err(RuntimeError::from)
+    }
+
     fn append_gate_opened_strict(
         &self,
         gate: vb_core::manual_gate::ManualGate,

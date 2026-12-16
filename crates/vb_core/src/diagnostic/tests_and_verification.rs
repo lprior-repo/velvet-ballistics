@@ -231,18 +231,19 @@ mod tests {
     }
 
     #[test]
-    fn registry_storage_codes_4033_4043_4101_4103_5001_are_registered()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let expected: [(&str, u16); 10] = [
+    fn registry_storage_boundary_codes_are_registered() -> Result<(), Box<dyn std::error::Error>> {
+        let expected: [(&str, u16); 12] = [
             ("INVALID_CONFIG", 0x4033),
             ("UNSUPPORTED_READ_ONLY", 0x4034),
             ("REPLAY_KEY_PAYLOAD_MISMATCH", 0x4040),
             ("REPLAY_ENVELOPE_SEQUENCE_MISMATCH", 0x4041),
             ("EMERGENCY_DENY_UNSUPPORTED_VERSION", 0x4042),
             ("EMERGENCY_DENY_MALFORMED", 0x4043),
+            ("APPEND_BEFORE_RETAINED_BASELINE", 0x4044),
             ("NO_DURABLE_SNAPSHOT", 0x4101),
             ("INCOMPLETE_TRIM", 0x4102),
             ("RETENTION_POLICY_BLOCKS", 0x4103),
+            ("DESTRUCTIVE_TRIM_DISABLED", 0x4104),
             ("VERIFICATION_WARNING_SCHEMA_MISMATCH", 0x5001),
         ];
         for (symbolic, numeric) in expected {
