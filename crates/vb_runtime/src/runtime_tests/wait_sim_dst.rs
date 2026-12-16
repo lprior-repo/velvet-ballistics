@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 include!("wait_sim_dst_model.rs");
 include!("wait_sim_dst_trace.rs");
 include!("wait_sim_dst_labels.rs");
+include!("wait_sim_dst_tla.rs");
 
 type SimResult<T> = Result<T, TestCaseError>;
 
