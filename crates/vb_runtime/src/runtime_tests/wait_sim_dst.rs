@@ -965,7 +965,10 @@ fn wait_sim_dst_reducer_keeps_first_divergence() -> TestCaseResult {
     // A correct replay cannot reproduce this control failure. The original
     // evidence must survive even when shrinking returns an error.
     let (retained, shrink_error) = minimize_or_original(&schedule, first.clone());
-    prop_assert!(shrink_error.is_some());
+    let Some(TestCaseError::Fail(reason)) = shrink_error else {
+        return Err(TestCaseError::fail("expected the reference shrink to fail"));
+    };
+    prop_assert_eq!(reason.message(), "schedule to minimize does not diverge");
     prop_assert_eq!(&retained, &first);
     let (minimal, divergence) = minimize(&schedule, &first.kind, Variant::ForgetReopenCharge)?;
     prop_assert!(minimal.len() <= schedule.len());
@@ -976,6 +979,7 @@ fn wait_sim_dst_reducer_keeps_first_divergence() -> TestCaseResult {
     std::fs::write(&path, &body)?;
     let parsed = parse_trace(&std::fs::read_to_string(&path)?).map_err(TestCaseError::fail)?;
     prop_assert_eq!(&parsed.ops, &divergence.ops);
+    prop_assert_eq!(parsed.ops.get(..minimal.len()), Some(minimal.as_slice()));
     let reproduced = run_ops(
         &parsed.ops,
         Variant::ForgetReopenCharge,
@@ -987,7 +991,18 @@ fn wait_sim_dst_reducer_keeps_first_divergence() -> TestCaseResult {
     prop_assert_eq!(reproduced, divergence);
     // A retained failure records what went wrong in the original run. Only
     // an external trace may carry that evidence into a fresh reference replay.
-    prop_assert!(replay_trace_file(&path, TraceSource::Fixture).is_err());
+    let Err(TestCaseError::Fail(reason)) = replay_trace_file(&path, TraceSource::Fixture) else {
+        return Err(TestCaseError::fail("fixture accepted a failure trace"));
+    };
+    let expected = format!(
+        "{} is a regression trace with a recorded divergence",
+        path.display()
+    );
+    // prop_assert appends the source location to the failure description.
+    prop_assert_eq!(
+        reason.message().rsplit_once(" at ").map(|(msg, _)| msg),
+        Some(expected.as_str())
+    );
     let replay = replay_trace_file(&path, TraceSource::External)?;
     prop_assert_eq!(replay.ops, parsed.ops);
     Ok(())
