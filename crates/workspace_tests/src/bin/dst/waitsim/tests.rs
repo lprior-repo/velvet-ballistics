@@ -227,7 +227,7 @@ fn validate_dir_reports_a_failure_trace_by_seed_and_divergence() -> TestResult {
 
 #[test]
 fn campaign_names_are_required_by_the_manifest() -> TestResult {
-    check(NAMES.len() == 6, "six wait-sim names")?;
+    check(NAMES.len() == 10, "ten wait-sim names")?;
     for name in NAMES.iter().chain([&REPLAY_NAME]) {
         check(REQUIRED.lines().any(|line| line == *name), name)?;
     }

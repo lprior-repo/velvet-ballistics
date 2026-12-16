@@ -80,3 +80,16 @@ runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_exhaus
 runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_replays_regression_traces
 runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_reducer_keeps_first_divergence
 runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_agrees_with_strict_timer_model
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_commit_boundaries_are_atomic_batches
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_crash_chain_across_boundaries
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_illegal_prefixes_never_reexecute
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_known_defect_succeeded_step_without_successor_restarts_then_fails
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_legal_boundaries_recover_exactly
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_queued_duplicate_after_reopen
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_recovered_slots_and_taints_match_uninterrupted
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_reopen_after_terminal_completion
+runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_repeated_crashes_at_every_boundary
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_model_invariants_hold_on_all_reachable_states
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_sequence_codes_enumerate_all_ops
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_rejects_malformed_input
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_round_trips_regression_format

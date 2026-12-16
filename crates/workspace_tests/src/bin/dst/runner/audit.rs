@@ -11,7 +11,7 @@ pub(super) const ALLOWED_IGNORED: &[&str] = &[
 ];
 
 /// The manifest may only grow. Lowering this constant is a reviewable regression.
-pub(super) const REQUIRED_MINIMUM: usize = 82;
+pub(super) const REQUIRED_MINIMUM: usize = 95;
 
 pub(super) const REQUIRED: &str = include_str!("../required.txt");
 
