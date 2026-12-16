@@ -118,3 +118,4 @@ runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::co
 runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_input_wait_recovers_at_every_boundary
 runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_handler_action_ask_recovers_at_every_boundary
 runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::receipts::commit_boundary_census_handler_receipts_are_verified
+runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_retry_action_ask_resumes_after_answer

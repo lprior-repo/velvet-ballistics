@@ -389,7 +389,9 @@ Recovery now keeps the counters in two ways.
 - A frame the summary path hydrates gets the parallel limit from the plan
   and the greatest executed count the journal proves. A first-attempt action
   ticket carries the count at dispatch, and its completion adds one. A
-  pending ask or timed wait adds one in a plan without parallel branches.
+  pending or just-resolved ask or timed wait adds one in a plan without
+  parallel branches. A delayed retry that succeeds adds its action charge
+  using the original dispatch sequence.
 
 The second rule is exact when the journal ends at an action ticket, at its
 completion, or at an ask or wait that directly follows one. Pure steps
@@ -417,9 +419,10 @@ restoring the result. The census compares the complete journal with an
 uninterrupted run at each nonterminal commit. A second case checks the
 recovered frame before the first tick. The action result must still be
 secret, the answer must be clean and execution must resume at step 3.
-The receipt test rejects a changed fencing token, output slot, value
-digest or a missing completion. Failed actions and retries keep their
-existing recovery paths.
+The receipt test rejects a missing completion or a changed fencing token,
+output slot, or value digest. On the summary path, replay uses the action's
+verified value and taint rather than the slot's final contents. The census
+checks the answered-ask commit on that path after a delayed retry.
 
 ### Two-run queue replay
 

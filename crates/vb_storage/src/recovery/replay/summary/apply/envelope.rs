@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
 
 use crate::recovery::types::{
-    ActionReplayEffect, RecoveredStepState, RecoveryError, RecoveryResult,
+    ActionReplayEffect, RecoveredSlotEntry, RecoveredStepState, RecoveryResult,
 };
 use vb_core::WorkflowDigest;
-use vb_core::{ActionTicket, RunId, SlotIdx, SlotValue, StepIdx, Taint};
+use vb_core::{ActionTicket, RunId, SlotIdx, Taint};
 
 use super::super::accumulator::FrameSeedAccumulator;
 use super::super::hydrate::max_slot;
@@ -58,27 +58,28 @@ impl FrameSeedAccumulator {
             .remove(&(envelope.ticket.action, envelope.ticket.step));
         self.record_step(envelope.ticket.step, RecoveredStepState::Succeeded)
             .record_last_succeeded(envelope.ticket.step)
-            .record_envelope_slot(envelope.output, envelope.value, envelope.taint)
+            .record_envelope_slot(envelope)
     }
 
     fn record_envelope_slot(
         mut self,
-        slot: SlotIdx,
-        value: &[u8],
-        taint: Taint,
+        envelope: ActionCompletionEnvelopeApply<'_>,
     ) -> RecoveryResult<Self> {
+        let slot = envelope.output;
+        let taint = envelope.taint;
+        let value = crate::recovery::hydrate_support::decode_action_envelope_slot(
+            envelope.ticket,
+            slot,
+            envelope.value,
+        )?;
         self.max_slot_idx = max_slot(self.max_slot_idx, slot);
-        match crate::recovery::hydrate_support::decode_postcard_exact::<SlotValue>(value) {
-            Ok(slot_value) => {
-                self.slot_values.insert(slot, slot_value);
-                self.slot_taint.insert(slot, taint);
-                Ok(self)
-            }
-            Err(_) => Err(RecoveryError::ReplayDivergence {
-                step: StepIdx::ZERO,
-                detail: format!("slot value decode failed for slot {:?}", slot),
-            }),
+        self.slot_values.insert(slot, value);
+        self.slot_taint.insert(slot, taint);
+        if let Some(results) = &mut self.action_results {
+            let key = (envelope.ticket.action, envelope.ticket.step);
+            results.insert(key, RecoveredSlotEntry { slot, value, taint });
         }
+        Ok(self)
     }
 }
 

@@ -6,8 +6,8 @@ use vb_core::{ActionId, ActionTicket, RunId, SlotIdx, SlotValue, StepIdx, Taint}
 
 use crate::recovery::hydrate_support::verify_action_ticket_event;
 use crate::recovery::types::{
-    ActionReplayEffect, ActionReplayTracker, RecoveredStepState, RecoveryError, RecoveryResult,
-    RecoveryRuntimeSummary,
+    ActionReplayEffect, ActionReplayTracker, RecoveredSlotEntry, RecoveredStepState, RecoveryError,
+    RecoveryResult, RecoveryRuntimeSummary,
 };
 use crate::{EventSeq, JournalEvent};
 
@@ -21,6 +21,9 @@ pub(super) struct FrameSeedAccumulator {
     pub(super) step_states: HashMap<StepIdx, RecoveredStepState>,
     pub(super) slot_values: HashMap<SlotIdx, SlotValue>,
     pub(super) slot_taint: HashMap<SlotIdx, Taint>,
+    // Original outputs, indexed by the action that produced them, not the
+    // final value of the slot (which a later step may overwrite).
+    pub(super) action_results: Option<HashMap<(ActionId, StepIdx), RecoveredSlotEntry>>,
     pub(super) pending_actions: HashSet<(ActionId, StepIdx)>,
     pub(super) action_tracker: ActionReplayTracker,
     pub(super) max_step_idx: Option<StepIdx>,
@@ -33,7 +36,7 @@ pub(super) struct FrameSeedAccumulator {
 }
 
 impl FrameSeedAccumulator {
-    pub(super) fn new(run: RunId, first_seq: crate::EventSeq) -> Self {
+    pub(super) fn new(run: RunId, first_seq: crate::EventSeq, replay_actions: bool) -> Self {
         Self {
             run,
             summary: RecoveryRuntimeSummary {
@@ -52,6 +55,7 @@ impl FrameSeedAccumulator {
             step_states: HashMap::new(),
             slot_values: HashMap::new(),
             slot_taint: HashMap::new(),
+            action_results: replay_actions.then(HashMap::new),
             pending_actions: HashSet::new(),
             action_tracker: ActionReplayTracker::new(),
             max_step_idx: None,
