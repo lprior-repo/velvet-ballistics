@@ -118,3 +118,22 @@ Callers: `shard/lifecycle/timer_resolution.rs:85` (live scheduling) and `shard/l
 7. `crash_prefixes.txt` has no Rust-side count pin; `LifecycleJournal`, `AskAnswerLifecycle`, `admission_header_before_ack`, most of `specs/tla/*` are in no gate; four newly reworked `specs/tla` models have no Rust replay.
 
 Note: `contracts/proof_obligations.yaml` was not changed. Its `verus_registry` entries require a `verus:` target and `production:` file, and `verify-verus.sh` selects every `verus:` entry; a TLA+-only obligation does not fit that schema additively, so WaitRecovery is described here instead.
+
+## 10. Rust wait simulation against the two wait models
+
+`wait_sim_dst` drives the production runtime on real Fjall and compares every step with a reference model written as plain Rust data (`crates/vb_runtime/src/runtime_tests/wait_sim_dst_model.rs`). At 128 cases it exercises all 1,064 reachable model transitions and all 11 fault classes with no divergence. The digest is identical across repeated runs.
+
+* `wait_sim_dst_agrees_with_strict_timer_model` translates all 69 `StrictTimerRecovery` witnesses into simulation schedules. The reference model accepts each one and ends in the phase the witness implies.
+* `wait_sim_dst_agrees_with_wait_recovery_model` compares the 820 `WaitRecovery` transitions with the reference model. All 820 agree. The test also pins 90 model moves and 10 model states that the fixture omits, and shows by search that each needs a third arm, which the TLC bound of two excludes.
+
+The first version of `WaitRecovery` disagreed with the reference model on 54 of 195 transitions. Three classes contradicted the runtime: reopen left a paused run unchanged, an idle tick re-drove a paused run, and an idle tick did not fire a due wait. The spec was corrected and the comparison re-derived from scratch. This is the only link between `WaitRecovery` and the implementation. It covers the transitions in the fixture and nothing beyond its bounds.
+
+## 11. Open defect found by this work
+
+A history that ends at `StepSucceeded` with no following row is classified as resumable. `mark_step_recovery_boundary` in `crates/vb_runtime/src/recovery/full.rs` accepts a succeeded step at the program counter when no suspension boundary exists. The next tick journals a second `StepStarted` for that step and then fails the run. The step body does not run again, and no second slot write or success row appears.
+
+The strict runtime cannot write this prefix. `strict_restart_matrix_commit_boundaries_are_atomic_batches` observes commits only at 4, 9, 10, 12, 13 and 16 rows for this workflow. The prefix needs truncation inside a batch. Whether the non-strict journal mode can leave it is unverified.
+
+`strict_restart_matrix_known_defect_succeeded_step_without_successor_restarts_then_fails` pins the current behaviour, and `strict_restart_matrix_illegal_prefixes_never_reexecute` fails if the defect disappears without the pin being removed. Refusing the history needs a new reason in the public `RecoveryCannotResumeState`, which the Verus mirror files copy. That change was left to the owner.
+
+Two neighbouring prefixes, ending at `StepStarted` or `SlotWritten` for step 0, are also resumable. Their next tick fails the run durably without restarting the step.

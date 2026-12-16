@@ -264,9 +264,11 @@ All schedules of up to three operations after `Submit` run exhaustively.
 This simulation has no bound on reopens or refusals within a schedule and
 includes queued duplicate deliveries. `StrictTimerRecovery` stops at two
 reopens and one refusal. [`WaitRecovery`](../specs/WaitRecovery.tla) is a
-second bounded TLC model with three reopens, two refusals and a delivery
-queue of two. `scripts/check-wait-recovery-model.sh` checks it and
-regenerates its 195 observable transitions.
+second bounded TLC model with three optional reopens, two refusals and a
+command queue of two. `scripts/check-wait-recovery-model.sh` checks it and
+regenerates its 820 observable transitions.
+`wait_sim_dst_agrees_with_wait_recovery_model` compares those transitions
+with the reference model and pins every line that does not agree.
 
 ### What the wait fault model covers
 
