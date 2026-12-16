@@ -1,10 +1,12 @@
 #![forbid(unsafe_code)]
 
-use vb_core::CompiledWorkflow;
 use vb_core::action::ActionTicket;
 use vb_core::frame::RunFrame;
+use vb_core::{CompiledNodeKind, CompiledWorkflow};
 use vb_storage::JournalEvent;
+use vb_storage::retry_timer::RetryTimerV1;
 
+use super::completed_continuation::completed_tail_step;
 use super::{RecoveredRunBoundary, RecoveredRunBoundaryKind};
 use crate::{RuntimeError, RuntimeResult};
 
@@ -29,9 +31,8 @@ impl RecoveredFrameCounters {
     /// completion is applied, and the count never decreases. The result is
     /// exact when the journal ends at such a ticket or its completion. Steps
     /// charged after the last ticket leave no durable count, so there it is a
-    /// lower bound. A pending ask or timed wait charged its own step when it
-    /// suspended; in a plan without parallel branches that charge follows every
-    /// ticket, so it is added.
+    /// lower bound. In a serial plan an ask or timed wait at the boundary adds
+    /// its suspension charge, which remains charged after it resolves.
     pub(crate) fn from_journal(
         boundary: RecoveredRunBoundary,
         events: &[JournalEvent],
@@ -44,8 +45,12 @@ impl RecoveredFrameCounters {
             error: format!("recovered parallel limit: {error}"),
         })?;
         Ok(Self {
-            executed: proven_executed(events)
-                .saturating_add(suspension_charge(boundary, max_parallel_in_flight)),
+            executed: proven_executed(events).saturating_add(suspension_charge(
+                boundary,
+                events,
+                workflow,
+                max_parallel_in_flight,
+            )),
             max_parallel_in_flight,
         })
     }
@@ -64,14 +69,32 @@ impl RecoveredFrameCounters {
 
 /// `Ask` and `WaitUntil` charge one step at suspension. With parallel branches
 /// a ticket minted in another branch may already include that charge.
-fn suspension_charge(boundary: RecoveredRunBoundary, max_parallel_in_flight: u16) -> u64 {
+fn suspension_charge(
+    boundary: RecoveredRunBoundary,
+    events: &[JournalEvent],
+    workflow: &CompiledWorkflow,
+    max_parallel_in_flight: u16,
+) -> u64 {
+    if max_parallel_in_flight != 0 {
+        return 0;
+    }
     let suspended = matches!(
         boundary.kind(),
         RecoveredRunBoundaryKind::OpenAsk
             | RecoveredRunBoundaryKind::TimedAsk
             | RecoveredRunBoundaryKind::WaitingTimer
     );
-    u64::from(suspended && max_parallel_in_flight == 0)
+    let resolved = || {
+        completed_tail_step(events, workflow)
+            .and_then(|step| workflow.node(step))
+            .is_some_and(|node| {
+                matches!(
+                    node.kind,
+                    CompiledNodeKind::Ask { .. } | CompiledNodeKind::WaitUntil { .. }
+                )
+            })
+    };
+    u64::from(suspended || resolved())
 }
 
 /// A restarted run begins a new frame, so tickets of an earlier run attempt
@@ -83,21 +106,43 @@ fn proven_executed(events: &[JournalEvent]) -> u64 {
     if restarted {
         return 0;
     }
-    events.iter().filter_map(ticket_evidence).max().unwrap_or(0)
+    let mut retry = None;
+    events
+        .iter()
+        .filter_map(|event| {
+            if let JournalEvent::RetryTimerScheduled { timer, .. } = event {
+                retry = Some(timer);
+            }
+            ticket_evidence(event, retry)
+        })
+        .max()
+        .unwrap_or(0)
 }
 
-fn ticket_evidence(event: &JournalEvent) -> Option<u64> {
+fn ticket_evidence(event: &JournalEvent, retry: Option<&RetryTimerV1>) -> Option<u64> {
     match event {
         JournalEvent::ActionScheduledTicket { ticket, .. } => executed_at_dispatch(*ticket),
-        JournalEvent::ActionCompletedEnvelope { ticket, .. } => {
-            executed_at_dispatch(*ticket)?.checked_add(1)
-        }
+        JournalEvent::ActionCompletedEnvelope { ticket, .. } => executed_at_dispatch(*ticket)
+            .or_else(|| executed_at_retry(*ticket, retry))?
+            .checked_add(1),
         _ => None,
     }
 }
 
-/// A retried attempt may carry `seq + 1` without a charged step, so only a
-/// first attempt is evidence.
+// A verified delayed retry reuses the original dispatch sequence.
+fn executed_at_retry(ticket: ActionTicket, retry: Option<&RetryTimerV1>) -> Option<u64> {
+    let timer = retry?;
+    let failed = timer.failed_ticket;
+    (ticket.run_attempt == 1
+        && failed.run_attempt == ticket.run_attempt
+        && ticket.step == failed.step
+        && ticket.action == failed.action
+        && ticket.seq == failed.seq
+        && ticket.attempt == timer.next_attempt)
+        .then(|| failed.seq.get())
+}
+
+/// Without a durable timer, a retry may carry `seq + 1` without charging a step.
 fn executed_at_dispatch(ticket: ActionTicket) -> Option<u64> {
     (ticket.attempt == 1 && ticket.run_attempt == 1).then(|| ticket.seq.get())
 }

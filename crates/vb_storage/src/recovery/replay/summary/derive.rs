@@ -150,7 +150,7 @@ fn recover_runtime_frame_seed_from_events_inner(
         .first()
         .ok_or(RecoveryError::NoRecoveryData { run: RunId::new(0) })?;
     let run = first.run_id();
-    let accumulator = recover_frame_seed_accumulator(events, run, first.seq())?;
+    let accumulator = recover_frame_seed_accumulator(events, run, first.seq(), workflow.is_some())?;
     build_recovery_frame_seed(accumulator, workflow)
 }
 
@@ -158,15 +158,16 @@ fn recover_frame_seed_accumulator(
     events: &[JournalEvent],
     run: RunId,
     first_seq: crate::EventSeq,
+    replay_actions: bool,
 ) -> RecoveryResult<FrameSeedAccumulator> {
     events.iter().try_fold(
-        FrameSeedAccumulator::new(run, first_seq),
+        FrameSeedAccumulator::new(run, first_seq, replay_actions),
         |accumulator, event| accumulator.apply(event),
     )
 }
 
 fn build_recovery_frame_seed(
-    accumulator: FrameSeedAccumulator,
+    mut accumulator: FrameSeedAccumulator,
     workflow: Option<&CompiledWorkflow>,
 ) -> RecoveryResult<RecoveryFrameSeed> {
     let run = accumulator.run;
@@ -182,7 +183,7 @@ fn build_recovery_frame_seed(
     if let (Some(plan), Some(_)) = (workflow, accumulator.last_succeeded_step) {
         reject_unbound_retry_policy(plan)?;
     }
-    let slots = super::hydrate::recover_slots(&accumulator, workflow)?;
+    let slots = super::hydrate::recover_slots(&mut accumulator, workflow)?;
     let unsupported = seed_unsupported_state(&accumulator, &slots);
     let steps = recovered_steps(accumulator.step_states);
     let pending_actions = recovered_pending_actions(accumulator.pending_actions);

@@ -47,15 +47,16 @@ enum Shape {
     Retry,
     Pure,
     Repeat,
-    // Round two: plans scalar replay refuses. See commit_boundary_census_extra.rs.
+    // Retained inputs, action handlers and deadlines exercise both recovery paths.
     InputAction,
     InputAsk,
     InputWait,
     HandlerAction,
     AskDeadline,
-    // An action with an error handler, then an ask: the summary path at a
-    // completed action, with the next suspension left to observe the count.
+    // An unused handler, followed by an ask. Replay must preserve both values.
     HandlerAsk,
+    // The same continuation after a delayed action retry, on the summary path.
+    RetryAsk,
 }
 
 impl Shape {
@@ -73,6 +74,7 @@ impl Shape {
             Self::HandlerAction => "handler_action",
             Self::AskDeadline => "ask_deadline",
             Self::HandlerAsk => "handler_action_ask",
+            Self::RetryAsk => "retry_action_ask",
         }
     }
 
@@ -84,14 +86,14 @@ impl Shape {
     fn has_ask(self) -> bool {
         matches!(
             self,
-            Self::Ask | Self::InputAsk | Self::AskDeadline | Self::HandlerAsk
+            Self::Ask | Self::InputAsk | Self::AskDeadline | Self::HandlerAsk | Self::RetryAsk
         )
     }
 
     fn ask_step(self) -> StepIdx {
         match self {
             Self::InputAsk => StepIdx::ZERO,
-            Self::AskDeadline | Self::HandlerAsk => StepIdx::new(2),
+            Self::AskDeadline | Self::HandlerAsk | Self::RetryAsk => StepIdx::new(2),
             _ => StepIdx::new(1),
         }
     }
@@ -100,9 +102,11 @@ impl Shape {
     fn action_step(self) -> Option<StepIdx> {
         match self {
             Self::InputAction => Some(StepIdx::ZERO),
-            Self::Action | Self::Retry | Self::HandlerAction | Self::HandlerAsk => {
-                Some(StepIdx::new(1))
-            }
+            Self::Action
+            | Self::Retry
+            | Self::HandlerAction
+            | Self::HandlerAsk
+            | Self::RetryAsk => Some(StepIdx::new(1)),
             Self::Wait => Some(StepIdx::new(2)),
             Self::Ask
             | Self::Pure
@@ -118,6 +122,7 @@ impl Shape {
             Self::Action
             | Self::Wait
             | Self::Retry
+            | Self::RetryAsk
             | Self::InputAction
             | Self::HandlerAction
             | Self::HandlerAsk => {
@@ -133,6 +138,10 @@ impl Shape {
             | Self::InputWait
             | Self::AskDeadline => Vec::new(),
         }
+    }
+
+    fn retries_action(self) -> bool {
+        matches!(self, Self::Retry | Self::RetryAsk)
     }
 
     fn workflow(self) -> TraceResult<CompiledWorkflow> {
@@ -271,7 +280,8 @@ impl Shape {
             | Self::InputWait
             | Self::HandlerAction
             | Self::AskDeadline
-            | Self::HandlerAsk => return extra::workflow(self),
+            | Self::HandlerAsk
+            | Self::RetryAsk => return extra::workflow(self),
         };
         let mut parts = WorkflowParts {
             semantic_source_identity: None,
@@ -342,7 +352,7 @@ fn next_delivery(runtime: &Runtime, shape: Shape) -> Option<Delivery> {
         return Some(Delivery::Answer(ticket));
     }
     if let Ok(entry) = runtime.capture_timer_entry(TRACE_RUN) {
-        return Some(if shape == Shape::Retry {
+        return Some(if shape.retries_action() {
             Delivery::Advance(entry)
         } else {
             Delivery::Fire(entry)
@@ -350,7 +360,7 @@ fn next_delivery(runtime: &Runtime, shape: Shape) -> Option<Delivery> {
     }
     let step = shape.action_step()?;
     let ticket = runtime.lookup_pending_action_ticket(TRACE_RUN, u64::from(step.get()))?;
-    if shape == Shape::Retry && ticket.attempt == 1 {
+    if shape.retries_action() && ticket.attempt == 1 {
         Some(Delivery::Fail(ticket))
     } else {
         Some(Delivery::Complete(ticket))
@@ -610,7 +620,7 @@ fn evidence_breaches(
             let loop_body = shape == Shape::Repeat
                 && (breach.starts_with("re-executed") || breach.starts_with("second write"));
             !breach.starts_with("storage pc ")
-                && !(shape == Shape::Retry && breach.ends_with("(charged twice)"))
+                && !(shape.retries_action() && breach.ends_with("(charged twice)"))
                 && !loop_body
                 && !(shape == Shape::Repeat && breach.ends_with("(charged twice)"))
         })
@@ -1030,23 +1040,19 @@ fn commit_boundary_census_boundaries_are_pinned() -> TestCaseResult {
     })
 }
 
-// The five shapes that scalar replay accepts and that pass. Retry and the
-// shapes outside scalar replay have their own tests, so the original tests
-// here can pass while those stay failing.
-fn original_shapes() -> Vec<Shape> {
-    vec![
-        Shape::Ask,
-        Shape::Action,
-        Shape::Wait,
-        Shape::Pure,
-        Shape::Repeat,
-    ]
-}
+const EXACT_AND_CHAIN_SHAPES: [Shape; 6] = [
+    Shape::Ask,
+    Shape::Action,
+    Shape::Wait,
+    Shape::Pure,
+    Shape::Repeat,
+    Shape::HandlerAsk,
+];
 
 #[test]
 fn commit_boundary_census_exact_rows_match_reference() -> TestCaseResult {
     let at = Instant::now();
-    with_test_time(at, Some(1_000), || exact_for(&original_shapes()))
+    with_test_time(at, Some(1_000), || exact_for(&EXACT_AND_CHAIN_SHAPES))
 }
 
 mod chains {
@@ -1062,6 +1068,11 @@ mod extra {
 mod accounting {
     use super::*;
     include!("commit_boundary_census_accounting.rs");
+}
+
+mod receipts {
+    use super::*;
+    include!("commit_boundary_census_receipts.rs");
 }
 
 // A retry scheduled after recovery at the pending first attempt writes the

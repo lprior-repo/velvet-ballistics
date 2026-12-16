@@ -2,7 +2,8 @@
 
 use vb_core::replay::{ReplayEngine, ReplayError};
 use vb_core::value_store::ValueStore;
-use vb_core::{CompiledWorkflow, SlotIdx, SlotValue, StepIdx, Taint};
+use vb_core::workflow::CompiledNode;
+use vb_core::{CompiledNodeKind, CompiledWorkflow, SlotIdx, SlotValue, StepIdx, Taint};
 
 use crate::recovery::types::{RecoveredSlotEntry, RecoveryError, RecoveryResult};
 
@@ -33,12 +34,12 @@ pub(super) struct RecoveredSlots {
 }
 
 pub(super) fn recover_slots(
-    accumulator: &FrameSeedAccumulator,
+    accumulator: &mut FrameSeedAccumulator,
     workflow: Option<&CompiledWorkflow>,
 ) -> RecoveryResult<RecoveredSlots> {
     match (workflow, accumulator.last_succeeded_step) {
         (Some(plan), Some(target)) => Ok(merge_recovered_slots(
-            recover_slots_through_step(plan, target)?,
+            recover_slots_through_step(plan, target, accumulator)?,
             recovered_event_slots(accumulator),
         )),
         (Some(_), None) => Ok(RecoveredSlots::supported(recovered_event_slots(
@@ -90,19 +91,13 @@ fn recovered_event_slots(accumulator: &FrameSeedAccumulator) -> Vec<RecoveredSlo
 fn recover_slots_through_step(
     plan: &CompiledWorkflow,
     target: StepIdx,
+    accumulator: &mut FrameSeedAccumulator,
 ) -> RecoveryResult<RecoveredSlots> {
-    let mut store = ValueStore::new();
-    let engine = ReplayEngine::new(plan);
-    let frame = match engine.replay_frame_through(target, &mut store) {
-        Ok(frame) => frame,
-        Err(ReplayError::NonDeterministicStep { step, .. }) if step == target => {
-            let mut store = ValueStore::new();
-            engine
-                .replay_frame_up_to(target, &mut store)
-                .map_err(replay_error_to_recovery)?
-        }
-        Err(error) => return Err(replay_error_to_recovery(error)),
-    };
+    let frame = ReplayEngine::new(plan)
+        .replay_frame_at_boundary(target, &mut ValueStore::new(), |node| {
+            accumulator.take_action_result(node)
+        })
+        .map_err(replay_error_to_recovery)?;
     let slots = initialized_recovered_slots(&frame, target)?;
     Ok(RecoveredSlots::from_replayed(slots))
 }
@@ -192,6 +187,19 @@ pub(crate) fn replay_error_to_recovery(error: ReplayError) -> RecoveryError {
 }
 
 impl FrameSeedAccumulator {
+    fn take_action_result(&mut self, node: &CompiledNode) -> Option<(SlotValue, Taint)> {
+        let CompiledNodeKind::Do { action, input } = node.kind else {
+            return None;
+        };
+        if self.action_tracker.scheduled_input(action, node.id) != Some(input) {
+            return None;
+        }
+        let result = self.action_results.as_mut()?.remove(&(action, node.id))?;
+        // A persisted arena ID cannot be used with replay's fresh ValueStore.
+        (node.output.slot() == Some(result.slot) && recoverable_slot_value(result.value))
+            .then_some((result.value, result.taint))
+    }
+
     pub(super) fn record_slot(mut self, slot: SlotIdx) -> Self {
         self.max_slot_idx = max_slot(self.max_slot_idx, slot);
         self

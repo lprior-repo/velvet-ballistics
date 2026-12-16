@@ -389,7 +389,9 @@ Recovery now keeps the counters in two ways.
 - A frame the summary path hydrates gets the parallel limit from the plan
   and the greatest executed count the journal proves. A first-attempt action
   ticket carries the count at dispatch, and its completion adds one. A
-  pending ask or timed wait adds one in a plan without parallel branches.
+  pending or just-resolved ask or timed wait adds one in a plan without
+  parallel branches. A delayed retry that succeeds adds its action charge
+  using the original dispatch sequence.
 
 The second rule is exact when the journal ends at an action ticket, at its
 completion, or at an ask or wait that directly follows one. Pure steps
@@ -398,22 +400,29 @@ value is a lower bound. No census shape covers that case.
 
 Three tests assert the corrected behaviour:
 `commit_boundary_census_recovered_step_accounting` compares the recovered
-frame with the uninterrupted one at every resumable boundary of all twelve
-shapes, `commit_boundary_census_retry_exact_rows_match_reference` requires
+frame with the uninterrupted one at every nonterminal boundary of all twelve
+shapes. A refusal or a failed tick fails the test.
+`commit_boundary_census_retry_exact_rows_match_reference` requires
 every row written after recovery to equal the reference, and
 `commit_boundary_census_retry_seeded_crash_chains` requires all seeded
 retry chains to finish.
 
-### Open recovery defect
+### Recovery after a successful action and an answered ask
 
-`handler_action_ask` cannot recover at length 15, after its ask is answered.
-`recover_product` returns `replay divergence at step StepIdx(1): replay
-blocked by non-deterministic Do step`. The summary path re-executes the plan
-up to the last succeeded step to derive slots, and that replay cannot pass
-an action that is not its target. Any summary-path plan with a succeeded
-step after an action is exposed. The defect predates the accounting fix.
-`commit_boundary_census_handler_action_ask_findings_are_pinned` pins the two
-findings and fails if they change.
+The `handler_action_ask` workflow declares an error handler. Its action
+succeeds and the next step asks a question. At row 15 the answer is
+durable, but the continuation has yet to run. Summary replay used to
+stop at the action because it could not reproduce the external result.
+
+For this history, scalar replay checks the dispatch and completion before
+restoring the result. The census compares the complete journal with an
+uninterrupted run at each nonterminal commit. A second case checks the
+recovered frame before the first tick. The action result must still be
+secret, the answer must be clean and execution must resume at step 3.
+The receipt test rejects a missing completion or a changed fencing token,
+output slot, or value digest. On the summary path, replay uses the action's
+verified value and taint rather than the slot's final contents. The census
+checks the answered-ask commit on that path after a delayed retry.
 
 ### Two-run queue replay
 

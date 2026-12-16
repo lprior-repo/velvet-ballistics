@@ -279,7 +279,7 @@ fn chains_for(pool: &[Shape]) -> TestCaseResult {
 #[test]
 fn commit_boundary_census_seeded_crash_chains() -> TestCaseResult {
     let at = Instant::now();
-    with_test_time(at, Some(1_000), || chains_for(&original_shapes()))
+    with_test_time(at, Some(1_000), || chains_for(&EXACT_AND_CHAIN_SHAPES))
 }
 
 // Every chain of the retry shape: a crash at the pending first attempt and a

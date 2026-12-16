@@ -543,6 +543,142 @@ fn frame_seed_with_workflow_preserves_action_completed_envelope_output_slot_valu
     Ok(())
 }
 
+fn action_before_slot_overwrite_plan() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
+    let slot = SlotIdx::new;
+    let step = StepIdx::new;
+    let nodes = vec![
+        set_const_zero(),
+        node(
+            step(1),
+            CompiledNodeKind::Do {
+                action: ActionId::new(0),
+                input: slot(0),
+            },
+            Some(slot(1)),
+            Some(step(2)),
+        ),
+        node(
+            step(2),
+            CompiledNodeKind::Copy { source: slot(1) },
+            Some(slot(2)),
+            Some(step(3)),
+        ),
+        node(
+            step(3),
+            CompiledNodeKind::SetConst {
+                value: vb_core::ConstIdx::new(0),
+            },
+            Some(slot(1)),
+            Some(step(4)),
+        ),
+        node(
+            step(4),
+            CompiledNodeKind::Finish { result: slot(2) },
+            None,
+            None,
+        ),
+    ];
+    CompiledWorkflow::try_from_parts(WorkflowParts {
+        nodes: nodes.into(),
+        slot_count: 3,
+        ..deterministic_parts()
+    })
+}
+
+fn action_before_slot_overwrite_events(
+    input: SlotIdx,
+    output: SlotIdx,
+    has_envelope: bool,
+) -> crate::test_assertions::TestResult<Vec<JournalEvent>> {
+    let run = RunId::new(944);
+    let step = StepIdx::new;
+    let slot = SlotIdx::new;
+    let seq = EventSeq::new;
+    let ticket = recovery_action_ticket(run, step(1), ActionId::new(0));
+    let completion = if has_envelope {
+        recovery_action_completed_envelope_event(
+            run,
+            seq(5),
+            ticket,
+            output,
+            SlotValue::I64(1234),
+            Taint::Secret,
+        )?
+    } else {
+        JournalEvent::ActionCompletedEvent {
+            run,
+            seq: seq(5),
+            step: step(1),
+            action: ticket.action,
+            attempt: 1,
+        }
+    };
+    let extra = crate::slot_extra::encode_slot_written_extra(Taint::Clean, None)
+        .map_err(|error| format!("encode clean slot taint: {error:?}"))?;
+    Ok(vec![
+        accepted_event(run, seq(0), sample_digest(44)),
+        started_event(run, seq(1), step(0)),
+        succeeded_event(run, seq(2), step(0), slot(0)),
+        started_event(run, seq(3), step(1)),
+        recovery_action_scheduled_ticket_event(run, seq(4), ticket, input, output),
+        completion,
+        started_event(run, seq(6), step(2)),
+        succeeded_event(run, seq(7), step(2), slot(2)),
+        started_event(run, seq(8), step(3)),
+        JournalEvent::SlotWrittenEvent {
+            run,
+            seq: seq(9),
+            slot: slot(1),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(42))?),
+            extra: Some(extra),
+            attempt: 1,
+        },
+        succeeded_event(run, seq(10), step(3), slot(1)),
+    ])
+}
+
+#[test]
+fn frame_seed_builder_replays_original_action_value_before_slot_overwrite()
+-> crate::test_assertions::TestResult {
+    let plan = action_before_slot_overwrite_plan()?;
+    // No slot row for Copy: derive it from the secret action result, not the
+    // later clean write to the action's output slot.
+    let events = action_before_slot_overwrite_events(SlotIdx::ZERO, SlotIdx::new(1), true)?;
+    let seed = crate::recovery::RecoveryFrameSeedBuilder::new()
+        .with_workflow(&plan)
+        .build(&events)?;
+    check_condition!(seed.slots.iter().any(|entry| {
+        entry.slot == SlotIdx::new(2)
+            && entry.value == SlotValue::I64(1234)
+            && entry.taint == Taint::Secret
+    }));
+    assert_recovered_i64_slot(&seed, SlotIdx::new(1));
+    Ok(())
+}
+
+#[test]
+fn frame_seed_builder_requires_action_envelope_bound_to_compiled_slots()
+-> crate::test_assertions::TestResult {
+    let plan = action_before_slot_overwrite_plan()?;
+    let builder = crate::recovery::RecoveryFrameSeedBuilder::new().with_workflow(&plan);
+    for (input, output, has_envelope) in [
+        (0, 1, false), // Legacy completion carries no result.
+        (2, 1, true),  // Matching schedule/receipt, wrong compiled input.
+        (0, 2, true),  // Matching schedule/receipt, wrong compiled output.
+    ] {
+        let events = action_before_slot_overwrite_events(
+            SlotIdx::new(input),
+            SlotIdx::new(output),
+            has_envelope,
+        )?;
+        check_condition!(
+            matches!(builder.build(&events), Err(RecoveryError::ReplayDivergence { step, detail })
+            if step == StepIdx::new(1) && detail == "replay blocked by non-deterministic Do step")
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn frame_seed_builder_delegates_to_workflow_replay() -> Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(941);

@@ -5,7 +5,7 @@ use crate::frame::RunFrame;
 use crate::ids::{ExprIdx, RunId, SlotIdx, StepIdx};
 use crate::value::{SlotValue, Taint};
 use crate::value_store::ValueStore;
-use crate::workflow::CompiledWorkflow;
+use crate::workflow::{CompiledNode, CompiledWorkflow};
 
 pub mod choose;
 pub mod expr_stack;
@@ -66,7 +66,7 @@ impl<'a> ReplayEngine<'a> {
     ) -> Result<RunFrame, ReplayError> {
         self.ensure_step_exists(target_step)?;
         let run = self.new_replay_frame()?;
-        self.replay_until(target_step, store, run, ReplayTargetMode::Before)
+        self.replay_until(target_step, store, run, ReplayTargetMode::Before, |_| None)
     }
 
     pub fn replay_frame_through(
@@ -76,7 +76,28 @@ impl<'a> ReplayEngine<'a> {
     ) -> Result<RunFrame, ReplayError> {
         self.ensure_step_exists(target_step)?;
         let run = self.new_replay_frame()?;
-        self.replay_until(target_step, store, run, ReplayTargetMode::Through)
+        self.replay_until(target_step, store, run, ReplayTargetMode::Through, |_| None)
+    }
+
+    /// Derive slots through a durable success boundary. At a suspension on the
+    /// target itself, stop before it; the caller can merge the target's writes.
+    /// To pass an earlier `Do`, the caller must supply its verified output and
+    /// taint. Replay never dispatches the action.
+    pub fn replay_frame_at_boundary(
+        &self,
+        target_step: StepIdx,
+        store: &mut ValueStore,
+        action_result: impl FnMut(&CompiledNode) -> Option<(SlotValue, Taint)>,
+    ) -> Result<RunFrame, ReplayError> {
+        self.ensure_step_exists(target_step)?;
+        let run = self.new_replay_frame()?;
+        self.replay_until(
+            target_step,
+            store,
+            run,
+            ReplayTargetMode::Boundary,
+            action_result,
+        )
     }
 
     fn ensure_step_exists(&self, step: StepIdx) -> Result<(), ReplayError> {
@@ -102,6 +123,7 @@ impl<'a> ReplayEngine<'a> {
         store: &mut ValueStore,
         run: RunFrame,
         mode: ReplayTargetMode,
+        mut action_result: impl FnMut(&CompiledNode) -> Option<(SlotValue, Taint)>,
     ) -> Result<RunFrame, ReplayError> {
         let collect_states = step::ReplayCollectStates::new();
         std::iter::successors(Some(self.plan.entry()), |step| Some(*step))
@@ -112,14 +134,24 @@ impl<'a> ReplayEngine<'a> {
                     if mode == ReplayTargetMode::Before && current == target_step {
                         return Err(ReplayFoldStop::Done(frame));
                     }
-                    let next = self.replay_one(current, &mut frame, store, &mut states)?;
-                    if mode == ReplayTargetMode::Through && current == target_step {
-                        Err(ReplayFoldStop::Done(frame))
-                    } else {
-                        match next {
-                            Some(step) => Ok((frame, step, states)),
-                            None => Err(ReplayFoldStop::Done(frame)),
+                    let next = self.replay_one(current, &mut frame, store, &mut states, |node| {
+                        if current == target_step {
+                            None
+                        } else {
+                            action_result(node)
                         }
+                    });
+                    match next {
+                        Ok(Some(step)) if current != target_step => Ok((frame, step, states)),
+                        Ok(_) => Err(ReplayFoldStop::Done(frame)),
+                        Err(ReplayError::NonDeterministicStep { step, .. })
+                            if mode == ReplayTargetMode::Boundary
+                                && current == target_step
+                                && step == target_step =>
+                        {
+                            Err(ReplayFoldStop::Done(frame))
+                        }
+                        Err(error) => Err(ReplayFoldStop::Error(error)),
                     }
                 },
             )
@@ -136,23 +168,23 @@ impl<'a> ReplayEngine<'a> {
         run: &mut RunFrame,
         store: &mut ValueStore,
         collect_states: &mut step::ReplayCollectStates,
-    ) -> Result<Option<StepIdx>, ReplayFoldStop> {
-        let node =
-            self.plan
-                .node(current)
-                .ok_or(ReplayFoldStop::Error(ReplayError::StepNotFound {
-                    step: current,
-                }))?;
-        match step::replay_step_with_collect(node, run, store, self.plan, collect_states) {
-            Ok(step::ReplayAction::Continue(next)) => Ok(Some(next)),
-            Ok(step::ReplayAction::Finished) => Ok(None),
-            Ok(step::ReplayAction::Suspended { step, kind }) => {
-                Err(ReplayFoldStop::Error(ReplayError::NonDeterministicStep {
-                    step,
-                    kind,
-                }))
+        action_result: impl FnOnce(&CompiledNode) -> Option<(SlotValue, Taint)>,
+    ) -> Result<Option<StepIdx>, ReplayError> {
+        let node = self
+            .plan
+            .node(current)
+            .ok_or(ReplayError::StepNotFound { step: current })?;
+        match step::replay_step_with_collect(node, run, store, self.plan, collect_states)? {
+            step::ReplayAction::Continue(next) => Ok(Some(next)),
+            step::ReplayAction::Finished => Ok(None),
+            step::ReplayAction::Suspended { step, kind } => {
+                if kind == SuspensionKind::ActionPending
+                    && let Some((value, taint)) = action_result(node)
+                {
+                    return step::apply_action_result(node, run, value, taint).map(Some);
+                }
+                Err(ReplayError::NonDeterministicStep { step, kind })
             }
-            Err(error) => Err(ReplayFoldStop::Error(error)),
         }
     }
 }
@@ -161,6 +193,7 @@ impl<'a> ReplayEngine<'a> {
 enum ReplayTargetMode {
     Before,
     Through,
+    Boundary,
 }
 
 enum ReplayFoldStop {

@@ -51,6 +51,20 @@ pub(super) fn replay_suspend(node: &CompiledNode, kind: SuspensionKind) -> Repla
     }
 }
 
+pub(in crate::replay) fn apply_action_result(
+    node: &CompiledNode,
+    run: &mut RunFrame,
+    value: SlotValue,
+    taint: Taint,
+) -> Result<StepIdx, ReplayError> {
+    let output = node.output.slot().ok_or(ReplayError::Internal {
+        reason: "Do node missing output slot",
+    })?;
+    run.write_slot_with_taint(output, value, taint)
+        .map_err(engine_to_replay_err)?;
+    advance_to_next(run, node)
+}
+
 pub(super) fn replay_set_const(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,

@@ -118,6 +118,12 @@ impl ActionReplayTracker {
         }
     }
 
+    pub(crate) fn scheduled_input(&self, action: ActionId, step: StepIdx) -> Option<SlotIdx> {
+        self.scheduled_tickets
+            .get(&(action, step))
+            .map(|evidence| evidence.input)
+    }
+
     pub fn mark_completed(&mut self, action: ActionId, step: StepIdx) {
         self.completed.insert((action, step));
     }

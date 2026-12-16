@@ -8,7 +8,9 @@ mod verify;
 pub(crate) use crate::recovery::replay::core::check_action_abi_digest_against_expected;
 pub(super) use apply::apply_tail_events;
 pub(super) use snapshot::{decode_snapshot_slots, derive_dimensions_from_snapshot_and_tail};
-pub(crate) use verify::{verified_action_envelope_digest, verify_action_ticket_event};
+pub(crate) use verify::{
+    decode_action_envelope_slot, verified_action_envelope_digest, verify_action_ticket_event,
+};
 
 pub(crate) fn decode_postcard_exact<T: serde::de::DeserializeOwned>(
     bytes: &[u8],

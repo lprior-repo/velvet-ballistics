@@ -32,7 +32,10 @@ pub(crate) fn restore_completed_step_continuation(
 /// The step whose completion is the last durable row, for the completions
 /// that always continue along `routing.next`: an answered ask, a resolved
 /// wait and a completed action.
-fn completed_tail_step(events: &[JournalEvent], workflow: &CompiledWorkflow) -> Option<StepIdx> {
+pub(super) fn completed_tail_step(
+    events: &[JournalEvent],
+    workflow: &CompiledWorkflow,
+) -> Option<StepIdx> {
     let kind = |step: StepIdx| workflow.node(step).map(|node| &node.kind);
     match events.last()? {
         JournalEvent::StepSucceeded { step, .. }
