@@ -333,7 +333,7 @@ different input value and a different taint. Both must fail replay.
 
 ### Recovery at every commit boundary
 
-`commit_boundary_census` asks one question of eleven workflow shapes: can
+`commit_boundary_census` asks one question of twelve workflow shapes: can
 the run recover from a crash after any commit? Each shape first runs
 uninterrupted through a journal that records the durable length after every
 commit. For each of those lengths the test seeds a fresh Fjall directory
@@ -353,6 +353,7 @@ fires, and requires the finished history to match the uninterrupted one.
 | `input_wait` | wait with an input slot | 4, 9, 10, 13 |
 | `handler_action` | action with an unused error handler | 4, 9, 10, 13 |
 | `ask_deadline` | ask with a deadline, answered in time | 4, 12, 15, 20 |
+| `handler_action_ask` | action with an unused error handler, then an ask | 4, 9, 10, 12, 15, 20 |
 
 Seeded crash chains reopen one directory at several boundaries in turn.
 
@@ -369,26 +370,50 @@ The census also found that the attempt after a recovered retry timer reused
 the failed attempt's fencing token. Recovery now restores the counter from
 the failed ticket.
 
+### Step accounting after recovery
+
+Until `c7e06d09`, summary-path recovery did not restore the per-run
+counters. After a recovery at a pending ask, action or wait, the live frame
+had an executed count of 0 and a parallel limit of 65,535. The step budget
+restarted, and the next action reused sequence number 0. A retry scheduled
+after such a recovery carried a checkpoint and an idempotency key that a
+later recovery rejected, so 13 of the 32 default seeded retry chains could
+not survive a second crash.
+
+Recovery now keeps the counters in two ways.
+
+- Engine replay also runs for input plans at pending cuts and for plans with
+  an ask, timed or not. The replayed frame carries the engine's own count.
+  The summary path recovered these histories before, so a history that
+  replay refuses stays on the summary path.
+- A frame the summary path hydrates gets the parallel limit from the plan
+  and the greatest executed count the journal proves. A first-attempt action
+  ticket carries the count at dispatch, and its completion adds one. A
+  pending ask or timed wait adds one in a plan without parallel branches.
+
+The second rule is exact when the journal ends at an action ticket, at its
+completion, or at an ask or wait that directly follows one. Pure steps
+charged after the last ticket leave no durable count, so there the restored
+value is a lower bound. No census shape covers that case.
+
+Three tests assert the corrected behaviour:
+`commit_boundary_census_recovered_step_accounting` compares the recovered
+frame with the uninterrupted one at every resumable boundary of all twelve
+shapes, `commit_boundary_census_retry_exact_rows_match_reference` requires
+every row written after recovery to equal the reference, and
+`commit_boundary_census_retry_seeded_crash_chains` requires all seeded
+retry chains to finish.
+
 ### Open recovery defect
 
-Summary-path recovery does not restore the per-run counters. After a
-recovery at a pending ask, action or wait, the live frame has an executed
-count of 0 and a parallel limit of 65,535, where the uninterrupted run has
-its real count and limit. The action sequence number and the journal byte
-count are also wrong. Seven shape boundaries show it: `ask`, `retry`,
-`input_action`, `input_ask`, `input_wait`, `handler_action` and
-`ask_deadline`, each at its pending boundary.
-
-Two consequences are measured. The step budget is not enforced across such
-a crash. A retry scheduled after such a recovery carries a checkpoint and
-an idempotency key that a later recovery rejects, so the run cannot recover
-from a second crash. Thirteen of the 32 default seeded retry chains end
-that way, each with a crash at length 9 followed by a later one.
-
-Three tests pin this exactly and fail if it changes:
-`commit_boundary_census_recovered_step_accounting`,
-`commit_boundary_census_retry_exact_rows_match_reference` and
-`commit_boundary_census_retry_seeded_crash_chains`.
+`handler_action_ask` cannot recover at length 15, after its ask is answered.
+`recover_product` returns `replay divergence at step StepIdx(1): replay
+blocked by non-deterministic Do step`. The summary path re-executes the plan
+up to the last succeeded step to derive slots, and that replay cannot pass
+an action that is not its target. Any summary-path plan with a succeeded
+step after an action is exposed. The defect predates the accounting fix.
+`commit_boundary_census_handler_action_ask_findings_are_pinned` pins the two
+findings and fails if they change.
 
 ### Two-run queue replay
 

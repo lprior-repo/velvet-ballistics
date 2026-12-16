@@ -1,0 +1,10 @@
+timeout 1200 bash scripts/check-production-inner-drift.sh   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0; TLA+ tools 1.8.0; Verus 0.2026.12.13.c2ee748
+
+=== Summary ===
+Mirror files checked:  34
+Extern files scanned:  33
+Drift findings:        0
+Log:                   target/verus-drift/drift.log
+
+Production-inner drift gate: PASS
+exit=0 wall=15 revision=c7e06d09a2434816c3dfe72fc84a92c3f832f961

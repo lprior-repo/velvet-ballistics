@@ -287,3 +287,34 @@ The full workspace run is from `fe69ec36`, the parent of `85944d25`. The two rev
 Not rerun on this candidate: benchmark build and benchmark policy. This candidate changes production recovery code, so the benchmarks must be measured again on the benchmark host. The crash, retry, reservation and timer model scripts, coverage, sanitizers, release and hardened builds, supply-chain tools, Kani and fuzzing were not run. Mutation testing and the live Beads checks stay skipped on the owner's instruction.
 
 The census pins one open defect family, described in `docs/proof-gaps.md` section 12. A green run of this matrix does not mean that defect is absent. It means the defect is unchanged.
+
+## 10. Candidate `c7e06d09`
+
+`c7e06d09a2434816c3dfe72fc84a92c3f832f961` is main `e5d0a2af` plus one change: recovery keeps the executed-step count and the parallel limit (`docs/proof-gaps.md` section 12). The lead ran these gates one at a time with the same environment as section 8. Logs are in `evidence/assurance-2026-12-15/candidate/c7e06d09/`.
+
+| Gate | Exact command | Status | Key numbers | Log |
+|---|---|---|---|---|
+| Formatting | `cargo fmt --all -- --check` | passing | exit 0 | `fmt.log` |
+| Source length, test integrity | `bash scripts/check-source-length.sh`, `bash scripts/check-test-integrity.sh` | passing | exit 0 each | `script-*.log` |
+| Clippy, lib/bins/examples | `cargo clippy --locked --workspace --lib --bins --examples --all-features -- -D warnings` | passing | exit 0 | `clippy-lib-bins-examples.log` |
+| Clippy, all targets | `cargo clippy --locked --workspace --all-targets -- -D warnings` | passing | exit 0 | `clippy-all-targets.log` |
+| Full workspace tests | `cargo test --locked --workspace --all-features --no-fail-fast` | passing | 535 result lines, 19,755 passed, 0 failed, 4 ignored; 847 s | `test-workspace-all-features.log` |
+| Runner unit tests | `cargo test --locked -p velvet-ballistics-workspace-tests --bin dst` | passing | 59 passed | `test-dst-runner.log` |
+| Doc tests | `cargo test --locked --doc --workspace` | passing | 9 passed, 0 failed | `test-doc.log` |
+| Strict timer model | `bash scripts/check-strict-timer-model.sh` | passing | fixture identical | `model-strict-timer.log` |
+| Wait recovery model | `bash scripts/check-wait-recovery-model.sh` | passing | 75,675 generated, 13,390 distinct | `model-wait-recovery.log` |
+| Four runtime models | `bash scripts/check-runtime-models.sh` | passing | pinned counts match | `model-runtime-models.log` |
+| Verus registry | `bash scripts/verify-verus.sh` | passing | 38 targets, 0 errors, Verus `0.2026.12.13.c2ee748` | `verus-registry.log` |
+| Verus production binding | `bash scripts/check-verus-production-binding.sh "$PWD"` | passing | STRONG 4, WEAK 33, VACUUM 0 | `verus-production-binding.log` |
+| Production-inner drift | `timeout 1200 bash scripts/check-production-inner-drift.sh` | passing | 0 drift findings | `verus-inner-drift.log` |
+| Miri smoke | `bash scripts/run-miri-smoke.sh` | passing | 1 test | `miri-smoke.log` |
+| DST default campaign | `cargo dst` | passing | 128 runtime seeds, 8 workflow seeds, 242 distinct passing tests; wait simulation digest `a7f61b3abbccaee4` | `dst-check.log` |
+| DST release campaign | `cargo dst release` | passing | 4,096 runtime seeds, 64 workflow seeds, 242 distinct passing tests; wait simulation digest `fa78cc5a200a19b9`; 691 s | `dst-release.log` |
+
+An earlier revision of this change, `ef5ec8c2`, failed the full workspace run: 8 tests in 2 targets. Six hand-built journals in `runtime_fjall_pending_action_recovery` carry an input as a slot row, which engine replay refuses; the summary path recovered them before. `c7e06d09` falls back to the summary path for any history that path recovered before. Two tests in `shipping_suspension_recovery` expected an executed count of 1 after recovery into a handler ask. The uninterrupted run has 2 there, and the tests now expect that. The failing log is `../test-workspace-all-features.pre-c7e06d09.log`.
+
+No model or Verus target covers the changed code. The models stop at scalar-replay workflows, and the Verus results above only show that the existing proofs still verify. The evidence for this change is the census: twelve shapes, every commit boundary, real Fjall.
+
+Not rerun on this candidate: benchmark build and benchmark policy. This candidate changes production recovery code, so the benchmarks must be measured again on the benchmark host. The crash, retry, reservation and timer model scripts, coverage, sanitizers, release and hardened builds, supply-chain tools, Kani and fuzzing were not run. Mutation testing and the live Beads checks stay skipped on the owner's instruction.
+
+The census pins one open defect, described in `docs/proof-gaps.md` section 12: a summary-path plan cannot recover after a step succeeds downstream of an action. A green run of this matrix means that defect is unchanged. The executed count restored on the summary path is a lower bound when pure steps follow the last action ticket; no gate measures that case.

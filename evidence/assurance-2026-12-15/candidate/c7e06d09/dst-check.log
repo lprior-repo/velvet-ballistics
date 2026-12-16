@@ -1,0 +1,477 @@
+cargo dst   # env: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0; TLA+ tools 1.8.0; Verus 0.2026.12.13.c2ee748
+DST revision=c7e06d09a2434816c3dfe72fc84a92c3f832f961 seed=0 runtime_cases=128 workflow_cases=8
+   Compiling velvet-ballistics-workspace-tests v0.1.0 (/home/claude/velvet-ballistics/crates/workspace_tests)
+    Finished `test` profile [unoptimized] target(s) in 1.48s
+     Running unittests src/bin/dst/main.rs (target/debug/deps/dst-396a041df9123ff2)
+wait-sim-v1
+revision 0123456789abcdef0123456789abcdef01234567
+seed 73
+config max_ops=24 workflow=consecutive_waits policy=strict journal=fjall
+op 0 Submit
+op 1 Tick
+op 2 FireFirst
+divergence 2 second wait resolved early
+expected pending
+actual resolved
+garbage
+     Running tests/dst_ingress.rs (target/debug/deps/dst_ingress-d669c97668cedd37)
+     Running tests/dst_lostack.rs (target/debug/deps/dst_lostack-55998b4ef982d622)
+     Running tests/dst_races.rs (target/debug/deps/dst_races-fa2e1df434216174)
+     Running tests/runtime_fjall_pending_action_recovery.rs (target/debug/deps/runtime_fjall_pending_action_recovery-6ab44ca037826310)
+
+running 59 tests
+test clock::tests::all_orders_repeat_exactly ... ok
+test clock::tests::monotonic_retry_and_relative_restart ... ok
+test clock::tests::cancellation_and_tick_share_a_deadline ... ok
+test clock::tests::replacement_and_equal_deadline_ties ... ok
+test clock::tests::tied_child_follows_cause_and_budget_is_enforced ... ok
+test clock::tests::wall_jumps_outage_and_checked_overflow ... ok
+test receipts::tests::individual_and_combined_streams ... ok
+test receipts::tests::rejects_corrupt_transcripts ... ok
+test receipts::tests::files_cover_wrapped_and_sparse_streams ... ok
+test retry_journal::tests::event_codes_distinguish_action_attempt_and_step ... ok
+test receipts::tests::rejects_unclean_mismatched_and_overlapping_campaign_files ... ok
+test retry_journal::tests::rejects_truncated_noncanonical_or_duplicate_input ... ok
+test runner::audit::tests::allow_list_names_only_the_storage_crash_tests ... ok
+test runner::audit::tests::check_mode_keeps_working_and_marks_unclean_runs ... ok
+test runner::audit::tests::dirty_start_cannot_be_upgraded_to_clean_evidence ... ok
+test runner::audit::tests::empty_selection_fails_closed ... ok
+test runner::audit::tests::ignored_reports_need_an_exact_allow_list_entry ... ok
+test runner::audit::tests::manifest_is_unique_nonblank_and_at_least_the_pinned_size ... ok
+test runner::audit::tests::release_and_shards_reject_revision_drift_including_after_the_last_test ... ok
+test runner::audit::tests::release_refuses_unclean_revisions_unless_allowed ... ok
+test runner::audit::tests::required_names_match_whole_paths_or_boundary_suffixes_only ... ok
+test runner::audit::tests::toolchain_and_cargo_changes_mark_the_campaign_dirty ... ok
+test runner::missing_ignored_and_lookalike_tests_fail_closed ... ok
+test seedplan::tests::independent_bases_and_omitted_empty_shards ... ok
+test seedplan::tests::limits_apply_before_partitioning ... ok
+test seedplan::tests::manifest_has_lossless_decimal_strings_and_separate_environment_keys ... ok
+test seedplan::tests::reject_corrupt_worker_offset_seed_count_or_coverage ... ok
+test seedplan::tests::reject_uneven_split_even_with_exact_union ... ok
+test seedplan::tests::release_intervals_are_independent ... ok
+test retry_journal::tests::rejects_wrong_outcome_and_changed_neighbor ... ok
+test seedplan::tests::wraps_inside_and_between_shards ... ok
+test traces::storage::tests::mixed_group_survives_lost_report_and_retry ... ok
+test traces::storage::tests::storage_trace_rejects_simulated_faults_and_wrong_backend ... ok
+test traces::tests::budgets_count_all_attempts ... ok
+test traces::tests::changing_confirmation_rejected ... ok
+test traces::tests::correct_replay_and_fault_boundaries ... ok
+test traces::tests::incompatible_and_sensitive_values_never_echoed ... ok
+test traces::tests::lost_report_requires_restart ... ok
+test traces::tests::reproducible_typed_roundtrip ... ok
+test traces::tests::shorter_wrong_failure_is_rejected ... ok
+test waitsim::tests::accepts_canonical_coverage ... ok
+test waitsim::tests::accepts_canonical_trace ... ok
+test waitsim::tests::campaign_names_are_required_by_the_manifest ... ok
+test waitsim::tests::failed_validation_survives_a_clean_retry_in_the_same_parent ... ok
+test waitsim::tests::failing_group_preserves_replay_and_reports_its_directory ... ok
+test waitsim::tests::rejects_malformed_coverage ... ok
+test waitsim::tests::rejects_malformed_traces ... ok
+test waitsim::tests::short_campaigns_may_partially_cover_the_same_model ... ok
+test waitsim::tests::show_names_the_first_divergence_and_both_values ... ok
+test waitsim::tests::trace_includes_the_failed_operation_even_during_recovery ... ok
+test waitsim::tests::validate_dir_accepts_complete_deep_coverage ... ok
+test waitsim::tests::validate_dir_caps_expected_seeds_at_4096 ... ok
+test waitsim::tests::validate_dir_rejects_a_run_with_no_operations ... ok
+test waitsim::tests::validate_dir_rejects_changed_model_totals ... ok
+test waitsim::tests::validate_dir_rejects_missing_coverage ... ok
+test waitsim::tests::validate_dir_rejects_short_coverage ... ok
+test waitsim::tests::validate_dir_reports_a_failure_trace_by_seed_and_divergence ... ok
+test waitsim::tests::validate_dir_requires_full_transitions_and_faults_at_128_seeds ... ok
+test traces::storage::tests::every_group_boundary_reopens_with_or_without_a_lost_reply ... ok
+
+test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.37s
+
+
+running 2 tests
+test ipc_replays_success_after_input_cut ... ok
+test ipc_submission_survives_queued_restart ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+
+running 8 tests
+test oracle::tests::atomic_pair_survives_small_limit_conflict_and_duplicate_retry ... ok
+test oracle::tests::capacity_refuses_the_whole_group ... ok
+test oracle::tests::exit_ledgers_distinguish_acceptance_commit_and_delivery ... ok
+test oracle::tests::rejects_conflicting_row_with_valid_checksums ... ok
+test oracle::tests::rejects_premature_client_delivery ... ok
+test oracle::tests::rejects_queue_retired_after_conflict ... ok
+test oracle::tests::rejects_torn_pair_at_reopen ... ok
+test lost_acknowledgement_preserves_atomic_prefix ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+
+running 2 tests
+test cancellation_and_completion_obey_fifo_at_each_delivery_tick ... ok
+test multi::interleaved_workflows_preserve_ticket_and_reservation_ownership ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 24 tests
+test bound_gate_approval_continues_after_last_success_live ... ok
+test bound_gate_approval_continues_after_last_success_across_fjall_reopen ... ok
+test recover_and_resume_fails_closed_for_store_dependent_fjall_open_ask_after_reopen ... ok
+test recover_and_resume_fails_closed_for_store_dependent_fjall_pending_action_after_reopen ... ok
+test recover_and_resume_rehydrates_fjall_pending_action_ticket_after_reopen ... ok
+test recover_and_resume_rejects_action_abi_digest_mismatch ... ok
+test recover_and_resume_rejects_admission_policy_mismatch ... ok
+test recover_and_resume_rejects_capability_mismatch ... ok
+test recover_and_resume_rejects_source_digest_as_artifact_digest ... ok
+test recover_and_resume_rejects_workflow_source_digest_mismatch ... ok
+test recovered_fjall_open_ask_can_answer_after_reopen ... ok
+test recovered_fjall_open_ask_with_scalar_prompt_can_answer_after_reopen ... ok
+test recovered_fjall_owned_arena_ask_resumes_after_reopen ... ok
+test recovered_fjall_pending_action_can_complete_after_reopen ... ok
+test recovered_fjall_timed_ask_can_answer_after_reopen ... ok
+test recovered_fjall_wait_timer_resumes_after_reopen ... ok
+test runtime_records_actual_action_abi_at_schedule_boundary ... ok
+test runtime_recover_product_refines_pending_asks_to_resumable_timer ... ok
+test runtime_recover_product_cannot_resume_witness_carries_through_for_store_missing ... ok
+test runtime_recover_product_refines_pending_timers_to_resumable_timer ... ok
+test runtime_recovers_bound_gate_and_blocks_resume_after_fjall_reopen ... ok
+test runtime_submit_drive_persists_recoverable_fjall_pending_action_abi_digest ... ok
+test runtime_submit_drive_without_action_abi_authority_fails_before_ticket_persist ... ok
+test strict_submit_rejects_unbound_action_abi_before_ticket_persist ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+    Finished `test` profile [unoptimized] target(s) in 0.29s
+     Running tests/aggregate_usage_dimensions.rs (target/debug/deps/aggregate_usage_dimensions-e59d92a45dca296b)
+
+running 25 tests
+test global_quota_cost_units ... ok
+test max_action_tickets ... ok
+test max_active_runs ... ok
+test max_blob_bytes ... ok
+test max_cost_units ... ok
+test max_gather_items ... ok
+test max_gather_pages ... ok
+test max_incident_emissions ... ok
+test max_input_bytes ... ok
+test max_ipc_payload_bytes ... ok
+test max_journal_batch_bytes ... ok
+test max_journal_bytes_total ... ok
+test max_open_gates ... ok
+test max_parallel_in_flight ... ok
+test max_queue_depth ... ok
+test max_signal_subscriptions ... ok
+test max_result_bytes ... ok
+test max_step_budget_per_tick ... ok
+test max_steps_executable ... ok
+test max_timer_entries ... ok
+test max_total_slots_written ... ok
+test max_trace_events ... ok
+test max_transitions ... ok
+test max_transitions_per_tick ... ok
+test max_value_store_entries ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+    Finished `test` profile [unoptimized] target(s) in 7.51s
+     Running tests/action_queue_dst.rs (target/debug/deps/action_queue_dst-2a666f5ef0ff6af5)
+     Running tests/aggregate_admission_dst.rs (target/debug/deps/aggregate_admission_dst-26f1fc7a29dcdc5d)
+     Running tests/timer_wheel_dst.rs (target/debug/deps/timer_wheel_dst-1bf9f8870b69ed4f)
+
+running 2 tests
+test dst::schedule_is_stable ... ok
+test seeded_queue_and_warning_schedules ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+
+running 8 tests
+test dst::schedule_is_stable ... ok
+test incident_limit_refuses_overcommit_and_shrink_until_release ... ok
+test refused_admission_header_never_publishes_submission ... ok
+test rejected_submission_releases_only_its_own_charge ... ok
+test cold_recovery::cold_recovery_refusals_preserve_ticket_and_release_budget ... ok
+test seeded_aggregate_admission_history ... ok
+test shard_reservations::replay_projected_reservation_matrix ... ok
+test shard_reservations::recovery_matrix::recover_every_projected_pending_action ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.17s
+
+
+running 2 tests
+test dst::schedule_is_stable ... ok
+test virtual_time_matches_insertion_order_log ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+    Finished `test` profile [unoptimized] target(s) in 0.11s
+     Running unittests src/lib.rs (target/debug/deps/vb_runtime-8840a398aa5c899f)
+
+running 50 tests
+test runtime::tests::scenarios::migrated_timer_dst_rejects_prior_owner ... ok
+test runtime::tests::scenarios::migrated_submission_checks_destination_capacity ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::accounting::commit_boundary_census_recovered_step_accounting ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::chains::commit_boundary_census_retry_seeded_crash_chains ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_action_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_ask_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::chains::commit_boundary_census_seeded_crash_chains ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_boundaries_are_pinned ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_pure_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_repeat_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_retry_exact_rows_match_reference ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_exact_rows_match_reference ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_retry_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::commit_boundary_census_wait_action_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_ask_deadline_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_handler_action_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_handler_action_ask_findings_are_pinned ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_input_action_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_input_ask_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::repeated_timer_dst_rejects_duplicate_fire ... ok
+test runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::extra::commit_boundary_census_input_wait_recovers_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_commit_boundaries_are_atomic_batches ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_crash_chain_across_boundaries ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_illegal_prefixes_never_reexecute ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_legal_boundaries_recover_exactly ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_queued_duplicate_after_reopen ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_recovered_slots_and_taints_match_uninterrupted ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_refuses_unproven_success_after_unrelated_answer ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_reopen_after_terminal_completion ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_repeated_crashes_at_every_boundary ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_replays_ambiguous_one_step_budget_cut ... ok
+test runtime::tests::scenarios::repeated_timer_dst::repeated_timer_dst_replays_every_tlc_edge ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_preserves_terminal_summaries ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_restart_matrix::strict_restart_matrix_replays_succeeded_step_without_successor ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_rejects_invalid_resolution ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_rejects_nonnumeric_ask_deadline ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_reopen_after_refusal ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_reopen_after_second_schedule ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_reopen_before_resolution ... ok
+test runtime::tests::scenarios::retry_dst::retry_dst_resubmission_retains_wire_identity ... ok
+test runtime::tests::scenarios::retry_dst::retry_recovery_obeys_both_clocks ... ok
+test runtime::tests::scenarios::timer_dst_deadline_cancel_precedes_automatic_expiry ... ok
+test runtime::tests::scenarios::timer_dst_early_and_stale_fires_preserve_authority ... ok
+test runtime::tests::scenarios::timer_dst_equal_deadlines_expire_in_run_order ... ok
+test runtime::tests::scenarios::timer_dst_manual_exhaustion_is_local ... ok
+test shard::lifecycle::await_deadline_tests::deadline_saturates_at_platform_instant_limit ... ok
+test shard::lifecycle::await_deadline_tests::numeric_delays_saturate_only_on_positive_overflow ... ok
+test shard::lifecycle::await_deadline_tests::oversized_finite_wait_stays_pending_after_idle_tick ... ok
+test shard::lifecycle::tests::private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once ... ok
+test runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_recovery::strict_timer_dst_replays_recovery_edges ... ok
+
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 2885 filtered out; finished in 53.01s
+
+    Finished `test` profile [unoptimized] target(s) in 0.11s
+     Running unittests src/lib.rs (target/debug/deps/vb_runtime-8840a398aa5c899f)
+
+running 11 tests
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_agrees_with_wait_recovery_model ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_agrees_with_strict_timer_model ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_identical_seeds_reproduce_history ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_model_invariants_hold_on_all_reachable_states ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_reducer_keeps_first_divergence ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_replays_regression_traces ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_seeded_histories_match_reference ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_sequence_codes_enumerate_all_ops ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_rejects_malformed_input ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_round_trips_regression_format ... ok
+test runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_exhaustive_short_schedules ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 2924 filtered out; finished in 40.51s
+
+wait-sim coverage wait-sim-v1 seeds=128 ops=2410 transitions=1064/1064 faults=11/11 digest=a7f61b3abbccaee4
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+    Finished `test` profile [unoptimized] target(s) in 7.44s
+     Running tests/stale_batch.rs (target/debug/deps/stale_batch-0705672baff93733)
+
+running 1 test
+test stale_batch_rejects_lowest_conflict_without_partial_writes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+    Finished `test` profile [unoptimized] target(s) in 19.08s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-a135daac6204389c)
+
+running 1 test
+test queue::writer::queue_failure_tests::poisoned_writer_stops_both_flush_modes_before_staging_or_retirement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 0.31s
+
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-a135daac6204389c)
+
+running 7 tests
+test queue::writer::crash_dst::child_flush ... ignored, subprocess entry point for durable_prefix_recovers_at_every_boundary
+test queue::writer::crash_dst::replay_survives_second_crash ... ignored, full two-crash matrix runs in scripts/check-dst.sh
+test queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups ... ignored, all byte offsets run in scripts/check-dst.sh
+test queue::writer::queue_bytes_tests::grouped_flush_dst_preserves_prefix_and_exact_byte_reservations ... ok
+test queue::writer::retry_journal_dst::committed_duplicate_matrix_survives_faults_and_reopen ... ok
+test recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule ... ok
+test queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary ... ok
+
+test result: ok. 4 passed; 0 failed; 3 ignored; 0 measured; 2012 filtered out; finished in 1.66s
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-a135daac6204389c)
+
+running 1 test
+test journal::tests::persist_corrupt_snapshot_survives_reopen_and_fails_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 0.06s
+
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-a135daac6204389c)
+
+running 1 test
+test queue::writer::crash_dst::replay_survives_second_crash ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 19.09s
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (target/debug/deps/vb_storage-a135daac6204389c)
+
+running 1 test
+test queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2018 filtered out; finished in 26.71s
+
+   Compiling velvet-ballistics-workspace-tests v0.1.0 (/home/claude/velvet-ballistics/crates/workspace_tests)
+    Finished `test` profile [unoptimized] target(s) in 1.37s
+     Running tests/retry_tracker_differential.rs (target/debug/deps/retry_tracker_differential-36993439d07270d2)
+     Running tests/runtime_strict_resume_crash_prefix.rs (target/debug/deps/runtime_strict_resume_crash_prefix-f0c95c8e195387db)
+     Running tests/vopr_deterministic_runtime_sim/main.rs (target/debug/deps/vopr_deterministic_runtime_sim-310e45da255c1969)
+     Running tests/vopr_deterministic_storage_sim.rs (target/debug/deps/vopr_deterministic_storage_sim-14d583ac93a53912)
+
+running 5 tests
+test exhausted_retry_cannot_reopen_the_failed_ticket ... ok
+test completion_taint_is_part_of_duplicate_identity ... ok
+test schedule_guard_rejects_individual_completion_changes ... ok
+test separate_runs_cannot_spend_each_others_retry ... ok
+test retry_masks_preserve_independent_authority ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+
+running 4 tests
+test durable_completion_and_interrupted_resume_recover_without_reissuing_action ... ok
+test durable_completion_before_continuation_recovers_without_reissuing_action ... ok
+test scripted_resume_refusals_preserve_retry_authority ... ok
+test seeded_strict_workflow_replay_matches_uninterrupted ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.64s
+
+
+running 3 tests
+test lattice::vopr_cancel_kill_lattice_monotonicity_simulation ... ok
+test fencing::vopr_fencing_token_epoch_attempt_simulation ... ok
+test slot_taint::vopr_slot_cell_and_join_taint_monotonicity_simulation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+
+running 4 tests
+test vopr_codec_bitflip_and_torn_tail_fault_injection_across_300_seeds ... ok
+test vopr_disk_corrupt_record_fail_closed_across_24_seeds ... ok
+test vopr_isolated_fresh_db_recovery_equivalence_across_16_seeds ... ok
+test vopr_multi_run_crash_recovery_durability_across_256_seeds ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s
+
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+     Running unittests src/lib.rs (target/debug/deps/vb_yaml-4fc0a6705bf7c693)
+
+running 1 test
+test yaml_profile::profile_tests::duplicate_nested_key_exact ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 217 filtered out; finished in 0.01s
+
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+     Running tests/helper_boundary_recovery.rs (target/debug/deps/helper_boundary_recovery-6161b8d829568a0d)
+
+running 4 tests
+test count_and_length_wrong_arity_report_the_called_helper ... ok
+test has_distinguishes_present_and_valid_missing_keys ... ok
+test has_rejects_dangling_key_in_direct_and_bytecode_apis ... ok
+test valid_count_and_length_results_are_unchanged ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running tests/digest_ask_determinism.rs (target/debug/deps/digest_ask_determinism-5148b2acd263ea92)
+
+running 5 tests
+test canonical_digest_is_deterministic_when_called_multiple_times_with_ask_empty_prompt_none_timeout ... ok
+test canonical_digest_is_deterministic_when_called_multiple_times_with_ask_and_timeout ... ok
+test canonical_digest_produces_same_digest_for_same_fields_different_declaration_order ... ok
+test canonical_digest_is_deterministic_when_called_multiple_times_with_set_finish_source ... ok
+test digest_step_primitive_hashes_ask_fields_in_deterministic_order_same_source_twice ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running tests/concurrent_gate_recovery.rs (target/debug/deps/concurrent_gate_recovery-7a730b7d3acc1bdd)
+
+running 10 tests
+test gate_10_rejects_first_success_bad_join ... ok
+test gate_10_rejects_concurrent_foreach_bad_slot ... ok
+test gate_10_rejects_group_join_bad_owner ... ok
+test gate_10_rejects_lane_end_bad_owner ... ok
+test gate_10_rejects_together_bad_branch ... ok
+test gate_11_rejects_missing_matching_join ... ok
+test gate_11_rejects_join_owned_by_wrong_start ... ok
+test gate_11_rejects_out_of_range_concurrent_body ... ok
+test standalone_gates_keep_legacy_graphs_accepted ... ok
+test standalone_gates_accept_all_concurrent_modes ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized] target(s) in 0.12s
+     Running unittests src/lib.rs (target/debug/deps/vb_http-a076d89a06723ebc)
+
+running 1 test
+test decode::syntax_tests::target_duplicates_are_detected_after_key_escape_decoding_regardless_of_type ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 132 filtered out; finished in 0.01s
+
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+   Compiling vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+    Finished `test` profile [unoptimized] target(s) in 14.66s
+     Running unittests src/lib.rs (target/debug/deps/vb_ipc-8d972029261df6bc)
+
+running 1 test
+test server::impl_tests::partial_write_exact::handle_writable_preserves_exact_bytes_after_positive_partial_progress ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 610 filtered out; finished in 0.27s
+
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+     Running unittests src/lib.rs (target/debug/deps/vb_ipc-8d972029261df6bc)
+
+running 1 test
+test server::reactor::deadline_dst::fragmented_clients_obey_exact_idle_deadlines ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 610 filtered out; finished in 0.00s
+
+   Compiling velvet-ballistics v0.1.0 (/home/claude/velvet-ballistics/crates/velvet_ballistics)
+    Finished `test` profile [unoptimized] target(s) in 0.87s
+     Running tests/ipc_process_crash_recovery.rs (target/debug/deps/ipc_process_crash_recovery-df675427ef1bf2de)
+
+running 1 test
+test real_ipc_process_recovers_untimed_ask_after_sigkill ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+   Compiling vb_storage v0.1.0 (/home/claude/velvet-ballistics/crates/vb_storage)
+   Compiling vb_runtime v0.1.0 (/home/claude/velvet-ballistics/crates/vb_runtime)
+   Compiling vb_ipc v0.1.0 (/home/claude/velvet-ballistics/crates/vb_ipc)
+   Compiling velvet-ballistics-fuzz v0.1.0 (/home/claude/velvet-ballistics/fuzz)
+    Finished `test` profile [unoptimized] target(s) in 24.42s
+     Running tests/proptest_roundtrip_determinism.rs (target/debug/deps/proptest_roundtrip_determinism-7b8d7931a498ed47)
+
+running 2 tests
+test proptest_step_started_roundtrip ... ok
+test proptest_journal_event_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+DST complete, 242 distinct passing tests
+exit=0 wall=237 revision=c7e06d09a2434816c3dfe72fc84a92c3f832f961

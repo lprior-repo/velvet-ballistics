@@ -144,17 +144,20 @@ Two neighbouring prefixes, ending at `StepStarted` or `SlotWritten` for step 0, 
 
 ## 12. Recovery defects found by the commit-boundary census
 
-`commit_boundary_census` crashes eleven workflow shapes at every commit boundary on real Fjall (see `docs/deterministic-simulation.md`). No model covers these paths: `StrictTimerRecovery` and `WaitRecovery` describe one scalar-replay workflow, and `RecoveryReplay` has no waits, asks or summary path. The findings came from executing production code, not from a proof.
+`commit_boundary_census` crashes twelve workflow shapes at every commit boundary on real Fjall (see `docs/deterministic-simulation.md`). No model covers these paths: `StrictTimerRecovery` and `WaitRecovery` describe one scalar-replay workflow, and `RecoveryReplay` has no waits, asks or summary path. The findings came from executing production code, not from a proof.
 
-Fixed, each with a census test that failed at `dd6ba1a5`:
+Fixed, each with a census test that failed before the fix (the first two at `dd6ba1a5`, the third at `e5d0a2af`):
 
 | Defect | Reachable by | Fix |
 |---|---|---|
 | A summary-path plan restarted a completed action or an answered timed ask and failed the run, or reported a pending timer for a resolved wait | one crash between the completion batch and the continuation batch, for a plan with input slots, an error handler, a retry or a timed ask | `recovery/full/completed_continuation.rs`: the seed continues at the step's unconditional successor |
 | The attempt after a recovered retry timer reused the failed attempt's fencing token | one crash while the retry timer is pending | `retry_delay_recovery.rs`: the counter is restored from the failed ticket |
+| Summary-path hydration restored no counters: after recovery at a pending ask, action or wait the frame had executed 0 and parallel limit 65,535, the action sequence number restarted, and a retry scheduled afterwards was rejected by the next recovery | one crash at a pending ask, action or wait for a plan outside scalar replay; a second crash for the retry | `recovery/full/frame_counters.rs` and `complete_scalar.rs`: input plans and ask plans replay through the engine, with the summary path as fallback; summary frames take the parallel limit from the plan and the executed count the journal proves |
 
 `missing_step_successor` still refuses a durable success at the recovered program counter when the journal does not end at that completion or the step's successor is conditional.
 
-Open: summary-path frame hydration (`hydrate_shape_checked_run_frame_with_inputs` in `crates/vb_runtime/src/recovery/frame.rs`) restores step states, slots and the program counter only. After a recovery at a pending ask, action or wait the frame has executed 0 and parallel limit 65,535. The action sequence number restarts, so a retried ticket gets a different idempotency key, and the journal byte count is off. A retry checkpoint written afterwards is rejected by the next recovery. The census pins the seven affected shape boundaries, the three differing rows of the retry history and the thirteen failing retry chains. The fix needs the summary path to rebuild these counters from the journal, with the same rule scalar replay gets from the engine.
+The executed count restored on the summary path comes from first-attempt action tickets: the sequence number at dispatch, one more at completion, and one more for a pending ask or timed wait in a plan without parallel branches. It is exact at those boundaries. Pure steps charged after the last ticket leave no durable count, so there it is a lower bound, and no census shape covers that case. An exact count for every plan needs either engine replay for the remaining plan kinds or a durable counter, which would change the journal format.
+
+Open: `handler_action_ask` cannot recover at length 15, after its ask is answered. `recover_slots` in `crates/vb_storage/src/recovery/replay/summary/hydrate.rs` re-executes the plan through the last succeeded step, and `vb_core::replay::ReplayEngine` stops at an action that is not the target (`replay blocked by non-deterministic Do step`). Any summary-path plan with a succeeded step after an action is exposed. The journal already holds the action's output as a slot row. `commit_boundary_census_handler_action_ask_findings_are_pinned` pins the two findings.
 
 `PO-VERUS-018` proves classification over assumed specifications, and the bounded models stop at scalar-replay workflows, so neither could see these defects.
