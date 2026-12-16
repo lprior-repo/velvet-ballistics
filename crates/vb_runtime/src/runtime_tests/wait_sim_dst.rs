@@ -523,13 +523,22 @@ fn converged_rows() -> Vec<Row> {
     ]
 }
 
-/// Run one schedule, then the fault-free heal suffix. Every op is checked
-/// against the reference model and the durable invariants.
+enum ScheduleEnd {
+    Heal,
+    RecordedPrefix,
+    RecordedConvergence,
+}
+
+const CONVERGENCE_REASON: &str = "heal stopped in ";
+
+/// Generated schedules must converge after healing. A retained failure
+/// already includes any healing operations up to the first divergence.
 fn drive(
     ops: &[Op],
     variant: Variant,
     dir: &Path,
     at: Instant,
+    end: ScheduleEnd,
 ) -> SimResult<Result<Trace, Divergence>> {
     let mut driver = Driver {
         rig: Rig::open(dir, at)?,
@@ -544,12 +553,17 @@ fn drive(
             return Ok(Err(divergence));
         }
     }
-    for _ in 0..HEAL_BOUND {
-        let Some(op) = heal_op(&driver.model) else {
-            break;
-        };
-        if let Err(divergence) = driver.exec(op)? {
-            return Ok(Err(divergence));
+    if matches!(end, ScheduleEnd::RecordedPrefix) {
+        return Ok(Ok(driver.trace));
+    }
+    if matches!(end, ScheduleEnd::Heal) {
+        for _ in 0..HEAL_BOUND {
+            let Some(op) = heal_op(&driver.model) else {
+                break;
+            };
+            if let Err(divergence) = driver.exec(op)? {
+                return Ok(Err(divergence));
+            }
         }
     }
     if driver.model.phase != Phase::Done || driver.model.rows != converged_rows() {
@@ -565,7 +579,7 @@ fn drive(
             index,
             op: last,
             kind: "convergence".to_owned(),
-            reason: format!("heal stopped in {:?}", driver.model.phase),
+            reason: format!("{CONVERGENCE_REASON}{:?}", driver.model.phase),
             expected: Step {
                 outcome: Outcome::Accepted,
                 observation: driver.model.observation(),
@@ -578,9 +592,13 @@ fn drive(
 }
 
 fn run_schedule(ops: &[Op], variant: Variant) -> SimResult<Result<Trace, Divergence>> {
+    run_ops(ops, variant, ScheduleEnd::Heal)
+}
+
+fn run_ops(ops: &[Op], variant: Variant, end: ScheduleEnd) -> SimResult<Result<Trace, Divergence>> {
     let dir = tempfile::tempdir()?;
     let at = Instant::now();
-    with_test_time(at, Some(1_000), || drive(ops, variant, dir.path(), at))
+    with_test_time(at, Some(1_000), || drive(ops, variant, dir.path(), at, end))
 }
 
 /// Shrink a failing schedule: drop one op at a time while the same divergence
@@ -589,7 +607,12 @@ fn minimize(ops: &[Op], kind: &str, variant: Variant) -> SimResult<(Vec<Op>, Div
     let mut current = ops.to_vec();
     let mut best = match run_schedule(&current, variant)? {
         Ok(_) => return Err(TestCaseError::fail("schedule to minimize does not diverge")),
-        Err(divergence) => divergence,
+        Err(divergence) if divergence.kind == kind => divergence,
+        Err(_) => {
+            return Err(TestCaseError::fail(
+                "divergence kind changed during minimization",
+            ));
+        }
     };
     let mut index = 0usize;
     while index < current.len() {
@@ -604,6 +627,13 @@ fn minimize(ops: &[Op], kind: &str, variant: Variant) -> SimResult<(Vec<Op>, Div
         }
     }
     Ok((current, best))
+}
+
+fn minimize_or_original(ops: &[Op], original: Divergence) -> (Divergence, Option<TestCaseError>) {
+    match minimize(ops, &original.kind, Variant::Reference) {
+        Ok((_, reduced)) => (reduced, None),
+        Err(error) => (original, Some(error)),
+    }
 }
 
 struct SplitMix64(u64);
@@ -622,13 +652,17 @@ impl SplitMix64 {
     }
 }
 
+fn cached_coverage_plan() -> &'static [Vec<Op>] {
+    static PLAN: std::sync::OnceLock<Vec<Vec<Op>>> = std::sync::OnceLock::new();
+    PLAN.get_or_init(coverage_plan)
+}
+
 /// A pure function of the seed and its case offset. Cases inside the cover
 /// plan replay that plan entry, so the first cases together reach every
 /// reachable (state, op) pair. Later cases walk the model, preferring pairs
 /// the walk has not tried yet.
 fn schedule_for_case(seed: u64, case: u64) -> Vec<Op> {
-    static PLAN: std::sync::OnceLock<Vec<Vec<Op>>> = std::sync::OnceLock::new();
-    let plan = PLAN.get_or_init(coverage_plan);
+    let plan = cached_coverage_plan();
     if let Some(planned) = usize::try_from(case).ok().and_then(|index| plan.get(index)) {
         return planned.clone();
     }
@@ -693,6 +727,29 @@ fn write_artifact(name: &str, body: &str) -> SimResult<Option<PathBuf>> {
     Ok(Some(path))
 }
 
+fn record_failure(seed: u64, suffix: &str, failure: &Divergence) -> SimResult<String> {
+    let body = render_trace(&revision(), seed, TraceBody::Failure(failure))?;
+    let name = format!("wait-sim-failure-{seed}{suffix}.trace");
+    let location = match write_artifact(&name, &body)? {
+        Some(path) => path.display().to_string(),
+        None => "VB_DST_ARTIFACT_DIR not set".to_owned(),
+    };
+    Ok(format!(
+        "seed {seed} diverged at op {} ({}): {}; recorded {} ops, trace {location}",
+        failure.index,
+        failure.kind,
+        failure.reason,
+        failure.ops.len()
+    ))
+}
+
+fn run_reproduction(seed: u64, ops: &[Op], suffix: &str) -> SimResult<Trace> {
+    match run_schedule(ops, Variant::Reference)? {
+        Ok(trace) => Ok(trace),
+        Err(failure) => Err(TestCaseError::fail(record_failure(seed, suffix, &failure)?)),
+    }
+}
+
 fn sequence_from_code(code: usize, length: usize) -> Vec<Op> {
     let mut rest = code;
     let mut ops = Vec::with_capacity(length);
@@ -702,6 +759,12 @@ fn sequence_from_code(code: usize, length: usize) -> Vec<Op> {
         rest = rest.checked_div(ALL_OPS.len()).unwrap_or(0);
     }
     ops
+}
+
+// The shard planner assigns consecutive seeds modulo 2^64, including
+// ranges that cross u64::MAX. Case counts and offsets remain bounded.
+fn case_seed(first: u64, offset: u64) -> u64 {
+    first.wrapping_add(offset)
 }
 
 #[test]
@@ -714,9 +777,7 @@ fn wait_sim_dst_seeded_histories_match_reference() -> TestCaseResult {
     let mut total_ops = 0u64;
     let mut digest = FNV_OFFSET;
     for offset in 0..cases {
-        let seed = first_seed
-            .checked_add(offset)
-            .ok_or_else(|| TestCaseError::fail("seed range overflows u64"))?;
+        let seed = case_seed(first_seed, offset);
         let ops = schedule_for_case(seed, offset);
         total_ops = total_ops.saturating_add(u64::try_from(ops.len())?);
         match run_schedule(&ops, Variant::Reference)? {
@@ -733,21 +794,14 @@ fn wait_sim_dst_seeded_histories_match_reference() -> TestCaseResult {
                 }
             }
             Err(divergence) => {
-                let (minimal, minimal_divergence) =
-                    minimize(&ops, &divergence.kind, Variant::Reference)?;
-                let body = render_trace(&revision(), seed, &minimal, Some(&minimal_divergence))?;
-                let name = format!("wait-sim-failure-{seed}.trace");
-                let location = match write_artifact(&name, &body)? {
-                    Some(path) => path.display().to_string(),
-                    None => "VB_DST_ARTIFACT_DIR not set".to_owned(),
-                };
-                return Err(TestCaseError::fail(format!(
-                    "seed {seed} diverged at op {} ({}): {}; minimized to {} ops, trace {location}",
-                    divergence.index,
-                    divergence.kind,
-                    divergence.reason,
-                    minimal.len()
-                )));
+                let (failure, shrink_error) = minimize_or_original(&ops, divergence);
+                let message = record_failure(seed, "", &failure)?;
+                return Err(TestCaseError::fail(match shrink_error {
+                    Some(error) => {
+                        format!("{message}; retained original after shrink error: {error}")
+                    }
+                    None => message,
+                }));
             }
         }
     }
@@ -780,17 +834,24 @@ fn wait_sim_dst_seeded_histories_match_reference() -> TestCaseResult {
 
 #[test]
 fn wait_sim_dst_identical_seeds_reproduce_history() -> TestCaseResult {
+    prop_assert_eq!(case_seed(u64::MAX, 1), 0);
+    // Hold the case index fixed just past the seed-independent coverage plan.
+    // These two SplitMix64 seeds produce different schedules at that index.
+    let case = u64::try_from(cached_coverage_plan().len())?;
+    prop_assert!(
+        schedule_for_case(0, case) != schedule_for_case(1, case),
+        "changing the seed did not change the generated schedule"
+    );
     let first_seed = env_u64("VB_DST_SEED", 0)?;
     for offset in 0..16u64 {
-        let seed = first_seed
-            .checked_add(offset)
-            .ok_or_else(|| TestCaseError::fail("seed range overflows u64"))?;
-        let ops = schedule_for_case(seed, offset);
-        let first = run_schedule(&ops, Variant::Reference)?;
-        let second = run_schedule(&ops, Variant::Reference)?;
-        let (Ok(first), Ok(second)) = (first, second) else {
-            return Err(TestCaseError::fail(format!("seed {seed} diverged")));
-        };
+        let seed = case_seed(first_seed, offset);
+        let first_ops = schedule_for_case(seed, case);
+        let second_ops = schedule_for_case(seed, case);
+        prop_assert_eq!(&first_ops, &second_ops, "schedule for seed {}", seed);
+        // Give both executions a chance to retain their own failure before returning.
+        let first = run_reproduction(seed, &first_ops, "-repeat-1");
+        let second = run_reproduction(seed, &second_ops, "-repeat-2");
+        let (first, second) = (first?, second?);
         prop_assert_eq!(&first.steps, &second.steps, "seed {}", seed);
         let digest = |trace: &Trace| {
             trace.steps.iter().fold(FNV_OFFSET, |hash, step| {
@@ -829,6 +890,37 @@ fn wait_sim_dst_exhaustive_short_schedules() -> TestCaseResult {
     Ok(())
 }
 
+enum TraceSource {
+    Fixture,
+    External,
+}
+
+fn replay_trace_file(path: &Path, source: TraceSource) -> SimResult<Trace> {
+    let text = std::fs::read_to_string(path)?;
+    let parsed = parse_trace(&text).map_err(TestCaseError::fail)?;
+    prop_assert!(
+        parsed.divergence.is_none() || matches!(source, TraceSource::External),
+        "{} is a regression trace with a recorded divergence",
+        path.display()
+    );
+    let end = match parsed.divergence {
+        // Version 1 encodes a failed end-of-schedule check in the reason.
+        // Check the final state again without granting another heal budget.
+        Some(d) if d.reason.starts_with(CONVERGENCE_REASON) => ScheduleEnd::RecordedConvergence,
+        Some(_) => ScheduleEnd::RecordedPrefix,
+        None => ScheduleEnd::Heal,
+    };
+    run_ops(&parsed.ops, Variant::Reference, end)?.map_err(|divergence| {
+        TestCaseError::fail(format!(
+            "{} diverged at op {} ({}): {}",
+            path.display(),
+            divergence.index,
+            divergence.kind,
+            divergence.reason
+        ))
+    })
+}
+
 #[test]
 fn wait_sim_dst_replays_regression_traces() -> TestCaseResult {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wait_sim");
@@ -844,29 +936,11 @@ fn wait_sim_dst_replays_regression_traces() -> TestCaseResult {
         paths.len() >= 3,
         "expected at least three regression traces"
     );
-    if let Ok(extra) = std::env::var("VB_DST_SIM_TRACE") {
-        paths.push(PathBuf::from(extra));
-    }
     for path in paths {
-        let text = std::fs::read_to_string(&path)?;
-        let parsed = parse_trace(&text).map_err(TestCaseError::fail)?;
-        prop_assert!(
-            parsed.divergence.is_none() || path.ends_with("VB_DST_SIM_TRACE"),
-            "{} is a regression trace with a recorded divergence",
-            path.display()
-        );
-        match run_schedule(&parsed.ops, Variant::Reference)? {
-            Ok(_) => {}
-            Err(divergence) => {
-                return Err(TestCaseError::fail(format!(
-                    "{} diverged at op {} ({}): {}",
-                    path.display(),
-                    divergence.index,
-                    divergence.kind,
-                    divergence.reason
-                )));
-            }
-        }
+        replay_trace_file(&path, TraceSource::Fixture)?;
+    }
+    if let Some(extra) = std::env::var_os("VB_DST_SIM_TRACE") {
+        replay_trace_file(Path::new(&extra), TraceSource::External)?;
     }
     Ok(())
 }
@@ -888,16 +962,34 @@ fn wait_sim_dst_reducer_keeps_first_divergence() -> TestCaseResult {
         Err(divergence) => divergence,
     };
     prop_assert_eq!(first.kind.as_str(), "executed");
+    // A correct replay cannot reproduce this control failure. The original
+    // evidence must survive even when shrinking returns an error.
+    let (retained, shrink_error) = minimize_or_original(&schedule, first.clone());
+    prop_assert!(shrink_error.is_some());
+    prop_assert_eq!(&retained, &first);
     let (minimal, divergence) = minimize(&schedule, &first.kind, Variant::ForgetReopenCharge)?;
     prop_assert!(minimal.len() <= schedule.len());
     prop_assert_eq!(divergence.kind.as_str(), "executed");
-    let body = render_trace("reducer-test", 0, &minimal, Some(&divergence))?;
+    let body = render_trace("reducer-test", 0, TraceBody::Failure(&divergence))?;
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("wait-sim-failure-reducer.trace");
     std::fs::write(&path, &body)?;
     let parsed = parse_trace(&std::fs::read_to_string(&path)?).map_err(TestCaseError::fail)?;
-    prop_assert_eq!(parsed.ops, minimal);
-    prop_assert!(parsed.divergence.is_some());
+    prop_assert_eq!(&parsed.ops, &divergence.ops);
+    let reproduced = run_ops(
+        &parsed.ops,
+        Variant::ForgetReopenCharge,
+        ScheduleEnd::RecordedPrefix,
+    )?
+    .err()
+    .ok_or_else(|| TestCaseError::fail("recorded divergence was not reproduced"))?;
+    prop_assert_eq!(parsed.divergence.map(|d| d.index), Some(reproduced.index));
+    prop_assert_eq!(reproduced, divergence);
+    // A retained failure records what went wrong in the original run. Only
+    // an external trace may carry that evidence into a fresh reference replay.
+    prop_assert!(replay_trace_file(&path, TraceSource::Fixture).is_err());
+    let replay = replay_trace_file(&path, TraceSource::External)?;
+    prop_assert_eq!(replay.ops, parsed.ops);
     Ok(())
 }
 

@@ -69,11 +69,11 @@ fn release_refuses_unclean_revisions_unless_allowed() {
     for revision in ["unavailable", "abc-unknown", "abc-dirty"] {
         assert!(unclean(revision), "{revision}");
         assert!(
-            completion_line(true, revision, false, 9).is_err(),
+            completion_line(true, revision, revision, false, 9).is_err(),
             "{revision}"
         );
         assert_eq!(
-            completion_line(true, revision, true, 9),
+            completion_line(true, revision, revision, true, 9),
             Ok(format!(
                 "DST complete, 9 distinct passing tests{UNCLEAN_SUFFIX}"
             ))
@@ -86,20 +86,78 @@ fn release_refuses_unclean_revisions_unless_allowed() {
 fn check_mode_keeps_working_and_marks_unclean_runs() {
     let clean = "0123456789abcdef0123456789abcdef01234567";
     assert_eq!(
-        completion_line(true, clean, false, 3),
+        completion_line(true, clean, clean, false, 3),
         Ok("DST complete, 3 distinct passing tests".into())
     );
     assert_eq!(
-        completion_line(true, clean, true, 3),
+        completion_line(true, clean, clean, true, 3),
         Ok("DST complete, 3 distinct passing tests".into())
     );
     for revision in ["unavailable", "abc-dirty", "abc-unknown"] {
         assert_eq!(
-            completion_line(false, revision, false, 3),
+            completion_line(false, revision, revision, false, 3),
             Ok(format!(
                 "DST complete, 3 distinct passing tests{UNCLEAN_SUFFIX}"
             ))
         );
     }
     assert!(release_gate(false, "abc-dirty", false).is_ok());
+}
+
+#[test]
+fn release_and_shards_reject_revision_drift_including_after_the_last_test() {
+    let start = "0123456789abcdef0123456789abcdef01234567";
+    let other = "1123456789abcdef0123456789abcdef01234567";
+    let dirty = format!("{start}-dirty");
+    let unknown = format!("{start}-unknown");
+    for end in [other, dirty.as_str(), unknown.as_str(), "unavailable"] {
+        let problem = format!("DST revision changed from {start} to {end} during the campaign");
+        assert_eq!(require_same_revision(start, end), Err(problem.clone()));
+        for allow_dirty in [false, true] {
+            assert_eq!(
+                completion_line(true, start, end, allow_dirty, 3),
+                Err(problem.clone())
+            );
+        }
+        assert_eq!(
+            completion_line(false, start, end, false, 3),
+            Ok(format!(
+                "DST complete, 3 distinct passing tests{UNCLEAN_SUFFIX}"
+            ))
+        );
+    }
+}
+
+#[test]
+fn toolchain_and_cargo_changes_mark_the_campaign_dirty() {
+    for path in [
+        "rust-toolchain.toml",
+        "rust-toolchain",
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo",
+    ] {
+        let end = super::super::revision_from(|args| match args {
+            ["rev-parse", "--verify", "HEAD"] => Some("abc\n".into()),
+            ["status", ..] if args.contains(&path) => Some(format!(" M {path}\n")),
+            ["status", ..] => Some(String::new()),
+            _ => None,
+        });
+        assert_eq!(end, "abc-dirty", "{path}");
+        assert!(completion_line(true, "abc", &end, true, 1).is_err());
+    }
+}
+
+#[test]
+fn dirty_start_cannot_be_upgraded_to_clean_evidence() {
+    let clean = "0123456789abcdef0123456789abcdef01234567";
+    let dirty = format!("{clean}-dirty");
+    assert!(release_gate(true, &dirty, true).is_ok());
+    assert!(completion_line(true, &dirty, clean, true, 3).is_err());
+    assert_eq!(
+        completion_line(false, &dirty, clean, true, 3),
+        Ok(format!(
+            "DST complete, 3 distinct passing tests{UNCLEAN_SUFFIX}"
+        ))
+    );
 }

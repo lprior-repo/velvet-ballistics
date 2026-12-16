@@ -11,7 +11,10 @@ VB_DST_SEED=73 VB_DST_CASES=1 VB_DST_WORKFLOW_CASES=1 cargo dst
 The first command runs 128 consecutive runtime seeds starting at zero. The second expands
 the campaign. The third replays seed 73. Save the first line of the log
 with the results. It records the revision when available, starting seed and both
-case counts. A dirty suffix indicates tracked changes in the checked paths.
+case counts. A dirty suffix indicates changes in the checked paths. Release
+and shard runs reject a revision change between sampled checkpoints. Local
+checks label a changed revision `UNCLEAN`. Edits reverted between samples
+can go undetected. Keep the checkout fixed until the run finishes.
 Use the same test version for replay because adding a random draw changes later choices.
 On assertion failure the harness prints the seed and draw count. Keep the entire capacity
 loop when replaying the queue because the capacities share a stream.
@@ -79,7 +82,10 @@ cargo dst verify-shards 4 "$revision" "$reports"
 Use the expected revision from the job request when verifying an archived
 campaign. The verifier regenerates the plan from the requested counts and
 seeds. It requires the exact plan, matching clean revisions, a successful
-exit status and complete passing test groups for each nonempty assignment.
+exit status and complete passing groups in stdout for each nonempty
+assignment (three runtime binaries and the workflow tests, as applicable).
+Workers enforce wait simulation coverage live. Those results go to stderr,
+so archived verification relies on the worker's exit status for them.
 Do not combine standard output with Cargo's diagnostic stream. Only the
 numbered files shown above, the revision and the plan belong in this
 directory. Diagnostics are optional. If the worker count exceeds both
@@ -251,14 +257,25 @@ cargo dst wait-sim-show /tmp/wait-sim/wait-sim-failure-73.trace
 cargo dst wait-sim-replay /tmp/wait-sim/wait-sim-failure-73.trace
 ```
 
-The first cases replay a fixed cover plan that reaches every reachable
-model transition. Later cases come from the seed alone. The model has six
+Direct Cargo tests write to `VB_DST_ARTIFACT_DIR` itself. The DST runner
+creates a fresh subdirectory there, or under the system temporary directory
+by default. A failing test or invalid coverage report keeps that directory
+and prints its path. Use the reported trace path for replay. A successful
+run removes only its own temporary subdirectory.
+
+The first cases in each invocation replay a fixed plan that reaches every
+model transition. Later cases come from the seed alone. Seed ranges wrap
+from `u64::MAX` to zero, matching the shard planner. The model has six
 durable phases, 1,064 reachable transitions and 11 fault classes. A
 campaign of 128 or more cases fails unless all of them ran against the
 runtime. The campaign also fails if the coverage line is missing or a
 failure trace exists. A failure trace records the revision, seed,
 configuration, minimized operations, first divergence, expected state and
-actual state. Sixteen seeds run twice and must produce identical histories.
+actual state. A schedule has up to 24 generated operations and up to 12
+additional operations during fault-free recovery. A divergence in that
+suffix records the actual recovery operations through the failure.
+Sixteen seeds past the fixed plan run twice and must produce identical
+histories.
 All schedules of up to three operations after `Submit` run exhaustively.
 
 This simulation has no bound on reopens or refusals within a schedule and
@@ -288,15 +305,21 @@ workflow. It checks the commit boundaries (4, 9, 10, 12, 13 and 16 rows),
 three reopens at each boundary, recovered slot values and taints, and
 every truncated prefix of the finished history.
 
-### Known recovery defect
+### Incomplete step histories
 
-A history cut inside a strict batch can end at `StepSucceeded` with no
-following row. The runtime cannot write this prefix itself, because each
-strict batch commits atomically. Recovery still classifies it as resumable.
-The next tick journals a second `StepStarted` for the finished step and
-then fails the run. The step body does not run again.
-`strict_restart_matrix_known_defect_succeeded_step_without_successor_restarts_then_fails`
-pins this behaviour until recovery refuses such a history.
+At the matrix's usual tick budget, cutting a strict batch at seven rows
+leaves `StepSucceeded` as the last row. With `step_budget_per_tick = 1`,
+a normal tick commits exactly those seven rows. The live frame has
+advanced to step 1, but summary recovery still points at step 0.
+When neither a full frame, a suspension nor an open gate establishes
+how to continue, recovery refuses both histories with reason
+`missing_step_successor`. A `RunResumed` marker alone cannot establish
+the successor. This prevents a duplicate start but leaves the legitimate
+one-step cut unavailable for automatic resume.
+`strict_restart_matrix_refuses_ambiguous_one_step_budget_cut` compares
+the real commit with the injected prefix and checks refusal after reopen.
+`strict_restart_matrix_refuses_succeeded_step_without_successor` checks both
+prefixes across two cold opens. Neither may install a run or append a row.
 
 ### Two-run queue replay
 

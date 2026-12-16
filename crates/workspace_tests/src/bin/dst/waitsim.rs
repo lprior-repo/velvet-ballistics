@@ -10,7 +10,7 @@ use crate::runner::{self, Passed};
 use std::{
     fs,
     io::{Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 const GROUP: &str = "wait_sim_dst";
@@ -31,6 +31,10 @@ const REPLAY_NAME: &str = "runtime::tests::scenarios::repeated_timer_dst::wait_s
 const REPLAY_FILTER: &str = "wait_sim_dst::wait_sim_dst_replays_regression_traces";
 const MAX_SEEDS: u64 = 4096;
 const DEEP_SEEDS: u64 = 128;
+// Pin the wait-sim-v1 model independently of the coverage producer. Short
+// runs may reach fewer edges, but they use the same model as a release run.
+const TRANSITIONS: u64 = 1_064;
+const FAULT_CLASSES: u64 = 11;
 const COVERAGE_FILE: &str = "wait-sim-coverage.txt";
 const FAILURE_PREFIX: &str = "wait-sim-failure-";
 const COVERAGE_LIMIT: u64 = 512;
@@ -44,25 +48,57 @@ pub(crate) struct Evidence {
 
 /// Runs the wait-sim group for one runtime seed range and gates its artifacts.
 pub(crate) fn step(seed: u64, cases: u64, revision: &str) -> Result<Evidence, String> {
-    let dir = tempfile::tempdir().map_err(|e| format!("wait-sim temp directory: {e}"))?;
-    let artifacts = dir
-        .path()
-        .to_str()
-        .ok_or("non-UTF8 wait-sim directory")?
-        .to_string();
-    let env = [
-        ("VB_DST_SEED", seed.to_string()),
-        ("VB_DST_CASES", cases.to_string()),
-        ("VB_DST_REVISION", revision.to_string()),
-        ("VB_DST_ARTIFACT_DIR", artifacts),
-    ];
-    let log = runner::run_group("vb_runtime", &["--lib"], &[GROUP], &env)?;
+    let parent = std::env::var_os("VB_DST_ARTIFACT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    run_in_artifacts(&parent, cases, |artifacts| {
+        let env = [
+            ("VB_DST_SEED", seed.to_string()),
+            ("VB_DST_CASES", cases.to_string()),
+            ("VB_DST_REVISION", revision.to_string()),
+            // Direct tests may vary depth. Campaigns always check all 400 short schedules.
+            ("VB_DST_EXHAUSTIVE_DEPTH", "3".to_owned()),
+            ("VB_DST_ARTIFACT_DIR", artifacts.to_string()),
+        ];
+        runner::run_group("vb_runtime", &["--lib"], &[GROUP], &env)
+    })
+}
+
+/// Isolate each campaign from earlier traces, even when the caller supplies a
+/// directory. A real divergence fails libtest before the coverage check runs.
+fn run_in_artifacts(
+    parent: &Path,
+    cases: u64,
+    run: impl FnOnce(&str) -> Result<String, String>,
+) -> Result<Evidence, String> {
+    // Cargo runs the harness from the package root, which may differ from ours.
+    let parent = std::path::absolute(parent)
+        .map_err(|e| format!("wait-sim artifact directory {}: {e}", parent.display()))?;
+    let dir = fs::create_dir_all(&parent)
+        .and_then(|()| {
+            tempfile::Builder::new()
+                .prefix("wait-sim-")
+                .tempdir_in(&parent)
+        })
+        .map_err(|e| format!("wait-sim artifacts under {}: {e}", parent.display()))?;
+    let path = dir.path().to_str().ok_or("non-UTF8 wait-sim directory")?;
+    let result = run(path).and_then(|log| validate_group(dir.path(), cases, log));
+    result.map_err(|error| {
+        let retained = dir.keep();
+        format!(
+            "{error}\nwait-sim artifacts retained at {}",
+            retained.display()
+        )
+    })
+}
+
+fn validate_group(dir: &Path, cases: u64, log: String) -> Result<Evidence, String> {
     let mut passed = Passed::default();
     passed.record(&log);
     for name in NAMES {
         passed.require(name)?;
     }
-    let coverage = validate_dir(dir.path(), cases)?;
+    let coverage = validate_dir(dir, cases)?;
     Ok(Evidence { log, coverage })
 }
 
@@ -100,17 +136,21 @@ pub(crate) fn validate_dir(dir: &Path, cases: u64) -> Result<String, String> {
     if parsed.ops == 0 {
         return Err("wait-sim executed no operations".into());
     }
-    if want >= DEEP_SEEDS {
-        for (label, ratio) in [
-            ("transitions", &parsed.transitions),
-            ("faults", &parsed.faults),
-        ] {
-            if ratio.hit != ratio.total {
-                return Err(format!(
-                    "wait-sim {label} coverage {}/{} is incomplete",
-                    ratio.hit, ratio.total
-                ));
-            }
+    for (label, ratio, expected) in [
+        ("transitions", &parsed.transitions, TRANSITIONS),
+        ("faults", &parsed.faults, FAULT_CLASSES),
+    ] {
+        if ratio.total != expected {
+            return Err(format!(
+                "wait-sim {label} total {}, expected {expected}",
+                ratio.total
+            ));
+        }
+        if want >= DEEP_SEEDS && ratio.hit != expected {
+            return Err(format!(
+                "wait-sim {label} coverage {}/{} is incomplete",
+                ratio.hit, ratio.total
+            ));
         }
     }
     Ok(text.trim_end_matches('\n').to_string())

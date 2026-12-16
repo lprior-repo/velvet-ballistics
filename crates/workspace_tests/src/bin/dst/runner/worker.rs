@@ -1,5 +1,5 @@
 use super::Passed;
-use super::{Campaign, RUNTIME, RUNTIME_ARGS, WORKFLOW, WORKSPACE, revision, root};
+use super::{Campaign, RUNTIME, RUNTIME_ARGS, WORKFLOW, WORKSPACE, audit, revision, root};
 use crate::seedplan::{Plan, Shard};
 use crate::waitsim;
 use std::io::Write;
@@ -8,6 +8,7 @@ pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
     if index >= plan.workers {
         return Err("worker index outside plan".into());
     }
+    let start_revision = revision();
     let mut ran = false;
     for (runtime, stream) in [(true, &plan.runtime), (false, &plan.workflow)] {
         let Some(&Shard { seed, count, .. }) = stream.shards.iter().find(|s| s.worker == index)
@@ -23,8 +24,7 @@ pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
         };
         writeln!(
             std::io::stdout().lock(),
-            "DST revision={} worker={index} runtime={runtime} seed={seed} count={count}",
-            revision()
+            "DST revision={start_revision} worker={index} runtime={runtime} seed={seed} count={count}"
         )
         .map_err(|e| e.to_string())?;
         if runtime {
@@ -34,7 +34,8 @@ pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
                 run.passed.require(name)?;
             }
             // Shard stdout is a strict transcript, so wait-sim diagnostics and coverage go to stderr.
-            let wait_sim = waitsim::step(seed, count, &revision())?;
+            audit::require_same_revision(&start_revision, &revision())?;
+            let wait_sim = waitsim::step(seed, count, &start_revision)?;
             let mut stderr = std::io::stderr().lock();
             write!(stderr, "{}", wait_sim.log).map_err(|e| e.to_string())?;
             writeln!(stderr, "wait-sim coverage {}", wait_sim.coverage)
@@ -48,6 +49,8 @@ pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
             )?;
             run.passed.require(WORKFLOW)?;
         }
+        // The coordinator requires exit status zero as well as a matching header.
+        audit::require_same_revision(&start_revision, &revision())?;
     }
     if !ran {
         return Err("worker has no assigned seeds".into());

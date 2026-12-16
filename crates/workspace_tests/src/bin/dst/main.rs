@@ -118,16 +118,17 @@ fn trace_command(command: &str, fault: &str) -> Result<(), String> {
     Ok(())
 }
 
+enum CampaignMode {
+    Check,
+    Release,
+    Verify,
+}
+
 fn run(args: &[&str]) -> Result<(), String> {
     match args {
-        [] | ["check"] => runner::campaign(&plan(1, false, false)?, false),
-        ["release"] | ["verify"] => {
-            runner::campaign(&plan(1, true, false)?, true)?;
-            if args == ["verify"] {
-                runner::controls()?;
-            }
-            Ok(())
-        }
+        [] | ["check"] => runner::campaign(&plan(1, false, false)?, CampaignMode::Check),
+        ["release"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Release),
+        ["verify"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Verify),
         ["plan", workers] => {
             writeln!(
                 std::io::stdout().lock(),

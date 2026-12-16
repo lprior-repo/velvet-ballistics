@@ -1,4 +1,5 @@
 use super::super::*;
+use crate::recovery::RuntimeRecoveryProduct;
 use crate::runtime::{RecoveredSeedProductContext, Runtime};
 
 pub(super) struct RecoveredResumableComponents {
@@ -12,6 +13,12 @@ struct RecoveredAccounting {
     action_attempts: Box<[u16]>,
     journal_bytes_written: u64,
     tenant: Option<vb_core::ids::TenantId>,
+}
+
+impl RecoveredResumableComponents {
+    pub(super) fn has_open_gate(&self) -> bool {
+        !self.open_gates.is_empty() || !self.bound_open_gates.is_empty()
+    }
 }
 
 struct ResumableAuthority {
@@ -46,7 +53,8 @@ pub(super) fn nonresumable_product(
     context: &RecoveredSeedProductContext,
     retained_inputs: &crate::recovery::RecoveredRetainedInputs,
     store: Option<&vb_core::value_store::ValueStore>,
-) -> Option<crate::recovery::RuntimeRecoveryProduct> {
+) -> Option<RuntimeRecoveryProduct> {
+    let summary = context.seed.summary();
     let cannot_resume = crate::recovery::classify_full_recovery_resume(
         context.seed.seed(),
         context.boundary,
@@ -54,14 +62,28 @@ pub(super) fn nonresumable_product(
         store,
     );
     if !cannot_resume.is_resumable() {
-        return Some(crate::recovery::RuntimeRecoveryProduct::cannot_resume(
-            context.seed.summary(),
+        return Some(RuntimeRecoveryProduct::cannot_resume(
+            summary,
             cannot_resume,
         ));
     }
-    crate::recovery::run_is_currently_terminal(&context.prefix.events).then(|| {
-        crate::recovery::RuntimeRecoveryProduct::cannot_resume_terminal(context.seed.summary())
-    })
+    crate::recovery::run_is_currently_terminal(&context.prefix.events)
+        .then(|| RuntimeRecoveryProduct::cannot_resume_terminal(summary))
+}
+
+// Summary replay records the greatest observed step, not the next PC.
+// A lifecycle marker after a success does not authorize another start.
+// Full replay can prove a continuation (including loop reentry) independently.
+pub(super) fn missing_step_successor(context: &RecoveredSeedProductContext) -> bool {
+    let seed = context.seed.seed();
+    context.complete_frame.is_none()
+        && context.boundary.kind() == crate::recovery::RecoveredRunBoundaryKind::None
+        && seed.steps.iter().any(|entry| {
+            entry.step == seed.pc && entry.state == vb_storage::recovery::RecoveredStepState::Succeeded
+        })
+        && context.prefix.events.iter().rev().any(|event| {
+            matches!(event, vb_storage::JournalEvent::StepSucceeded { step, .. } if *step == seed.pc)
+        })
 }
 
 pub(super) fn resumable_components(

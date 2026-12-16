@@ -11,7 +11,7 @@ pub(super) const ALLOWED_IGNORED: &[&str] = &[
 ];
 
 /// The manifest may only grow. Lowering this constant is a reviewable regression.
-pub(super) const REQUIRED_MINIMUM: usize = 96;
+pub(super) const REQUIRED_MINIMUM: usize = 97;
 
 pub(super) const REQUIRED: &str = include_str!("../required.txt");
 
@@ -93,16 +93,30 @@ pub(super) fn release_gate(release: bool, revision: &str, allow_dirty: bool) -> 
     Ok(())
 }
 
-/// The final line. Unclean runs keep working but always say so.
+/// A dirty-tree override permits local runs, never a change of revision mid-run.
+pub(super) fn require_same_revision(start: &str, end: &str) -> Result<(), String> {
+    if start != end {
+        return Err(format!(
+            "DST revision changed from {start} to {end} during the campaign"
+        ));
+    }
+    Ok(())
+}
+
+/// Local checks may finish after drift, but their output cannot be release evidence.
 pub(super) fn completion_line(
     release: bool,
-    revision: &str,
+    start: &str,
+    end: &str,
     allow_dirty: bool,
     passed: usize,
 ) -> Result<String, String> {
-    release_gate(release, revision, allow_dirty)?;
+    release_gate(release, start, allow_dirty)?;
+    if release {
+        require_same_revision(start, end)?;
+    }
     let line = format!("DST complete, {passed} distinct passing tests");
-    Ok(if unclean(revision) {
+    Ok(if unclean(start) || start != end {
         format!("{line}{UNCLEAN_SUFFIX}")
     } else {
         line

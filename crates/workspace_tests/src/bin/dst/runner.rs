@@ -1,6 +1,5 @@
 //! Require exact passing test names. Cargo accepts a filter matching zero tests.
-use super::seedplan::Plan;
-use super::waitsim;
+use super::{CampaignMode, seedplan::Plan, waitsim};
 use audit::{ALLOWED_IGNORED, REQUIRED};
 use std::io::Write;
 use std::{
@@ -30,7 +29,7 @@ fn root() -> &'static Path {
 }
 
 fn revision() -> String {
-    let git = |args: &[&str]| {
+    revision_from(|args| {
         Command::new("git")
             .current_dir(root())
             .args(args)
@@ -38,7 +37,10 @@ fn revision() -> String {
             .ok()
             .filter(|x| x.status.success())
             .and_then(|x| String::from_utf8(x.stdout).ok())
-    };
+    })
+}
+
+fn revision_from(git: impl Fn(&[&str]) -> Option<String>) -> String {
     let Some(head) = git(&["rev-parse", "--verify", "HEAD"]) else {
         return "unavailable".into();
     };
@@ -51,6 +53,8 @@ fn revision() -> String {
         "scripts",
         "Cargo.toml",
         "Cargo.lock",
+        "rust-toolchain.toml",
+        "rust-toolchain",
         "fuzz",
         ".cargo",
         ".moon",
@@ -164,7 +168,8 @@ impl Campaign {
 mod audit;
 mod boundaries;
 
-pub(super) fn campaign(plan: &Plan, release: bool) -> Result<(), String> {
+pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
+    let release = !matches!(mode, CampaignMode::Check);
     if let Some(problem) = audit::manifest_problem(REQUIRED) {
         return Err(problem);
     }
@@ -177,12 +182,12 @@ pub(super) fn campaign(plan: &Plan, release: bool) -> Result<(), String> {
     if run.cases == 0 || run.workflows == 0 {
         return Err("both campaign streams require at least one case".into());
     }
-    let revision = revision();
+    let start_revision = revision();
     let allow_dirty = env::var("VB_DST_ALLOW_DIRTY").as_deref() == Ok("1");
-    audit::release_gate(release, &revision, allow_dirty)?;
+    audit::release_gate(release, &start_revision, allow_dirty)?;
     writeln!(
         std::io::stdout().lock(),
-        "DST revision={revision} seed={} runtime_cases={} workflow_cases={}",
+        "DST revision={start_revision} seed={} runtime_cases={} workflow_cases={}",
         run.seed,
         run.cases,
         run.workflows
@@ -216,7 +221,7 @@ pub(super) fn campaign(plan: &Plan, release: bool) -> Result<(), String> {
             "private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once",
         ],
     )?;
-    let wait_sim = waitsim::step(run.seed, run.cases, &revision)?;
+    let wait_sim = waitsim::step(run.seed, run.cases, &start_revision)?;
     write!(std::io::stdout().lock(), "{}", wait_sim.log).map_err(|e| e.to_string())?;
     writeln!(
         std::io::stdout().lock(),
@@ -272,13 +277,18 @@ pub(super) fn campaign(plan: &Plan, release: bool) -> Result<(), String> {
         run.passed.require(name)?;
     }
     run.boundaries()?;
-    let line = audit::completion_line(release, &revision, allow_dirty, run.passed.0.len())?;
+    if matches!(mode, CampaignMode::Verify) {
+        audit::require_same_revision(&start_revision, &revision())?;
+        worker::controls()?;
+    }
+    let count = run.passed.0.len();
+    let line = audit::completion_line(release, &start_revision, &revision(), allow_dirty, count)?;
     writeln!(std::io::stdout().lock(), "{line}").map_err(|e| e.to_string())?;
     Ok(())
 }
 
 mod worker;
-pub(super) use worker::{controls, worker};
+pub(super) use worker::worker;
 #[test]
 fn missing_ignored_and_lookalike_tests_fail_closed() {
     let mut passed = Passed::default();

@@ -4,7 +4,7 @@
 //   revision <token>
 //   seed <u64>
 //   config max_ops=24 workflow=consecutive_waits policy=strict journal=fjall
-//   op <index> <Submit|Tick|FireFirst|FireSecond|ArmRefusal|Reopen>   (one per op)
+//   op <index> <Submit|Tick|FireFirst|FireSecond|ArmRefusal|ArmFinishRefusal|Reopen>
 //   divergence <index> <one-line reason>                             (failures only)
 //   expected <one-line debug of the model step>
 //   actual <one-line debug of the production step>
@@ -13,7 +13,7 @@ const TRACE_HEADER: &str = "wait-sim-v1";
 const TRACE_CONFIG: &str =
     "config max_ops=24 workflow=consecutive_waits policy=strict journal=fjall";
 // Scheduled ops are at most 24. An artifact also records the bounded heal suffix.
-const TRACE_MAX_OPS: usize = 24 + HEAL_BOUND;
+const TRACE_MAX_OPS: usize = PLAN_MAX_OPS + HEAL_BOUND;
 
 #[derive(Debug, PartialEq, Eq)]
 struct ParsedDivergence {
@@ -31,13 +31,19 @@ struct ParsedTrace {
     divergence: Option<ParsedDivergence>,
 }
 
-fn render_trace(
-    revision: &str,
-    seed: u64,
-    ops: &[Op],
-    divergence: Option<&Divergence>,
-) -> Result<String, std::fmt::Error> {
+enum TraceBody<'a> {
+    Fixture(&'a [Op]),
+    Failure(&'a Divergence),
+}
+
+fn render_trace(revision: &str, seed: u64, body: TraceBody<'_>) -> Result<String, std::fmt::Error> {
     use std::fmt::Write as _;
+    // The minimized input may end before healing or have unused operations
+    // after the first mismatch. Only the executed prefix is replayable.
+    let (ops, divergence) = match body {
+        TraceBody::Fixture(ops) => (ops, None),
+        TraceBody::Failure(failure) => (failure.ops.as_slice(), Some(failure)),
+    };
     let mut out = String::new();
     writeln!(out, "{TRACE_HEADER}")?;
     writeln!(out, "revision {revision}")?;
@@ -115,6 +121,9 @@ fn parse_trace(text: &str) -> Result<ParsedTrace, String> {
         }
         pending = lines.next();
     }
+    if ops.is_empty() {
+        return Err("trace contains no operations".to_owned());
+    }
     let divergence = match pending {
         None => None,
         Some(line) => {
@@ -158,13 +167,67 @@ fn parse_trace(text: &str) -> Result<ParsedTrace, String> {
 #[test]
 fn wait_sim_dst_trace_parser_round_trips_regression_format() -> TestCaseResult {
     let ops = [Op::Submit, Op::Tick, Op::Reopen];
-    let text = render_trace("abc123", 9, &ops, None)
+    let text = render_trace("abc123", 9, TraceBody::Fixture(&ops))
         .map_err(|error| TestCaseError::fail(error.to_string()))?;
     let parsed = parse_trace(&text).map_err(TestCaseError::fail)?;
     prop_assert_eq!(parsed.ops, ops.to_vec());
     prop_assert_eq!(parsed.seed, 9);
     prop_assert_eq!(parsed.revision, "abc123");
     prop_assert!(parsed.divergence.is_none());
+    check_recorded_failure_prefixes()?;
+    Ok(())
+}
+
+fn check_recorded_failure_prefixes() -> TestCaseResult {
+    // Idle ticks before admission leave the model at its initial state.
+    // The first healing operation is Submit, even for an empty input.
+    let model = Model::start();
+    let op = heal_op(&model).ok_or_else(|| TestCaseError::fail("missing heal op"))?;
+    let (outcome, next) = model.step(op, Variant::Reference);
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("wait-sim-failure-9.trace");
+    // Exercise the first heal after 24 generated ops and both wire limits.
+    for index in [0, PLAN_MAX_OPS, TRACE_MAX_OPS.saturating_sub(1)] {
+        let mut ops = vec![Op::Tick; index];
+        ops.push(op);
+        let failure = Divergence {
+            index,
+            op,
+            kind: "outcome".into(),
+            reason: "recorded submission refusal".into(),
+            expected: Step {
+                outcome: outcome.clone(),
+                observation: next.observation(),
+            },
+            actual: Step {
+                outcome: Outcome::Refused,
+                observation: model.observation(),
+            },
+            ops,
+        };
+        let text = render_trace("abc123", 9, TraceBody::Failure(&failure))?;
+        let parsed = parse_trace(&text).map_err(TestCaseError::fail)?;
+        prop_assert_eq!(parsed.divergence.map(|d| d.index), Some(index));
+        prop_assert_eq!(parsed.ops.get(index), Some(&op));
+        std::fs::write(&path, text)?;
+        let replay = replay_trace_file(&path, TraceSource::External)?;
+        prop_assert_eq!(&replay.ops, &failure.ops);
+        prop_assert_eq!(replay.steps.last(), Some(&failure.expected));
+        if index == 0 {
+            let stopped = Divergence {
+                reason: format!("{CONVERGENCE_REASON}before completion"),
+                ..failure
+            };
+            std::fs::write(
+                &path,
+                render_trace("abc123", 9, TraceBody::Failure(&stopped))?,
+            )?;
+            let result = replay_trace_file(&path, TraceSource::External);
+            prop_assert!(
+                matches!(result, Err(error) if error.to_string().contains(CONVERGENCE_REASON))
+            );
+        }
+    }
     Ok(())
 }
 
@@ -184,6 +247,11 @@ fn wait_sim_dst_trace_parser_rejects_malformed_input() -> TestCaseResult {
         ),
         ("trailing garbage", format!("{good}junk here\n")),
         ("blank line", format!("{good}\n")),
+        ("empty schedule", good.replace("op 0 Submit\n", "")),
+        (
+            "too many recorded ops",
+            render_trace("abc123", 9, TraceBody::Fixture(&[Op::Tick; 37]))?,
+        ),
         ("config drift", good.replace("max_ops=24", "max_ops=25")),
         (
             "divergence past end",

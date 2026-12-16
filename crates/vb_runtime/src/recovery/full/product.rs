@@ -30,10 +30,18 @@ impl RuntimeRecoveryProduct {
 
     #[must_use]
     pub(crate) const fn cannot_resume_terminal(summary: RecoveryRuntimeSummary) -> Self {
+        Self::cannot_resume_with_reason(summary, "terminal_state")
+    }
+
+    #[must_use]
+    pub(crate) const fn cannot_resume_with_reason(
+        summary: RecoveryRuntimeSummary,
+        reason: &'static str,
+    ) -> Self {
         Self::CannotResume(NonResumableRecoveryProduct {
             summary,
             state: RecoveryCannotResumeState::RESUMABLE,
-            reason: Some("terminal_state"),
+            reason: Some(reason),
         })
     }
 

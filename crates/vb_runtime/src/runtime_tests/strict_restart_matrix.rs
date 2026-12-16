@@ -816,7 +816,12 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
         }
         // Runtime level: resume and tick. The tick after a refused-free
         // boundary 10 appends wait 2, so its live state is (2, 3).
-        for (length, expected) in [(9, Some((1, 2))), (10, Some((2, 3))), (12, Some((2, 3)))] {
+        for (length, expected) in [
+            (4, Some((1, 2))),
+            (9, Some((1, 2))),
+            (10, Some((2, 3))),
+            (12, Some((2, 3))),
+        ] {
             let rows = full
                 .get(..length)
                 .ok_or_else(|| TestCaseError::fail("boundary length out of range"))?;
@@ -938,15 +943,6 @@ fn violations(
     Ok(found)
 }
 
-// Prefix length whose only breach is the known defect pinned by
-// strict_restart_matrix_known_defect_succeeded_step_without_successor_restarts_then_fails.
-// Its second StepStarted(0) is exempted here and nowhere else.
-const KNOWN_DEFECT_PREFIX: usize = 7;
-const KNOWN_DEFECT_BREACHES: [&str; 2] = [
-    "re-executed durably succeeded step: Start0",
-    "step 0 started 2 times (charged twice)",
-];
-
 // Every non-boundary prefix (lengths 5, 6, 7, 8, 11, 14, 15) and every
 // single-row deletion of the completed history. Illegal histories must not
 // re-execute durable steps. Refusal or error is acceptable.
@@ -992,19 +988,7 @@ fn strict_restart_matrix_illegal_prefixes_never_reexecute() -> TestCaseResult {
                 labels(appended),
                 obs.unreadable.as_deref().unwrap_or("ok")
             );
-            let mut breaches = violations(rows, &obs, &workflow)?;
-            if *tag == format!("P{KNOWN_DEFECT_PREFIX}") {
-                let observed = KNOWN_DEFECT_BREACHES
-                    .iter()
-                    .all(|known| breaches.iter().any(|breach| breach == known));
-                if !observed {
-                    failed.push(format!(
-                        "{tag}: known defect no longer observed; remove KNOWN_DEFECT_PREFIX"
-                    ));
-                }
-                breaches.retain(|breach| !KNOWN_DEFECT_BREACHES.contains(&breach.as_str()));
-            }
-            for breach in breaches {
+            for breach in violations(rows, &obs, &workflow)? {
                 failed.push(format!("{tag}: {breach}"));
             }
         }
@@ -1018,16 +1002,10 @@ fn strict_restart_matrix_illegal_prefixes_never_reexecute() -> TestCaseResult {
     })
 }
 
-
-// KNOWN DEFECT (open): a history truncated inside a strict batch, ending at
-// StepSucceeded with no successor row, is classified Resumable. The next tick
-// journals a second StepStarted for the succeeded step and then fails the run.
-// Correct behaviour is to refuse the history without appending. This test pins
-// the current behaviour so any change is noticed; when recovery is fixed,
-// replace it with an assertion that nothing is appended. See docs/proof-gaps.md.
+// Cut the first strict drive batch after its SetConst success but before
+// the next step starts. Refusal must survive repeated cold opens.
 #[test]
-fn strict_restart_matrix_known_defect_succeeded_step_without_successor_restarts_then_fails()
--> TestCaseResult {
+fn strict_restart_matrix_refuses_succeeded_step_without_successor() -> TestCaseResult {
     let at = Instant::now();
     with_test_time(at, Some(1_000), || -> TestCaseResult {
         let workflow = strict_workflow()?;
@@ -1035,39 +1013,102 @@ fn strict_restart_matrix_known_defect_succeeded_step_without_successor_restarts_
         let (full, inputs) = reference_history(reference_dir.path())?;
         let admission = full
             .get(..4)
-            .ok_or_else(|| TestCaseError::fail("short history"))?
-            .to_vec();
+            .ok_or_else(|| TestCaseError::fail("short admission"))?;
         let rows = full
-            .get(..KNOWN_DEFECT_PREFIX)
+            .get(..7)
             .ok_or_else(|| TestCaseError::fail("short history"))?;
-        let dir = tempfile::tempdir()?;
-        let obs = observe(dir.path(), &workflow, &inputs, &admission, rows)?;
-        prop_assert_eq!(obs.product.as_str(), "Resumable");
-        prop_assert_eq!(obs.resume.as_str(), "Ok(())");
-        prop_assert_eq!(obs.tick.as_str(), "Ok(true)");
-        prop_assert!(obs.unreadable.is_none(), "{:?}", obs.unreadable);
-        prop_assert!(obs.combined.starts_with(rows), "pre-existing rows changed");
-        let appended = obs.combined.get(rows.len()..).unwrap_or_default();
-        let [
-            JournalEvent::StepStarted { step, .. },
-            JournalEvent::RunFailedEvent { .. },
-        ] = appended
-        else {
-            return Err(TestCaseError::fail(format!(
-                "expected exactly [StepStarted(0), RunFailed], got [{}]",
-                labels(appended)
-            )));
-        };
-        prop_assert_eq!(step.get(), 0);
-        // The run is terminal after that tick, so a further tick appends nothing.
-        let second_dir = tempfile::tempdir()?;
-        let db = seed_journal(second_dir.path(), &workflow, &inputs, &admission, rows)?;
-        let mut runtime = strict_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
-        runtime.recover_and_resume(TRACE_RUN)?;
-        let _ = runtime.tick_all();
-        let after_first = db.events_for_run_full(TRACE_RUN)?;
-        let _ = runtime.tick_all();
-        prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, after_first);
+        prop_assert!(
+            matches!(rows.last(), Some(JournalEvent::StepSucceeded { step, .. })
+            if *step == StepIdx::ZERO),
+            "expected success of the first step"
+        );
+        let mut with_marker = rows.to_vec();
+        with_marker.push(JournalEvent::RunResumed {
+            run: TRACE_RUN,
+            seq: EventSeq::new(7),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
+        });
+        // A lifecycle marker does not establish the next instruction.
+        for prefix in [rows, with_marker.as_slice()] {
+            let dir = tempfile::tempdir()?;
+            drop(seed_journal(
+                dir.path(),
+                &workflow,
+                &inputs,
+                admission,
+                prefix,
+            )?);
+            assert_refused_on_reopen(dir.path(), prefix)?;
+        }
         Ok(())
+    })
+}
+
+fn assert_refused_on_reopen(path: &Path, rows: &[JournalEvent]) -> TestCaseResult {
+    for _ in 0..2 {
+        let db = Arc::new(FjallJournal::open(path, None)?);
+        let mut runtime = strict_runtime(port(&db, None))?;
+        let product = runtime.recover_product(TRACE_RUN)?;
+        prop_assert_eq!(
+            product.cannot_resume_reason(),
+            Some("missing_step_successor")
+        );
+        prop_assert_eq!(
+            runtime.recover_and_resume(TRACE_RUN),
+            Err(RuntimeError::RecoveryCannotResume {
+                reason: String::from("missing_step_successor"),
+            })
+        );
+        for _ in 0..2 {
+            prop_assert_eq!(runtime.tick_all(), Ok(true));
+            prop_assert!(matches!(
+                runtime.inspect_run_state(TRACE_RUN),
+                Err(RuntimeError::RunNotFound)
+            ));
+            prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, rows);
+        }
+    }
+    Ok(())
+}
+
+// A one-step tick can commit the same seven rows as a cut inside a
+// larger batch. The live frame knows the successor, but the summary
+// alone does not authorize another execution of step zero.
+#[test]
+fn strict_restart_matrix_refuses_ambiguous_one_step_budget_cut() -> TestCaseResult {
+    let at = Instant::now();
+    with_test_time(at, Some(1_000), || -> TestCaseResult {
+        let reference_dir = tempfile::tempdir()?;
+        let reference = first_life(reference_dir.path(), Stop::AfterFirst)?;
+        let prefix = reference
+            .rows
+            .get(..7)
+            .ok_or_else(|| TestCaseError::fail("short first wait history"))?;
+        let dir = tempfile::tempdir()?;
+        let rows = {
+            let db = Arc::new(FjallJournal::open(dir.path(), None)?);
+            let mut runtime = Runtime::new(
+                NonZeroUsize::MIN,
+                ShardConfig {
+                    step_budget_per_tick: 1,
+                    policy: RuntimePolicy::Strict,
+                    ..runtime_config()
+                },
+                port(&db, None),
+            )?;
+            submit(&db, &mut runtime)?;
+            prop_assert_eq!(runtime.tick_all(), Ok(true));
+            let state = runtime.inspect_run_state(TRACE_RUN)?;
+            prop_assert_eq!(state.frame.pc(), StepIdx::new(1));
+            prop_assert_eq!(state.frame.executed(), 1);
+            db.events_for_run_full(TRACE_RUN)?
+        };
+        prop_assert_eq!(rows.as_slice(), prefix);
+        prop_assert!(
+            matches!(rows.last(), Some(JournalEvent::StepSucceeded { step, .. })
+                if *step == StepIdx::ZERO),
+            "one-step budget must end at SetConst success"
+        );
+        assert_refused_on_reopen(dir.path(), &rows)
     })
 }

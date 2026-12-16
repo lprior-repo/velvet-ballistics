@@ -310,33 +310,37 @@ proptest! {
 proptest! {
     #[test]
     fn prop_stale_completion_no_mutation(
-        current in 2u16..100,
-        (ticket_attempt, capacity) in (1u16..50).prop_flat_map(|a| (Just(a), (a..100u16).prop_map(move |c| c))),
+        (current, incoming, capacity) in (2u16..=u16::MAX)
+            .prop_flat_map(|current| (Just(current), 1u16..current, current..=u16::MAX)),
     ) {
-        prop_assume!(ticket_attempt < current);
+        let mut state = make_do_run_state(1)?;
+        state.frame.mark_running(StepIdx::ZERO)?;
+        let slot = state.action_attempts.first_mut()
+            .ok_or_else(|| TestCaseError::fail("missing attempt counter for step zero"))?;
+        *slot = current;
 
         let ticket = ActionTicket {
             run: RunId::new(1),
-            step: StepIdx::new(0),
+            step: StepIdx::ZERO,
             seq: SeqNo::new(0),
             action: ActionId::new(0),
             run_attempt: 1,
-            attempt: ticket_attempt,
+            attempt: incoming,
             idempotency_key: 0,
             capacity,
-         fencing_token: 0, };
-
-        let state = make_do_run_state(1)?;
-        let attempts_before = state.action_attempts.get(0).copied().unwrap_or(0);
-
-        let result = validate_action_completion(&state, ticket);
-        let attempts_after = state.action_attempts.get(0).copied().unwrap_or(0);
-
-        prop_assert_eq!(attempts_before, attempts_after,
-            "stale completion must not mutate action_attempts");
-
-        prop_assert!(result.is_err(),
-            "invalid completion must produce an error");
+            fencing_token: 0,
+        };
+        let frame_before = state.frame.clone();
+        prop_assert_eq!(
+            validate_action_completion(&state, ticket),
+            Err(RuntimeError::StaleAttempt { incoming, current })
+        );
+        prop_assert_eq!(state.action_attempts.as_ref(), &[current]);
+        prop_assert_eq!(&state.frame, &frame_before);
+        prop_assert_eq!(
+            validate_action_completion(&state, ActionTicket { attempt: current, ..ticket }),
+            Ok(())
+        );
     }
 }
 

@@ -128,12 +128,12 @@ Note: `contracts/proof_obligations.yaml` was not changed. Its `verus_registry` e
 
 The first version of `WaitRecovery` disagreed with the reference model on 54 of 195 transitions. Three classes contradicted the runtime: reopen left a paused run unchanged, an idle tick re-drove a paused run, and an idle tick did not fire a due wait. The spec was corrected and the comparison re-derived from scratch. This is the only link between `WaitRecovery` and the implementation. It covers the transitions in the fixture and nothing beyond its bounds.
 
-## 11. Open defect found by this work
+## 11. Incomplete success at the recovered program counter
 
-A history that ends at `StepSucceeded` with no following row is classified as resumable. `mark_step_recovery_boundary` in `crates/vb_runtime/src/recovery/full.rs` accepts a succeeded step at the program counter when no suspension boundary exists. The next tick journals a second `StepStarted` for that step and then fails the run. The step body does not run again, and no second slot write or success row appears.
+At `55bb5a4fa` the seven-row prefix ending at `StepSucceeded` was classified as resumable. The next tick journaled a second `StepStarted` for that step and then failed the run. The step body did not run again, and no second slot write or success row appeared.
 
-The strict runtime cannot write this prefix. `strict_restart_matrix_commit_boundaries_are_atomic_batches` observes commits only at 4, 9, 10, 12, 13 and 16 rows for this workflow. The prefix needs truncation inside a batch. Whether the non-strict journal mode can leave it is unverified.
+At the usual tick budget, `strict_restart_matrix_commit_boundaries_are_atomic_batches` observes commits at 4, 9, 10, 12, 13 and 16 rows. With `step_budget_per_tick = 1`, the strict runtime commits exactly the seven rows that truncation would leave. `strict_restart_matrix_refuses_ambiguous_one_step_budget_cut` checks this equality and the live frame's advance to step 1. A restart still lacks evidence of that advance in the summary. Automatic resume of this legitimate cut remains an availability gap.
 
-`strict_restart_matrix_known_defect_succeeded_step_without_successor_restarts_then_fails` pins the current behaviour, and `strict_restart_matrix_illegal_prefixes_never_reexecute` fails if the defect disappears without the pin being removed. Refusing the history needs a new reason in the public `RecoveryCannotResumeState`, which the Verus mirror files copy. That change was left to the owner.
+`missing_step_successor` checks the summary's recovered step at the program counter against durable success evidence when there is no complete frame or suspension. After reconstructing gates, `resumable_product_from_recovered_context` refuses that case unless a gate is open. It uses the existing runtime reason field to report `missing_step_successor`. The storage state and wire format are unchanged. The illegal-prefix matrix has no exemption for this case. `strict_restart_matrix_refuses_succeeded_step_without_successor` checks refusal with and without a trailing lifecycle marker. This is Rust regression evidence. The atomic wait models do not explore a partial batch.
 
 Two neighbouring prefixes, ending at `StepStarted` or `SlotWritten` for step 0, are also resumable. Their next tick fails the run durably without restarting the step.

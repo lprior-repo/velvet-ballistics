@@ -4,7 +4,9 @@ use crate::number;
 
 pub(crate) const HEADER: &str = "wait-sim-v1";
 const CONFIG: &str = "max_ops=24 workflow=consecutive_waits policy=strict journal=fjall";
-const MAX_OPS: u64 = 24;
+// max_ops bounds the generated schedule. The trace also records up to 12
+// operations from the runtime's fault-free recovery suffix.
+const TRACE_MAX_OPS: u64 = 24 + 12;
 const OPS: [&str; 7] = [
     "Submit",
     "Tick",
@@ -141,8 +143,8 @@ fn parse_op(line: &str, expected: u64) -> Result<Op, String> {
             "non-contiguous op index {index}, expected {expected}"
         ));
     }
-    if expected >= MAX_OPS {
-        return Err("more operations than max_ops".into());
+    if expected >= TRACE_MAX_OPS {
+        return Err(format!("more than {TRACE_MAX_OPS} trace operations"));
     }
     let kind = OPS
         .iter()
@@ -188,6 +190,9 @@ pub(crate) fn parse_trace(text: &str) -> Result<Trace, String> {
         ops.push(parse_op(take(&mut rest, "op")?, expected)?);
     }
     let divergence = parse_divergence(take(&mut rest, "divergence")?)?;
+    if ops.last().is_none_or(|last| divergence.index > last.index) {
+        return Err("divergence must name a recorded operation".into());
+    }
     let expected = non_empty(
         value(take(&mut rest, "expected")?, "expected")?,
         "expected value",

@@ -125,7 +125,18 @@ impl Runtime {
         retained_inputs: &crate::recovery::RecoveredRetainedInputs,
         store: Option<&vb_core::value_store::ValueStore>,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
+        // Hydration takes the complete frame and reconstructs the live gates.
+        // A gate restores a blocked run without starting its last step again.
+        let missing_successor = product::missing_step_successor(&context);
         let components = resumable_components(&mut context, retained_inputs, store)?;
+        if missing_successor && !components.has_open_gate() {
+            return Ok(
+                crate::recovery::RuntimeRecoveryProduct::cannot_resume_with_reason(
+                    context.seed.summary(),
+                    "missing_step_successor",
+                ),
+            );
+        }
         let parts = resumable_parts(context, retained_inputs, components)?;
         Ok(crate::recovery::RuntimeRecoveryProduct::resumable(
             crate::recovery::ResumableRecoveryProduct::new(parts),
