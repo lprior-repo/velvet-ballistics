@@ -14,13 +14,14 @@ use std::{
 };
 
 const GROUP: &str = "wait_sim_dst";
-const NAMES: [&str; 10] = [
+const NAMES: [&str; 11] = [
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_seeded_histories_match_reference",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_identical_seeds_reproduce_history",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_exhaustive_short_schedules",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_replays_regression_traces",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_reducer_keeps_first_divergence",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_agrees_with_strict_timer_model",
+    "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_agrees_with_wait_recovery_model",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_model_invariants_hold_on_all_reachable_states",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_sequence_codes_enumerate_all_ops",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_rejects_malformed_input",
