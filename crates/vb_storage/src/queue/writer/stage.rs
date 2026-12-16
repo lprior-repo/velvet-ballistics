@@ -37,6 +37,7 @@ pub(super) fn stage_queued_event(
             seq: event.seq(),
         });
     }
+    journal.check_append_baseline(event.run_id(), event.seq())?;
     if !staged_keys.insert(key) {
         return Err(JournalError::DuplicateStagedKey {
             run: event.run_id(),

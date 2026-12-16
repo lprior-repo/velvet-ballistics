@@ -1,4 +1,3 @@
-
 impl Shard {
     pub(crate) fn append_gate_opened_bound_strict(
         &mut self,
@@ -57,7 +56,9 @@ impl Shard {
         run: vb_core::ids::RunId,
         projected: u64,
     ) -> crate::RuntimeResult<bool> {
-        let state = self.run_state_get(run).ok_or(crate::RuntimeError::RunNotFound)?;
+        let state = self
+            .run_state_get(run)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
         Ok(Self::journal_bytes_exceeds_budget(state, projected))
     }
 
@@ -93,63 +94,22 @@ impl Shard {
         &mut self,
         record: vb_core::manual_gate::BoundGateOutcomeRecord,
     ) -> crate::RuntimeResult<Option<u64>> {
-        let run = record.record.run;
         if !record.is_structurally_valid() {
             return Err(crate::RuntimeError::InvalidGateDecisionRecord);
         }
-        let seq = self.journal_sequence_for(run);
-        let run_failed_seq = Self::checked_next_seq(seq)?;
-        let next = Self::checked_next_seq(run_failed_seq)?;
-        self.reserve_journal_sequence_slot(run)?;
-        let run_failed = self.bound_gate_failure_run_failed(run)?;
-        let Some(projected) =
-            self.project_bound_gate_failure_bytes(&record, seq, run_failed_seq, &run_failed)?
-        else {
-            return Ok(None);
-        };
-        self.journal
-            .append_gate_decision_bound_failing_run_strict(record, seq, run_failed)?;
-        let _previous = self.journal_sequences.insert(run, next);
-        Ok(Some(projected))
-    }
-
-    fn bound_gate_failure_run_failed(
-        &self,
-        run: vb_core::ids::RunId,
-    ) -> crate::RuntimeResult<crate::journal::RuntimeJournalEvent> {
-        let state = self
-            .run_state_get(run)
-            .ok_or(crate::RuntimeError::RunNotFound)?;
-        Ok(crate::journal::RuntimeJournalEvent::RunFailed {
-            run,
-            attempt: state.run_attempt.get(),
-        })
-    }
-
-    fn project_bound_gate_failure_bytes(
-        &self,
-        record: &vb_core::manual_gate::BoundGateOutcomeRecord,
-        seq: vb_storage::EventSeq,
-        run_failed_seq: vb_storage::EventSeq,
-        run_failed: &crate::journal::RuntimeJournalEvent,
-    ) -> crate::RuntimeResult<Option<u64>> {
-        let state = self
-            .run_state_get(record.record.run)
-            .ok_or(crate::RuntimeError::RunNotFound)?;
-        let decision_bytes = Self::gate_decision_bound_event_bytes(record, seq)?;
-        let failed_bytes = crate::journal::charged_batch_bytes(
-            self.journal.as_ref(),
-            core::slice::from_ref(run_failed),
-            run_failed_seq,
-        )?;
-        let projected = state
-            .journal_bytes_written
-            .checked_add(decision_bytes)
-            .and_then(|bytes| bytes.checked_add(failed_bytes))
-            .ok_or(crate::RuntimeError::GateJournalBudgetExceeded {
-                gate: record.record.gate,
-            })?;
-        Ok((!Self::journal_bytes_exceeds_budget(state, projected)).then_some(projected))
+        self.append_gate_failure_pair(
+            record.record.run,
+            record.record.gate,
+            record,
+            Self::gate_decision_bound_event_bytes,
+            |journal, record, seq, attempt| {
+                let run_failed = crate::journal::RuntimeJournalEvent::RunFailed {
+                    run: record.record.run,
+                    attempt,
+                };
+                journal.append_gate_decision_bound_failing_run_strict(record, seq, run_failed)
+            },
+        )
     }
 
     fn gate_opened_bound_event_bytes(

@@ -42,12 +42,84 @@ impl Shard {
             contracts,
             options,
         };
-        submission.submit(self, inputs, caps)
+        submission.admit(self, inputs, caps)?;
+        if let Err(error) = self.drive_run(run) {
+            release_unowned_submission_after_drive_failure(self, run)?;
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn admit_compiled_submission(
+        &mut self,
+        run: RunId,
+        workflow: CompiledWorkflow,
+        inputs: &[(SlotIdx, SlotValue)],
+        caps: CapabilitySet,
+        contracts: &[ActionContract],
+    ) -> RuntimeResult<()> {
+        self.preflight_owner_submission(run)?;
+        if contracts.is_empty() && caps.is_empty() {
+            self.validate_submit_admission(run, &workflow, caps.clone())?;
+        } else {
+            self.validate_submit_admission_with_contracts(run, &workflow, caps.clone(), contracts)?;
+        }
+        let submission = Submission {
+            run,
+            workflow,
+            contracts,
+            options: SubmitOptions::persist(None),
+        };
+        self.journal.probe().map_err(admission_backpressure)?;
+        submission
+            .admit(self, inputs, caps)
+            .map_err(admission_backpressure)
+    }
+
+    fn preflight_owner_submission(&self, run: RunId) -> RuntimeResult<()> {
+        self.command_queue.require_unfenced()?;
+        if self.control.shutting_down {
+            return Err(RuntimeError::ShutdownInProgress);
+        }
+        if self.terminal_runs_contains(run) {
+            return Err(RuntimeError::RunAlreadyExists);
+        }
+        validate_capacity(self, run)?;
+        // This owner-side path cannot overtake queued commands or use their
+        // reserved capacity. The caller may retry after the shard ticks.
+        if !self.command_queue.is_empty() {
+            return Err(RuntimeError::QueueFull);
+        }
+        if let Some(journal) = self.journal.storage_journal()
+            && (journal.run_header(run)?.is_some()
+                || journal
+                    .get_event_bytes(run, vb_storage::EventSeq::ZERO)?
+                    .is_some())
+        {
+            return Err(RuntimeError::RunAlreadyExists);
+        }
+        Ok(())
+    }
+}
+
+fn admission_backpressure(error: RuntimeError) -> RuntimeError {
+    match &error {
+        RuntimeError::StorageJournalAppend { source }
+        | RuntimeError::AdmissionHeaderPersistenceFailed { source }
+            if matches!(
+                &**source,
+                vb_storage::JournalError::QueueFull
+                    | vb_storage::JournalError::JournalBatchBytesExceeded { .. }
+            ) =>
+        {
+            RuntimeError::QueueFull
+        }
+        _ => error,
     }
 }
 
 impl Submission<'_> {
-    fn submit(
+    fn admit(
         self,
         shard: &mut Shard,
         inputs: &[(SlotIdx, SlotValue)],
@@ -66,7 +138,7 @@ impl Submission<'_> {
         )?;
         let run = self.run;
         let state = self.into_state(frame, inputs.store, header, bytes);
-        admit_and_drive(shard, run, state)
+        publish_admission(shard, run, state)
     }
 
     fn prepare_inputs(
@@ -187,7 +259,7 @@ fn validate_capacity(shard: &Shard, run: RunId) -> RuntimeResult<()> {
     Ok(())
 }
 
-fn admit_and_drive(shard: &mut Shard, run: RunId, state: RunState) -> RuntimeResult<()> {
+fn publish_admission(shard: &mut Shard, run: RunId, state: RunState) -> RuntimeResult<()> {
     shard.terminal_runs_remove(run);
     if let Err(error) = shard.admit_run_state(run, state, RuntimeState::Initial) {
         if let Some(state) = shard.run_state_remove(run) {
@@ -199,10 +271,6 @@ fn admit_and_drive(shard: &mut Shard, run: RunId, state: RunState) -> RuntimeRes
     }
     shard.trace_ring.push(TraceEvent::RunSubmitted { run });
     shard.counters.inc_submitted();
-    if let Err(error) = shard.drive_run(run) {
-        release_unowned_submission_after_drive_failure(shard, run)?;
-        return Err(error);
-    }
     Ok(())
 }
 

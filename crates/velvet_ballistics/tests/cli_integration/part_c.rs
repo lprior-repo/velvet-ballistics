@@ -1,4 +1,3 @@
-
 #[test]
 fn taint_secret_propagates_through_deterministic_action() {
     use vb_core::action::{Idempotency, propagate_action_taint};
@@ -30,7 +29,6 @@ fn taint_derived_propagates() {
     );
 }
 
-
 #[test]
 fn ipc_all_commands_have_distinct_codes() {
     use std::collections::HashSet;
@@ -55,7 +53,6 @@ fn ipc_all_commands_have_distinct_codes() {
     );
 }
 
-
 #[test]
 fn limits_max_expression_stack_is_bounded() {
     let max = vb_core::limits::MAX_EXPRESSION_STACK;
@@ -70,7 +67,6 @@ fn limits_max_steps_per_workflow_is_bounded() {
     let max = vb_core::limits::MAX_STEPS_PER_WORKFLOW;
     assert!(max <= 65535, "max steps must be bounded: got {max}");
 }
-
 
 #[test]
 fn cli_validate_valid_minimal_workflow_succeeds() {
@@ -224,7 +220,6 @@ steps:
         "validate should report compile error: {stderr}"
     );
 }
-
 
 #[test]
 fn cli_compile_valid_workflow_produces_ir() {
@@ -383,7 +378,6 @@ fn cli_compile_preserves_workflow_digest() {
     }
 }
 
-
 #[test]
 fn cli_run_minimal_workflow_completes() {
     let dir = match cli_tempdir() {
@@ -524,7 +518,6 @@ fn cli_run_invalid_workflow_returns_error_exit_code() {
     );
 }
 
-
 #[test]
 fn cli_inspect_compiled_run_shows_status_and_event_count() {
     let dir = match cli_tempdir() {
@@ -612,9 +605,8 @@ fn cli_inspect_nonexistent_run_shows_no_events() {
     );
 }
 
-
 #[test]
-fn cli_doctor_json_includes_trim_eligibility_check() {
+fn cli_doctor_yaml_reports_destructive_trim_blocked() {
     let dir = match cli_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
@@ -713,16 +705,20 @@ fn cli_doctor_json_includes_trim_eligibility_check() {
         "YAML output should contain total_runs: 1; got: {stdout}"
     );
     assert!(
-        stdout.contains("eligible_runs: 1"),
-        "YAML output should contain eligible_runs: 1; got: {stdout}"
+        stdout.contains("eligible_runs: 0"),
+        "YAML output should contain eligible_runs: 0; got: {stdout}"
     );
     assert!(
-        stdout.contains("blocked_runs: 0"),
-        "YAML output should contain blocked_runs: 0; got: {stdout}"
+        stdout.contains("blocked_runs: 1"),
+        "YAML output should contain blocked_runs: 1; got: {stdout}"
     );
     assert!(
-        stdout.contains("total_events_trimmable: 3"),
-        "YAML output should contain total_events_trimmable: 3; got: {stdout}"
+        stdout.contains("total_events_trimmable: 0"),
+        "YAML output should contain total_events_trimmable: 0; got: {stdout}"
+    );
+    assert!(
+        stdout.contains("blocker: destructive_trim_disabled"),
+        "YAML output should explain why trim is blocked; got: {stdout}"
     );
 }
 
@@ -809,7 +805,7 @@ fn cli_doctor_text_reports_trim_eligibility() {
 }
 
 #[test]
-fn cli_doctor_returns_success_for_healthy_journal_with_trim_recommended() {
+fn cli_doctor_returns_success_for_healthy_journal_with_destructive_trim_blocked() {
     let dir = match cli_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
@@ -891,6 +887,11 @@ fn cli_doctor_returns_success_for_healthy_journal_with_trim_recommended() {
         None => return,
     };
     assert_cli_success(&output, "doctor --db <path>");
+    let stdout = output_stdout(&output);
+    assert!(
+        stdout.contains("destructive_trim_disabled"),
+        "doctor text should explain why trim is blocked without failing: {stdout}"
+    );
 }
 
 #[test]

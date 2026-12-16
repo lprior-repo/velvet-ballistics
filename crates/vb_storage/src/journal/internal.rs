@@ -48,6 +48,7 @@ impl FjallJournal {
                 seq: event.seq(),
             });
         }
+        self.check_append_baseline(event.run_id(), event.seq())?;
         let value = encode_record(
             MAGIC_JOURNAL_EVENT,
             event.record_kind(),

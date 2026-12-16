@@ -187,6 +187,25 @@ fn retry_dst_resubmission_retains_wire_identity() -> ResultOf {
     })
 }
 
+fn assert_retry_resume_blocked(
+    runtime: &mut Runtime,
+    journal: &FjallJournal,
+    entry: crate::shard::timer_wheel::TimerEntry,
+    prefix: &[JournalEvent],
+) -> ResultOf {
+    prop_assert_eq!(
+        runtime.tick_all(),
+        Err(RuntimeError::NotResumable {
+            run: RUN,
+            current_state: crate::shard::RuntimeState::Resumable,
+        })
+    );
+    prop_assert_eq!(runtime.lookup_pending_action_ticket(RUN, 0), None);
+    prop_assert_eq!(runtime.capture_timer_entry(RUN)?, entry);
+    prop_assert_eq!(journal.events_for_run_full(RUN)?, prefix);
+    Ok(())
+}
+
 #[test]
 fn retry_recovery_obeys_both_clocks() -> ResultOf {
     // At elapsed 20ms, restart with a normal, rewound, exactly due, or overdue
@@ -261,6 +280,8 @@ fn retry_recovery_obeys_both_clocks() -> ResultOf {
             )?,
             Some(50_000),
             || -> ResultOf {
+                runtime.resume_run(RUN)?;
+                assert_retry_resume_blocked(&mut runtime, &journal, entry, &prefix)?;
                 prop_assert!(runtime.tick_all()?);
                 prop_assert_eq!(runtime.lookup_pending_action_ticket(RUN, 0), None);
                 prop_assert_eq!(runtime.capture_timer_entry(RUN)?, entry);
@@ -269,6 +290,8 @@ fn retry_recovery_obeys_both_clocks() -> ResultOf {
             },
         )?;
         with_test_time(entry.deadline, Some(500), || -> ResultOf {
+            runtime.resume_run(RUN)?;
+            assert_retry_resume_blocked(&mut runtime, &journal, entry, &prefix)?;
             prop_assert!(runtime.tick_all()?);
             let retry = runtime
                 .lookup_pending_action_ticket(RUN, 0)
@@ -286,6 +309,18 @@ fn retry_recovery_obeys_both_clocks() -> ResultOf {
                     .filter(|e| matches!(e, JournalEvent::WaitResolvedEvent { .. }))
                     .count(),
                 1
+            );
+            prop_assert!(
+                matches!(
+                    resolved.get(prefix.len()..),
+                    Some([
+                        JournalEvent::StepStarted { run: started_run, step: started_step, .. },
+                        JournalEvent::WaitResolvedEvent { run, step, .. },
+                        JournalEvent::ActionScheduledTicket { ticket, .. },
+                    ]) if *started_run == RUN && *started_step == initial.step
+                        && *run == RUN && *step == initial.step && *ticket == retry
+                ),
+                "only the timer may issue the new attempt, and it does so once"
             );
             prop_assert!(runtime.tick_all()?);
             prop_assert_eq!(journal.events_for_run_full(RUN)?, resolved);

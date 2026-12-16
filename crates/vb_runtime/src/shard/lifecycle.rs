@@ -107,6 +107,7 @@ mod tests {
 
     mod gate_submission {
         include!("lifecycle_tests/gate_submission.rs");
+        include!("lifecycle_tests/gate_submission_atomic_failure.rs");
     }
 
     mod gate_bound_submission {

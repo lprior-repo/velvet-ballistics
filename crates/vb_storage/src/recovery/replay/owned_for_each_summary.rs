@@ -50,9 +50,7 @@ pub(super) fn summary(events: &[JournalEvent]) -> RecoveryRuntimeSummary {
             | JournalEvent::RetryScheduledEvent { .. } => {
                 suspensions = suspensions.saturating_add(1);
             }
-            JournalEvent::AskTimedOutEvent { .. } => {
-                steps_succeeded = steps_succeeded.saturating_add(1);
-            }
+            JournalEvent::AskTimedOutEvent { .. } => terminal = Some(RecoveryTerminalState::Failed),
             JournalEvent::SlotWrittenEvent { .. } => {
                 slots_written = slots_written.saturating_add(1);
             }

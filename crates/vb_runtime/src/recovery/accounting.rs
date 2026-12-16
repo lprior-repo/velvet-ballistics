@@ -106,19 +106,35 @@ pub(crate) fn validate_lifetime_budget(
     let Some(budget) = budget else {
         return Ok(());
     };
-    match vb_core::budget::RunLifetimeBudget::from_budget(started, budget)
-        .and_then(|lifetime| lifetime.check(now).map(|()| lifetime))
-    {
-        Ok(_) => Ok(()),
-        Err(vb_core::budget::LifetimeBudgetError::Expired { .. }) => {
-            Err(RuntimeError::RecoveryCannotResume {
-                reason: String::from("run_lifetime_expired"),
-            })
-        }
-        Err(_) => Err(RuntimeError::RecoveryCannotResume {
+    recovery_lifetime(started, budget)?
+        .check(now)
+        .map_err(|_| RuntimeError::RecoveryCannotResume {
+            reason: String::from("run_lifetime_expired"),
+        })
+}
+
+fn recovery_lifetime(
+    started: u64,
+    budget: &vb_core::AggregateResourceBudget,
+) -> RuntimeResult<vb_core::budget::RunLifetimeBudget> {
+    vb_core::budget::RunLifetimeBudget::from_budget(started, budget).map_err(|_| {
+        RuntimeError::RecoveryCannotResume {
             reason: String::from("budget_deadline_invalid"),
-        }),
+        }
+    })
+}
+
+pub(crate) fn validate_terminal_budget_origin(
+    admission: &crate::admission::RunAdmission,
+    origin: Option<u64>,
+) -> RuntimeResult<()> {
+    if let Some(started) = origin {
+        validate_budget_origin(started, recovery_wall_clock()?)?;
+        if let Some(budget) = admission.budget() {
+            let _lifetime = recovery_lifetime(started, &budget)?;
+        }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -141,12 +157,15 @@ pub(crate) fn validate_recovered_lifetime_at_wall_clock(
     let Some(started) = resolve_run_started_millis(admission, recovered)? else {
         return Ok(None);
     };
-    let now = crate::shard::helpers::wall_clock_millis_since_epoch().ok_or(
+    let budget = admission.and_then(crate::admission::RunAdmission::budget);
+    validate_lifetime_budget(budget.as_ref(), started, recovery_wall_clock()?)?;
+    Ok(Some(started))
+}
+
+fn recovery_wall_clock() -> RuntimeResult<u64> {
+    crate::shard::helpers::wall_clock_millis_since_epoch().ok_or(
         RuntimeError::RecoveryCannotResume {
             reason: String::from("wall_clock_unavailable"),
         },
-    )?;
-    let budget = admission.and_then(crate::admission::RunAdmission::budget);
-    validate_lifetime_budget(budget.as_ref(), started, now)?;
-    Ok(Some(started))
+    )
 }

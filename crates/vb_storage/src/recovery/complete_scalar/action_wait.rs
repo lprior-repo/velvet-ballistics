@@ -223,10 +223,12 @@ impl Driver<'_> {
     }
 
     pub(super) fn timed_out_ask(&mut self, step: StepIdx) -> RecoveryResult<()> {
-        let (ask, resume, _) = self
+        let (ask, _, _) = self
             .ask
             .ok_or_else(|| invalid(step, "Ask timeout without schedule"))?;
         if ask != step
+            || !matches!(self.plan.node(step).map(|node| &node.kind),
+                Some(K::Ask { timeout_slot, .. }) if timeout_slot.slot().is_some())
             || self.answered
             || !matches!(
                 self.active.as_ref(),
@@ -240,8 +242,7 @@ impl Driver<'_> {
         }
         self.frame
             .mark_running(step)
-            .and_then(|()| self.frame.mark_succeeded(step))
-            .and_then(|()| self.frame.set_pc(resume))
+            .and_then(|()| self.frame.mark_failed(step))
             .map_err(|e| invalid(step, e.to_string()))?;
         self.ask = None;
         self.active = None;

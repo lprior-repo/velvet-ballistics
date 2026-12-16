@@ -208,10 +208,16 @@ fn scalar_nullability_defaults_secrecy_and_bounds_reach_runtime_and_ipc_frames()
                         .into_boxed_slice(),
                 )?;
             }
-            try_assert_eq!(
-                journal.snapshot()?,
-                Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
-            )?;
+            let events = journal.snapshot()?;
+            if ipc {
+                use vb_runtime::journal::RuntimeJournalEvent;
+                ensure!(
+                    matches!(events.first(), Some(RuntimeJournalEvent::RunSubmitted { run, .. }) if *run == RunId::new(702))
+                )?;
+                try_assert_eq!(runtime.counters_snapshot().steps_executed, 0)?;
+            } else {
+                ensure!(events.is_empty())?;
+            }
             runtime.tick_all()?;
             let state = runtime.inspect_run_state(RunId::new(702))?;
             try_assert_eq!(state.frame.read_slot(slot)?, &expected)?;

@@ -21,22 +21,28 @@ struct RestartSession {
 
 impl RestartSession {
     fn open(db: &std::path::Path, socket: &std::path::Path) -> TestResult<Self> {
-        let journal = Arc::new(vb_storage::FjallJournal::open(db, None)?);
-        let queue = Arc::new(vb_storage::JournalWriterQueue::new(
-            1024,
-            64,
+        Self::open_with(
+            db,
+            socket,
+            Default::default(),
             vb_storage::StorageLimits::DEFAULT,
-        )?);
+        )
+    }
+
+    fn open_with(
+        db: &std::path::Path,
+        socket: &std::path::Path,
+        config: vb_runtime::shard::ShardConfig,
+        limits: vb_storage::StorageLimits,
+    ) -> TestResult<Self> {
+        let journal = Arc::new(vb_storage::FjallJournal::open(db, None)?);
+        let queue = Arc::new(vb_storage::JournalWriterQueue::new(1024, 64, limits)?);
         let sink = vb_runtime::journal::RuntimeJournalConfig::new(
             vb_storage::DurabilityProfile::Journaled,
         )
         .shared_journal(Arc::clone(&journal), Arc::clone(&queue))?;
-        let runtime = vb_runtime::runtime::Runtime::new(
-            NonZeroUsize::MIN,
-            vb_runtime::shard::ShardConfig::default(),
-            sink,
-        )
-        .map_err(|error| format!("valid test configuration: {error:?}"))?;
+        let runtime = vb_runtime::runtime::Runtime::new(NonZeroUsize::MIN, config, sink)
+            .map_err(|error| format!("valid test configuration: {error:?}"))?;
         let server = IpcServer::bind(socket)?;
         let client = UnixStream::connect(socket)?;
         client.set_write_timeout(Some(Duration::from_secs(1)))?;
@@ -58,6 +64,23 @@ impl RestartSession {
         correlation: u64,
         payload: &[u8],
     ) -> TestResult<(IpcResponse, bool)> {
+        self.request_with_turn(command, correlation, payload, |session| {
+            Ok(session.service.turn(
+                &mut session.server,
+                &mut session.runtime,
+                &mut session.resolver,
+                Some(Duration::from_millis(5)),
+            )?)
+        })
+    }
+
+    fn request_with_turn(
+        &mut self,
+        command: vb_ipc::IpcCommand,
+        correlation: u64,
+        payload: &[u8],
+        mut turn: impl FnMut(&mut Self) -> TestResult<bool>,
+    ) -> TestResult<(IpcResponse, bool)> {
         self.client.set_nonblocking(false)?;
         let header =
             vb_ipc::IpcFrameHeader::new(command, 0, correlation, u32::try_from(payload.len())?);
@@ -66,12 +89,7 @@ impl RestartSession {
         self.client.set_nonblocking(true)?;
         let mut received = Vec::new();
         for _ in 0..32 {
-            let alive = self.service.turn(
-                &mut self.server,
-                &mut self.runtime,
-                &mut self.resolver,
-                Some(Duration::from_millis(5)),
-            )?;
+            let alive = turn(self)?;
             let mut chunk = [0u8; 512];
             match self.client.read(&mut chunk) {
                 Ok(0) => return Err("IPC closed before a complete response".into()),
@@ -198,6 +216,197 @@ fn assert_open_ask_history(events: &[vb_storage::JournalEvent]) {
             | vb_storage::JournalEvent::RunCancelled { .. }
             | vb_storage::JournalEvent::RunKilled { .. }
     )));
+}
+
+fn ask_submission_payload(
+    command: vb_ipc::IpcCommand,
+    run: RunId,
+    workflow: &vb_core::CompiledWorkflow,
+) -> TestResult<Vec<u8>> {
+    let submit = vb_ipc::SubmitRunPayload {
+        run_id: run,
+        workflow: workflow.digest(),
+        input: Vec::new(),
+    };
+    let payload = match command {
+        vb_ipc::IpcCommand::SubmitRun => vb_ipc::IpcPayload::SubmitRun(submit),
+        vb_ipc::IpcCommand::SubmitRunInline => vb_ipc::IpcPayload::SubmitRunInline(submit),
+        _ => return Err("expected a submission command".into()),
+    };
+    Ok(postcard::to_allocvec(&payload)?)
+}
+
+#[test]
+fn socket_acknowledges_admission_with_a_committed_prefix_before_any_shard_tick() -> TestResult {
+    use vb_ipc::IpcCommand;
+    use vb_storage::JournalEvent as Event;
+
+    let dir = tempfile::Builder::new().prefix("s").tempdir()?;
+    let db = dir.path().join("journal");
+    let mut session = RestartSession::open(&db, &dir.path().join("ipc.sock"))?;
+    let workflow = scalar_ask_workflow()?;
+    vb_storage::submit_artifact(
+        &session.service.journal,
+        &workflow,
+        vb_core::RuntimePolicy::Strict,
+    )?;
+    let run = RunId::new(80);
+    let command = IpcCommand::SubmitRun;
+    let payload = ask_submission_payload(command, run, &workflow)?;
+    let (response, _) = session.request_with_turn(command, 10, &payload, |session| {
+        Ok(session.server.poll_once_with_resolver(
+            &mut session.runtime,
+            Some(Duration::from_millis(5)),
+            Some(&mut session.resolver),
+        )?)
+    })?;
+    check_assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
+    let events = session.service.journal.events_for_run_full(run)?;
+    check_condition!(
+        matches!(events.as_slice(), [
+        Event::RunAccepted { run: admitted, seq: vb_storage::EventSeq::ZERO, workflow: digest },
+            Event::RunAdmissionBudget { .. },
+            Event::CompatibilityDecisionEvent { .. },
+            Event::RunBudgetOriginEvent { .. },
+    ] if *admitted == run && *digest == workflow.digest()),
+        "unexpected admission prefix: {events:?}"
+    );
+    check_condition!(session.service.journal.run_inputs(run)?.is_some());
+    check_assert_eq!(session.service.queue.pending_profile_counts()?.journaled, 0);
+    drop(session);
+
+    let mut reopened = RestartSession::open(&db, &dir.path().join("reopen.sock"))?;
+    check_assert_eq!(reopened.service.journal.events_for_run_full(run)?, events);
+    recover_startup(
+        &reopened.service,
+        &mut reopened.runtime,
+        STARTUP_HEADER_SCAN_LIMIT,
+    )?;
+    let recovered = reopened.service.journal.events_for_run_full(run)?;
+    check_condition!(recovered.starts_with(&events));
+    assert_open_ask_history(&recovered);
+    Ok(())
+}
+
+#[test]
+fn socket_submit_refuses_duplicate_and_capacity_without_stopping_service() -> TestResult {
+    use vb_ipc::IpcCommand;
+    use vb_runtime::RuntimeError;
+    for command in [IpcCommand::SubmitRun, IpcCommand::SubmitRunInline] {
+        let dir = tempfile::Builder::new().prefix("s").tempdir()?;
+        let config = vb_runtime::shard::ShardConfig {
+            max_active_runs: 1,
+            ..Default::default()
+        };
+        let mut session = RestartSession::open_with(
+            &dir.path().join("journal"),
+            &dir.path().join("ipc.sock"),
+            config,
+            vb_storage::StorageLimits::DEFAULT,
+        )?;
+        let workflow = scalar_ask_workflow()?;
+        vb_storage::submit_artifact(
+            &session.service.journal,
+            &workflow,
+            vb_core::RuntimePolicy::Strict,
+        )?;
+        let first = RunId::new(81);
+        let other = RunId::new(82);
+        let payload = ask_submission_payload(command, first, &workflow)?;
+        check_assert_eq!(
+            session.request(command, 11, &payload)?,
+            (
+                IpcResponse::AcceptedRun {
+                    run_id: first.get()
+                },
+                true
+            )
+        );
+        let original = session.service.journal.events_for_run_full(first)?;
+        assert_open_ask_history(&original);
+        check_condition!(session.service.journal.run_inputs(first)?.is_some());
+        let expected = [
+            (first, RuntimeError::RunAlreadyExists),
+            (
+                other,
+                RuntimeError::ActiveRunCapacityExceeded { capacity: 1 },
+            ),
+        ];
+        for (run, error) in expected {
+            let payload = ask_submission_payload(command, run, &workflow)?;
+            check_assert_eq!(
+                session.request(command, 12, &payload)?,
+                (
+                    IpcResponse::SubmissionRefused {
+                        diagnostic: error.diagnostic_code().code(),
+                        message: error.to_string(),
+                    },
+                    true
+                )
+            );
+            check_assert_eq!(
+                session.request(IpcCommand::Health, 13, &[])?,
+                (IpcResponse::Healthy, true)
+            );
+            check_assert_eq!(
+                session.service.journal.events_for_run_full(first)?,
+                original
+            );
+            check_condition!(
+                session
+                    .service
+                    .journal
+                    .events_for_run_full(other)?
+                    .is_empty()
+            );
+            check_condition!(session.service.journal.run_inputs(other)?.is_none());
+        }
+        session.shutdown(14)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn socket_submit_admission_storage_failure_is_fatal_and_unacknowledged() -> TestResult {
+    use vb_ipc::{IpcCommand, server::IpcServerError};
+    use vb_runtime::RuntimeError;
+    let dir = tempfile::Builder::new().prefix("s").tempdir()?;
+    let limits = vb_storage::StorageLimits {
+        max_journal_event_payload_bytes: 1,
+    };
+    let mut session = RestartSession::open_with(
+        &dir.path().join("journal"),
+        &dir.path().join("ipc.sock"),
+        Default::default(),
+        limits,
+    )?;
+    let workflow = scalar_ask_workflow()?;
+    vb_storage::submit_artifact(
+        &session.service.journal,
+        &workflow,
+        vb_core::RuntimePolicy::Strict,
+    )?;
+    let run = RunId::new(83);
+    let payload = ask_submission_payload(IpcCommand::SubmitRun, run, &workflow)?;
+    let Err(error) = session.request(IpcCommand::SubmitRun, 15, &payload) else {
+        return Err("refused storage append must not produce a response".into());
+    };
+    check_condition!(
+        matches!(
+            error.downcast_ref::<super::IpcServiceError>(),
+            Some(super::IpcServiceError::Ipc(IpcServerError::SubmissionFailed {
+                source: RuntimeError::AdmissionHeaderPersistenceFailed { source },
+            })) if matches!(&**source, vb_storage::JournalError::PayloadTooLarge { .. })
+        ),
+        "unexpected storage failure: {error:?}"
+    );
+    check_condition!(session.service.journal.events_for_run_full(run)?.is_empty());
+    check_condition!(session.service.journal.run_inputs(run)?.is_none());
+    check_assert_eq!(session.runtime.counters_snapshot().runs_submitted, 0);
+    check_condition!(
+        matches!(session.client.read(&mut [0; 1]), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock)
+    );
+    Ok(())
 }
 
 #[test]

@@ -29,6 +29,7 @@ impl<'j> JournalWriteBatch<'j> {
             {
                 return Err(JournalError::DuplicateEvent { run, seq });
             }
+            self.journal.check_append_baseline(run, seq)?;
         }
         self.commit_locked(&guard)
     }

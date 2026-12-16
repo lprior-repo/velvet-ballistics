@@ -12,7 +12,8 @@ impl Shard {
                 timestamp: current_timestamp(),
             });
         }
-        if current_state != RuntimeState::Resumable {
+        // A retry suspension is owned by its timer even after the deadline.
+        if current_state != RuntimeState::Resumable || self.pending_retry_timer(run) {
             return Err(ResumeError::NotResumable {
                 run_id: run,
                 current_state,

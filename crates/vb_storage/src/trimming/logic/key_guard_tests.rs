@@ -1,6 +1,7 @@
-use super::{decode_event_seq_for_trim, decode_snapshot_seq_for_trim};
+use super::decode_event_seq_for_trim;
 use crate::EventSeq;
 use crate::keys::{run_event_key, run_snapshot_key};
+use crate::snapshots::decode_snapshot_seq;
 use crate::trimming::TrimError;
 use vb_core::RunId;
 
@@ -62,7 +63,7 @@ fn trim_key_guards_return_exact_valid_sequence() -> crate::test_assertions::Test
         let snapshot = run_snapshot_key(run, seq)?;
         let event = run_event_key(run, seq)?;
         check_condition!(
-            matches!(decode_snapshot_seq_for_trim(&snapshot, run), Ok(actual) if actual == seq)
+            matches!(decode_snapshot_seq(&snapshot, run), Ok(actual) if actual == seq)
         );
         for count in [0, 7, u64::MAX] {
             check_condition!(
@@ -84,7 +85,7 @@ fn snapshot_trim_key_guard_rejects_malformed_keys_with_zero_count()
     for (case, key) in malformed_keys(&valid, &wrong_run, &wrong_kind) {
         check_condition!(
             matches!(
-                decode_snapshot_seq_for_trim(&key, run),
+                decode_snapshot_seq(&key, run),
                 Err(TrimError::IncompleteTrim { deleted_count: 0 })
             ),
             "snapshot key case: {case}"

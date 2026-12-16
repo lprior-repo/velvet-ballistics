@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
-use vb_core::{CompiledWorkflow, RunId, StepIdx, WorkflowDigest};
+use vb_core::{
+    CompiledWorkflow, RunId, SlotIdx, SlotValue, StepIdx, Taint, ValueStore, WorkflowDigest,
+};
 
 use crate::JournalEvent;
 use crate::recovery::types::{
@@ -10,16 +12,23 @@ use crate::recovery::types::{
 
 use super::accumulator::FrameSeedAccumulator;
 use super::derive_entries::{dimension_count, recovered_pending_actions, recovered_steps};
-use super::hydrate::{RecoveredSlots, SuspensionReceipts};
+use super::hydrate::{InitialReplayState, RecoveredSlots, SuspensionReceipts};
 
 pub struct RecoveryFrameSeedBuilder<'a> {
     workflow: Option<&'a CompiledWorkflow>,
+    initial: InitialReplayState<'a>,
 }
 
 impl<'a> RecoveryFrameSeedBuilder<'a> {
     #[must_use]
     pub const fn new() -> Self {
-        Self { workflow: None }
+        Self {
+            workflow: None,
+            initial: InitialReplayState {
+                inputs: &[],
+                store: None,
+            },
+        }
     }
 
     #[must_use]
@@ -28,13 +37,23 @@ impl<'a> RecoveryFrameSeedBuilder<'a> {
         self
     }
 
+    /// Supply inputs and their arena after checking the retained-input record
+    /// against the run admission and compiled workflow.
+    #[must_use]
+    pub const fn with_verified_inputs(
+        mut self,
+        inputs: &'a [(SlotIdx, SlotValue, Taint)],
+        store: Option<&'a ValueStore>,
+    ) -> Self {
+        self.initial = InitialReplayState { inputs, store };
+        self
+    }
+
     pub fn build(&self, events: &[JournalEvent]) -> RecoveryResult<RecoveryFrameSeed> {
-        match self.workflow {
-            Some(workflow) => {
-                recover_raw_runtime_frame_seed_from_events_with_workflow(events, workflow)
-            }
-            None => recover_raw_runtime_frame_seed_from_events(events),
+        if let Some(workflow) = self.workflow {
+            reject_workflow_digest_mismatch(events, workflow.digest())?;
         }
+        recover_runtime_frame_seed_from_events_inner(events, self.workflow, self.initial)
     }
 }
 
@@ -53,7 +72,7 @@ pub fn recover_runtime_frame_seed_from_events(
 pub fn recover_raw_runtime_frame_seed_from_events(
     events: &[JournalEvent],
 ) -> RecoveryResult<RecoveryFrameSeed> {
-    recover_runtime_frame_seed_from_events_inner(events, None)
+    RecoveryFrameSeedBuilder::new().build(events)
 }
 
 pub fn recover_runtime_frame_seed_from_events_with_workflow(
@@ -74,8 +93,9 @@ pub fn recover_raw_runtime_frame_seed_from_events_with_workflow(
     events: &[JournalEvent],
     workflow: &CompiledWorkflow,
 ) -> RecoveryResult<RecoveryFrameSeed> {
-    reject_workflow_digest_mismatch(events, workflow.digest())?;
-    recover_runtime_frame_seed_from_events_inner(events, Some(workflow))
+    RecoveryFrameSeedBuilder::new()
+        .with_workflow(workflow)
+        .build(events)
 }
 
 #[must_use]
@@ -145,6 +165,7 @@ pub(crate) fn reject_workflow_digest_mismatch(
 fn recover_runtime_frame_seed_from_events_inner(
     events: &[JournalEvent],
     workflow: Option<&CompiledWorkflow>,
+    initial: InitialReplayState<'_>,
 ) -> RecoveryResult<RecoveryFrameSeed> {
     let first = events
         .first()
@@ -152,7 +173,7 @@ fn recover_runtime_frame_seed_from_events_inner(
     let run = first.run_id();
     let receipts = workflow.map(|plan| SuspensionReceipts::from_events(events, plan));
     let accumulator = recover_frame_seed_accumulator(events, run, first.seq(), receipts.as_ref())?;
-    build_recovery_frame_seed(accumulator, workflow, receipts.unwrap_or_default())
+    build_recovery_frame_seed(accumulator, workflow, receipts.unwrap_or_default(), initial)
 }
 
 fn recover_frame_seed_accumulator(
@@ -171,6 +192,7 @@ fn build_recovery_frame_seed(
     mut accumulator: FrameSeedAccumulator,
     workflow: Option<&CompiledWorkflow>,
     mut receipts: SuspensionReceipts,
+    initial: InitialReplayState<'_>,
 ) -> RecoveryResult<RecoveryFrameSeed> {
     let run = accumulator.run;
     let observed_step_count = dimension_count(accumulator.max_step_idx, run)?;
@@ -185,7 +207,7 @@ fn build_recovery_frame_seed(
     if let (Some(plan), Some(_)) = (workflow, accumulator.last_succeeded_step) {
         reject_unbound_retry_policy(plan)?;
     }
-    let slots = super::hydrate::recover_slots(&mut accumulator, workflow, &mut receipts)?;
+    let slots = super::hydrate::recover_slots(&mut accumulator, workflow, &mut receipts, initial)?;
     let unsupported = seed_unsupported_state(&accumulator, &slots);
     let steps = recovered_steps(accumulator.step_states);
     let pending_actions = recovered_pending_actions(accumulator.pending_actions);

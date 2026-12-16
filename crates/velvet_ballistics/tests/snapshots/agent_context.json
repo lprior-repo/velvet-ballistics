@@ -226,7 +226,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "List durable events for a run."
+      "summary": "List durable events for a run. Filter by event lifecycle status, then limit rows in journal order."
     },
     "explain": {
       "flags": {

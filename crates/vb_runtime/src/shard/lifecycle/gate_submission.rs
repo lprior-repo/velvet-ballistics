@@ -1,4 +1,3 @@
-
 use vb_core::manual_gate::{
     ApproverId, BoundGateOutcomeRecord, BoundManualGate, GateDecision, GateDecisionInput, GateId,
     GateOutcomeRecord, ManualGate, OperatorTrust,
@@ -42,26 +41,16 @@ impl Shard {
         run: RunId,
         input: GateDecisionInput,
     ) -> RuntimeResult<GateOutcomeRecord> {
-        if self.bound_open_gates.contains_key(&input.gate) {
-            return Err(RuntimeError::GateEvaluationFailed {
-                source: crate::manual_gate::GateError::BoundGateRequired {
-                    gate: input.gate.get(),
-                },
-            });
-        }
-        let open = self
-            .open_gates
-            .get(&input.gate)
-            .ok_or(RuntimeError::GateNotOpen { gate: input.gate })?
-            .clone();
-        Self::check_gate_run(&open.gate, run)?;
-        let run = open.gate.run;
-        self.ensure_gate_run_state(run, input.gate)?;
+        let open = self.open_legacy_gate_for(run, input.gate)?;
         Self::check_gate_delegate(open.delegated_to.as_ref(), input.gate, &input.approver)?;
         let record = evaluate_decision(&open.gate, open.opened_at_ms, &open.requester, &input)
             .map_err(|source| RuntimeError::GateEvaluationFailed { source })?;
-        self.append_gate_decision_strict(record.clone())?;
-        self.apply_gate_decision_effects(run, input.gate, input.decision, &record)?;
+        if matches!(input.decision, GateDecision::Deny) {
+            self.fail_legacy_gate_run(&record)?;
+        } else {
+            self.append_gate_decision_strict(record.clone())?;
+            self.apply_gate_decision_effects(run, input.gate, input.decision, &record)?;
+        }
         Ok(record)
     }
 
@@ -78,8 +67,9 @@ impl Shard {
                 self.handle_resume(run).map_err(RuntimeError::from)?;
             }
             GateDecision::Deny => {
-                self.open_gates.swap_remove(&gate);
-                self.fail_gated_run(run)?;
+                return Err(RuntimeError::UnsupportedOperation {
+                    operation: "legacy_deny_requires_atomic_failure",
+                });
             }
             GateDecision::RequestMoreEvidence => {}
             GateDecision::Delegate => {
@@ -98,6 +88,14 @@ impl Shard {
         gate: GateId,
         now_ms: u64,
     ) -> RuntimeResult<GateOutcomeRecord> {
+        let open = self.open_legacy_gate_for(run, gate)?;
+        let record = evaluate_timeout(&open.gate, &open.requester, open.opened_at_ms, now_ms)
+            .map_err(|source| RuntimeError::GateEvaluationFailed { source })?;
+        self.fail_legacy_gate_run(&record)?;
+        Ok(record)
+    }
+
+    fn open_legacy_gate_for(&mut self, run: RunId, gate: GateId) -> RuntimeResult<OpenGate> {
         if self.bound_open_gates.contains_key(&gate) {
             return Err(RuntimeError::GateEvaluationFailed {
                 source: crate::manual_gate::GateError::BoundGateRequired { gate: gate.get() },
@@ -109,14 +107,8 @@ impl Shard {
             .ok_or(RuntimeError::GateNotOpen { gate })?
             .clone();
         Self::check_gate_run(&open.gate, run)?;
-        let run = open.gate.run;
         self.ensure_gate_run_state(run, gate)?;
-        let record = evaluate_timeout(&open.gate, &open.requester, open.opened_at_ms, now_ms)
-            .map_err(|source| RuntimeError::GateEvaluationFailed { source })?;
-        self.append_gate_decision_strict(record.clone())?;
-        self.open_gates.swap_remove(&gate);
-        self.fail_gated_run(run)?;
-        Ok(record)
+        Ok(open)
     }
 
     fn ensure_gate_run_state(&mut self, run: RunId, gate: GateId) -> RuntimeResult<()> {
@@ -180,20 +172,63 @@ impl Shard {
         Ok(())
     }
 
-    fn fail_gated_run(&mut self, run: RunId) -> RuntimeResult<()> {
-        let state = self.take_run_state(run)?;
-        match self.fail_run_state(run, state) {
-            Ok(TransitionOutcome::Applied) => {}
-            Ok(TransitionOutcome::JournalBudgetExceeded(state)) => {
-                return self
-                    .fail_run_on_journal_budget(run, *state, Vec::new())
-                    .map_err(|failure| match failure {
-                        DriveApplyFailure::BeforeCommit(error)
-                        | DriveApplyFailure::AfterCommit(error) => error,
-                    });
+    fn fail_legacy_gate_run(&mut self, record: &GateOutcomeRecord) -> RuntimeResult<()> {
+        self.fail_gate_run(record.run, record.gate, |shard| {
+            shard.append_legacy_gate_failure_strict(record.clone())
+        })
+    }
+
+    fn fail_gate_run(
+        &mut self,
+        run: RunId,
+        gate: GateId,
+        append_pair: impl FnOnce(&mut Self) -> RuntimeResult<Option<u64>>,
+    ) -> RuntimeResult<()> {
+        self.reserve_terminal_run_slot(run)?;
+        self.checked_out_run_insert(run)?;
+        let (projected, budget_exceeded) = match self.commit_gate_failure(run, append_pair) {
+            Ok(committed) => committed,
+            Err(error) => {
+                self.checked_out_run_remove(run);
+                return Err(error);
             }
-            Err(error) => return Err(error),
+        };
+        let Some(mut state) = self.run_state_remove(run) else {
+            self.checked_out_run_remove(run);
+            return Err(RuntimeError::RunNotFound);
+        };
+        state.journal_bytes_written = projected;
+        let retry_step = state.frame.pc();
+        // Terminal cleanup publishes terminal membership and retires the run's gates.
+        self.fail_run_state_with_retry_checkpoint(run, retry_step, state)?;
+        if budget_exceeded {
+            return Err(RuntimeError::GateJournalBudgetExceeded { gate });
         }
-        self.apply(run, RuntimeEvent::Fail)
+        Ok(())
+    }
+
+    fn commit_gate_failure(
+        &mut self,
+        run: RunId,
+        append_pair: impl FnOnce(&mut Self) -> RuntimeResult<Option<u64>>,
+    ) -> RuntimeResult<(u64, bool)> {
+        match append_pair(self)? {
+            Some(bytes) => Ok((bytes, false)),
+            // On budget exhaustion only RunFailed is journaled.
+            None => self
+                .append_gate_budget_failure(run)
+                .map(|bytes| (bytes, true)),
+        }
+    }
+
+    fn append_gate_budget_failure(&mut self, run: RunId) -> RuntimeResult<u64> {
+        let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
+        let fallback = [RuntimeJournalEvent::RunFailed {
+            run,
+            attempt: state.run_attempt.get(),
+        }];
+        let projected = self.journal_bytes_after_append(state, &fallback)?;
+        self.append_journal_event_batch(&fallback)?;
+        Ok(projected)
     }
 }

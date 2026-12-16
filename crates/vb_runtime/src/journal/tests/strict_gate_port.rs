@@ -161,6 +161,92 @@ fn storage_adapter_persists_full_gate_decision_event() -> proptest::test_runner:
 }
 
 #[test]
+fn legacy_gate_failure_batch_is_atomic_and_survives_reopen() -> proptest::test_runner::TestCaseResult
+{
+    for queued in [false, true] {
+        let (temp, journal, _queue, queued_adapter) = setup_queued_test()
+            .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+        let adapter: Box<dyn RuntimeJournal> = if queued {
+            Box::new(queued_adapter)
+        } else {
+            drop(queued_adapter);
+            Box::new(StorageRuntimeJournal::journaled(journal.clone()))
+        };
+        let run = RunId::new(1003);
+        let collided = RunId::new(1004);
+        let requester = ApproverId::new("bob".to_string())
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("invalid requester"))?;
+        let gate = fixture_gate(run)?;
+        let record = crate::manual_gate::evaluate_timeout(&gate, &requester, 0, 2_000)?;
+        let collided_record =
+            crate::manual_gate::evaluate_timeout(&fixture_gate(collided)?, &requester, 0, 2_000)?;
+        let blocking = JournalEvent::RunFailedEvent {
+            run: collided,
+            seq: EventSeq::new(2),
+            attempt: 1,
+        };
+        journal.append_strict(&blocking)?;
+        let prior = journal.get_event_bytes(collided, EventSeq::new(2))?;
+        let refusal =
+            adapter.append_gate_decision_failing_run_strict(collided_record, EventSeq::new(1), 1);
+        proptest::prop_assert!(
+            matches!(
+                refusal,
+                Err(RuntimeError::StorageJournalAppend { source })
+                    if matches!(source.as_ref(), vb_storage::JournalError::DuplicateEvent { run, seq }
+                        if *run == collided && *seq == EventSeq::new(2))
+            ),
+            "the failure event's sequence must collide without persisting the decision"
+        );
+        proptest::prop_assert_eq!(journal.get_event_bytes(collided, EventSeq::new(1))?, None);
+        proptest::prop_assert_eq!(journal.get_event_bytes(collided, EventSeq::new(2))?, prior);
+
+        let workflow = WorkflowDigest::from_bytes([17; 32]);
+        adapter.append_gate_opened_strict(gate.clone(), 0, requester.clone(), EventSeq::new(1))?;
+        adapter.append_sequenced(
+            RuntimeJournalEvent::RunSubmitted { run, workflow },
+            EventSeq::ZERO,
+        )?;
+        adapter.append_gate_decision_failing_run_strict(record.clone(), EventSeq::new(2), 1)?;
+        drop(adapter);
+        drop(journal);
+
+        let reopened = FjallJournal::open(temp.path(), None)?;
+        let events = reopened.events_for_run(run)?;
+        proptest::prop_assert_eq!(
+            events.as_slice(),
+            &[
+                JournalEvent::RunAccepted {
+                    run,
+                    seq: EventSeq::ZERO,
+                    workflow,
+                },
+                JournalEvent::GateOpenedEvent {
+                    run,
+                    seq: EventSeq::new(1),
+                    gate,
+                    opened_at_ms: 0,
+                    requester,
+                },
+                JournalEvent::GateDecisionEvent {
+                    run,
+                    seq: EventSeq::new(2),
+                    record: Box::new(record),
+                },
+                JournalEvent::RunFailedEvent {
+                    run,
+                    seq: EventSeq::new(3),
+                    attempt: 1,
+                },
+            ]
+        );
+        proptest::prop_assert!(crate::manual_gate::reconstruct_open_gates(&events)?.is_empty());
+        proptest::prop_assert!(crate::recovery::run_is_currently_terminal(&events));
+    }
+    Ok(())
+}
+
+#[test]
 fn queued_adapter_drains_prefix_before_strict_decision() -> proptest::test_runner::TestCaseResult {
     let (_temp, journal, _queue, adapter) = setup_queued_test()
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;

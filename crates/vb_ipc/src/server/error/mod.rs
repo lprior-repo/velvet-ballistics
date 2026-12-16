@@ -17,6 +17,8 @@ pub enum IpcServerError {
     ResponseEncodeFailed,
     #[error("previous IPC response is still pending")]
     ResponsePending,
+    #[error("IPC submission failed: {source}")]
+    SubmissionFailed { source: vb_runtime::RuntimeError },
     #[error("request read failed: {source}")]
     RequestReadFailed { source: std::io::Error },
     #[error("response write failed: {source}")]
@@ -44,6 +46,7 @@ impl PartialEq for IpcServerError {
             (Self::TooManyClients, Self::TooManyClients) => true,
             (Self::ResponseEncodeFailed, Self::ResponseEncodeFailed) => true,
             (Self::ResponsePending, Self::ResponsePending) => true,
+            (Self::SubmissionFailed { source: a }, Self::SubmissionFailed { source: b }) => a == b,
             (Self::RequestReadFailed { source: a }, Self::RequestReadFailed { source: b }) => {
                 a.kind() == b.kind() && a.to_string() == b.to_string()
             }
@@ -68,6 +71,7 @@ impl IpcServerError {
             Self::ReadBufferTooLarge => Some(IpcError::IPC_PAYLOAD_TOO_LARGE_RUNTIME_CODE),
             Self::FrameInvalid { source } => source.runtime_code(),
             Self::TooManyClients => Some(IpcError::QUEUE_FULL_RUNTIME_CODE),
+            Self::SubmissionFailed { source } => source.runtime_code(),
             Self::BindFailed { .. }
             | Self::PollFailed { .. }
             | Self::AcceptFailed { .. }

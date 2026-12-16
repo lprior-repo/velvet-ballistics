@@ -176,11 +176,9 @@ impl FrameSeedAccumulator {
                 Ok(self.record_step(*step, RecoveredStepState::Asking))
             }
             JournalEvent::AskTimedOutEvent { step, seq, .. }
-                if receipts.is_none_or(|evidence| evidence.resolved_timer(*step, *seq)) =>
+                if receipts.is_none_or(|evidence| evidence.timed_out_ask(*step, *seq)) =>
             {
-                Ok(self
-                    .record_step(*step, RecoveredStepState::Succeeded)
-                    .record_last_succeeded(*step))
+                Ok(self.record_step(*step, RecoveredStepState::Failed))
             }
             JournalEvent::WaitResolvedEvent { step, seq, .. }
                 if receipts.is_some_and(|evidence| evidence.resolved_timer(*step, *seq)) =>

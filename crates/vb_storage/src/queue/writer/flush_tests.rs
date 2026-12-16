@@ -1,7 +1,7 @@
 use super::*;
-use crate::EventSeq;
 use crate::test_checks::require;
-use vb_core::{RunId, StepIdx, WorkflowDigest};
+use crate::{EventSeq, RunSnapshot};
+use vb_core::{ActionId, RunId, StepIdx, WorkflowDigest};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -19,6 +19,175 @@ fn event_for_run(run: u64, seq: u64) -> JournalEvent {
         seq: EventSeq::new(seq),
         workflow: WorkflowDigest::from_bytes([9; 32]),
     }
+}
+
+const LEGACY_RUN: RunId = RunId::new(900);
+const LEGACY_STEP: StepIdx = StepIdx::new(2);
+const LEGACY_ACTION: ActionId = ActionId::new(3);
+
+fn legacy_schedule() -> JournalEvent {
+    JournalEvent::ActionScheduled {
+        run: LEGACY_RUN,
+        seq: EventSeq::new(1),
+        step: LEGACY_STEP,
+        action: LEGACY_ACTION,
+        attempt: 1,
+    }
+}
+
+fn legacy_completion() -> JournalEvent {
+    JournalEvent::ActionCompletedEvent {
+        run: LEGACY_RUN,
+        seq: EventSeq::new(2),
+        step: LEGACY_STEP,
+        action: LEGACY_ACTION,
+        attempt: 1,
+    }
+}
+
+fn snapshot_for_legacy_run(seq: u64) -> RunSnapshot {
+    RunSnapshot {
+        run: LEGACY_RUN,
+        seq: EventSeq::new(seq),
+        workflow: WorkflowDigest::from_bytes([9; 32]),
+        slots: vec![],
+        taint: vec![],
+    }
+}
+
+fn open_legacy_trimmed_fixture()
+-> Result<(tempfile::TempDir, FjallJournal), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    {
+        let journal = FjallJournal::open(&dir, None)?;
+        journal.append_strict_batch(&[event(0), legacy_schedule(), legacy_completion()])?;
+        journal.put_snapshot(&snapshot_for_legacy_run(2))?;
+        // Old trim atomically removed earlier event rows without any marker.
+        let mut trim = journal
+            .database
+            .batch()
+            .durability(Some(fjall::PersistMode::SyncAll));
+        trim.remove(
+            &journal.events,
+            crate::keys::run_event_key(LEGACY_RUN, EventSeq::ZERO)?,
+        );
+        trim.remove(
+            &journal.events,
+            crate::keys::run_event_key(LEGACY_RUN, legacy_schedule().seq())?,
+        );
+        trim.commit()?;
+    }
+    let journal = FjallJournal::open(&dir, None)?;
+    Ok((dir, journal))
+}
+
+fn assert_legacy_rejection<T: std::fmt::Debug>(result: Result<T, JournalError>) -> TestResult {
+    check_condition!(
+        matches!(result, Err(JournalError::AppendBeforeRetainedBaseline {
+        run, seq, baseline,
+    }) if run == LEGACY_RUN && seq == EventSeq::new(1) && baseline == EventSeq::new(2)),
+        "expected retained baseline rejection, got {result:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn legacy_trimmed_queue_rejects_stale_schedule_without_partial_event_or_index_writes() -> TestResult
+{
+    let (_dir, journal) = open_legacy_trimmed_fixture()?;
+    let index_key = crate::keys::index_action_key(LEGACY_ACTION, LEGACY_RUN, LEGACY_STEP)?;
+    let tail = JournalEvent::StepStarted {
+        run: LEGACY_RUN,
+        seq: EventSeq::new(3),
+        step: LEGACY_STEP,
+        attempt: 1,
+    };
+    let queue = JournalWriterQueue::new(8, 8, StorageLimits::DEFAULT)?;
+    queue.enqueue_journaled_batch(vec![tail.clone(), legacy_schedule()])?;
+
+    assert_legacy_rejection(queue.flush_batch_durable(&journal))?;
+    check_assert_eq!(queue.pending_profile_counts()?.journaled, 2);
+    check_assert_eq!(journal.get_event_bytes(LEGACY_RUN, tail.seq())?, None);
+    check_assert_eq!(
+        journal.get_event_bytes(LEGACY_RUN, legacy_schedule().seq())?,
+        None
+    );
+    check_condition!(!journal.has_action_index_entry(index_key)?);
+
+    let fresh = JournalWriterQueue::new(8, 8, StorageLimits::DEFAULT)?;
+    fresh.enqueue_journaled_batch(vec![legacy_completion(), tail.clone()])?;
+    check_assert_eq!(fresh.flush_batch_durable(&journal)?.written, 2);
+    check_assert_eq!(journal.events_for_run(LEGACY_RUN)?, vec![tail]);
+    check_condition!(!journal.has_action_index_entry(index_key)?);
+    Ok(())
+}
+
+#[test]
+fn legacy_trimmed_direct_and_batch_append_reject_deleted_events() -> TestResult {
+    let (_dir, journal) = open_legacy_trimmed_fixture()?;
+    let stale = legacy_schedule();
+    assert_legacy_rejection(journal.append_journaled(&stale))?;
+    assert_legacy_rejection(journal.append_strict(&stale))?;
+    assert_legacy_rejection(journal.append_strict_batch(std::slice::from_ref(&stale)))?;
+    assert_legacy_rejection(journal.batch().append_event(&stale))?;
+    check_assert_eq!(journal.get_event_bytes(LEGACY_RUN, stale.seq())?, None);
+    let index_key = crate::keys::index_action_key(LEGACY_ACTION, LEGACY_RUN, LEGACY_STEP)?;
+    check_condition!(!journal.has_action_index_entry(index_key)?);
+    Ok(())
+}
+
+#[test]
+fn legacy_baseline_does_not_advance_when_a_new_snapshot_is_written() -> TestResult {
+    let (_dir, journal) = open_legacy_trimmed_fixture()?;
+    journal.put_snapshot(&snapshot_for_legacy_run(4))?;
+    let queue = JournalWriterQueue::new(8, 8, StorageLimits::DEFAULT)?;
+    let between_baseline_and_snapshot = JournalEvent::StepStarted {
+        run: LEGACY_RUN,
+        seq: EventSeq::new(3),
+        step: LEGACY_STEP,
+        attempt: 1,
+    };
+    queue.enqueue_journaled(between_baseline_and_snapshot.clone())?;
+    check_assert_eq!(queue.flush_batch_durable(&journal)?.written, 1);
+    check_condition!(
+        journal
+            .get_event_bytes(LEGACY_RUN, between_baseline_and_snapshot.seq())?
+            .is_some()
+    );
+    assert_legacy_rejection(journal.append_journaled(&legacy_schedule()))?;
+    Ok(())
+}
+
+#[test]
+fn queued_earlier_event_can_commit_when_snapshot_exists_but_sequence_zero_survives() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(&dir, None)?;
+    journal.append_strict(&event(0))?;
+    journal.put_snapshot(&snapshot_for_legacy_run(2))?;
+    let queue = JournalWriterQueue::new(8, 8, StorageLimits::DEFAULT)?;
+    queue.enqueue_journaled_batch(vec![legacy_schedule(), legacy_completion()])?;
+    check_assert_eq!(queue.flush_batch_durable(&journal)?.written, 2);
+    check_assert_eq!(
+        journal.events_for_run_full(LEGACY_RUN)?,
+        vec![event(0), legacy_schedule(), legacy_completion()]
+    );
+    Ok(())
+}
+
+#[test]
+fn staged_batch_rechecks_legacy_snapshot_only_baseline_at_commit() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(&dir, None)?;
+    let mut batch = journal.batch();
+    batch.append_event(&legacy_schedule())?;
+    // The old trim algorithm allowed a snapshot beyond all retained events.
+    journal.put_snapshot(&snapshot_for_legacy_run(2))?;
+    assert_legacy_rejection(batch.commit())?;
+    check_assert_eq!(
+        journal.get_event_bytes(LEGACY_RUN, legacy_schedule().seq())?,
+        None
+    );
+    Ok(())
 }
 
 #[test]

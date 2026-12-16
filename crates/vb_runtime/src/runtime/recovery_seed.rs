@@ -20,15 +20,35 @@ impl Runtime {
         {
             return Ok(evidence);
         }
-        let (seed, repaired_failure_route) =
-            Self::recover_seed_for_loaded_workflow(events, workflow)?;
-        let complete_frame = Self::complete_scalar_frame(events, workflow, repaired_failure_route)?;
+        if let Some(evidence) = Self::recover_complete_scalar_seed(events, workflow)? {
+            return Ok(evidence);
+        }
+        let seed = Self::recover_summary_seed(events, workflow, retained_inputs)?;
         Ok(RecoveredSeedEvidence {
             seed,
-            complete_frame,
+            complete_frame: None,
             summary_counters: None,
             recovered_store: None,
         })
+    }
+
+    fn recover_complete_scalar_seed(
+        events: &[vb_storage::JournalEvent],
+        workflow: &CompiledWorkflow,
+    ) -> RuntimeResult<Option<RecoveredSeedEvidence>> {
+        vb_storage::recovery::complete_scalar::replay_complete_scalar(events, workflow)
+            .map(|result| {
+                result.map(|replay| {
+                    RecoveredSeedEvidence::replayed(
+                        replay.seed().clone(),
+                        replay.into_frame(),
+                        None,
+                    )
+                })
+            })
+            .map_err(|error| RuntimeError::Recovery {
+                error: error.to_string(),
+            })
     }
 
     fn recover_scalar_input_success(
@@ -57,41 +77,18 @@ impl Runtime {
         })
     }
 
-    fn complete_scalar_frame(
+    fn recover_summary_seed(
         events: &[vb_storage::JournalEvent],
         workflow: &CompiledWorkflow,
-        repaired_failure_route: bool,
-    ) -> RuntimeResult<Option<vb_core::RunFrame>> {
-        if repaired_failure_route {
-            return Ok(None);
-        }
-        vb_storage::recovery::complete_scalar::replay_complete_scalar(events, workflow)
-            .map(|replayed| replayed.map(|complete| complete.into_frame()))
+        retained: &crate::recovery::RecoveredRetainedInputs,
+    ) -> RuntimeResult<vb_storage::recovery::RecoveryFrameSeedProduct> {
+        let mut seed = vb_storage::recovery::RecoveryFrameSeedBuilder::new()
+            .with_workflow(workflow)
+            .with_verified_inputs(retained.initial_inputs(), retained.store())
+            .build(events)
             .map_err(|error| RuntimeError::Recovery {
                 error: error.to_string(),
-            })
-    }
-
-    fn recover_seed_for_loaded_workflow(
-        events: &[vb_storage::JournalEvent],
-        workflow: &CompiledWorkflow,
-    ) -> RuntimeResult<(vb_storage::recovery::RecoveryFrameSeedProduct, bool)> {
-        let product = vb_storage::recovery::recover_runtime_frame_seed_from_events_with_workflow(
-            events, workflow,
-        )
-        .map_err(|error| RuntimeError::Recovery {
-            error: error.to_string(),
-        })?;
-        let (seed, repaired) = Self::repair_routed_action_failure(product, events, workflow)?;
-        Ok((seed, repaired))
-    }
-
-    fn repair_routed_action_failure(
-        product: vb_storage::recovery::RecoveryFrameSeedProduct,
-        events: &[vb_storage::JournalEvent],
-        workflow: &CompiledWorkflow,
-    ) -> RuntimeResult<(vb_storage::recovery::RecoveryFrameSeedProduct, bool)> {
-        let mut seed = product.seed().clone();
+            })?;
         let repaired = crate::recovery::restore_routed_action_failure(&mut seed, events, workflow)
             .map_err(|error| RuntimeError::Recovery {
                 error: error.to_string(),
@@ -99,9 +96,8 @@ impl Runtime {
         if !repaired {
             crate::recovery::restore_completed_step_continuation(&mut seed, events, workflow);
         }
-        Ok((
-            vb_storage::recovery::RecoveryFrameSeedProduct::from_seed(seed),
-            repaired,
+        Ok(vb_storage::recovery::RecoveryFrameSeedProduct::from_seed(
+            seed,
         ))
     }
 

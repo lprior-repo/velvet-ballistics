@@ -13,24 +13,50 @@ use super::support::{
 };
 
 #[test]
-fn direct_handler_started_prefix_restores_error_slot() -> TestResult {
+fn direct_handler_prefix_restores_error_slot_and_keeps_committed_ask() -> TestResult {
     let base = vb_compile::compile_workflow(routed_failure_source().as_bytes())?;
     let work = action_step(&base)?;
     let ask = ask_step(&base)?;
     let slot = action_slot(&base, work)?;
     let workflow = with_route(&base, work, ask, Some(slot))?;
-    let (live, inputs) = live_failure(&workflow, work)?;
-    let prefix = truncate_at(&live, &[(&ask, 1)])?;
-
-    let (_store, journal, mut runtime) =
-        scratch_store(&workflow, &prefix, &[contract()?], &inputs)?;
-    runtime.recover_and_resume(RUN)?;
-    let ticket = pending_ask(&mut runtime, ask)?;
-    assert_restored(&runtime, work, ask, slot)?;
-    let events = journal.events_for_run_full(RUN)?;
-    let tail = events.get(prefix.len()..).ok_or("tail range")?;
-    assert_no_reissue(tail, work)?;
-    finish_with_answer(&mut runtime, &journal, &workflow, ticket)?;
+    let (live, inputs, live_ticket) = live_failure(&workflow, work)?;
+    let started = truncate_at(&live, &[(&ask, 1)])?;
+    for (prefix, expected_ticket) in [
+        (started.as_slice(), None),
+        (live.as_slice(), Some(live_ticket)),
+    ] {
+        let (_store, journal, mut runtime) =
+            scratch_store(&workflow, prefix, &[contract()?], &inputs)?;
+        runtime.recover_and_resume(RUN)?;
+        let ticket = pending_ask(&mut runtime, ask)?;
+        if let Some(expected_ticket) = expected_ticket {
+            try_assert_eq!(ticket, expected_ticket)?;
+        }
+        assert_restored(&runtime, work, ask, slot)?;
+        let events = journal.events_for_run_full(RUN)?;
+        try_assert_eq!(events.get(..prefix.len()), Some(prefix))?;
+        let tail = events.get(prefix.len()..).ok_or("tail range")?;
+        assert_no_reissue(tail, work, usize::from(expected_ticket.is_none()))?;
+        finish_with_answer(&mut runtime, &journal, &workflow, ticket)?;
+    }
+    let mut wrong = live;
+    let attempt = wrong
+        .iter_mut()
+        .find_map(|event| match event {
+            JournalEvent::StepStarted { step, attempt, .. } if *step == ask => Some(attempt),
+            _ => None,
+        })
+        .ok_or("handler StepStarted evidence")?;
+    *attempt = 2;
+    let (_store, journal, runtime) = scratch_store(&workflow, &wrong, &[contract()?], &inputs)?;
+    let result = runtime.recover_product(RUN);
+    ensure!(
+        matches!(&result, Err(vb_runtime::RuntimeError::Recovery { error })
+            if error.contains("pending Ask does not follow the checked action failure route")
+        ),
+        "mismatched handler activation must not authorize the pending Ask: {result:?}"
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, wrong)?;
     Ok(())
 }
 
@@ -46,7 +72,7 @@ fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
         Some((handler, Some(slot))),
         "the wrapper fallback resolves the earlier handler"
     )?;
-    let (live, inputs) = live_failure(&workflow, failed)?;
+    let (live, inputs, live_ticket) = live_failure(&workflow, failed)?;
     try_assert_eq!(
         live.iter()
             .filter(|event| matches!(
@@ -66,8 +92,10 @@ fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
     let prefixes = [
         truncate_at(&live, &[])?,
         truncate_at(&live, &[(&handler, 1)])?,
+        live.clone(),
     ];
     for prefix in prefixes {
+        let ask_committed = prefix.len() == live.len();
         let (_store, journal, mut runtime) =
             scratch_store(&workflow, &prefix, &[contract()?], &inputs)?;
         runtime.recover_and_resume(RUN)?;
@@ -75,7 +103,11 @@ fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
         assert_restored(&runtime, failed, handler, slot)?;
         let events = journal.events_for_run_full(RUN)?;
         let tail = events.get(prefix.len()..).ok_or("tail range")?;
-        assert_no_reissue(tail, failed)?;
+        assert_no_reissue(tail, failed, usize::from(!ask_committed))?;
+        if ask_committed {
+            try_assert_eq!(ticket, live_ticket, "preserve the durable Ask ticket")?;
+            try_assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()))?;
+        }
         try_assert_eq!(
             events
                 .iter()
@@ -95,7 +127,11 @@ fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
 fn live_failure(
     workflow: &CompiledWorkflow,
     work: StepIdx,
-) -> TestResult<(Vec<JournalEvent>, vb_storage::RunInputsRecord)> {
+) -> TestResult<(
+    Vec<JournalEvent>,
+    vb_storage::RunInputsRecord,
+    vb_runtime::shard::AskTicket,
+)> {
     let store = tempfile::tempdir()?;
     let (journal, mut runtime) = open(store.path())?;
     submit(&journal, &mut runtime, workflow, &[contract()?])?;
@@ -104,10 +140,10 @@ fn live_failure(
         .ok_or("scheduled action ticket")?;
     runtime.fail_action(ticket, ActionFailureCode::InvalidInput.into())?;
     let ask = ask_step(workflow)?;
-    pending_ask(&mut runtime, ask)?;
+    let ticket = pending_ask(&mut runtime, ask)?;
     let inputs = journal.run_inputs(RUN)?.ok_or("retained inputs absent")?;
     let events = journal.events_for_run_full(RUN)?;
-    Ok((events, inputs))
+    Ok((events, inputs, ticket))
 }
 
 fn wrapper_before_geometry() -> TestResult<(CompiledWorkflow, StepIdx, StepIdx, SlotIdx)> {
@@ -232,10 +268,11 @@ fn assert_restored(
     )?;
     try_assert_eq!(recovered.frame.step_state(failed)?, StepState::Failed)?;
     try_assert_eq!(recovered.frame.step_state(handler)?, StepState::Asking)?;
+    try_assert_eq!(recovered.frame.pc(), handler)?;
     Ok(())
 }
 
-fn assert_no_reissue(tail: &[JournalEvent], work: StepIdx) -> TestResult {
+fn assert_no_reissue(tail: &[JournalEvent], work: StepIdx, ask_schedules: usize) -> TestResult {
     ensure!(
         !tail.iter().any(|event| matches!(
             event,
@@ -261,8 +298,8 @@ fn assert_no_reissue(tail: &[JournalEvent], work: StepIdx) -> TestResult {
         tail.iter()
             .filter(|event| matches!(event, JournalEvent::AskScheduledEvent { .. }))
             .count(),
-        1,
-        "the handler ask must suspend exactly once"
+        ask_schedules,
+        "only a not-yet-durable ask may be scheduled on recovery"
     )?;
     Ok(())
 }

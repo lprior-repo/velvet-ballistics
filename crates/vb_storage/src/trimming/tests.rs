@@ -103,36 +103,6 @@ fn write_terminal_run_with_snapshot(
     Ok(())
 }
 
-fn write_non_terminal_run_with_snapshot(
-    journal: &FjallJournal,
-    run: RunId,
-    workflow_id: WorkflowId,
-    digest: WorkflowDigest,
-    accepted_at_ms: u64,
-) -> crate::test_assertions::TestResult {
-    let events: Vec<JournalEvent> = (0..3u16)
-        .map(|step| {
-            let i = u64::from(step);
-            if i == 0 {
-                make_event(run, i)
-            } else {
-                make_step_started(run, i, step.saturating_sub(1))
-            }
-        })
-        .collect();
-    journal.append_strict_batch(&events)?;
-    write_header_with_workflow(journal, run, workflow_id, digest, accepted_at_ms)?;
-    let snapshot = RunSnapshot {
-        run,
-        seq: EventSeq::new(1),
-        workflow: digest,
-        slots: vec![0u8],
-        taint: vec![],
-    };
-    journal.put_snapshot(&snapshot)?;
-    Ok(())
-}
-
 include!("tests/basic_trim.rs");
 include!("tests/snapshot_and_retained.rs");
 include!("tests/batch_and_fail_closed.rs");

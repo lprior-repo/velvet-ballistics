@@ -48,10 +48,10 @@ fn apply_signal_ask_timeout(
 ) -> RecoveryResult<ApplyOutcome> {
     frame
         .mark_running(step)
-        .and_then(|_| frame.mark_succeeded(step))
+        .and_then(|()| frame.mark_failed(step))
         .map_err(|_e| RecoveryError::ReplayDivergence {
             step,
-            detail: "mark ask timeout resolved failed".to_owned(),
+            detail: "could not mark timed-out Ask failed".to_owned(),
         })?;
     Ok(ApplyOutcome::Executed)
 }

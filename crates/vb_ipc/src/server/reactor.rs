@@ -194,7 +194,8 @@ impl IpcServer {
             Err(
                 error @ (IpcServerError::PollFailed { .. }
                 | IpcServerError::ResponseEncodeFailed
-                | IpcServerError::ResponsePending),
+                | IpcServerError::ResponsePending
+                | IpcServerError::SubmissionFailed { .. }),
             ) => return Err(error),
             Err(error) => {
                 self.last_client_error = Some(error);

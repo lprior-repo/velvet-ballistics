@@ -209,6 +209,70 @@ fn startup_skips_current_terminal_history_without_using_stale_header_status() ->
 }
 
 #[test]
+fn startup_skips_expired_completed_run_and_restores_unrelated_pending_action() -> TestResult {
+    let completed = RunId::new(39);
+    let pending = RunId::new(40);
+    let source_dir = tempfile::tempdir()?;
+    let source = startup_service(source_dir.path())?;
+    check_condition!(seed_startup_run(&source, completed, false)?.is_none());
+    let mut history = source.journal.events_for_run_full(completed)?;
+    let origin = history
+        .iter_mut()
+        .enumerate()
+        .find_map(|(index, event)| match event {
+            vb_storage::JournalEvent::RunBudgetOriginEvent { started_millis, .. } => {
+                *started_millis = 1;
+                Some(index)
+            }
+            _ => None,
+        })
+        .ok_or("completed run must have a budget origin")?;
+    let (admission, tail) = history.split_at(origin + 1);
+    check_condition!(matches!(
+        history.last(),
+        Some(vb_storage::JournalEvent::RunFinished { .. })
+    ));
+    let inputs = source
+        .journal
+        .run_inputs(completed)?
+        .ok_or("missing admitted inputs")?;
+    let header = source
+        .journal
+        .run_header(completed)?
+        .ok_or("missing run header")?;
+
+    let dir = tempfile::tempdir()?;
+    {
+        let service = startup_service(dir.path())?;
+        vb_storage::submit_artifact(
+            &service.journal,
+            &startup_workflow(false)?,
+            RuntimePolicy::Strict,
+        )?;
+        service
+            .queue
+            .enqueue_journaled_admission_batch(admission.to_vec(), inputs)?;
+        service.flush_startup_journal()?;
+        service.journal.append_strict_batch(tail)?;
+        service.journal.put_run_header(&header)?;
+        let ticket = seed_startup_run(&service, pending, true)?.ok_or("missing pending ticket")?;
+        drop(service);
+        let reopened = startup_service(dir.path())?;
+        let before = reopened.journal.events_for_run_full(pending)?;
+        let mut runtime = startup_runtime(&reopened)?;
+        recover_startup(&reopened, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
+        check_assert_eq!(
+            runtime.lookup_pending_action_ticket(pending, 0),
+            Some(ticket)
+        );
+        check_assert_eq!(reopened.journal.events_for_run_full(pending)?, before);
+        check_assert_eq!(reopened.journal.events_for_run_full(completed)?, history);
+        check_assert_eq!(runtime.list_active_runs(3, None).len(), 1);
+    }
+    Ok(())
+}
+
+#[test]
 fn startup_processes_enqueued_recover_before_returning_pending_ticket() -> TestResult {
     let dir = tempfile::tempdir()?;
     let service = startup_service(dir.path())?;

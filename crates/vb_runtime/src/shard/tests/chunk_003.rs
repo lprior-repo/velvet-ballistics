@@ -202,7 +202,7 @@ fn finish_cleans_pending_timer_after_timer_fire() -> proptest::test_runner::Test
 }
 
 #[test]
-fn fail_cleans_pending_timer_after_ask_timeout_without_answer()
+fn ask_timeout_cleans_pending_timer_even_with_initialized_answer_slot()
 -> proptest::test_runner::TestCaseResult {
     let config = small_config();
     let mut shard = Shard::new(config)?;
@@ -224,15 +224,40 @@ fn fail_cleans_pending_timer_after_ask_timeout_without_answer()
     );
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
-    proptest::prop_assert_eq!(
-        timer_command(&shard, run).map(|command| shard.enqueue(command)),
-        Some(Ok(()))
-    );
-    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    initialize_answer_slot_and_fire(&mut shard, run)?;
 
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
     Ok(())
+}
+
+#[cfg(test)]
+fn initialize_answer_slot_and_fire(
+    shard: &mut Shard,
+    run: super::RunId,
+) -> proptest::test_runner::TestCaseResult {
+    use proptest::test_runner::TestCaseError;
+
+    let state = shard
+        .run_state_get_mut(run)
+        .ok_or_else(|| TestCaseError::fail("live Ask"))?;
+    state
+        .frame
+        .write_slot(SlotIdx::new(2), SlotValue::I64(73))?;
+    let timer = shard
+        .timer_entry(run)
+        .ok_or_else(|| TestCaseError::fail("Ask timer"))?;
+    shard.enqueue(ShardCommand::TimerFired {
+        run,
+        generation: timer.generation,
+        deadline: timer.deadline,
+        kind: timer.kind,
+    })?;
+    let wall_now = crate::shard::helpers::timer::wall_clock_millis_since_epoch();
+    crate::shard::helpers::timer::with_test_time(timer.deadline, wall_now, || {
+        proptest::prop_assert_eq!(shard.tick(), Ok(true));
+        Ok(())
+    })
 }
 
 #[test]

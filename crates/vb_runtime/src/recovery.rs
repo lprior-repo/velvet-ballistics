@@ -40,6 +40,7 @@ pub(crate) use accounting::{
     hydrate_run_tenant, recover_action_attempts, recover_admission_accounting,
     recover_journal_bytes_written, recover_run_budget_origin, resolve_run_started_millis,
     validate_lifetime_budget, validate_recovered_lifetime_at_wall_clock,
+    validate_terminal_budget_origin,
 };
 
 #[cfg(test)]

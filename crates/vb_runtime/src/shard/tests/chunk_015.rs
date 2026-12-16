@@ -297,20 +297,18 @@ fn shard_timer_fire_for_ask_timeout_fails_run() -> proptest::test_runner::TestCa
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
 
-    proptest::prop_assert_eq!(
-        timer_command(&shard, run).map(|command| shard.enqueue(command)),
-        Some(Ok(()))
-    );
-    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    let mut expected = journal.snapshot()?;
+    expected.extend([
+        RuntimeJournalEvent::AskTimedOut {
+            run,
+            step: vb_core::StepIdx::new(2),
+        },
+        RuntimeJournalEvent::RunFailed { run, attempt: 1 },
+    ]);
+    initialize_answer_slot_and_fire(&mut shard, run)?;
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 0);
-    proptest::prop_assert!(
-        matches!(journal.snapshot(), Ok(events) if events.contains(&RuntimeJournalEvent::AskTimedOut { run, step: vb_core::ids::StepIdx::new(2) })),
-        "assertion failed: {}",
-        stringify!(
-            matches!(journal.snapshot(), Ok(events) if events.contains(&RuntimeJournalEvent::AskTimedOut { run, step: vb_core::ids::StepIdx::new(2) }))
-        )
-    );
+    proptest::prop_assert_eq!(journal.snapshot()?, expected);
     Ok(())
 }
 

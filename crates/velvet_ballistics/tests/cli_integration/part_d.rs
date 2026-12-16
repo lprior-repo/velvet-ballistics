@@ -1125,6 +1125,107 @@ fn cli_validate_nonexistent_file_fails_with_diagnostic() {
 }
 
 #[test]
+fn cli_events_filters_before_limiting_in_each_format_and_distinguishes_empty_pages()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::ffi::OsStr;
+    use vb_storage::{EventSeq, JournalEvent};
+
+    let dir = cli_tempdir()?;
+    let db_path = dir.path().join("journal");
+    let db = db_path.as_os_str();
+    let run = vb_core::RunId::new(7);
+    {
+        let _guard = journal_guard::acquire()?;
+        let journal = vb_storage::FjallJournal::open(&db_path, None)?;
+        let workflow = vb_core::WorkflowDigest::from_bytes([42; 32]);
+        let step = vb_core::StepIdx::ZERO;
+        journal.append_strict_batch(&[
+            JournalEvent::RunAccepted {
+                run,
+                seq: EventSeq::ZERO,
+                workflow,
+            },
+            JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(1),
+                step,
+                attempt: 1,
+            },
+            JournalEvent::StepFailed {
+                run,
+                seq: EventSeq::new(2),
+                step,
+                attempt: 1,
+            },
+            JournalEvent::RunFailedEvent {
+                run,
+                seq: EventSeq::new(3),
+                attempt: 1,
+            },
+        ])?;
+    }
+    let base = [
+        OsStr::new("events"),
+        OsStr::new("7"),
+        OsStr::new("--db"),
+        db,
+    ];
+    let filter = ["--status", "failed", "--limit", "1"].map(OsStr::new);
+    let plain = run_cli(&[base.as_slice(), &filter].concat()).ok_or("text events")?;
+    assert_cli_success(&plain, "filtered text events");
+    check_assert_eq!(
+        output_stdout(&plain)
+            .lines()
+            .filter(|line| !line.starts_with("BDD-KYYF-002 "))
+            .collect::<Vec<_>>(),
+        ["  seq=2: StepFailed step=0", "1 event(s) total"]
+    );
+    for format in ["yaml", "postcard"] {
+        let emit = ["--emit", format].map(OsStr::new);
+        let output =
+            run_cli(&[base.as_slice(), &filter, &emit].concat()).ok_or("structured events")?;
+        assert_cli_success(&output, "filtered structured events");
+        let report = if format == "yaml" {
+            parse_yaml_stdout(&output, "filtered events")?
+        } else {
+            cli_postcard::decode_postcard_json(&output.stdout)?.1
+        };
+        check_assert_eq!(report["total"], 1);
+        let events = report["events"].as_array().ok_or("events array")?;
+        check_assert_eq!(events.len(), 1);
+        check_assert_eq!(
+            events.first(),
+            Some(&serde_json::json!({"seq": 2, "type": "StepFailed", "step": 0}))
+        );
+    }
+    for args in [["--status", "completed"], ["--limit", "0"]] {
+        let filter = args.map(OsStr::new);
+        let emit = ["--emit", "yaml"].map(OsStr::new);
+        let output = run_cli(&[base.as_slice(), &filter, &emit].concat()).ok_or("empty page")?;
+        assert_cli_success(&output, "empty page for known run");
+        let report = parse_yaml_stdout(&output, "empty events")?;
+        check_assert_eq!(report["kind"], "events_report");
+        check_assert_eq!(report["total"], 0);
+        check_assert_eq!(report["events"], serde_json::json!([]));
+    }
+    let missing = run_cli(&[
+        OsStr::new("events"),
+        OsStr::new("8"),
+        OsStr::new("--db"),
+        db,
+        OsStr::new("--limit"),
+        OsStr::new("0"),
+        OsStr::new("--emit"),
+        OsStr::new("yaml"),
+    ])
+    .ok_or("unknown run")?;
+    check_condition!(!missing.status.success());
+    let report: serde_json::Value = serde_saphyr::from_str(&output_stderr(&missing))?;
+    check_assert_eq!(report["status"], "not_found");
+    Ok(())
+}
+
+#[test]
 fn cli_events_nonexistent_run_reports_empty_or_not_found() {
     let dir = match cli_tempdir() {
         Ok(dir) => dir,

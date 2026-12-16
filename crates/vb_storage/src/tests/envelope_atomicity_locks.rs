@@ -1051,6 +1051,9 @@
                 JournalError::Encode(_) => "encode",
                 JournalError::KeyCapacity => "key_capacity",
                 JournalError::DuplicateEvent { .. } => "duplicate_event",
+                JournalError::AppendBeforeRetainedBaseline { .. } => {
+                    "append_before_retained_baseline"
+                }
                 JournalError::DuplicateStagedKey { .. } => "duplicate_staged_key",
                 JournalError::WriteLockPoisoned => "write_lock_poisoned",
                 JournalError::QueueCapacity => "queue_capacity",

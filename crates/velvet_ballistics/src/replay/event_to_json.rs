@@ -70,6 +70,13 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
                 "output": output.get()
             })
         }
+        vb_storage::JournalEvent::StepFailed { seq, step, .. } => {
+            serde_json::json!({
+                "seq": seq.get(),
+                "type": "StepFailed",
+                "step": step.get()
+            })
+        }
         vb_storage::JournalEvent::ActionScheduled {
             seq,
             step: _,

@@ -1,3 +1,24 @@
+fn legacy_gate_failure_batch(
+    record: vb_core::manual_gate::GateOutcomeRecord,
+    seq: EventSeq,
+    attempt: u16,
+) -> RuntimeResult<[JournalEvent; 2]> {
+    let run = record.run;
+    let run_failed_seq = StorageRuntimeJournal::sequence_at_offset(seq, 1)?;
+    Ok([
+        JournalEvent::GateDecisionEvent {
+            run,
+            seq,
+            record: Box::new(record),
+        },
+        JournalEvent::RunFailedEvent {
+            run,
+            seq: run_failed_seq,
+            attempt,
+        },
+    ])
+}
+
 impl StorageRuntimeJournal {
     fn run_status_event(
         event: RuntimeJournalEvent,

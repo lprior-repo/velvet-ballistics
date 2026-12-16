@@ -285,7 +285,7 @@ mod cases {
     fn previously_unregistered_journal_codes_map_to_specific_symbolic_codes() {
         use vb_core::{HasSymbolicCode, SymbolicCode};
 
-        let cases: [(JournalError, &str, u16); 6] = [
+        let cases: [(JournalError, &str, u16); 7] = [
             (
                 JournalError::InvalidConfig {
                     field: "f",
@@ -327,6 +327,15 @@ mod cases {
                 "EMERGENCY_DENY_MALFORMED",
                 0x4043,
             ),
+            (
+                JournalError::AppendBeforeRetainedBaseline {
+                    run: RunId::new(1),
+                    seq: EventSeq::new(1),
+                    baseline: EventSeq::new(2),
+                },
+                "APPEND_BEFORE_RETAINED_BASELINE",
+                0x4044,
+            ),
         ];
         for (err, symbolic, numeric) in cases {
             assert_eq!(err.diagnostic_code(), DiagnosticCode::new(numeric));
@@ -354,7 +363,7 @@ mod cases {
         use core::str::FromStr;
         use vb_core::{HasSymbolicCode, SymbolicCode};
 
-        let trim_cases: [(TrimError, &str, u16); 3] = [
+        let trim_cases: [(TrimError, &str, u16); 4] = [
             (
                 TrimError::NoDurableSnapshot { run: RunId::new(7) },
                 "NO_DURABLE_SNAPSHOT",
@@ -371,6 +380,14 @@ mod cases {
                 },
                 "RETENTION_POLICY_BLOCKS",
                 0x4103,
+            ),
+            (
+                TrimError::DestructiveTrimDisabled {
+                    run: RunId::new(11),
+                    cutoff_seq: EventSeq::new(2),
+                },
+                "DESTRUCTIVE_TRIM_DISABLED",
+                0x4104,
             ),
         ];
         for (inner, symbolic, numeric) in trim_cases {

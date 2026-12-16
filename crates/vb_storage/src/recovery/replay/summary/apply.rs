@@ -55,7 +55,7 @@ pub fn apply_summary_event(summary: &mut RecoveryRuntimeSummary, event: &Journal
         JournalEvent::AskAnsweredEvent { .. } => {}
         JournalEvent::WaitResolvedEvent { .. } => {}
         JournalEvent::AskTimedOutEvent { .. } => {
-            summary.steps_succeeded = summary.steps_succeeded.saturating_add(1);
+            summary.terminal = Some(RecoveryTerminalState::Failed);
         }
         JournalEvent::RunCancelled { .. } => {
             summary.terminal = Some(RecoveryTerminalState::Cancelled);

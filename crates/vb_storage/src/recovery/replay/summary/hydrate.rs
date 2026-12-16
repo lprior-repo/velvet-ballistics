@@ -36,14 +36,21 @@ pub(super) struct RecoveredSlots {
     pub(super) fully_supported: bool,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct InitialReplayState<'a> {
+    pub(super) inputs: &'a [(SlotIdx, SlotValue, Taint)],
+    pub(super) store: Option<&'a ValueStore>,
+}
+
 pub(super) fn recover_slots(
     accumulator: &mut FrameSeedAccumulator,
     workflow: Option<&CompiledWorkflow>,
     receipts: &mut SuspensionReceipts,
+    initial: InitialReplayState<'_>,
 ) -> RecoveryResult<RecoveredSlots> {
     match (workflow, accumulator.last_succeeded_step) {
         (Some(plan), Some(target)) => Ok(merge_recovered_slots(
-            recover_slots_through_step(plan, target, accumulator, receipts)?,
+            recover_slots_through_step(plan, target, accumulator, receipts, initial)?,
             recovered_event_slots(accumulator),
         )),
         (None, _) if accumulator.slot_values.is_empty() => Ok(RecoveredSlots::unsupported()),
@@ -86,9 +93,11 @@ fn recover_slots_through_step(
     target: StepIdx,
     accumulator: &mut FrameSeedAccumulator,
     receipts: &mut SuspensionReceipts,
+    initial: InitialReplayState<'_>,
 ) -> RecoveryResult<RecoveredSlots> {
+    let mut store = summary_replay_store(plan, initial.store)?;
     let frame = ReplayEngine::new(plan)
-        .replay_frame_at_boundary(target, &mut ValueStore::new(), |node| {
+        .replay_frame_at_boundary_with_inputs(target, &mut store, initial.inputs, |node| {
             if let Some((value, taint)) = accumulator.take_action_result(node) {
                 return Some(ReplaySuspensionOutcome::ActionResult { value, taint });
             }
@@ -96,7 +105,25 @@ fn recover_slots_through_step(
         })
         .map_err(replay_error_to_recovery)?;
     let slots = initialized_recovered_slots(&frame, target)?;
-    Ok(RecoveredSlots::from_replayed(slots))
+    Ok(RecoveredSlots::from_replayed(slots, initial.store))
+}
+
+fn summary_replay_store(
+    plan: &CompiledWorkflow,
+    retained: Option<&ValueStore>,
+) -> RecoveryResult<ValueStore> {
+    let mut store = retained
+        .cloned()
+        .unwrap_or_else(|| ValueStore::with_max_slots(plan.resource_contract().max_slots));
+    if let Some(metadata) = plan.source_metadata() {
+        vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut store).map_err(
+            |error| RecoveryError::ReplayDivergence {
+                step: plan.entry(),
+                detail: error.to_string(),
+            },
+        )?;
+    }
+    Ok(store)
 }
 
 fn initialized_recovered_slots(
@@ -131,15 +158,29 @@ impl RecoveredSlots {
         }
     }
 
-    pub(super) fn from_replayed(entries: Vec<RecoveredSlotEntry>) -> Self {
-        if entries
-            .iter()
-            .all(|entry| recoverable_slot_value(entry.value))
-        {
+    pub(super) fn from_replayed(
+        entries: Vec<RecoveredSlotEntry>,
+        retained: Option<&ValueStore>,
+    ) -> Self {
+        // Summary recovery restores the admitted store, not this temporary
+        // replay store. Never export arena handles allocated during replay.
+        if entries.iter().all(|entry| {
+            recoverable_slot_value(entry.value)
+                || retained.is_some_and(|store| retained_arena_value(store, entry.value))
+        }) {
             Self::supported(entries)
         } else {
             Self::unsupported()
         }
+    }
+}
+
+fn retained_arena_value(store: &ValueStore, value: SlotValue) -> bool {
+    match value {
+        SlotValue::List(id) => store.list(id).is_ok(),
+        SlotValue::Object(id) => store.object(id).is_ok(),
+        SlotValue::Blob(id) => store.blob(id).is_ok(),
+        _ => false,
     }
 }
 

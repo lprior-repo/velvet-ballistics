@@ -15,15 +15,32 @@ impl Runtime {
             prefix.admission.artifact_digest(),
         )?;
         Self::validate_recovery_admission(run, self.policy, &prefix, &recovered)?;
-        let prefix = self.validate_recovery_budget_origin(run, prefix)?;
-        self.shard_for(run)?
-            .validate_secret_presence(&recovered.workflow)?;
-        if let Some(product) = terminal_recovery_product(&prefix.events) {
+        let origin =
+            crate::recovery::recover_run_budget_origin(&prefix.events, run, &prefix.admission)?;
+        if let Some(product) = terminal_recovery_product(&prefix.events)? {
+            crate::recovery::validate_terminal_budget_origin(&prefix.admission, origin)?;
             return Ok(product);
         }
+        self.recover_live_product(fjall_journal.as_ref(), run, prefix, recovered, origin)
+    }
+
+    fn recover_live_product(
+        &self,
+        journal: &vb_storage::FjallJournal,
+        run: RunId,
+        mut prefix: RecoveryPrefixEvidence,
+        recovered: RecoveryArtifactWorkflow,
+        origin: Option<u64>,
+    ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
+        prefix.run_started_millis = crate::recovery::validate_recovered_lifetime_at_wall_clock(
+            Some(&prefix.admission),
+            origin,
+        )?;
+        self.shard_for(run)?
+            .validate_secret_presence(&recovered.workflow)?;
         let retained_inputs = crate::recovery::load_retained_inputs_for_recovery(
             &prefix.events,
-            fjall_journal.as_ref(),
+            journal,
             &recovered.artifact,
             &recovered.workflow,
             run,
@@ -51,20 +68,6 @@ impl Runtime {
             next_seq,
             run_started_millis: None,
         })
-    }
-
-    fn validate_recovery_budget_origin(
-        &self,
-        run: RunId,
-        mut prefix: RecoveryPrefixEvidence,
-    ) -> RuntimeResult<RecoveryPrefixEvidence> {
-        let origin =
-            crate::recovery::recover_run_budget_origin(&prefix.events, run, &prefix.admission)?;
-        prefix.run_started_millis = crate::recovery::validate_recovered_lifetime_at_wall_clock(
-            Some(&prefix.admission),
-            origin,
-        )?;
-        Ok(prefix)
     }
 
     fn recovery_prefix_identity(
@@ -246,13 +249,16 @@ fn validate_replayed_action_abi(
 
 fn terminal_recovery_product(
     events: &[vb_storage::JournalEvent],
-) -> Option<crate::recovery::RuntimeRecoveryProduct> {
+) -> RuntimeResult<Option<crate::recovery::RuntimeRecoveryProduct>> {
     if !crate::recovery::run_is_currently_terminal(events) {
-        return None;
+        return Ok(None);
     }
-    vb_storage::recovery::summarize_recovery_events(events)
-        .ok()
-        .map(|hydration| {
-            crate::recovery::RuntimeRecoveryProduct::cannot_resume_terminal(hydration.summary())
-        })
+    let hydration = vb_storage::recovery::summarize_recovery_events(events).map_err(|error| {
+        RuntimeError::Recovery {
+            error: error.to_string(),
+        }
+    })?;
+    Ok(Some(
+        crate::recovery::RuntimeRecoveryProduct::cannot_resume_terminal(hydration.summary()),
+    ))
 }

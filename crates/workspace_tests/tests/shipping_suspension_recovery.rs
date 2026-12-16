@@ -12,6 +12,9 @@ mod handlers;
 #[path = "shipping_suspension_recovery/handler_prefix.rs"]
 mod handler_prefix;
 
+#[path = "shipping_suspension_recovery/fallback.rs"]
+mod fallback;
+
 #[path = "shipping_suspension_recovery/ask.rs"]
 mod ask;
 

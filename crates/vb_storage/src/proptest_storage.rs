@@ -319,7 +319,7 @@ mod storage_tests {
     }
 
     #[test]
-    fn trimming_preserves_events_after_snapshot() {
+    fn refused_trimming_preserves_full_and_tail_replay() {
         proptest!(|(
             run_val in 1u64..5000u64,
             snapshot_seq_val in 5u64..10u64,
@@ -351,7 +351,7 @@ mod storage_tests {
                 workflow: digest,
             });
 
-            for seq in 1u64..snapshot_seq_val {
+            for seq in 1u64..=snapshot_seq_val {
                 events.push(JournalEvent::StepStarted {
                     run,
                     seq: EventSeq::new(seq),
@@ -384,41 +384,25 @@ mod storage_tests {
                 });
             }
 
-            let total_tail: usize = usize::from(tail_count);
-            if total_tail > 0 {
-                for i in 0..total_tail {
-                    let tail_seq = tail_start.checked_add(u64::try_from(i)?)
-                        .ok_or_else(|| TestCaseError::fail("tail sequence overflow"))?;
-                    journal.append_journaled(&JournalEvent::StepStarted {
-                        run,
-                        seq: EventSeq::new(tail_seq),
-                        step: StepIdx::new(u16::try_from(tail_seq)?),
-                        attempt: 1,
-                    })?;
-                }
+            let expected_tail = events.iter().filter(|event| event.seq() > snapshot_seq);
+            for event in expected_tail.clone() {
+                journal.append_journaled(event)?;
             }
 
             let policy = TrimPolicy::default();
             let diagnostic = journal.trim_eligibility_diagnostic(policy)?;
-            let eligible_has_run = diagnostic.runs.iter().any(|e| match e {
-                crate::TrimEligibility::Eligible { run: r, .. } => *r == run,
-                _ => false,
-            });
-
-            let replayed_after = journal.events_for_run(run)?;
-            let snapshot_present = journal.snapshot(run, snapshot_seq)?;
-            prop_assert!(snapshot_present.is_some(), "snapshot must survive");
-
-            if eligible_has_run
-                && let Ok(result) = journal.trim_events_for_run(run, policy) {
-                    let replayed_trimmed = journal.events_for_run(run)?;
-                    if result.deleted_count > 0 {
-                        prop_assert!(
-                            replayed_trimmed.len() <= replayed_after.len(),
-                            "trimming must not add events"
-                        );
-                    }
-                }
+            let blocked = crate::TrimEligibility::Blocked {
+                run,
+                blocker: crate::TrimBlocker::DestructiveTrimDisabled,
+            };
+            prop_assert!(diagnostic.runs.contains(&blocked));
+            prop_assert_eq!(diagnostic.total_events_trimmable, 0);
+            let result = journal.trim_events_for_run(run, policy);
+            let refused = matches!(result, Err(crate::TrimError::DestructiveTrimDisabled { run: actual, cutoff_seq })
+                if actual == run && cutoff_seq == snapshot_seq);
+            prop_assert!(refused, "expected destructive trim refusal, got {result:?}");
+            prop_assert_eq!(journal.events_for_run(run)?, expected_tail.cloned().collect::<Vec<_>>());
+            prop_assert_eq!(journal.events_for_run_full(run)?, events);
         });
     }
 

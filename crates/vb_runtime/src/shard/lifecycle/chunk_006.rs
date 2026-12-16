@@ -1,6 +1,18 @@
 impl Shard {
     pub(super) fn drive_one_pending_run(&mut self) -> RuntimeResult<()> {
-        let run = self.active_runs_iter().find_map(|(&run, state)| {
+        let Some(run) = self.next_pending_run() else {
+            return Ok(());
+        };
+        let (run, state) = self
+            .runs
+            .shift_remove_entry(&run)
+            .ok_or(RuntimeError::RunNotFound)?;
+        let _previous = self.runs.insert(run, state);
+        self.drive_run(run)
+    }
+
+    fn next_pending_run(&self) -> Option<RunId> {
+        self.active_runs_iter().find_map(|(&run, state)| {
             let step = state.frame.pc();
             let step_state = state.frame.step_state(step);
             let pending = step_state == Ok(vb_core::StepState::Pending);
@@ -10,19 +22,12 @@ impl Shard {
                     step,
                 )
                 .is_some();
-            (self.runtime_state_get(run) == Some(RuntimeState::Running)
-                && (pending || rearmable_body))
-            .then_some(run)
-        });
-        let Some(run) = run else {
-            return Ok(());
-        };
-        let (run, state) = self
-            .runs
-            .shift_remove_entry(&run)
-            .ok_or(RuntimeError::RunNotFound)?;
-        let _previous = self.runs.insert(run, state);
-        self.drive_run(run)
+            (matches!(
+                self.runtime_state_get(run),
+                Some(RuntimeState::Initial | RuntimeState::Running)
+            ) && (pending || rearmable_body))
+                .then_some(run)
+        })
     }
 
     fn gate_compat_run_start(&self, run: RunId) -> RuntimeResult<()> {

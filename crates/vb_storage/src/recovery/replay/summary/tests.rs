@@ -65,6 +65,22 @@ fn ask_answered_event_is_no_op() {
 }
 
 #[test]
+fn ask_timeout_marks_failure_without_counting_success() {
+    let mut summary = fresh_summary();
+    apply_summary_event(
+        &mut summary,
+        &JournalEvent::AskTimedOutEvent {
+            run: RunId::new(1),
+            seq: EventSeq::new(1),
+            step: StepIdx::ZERO,
+            attempt: 1,
+        },
+    );
+    assert_eq!(summary.terminal, Some(RecoveryTerminalState::Failed));
+    assert_counters(&summary, 0, 0, 0, 0, 0, 0);
+}
+
+#[test]
 fn action_failed_event_increments_actions_resolved_only() {
     let mut summary = fresh_summary();
     let event = JournalEvent::ActionFailedEvent {
@@ -579,11 +595,14 @@ fn frame_seed_multiple_runs_reports_exact_divergence_detail() {
 }
 
 fn recovered_single_slot(value: SlotValue) -> RecoveredSlots {
-    RecoveredSlots::from_replayed(vec![RecoveredSlotEntry {
-        slot: SlotIdx::new(0),
-        value,
-        taint: Taint::Secret,
-    }])
+    RecoveredSlots::from_replayed(
+        vec![RecoveredSlotEntry {
+            slot: SlotIdx::new(0),
+            value,
+            taint: Taint::Secret,
+        }],
+        None,
+    )
 }
 
 fn digest(byte: u8) -> WorkflowDigest {

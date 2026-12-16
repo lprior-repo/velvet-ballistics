@@ -3,22 +3,7 @@
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 use vb_storage::constants::DIGEST_BYTES;
 use vb_storage::{EventSeq, JournalEvent, RunHeaderRecord, RunSnapshot};
-use vb_storage::{FjallJournal, TrimError, TrimPolicy, TrimStatus, TrimmedRunResult};
-
-fn check_trim(run: RunId, result: TrimmedRunResult, remaining: &[JournalEvent]) {
-    assert_eq!(result.run, run);
-    assert_eq!(result.status, TrimStatus::Trimmed);
-    assert_eq!(result.deleted_count, 3);
-    assert_eq!(remaining.len(), 2);
-}
-
-fn check_repeat_trim(run: RunId, first: TrimmedRunResult, second: TrimmedRunResult) {
-    assert_eq!(first.run, run);
-    assert_eq!(first.status, TrimStatus::Trimmed);
-    assert_eq!(second.run, run);
-    assert_eq!(second.status, TrimStatus::NoOp);
-    assert_eq!(second.deleted_count, 0);
-}
+use vb_storage::{FjallJournal, TrimError, TrimPolicy, TrimStatus};
 
 fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), Box<dyn std::error::Error>> {
     let temp = tempfile::tempdir()?;
@@ -53,7 +38,7 @@ fn make_run_finished(run: RunId, seq: u64, attempt: u16) -> JournalEvent {
 }
 
 #[test]
-fn smoke_happy_path_trim() -> Result<(), Box<dyn std::error::Error>> {
+fn smoke_destructive_trim_refused() -> Result<(), Box<dyn std::error::Error>> {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(1);
     let digest = WorkflowDigest::from_bytes([0xAB; DIGEST_BYTES]);
@@ -78,12 +63,12 @@ fn smoke_happy_path_trim() -> Result<(), Box<dyn std::error::Error>> {
     };
     journal.put_snapshot(&snapshot)?;
 
-    let result = journal.trim_events_for_run(run, TrimPolicy::default())?;
-    println!("Happy path trim result: {:?}", result);
-
-    let remaining = journal.events_for_run(run)?;
-    println!("Remaining events after trim: {}", remaining.len());
-    check_trim(run, result, &remaining);
+    let result = journal.trim_events_for_run(run, TrimPolicy::default());
+    assert!(matches!(
+        result,
+        Err(TrimError::DestructiveTrimDisabled { .. })
+    ));
+    assert_eq!(journal.events_for_run_full(run)?, events);
     Ok(())
 }
 
@@ -166,7 +151,7 @@ fn smoke_idempotency() -> Result<(), Box<dyn std::error::Error>> {
 
     let snapshot = RunSnapshot {
         run,
-        seq: EventSeq::new(2),
+        seq: EventSeq::ZERO,
         workflow: digest,
         slots: vec![0u8],
         taint: vec![],
@@ -178,6 +163,9 @@ fn smoke_idempotency() -> Result<(), Box<dyn std::error::Error>> {
 
     let r2 = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("Second trim: {:?}", r2);
-    check_repeat_trim(run, r1, r2);
+    assert_eq!(r1, r2);
+    assert_eq!(r1.run, run);
+    assert_eq!(r1.status, TrimStatus::NoOp);
+    assert_eq!(r1.deleted_count, 0);
     Ok(())
 }

@@ -428,11 +428,21 @@ pub const CODE_REGISTRY: &[CodeEntry] = &[
         0x4043,
         CodeCategory::RuntimeBoundary,
     ),
+    active_code_entry(
+        "APPEND_BEFORE_RETAINED_BASELINE",
+        0x4044,
+        CodeCategory::RuntimeBoundary,
+    ),
     active_code_entry("NO_DURABLE_SNAPSHOT", 0x4101, CodeCategory::RuntimeBoundary),
     active_code_entry("INCOMPLETE_TRIM", 0x4102, CodeCategory::RuntimeBoundary),
     active_code_entry(
         "RETENTION_POLICY_BLOCKS",
         0x4103,
+        CodeCategory::RuntimeBoundary,
+    ),
+    active_code_entry(
+        "DESTRUCTIVE_TRIM_DISABLED",
+        0x4104,
         CodeCategory::RuntimeBoundary,
     ),
     active_code_entry(

@@ -380,8 +380,8 @@ fn trim_events_for_run_requires_durable_snapshot() {
 }
 
 #[test]
-fn trim_events_for_run_succeeds_after_snapshot_is_written() -> proptest::test_runner::TestCaseResult
-{
+fn trim_events_for_run_refuses_prefix_removal_after_snapshot()
+-> proptest::test_runner::TestCaseResult {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
         return Err(proptest::test_runner::TestCaseError::fail(
             "test fixture unavailable",
@@ -420,12 +420,17 @@ fn trim_events_for_run_succeeds_after_snapshot_is_written() -> proptest::test_ru
         skip_noop_runs: false,
         retain_last_n_terminal: 0,
     };
-    let result = journal
-        .trim_events_for_run(run, policy)
-        .map_err(|error| error.to_string())
-        .map_err(proptest::test_runner::TestCaseError::fail)?;
-    proptest::prop_assert_eq!(result.deleted_count, 4);
-    proptest::prop_assert_eq!(result.cutoff_seq, vb_storage::EventSeq::new(4));
+    let result = journal.trim_events_for_run(run, policy);
+    let refused = matches!(result,
+        Err(vb_storage::TrimError::DestructiveTrimDisabled { run: actual, cutoff_seq })
+            if actual == run && cutoff_seq == vb_storage::EventSeq::new(4));
+    proptest::prop_assert!(
+        refused,
+        "expected refusal for destructive trim, got {result:?}"
+    );
+    let full = journal.events_for_run_full(run)?;
+    let sequences: Vec<u64> = full.iter().map(|event| event.seq().get()).collect();
+    proptest::prop_assert_eq!(sequences, vec![0, 1, 2, 3, 4]);
 
     let events = journal
         .events_for_run(run)
