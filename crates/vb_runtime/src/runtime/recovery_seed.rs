@@ -94,6 +94,9 @@ impl Runtime {
             .map_err(|error| RuntimeError::Recovery {
                 error: error.to_string(),
             })?;
+        if !repaired {
+            crate::recovery::restore_completed_step_continuation(&mut seed, events, workflow);
+        }
         Ok((
             vb_storage::recovery::RecoveryFrameSeedProduct::from_seed(seed),
             repaired,
