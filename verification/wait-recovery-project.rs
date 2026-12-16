@@ -47,10 +47,11 @@ fn parse_label(label: &str) -> Result<Obs> {
     let queue_raw = get("queue")?;
     let inner = queue_raw.trim_start_matches("<<").trim_end_matches(">>");
     let queue: String = inner.split(", ").filter(|s| !s.is_empty()).collect();
-    let armed = match get("armed")?.as_str() {
-        "none" => "0",
-        "sched" => "1",
-        "finish" => "2",
+    let armed = match (get("armS")?.as_str(), get("armF")?.as_str()) {
+        ("FALSE", "FALSE") => "0",
+        ("TRUE", "FALSE") => "1",
+        ("FALSE", "TRUE") => "2",
+        ("TRUE", "TRUE") => "3",
         _ => return Err("bad armed".into()),
     };
     Ok(Obs {
@@ -94,13 +95,16 @@ fn main() -> Result<()> {
          # the TLC -dump dot graph of specs/WaitRecovery.tla; do not edit by hand).\n\
          # Line: <phase> <pending> <queue> <armed> <action> <outcome> -> <phase'> <pending'> <queue'> <armed'>\n\
          # phase: durable prefix New=[] W1=[S1] R1=[S1,R1] W2=[..,S2] R2=[..,R2] Done=[..,F]\n\
-         # pending: none|first|second (live timer generation). queue: FIFO of queued deliveries,\n\
-         #   '-' empty, else letters F (first token) and S (second token), oldest first, e.g. FS.\n\
-         # armed: 0 none, 1 next second-schedule batch will be refused, 2 next finish batch will be refused.\n\
+         # pending: none|first|second (live timer generation). queue: the ONE command FIFO, oldest first,\n\
+         #   '-' empty, else letters U (Submit), F (first-token delivery), S (second-token delivery), e.g. UF.\n\
+         # armed: bitmask 0 none, 1 next second-schedule batch refused, 2 next finish batch refused, 3 both.\n\
          # action: Submit Tick FireFirst FireSecond ArmRefusal ArmFinishRefusal Reopen.\n\
-         # outcome: Accepted InvalidTimerFire Refused. Not observable: whether Submit happened\n\
-         #   (every action other than Submit/Fire*/Arm*/Reopen requires a prior Submit), reopen/arm counters.\n\
-         # Bounds: queue<=2, Reopen<=3, ArmRefusal+ArmFinishRefusal<=2."
+         # outcome: Accepted InvalidTimerFire Refused QueueFull Rejected. QueueFull = FIFO full at enqueue;\n\
+         #   Rejected = second Submit rejected at dispatch (journal unchanged). Submit admits only at dispatch (Tick).\n\
+         # Tick with empty queue fires a pending wait; in New, R1, R2, Done it is a no-op (R1/R2: only Reopen\n\
+         #   progresses). Reopen = recover + one tick: R1 -> W2, R2 -> Done, queue and arms cleared.\n\
+         # Not observable: reopen/arm/duplicate-submit counters.\n\
+         # Bounds: queue<=2, optional Reopen<=3 (Reopen from R1/R2 is uncounted), arms<=2, duplicate Submit enqueues<=3."
     );
     for line in &lines {
         println!("{line}");

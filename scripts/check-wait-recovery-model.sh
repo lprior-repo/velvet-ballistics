@@ -19,6 +19,7 @@ CONSTANTS
 MaxReopen = 3
 MaxArm = 2
 QueueBound = 2
+MaxSubmit = 3
 INVARIANT
 TypeOK
 JournalPrefix
@@ -32,6 +33,9 @@ StaleNeverChangesJournal
 RefusalLeavesOnlyResolution
 DispatchAuthority
 EnqueueAuthority
+FullQueueRejects
+IdleTickFiresDue
+PausedIdleTickIsNoop
 ReopenRebuilds
 Termination
 CONSTRAINT StateConstraint
@@ -41,8 +45,8 @@ java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC \
     -workers 1 -seed 0 -fp 0 -dump dot graph.dot \
     -config WaitRecovery.cfg WaitRecovery | tee tlc.log
 grep -Fxq 'Model checking completed. No error has been found.' tlc.log
-grep -Fxq '4521 states generated, 1119 distinct states found, 0 states left on queue.' tlc.log
+grep -Fxq '75675 states generated, 13390 distinct states found, 0 states left on queue.' tlc.log
 rustc --edition=2024 -Dwarnings "$root/verification/wait-recovery-project.rs" -o project
 ./project graph.dot > transitions.txt
 diff -u "$root/crates/vb_runtime/tests/fixtures/wait_recovery.txt" transitions.txt
-grep -Fxq '# transitions=195 states=45' transitions.txt
+grep -Fxq '# transitions=820 states=130' transitions.txt
