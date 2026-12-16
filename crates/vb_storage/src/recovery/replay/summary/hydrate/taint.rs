@@ -1,6 +1,7 @@
 use vb_core::{SlotIdx, SlotValue, Taint};
 
-use crate::recovery::types::{RecoveryError, RecoveryResult};
+use crate::EventSeq;
+use crate::recovery::types::{RecoveredSlotEntry, RecoveryError, RecoveryResult};
 use crate::slot_extra::DecodedSlotWrittenExtra;
 
 use super::super::accumulator::FrameSeedAccumulator;
@@ -60,6 +61,7 @@ pub(crate) fn legacy_slot_taint(_value: SlotValue) -> Taint {
 
 pub(in crate::recovery::replay::summary) fn record_slot_write(
     mut accumulator: FrameSeedAccumulator,
+    at: EventSeq,
     slot: SlotIdx,
     value: &Option<Vec<u8>>,
     extra: &Option<Vec<u8>>,
@@ -71,8 +73,14 @@ pub(in crate::recovery::replay::summary) fn record_slot_write(
     {
         Some(Ok(slot_value)) => {
             let recovered_taint = recovered_slot_taint(slot, slot_value, extra)?;
-            accumulator.slot_values.insert(slot, slot_value);
-            accumulator.slot_taint.insert(slot, recovered_taint.taint);
+            accumulator.capture_slot(
+                at,
+                RecoveredSlotEntry {
+                    slot,
+                    value: slot_value,
+                    taint: recovered_taint.taint,
+                },
+            );
             accumulator.event_slot_taint_unsupported |= recovered_taint.unsupported;
             Ok(accumulator)
         }

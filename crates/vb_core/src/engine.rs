@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod action_failure_route;
 pub(crate) mod choose;
 pub(crate) mod error_routing;
 pub(crate) mod expr_eval;
@@ -17,6 +18,7 @@ pub use crate::errors::EngineError;
 pub use crate::frame::RunFrame;
 pub use crate::value_store::ValueStore;
 pub use crate::workflow::CompiledWorkflow;
+pub use action_failure_route::find_error_handler_for_failure;
 pub use error_routing::{
     ErrorHandlerOutcome, ErrorSlotData, abandon_together_scopes, abandoned_together_count,
     route_error_handler,

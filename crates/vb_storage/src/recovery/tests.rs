@@ -214,3 +214,4 @@ include!("tests/frame_seed_and_tracker.rs");
 include!("tests/digests_and_terminal.rs");
 mod hydrate_run_frame_tests;
 mod retry_replay_dst;
+mod summary_suspensions;

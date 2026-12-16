@@ -11,6 +11,7 @@ use super::super::hydrate::max_slot;
 
 #[derive(Clone, Copy)]
 pub(crate) struct ActionCompletionEnvelopeApply<'a> {
+    pub(crate) seq: crate::EventSeq,
     pub(crate) run: RunId,
     pub(crate) ticket: ActionTicket,
     pub(crate) output: SlotIdx,
@@ -73,11 +74,11 @@ impl FrameSeedAccumulator {
             envelope.value,
         )?;
         self.max_slot_idx = max_slot(self.max_slot_idx, slot);
-        self.slot_values.insert(slot, value);
-        self.slot_taint.insert(slot, taint);
+        let entry = RecoveredSlotEntry { slot, value, taint };
+        self.capture_slot(envelope.seq, entry);
         if let Some(results) = &mut self.action_results {
             let key = (envelope.ticket.action, envelope.ticket.step);
-            results.insert(key, RecoveredSlotEntry { slot, value, taint });
+            results.insert(key, entry);
         }
         Ok(self)
     }
