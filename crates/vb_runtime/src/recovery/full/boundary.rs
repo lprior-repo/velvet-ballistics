@@ -10,6 +10,9 @@ pub(crate) struct RecoveredRetryTimer {
     pub(crate) step: StepIdx,
     pub(crate) generation: u64,
     pub(crate) deadline_unix_ms: u64,
+    /// Fencing token of the failed attempt. The next attempt must mint a
+    /// larger one, so recovery restores the counter from it.
+    pub(crate) failed_fencing_token: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -12,6 +12,8 @@ impl Shard {
             return Err(RuntimeError::InvalidTimerFire);
         }
         self.reserve_pending_timer_slot(checkpoint.run_id)?;
+        self.fencing_tokens
+            .restore(checkpoint.run_id, timer.failed_fencing_token);
         let deadline = retry_deadline(timer.deadline_unix_ms)?;
         Ok(Some(PendingTimer {
             step: timer.step,

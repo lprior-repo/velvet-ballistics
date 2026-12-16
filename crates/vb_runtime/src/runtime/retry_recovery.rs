@@ -143,6 +143,7 @@ fn retry_timer_boundary(schedule: RetryTimerSchedule<'_>) -> RecoveredRunBoundar
         step: schedule.step,
         generation: schedule.timer.generation,
         deadline_unix_ms: schedule.timer.deadline_unix_ms,
+        failed_fencing_token: schedule.timer.failed_ticket.fencing_token,
     })
 }
 
