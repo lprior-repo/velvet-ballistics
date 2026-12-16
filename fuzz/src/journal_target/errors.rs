@@ -7,6 +7,7 @@ pub(super) fn assert_typed_journal_error(error: vb_storage::JournalError) {
         | JournalError::KeyCapacity
         | JournalError::DuplicateEvent { .. }
         | JournalError::DuplicateStagedKey { .. }
+        | JournalError::AppendBeforeRetainedBaseline { .. }
         | JournalError::WriteLockPoisoned
         | JournalError::QueueCapacity
         | JournalError::QueueFull
