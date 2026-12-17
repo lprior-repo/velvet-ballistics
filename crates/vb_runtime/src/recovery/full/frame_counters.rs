@@ -84,19 +84,20 @@ fn suspension_charge(
             | RecoveredRunBoundaryKind::TimedAsk
             | RecoveredRunBoundaryKind::WaitingTimer
     );
-    let resolved = || {
-        completed_tail_step(events, workflow)
-            .and_then(|step| workflow.node(step))
-            .is_some_and(|node| {
-                matches!(
-                    node.kind,
-                    CompiledNodeKind::Ask { .. }
-                        | CompiledNodeKind::WaitUntil { .. }
-                        | CompiledNodeKind::WaitEvent { .. }
-                )
-            })
-    };
-    u64::from(suspended || resolved())
+    u64::from(suspended || tail_resolved_suspension(events, workflow))
+}
+
+fn tail_resolved_suspension(events: &[JournalEvent], workflow: &CompiledWorkflow) -> bool {
+    completed_tail_step(events, workflow)
+        .and_then(|step| workflow.node(step))
+        .is_some_and(|node| {
+            matches!(
+                node.kind,
+                CompiledNodeKind::Ask { .. }
+                    | CompiledNodeKind::WaitUntil { .. }
+                    | CompiledNodeKind::WaitEvent { .. }
+            )
+        })
 }
 
 /// A restarted run begins a new frame, so tickets of an earlier run attempt
