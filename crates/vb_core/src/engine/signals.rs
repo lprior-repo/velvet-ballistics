@@ -2,7 +2,8 @@
 
 use crate::errors::EngineError;
 use crate::limits::MAX_STEP_BUDGET;
-use crate::value::{SlotValue, Taint};
+
+mod budget;
 
 #[derive(Debug, Clone)]
 pub struct StepBudget {
@@ -17,24 +18,12 @@ impl StepBudget {
     #[must_use]
     pub const fn new(value: u64) -> Self {
         Self {
-            remaining: if value > MAX_STEP_BUDGET {
-                MAX_STEP_BUDGET
-            } else {
-                value
-            },
+            remaining: budget::capped(value, MAX_STEP_BUDGET),
         }
     }
 
     pub fn try_take(&mut self) -> Result<bool, EngineError> {
-        if self.remaining > MAX_STEP_BUDGET {
-            return Err(EngineError::StepCounterOverflow);
-        }
-        if self.remaining == 0 {
-            Ok(false)
-        } else {
-            self.remaining = self.remaining.saturating_sub(1);
-            Ok(true)
-        }
+        budget::take(&mut self.remaining, MAX_STEP_BUDGET).ok_or(EngineError::StepCounterOverflow)
     }
 
     #[must_use]
@@ -62,69 +51,40 @@ impl StepBudget {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum EngineSignal {
-    Continue,
-    Finished(SlotValue, Taint),
-    StepBudgetExhausted,
-    AwaitingAction,
-    ActionFailureUnhandled,
-    AwaitingWait,
-    AwaitingAsk,
-}
+include!("signals/outcome.rs");
 
 #[cfg(test)]
 mod tests;
 
 #[cfg(kani)]
-mod kani_overflow_guard {
-    use super::StepBudget;
-    use crate::errors::EngineError;
-    use crate::limits::MAX_STEP_BUDGET;
-
-    #[kani::proof]
-    #[kani::unwind(4)]
-    fn step_budget_overflow_guard() {
-        let remaining: u64 = kani::any();
-        kani::assume(remaining > MAX_STEP_BUDGET);
-        let mut budget = StepBudget { remaining };
-        let result = budget.try_take();
-        match result {
-            Err(EngineError::StepCounterOverflow) => {
-                kani::assert(
-                    budget.remaining() == remaining,
-                    "remaining unchanged after overflow error",
-                );
-            }
-            Err(_) => {
-                kani::assert(
-                    false,
-                    "must return StepCounterOverflow when remaining > MAX",
-                );
-            }
-            Ok(_) => {
-                kani::assert(
-                    false,
-                    "must return StepCounterOverflow when remaining > MAX",
-                );
-            }
-        }
-    }
-
-    #[kani::proof]
-    #[kani::unwind(4)]
-    fn step_budget_no_overflow_for_valid_range() {
-        let remaining: u64 = kani::any();
-        kani::assume(remaining <= MAX_STEP_BUDGET);
-        let mut budget = StepBudget { remaining };
-        let result = budget.try_take();
-        match result {
-            Err(EngineError::StepCounterOverflow) => {
-                kani::assert(false, "should not overflow when remaining <= MAX");
-            }
-            Err(_) => {}
-            Ok(_) => {}
-        }
-    }
+#[kani::proof]
+fn step_budget_transition() {
+    let n: u64 = kani::any();
+    let mut raw = StepBudget { remaining: n };
+    let result = raw.try_take();
+    let allowed = n > 0 && n <= MAX_STEP_BUDGET;
+    let correct = match result {
+        Err(EngineError::StepCounterOverflow) => n > MAX_STEP_BUDGET,
+        Ok(true) => allowed,
+        Ok(false) => n == 0,
+        _ => false,
+    };
+    kani::assert(correct, "step budget exact disposition");
+    kani::assert(
+        raw.remaining() == if allowed { n - 1 } else { n },
+        "only a granted step consumes one unit",
+    );
+    kani::assert(
+        StepBudget::new(n).remaining() == n.min(MAX_STEP_BUDGET),
+        "step budget constructor clamps",
+    );
+    kani::cover!(n == 0 && raw.remaining() == 0, "empty budget refused");
+    kani::cover!(
+        n == MAX_STEP_BUDGET && raw.remaining() == MAX_STEP_BUDGET - 1,
+        "maximum step admitted"
+    );
+    kani::cover!(
+        n == u64::MAX && raw.remaining() == n,
+        "invalid budget unchanged"
+    );
 }

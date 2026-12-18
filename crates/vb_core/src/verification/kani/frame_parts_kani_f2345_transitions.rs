@@ -1,4 +1,35 @@
     #[kani::proof]
+    fn checked_frame_write() {
+        let Ok(mut frame) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 0) else {
+            return;
+        };
+        let current: StepState = kani::any();
+        let next: StepState = kani::any();
+        let peer: StepState = kani::any();
+        frame.states[0] = peer;
+        frame.states[1] = current;
+        let allowed = crate::kani_step_state_transition::transition_contract(current, next);
+        let result = frame.write_step_state(StepIdx::new(1), next);
+        kani::assert(
+            if allowed {
+                result.is_ok()
+            } else {
+                matches!(result, Err(CoreError::InternalInvariantViolation {
+                    reason: crate::errors::InvariantKind::InvalidStateTransition,
+                }))
+            },
+            "frame write returns exact disposition",
+        );
+        kani::assert(frame.states[0] == peer, "frame write preserves peer");
+        kani::assert(
+            frame.states[1] == if allowed { next } else { current },
+            "frame write commits only on acceptance",
+        );
+        kani::cover(allowed && current != next, "nontrivial frame write");
+        kani::cover(!allowed, "frame refusal");
+    }
+
+    #[kani::proof]
     fn validate_transition_no_panic_random() {
         let current_u8: u8 = kani::any();
         let new_u8: u8 = kani::any();

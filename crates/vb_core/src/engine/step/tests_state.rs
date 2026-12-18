@@ -70,47 +70,72 @@ fn step_once_awaiting_action_preserves_pc() -> Result<(), String> {
 
 #[test]
 fn step_once_signal_maps_to_correct_state() -> Result<(), String> {
-    assert_continue_maps_to_succeeded()?;
-    assert_awaiting_action_maps_to_running()?;
-    assert_wait_maps_to_waiting()?;
-    assert_ask_maps_to_asking()?;
-    Ok(())
-}
-
-fn assert_continue_maps_to_succeeded() -> Result<(), String> {
-    let workflow = nop_then_finish_workflow()?;
-    let mut run = test_frame(&workflow)?;
-    let mut store = ValueStore::new();
-    let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
-    ensure_equal(result, EngineSignal::Continue)?;
-    ensure_equal(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded))
-}
-
-fn assert_awaiting_action_maps_to_running() -> Result<(), String> {
-    let workflow = single_do_workflow("signal_map_awaiting_action", [0x66; 32])?;
-    let mut run = test_frame(&workflow)?;
-    let mut store = ValueStore::new();
-    let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
-    ensure_equal(result, EngineSignal::AwaitingAction)?;
-    ensure_equal(run.step_state(StepIdx::new(0)), Ok(StepState::Running))
-}
-
-fn assert_wait_maps_to_waiting() -> Result<(), String> {
-    let workflow = wait_workflow("signal_map_awaiting_wait", [0x77; 32])?;
-    let mut run = test_frame(&workflow)?;
-    let mut store = ValueStore::new();
-    let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
-    ensure_equal(result, EngineSignal::AwaitingWait)?;
-    ensure_equal(run.step_state(StepIdx::new(0)), Ok(StepState::Waiting))
-}
-
-fn assert_ask_maps_to_asking() -> Result<(), String> {
-    let workflow = ask_workflow("signal_map_awaiting_ask", [0x88; 32])?;
-    let mut run = test_frame(&workflow)?;
-    let mut store = ValueStore::new();
-    let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
-    ensure_equal(result, EngineSignal::AwaitingAsk)?;
-    ensure_equal(run.step_state(StepIdx::new(0)), Ok(StepState::Asking))
+    use crate::value::Taint;
+    let mut rows = include_str!("../../../tests/fixtures/core_signal.txt").lines();
+    for path in [
+        "Ask",
+        "Do",
+        "FinishClean",
+        "FinishMissing",
+        "FinishSecret",
+        "Wait",
+    ] {
+        let workflow = match path {
+            "Ask" => ask_workflow("signal_map_awaiting_ask", [0x88; 32])?,
+            "Do" => single_do_workflow("signal_map_awaiting_action", [0x66; 32])?,
+            "Wait" => wait_workflow("signal_map_awaiting_wait", [0x77; 32])?,
+            _ => nop_then_finish_workflow()?,
+        };
+        let mut run = test_frame(&workflow)?;
+        let mut store = ValueStore::new();
+        if matches!(path, "FinishClean" | "FinishSecret") {
+            let taint = if path == "FinishSecret" {
+                Taint::Secret
+            } else {
+                Taint::Clean
+            };
+            run.write_slot_with_taint(SlotIdx::ZERO, SlotValue::I64(77), taint)
+                .map_err(|e| e.to_string())?;
+        }
+        for turn in 0..=workflow.node_count() {
+            let before = (turn == workflow.node_count()).then(|| run.checkpoint_v1());
+            let pc = run.pc().get();
+            let signal = match step_once(&workflow, &mut run, &mut store) {
+                Ok(EngineSignal::Continue) => "Continue",
+                Ok(EngineSignal::AwaitingAction) => "AwaitingAction",
+                Ok(EngineSignal::AwaitingWait) => "AwaitingWait",
+                Ok(EngineSignal::AwaitingAsk) => "AwaitingAsk",
+                Ok(EngineSignal::Finished(SlotValue::I64(77), Taint::Clean)) => "Finished77Clean",
+                Ok(EngineSignal::Finished(SlotValue::I64(77), Taint::Secret)) => "Finished77Secret",
+                Err(crate::CoreError::SlotUninitialized {
+                    slot: SlotIdx::ZERO,
+                }) => "Missing0",
+                Err(crate::CoreError::InternalInvariantViolation {
+                    reason: crate::errors::InvariantKind::InvalidStateTransition,
+                }) => "Invalid",
+                other => return Err(format!("{path} unexpected core dispatch {other:?}")),
+            };
+            let first = run.step_state(StepIdx::ZERO).map_err(|e| e.to_string())?;
+            let last = if workflow.node_count() == 1 {
+                "-".into()
+            } else {
+                format!(
+                    "{:?}",
+                    run.step_state(StepIdx::new(1)).map_err(|e| e.to_string())?
+                )
+            };
+            let row = format!(
+                "{path}|{turn}|{pc}|{signal}|{}|{}|{first:?}|{last}",
+                run.pc().get(),
+                run.executed()
+            );
+            ensure_equal(rows.next(), Some(row.as_str()))?;
+            if let Some(checkpoint) = before {
+                ensure_equal(run.checkpoint_v1(), checkpoint)?;
+            }
+        }
+    }
+    ensure_equal(rows.next(), None)
 }
 
 fn single_do_workflow(name: &str, digest: [u8; 32]) -> Result<CompiledWorkflow, String> {

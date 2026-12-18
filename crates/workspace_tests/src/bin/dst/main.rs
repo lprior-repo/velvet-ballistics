@@ -21,12 +21,14 @@ const HELP: &str = "cargo dst [check|release|verify]
   check                    workspace simulations and boundary checks
   inventory                check dispatch and replay control and journal outcomes
   handler-graph            print production handler edges and ordered operations for review
+  engine-graph             print compiled node handlers and production module identities
   release                  check with 4096 runtime and 64 workflow seeds
   verify                   release plus TLC, Veil, Kani, Flux, Verus and mutation controls
   plan WORKERS             print seed allocations as JSON
   shard WORKERS WORKER     run the selected zero-based worker's seeded tests
   verify-shards WORKERS REVISION DIR   verify collected shard results
   replay-retry FILE        compare projected RetryJournal cases with Fjall
+  replay-ipc FILE          replay one recorded IPC durability trace without Turmoil
   replay-network FILE      replay recorded lifecycle deliveries without Turmoil
   schedule SEED            replay a virtual-clock ordering in the model
   example [storage]        emit a synthetic or two-run Fjall trace
@@ -135,6 +137,7 @@ fn run(args: &[&str]) -> Result<(), String> {
         [] | ["check"] => runner::campaign(&plan(1, false, false)?, CampaignMode::Check),
         ["inventory"] => runner::inventory(),
         ["handler-graph"] => control_binding::print_graph(runner::root()),
+        ["engine-graph"] => control_binding::print_engine(runner::root()),
         ["release"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Release),
         ["verify"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Verify),
         ["plan", workers] => {
@@ -149,6 +152,7 @@ fn run(args: &[&str]) -> Result<(), String> {
         ["shard", workers, index] => {
             runner::worker(&plan(number(workers)?, false, true)?, number(index)?)
         }
+        ["replay-ipc", path] => runner::replay_ipc(std::path::Path::new(path)),
         ["replay-network", path] => runner::replay_network(std::path::Path::new(path)),
         ["wait-sim-replay", path] | ["wait-sim-replay", "--fixed", path] => {
             let log = waitsim::replay(std::path::Path::new(path), args.len() == 3)?;

@@ -100,7 +100,7 @@ pub mod kani_workflow_budget_harnesses;
 #[path = "verification/kani/kani_step_harnesses.rs"]
 pub mod kani_step_harnesses;
 
-#[cfg(kani)]
+#[cfg(any(kani, test))]
 #[path = "verification/kani/kani_step_state_transition.rs"]
 pub mod kani_step_state_transition;
 

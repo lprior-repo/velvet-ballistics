@@ -8,7 +8,7 @@ use super::object_list;
 use crate::EngineSignal;
 use crate::errors::EngineError;
 use crate::frame::RunFrame;
-use crate::ids::{ExprIdx, SlotIdx, StepIdx};
+use crate::ids::{ExprIdx, SlotIdx};
 use crate::value::SlotValue;
 use crate::value_store::ValueStore;
 use crate::workflow::{CompiledNodeKind, CompiledWorkflow};
@@ -43,7 +43,9 @@ pub fn step_once(
             }
         }
     };
-    mark_step_after_signal(run, pc, &signal)?;
+    if let Some(state) = super::signals::requested_mark(&signal) {
+        run.write_step_state(pc, state)?;
+    }
     Ok(signal)
 }
 
@@ -90,20 +92,6 @@ fn execute_boundary_node(
         _ => Err(EngineError::UnsupportedPrimitive {
             primitive: "not_yet_implemented".into(),
         }),
-    }
-}
-
-fn mark_step_after_signal(
-    run: &mut RunFrame,
-    step: StepIdx,
-    signal: &EngineSignal,
-) -> Result<(), EngineError> {
-    match signal {
-        EngineSignal::AwaitingWait => run.mark_waiting(step),
-        EngineSignal::AwaitingAsk => run.mark_asking(step),
-        EngineSignal::AwaitingAction | EngineSignal::StepBudgetExhausted => Ok(()),
-        EngineSignal::ActionFailureUnhandled => run.mark_failed(step),
-        EngineSignal::Continue | EngineSignal::Finished(_, _) => run.mark_succeeded(step),
     }
 }
 

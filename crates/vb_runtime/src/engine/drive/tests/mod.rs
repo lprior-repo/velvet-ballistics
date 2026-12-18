@@ -8,7 +8,12 @@ mod cat_evidence;
 mod cat_extras;
 mod cat_failed_slot_evidence;
 mod cat_regression;
+mod collect_drive;
 mod common;
+mod loop_drive;
+mod parallel_drive;
+mod scalar_drive;
+mod suspend_drive;
 
 mod cat_reduce_equal_target;
 

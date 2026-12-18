@@ -377,8 +377,50 @@ fn engine_signal_equality() {
 }
 
 #[test]
-fn try_take_defense_in_depth_overflow_check() {
-    let mut b = StepBudget::new(MAX_STEP_BUDGET);
-    let result = b.try_take();
-    assert_eq!(result, Ok(true));
+fn drive_budget_replays_tlc_consumption() -> Result<(), String> {
+    let fixture = include_str!("../../../tests/fixtures/drive_budget.txt");
+    let rows: Vec<_> = fixture.lines().collect();
+    ensure_equal(rows.len(), 48)?;
+    let mut seen = std::collections::BTreeSet::new();
+    for group in rows.chunks_exact(4) {
+        let mut first = group.first().ok_or("empty trace")?.split('|');
+        let mode = first.next().ok_or("missing mode")?;
+        let input = first.next().ok_or("missing input")?;
+        if !seen.insert((mode, input)) {
+            return Err("duplicate budget trace".into());
+        }
+        let parse = |s: &str| s.parse::<u64>().map_err(|e| e.to_string());
+        let initial = parse(input)?;
+        let mut budget = match mode {
+            "Construct" => StepBudget::new(initial),
+            "Raw" => StepBudget { remaining: initial },
+            _ => return Err("unexpected budget mode".into()),
+        };
+        for (turn, row) in group.iter().enumerate() {
+            let mut fields = row.split('|');
+            let [
+                Some(kind),
+                Some(value),
+                Some(index),
+                Some(before),
+                Some(result),
+                Some(after),
+                None,
+            ] = std::array::from_fn(|_| fields.next())
+            else {
+                return Err(format!("malformed budget row: {row}"));
+            };
+            ensure_equal((kind, value), (mode, input))?;
+            ensure_equal(index.parse::<usize>().map_err(|e| e.to_string())?, turn)?;
+            ensure_equal(budget.remaining(), parse(before)?)?;
+            let actual = match budget.try_take() {
+                Ok(true) => "Taken",
+                Ok(false) => "Exhausted",
+                Err(crate::errors::EngineError::StepCounterOverflow) => "Overflow",
+                Err(error) => return Err(error.to_string()),
+            };
+            ensure_equal((actual, budget.remaining()), (result, parse(after)?))?;
+        }
+    }
+    Ok(())
 }

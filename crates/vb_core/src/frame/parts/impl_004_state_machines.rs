@@ -38,7 +38,7 @@ impl RunFrame {
             .ok_or(CoreError::StepStateOutOfBounds { step })
     }
 
-    fn write_step_state(&mut self, step: StepIdx, state: StepState) -> CoreResult<()> {
+    pub(crate) fn write_step_state(&mut self, step: StepIdx, state: StepState) -> CoreResult<()> {
         let Some(current) = self.states.get_mut(step.as_usize()) else {
             return Err(CoreError::StepStateOutOfBounds { step });
         };
@@ -46,7 +46,7 @@ impl RunFrame {
             Ok(())
         } else {
             Err(CoreError::InternalInvariantViolation {
-                reason: "invalid_state_transition".into(),
+                reason: crate::errors::InvariantKind::InvalidStateTransition,
             })
         }
     }

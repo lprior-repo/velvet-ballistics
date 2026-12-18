@@ -22,13 +22,65 @@ pub fn drive_deterministic(
     budget: &mut StepBudget,
     store: &mut ValueStore,
 ) -> Result<EngineSignal, EngineError> {
+    drive_steps(budget, || super::step::step_once(plan, run, store))
+}
+
+fn drive_steps(
+    budget: &mut StepBudget,
+    mut step: impl FnMut() -> Result<EngineSignal, EngineError>,
+) -> Result<EngineSignal, EngineError> {
     while budget.try_take()? {
-        let signal = super::step::step_once(plan, run, store)?;
+        let signal = step()?;
         if !matches!(signal, EngineSignal::Continue) {
             return Ok(signal);
         }
     }
     Ok(EngineSignal::StepBudgetExhausted)
+}
+
+#[cfg(kani)]
+#[kani::proof]
+#[kani::unwind(5)]
+fn bounded_step_dispatch() {
+    let limit: u8 = kani::any();
+    kani::assume(limit <= 3);
+    let stop: u8 = kani::any();
+    let fail: bool = kani::any();
+    let mut budget = StepBudget::new(u64::from(limit));
+    let mut calls = 0u8;
+    let result = drive_steps(&mut budget, || {
+        calls += 1;
+        if calls != stop {
+            Ok(EngineSignal::Continue)
+        } else if fail {
+            Err(EngineError::DivisionByZero)
+        } else {
+            Ok(EngineSignal::AwaitingWait)
+        }
+    });
+    let stopped = stop > 0 && stop <= limit;
+    let consumed = if stopped { stop } else { limit };
+    kani::assert(calls == consumed, "dispatch exactly the granted prefix");
+    kani::assert(
+        budget.remaining() == u64::from(limit - consumed),
+        "dispatch accounts for stopping step",
+    );
+    let valid = match result {
+        Ok(EngineSignal::StepBudgetExhausted) => !stopped,
+        Ok(EngineSignal::AwaitingWait) => stopped && !fail,
+        Err(EngineError::DivisionByZero) => stopped && fail,
+        _ => false,
+    };
+    kani::assert(valid, "first noncontinue stops dispatch");
+    kani::cover!(limit == 0 && calls == 0, "zero budget never calls step");
+    kani::cover!(
+        limit == 1 && calls == 1 && !stopped,
+        "one step exhausts single grant"
+    );
+    kani::cover!(
+        limit == 3 && calls == 2 && fail,
+        "second step error preserves last grant"
+    );
 }
 
 #[cfg(test)]

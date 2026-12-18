@@ -347,9 +347,19 @@ fn actual_completed_exit_rearms_abandoned_child_without_touching_pending_nodes_o
 fn handler_rearm_replays_tlc_ownership() -> TestResult {
     let rows = include_str!("../../../../tests/fixtures/handler_rearm.txt");
     let expected_names = [
+        "BodyAsking",
+        "BodyCancelled",
+        "BodyFailed",
+        "BodyPending",
+        "BodyRunning",
+        "BodySkipped",
+        "BodySucceeded",
+        "BodyWaiting",
         "ChainedHandlers",
         "ControlNotSucceeded",
         "ForeignHandler",
+        "HandlerAndControlPending",
+        "HandlerPending",
         "PCMismatch",
         "StartNotSucceeded",
         "SucceededBeforeSharedFailures",
@@ -359,8 +369,17 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
     for line in rows.lines() {
         let fields = line.split('|').collect::<Vec<_>>();
         assert_eq!(fields.len(), 9, "invalid TLC row: {line}");
-        let [name, initial_pc, initial_states, outcome, reason, final_pc, final_states,
-            value, taint] = fields.as_slice()
+        let [
+            name,
+            initial_pc,
+            initial_states,
+            outcome,
+            reason,
+            final_pc,
+            final_states,
+            value,
+            taint,
+        ] = fields.as_slice()
         else {
             return Err(format!("invalid TLC row: {line}").into());
         };
@@ -389,7 +408,10 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
             }
             assert_eq!(run, before, "refusal mutated frame in {name}");
             assert_eq!(run.pc(), StepIdx::new(initial_pc));
-            assert_eq!(run.read_slot(SlotIdx::new(0))?, &vb_core::SlotValue::I64(99));
+            assert_eq!(
+                run.read_slot(SlotIdx::new(0))?,
+                &vb_core::SlotValue::I64(99)
+            );
             assert_eq!(run.read_taint(SlotIdx::new(0))?, vb_core::Taint::Secret);
             assert_eq!(state_codes(&run)?, *final_states);
         }
@@ -399,17 +421,23 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
     Ok(())
 }
 
-fn replay_case(
-    name: &str,
-    pc: u16,
-    states: &str,
-) -> TestResult<(CompiledWorkflow, RunFrame)> {
+fn replay_case(name: &str, pc: u16, states: &str) -> TestResult<(CompiledWorkflow, RunFrame)> {
     let (first, second, third) = match name {
         "SucceededBeforeSharedFailures" => (None, Some(4), Some(4)),
         "ChainedHandlers" => (Some(2), Some(3), None),
-        "PCMismatch" => (Some(3), None, None),
-        "ControlNotSucceeded" => (Some(3), None, None),
-        "StartNotSucceeded" => (Some(3), None, None),
+        "BodyAsking"
+        | "BodyCancelled"
+        | "BodyFailed"
+        | "BodyPending"
+        | "BodyRunning"
+        | "BodySkipped"
+        | "BodySucceeded"
+        | "BodyWaiting"
+        | "PCMismatch"
+        | "ControlNotSucceeded"
+        | "StartNotSucceeded"
+        | "HandlerPending"
+        | "HandlerAndControlPending" => (Some(3), None, None),
         "ForeignHandler" => (Some(5), None, None),
         _ => return Err(format!("unknown TLC case {name}").into()),
     };
@@ -422,6 +450,17 @@ fn replay_case(
             'S' => run.mark_succeeded(StepIdx::new(raw as u16))?,
             'F' => run.mark_failed(StepIdx::new(raw as u16))?,
             'R' => run.mark_running(StepIdx::new(raw as u16))?,
+            'K' => run.mark_skipped(StepIdx::new(raw as u16))?,
+            'C' => run.mark_cancelled(StepIdx::new(raw as u16))?,
+            'A' | 'W' => {
+                let step = StepIdx::new(raw as u16);
+                run.mark_running(step)?;
+                if state == 'A' {
+                    run.mark_asking(step)?;
+                } else {
+                    run.mark_waiting(step)?;
+                }
+            }
             other => return Err(format!("invalid state code {other} in {name}").into()),
         }
     }
@@ -442,6 +481,10 @@ fn state_codes(run: &RunFrame) -> TestResult<String> {
                 StepState::Succeeded => 'S',
                 StepState::Failed => 'F',
                 StepState::Running => 'R',
+                StepState::Skipped => 'K',
+                StepState::Cancelled => 'C',
+                StepState::Asking => 'A',
+                StepState::Waiting => 'W',
                 state => return Err(format!("unexpected rearm test state {state:?}").into()),
             })
         })

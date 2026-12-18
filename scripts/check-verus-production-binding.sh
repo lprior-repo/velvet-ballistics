@@ -118,6 +118,15 @@ check_binding source retry_identity "$storage/recovery/retry_authority.rs" "$pro
 verify_production_body retry_identity "$proof" "$kernel" production::accepts retry_identity_contract
 strong_files+=("verification/verus/retry_identity.rs")
 core="$REPO_ROOT/crates/vb_core/src"
+proof="$VERIFICATION_DIR/step_state_machine.rs"
+check_binding source signal_mark "$core/engine/step.rs" "$proof" "$core/engine/signals/outcome.rs"
+verify_production_body signal_mark "$proof" "$core/engine/signals/outcome.rs" outcome::requested_mark apply_signal
+strong_files+=("verification/verus/step_state_machine.rs")
+proof="$VERIFICATION_DIR/step_budget.rs"
+check_binding source step_budget "$core/engine/signals.rs" "$proof" "$core/engine/signals/budget.rs"
+verify_production_body step_budget "$proof" "$core/engine/signals/budget.rs" \
+    budget::capped budget::take bounded_drive refused_preserves_state
+strong_files+=("verification/verus/step_budget.rs")
 proof="$VERIFICATION_DIR/taint_lattice.rs"
 check_binding source taint "$core/lib.rs" "$proof" "$core/value/taint.rs"
 verify_production_body taint "$proof" "$core/value/taint.rs" \

@@ -101,7 +101,7 @@ Replay(c) ==
       [] c \in {"ActionFailed","RuntimeActionFailed","IpcActionFailed"} ->
              <<"RetryFSM","retry_failure_model_replays_tlc_decisions">>
       [] c \in {"AskAnswered","IpcAskAnswered"} ->
-             <<"AskQueueAuthority","handle_ask_answer_batch_append_failures_leave_no_partial_rows">>
+             <<"AskCommit","handle_ask_answer_batch_append_failures_leave_no_partial_rows">>
       [] c = "ActivateOwnedSubmission" -> <<"OwnedActivation","owned_activation_replays_tlc_prefixes">>
       [] c = "Recover" -> <<"RecoverCommand","recover_command_replays_tlc_outcomes">>
       [] c = "Resume" -> <<"ResumeBoundary","resume_model_replays_tlc_journal_outcomes">>

@@ -11,15 +11,31 @@ mod timer;
 #[path = "dst-verus/writer.rs"]
 mod writer;
 
-use regex::Regex;
+use quote::quote;
 use serde::Deserialize;
 use std::io::Write;
 use std::{collections::BTreeMap, fs, io, path::Path, process::ExitCode};
 
 type Check = Result<(), Box<dyn std::error::Error>>;
 
-fn normalize(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+fn proof_body(
+    text: &str,
+    binding: syn::Item,
+    label: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let file = syn::parse_file(text)?;
+    if let [module, imports @ .., syn::Item::Macro(body)] = file.items.as_slice()
+        && file.attrs.is_empty()
+        && *module == binding
+        && imports
+            .iter()
+            .all(|item| matches!(item, syn::Item::Use(u) if u.attrs.is_empty()))
+        && body.attrs.is_empty()
+        && body.mac.path.is_ident("verus")
+    {
+        return Ok(body.mac.tokens.to_string());
+    }
+    Err(format!("ERROR: {label} proof path mismatch").into())
 }
 
 fn wired(file: &syn::File, expected: &str) -> Result<bool, syn::Error> {
@@ -31,7 +47,7 @@ fn wired(file: &syn::File, expected: &str) -> Result<bool, syn::Error> {
     Ok(items.next() == Some(&function) && items.next().is_none())
 }
 
-fn queue(source: &str, proof: &str, path: &Regex) -> Check {
+fn queue(source: &str, proof: &str) -> Check {
     let file = syn::parse_file(source)?;
     if !writer::external_module(&file, "selection") {
         return Err("ERROR: queue writer path override".into());
@@ -65,18 +81,19 @@ pub(super) fn selected_flush_len(
     if !wired(&file, expected)? {
         return Err("ERROR: queue selection wiring mismatch".into());
     }
-    let target =
-        r#"#[path = "../../crates/vb_storage/src/queue/writer/group/selection.rs"] mod selection;"#;
-    if !proof.contains(target) || path.find_iter(proof).count() != 1 {
-        return Err("ERROR: queue proof path mismatch".into());
-    }
-    if !proof.contains("let result = selection::select_group(0, span, pending, 1);") {
+    let target = syn::parse_quote! {
+        #[path = "../../crates/vb_storage/src/queue/writer/group/selection.rs"]
+        mod selection;
+    };
+    let body = proof_body(proof, target, "queue")?;
+    let call = quote!(let result = selection::select_group(0, span, pending, 1););
+    if body.matches(&call.to_string()).count() != 1 {
         return Err("ERROR: queue proof call mismatch".into());
     }
     Ok(())
 }
 
-fn reservation(source: &str, proof: &str, path: &Regex) -> Check {
+fn reservation(source: &str, proof: &str) -> Check {
     let file = syn::parse_file(source)?;
     if !writer::external_module(&file, "dimension") {
         return Err("ERROR: reservation production path mismatch".into());
@@ -121,17 +138,21 @@ fn reservation(source: &str, proof: &str, path: &Regex) -> Check {
     if !wired(&file, capacity)? {
         return Err("ERROR: reservation wiring mismatch".into());
     }
-    let target = r#"#[path = "../../crates/vb_core/src/budget/dimension.rs"] mod dimension;"#;
-    if !proof.contains(target) || path.find_iter(proof).count() != 1 {
-        return Err("ERROR: reservation proof path mismatch".into());
-    }
+    let target = syn::parse_quote! {
+        #[path = "../../crates/vb_core/src/budget/dimension.rs"]
+        mod dimension;
+    };
+    let body = proof_body(proof, target, "reservation")?;
     let calls = [
-        "match dimension::add_dim(current, requested, ())",
-        "Ok(total) if dimension::fits(total, limit) => (true, total)",
-        "let (accepted, total) = reserve(current, requested, limit);",
-        "dimension::sub_dim(total, requested, ())",
+        quote!(match dimension::add_dim(current, requested, ())),
+        quote!(Ok(total) if dimension::fits(total, limit) => (true, total)),
+        quote!(let (accepted, total) = reserve(current, requested, limit);),
+        quote!(dimension::sub_dim(total, requested, ())),
     ];
-    if calls.iter().any(|call| proof.matches(*call).count() != 1) {
+    if calls
+        .iter()
+        .any(|call| body.matches(&call.to_string()).count() != 1)
+    {
         return Err("ERROR: reservation proof call mismatch".into());
     }
     Ok(())
@@ -207,7 +228,7 @@ fn frame(caller: &Path, proof: &str) -> Check {
         .join("parts/impl_004_state_machines.rs");
     let file = syn::parse_file(&fs::read_to_string(part)?)?;
     let expected: syn::ImplItem = syn::parse_quote! {
-        fn write_step_state(&mut self, step: StepIdx, state: StepState) -> CoreResult<()> {
+        pub(crate) fn write_step_state(&mut self, step: StepIdx, state: StepState) -> CoreResult<()> {
             let Some(current) = self.states.get_mut(step.as_usize()) else {
                 return Err(CoreError::StepStateOutOfBounds { step });
             };
@@ -215,7 +236,7 @@ fn frame(caller: &Path, proof: &str) -> Check {
                 Ok(())
             } else {
                 Err(CoreError::InternalInvariantViolation {
-                    reason: "invalid_state_transition".into(),
+                    reason: crate::errors::InvariantKind::InvalidStateTransition,
                 })
             }
         }
@@ -325,25 +346,118 @@ fn direct(label: &str, caller: &Path, proof: &str) -> Check {
     Ok(())
 }
 
+fn step_budget(caller: &Path, proof: &str) -> Check {
+    let engine = caller.parent().ok_or("missing engine source")?;
+    let core = engine.parent().ok_or("missing core source")?;
+    let signals = syn::parse_file(&fs::read_to_string(caller)?)?;
+    let root = syn::parse_file(&fs::read_to_string(core.join("lib.rs"))?)?;
+    let exports = syn::parse_file(&fs::read_to_string(engine.with_extension("rs"))?)?;
+    let binding: syn::Item = syn::parse_quote!(
+        #[path = "../../crates/vb_core/src/engine/signals/budget.rs"]
+        mod budget;
+    );
+    if !writer::external_module(&root, "engine")
+        || !writer::external_module(&exports, "signals")
+        || !writer::external_module(&signals, "budget")
+        || !syn::parse_file(proof)?.items.contains(&binding)
+        || !exports.items.contains(&syn::parse_quote!(
+            pub use signals::{EngineSignal, StepBudget};
+        ))
+    {
+        return Err("ERROR: step budget module mismatch".into());
+    }
+    let expected: syn::ItemImpl = syn::parse_quote! { impl StepBudget {
+    #[must_use]
+    pub const fn new(value: u64) -> Self {
+        Self { remaining: budget::capped(value, MAX_STEP_BUDGET), }
+    }
+
+    pub fn try_take(&mut self) -> Result<bool, EngineError> {
+        budget::take(&mut self.remaining, MAX_STEP_BUDGET).ok_or(EngineError::StepCounterOverflow)
+    }
+
+    #[must_use]
+    pub const fn remaining(&self) -> u64 { self.remaining }
+    }};
+    let methods = signals
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            syn::Item::Impl(block)
+                if block.attrs.is_empty()
+                    && block.trait_.is_none()
+                    && block.self_ty == expected.self_ty =>
+            {
+                Some(&block.items)
+            }
+            _ => None,
+        })
+        .flatten()
+        .collect::<Vec<_>>();
+    if expected.items.iter().any(|item| !methods.contains(&item)) {
+        return Err("ERROR: step budget wiring mismatch".into());
+    }
+    Ok(())
+}
+
+fn signal_mark(caller: &Path, proof: &str) -> Check {
+    let engine = caller.parent().ok_or("missing engine source")?;
+    let signals = syn::parse_file(&fs::read_to_string(engine.join("signals.rs"))?)?;
+    let exports = syn::parse_file(&fs::read_to_string(engine.with_extension("rs"))?)?;
+    let step = syn::parse_file(&fs::read_to_string(caller)?)?;
+    let proof = syn::parse_file(proof)?;
+    let include = syn::parse_quote!(include!("signals/outcome.rs"););
+    let binding = syn::parse_quote!(
+        #[path = "../../crates/vb_core/src/engine/signals/outcome.rs"]
+        mod outcome;
+    );
+    if !writer::external_module(&exports, "step")
+        || !signals.items.contains(&include)
+        || !proof.items.contains(&binding)
+        || !proof.items.contains(&syn::parse_quote!(
+            mod frame_marks;
+        ))
+        || !proof.items.contains(&syn::parse_quote!(
+            pub use frame_marks::transition as frame;
+        ))
+    {
+        return Err("ERROR: signal source mismatch".into());
+    }
+    let expected: syn::Stmt = syn::parse_quote! {     if let Some(state) = super::signals::requested_mark(&signal) {
+        run.write_step_state(pc, state)?;
+    } };
+    let end: syn::Expr = syn::parse_quote!(Ok(signal));
+    let mut entries = step.items.iter().filter_map(|item| match item {
+        syn::Item::Fn(f) if f.sig.ident == "step_once" => Some(f),
+        _ => None,
+    });
+    if !matches!(entries.next(), Some(f) if f.attrs.is_empty() && matches!(f.block.stmts.as_slice(), [.., mark, syn::Stmt::Expr(result, None)] if mark == &expected && result == &end))
+        || entries.next().is_some()
+    {
+        return Err("ERROR: signal mark wiring mismatch".into());
+    }
+    Ok(())
+}
+
 fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
     for file in [caller, proof, body] {
         if !Path::new(file).is_file() {
             return Err(format!("ERROR: missing {label} source {file}").into());
         }
     }
-    let path = Regex::new(r"\bpath\s*=")?;
     let source = fs::read_to_string(proof)?;
-    let wrapper = normalize(&source);
     match label {
-        "queue" => queue(&fs::read_to_string(caller)?, &wrapper, &path),
-        "reservation" => reservation(&fs::read_to_string(caller)?, &wrapper, &path),
-        "timer" => timer::check(Path::new(caller), &source, &path),
-        "frame" => frame(Path::new(caller), &wrapper),
-        "terminal" => terminal::check(Path::new(caller), &wrapper),
-        "runtime" => runtime(Path::new(caller), &wrapper),
-        "retry" => retry::check(Path::new(caller), &wrapper),
+        "queue" => queue(&fs::read_to_string(caller)?, &source),
+        "reservation" => reservation(&fs::read_to_string(caller)?, &source),
+        "timer" => timer::check(Path::new(caller), &source),
+        "frame" => frame(Path::new(caller), &source),
+        "terminal" => terminal::check(Path::new(caller), &source),
+        "runtime" => runtime(Path::new(caller), &source),
+        "retry" => retry::check(Path::new(caller), &source),
         "retry_identity" => retry::identity(Path::new(caller), &source),
-        "identity" => identity::check(Path::new(caller), &wrapper),
+        "signal_mark" => signal_mark(Path::new(caller), &source),
+        "step_budget" => step_budget(Path::new(caller), &source),
+        "identity" => identity::check(Path::new(caller), &source),
         "taint" | "recovery" => direct(label, Path::new(caller), &source),
         _ => Err("unknown source label".into()),
     }
@@ -437,7 +551,10 @@ fn failure(body: &str) -> Check {
         2
     } else if body.ends_with("/lifecycle/terminal.rs") {
         3
-    } else if body.ends_with("/dimension.rs") || body.ends_with("/action/retry.rs") {
+    } else if body.ends_with("/dimension.rs")
+        || body.ends_with("/action/retry.rs")
+        || body.ends_with("/signals/budget.rs")
+    {
         4
     } else if body.ends_with("/shard/timer_authority.rs") {
         5

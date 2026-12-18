@@ -165,6 +165,8 @@ pub(crate) fn run_group(
 ) -> Result<String, String> {
     let mut cmd = Command::new("cargo");
     cmd.current_dir(root())
+        .env_remove("VB_DST_IPC_REPLAY")
+        .env_remove("VB_DST_NETWORK_REPLAY")
         .args(["test", "--locked", "-p", package])
         .args(targets)
         .arg("--")
@@ -192,7 +194,40 @@ pub(crate) fn run_group(
 
 pub(super) fn inventory() -> Result<(), String> {
     super::control_binding::check(root())?;
+    let replays = super::control_binding::engine::REPLAYS;
+    let log = run_group("vb_runtime", &["--lib"], replays, &[])?;
+    let mut passed = Passed::default();
+    passed.record(&log);
+    for name in replays {
+        passed.require_exact(name)?;
+    }
+    write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())?;
     for (package, target, name) in [
+        (
+            "vb_core",
+            "--lib",
+            "engine::signals::tests::drive_budget_replays_tlc_consumption",
+        ),
+        (
+            "vb_core",
+            "--lib",
+            "frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges",
+        ),
+        (
+            "vb_core",
+            "--lib",
+            "engine::step::tests_state::step_once_signal_maps_to_correct_state",
+        ),
+        (
+            "vb_runtime",
+            "--lib",
+            "shard::lifecycle::tests::handle_ask_answer_batch_append_failures_leave_no_partial_rows",
+        ),
+        (
+            WORKSPACE,
+            "--test=dst_ingress",
+            "durable::ipc_durability_replays_tlc_acknowledgements",
+        ),
         (
             "vb_runtime",
             "--lib",
@@ -230,18 +265,35 @@ pub(super) fn inventory() -> Result<(), String> {
 }
 
 pub(super) fn replay_network(path: &Path) -> Result<(), String> {
-    let name = "network_archive_rejects_changed_durability_and_ack_order";
+    replay_archive(
+        path,
+        "--test=dst_lifecycle_network",
+        "network_archive_rejects_changed_durability_and_ack_order",
+        "VB_DST_NETWORK_REPLAY",
+    )
+}
+
+pub(super) fn replay_ipc(path: &Path) -> Result<(), String> {
+    replay_archive(
+        path,
+        "--test=dst_ingress",
+        "durable::ipc_durability_replays_tlc_acknowledgements",
+        "VB_DST_IPC_REPLAY",
+    )
+}
+
+fn replay_archive(path: &Path, target: &str, name: &str, key: &str) -> Result<(), String> {
     let file = path.canonicalize().map_err(|e| e.to_string())?;
     let path = file.to_str().ok_or("non-UTF8 network trace path")?;
     let log = run_group(
         WORKSPACE,
-        &["--test=dst_lifecycle_network"],
+        &[target],
         &[name, "--exact"],
-        &[("VB_DST_NETWORK_REPLAY", path.to_owned())],
+        &[(key, path.to_owned())],
     )?;
     let mut passed = Passed::default();
     passed.record(&log);
-    passed.require(name)?;
+    passed.require_exact(name)?;
     write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())
 }
 
@@ -257,6 +309,7 @@ impl Campaign {
         let log = run_group(package, targets, flags, &env)?;
         write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())?;
         if package == "vb_core"
+            && targets.contains(&"--test=aggregate_usage_dimensions")
             && !log.contains(
                 "test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;",
             )
@@ -330,6 +383,18 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         &["--test=aggregate_usage_dimensions", "--test=taint_model"],
         &[],
     )?;
+    run.test(
+        "vb_core",
+        &["--lib"],
+        &[
+            "engine::signals::tests::drive_budget_replays_tlc_consumption",
+            "engine::run_loop::tests::",
+            "engine::step::tests_state::step_once_signal_maps_to_correct_state",
+            "frame::tests_and_verification::tests::checked_state_writes_only_change_the_requested_cell_on_success",
+            "frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges",
+            "frame::tests_and_verification::tests::frame_new_slot_count_zero_creates_valid_frame_with_empty_slots",
+        ],
+    )?;
     run.test("vb_runtime", RUNTIME_ARGS, &[])?;
     run.test(
         "vb_runtime",
@@ -353,6 +418,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "registered_model_replays_tlc_receipts",
             "owned_activation_replays_tlc_prefixes",
             "handler_rearm_replays_tlc_ownership",
+            "_drive_replays_tlc_edges",
             "recover_command_replays_tlc_outcomes",
             "timer_dst_",
             "strict_restart_matrix_",
@@ -461,6 +527,14 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "reactor_model_replays_tlc_io",
             "header_model_replays_tlc_precedence",
             "ipc_dispatch_replays_tlc_inputs",
+        ],
+    )?;
+    run.test(
+        WORKSPACE,
+        &["--test", "shipping_suspension_recovery"],
+        &[
+            "ask::recovered_open_ask_keeps_its_ticket_and_the_answer_completes_the_run",
+            "--exact",
         ],
     )?;
     run.test(

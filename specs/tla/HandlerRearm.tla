@@ -2,11 +2,14 @@
 EXTENDS Integers, Sequences, TLC
 
 Steps == 0..5
-Cases == 1..6
+BodyStates == <<"Pending", "Succeeded", "Failed", "Running",
+                "Skipped", "Waiting", "Asking", "Cancelled">>
+LastCase == 8 + Len(BodyStates)
+Cases == 1..LastCase
 Body == 1
 Control == 4
 NoHandler == -1
-StepStates == {"Pending", "Succeeded", "Failed", "Running"}
+StepStates == {BodyStates[i] : i \in DOMAIN BodyStates}
 
 VARIABLES caseId, phase, pc, states, handlers, outcome, error,
           slotValue, slotTaint, beforePc, beforeStates, beforeSlotValue, beforeSlotTaint
@@ -19,6 +22,9 @@ CaseName(c) == CASE c = 1 -> "SucceededBeforeSharedFailures"
                  [] c = 4 -> "ControlNotSucceeded"
                  [] c = 5 -> "StartNotSucceeded"
                  [] c = 6 -> "ForeignHandler"
+                 [] c = 7 -> "HandlerPending"
+                 [] c = 8 -> "HandlerAndControlPending"
+                 [] OTHER -> "Body" \o BodyStates[c - 8]
 
 InitialPC(c) == IF c = 3 THEN 2 ELSE Body
 InitialStates(c) ==
@@ -41,14 +47,21 @@ InitialStates(c) ==
                    [] i = 3 -> "Succeeded"
                    [] i = 4 -> "Succeeded"
                    [] OTHER -> "Pending"
-          [] c = 4 ->
+          [] c \in {4, 7, 8} ->
                  CASE i = 0 -> "Succeeded"
                    [] i = 1 -> "Failed"
+                   [] c = 4 /\ i = 3 -> "Succeeded"
+                   [] c = 7 /\ i = 4 -> "Succeeded"
                    [] OTHER -> "Pending"
           [] c = 5 ->
                  CASE i = 0 -> "Pending"
                    [] i = 1 -> "Failed"
                    [] i \in {3, 4} -> "Succeeded"
+                   [] OTHER -> "Pending"
+          [] c > 8 ->
+                 CASE i \in {0, 3, 4} -> "Succeeded"
+                   [] i = 1 -> "Failed"
+                   [] i = 2 -> BodyStates[c - 8]
                    [] OTHER -> "Pending"
           [] OTHER ->
                  CASE i \in {0, 3, 4, 5} -> "Succeeded"
@@ -59,7 +72,7 @@ InitialHandlers(c) ==
         IF c = 1 /\ i \in {2, 3} THEN 4
         ELSE IF c = 2 /\ i = 1 THEN 2
         ELSE IF c = 2 /\ i = 2 THEN 3
-        ELSE IF c \in {3, 4, 5} /\ i = 1 THEN 3
+        ELSE IF (c \in {3, 4, 5, 7, 8} \/ c > 8) /\ i = 1 THEN 3
         ELSE IF c = 6 /\ i = 1 THEN 5
         ELSE NoHandler]
 
@@ -98,6 +111,10 @@ StateCode(s) == CASE s = "Pending" -> "P"
                     [] s = "Succeeded" -> "S"
                     [] s = "Failed" -> "F"
                     [] s = "Running" -> "R"
+                    [] s = "Skipped" -> "K"
+                    [] s = "Waiting" -> "W"
+                    [] s = "Asking" -> "A"
+                    [] s = "Cancelled" -> "C"
 RECURSIVE FrameCode(_, _)
 FrameCode(i, stateMap) ==
     IF i > 5 THEN "" ELSE StateCode(stateMap[i]) \o FrameCode(i + 1, stateMap)
@@ -144,7 +161,7 @@ Evaluate ==
 
 LoadNext ==
     /\ phase = "Recorded"
-    /\ caseId < 6
+    /\ caseId < LastCase
     /\ caseId' = caseId + 1
     /\ phase' = "Ready"
     /\ pc' = InitialPC(caseId + 1)
@@ -161,7 +178,7 @@ LoadNext ==
 
 FinishCases ==
     /\ phase = "Recorded"
-    /\ caseId = 6
+    /\ caseId = LastCase
     /\ phase' = "Done"
     /\ UNCHANGED <<caseId, pc, states, handlers, outcome, error,
                     slotValue, slotTaint, beforePc, beforeStates,
