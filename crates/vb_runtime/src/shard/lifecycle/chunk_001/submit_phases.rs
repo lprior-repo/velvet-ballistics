@@ -81,14 +81,8 @@ impl Shard {
         if self.control.shutting_down {
             return Err(RuntimeError::ShutdownInProgress);
         }
-        if self.terminal_runs_contains(run) {
+        if self.terminal_runs_contains(run) || self.run_state_contains(run) {
             return Err(RuntimeError::RunAlreadyExists);
-        }
-        validate_capacity(self, run)?;
-        // This owner-side path cannot overtake queued commands or use their
-        // reserved capacity. The caller may retry after the shard ticks.
-        if !self.command_queue.is_empty() {
-            return Err(RuntimeError::QueueFull);
         }
         if let Some(journal) = self.journal.storage_journal()
             && (journal.run_header(run)?.is_some()
@@ -97,6 +91,10 @@ impl Shard {
                     .is_some())
         {
             return Err(RuntimeError::RunAlreadyExists);
+        }
+        validate_capacity(self, run)?;
+        if !self.command_queue.is_empty() {
+            return Err(RuntimeError::QueueFull);
         }
         Ok(())
     }

@@ -23,7 +23,8 @@ commands:
   action     <list|inspect <action_name>> [--registry <registered|empty|uninitialized>] [--emit text|yaml|postcard]
   bench-run  <workflow.yaml> [--emit text|yaml|postcard]
   doctor     [--db <path>] [--emit text|yaml|postcard]
-  answer     <run_id> --slot <N> --value <file> --db <path> [--emit text|yaml|postcard]
+  inspect-pending-ask <run_id> --db <path> [--emit text|yaml|postcard]
+  answer     <run_id> --slot <N> --boundary-seq <N> --value <file> --db <path> [--emit text|yaml|postcard]
   graph      <workflow.yaml> [--emit text|yaml|postcard]
   diff       <run_a> <run_b> --db <path> [--emit text|yaml|postcard]
   diff       <workflow.yaml> (--against <old.yaml> | --db <path>) [--emit text|yaml|postcard]  (exit 0 no semantic change, 1 changed, 2 error)

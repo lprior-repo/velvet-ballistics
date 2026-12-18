@@ -46,6 +46,11 @@ pub(crate) mod scenarios {
 
     include!("runtime_tests/gate_bound_deadline.rs");
 
+    mod gate_lifecycle_model {
+        use super::*;
+        include!("runtime_tests/gate_lifecycle_model.rs");
+    }
+
     include!("runtime_tests/migrated_run_methods.rs");
 
     include!("runtime_tests/migration_quota_regressions.rs");
@@ -55,6 +60,38 @@ pub(crate) mod scenarios {
     include!("runtime_tests/migration_route_priority_regressions.rs");
 
     include!("runtime_tests/counters_scheduler_and_queues.rs");
+
+    mod ownership_model {
+        use super::*;
+        include!("runtime_tests/ownership_model.rs");
+    }
+
+    mod timer_custody {
+        use super::*;
+        include!("runtime_tests/timer_custody.rs");
+    }
+
+    mod admission_ack {
+        use super::*;
+        include!("runtime_tests/admission_ack.rs");
+    }
+
+    mod owned_activation_model {
+        use super::*;
+        include!("runtime_tests/owned_activation_model.rs");
+    }
+
+    mod submission_model {
+        use super::*;
+        include!("runtime_tests/submission_model.rs");
+    }
+
+    use crate::runtime::batch_port;
+
+    mod attempt_model {
+        use super::*;
+        include!("runtime_tests/attempt_model.rs");
+    }
 
     include!("runtime_tests/resource_depth_regressions.rs");
 
@@ -70,6 +107,16 @@ pub(crate) mod scenarios {
     mod retry_dst {
         use super::*;
         include!("runtime_tests/retry_dst.rs");
+    }
+
+    mod retry_failure_model {
+        use super::*;
+        include!("runtime_tests/retry_failure_model.rs");
+    }
+
+    mod action_boundary_model {
+        use super::*;
+        include!("runtime_tests/action_boundary_model.rs");
     }
 
     include!("runtime_tests/recovery_verifier_contract_tests.rs");

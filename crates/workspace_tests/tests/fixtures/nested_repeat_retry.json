@@ -1,0 +1,163 @@
+{
+  "tickets": [
+    [
+      2,
+      1
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      12,
+      1
+    ],
+    [
+      15,
+      1
+    ],
+    [
+      15,
+      2
+    ]
+  ],
+  "final_charge": 23,
+  "cuts": [
+    {
+      "cut": "Issued",
+      "proposal": 14,
+      "accepted": false,
+      "charge": 15
+    },
+    {
+      "cut": "Issued",
+      "proposal": 15,
+      "accepted": true,
+      "charge": 15
+    },
+    {
+      "cut": "Issued",
+      "proposal": 16,
+      "accepted": false,
+      "charge": 15
+    },
+    {
+      "cut": "Timer",
+      "proposal": 14,
+      "accepted": false,
+      "charge": 15
+    },
+    {
+      "cut": "Timer",
+      "proposal": 15,
+      "accepted": true,
+      "charge": 15
+    },
+    {
+      "cut": "Timer",
+      "proposal": 16,
+      "accepted": false,
+      "charge": 15
+    }
+  ],
+  "handler_cases": [
+    {
+      "case": "abandoned",
+      "accepted": false,
+      "events": [
+        "RetryIssued",
+        "Abandoned",
+        "HandlerStart",
+        "HandlerWrite",
+        "HandlerSucceeded",
+        "JoinStart",
+        "JoinWrite",
+        "JoinSucceeded",
+        "CopyStart",
+        "CopyWrite",
+        "CopySucceeded",
+        "RepeatStart",
+        "RepeatWrite",
+        "Backedge",
+        "BodyStart",
+        "FreshTicket"
+      ]
+    },
+    {
+      "case": "foreign_backedge",
+      "accepted": false,
+      "events": [
+        "RetryIssued",
+        "CapacityFailure",
+        "HandlerStart",
+        "HandlerWrite",
+        "HandlerSucceeded",
+        "JoinStart",
+        "JoinWrite",
+        "JoinSucceeded",
+        "CopyStart",
+        "CopyWrite",
+        "CopySucceeded",
+        "ForeignCheck",
+        "RepeatWrite",
+        "Backedge",
+        "BodyStart",
+        "FreshTicket"
+      ]
+    },
+    {
+      "case": "foreign_handler",
+      "accepted": false,
+      "events": [
+        "RetryIssued",
+        "CapacityFailure",
+        "ForeignStart",
+        "HandlerWrite",
+        "HandlerSucceeded",
+        "JoinStart",
+        "JoinWrite",
+        "JoinSucceeded",
+        "CopyStart",
+        "CopyWrite",
+        "CopySucceeded",
+        "RepeatStart",
+        "RepeatWrite",
+        "Backedge",
+        "BodyStart",
+        "FreshTicket"
+      ]
+    },
+    {
+      "case": "owned",
+      "accepted": true,
+      "events": [
+        "RetryIssued",
+        "CapacityFailure",
+        "HandlerStart",
+        "HandlerWrite",
+        "HandlerSucceeded",
+        "JoinStart",
+        "JoinWrite",
+        "JoinSucceeded",
+        "CopyStart",
+        "CopyWrite",
+        "CopySucceeded",
+        "RepeatStart",
+        "RepeatWrite",
+        "Backedge",
+        "BodyStart",
+        "FreshTicket"
+      ]
+    },
+    {
+      "case": "unhandled",
+      "accepted": false,
+      "events": [
+        "RetryIssued",
+        "CapacityFailure",
+        "RunFailed",
+        "RetryCheckpoint"
+      ]
+    }
+  ]
+}

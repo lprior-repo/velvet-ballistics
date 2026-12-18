@@ -77,6 +77,23 @@ impl Driver<'_> {
             E::ActionScheduledTicket { .. } | E::ActionCompletedEnvelope { .. } => {
                 self.apply_action_event(event)
             }
+            E::RetryTimerScheduled { timer, .. }
+                if self
+                    .retry_ticket
+                    .is_some_and(|ticket| ticket.attempt == timer.next_attempt)
+                    && self.active.is_none() =>
+            {
+                self.settled_retry_fence = Some(timer.failed_ticket.fencing_token);
+                Ok(())
+            }
+            E::WaitResolvedEvent { step, attempt, .. }
+                if self.settled_retry_fence.is_some()
+                    && self.retry_ticket.is_some_and(|ticket| {
+                        ticket.step == *step && ticket.run_attempt == *attempt
+                    }) =>
+            {
+                Ok(())
+            }
             E::WaitScheduledEvent { .. } | E::WaitResolvedEvent { .. } => {
                 self.apply_wait_event(event)
             }

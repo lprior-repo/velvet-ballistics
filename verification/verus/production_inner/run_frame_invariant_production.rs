@@ -1,7 +1,4 @@
-//      `use crate::value::{SlotCell, SlotValue, Taint}` in `crates/vb_core/src/frame.rs:5` are not
-// DRIFT POLICY: Review this mirror whenever the source ranges below
-// `crates/vb_core/src/frame.rs:58-68`
-// Production `crates/vb_core/src/frame.rs:58-68`
+// DRIFT POLICY: `crates/vb_core/src/frame.rs:14-24`
 // Production `crates/vb_core/src/value/taint.rs:16-22`
 // Production `crates/vb_core/src/value/taint.rs:26-29`
 // Production `crates/vb_core/src/frame/parts/impl_001_construct.rs:1-31`
@@ -88,7 +85,6 @@ pub enum Taint {
     TimeDependent = 4,
 }
 
-// Mirror of `SlotValue` at `crates/vb_core/src/value/slot.rs:13-22`. The
 #[derive(Clone, Copy)]
 pub enum SlotValue {
     Null,
@@ -107,7 +103,6 @@ pub enum SlotCell {
     Value { value: SlotValue, taint: Taint },
 }
 
-// (`crates/vb_core/src/errors.rs:102-104`); the mirror mirrors only the
 #[derive(Clone)]
 pub enum CoreError {
     InvalidCompiledWorkflow { reason: &'static str },
@@ -119,21 +114,8 @@ pub enum CoreError {
 // at `crates/vb_core/src/errors.rs:14`.
 pub type CoreResult<T> = Result<T, CoreError>;
 
-// StepState — mirror of `crates/vb_core/src/frame.rs:10-19`
-// `crates/vb_core/src/frame.rs:10-19`. The 8 variants are the exact set
-#[derive(Clone, Copy)]
-pub enum StepState {
-    Pending,
-    Running,
-    Succeeded,
-    Failed,
-    Skipped,
-    Waiting,
-    Asking,
-    Cancelled,
-}
+pub use crate::frame_marks::transition::StepState;
 
-// RunFrame — mirror of `crates/vb_core/src/frame.rs:58-68`
 pub struct RunFrame {
     pub run_id: RunId,
     pub pc: StepIdx,
@@ -263,15 +245,7 @@ pub fn run_frame_write_slot_with_taint(
     taint: Taint,
 ) -> CoreResult<()> {
     let index = slot.as_usize();
-    let cell = frame.cells.get_mut(index).ok_or(CoreError::SlotOutOfBounds { slot }).map_err(
-        |error|
-            match error {
-                CoreError::SlotOutOfBounds { .. } => CoreError::InvalidCompiledWorkflow {
-                    reason: "slot_index_out_of_bounds",
-                },
-                other => other,
-            },
-    )?;
+    let cell = frame.cells.get_mut(index).ok_or(CoreError::SlotOutOfBounds { slot })?;
     *cell = SlotCell::Value { value, taint };
     Ok(())
 }
@@ -306,47 +280,4 @@ pub fn run_frame_taint_snapshot(frame: &RunFrame) -> Vec<Taint> {
     ).collect()
 }
 
-// `crates/vb_core/src/frame.rs:25-55`. Pure decision fn (no Result).
-// `crates/vb_core/src/frame.rs:25-55`; correspondence requires review.
-#[verifier::external]
-pub fn is_valid_step_state_transition(current: StepState, new: StepState) -> bool {
-    if step_state_eq(current, new) {
-        return true;
-    }
-    // `crates/vb_core/src/frame.rs:29-48`. Drift between this list and
-
-    step_state_eq(current, StepState::Pending) && step_state_eq(new, StepState::Running)
-        || step_state_eq(current, StepState::Pending) && step_state_eq(new, StepState::Succeeded)
-        || step_state_eq(current, StepState::Pending) && step_state_eq(new, StepState::Failed)
-        || step_state_eq(current, StepState::Pending) && step_state_eq(new, StepState::Cancelled)
-        || step_state_eq(current, StepState::Pending) && step_state_eq(new, StepState::Skipped)
-        || step_state_eq(current, StepState::Running) && step_state_eq(new, StepState::Succeeded)
-        || step_state_eq(current, StepState::Running) && step_state_eq(new, StepState::Failed)
-        || step_state_eq(current, StepState::Running) && step_state_eq(new, StepState::Waiting)
-        || step_state_eq(current, StepState::Running) && step_state_eq(new, StepState::Asking)
-        || step_state_eq(current, StepState::Running) && step_state_eq(new, StepState::Cancelled)
-        || step_state_eq(current, StepState::Running) && step_state_eq(new, StepState::Skipped)
-        || step_state_eq(current, StepState::Waiting) && step_state_eq(new, StepState::Running)
-        || step_state_eq(current, StepState::Asking) && step_state_eq(new, StepState::Running)
-        || step_state_eq(current, StepState::Succeeded) && step_state_eq(new, StepState::Succeeded)
-        || step_state_eq(current, StepState::Succeeded) && step_state_eq(new, StepState::Pending)
-        || step_state_eq(current, StepState::Failed) && step_state_eq(new, StepState::Failed)
-        || step_state_eq(current, StepState::Cancelled) && step_state_eq(new, StepState::Cancelled)
-        || step_state_eq(current, StepState::Skipped) && step_state_eq(new, StepState::Skipped)
-}
-
-pub fn step_state_eq(a: StepState, b: StepState) -> bool {
-    matches!(
-        (a, b),
-        (StepState::Pending, StepState::Pending)
-            | (StepState::Running, StepState::Running)
-            | (StepState::Succeeded, StepState::Succeeded)
-            | (StepState::Failed, StepState::Failed)
-            | (StepState::Skipped, StepState::Skipped)
-            | (StepState::Waiting, StepState::Waiting)
-            | (StepState::Asking, StepState::Asking)
-            | (StepState::Cancelled, StepState::Cancelled)
-    )
-}
-
-}
+} // verus!

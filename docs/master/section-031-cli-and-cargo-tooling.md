@@ -36,7 +36,8 @@ velvet-ballistics events <run-id> --db <path> --limit <n> [--cursor <cursor>] [-
 velvet-ballistics replay <run-id> --db <path> [--emit json|postcard]
 velvet-ballistics incident <run-id> --db <path> [--emit json|postcard]
 velvet-ballistics cancel <run-id> --db <path> [--emit json|postcard]
-velvet-ballistics answer <run-id> --ask <ask-id> --value-bin <file> --db <path> [--emit json|postcard]
+velvet-ballistics inspect-pending-ask <run-id> --db <path> [--emit text|yaml|postcard]
+velvet-ballistics answer <run-id> --slot <slot-id> --boundary-seq <seq> --value <file> --db <path> [--emit text|yaml|postcard]
 velvet-ballistics action list --emit json
 velvet-ballistics action inspect <action> --emit json
 velvet-ballistics system status --emit json

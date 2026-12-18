@@ -796,7 +796,7 @@ fn command_completion_falls_back_to_single_run_failed_when_journal_budget_exceed
 }
 
 #[test]
-fn command_legacy_completion_charges_journal_bytes() -> TestCaseResult {
+fn refused_step_only_completion_charges_no_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -804,25 +804,22 @@ fn command_legacy_completion_charges_journal_bytes() -> TestCaseResult {
         .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(783);
     submit_run(&mut shard, run, wf, &[(SlotIdx::ZERO, SlotValue::I64(0))]);
+    let bytes = counter_before(&shard, run).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let before = require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
+    shard.enqueue(ShardCommand::ActionCompletedLegacy {
+        run,
+        step: StepIdx::ZERO,
+    })?;
+    proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
     proptest::prop_assert_eq!(
-        shard.enqueue(ShardCommand::ActionCompletedLegacy {
-            run,
-            step: StepIdx::ZERO,
-        }),
-        Ok(())
+        require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?,
+        before
     );
-    proptest::prop_assert_eq!(shard.tick(), Ok(true));
-    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 0);
-    let events = require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
-    proptest::prop_assert!(
-        events.iter().any(|event| matches!(
-            event,
-            RuntimeJournalEvent::StepSucceeded { run: r, step, .. }
-                if *r == run && *step == StepIdx::ZERO
-        )),
-        "legacy completion must journal StepSucceeded for the completed step: {events:?}"
+    proptest::prop_assert_eq!(
+        counter_before(&shard, run).map_err(proptest::test_runner::TestCaseError::fail)?,
+        bytes
     );
-    assert_counter_matches_journal(&shard, &journal, run)
+    Ok(())
 }
 
 #[test]

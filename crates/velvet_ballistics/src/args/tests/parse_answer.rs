@@ -26,14 +26,17 @@ fn parse_answer_rejects_legacy_step_and_accepts_canonical_slot_selector() {
         "41",
         "--slot",
         "2",
+        "--boundary-seq",
+        "18446744073709551615",
         "--value",
         "slot.bin",
         "--db",
         "run.db",
     ]));
     assert!(
-        matches!(slot, Ok(Command::Answer { selector: crate::args::AnswerSelector::Slot(slot), value_file, .. })
-        if slot.get() == 2 && value_file == std::path::Path::new("slot.bin"))
+        matches!(slot, Ok(Command::Answer { selector, value_file, .. })
+        if selector.slot.get() == 2 && selector.boundary_seq == u64::MAX
+            && value_file == std::path::Path::new("slot.bin"))
     );
 }
 
@@ -93,4 +96,16 @@ fn parse_answer_rejects_slot_overflow_and_duplicate_selector() {
     assert!(
         matches!(duplicate, Err(ParseError::InvalidArgument(ref reason)) if reason == "duplicate flag: --slot")
     );
+}
+
+#[test]
+fn parse_answer_requires_one_valid_boundary_sequence() {
+    let base = ["velvet-ballistics", "answer", "41", "--slot", "2", "--value", "slot.bin", "--db", "run.db"];
+    assert_eq!(parse_args(&args(&base)), Err(ParseError::MissingArgument("--boundary-seq")));
+    for raw in ["bad", "18446744073709551616", "-1"] {
+        let tokens: Vec<_> = base.into_iter().chain(["--boundary-seq", raw]).collect();
+        assert!(parse_args(&args(&tokens)).is_err());
+    }
+    let tokens: Vec<_> = base.into_iter().chain(["--boundary-seq", "0", "--boundary-seq", "1"]).collect();
+    assert_eq!(parse_args(&args(&tokens)), Err(ParseError::InvalidArgument("duplicate flag: --boundary-seq".into())));
 }

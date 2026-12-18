@@ -1,42 +1,34 @@
-//! Pure checks over captured libtest output, the required-name manifest and the
-//! revision gate. They never run Cargo, so each rule has a direct unit test.
 use std::collections::BTreeSet;
 
-/// Tests that may report `ignored` inside a campaign group. Each one runs separately
-/// with `--ignored --exact`, so the campaign must not count the skipped report as a pass.
 pub(super) const ALLOWED_IGNORED: &[&str] = &[
     "queue::writer::crash_dst::child_flush",
     "queue::writer::crash_dst::replay_survives_second_crash",
     "queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups",
 ];
 
-/// The manifest may only grow. Lowering this constant is a reviewable regression.
-pub(super) const REQUIRED_MINIMUM: usize = 121;
+const REQUIRED_DIGEST: &str = "d20861081153c0b85c6f59f9625b22b0d0e3f8c7e8868d66462a47231303bf0f";
 
 pub(super) const REQUIRED: &str = include_str!("../required.txt");
 
 pub(super) const UNCLEAN_SUFFIX: &str = " (UNCLEAN TREE — not release evidence)";
 
-/// Returns the count from a `running N test(s)` header.
 fn announced(line: &str) -> Option<&str> {
     let (count, unit) = line.strip_prefix("running ")?.split_once(' ')?;
     (unit == "test" || unit == "tests").then_some(count)
 }
 
-/// Rejects a log with no test header, or any header announcing zero tests.
-/// Cargo exits 0 when a filter matches nothing, so this check is load-bearing.
 pub(super) fn selection_problem(log: &str) -> Option<String> {
-    let counts: Vec<&str> = log.lines().filter_map(announced).collect();
-    if counts.is_empty() {
-        return Some("no test selection was reported".into());
+    let mut selected = false;
+    for count in log.lines().filter_map(announced) {
+        match count.parse::<u64>() {
+            Ok(0) => return Some("the filter selected zero tests".into()),
+            Ok(_) => selected = true,
+            Err(_) => return Some("invalid test selection count".into()),
+        }
     }
-    counts
-        .iter()
-        .any(|count| count.parse::<u64>() == Ok(0))
-        .then(|| "the filter selected zero tests".into())
+    (!selected).then(|| "no test selection was reported".into())
 }
 
-/// Returns the name of a reported `ignored` test that is absent from the allow-list.
 fn ignored_name(line: &str) -> Option<&str> {
     let (name, status) = line.strip_prefix("test ")?.split_once(" ... ")?;
     (status == "ignored" || status.starts_with("ignored, ")).then_some(name)
@@ -50,7 +42,6 @@ pub(super) fn ignored_problem(log: &str, allowed: &[&str]) -> Option<String> {
     })
 }
 
-/// A required name matches a whole test path or a suffix that starts at a `::` boundary.
 pub(super) fn path_matches(reported: &str, required: &str) -> bool {
     !required.is_empty()
         && (reported == required
@@ -59,7 +50,6 @@ pub(super) fn path_matches(reported: &str, required: &str) -> bool {
                 .is_some_and(|prefix| prefix.ends_with("::")))
 }
 
-/// Checks the manifest shape: no blank lines, no duplicates, and at least the pinned count.
 pub(super) fn manifest_problem(text: &str) -> Option<String> {
     let mut seen = BTreeSet::new();
     for line in text.lines() {
@@ -70,22 +60,25 @@ pub(super) fn manifest_problem(text: &str) -> Option<String> {
             return Some(format!("required.txt repeats {line}"));
         }
     }
-    (seen.len() < REQUIRED_MINIMUM).then(|| {
-        format!(
-            "required.txt has {} entries, below the pinned minimum {REQUIRED_MINIMUM}",
-            seen.len()
-        )
-    })
+    let mut digest = blake3::Hasher::new();
+    for name in seen {
+        digest.update(name.as_bytes());
+        digest.update(b"\n");
+    }
+    let actual = digest.finalize().to_hex();
+    (actual.as_str() != REQUIRED_DIGEST)
+        .then(|| format!("required.txt differs from the reviewed replay set: {actual}"))
 }
 
-/// A revision is unclean when it is unknown, unavailable, or has tracked changes.
 pub(super) fn unclean(revision: &str) -> bool {
     revision == "unavailable" || revision.ends_with("-unknown") || revision.ends_with("-dirty")
 }
 
-/// Release evidence needs a clean revision unless the caller explicitly allows dirty trees.
 pub(super) fn release_gate(release: bool, revision: &str, allow_dirty: bool) -> Result<(), String> {
-    if release && unclean(revision) && !allow_dirty {
+    if release && (revision == "unavailable" || revision.ends_with("-unknown")) {
+        return Err(format!("cannot identify DST sources: {revision}"));
+    }
+    if release && revision.ends_with("-dirty") && !allow_dirty {
         return Err(format!(
             "release refuses revision {revision}: not release evidence (set VB_DST_ALLOW_DIRTY=1 to run anyway)"
         ));
@@ -93,17 +86,18 @@ pub(super) fn release_gate(release: bool, revision: &str, allow_dirty: bool) -> 
     Ok(())
 }
 
-/// A dirty-tree override permits local runs, never a change of revision mid-run.
 pub(super) fn require_same_revision(start: &str, end: &str) -> Result<(), String> {
     if start != end {
         return Err(format!(
             "DST revision changed from {start} to {end} during the campaign"
         ));
     }
+    if start == "unavailable" || start.ends_with("-unknown") {
+        return Err(format!("cannot identify DST sources: {start}"));
+    }
     Ok(())
 }
 
-/// Local checks may finish after drift, but their output cannot be release evidence.
 pub(super) fn completion_line(
     release: bool,
     start: &str,

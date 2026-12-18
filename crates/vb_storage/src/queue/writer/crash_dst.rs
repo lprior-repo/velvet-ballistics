@@ -171,8 +171,6 @@ fn crash(dir: &std::path::Path, cut: Cut, limit: usize) -> TestResult {
     Err(format!("child timed out at {cut:?}").into())
 }
 
-// The fixture is regenerated from TLC edges by scripts/check-crash-model.sh.
-// Each row starts with the first recovery, followed by all nine second cuts.
 fn model_prefix(first: Cut, second: Option<Cut>) -> Result<usize, &'static str> {
     const TABLE: &str = include_str!("crash_prefixes.txt");
     let ordinal = |point: Cut| {

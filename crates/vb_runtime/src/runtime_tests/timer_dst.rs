@@ -3,8 +3,6 @@ use crate::shard::timer_wheel::TimerEntry;
 use proptest::test_runner::{TestCaseError, TestCaseResult};
 use std::time::{Duration, Instant};
 
-// The shared wait_then_finish_workflow fixture loads a ten millisecond
-// duration, waits at step one, then finishes at step two.
 struct WaitFixture {
     runtime: Runtime,
     journal: Arc<VolatileRuntimeJournal>,
@@ -173,8 +171,6 @@ fn timer_dst_deadline_cancel_precedes_automatic_expiry() -> TestCaseResult {
     Ok(())
 }
 
-// Move before admission, then evict the cancelled run's terminal record.
-// The next submission returns to the home shard at the very same instant.
 #[test]
 fn migrated_timer_dst_rejects_prior_owner() -> TestCaseResult {
     use proptest::prop_assert_eq;
@@ -258,8 +254,6 @@ fn timer_dst_manual_exhaustion_is_local() -> TestCaseResult {
         shard.install_scheduled_timer(peer, replacement)?,
         Some(jump)
     );
-    // With all four manual slots occupied, a missing run must still be
-    // rejected before attempting a capacity reservation.
     for other in [RunId::new(20), RunId::new(21)] {
         prop_assert_eq!(shard.pending_timer_insert(other, max)?, Some(old));
     }

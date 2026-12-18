@@ -33,7 +33,6 @@ pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
             for name in RUNTIME {
                 run.passed.require(name)?;
             }
-            // Shard stdout is a strict transcript, so wait-sim diagnostics and coverage go to stderr.
             audit::require_same_revision(&start_revision, &revision())?;
             let wait_sim = waitsim::step(seed, count, &start_revision)?;
             let mut stderr = std::io::stderr().lock();
@@ -49,7 +48,6 @@ pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
             )?;
             run.passed.require(WORKFLOW)?;
         }
-        // The coordinator requires exit status zero as well as a matching header.
         audit::require_same_revision(&start_revision, &revision())?;
     }
     if !ran {
@@ -62,18 +60,35 @@ pub(crate) fn controls() -> Result<(), String> {
     for name in [
         "crash-model",
         "retry-models",
+        "retry-fuzz",
         "reservation-model",
         "timer-model",
         "strict-timer-model",
         "wait-recovery-model",
         "runtime-models",
+        "control-inventory-model",
+        "veil-frame",
+        "kani-frame",
+        "flux-guards",
+        "recovery-inventory-model",
+        "ipc-authority-model",
+        "nested-repeat-retry-model",
+        "public-release-model",
+        "verify-verus",
+        "verus-production-binding",
         "queue-verus-mutants",
         "queue-mutants",
         "crash-mutants",
     ] {
         let mut cmd = Command::new("bash");
-        cmd.current_dir(root())
-            .arg(format!("scripts/check-{name}.sh"));
+        cmd.current_dir(root());
+        if name == "verify-verus" {
+            cmd.arg("scripts/verify-verus.sh")
+                .env_remove("VERUS_PROOF_REGISTRY")
+                .env("VERUS_EVIDENCE_DIR", "target/dst-verus");
+        } else {
+            cmd.arg(format!("scripts/check-{name}.sh"));
+        }
         if cfg!(target_os = "linux") && name == "crash-mutants" {
             cmd.arg("--wal-sync");
         }

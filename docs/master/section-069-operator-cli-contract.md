@@ -26,7 +26,8 @@ velvet-ballistics replay  <run-id> --db <path> [--emit yaml|postcard]
 velvet-ballistics cancel  <run-id> --db <path>
 velvet-ballistics resume  <run-id> --db <path>
 velvet-ballistics retry   <run-id> --step <step-id> --db <path>
-velvet-ballistics answer  <run-id> --slot <slot-id> --value <file> --db <path>
+velvet-ballistics inspect-pending-ask <run-id> --db <path> [--emit text|yaml|postcard]
+velvet-ballistics answer  <run-id> --slot <slot-id> --boundary-seq <seq> --value <file> --db <path>
 velvet-ballistics ipc-serve --socket <path> --db <path>
 velvet-ballistics graph <workflow.yaml> --emit yaml
 velvet-ballistics system status --emit yaml
@@ -43,6 +44,12 @@ The only supported CLI binary name is `velvet-ballistics`. Short aliases such as
 targets.
 
 There is no `ui` command or native Makepad command center in the current contract.
+
+For an Ask, run `inspect-pending-ask` against the live IPC server and save the
+reported `answer_slot` and `boundary_seq` with your answer. Pass both to
+`answer`, using a Postcard `SlotValue` file. If you retry an answer after a
+lost reply, use the same slot, sequence and value, not a newly inspected
+boundary. See [the Ask IPC contract](../binary-ipc.md#answering-an-ask).
 
 ### Single-Step Testing
 

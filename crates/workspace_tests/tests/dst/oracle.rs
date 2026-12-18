@@ -4,7 +4,6 @@
 
 use std::{collections::BTreeMap, fs, path::Path};
 
-/// Sequence number and action for run 73, step 1, attempt 1.
 type Row = (u8, u8);
 type Group = &'static [Row];
 
@@ -32,7 +31,6 @@ enum Operation {
 struct Snapshot {
     worker: String,
     operation: Operation,
-    /// All rows accepted by this worker, including subsequent conflicts.
     accepted: Vec<Row>,
     durable: Vec<Row>,
     client: Vec<u8>,
@@ -70,7 +68,6 @@ impl Queue {
     }
 
     fn flush(&mut self, durable: &mut BTreeMap<u8, u8>, limit: usize) -> (Operation, Vec<Row>) {
-        // Select the longest fitting prefix, always taking the first group whole.
         let mut rows = Vec::new();
         let mut selected = 0usize;
         for group in &self.groups {
@@ -124,7 +121,6 @@ impl Ledger {
 }
 
 fn simulate(capacity: usize, limit: usize) -> Vec<Snapshot> {
-    // Inputs specify worker lifecycle and delivery, never expected ledger state.
     let all: &[Group] = &[HEAD, PAIR, TAIL];
     let mut model = Ledger::default();
     for (name, groups, flushes, delivered, code) in [
@@ -234,8 +230,6 @@ fn prefix(rows: &[Row]) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-// Match the probe's public queue observations at reopen, after all enqueues,
-// and after each attempted flush, including the conflicting and empty ones.
 fn queue_report(trace: &[Snapshot], worker: &str) -> String {
     let mut lines = String::new();
     for step in trace.iter().filter(|step| step.worker == worker) {

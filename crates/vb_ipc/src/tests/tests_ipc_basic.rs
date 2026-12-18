@@ -80,6 +80,7 @@ fn command_ids_cover_required_surface() {
         IpcCommand::from_u16(18),
         Ok(IpcCommand::SubmitBoundGateDecision)
     );
+    assert_eq!(IpcCommand::from_u16(19), Ok(IpcCommand::InspectPendingAsk));
 }
 
 #[test]
@@ -773,6 +774,7 @@ fn ipc_command_as_u16_returns_correct_values() {
     assert_eq!(IpcCommand::InspectRun.as_u16(), 4);
     assert_eq!(IpcCommand::ListEvents.as_u16(), 5);
     assert_eq!(IpcCommand::AnswerAsk.as_u16(), 6);
+    assert_eq!(IpcCommand::InspectPendingAsk.as_u16(), 19);
     assert_eq!(IpcCommand::CompleteAction.as_u16(), 7);
     assert_eq!(IpcCommand::FailAction.as_u16(), 8);
     assert_eq!(IpcCommand::DrainTrace.as_u16(), 9);

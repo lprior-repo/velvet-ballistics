@@ -1,3 +1,9 @@
+#[cfg(all(test, not(kani)))]
+std::thread_local! {
+    pub(crate) static SCHEDULE_OFFER: std::cell::Cell<Option<(RunId, Option<vb_core::ActionTicket>, usize)>> =
+        const { std::cell::Cell::new(None) };
+}
+
 impl Shard {
     #[cfg(not(kani))]
     pub(crate) fn append_journal_event(&mut self, event: RuntimeJournalEvent) -> RuntimeResult<()> {
@@ -29,6 +35,17 @@ impl Shard {
         let seq = self.journal_sequence_for(run);
         let next = Self::journal_sequence_after(seq, events.len())?;
         self.reserve_journal_sequence_slot(run)?;
+        #[cfg(test)]
+        if matches!(
+            events.last(),
+            Some(RuntimeJournalEvent::ActionScheduledTicket { .. })
+        ) {
+            SCHEDULE_OFFER.set(Some((
+                run,
+                self.pending_action_get(run),
+                self.command_queue_len(),
+            )));
+        }
         self.journal.append_sequenced_batch(events, seq)?;
         let _previous = self.journal_sequences.insert(run, next);
         Ok(())

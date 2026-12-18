@@ -20,9 +20,13 @@ impl Shard {
             cmd @ (ActionCompleted { .. }
             | RegisteredActionCompleted { .. }
             | ActionCompletedLegacy { .. }) => self.dispatch_action_completion(cmd),
-            cmd @ (ActionFailed { .. } | RuntimeActionFailed { .. } | AskAnswered { .. }) => {
-                self.dispatch_resolution(cmd)
+            cmd @ (IpcActionCompleted { .. } | IpcActionFailed { .. }) => {
+                self.dispatch_ipc_action_delivery(cmd)
             }
+            cmd @ (ActionFailed { .. }
+            | RuntimeActionFailed { .. }
+            | AskAnswered { .. }
+            | IpcAskAnswered { .. }) => self.dispatch_resolution(cmd),
             cmd @ (ActivateOwnedSubmission { .. } | Recover { .. } | Resume { .. }) => {
                 self.dispatch_activation(cmd)
             }

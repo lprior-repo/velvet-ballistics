@@ -66,8 +66,6 @@ fn schedule(
     cancel_first: bool,
 ) -> std::result::Result<Vec<Decision<Event>>, driver::Error> {
     let mut driver = Driver::new(Clock::new(None));
-    // Queue all four commands while both tickets are live. The first retires
-    // one run. The two invalid completions must leave the other run untouched.
     for now in 0..=4 {
         driver.schedule(now, 4, Event::Tick)?;
     }
@@ -104,8 +102,6 @@ fn check_live(
     )?;
     let mut cost = 0u64;
     let mut expected = Vec::new();
-    // Each workflow has one action. Charge its initial attempt and its three
-    // or one additional attempts independently of the runtime ledger.
     for (ticket, (digest, charge)) in tickets.into_iter().zip([(5, 4), (6, 2)]) {
         let pending = live.contains(&ticket);
         compare(

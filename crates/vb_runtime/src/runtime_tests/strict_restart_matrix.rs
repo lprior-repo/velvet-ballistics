@@ -1,11 +1,3 @@
-// Child of repeated_timer_dst. Cold-restart matrix for the WaitUntil workflow
-// that goes beyond strict_timer_recovery (which replays TLC edges with at most
-// two restarts). Boundaries, by durable rows:
-//   AfterFirst    - WaitScheduled(1) durable (9 rows), timer 1 pending;
-//   Refusal       - WaitResolved(1) durable, WaitScheduled(2) refused (10 rows);
-//   AfterSecond   - WaitScheduled(2) durable (12 rows), timer 2 pending;
-//   FinishRefusal - WaitResolved(2) durable, the finish batch refused (13 rows).
-// Helpers are local so that the sibling modules stay untouched.
 use super::*;
 use crate::RuntimeResult;
 use crate::journal::SharedRuntimeJournal;
@@ -18,56 +10,19 @@ use vb_storage::recovery::{
     RecoveryTerminalState, recover_runtime_frame_seed_from_events_with_workflow,
 };
 
-// Rejects exactly one follow-up batch. The triggering resolution is durable.
 #[derive(Clone, Copy)]
-enum Fault {
+pub(super) enum Fault {
     Schedule,
     Finish,
 }
 
-struct RefuseBatch(StorageRuntimeJournal, Fault);
-
-impl RuntimeJournal for RefuseBatch {
-    fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
-        self.0.durability_profile()
-    }
-
-    fn storage_journal(&self) -> Option<Arc<FjallJournal>> {
-        self.0.storage_journal()
-    }
-
-    fn append(&self, event: RuntimeJournalEvent) -> RuntimeResult<()> {
-        self.0.append(event)
-    }
-
-    fn append_admission_batch(
-        &self,
-        events: &[RuntimeJournalEvent],
-        seq: EventSeq,
-        inputs: vb_storage::RunInputsRecord,
-    ) -> RuntimeResult<()> {
-        self.0.append_admission_batch(events, seq, inputs)
-    }
-
-    fn append_sequenced(&self, event: RuntimeJournalEvent, seq: EventSeq) -> RuntimeResult<()> {
-        self.append_sequenced_batch(&[event], seq)
-    }
-
-    fn convert_to_storage_event(
-        &self,
-        event: RuntimeJournalEvent,
-        seq: EventSeq,
-    ) -> RuntimeResult<JournalEvent> {
-        self.0.convert_to_storage_event(event, seq)
-    }
-
-    fn append_sequenced_batch(
-        &self,
-        events: &[RuntimeJournalEvent],
-        seq: EventSeq,
-    ) -> RuntimeResult<()> {
+pub(super) fn port(db: &Arc<FjallJournal>, fault: Option<Fault>) -> SharedRuntimeJournal {
+    let Some(fault) = fault else {
+        return StorageRuntimeJournal::shared_strict(db.clone());
+    };
+    super::super::batch_port::intercept(db, move |inner, events, seq| {
         for event in events {
-            let operation = match (self.1, event) {
+            let operation = match (fault, event) {
                 (Fault::Schedule, RuntimeJournalEvent::WaitScheduled { run, step })
                     if *run == TRACE_RUN && step.get() == 2 =>
                 {
@@ -82,12 +37,8 @@ impl RuntimeJournal for RefuseBatch {
             };
             return Err(RuntimeError::UnsupportedOperation { operation });
         }
-        self.0.append_sequenced_batch(events, seq)
-    }
-
-    fn probe(&self) -> RuntimeResult<()> {
-        self.0.probe()
-    }
+        inner.append_sequenced_batch(events, seq)
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,7 +51,6 @@ enum Stop {
 
 type Rows = Vec<JournalEvent>;
 
-// Everything observable after a restart and one tick, at one boundary.
 #[derive(Debug, PartialEq)]
 struct Snapshot {
     pc: StepIdx,
@@ -118,7 +68,6 @@ struct Uninterrupted {
     full: Rows,
 }
 
-// State left on disk when the first life crashes at `stop`.
 struct Life {
     rows: Rows,
     first: TimerEntry,
@@ -138,13 +87,6 @@ pub(super) fn strict_runtime(port: SharedRuntimeJournal) -> TraceResult<Runtime>
         },
         port,
     )?)
-}
-
-fn port(db: &Arc<FjallJournal>, fault: Option<Fault>) -> SharedRuntimeJournal {
-    match fault {
-        Some(fault) => Arc::new(RefuseBatch(StorageRuntimeJournal::strict(db.clone()), fault)),
-        None => StorageRuntimeJournal::shared_strict(db.clone()),
-    }
 }
 
 fn submit(db: &Arc<FjallJournal>, runtime: &mut Runtime) -> TraceResult<()> {
@@ -171,7 +113,6 @@ fn snapshot(runtime: &Runtime, db: &FjallJournal) -> TraceResult<Snapshot> {
     })
 }
 
-// Slot 0 and its taint in the frame that replay recovers from durable rows.
 fn replayed_slot0(
     rows: &[JournalEvent],
     workflow: &CompiledWorkflow,
@@ -179,11 +120,12 @@ fn replayed_slot0(
     let frame = replay_complete_scalar(rows, workflow)?
         .ok_or_else(|| TestCaseError::fail("scalar replay ineligible"))?
         .into_frame();
-    Ok((frame.read_slot(SlotIdx::ZERO)?.clone(), frame.read_taint(SlotIdx::ZERO)?))
+    Ok((
+        frame.read_slot(SlotIdx::ZERO)?.clone(),
+        frame.read_taint(SlotIdx::ZERO)?,
+    ))
 }
 
-// The first life runs until `stop` and then returns, which drops every
-// runtime and database handle. That return is the crash.
 fn first_life(path: &Path, stop: Stop) -> TraceResult<Life> {
     let fault = match stop {
         Stop::AfterFirst | Stop::AfterSecond => None,
@@ -229,8 +171,6 @@ fn first_life(path: &Path, stop: Stop) -> TraceResult<Life> {
     })
 }
 
-// Opens the journal, checks that opening appended nothing, recovers and
-// resumes. No tick yet, so any row written here must come from recovery.
 fn reopen(
     path: &Path,
     rows: &[JournalEvent],
@@ -240,7 +180,11 @@ fn reopen(
     prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, rows.to_vec());
     let runtime = strict_runtime(port(&db, fault))?;
     let product = runtime.recover_product(TRACE_RUN)?;
-    prop_assert!(product.is_resumable(), "cold recovery returned {:?}", product);
+    prop_assert!(
+        product.is_resumable(),
+        "cold recovery returned {:?}",
+        product
+    );
     runtime.recover_and_resume(TRACE_RUN)?;
     prop_assert_eq!(
         db.events_for_run_full(TRACE_RUN)?,
@@ -256,7 +200,6 @@ fn reopen_ticked(path: &Path, rows: &[JournalEvent]) -> TraceResult<(Runtime, Ar
     Ok((runtime, db))
 }
 
-// A restart after the run has finished: recovery refuses and appends nothing.
 fn terminal_reopen(path: &Path, full: &[JournalEvent]) -> TestCaseResult {
     let db = Arc::new(FjallJournal::open(path, None)?);
     prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, full.to_vec());
@@ -292,7 +235,6 @@ fn uninterrupted(path: &Path) -> TraceResult<Uninterrupted> {
     })
 }
 
-// Fires pending waits until the run completes, then returns the full history.
 fn finish(runtime: &mut Runtime, db: &FjallJournal) -> TraceResult<Rows> {
     for _ in 0..2 {
         if runtime.counters_snapshot().runs_completed == 1 {
@@ -306,7 +248,6 @@ fn finish(runtime: &mut Runtime, db: &FjallJournal) -> TraceResult<Rows> {
     Ok(db.events_for_run_full(TRACE_RUN)?)
 }
 
-// Step numbers of wait rows: resolutions when `resolved`, else schedules.
 fn wait_steps(rows: &[JournalEvent], resolved: bool) -> Vec<StepIdx> {
     rows.iter()
         .filter_map(|row| match row {
@@ -333,25 +274,30 @@ fn repeated_crashes_at_every_boundary(reference: &Uninterrupted) -> TestCaseResu
             &reference.after_second
         };
         let mut rows = life.rows;
-        // Three restarts in a row with no progress between them. Each one
-        // recovers, ticks once and must land on the uninterrupted state at
-        // the same logical boundary. After a refused schedule, the first
-        // tick appends wait 2 exactly once; later rounds see that state.
         for round in 0..3 {
             let (mut runtime, db) = reopen(dir.path(), &rows, None)?;
             prop_assert_eq!(runtime.tick_all(), Ok(true), "{:?} round {}", stop, round);
-            prop_assert_eq!(&snapshot(&runtime, &db)?, expected, "{:?} round {}", stop, round);
+            prop_assert_eq!(
+                &snapshot(&runtime, &db)?,
+                expected,
+                "{:?} round {}",
+                stop,
+                round
+            );
             rows = db.events_for_run_full(TRACE_RUN)?;
         }
         let (mut runtime, db) = reopen(dir.path(), &rows, None)?;
         prop_assert_eq!(runtime.tick_all(), Ok(true));
-        prop_assert_eq!(finish(&mut runtime, &db)?, reference.full.clone(), "{:?}", stop);
+        prop_assert_eq!(
+            finish(&mut runtime, &db)?,
+            reference.full.clone(),
+            "{:?}",
+            stop
+        );
     }
     Ok(())
 }
 
-// Refused finish: wait 2 is resolved and durable. Round 0 finishes the run.
-// Rounds 1 and 2 hit a terminal run and must append nothing.
 fn repeated_finish_refusal(path: &Path, reference: &Uninterrupted) -> TestCaseResult {
     let life = first_life(path, Stop::FinishRefusal)?;
     prop_assert_eq!(
@@ -376,7 +322,11 @@ fn strict_restart_matrix_repeated_crashes_at_every_boundary() -> TestCaseResult 
         let dir = tempfile::tempdir()?;
         let reference = uninterrupted(dir.path())?;
         prop_assert_eq!(
-            (reference.first.run, reference.first.kind, reference.first.deadline),
+            (
+                reference.first.run,
+                reference.first.kind,
+                reference.first.deadline
+            ),
             (TRACE_RUN, PendingTimerKind::Wait, at)
         );
         repeated_crashes_at_every_boundary(&reference)?;
@@ -394,14 +344,16 @@ fn strict_restart_matrix_crash_chain_across_boundaries() -> TestCaseResult {
         let dir = tempfile::tempdir()?;
         let life = first_life(dir.path(), Stop::AfterFirst)?;
 
-        // Boundary 1 to boundary 2: progress under a refused schedule.
         let (mut runtime, db) = reopen(dir.path(), &life.rows, Some(Fault::Schedule))?;
         prop_assert_eq!(runtime.tick_all(), Ok(true));
         prop_assert_eq!(snapshot(&runtime, &db)?, reference.after_first);
         runtime.timer_entry_fired(life.first)?;
         prop_assert_eq!(runtime.tick_all(), Err(refused("refused_second_schedule")));
         let state = runtime.inspect_run_state(TRACE_RUN)?;
-        prop_assert_eq!((state.frame.pc(), state.frame.executed()), (StepIdx::new(2), 2));
+        prop_assert_eq!(
+            (state.frame.pc(), state.frame.executed()),
+            (StepIdx::new(2), 2)
+        );
         let boundary_two = db.events_for_run_full(TRACE_RUN)?;
         prop_assert!(
             matches!(boundary_two.strip_prefix(life.rows.as_slice()),
@@ -413,7 +365,6 @@ fn strict_restart_matrix_crash_chain_across_boundaries() -> TestCaseResult {
         drop(runtime);
         drop(db);
 
-        // Boundary 2 to boundary 3: the normal port schedules wait 2 (2 to 3).
         let (mut runtime, db) = reopen(dir.path(), &boundary_two, None)?;
         prop_assert_eq!(runtime.tick_all(), Ok(true));
         let boundary_three = snapshot(&runtime, &db)?;
@@ -422,26 +373,33 @@ fn strict_restart_matrix_crash_chain_across_boundaries() -> TestCaseResult {
         drop(runtime);
         drop(db);
 
-        // Boundary 3 to boundary 4: progress under a refused finish.
         let (mut runtime, db) = reopen(dir.path(), &boundary_three.rows, Some(Fault::Finish))?;
         prop_assert_eq!(runtime.tick_all(), Ok(true));
         let token = snapshot(&runtime, &db)?.pending;
         runtime.timer_entry_fired(token)?;
         prop_assert_eq!(runtime.tick_all(), Err(refused("refused_finish")));
         let state = runtime.inspect_run_state(TRACE_RUN)?;
-        prop_assert_eq!((state.frame.pc(), state.frame.executed()), (StepIdx::new(3), 3));
+        prop_assert_eq!(
+            (state.frame.pc(), state.frame.executed()),
+            (StepIdx::new(3), 3)
+        );
         let boundary_four = db.events_for_run_full(TRACE_RUN)?;
         prop_assert_eq!(Some(boundary_four.as_slice()), reference.full.get(..13));
         drop(runtime);
         drop(db);
 
-        // Boundary 4 to complete. The Finish batch is charged once.
         let (mut runtime, db) = reopen(dir.path(), &boundary_four, None)?;
         prop_assert_eq!(runtime.tick_all(), Ok(true));
         let full = finish(&mut runtime, &db)?;
         prop_assert_eq!(&full, &reference.full);
-        prop_assert_eq!(wait_steps(&full, true), vec![StepIdx::new(1), StepIdx::new(2)]);
-        prop_assert_eq!(wait_steps(&full, false), vec![StepIdx::new(1), StepIdx::new(2)]);
+        prop_assert_eq!(
+            wait_steps(&full, true),
+            vec![StepIdx::new(1), StepIdx::new(2)]
+        );
+        prop_assert_eq!(
+            wait_steps(&full, false),
+            vec![StepIdx::new(1), StepIdx::new(2)]
+        );
         prop_assert_eq!(finished_count(&full), 1);
         let workflow = strict_workflow()?;
         let final_frame = replay_complete_scalar(&full, &workflow)?
@@ -492,8 +450,14 @@ fn strict_restart_matrix_reopen_after_terminal_completion() -> TestCaseResult {
         );
         // The fresh runtime never registered the finished run, so a token
         // for it is unknown (RunNotFound), not a pending-timer mismatch.
-        prop_assert_eq!(runtime.timer_entry_fired(life.first), Err(RuntimeError::RunNotFound));
-        prop_assert_eq!(runtime.timer_entry_fired(second), Err(RuntimeError::RunNotFound));
+        prop_assert_eq!(
+            runtime.timer_entry_fired(life.first),
+            Err(RuntimeError::RunNotFound)
+        );
+        prop_assert_eq!(
+            runtime.timer_entry_fired(second),
+            Err(RuntimeError::RunNotFound)
+        );
         prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, full);
         Ok(())
     })
@@ -514,8 +478,6 @@ fn strict_restart_matrix_queued_duplicate_after_reopen() -> TestCaseResult {
             let dir = tempfile::tempdir()?;
             let life = first_life(dir.path(), stop)?;
             let (mut runtime, db) = reopen_ticked(dir.path(), &life.rows)?;
-            // Both deliveries pass the identity check. Dispatch must reject
-            // the second one, and it must not resolve anything.
             runtime.timer_entry_fired(pending_token)?;
             runtime.timer_entry_fired(pending_token)?;
             prop_assert_eq!(runtime.tick_all(), Ok(true), "{:?} queued fire", stop);
@@ -529,8 +491,14 @@ fn strict_restart_matrix_queued_duplicate_after_reopen() -> TestCaseResult {
             prop_assert_eq!(finished_count(&rows), usize::from(stop != Stop::AfterFirst));
             let full = finish(&mut runtime, &db)?;
             prop_assert_eq!(&full, &reference.full, "{:?}", stop);
-            prop_assert_eq!(wait_steps(&full, true), vec![StepIdx::new(1), StepIdx::new(2)]);
-            prop_assert_eq!(wait_steps(&full, false), vec![StepIdx::new(1), StepIdx::new(2)]);
+            prop_assert_eq!(
+                wait_steps(&full, true),
+                vec![StepIdx::new(1), StepIdx::new(2)]
+            );
+            prop_assert_eq!(
+                wait_steps(&full, false),
+                vec![StepIdx::new(1), StepIdx::new(2)]
+            );
         }
         Ok(())
     })
@@ -545,8 +513,6 @@ fn strict_restart_matrix_recovered_slots_and_taints_match_uninterrupted() -> Tes
         let workflow = strict_workflow()?;
         prop_assert_eq!(reference.after_first.slot.clone(), SlotValue::I64(0));
         prop_assert_eq!(reference.after_first.taint, Taint::Clean);
-        // Live frames: the recovered frame after one tick, against the
-        // uninterrupted frame at the same boundary.
         for (stop, expected) in [
             (Stop::AfterFirst, &reference.after_first),
             (Stop::Refusal, &reference.after_second),
@@ -566,8 +532,6 @@ fn strict_restart_matrix_recovered_slots_and_taints_match_uninterrupted() -> Tes
             let full = finish(&mut runtime, &db)?;
             prop_assert_eq!(full, reference.full.clone(), "{:?} final history", stop);
         }
-        // Every boundary, including the refused finish where no live frame
-        // remains after the tick: the frame recovered from the durable rows.
         for len in [9, 10, 12, 13] {
             let durable = reference
                 .full
@@ -581,8 +545,6 @@ fn strict_restart_matrix_recovered_slots_and_taints_match_uninterrupted() -> Tes
     })
 }
 
-// Records the durable length after each journal call. A strict batch commits
-// in one Fjall write batch, so each recorded length is a commit boundary.
 pub(super) struct CountingJournal {
     pub(super) inner: StorageRuntimeJournal,
     pub(super) db: Arc<FjallJournal>,
@@ -591,7 +553,11 @@ pub(super) struct CountingJournal {
 
 impl CountingJournal {
     fn record(&self, op: &'static str) -> RuntimeResult<()> {
-        let length = self.db.events_for_run_full(TRACE_RUN).map_err(RuntimeError::from)?.len();
+        let length = self
+            .db
+            .events_for_run_full(TRACE_RUN)
+            .map_err(RuntimeError::from)?
+            .len();
         if let Ok(mut log) = self.log.lock() {
             log.push((op, length));
         }
@@ -649,7 +615,6 @@ impl RuntimeJournal for CountingJournal {
     }
 }
 
-// Short labels for rows, used in reports.
 pub(super) fn label(row: &JournalEvent) -> String {
     match row {
         JournalEvent::RunAccepted { .. } => "Accepted".into(),
@@ -675,8 +640,6 @@ fn labels(rows: &[JournalEvent]) -> String {
     rows.iter().map(label).collect::<Vec<_>>().join(",")
 }
 
-// Seeds a fresh journal with exactly `rows`. The genuine admission batch goes
-// through the admission path, which needs the run's inputs record.
 fn seed_journal(
     path: &Path,
     workflow: &CompiledWorkflow,
@@ -687,7 +650,11 @@ fn seed_journal(
     let db = Arc::new(FjallJournal::open(path, None)?);
     vb_storage::submit_artifact_with_contracts(&db, workflow, RuntimePolicy::Strict, &[])?;
     if rows.get(..admission.len()) == Some(admission) {
-        db.append_runtime_admission_batch(admission, inputs, vb_storage::DurabilityProfile::Strict)?;
+        db.append_runtime_admission_batch(
+            admission,
+            inputs,
+            vb_storage::DurabilityProfile::Strict,
+        )?;
         if let Some(rest) = rows.get(admission.len()..) {
             db.append_strict_batch(rest)?;
         }
@@ -697,15 +664,12 @@ fn seed_journal(
     Ok(db)
 }
 
-// What one cold restart of an incomplete history did.
 pub(super) struct Observation {
     pub(super) product: String,
     pub(super) resume: String,
     pub(super) tick: String,
     pub(super) state: Option<(StepIdx, u64)>,
     pub(super) combined: Rows,
-    // Set when the journal cannot be read back (for example a sequence gap).
-    pub(super) unreadable: Option<String>,
 }
 
 fn observe(
@@ -731,21 +695,16 @@ fn observe(
         .inspect_run_state(TRACE_RUN)
         .ok()
         .map(|state| (state.frame.pc(), state.frame.executed()));
-    let (combined, unreadable) = match db.events_for_run_full(TRACE_RUN) {
-        Ok(rows) => (rows, None),
-        Err(error) => (rows.to_vec(), Some(format!("{error:?}"))),
-    };
+    let combined = db.events_for_run_full(TRACE_RUN)?;
     Ok(Observation {
         product,
         resume,
         tick,
         state,
         combined,
-        unreadable,
     })
 }
 
-// Durable rows of the uninterrupted run and the inputs it was admitted with.
 fn reference_history(path: &Path) -> TraceResult<(Rows, vb_storage::RunInputsRecord)> {
     let full = uninterrupted(path)?.full;
     let db = FjallJournal::open(path, None)?;
@@ -797,7 +756,6 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
             .get(..4)
             .ok_or_else(|| TestCaseError::fail("short history"))?
             .to_vec();
-        // Storage level: exact pc and executed count at each legal boundary.
         for (length, (pc, executed)) in [(9, (1, 2)), (10, (2, 2)), (12, (2, 3)), (13, (3, 3))] {
             let rows = full
                 .get(..length)
@@ -814,8 +772,6 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
                 length
             );
         }
-        // Runtime level: resume and tick. The tick after a refused-free
-        // boundary 10 appends wait 2, so its live state is (2, 3).
         for (length, expected) in [
             (4, Some((1, 2))),
             (9, Some((1, 2))),
@@ -837,13 +793,16 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
                 length
             );
         }
-        // Length 13 finishes at the first tick: exactly the Finish batch.
-        let rows = full.get(..13).ok_or_else(|| TestCaseError::fail("length 13"))?;
+        let rows = full
+            .get(..13)
+            .ok_or_else(|| TestCaseError::fail("length 13"))?;
         let dir = tempfile::tempdir()?;
         let obs = observe(dir.path(), &workflow, &inputs, &admission, rows)?;
         prop_assert_eq!(obs.product.as_str(), "Resumable");
-        prop_assert_eq!(labels(obs.combined.get(13..).unwrap_or_default()), "Start3,Ok3,Finished");
-        // Length 16 is the complete run: recovery reports terminal state.
+        prop_assert_eq!(
+            labels(obs.combined.get(13..).unwrap_or_default()),
+            "Start3,Ok3,Finished"
+        );
         let dir = tempfile::tempdir()?;
         let obs = observe(dir.path(), &workflow, &inputs, &admission, &full)?;
         prop_assert_eq!(obs.product.as_str(), "CannotResume(terminal_state)");
@@ -852,20 +811,12 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
     })
 }
 
-// Safety checks for one cold restart. Returns a description of each breach:
-// rows rewritten, a second start, write or wait of a step already durable,
-// a step charged twice, a wait scheduled or resolved twice, or a pc ahead of
-// the durable evidence. Appended rows are the only thing allowed to change.
 pub(super) fn violations(
     rows: &[JournalEvent],
     obs: &Observation,
     workflow: &CompiledWorkflow,
 ) -> TraceResult<Vec<String>> {
     let mut found = Vec::new();
-    if obs.unreadable.is_some() {
-        // Fail closed: nothing was appended that could be checked.
-        return Ok(found);
-    }
     if !obs.combined.starts_with(rows) {
         found.push("pre-existing durable rows were rewritten".to_string());
     }
@@ -877,22 +828,31 @@ pub(super) fn violations(
             _ => None,
         })
         .collect();
-    let written: Vec<SlotIdx> = rows
-        .iter()
-        .filter_map(|row| match row {
-            JournalEvent::SlotWrittenEvent { slot, .. } => Some(*slot),
-            _ => None,
-        })
-        .collect();
-    for row in appended {
+    for (index, row) in appended.iter().enumerate() {
         match row {
             JournalEvent::StepStarted { step, .. } | JournalEvent::StepSucceeded { step, .. }
                 if succeeded.contains(step) =>
             {
-                found.push(format!("re-executed durably succeeded step: {}", label(row)));
+                found.push(format!(
+                    "re-executed durably succeeded step: {}",
+                    label(row)
+                ));
             }
-            JournalEvent::SlotWrittenEvent { slot, .. } if written.contains(slot) => {
-                found.push(format!("second write of a durable slot: {}", label(row)));
+            JournalEvent::SlotWrittenEvent { slot, .. }
+                if rows.iter().any(|prior| matches!(prior, JournalEvent::SlotWrittenEvent { slot: written, .. } if written == slot)) =>
+            {
+                let new_writer = index.checked_sub(1).and_then(|start| appended.get(start..));
+                if !matches!(
+                    new_writer,
+                    Some([JournalEvent::StepStarted { step, .. }, _,
+                          JournalEvent::StepSucceeded { step: done, output, .. }, ..])
+                        if step == done && output == slot && !succeeded.contains(step)
+                            && workflow.node(*step).is_some_and(|node| node.output.slot() == Some(*slot))
+                            && rows.iter().any(|prior| matches!(prior,
+                                JournalEvent::StepSucceeded { output: old, .. } if old == slot))
+                ) {
+                    found.push(format!("second write of a durable slot: {}", label(row)));
+                }
             }
             _ => {}
         }
@@ -924,13 +884,11 @@ pub(super) fn violations(
             found.push(format!("wait {step} {kind} {count} times"));
         }
     }
-    // The storage pc may not be ahead of the durable step and wait evidence.
     let bound = rows
         .iter()
         .filter_map(|row| match row {
-            JournalEvent::StepSucceeded { step, .. } | JournalEvent::WaitResolvedEvent { step, .. } => {
-                Some(step.get().saturating_add(1))
-            }
+            JournalEvent::StepSucceeded { step, .. }
+            | JournalEvent::WaitResolvedEvent { step, .. } => Some(step.get().saturating_add(1)),
             _ => None,
         })
         .max()
@@ -938,19 +896,60 @@ pub(super) fn violations(
     if let Ok(seed) = recover_runtime_frame_seed_from_events_with_workflow(rows, workflow)
         && seed.seed().pc.get() > bound
     {
-        found.push(format!("storage pc {:?} is ahead of evidence bound {bound}", seed.seed().pc));
+        found.push(format!(
+            "storage pc {:?} is ahead of evidence bound {bound}",
+            seed.seed().pc
+        ));
     }
     Ok(found)
 }
 
-// Cut the normal drive batches and delete each single row of the completed
-// history. No cut may re-execute durable steps. P7 is also a legitimate
-// one-step tick boundary, so the tests below require exact replay there.
-//
-// P5 and P6 recover as Resumable, and the first tick durably fails the run
-// (RunFailed plus RetryCheckpoint). That is a permanent decision, not a
-// re-execution, so these safety properties accept it. The owners should still
-// review it.
+fn check_sequence_hole(
+    db: Arc<FjallJournal>,
+    rows: &[JournalEvent],
+    hole: usize,
+) -> TestCaseResult {
+    let next = rows
+        .get(hole)
+        .ok_or_else(|| TestCaseError::fail("hole lacks successor"))?;
+    let expected = EventSeq::new(u64::try_from(hole)?);
+    let gap = vb_storage::JournalError::SequenceGap {
+        expected,
+        actual: next.seq(),
+    };
+    let refusal = || RuntimeError::Recovery {
+        error: gap.to_string(),
+    };
+    let mut runtime = strict_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
+    prop_assert_eq!(runtime.recover_product(TRACE_RUN).err(), Some(refusal()));
+    prop_assert_eq!(runtime.recover_and_resume(TRACE_RUN), Err(refusal()));
+    runtime.tick_all()?;
+    prop_assert!(matches!(
+        runtime.inspect_run_state(TRACE_RUN),
+        Err(RuntimeError::RunNotFound)
+    ));
+    prop_assert!(
+        matches!(db.events_for_run_full(TRACE_RUN),
+        Err(vb_storage::JournalError::SequenceGap { expected: missing, actual })
+        if missing == expected && actual == next.seq()),
+        "wrong sequence gap"
+    );
+    prop_assert_eq!(db.get_event_bytes(TRACE_RUN, expected)?, None);
+    for row in rows {
+        let bytes = db
+            .get_event_bytes(TRACE_RUN, row.seq())?
+            .ok_or_else(|| TestCaseError::fail("lost durable row"))?;
+        prop_assert_eq!(&vb_storage::journal::parse_event(&bytes)?, row);
+    }
+    let tail = EventSeq::new(
+        u64::try_from(rows.len())?
+            .checked_add(1)
+            .ok_or_else(|| TestCaseError::fail("sequence overflow"))?,
+    );
+    prop_assert_eq!(db.get_event_bytes(TRACE_RUN, tail)?, None);
+    Ok(())
+}
+
 #[test]
 fn strict_restart_matrix_illegal_prefixes_never_reexecute() -> TestCaseResult {
     let at = Instant::now();
@@ -972,7 +971,13 @@ fn strict_restart_matrix_illegal_prefixes_never_reexecute() -> TestCaseResult {
         for index in 0..full.len() {
             let mut holed = full.clone();
             holed.remove(index);
-            cases.push((format!("H{index}"), holed));
+            if index == holed.len() {
+                cases.push((format!("H{index}"), holed));
+            } else {
+                let dir = tempfile::tempdir()?;
+                let db = seed_journal(dir.path(), &workflow, &inputs, &admission, &holed)?;
+                check_sequence_hole(db, &holed, index)?;
+            }
         }
         let mut table = String::new();
         let mut failed = Vec::new();
@@ -981,12 +986,11 @@ fn strict_restart_matrix_illegal_prefixes_never_reexecute() -> TestCaseResult {
             let obs = observe(dir.path(), &workflow, &inputs, &admission, rows)?;
             let appended = obs.combined.get(rows.len()..).unwrap_or_default();
             table += &format!(
-                "{tag}: product={} resume={} tick={} appended=[{}] read={}\n",
+                "{tag}: product={} resume={} tick={} appended=[{}]\n",
                 obs.product,
                 obs.resume,
                 obs.tick,
-                labels(appended),
-                obs.unreadable.as_deref().unwrap_or("ok")
+                labels(appended)
             );
             for breach in violations(rows, &obs, &workflow)? {
                 failed.push(format!("{tag}: {breach}"));
@@ -1002,8 +1006,6 @@ fn strict_restart_matrix_illegal_prefixes_never_reexecute() -> TestCaseResult {
     })
 }
 
-// Cut the first strict drive batch after its SetConst success but before
-// the next step starts. Replay must derive the successor from the workflow.
 #[test]
 fn strict_restart_matrix_replays_succeeded_step_without_successor() -> TestCaseResult {
     let at = Instant::now();
@@ -1028,7 +1030,6 @@ fn strict_restart_matrix_replays_succeeded_step_without_successor() -> TestCaseR
             seq: EventSeq::new(7),
             timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         });
-        // A lifecycle marker leaves the proven instruction unchanged.
         for prefix in [rows, with_marker.as_slice()] {
             let dir = tempfile::tempdir()?;
             drop(seed_journal(
@@ -1054,8 +1055,6 @@ fn strict_restart_matrix_refuses_unproven_success_after_unrelated_answer() -> Te
             .get(..7)
             .ok_or_else(|| TestCaseError::fail("short history"))?
             .to_vec();
-        // This workflow never asks a question. The trailing row cannot
-        // establish a continuation, and summary recovery still points at 0.
         rows.push(JournalEvent::RunAnswered {
             run: TRACE_RUN,
             seq: EventSeq::new(7),
@@ -1064,8 +1063,16 @@ fn strict_restart_matrix_refuses_unproven_success_after_unrelated_answer() -> Te
             answer: vb_core::ConstValue::I64(0),
         });
         let dir = tempfile::tempdir()?;
-        let admission = full.get(..4).ok_or_else(|| TestCaseError::fail("short admission"))?;
-        drop(seed_journal(dir.path(), &strict_workflow()?, &inputs, admission, &rows)?);
+        let admission = full
+            .get(..4)
+            .ok_or_else(|| TestCaseError::fail("short admission"))?;
+        drop(seed_journal(
+            dir.path(),
+            &strict_workflow()?,
+            &inputs,
+            admission,
+            &rows,
+        )?);
         let db = Arc::new(FjallJournal::open(dir.path(), None)?);
         let mut runtime = strict_runtime(port(&db, None))?;
         prop_assert_eq!(
@@ -1094,7 +1101,6 @@ fn assert_replayed_on_reopen(
         .ok_or_else(|| TestCaseError::fail("successful SetConst skipped scalar replay"))?
         .into_frame();
     prop_assert_eq!((frame.pc(), frame.executed()), (StepIdx::new(1), 1));
-    // Crash after enqueueing recovery, before the first tick can schedule wait 1.
     {
         let db = Arc::new(FjallJournal::open(path, None)?);
         let runtime = strict_runtime(port(&db, None))?;
@@ -1111,7 +1117,6 @@ fn assert_replayed_on_reopen(
     prop_assert_eq!((state.slot, state.taint), (SlotValue::I64(0), Taint::Clean));
     let full = finish(&mut runtime, &db)?;
     prop_assert!(full.starts_with(rows));
-    // A RunResumed marker shifts the sequence numbers of the entire suffix.
     if matches!(rows.last(), Some(JournalEvent::RunResumed { .. })) {
         let suffix = full
             .get(rows.len()..)
@@ -1126,8 +1131,6 @@ fn assert_replayed_on_reopen(
     Ok(())
 }
 
-// A one-step tick commits the same seven rows as a cut inside a larger
-// batch. Both histories must resume at the live frame's successor.
 #[test]
 fn strict_restart_matrix_replays_ambiguous_one_step_budget_cut() -> TestCaseResult {
     let at = Instant::now();

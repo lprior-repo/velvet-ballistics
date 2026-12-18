@@ -1,4 +1,27 @@
 impl Shard {
+    fn dispatch_ipc_action_delivery(&mut self, cmd: ShardCommand) -> RuntimeResult<bool> {
+        match cmd {
+            ShardCommand::IpcActionCompleted { ticket, output } => {
+                match self.require_pending_action_ownership(ticket) {
+                    Ok(()) => self.handle_action_completion(ticket, output)?,
+                    Err(error) if error.is_action_ownership_refusal() => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            ShardCommand::IpcActionFailed { ticket, failure } => {
+                match self.require_pending_action_ownership(ticket) {
+                    Ok(()) => self.handle_action_failure(ticket, failure)?,
+                    Err(error) if error.is_action_ownership_refusal() => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            _ => return Err(Self::invalid_command_group()),
+        }
+        Ok(true)
+    }
+}
+
+impl Shard {
     fn dispatch_action_completion(&mut self, cmd: ShardCommand) -> RuntimeResult<bool> {
         match cmd {
             ShardCommand::ActionCompleted { ticket, output } => {
@@ -11,8 +34,8 @@ impl Shard {
             } => {
                 self.handle_registered_action_completion(ticket, receipt, output)?;
             }
-            ShardCommand::ActionCompletedLegacy { run, step } => {
-                self.handle_legacy_action_completion(run, step)?;
+            ShardCommand::ActionCompletedLegacy { run, .. } => {
+                self.reject_legacy_action_completion(run)?;
             }
             _ => return Err(Self::invalid_command_group()),
         }
@@ -55,6 +78,7 @@ impl Shard {
                     .map_err(Self::runtime_action_failure_error)?;
             }
             ShardCommand::AskAnswered { answer } => self.handle_ask_answer(answer)?,
+            ShardCommand::IpcAskAnswered { answer } => self.handle_ipc_ask_answer(answer)?,
             _ => return Err(Self::invalid_command_group()),
         }
         Ok(true)

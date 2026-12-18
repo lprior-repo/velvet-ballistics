@@ -1,7 +1,3 @@
-//      `use crate::value::*` in `crates/vb_core/src/engine/signals.rs:5` is not
-//      in production `crates/vb_core/src/engine/signals.rs:84` is rejected by Verus as
-//      `crates/vb_core/src/engine/signals.rs:9` has it private). The spec-side
-//      contract on step_budget_remaining (`crates/vb_core/src/engine/signals.rs:40-43`)
 // DRIFT POLICY: This file MUST be regenerated from
 // `crates/vb_core/src/engine/signals.rs:1-130` and
 #![forbid(unsafe_code)]
@@ -12,28 +8,8 @@ use vstd::prelude::*;
 
 verus! {
 
-// `crates/vb_core/src/value/slot.rs:13-22`. Only the variants referenced by
-#[derive(Clone)]
-pub enum SpecSlotValue {
-    Null,
-    Bool(bool),
-    I64(i64),
-    Object,
-    List,
-    Other,
-}
+use crate::frame_marks::transition::StepState;
 
-// `crates/vb_core/src/value/taint.rs:16-22`.
-#[derive(Clone, Copy)]
-pub enum SpecTaint {
-    Clean,
-    DerivedFromSecret,
-    Secret,
-    Random,
-    TimeDependent,
-}
-
-// ::BudgetParse { reason }` from `crates/vb_core/src/errors.rs:302` and
 #[derive(Clone)]
 pub enum SpecEngineError {
     StepCounterOverflow,
@@ -111,36 +87,17 @@ pub fn step_budget_from_env() -> Result<StepBudget, SpecEngineError> {
     Ok(default)
 }
 
-// `mark_step_after_signal` at `crates/vb_core/src/engine/step.rs:96-108`.
-// `ActionFailureUnhandled` (`crates/vb_core/src/engine/signals.rs:72`) and `Finished`
-// (`crates/vb_core/src/engine/signals.rs:69`) regardless of payload.
 #[verifier::external]
-pub fn spec_mark_step_after_signal(signal: &EngineSignal) -> SpecStepStateMirror {
+pub fn spec_mark_step_after_signal(signal: &EngineSignal) -> StepState {
     match signal {
-        EngineSignal::AwaitingWait => SpecStepStateMirror::Waiting,
-        EngineSignal::AwaitingAsk => SpecStepStateMirror::Asking,
-        EngineSignal::AwaitingAction => SpecStepStateMirror::Running,
-        EngineSignal::StepBudgetExhausted => SpecStepStateMirror::Running,
-        EngineSignal::ActionFailureUnhandled => SpecStepStateMirror::Failed,
-        EngineSignal::Continue => SpecStepStateMirror::Succeeded,
-        EngineSignal::Finished => SpecStepStateMirror::Succeeded,
+        EngineSignal::AwaitingWait => StepState::Waiting,
+        EngineSignal::AwaitingAsk => StepState::Asking,
+        EngineSignal::AwaitingAction | EngineSignal::StepBudgetExhausted => StepState::Running,
+        EngineSignal::ActionFailureUnhandled => StepState::Failed,
+        EngineSignal::Continue | EngineSignal::Finished => StepState::Succeeded,
     }
 }
 
-// `crates/vb_core/src/proof_kernels/step_state.rs:3-12` (8 variants, same order); its
-#[derive(Clone, Copy)]
-pub enum SpecStepStateMirror {
-    Pending,
-    Running,
-    Waiting,
-    Asking,
-    Succeeded,
-    Failed,
-    Cancelled,
-    Skipped,
-}
-
-// in `crates/vb_core/src/engine/signals.rs:67-75`:
 #[verifier::external]
 pub fn engine_signal_discriminant(signal: &EngineSignal) -> u8 {
     match signal {
@@ -154,4 +111,4 @@ pub fn engine_signal_discriminant(signal: &EngineSignal) -> u8 {
     }
 }
 
-}
+} // verus!

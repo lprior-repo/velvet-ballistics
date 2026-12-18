@@ -88,7 +88,7 @@ fn events_for_run_bounded_rejects_over_limit() -> crate::test_assertions::TestRe
 #[test]
 fn events_for_run_detects_missing_first_tail_event_after_snapshot()
 -> crate::test_assertions::TestResult {
-    let (_temp, journal) = temp_journal()?;
+    let (directory, journal) = temp_journal()?;
     let run = RunId::new(10302);
     let workflow = WorkflowDigest::from_bytes([0x44; DIGEST_BYTES]);
     let snapshot = RunSnapshot {
@@ -102,9 +102,10 @@ fn events_for_run_detects_missing_first_tail_event_after_snapshot()
         .put_snapshot(&snapshot)
         .map_err(|err| err.to_string())?;
     journal
-        .append_unfsynced(&make_step_started(run, 4, 4))
+        .append_strict(&make_step_started(run, 4, 4))
         .map_err(|err| err.to_string())?;
-
+    drop(journal);
+    let journal = FjallJournal::open(directory.path(), None)?;
     let result = journal.events_for_run(run);
     check_condition!(
         matches!(
@@ -115,6 +116,11 @@ fn events_for_run_detects_missing_first_tail_event_after_snapshot()
             }) if expected == EventSeq::new(3) && actual == EventSeq::new(4)
         ),
         "missing first event after the durable snapshot must not be laundered"
+    );
+    journal.append_strict(&make_step_started(run, 3, 3))?;
+    check_assert_eq!(
+        journal.events_for_run(run)?,
+        vec![make_step_started(run, 3, 3), make_step_started(run, 4, 4)]
     );
     Ok(())
 }

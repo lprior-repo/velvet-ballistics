@@ -1,57 +1,63 @@
 #[cfg(not(kani))]
-#[test]
-fn cancel_kill_append_refusal_preserves_ticket_and_retained_identity()
--> proptest::test_runner::TestCaseResult {
-    struct RejectCancelKill {
-        accepted: crate::journal::VolatileRuntimeJournal,
-        attempted: std::sync::Mutex<Option<(Vec<RuntimeJournalEvent>, vb_storage::EventSeq)>>,
+struct StopJournal {
+    accepted: crate::journal::VolatileRuntimeJournal,
+    attempted: std::sync::Mutex<Option<(Vec<RuntimeJournalEvent>, vb_storage::EventSeq)>>,
+    refuse: std::sync::atomic::AtomicBool,
+}
+
+#[cfg(not(kani))]
+impl crate::journal::RuntimeJournal for StopJournal {
+    fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
+        Some(vb_storage::DurabilityProfile::Volatile)
     }
-    impl crate::journal::RuntimeJournal for RejectCancelKill {
-        fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
-            Some(vb_storage::DurabilityProfile::Volatile)
-        }
-        fn append(&self, event: RuntimeJournalEvent) -> crate::RuntimeResult<()> {
-            self.append_sequenced_batch(&[event], vb_storage::EventSeq::ZERO)
-        }
-        fn append_sequenced(
-            &self,
-            event: RuntimeJournalEvent,
-            seq: vb_storage::EventSeq,
-        ) -> crate::RuntimeResult<()> {
-            self.append_sequenced_batch(&[event], seq)
-        }
-        fn append_sequenced_batch(
-            &self,
-            events: &[RuntimeJournalEvent],
-            seq: vb_storage::EventSeq,
-        ) -> crate::RuntimeResult<()> {
-            if events.iter().any(|event| {
-                matches!(
-                    event,
-                    RuntimeJournalEvent::RunCancelled { .. }
-                        | RuntimeJournalEvent::RunKilled { .. }
-                )
-            }) {
-                let mut attempted = self
-                    .attempted
-                    .lock()
-                    .map_err(|_| RuntimeError::JournalPoisoned)?;
-                *attempted = Some((events.to_vec(), seq));
+    fn append(&self, event: RuntimeJournalEvent) -> crate::RuntimeResult<()> {
+        self.append_sequenced_batch(&[event], vb_storage::EventSeq::ZERO)
+    }
+    fn append_sequenced(
+        &self,
+        event: RuntimeJournalEvent,
+        seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<()> {
+        self.append_sequenced_batch(&[event], seq)
+    }
+    fn append_sequenced_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<()> {
+        if events.iter().any(|event| {
+            matches!(
+                event,
+                RuntimeJournalEvent::RunCancelled { .. } | RuntimeJournalEvent::RunKilled { .. }
+            )
+        }) {
+            let mut attempted = self
+                .attempted
+                .lock()
+                .map_err(|_| RuntimeError::JournalPoisoned)?;
+            assert!(attempted.replace((events.to_vec(), seq)).is_none());
+            if self.refuse.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(RuntimeError::UnsupportedOperation {
                     operation: "test_cancel_kill_refusal",
                 });
             }
-            crate::journal::RuntimeJournal::append_sequenced_batch(&self.accepted, events, seq)
         }
-        fn probe(&self) -> crate::RuntimeResult<()> {
-            Ok(())
-        }
+        crate::journal::RuntimeJournal::append_sequenced_batch(&self.accepted, events, seq)
     }
+    fn probe(&self) -> crate::RuntimeResult<()> {
+        Ok(())
+    }
+}
 
+#[cfg(not(kani))]
+#[test]
+fn cancel_kill_append_refusal_preserves_ticket_and_retained_identity()
+-> proptest::test_runner::TestCaseResult {
     for kill in [false, true] {
-        let journal = std::sync::Arc::new(RejectCancelKill {
+        let journal = std::sync::Arc::new(StopJournal {
             accepted: crate::journal::VolatileRuntimeJournal::new(),
             attempted: std::sync::Mutex::new(None),
+            refuse: std::sync::atomic::AtomicBool::new(true),
         });
         let shared: SharedRuntimeJournal = journal.clone();
         let mut config = small_config();

@@ -1,8 +1,3 @@
-// Child of commit_boundary_census. Seeded crash chains: a crash at one or more
-// interior boundaries, then a cold restart that must complete equal to the
-// reference history. Seeds come from VB_DST_SEED and VB_DST_CASES.
-
-// SplitMix64 with wrapping arithmetic. No time, no thread ids.
 struct SplitMix64(u64);
 
 impl SplitMix64 {
@@ -22,9 +17,6 @@ fn env_u64(name: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
-// A journal that refuses any commit that would move the durable length past
-// `target`. Refusing at the target leaves the history exactly at a boundary,
-// which is the crash point. The runtime is dropped after that.
 struct CrashAt {
     inner: StorageRuntimeJournal,
     db: Arc<FjallJournal>,
@@ -120,21 +112,17 @@ pub(super) fn gated_runtime(
     strict_runtime(journal)
 }
 
-// Runs one crash chain: a crash at each of `picks` in turn inside one Fjall
-// directory, then a final cold restart that must complete equal to the
-// reference history under the projection. `label` names the case in messages.
-fn crash_chain_with(
+pub(super) fn crash_chain_with(
     shape: Shape,
     reference: &Reference,
     picks: &[usize],
     label: &str,
 ) -> TestCaseResult {
-    let boundaries = reference.boundaries.clone();
     let case = format!("{label} shape {} crashes {picks:?}", shape.name());
     let dir = tempfile::tempdir()?;
     for (life, target) in picks.iter().copied().enumerate() {
         let db = Arc::new(FjallJournal::open(dir.path(), None)?);
-        let mut runtime = gated_runtime(&db, &boundaries, target)?;
+        let mut runtime = gated_runtime(&db, &reference.boundaries, target)?;
         if life == 0 {
             submit(&db, &mut runtime, shape)?;
         } else {
@@ -184,7 +172,6 @@ fn crash_chain_with(
         drop(db);
     }
 
-    // Final cold restart with no gate: the run must complete equal to H.
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
     let mut runtime = strict_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
     if picks.is_empty() {
@@ -220,9 +207,6 @@ fn crash_chain_with(
     Ok(())
 }
 
-// One seeded case: a shape from `pool`, then 1 to 4 increasing crash points
-// (zero when the shape has no interior boundary).
-// The shape and the crash points that seed `seed_value` selects from `pool`.
 pub(super) fn chain_plan(seed_value: u64, pool: &[Shape]) -> TraceResult<(Shape, Vec<usize>)> {
     let mut rng = SplitMix64(seed_value);
     let index = usize::try_from(rng.next_u64() % u64::try_from(pool.len())?)?;
@@ -282,9 +266,6 @@ fn commit_boundary_census_seeded_crash_chains() -> TestCaseResult {
     with_test_time(at, Some(1_000), || chains_for(&EXACT_AND_CHAIN_SHAPES))
 }
 
-// Every chain of the retry shape: a crash at the pending first attempt and a
-// second crash after the retry is scheduled once failed 13 of the default 32
-// seeds, because the recovered frame restarted the action sequence number.
 #[test]
 fn commit_boundary_census_retry_seeded_crash_chains() -> TestCaseResult {
     let at = Instant::now();

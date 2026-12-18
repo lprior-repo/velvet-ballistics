@@ -74,7 +74,6 @@ fn replay_duplicate(at: Instant, queue_before_resolution: bool) -> TestCaseResul
     );
     runtime.timer_entry_fired(first)?;
     if queue_before_resolution {
-        // Both deliveries pass the initial identity check. Dispatch must recheck.
         runtime.timer_entry_fired(first)?;
     }
     prop_assert_eq!(runtime.tick_all(), Ok(true));
@@ -130,8 +129,6 @@ fn replay_after_cancel(at: Instant) -> TestCaseResult {
         (run, PendingTimerKind::Wait, at)
     );
 
-    // All three commands enter FIFO while the old timer is still current.
-    // Only dispatch observes the cancellation and the new run's admission.
     runtime.cancel_run(run)?;
     runtime.submit_compiled(run, consecutive_waits()?)?;
     runtime.timer_entry_fired(retired)?;
@@ -269,9 +266,6 @@ fn strict_history(db: &FjallJournal, rank: u8) -> TraceResult<(Vec<JournalEvent>
     Ok((events, generation))
 }
 
-// Each line is a shortest prefix followed by one edge of TimerAuthority.tla.
-// Keep a FIFO of accepted requests and compare its depth with the real queue.
-// The same transitions and authority checks run against both journal types.
 fn follow_timer_trace<E: PartialEq + std::fmt::Debug>(
     at: Instant,
     trace: &str,
@@ -439,6 +433,21 @@ fn repeated_timer_dst_replays_every_tlc_edge() -> TestCaseResult {
     }
     prop_assert_eq!(seen.len(), 53);
     Ok(())
+}
+
+fn first_difference(got: &[JournalEvent], want: &[JournalEvent]) -> Option<String> {
+    let index = got
+        .iter()
+        .zip(want)
+        .position(|(a, b)| a != b)
+        .or_else(|| (got.len() != want.len()).then_some(got.len().min(want.len())))?;
+    Some(format!(
+        "first difference at row {index}: got {:?} want {:?} (lengths {} vs {})",
+        got.get(index),
+        want.get(index),
+        got.len(),
+        want.len()
+    ))
 }
 
 mod strict_timer_dst {

@@ -8,17 +8,10 @@ struct Owner {
 }
 
 impl Owner {
-    fn open(path: &Path, fault: Option<Refusal>) -> TraceResult<Self> {
+    fn open(path: &Path, fault: Option<Fault>) -> TraceResult<Self> {
         let db = Arc::new(FjallJournal::open(path, None)?);
-        let port: SharedRuntimeJournal = match fault {
-            Some(target) => Arc::new(RefuseBatch(
-                StorageRuntimeJournal::strict(db.clone()),
-                target,
-            )),
-            None => StorageRuntimeJournal::shared_strict(db.clone()),
-        };
         Ok(Self {
-            runtime: strict_runtime(port)?,
+            runtime: strict_runtime(port(&db, fault))?,
             db,
         })
     }
@@ -37,8 +30,6 @@ impl Owner {
         Ok(rows)
     }
 
-    // The caller drops the old owner before opening this one. Observe the
-    // exact prefix before the first recovery command can publish a new row.
     fn restore(&mut self, before: &[JournalEvent], terminal: bool) -> TestCaseResult {
         let reopened = self.db.events_for_run_full(TRACE_RUN)?;
         prop_assert_eq!(reopened.as_slice(), before);
@@ -73,11 +64,9 @@ impl Owner {
     }
 }
 
-// The initial admission carries the artifact and policy digests. Bind those
-// rows to the submitted workflow, then predict every subsequent row exactly.
-fn expected_history(
+pub(in super::super) fn expected_history(
     mut rows: Vec<JournalEvent>,
-    plan: &CompiledWorkflow,
+    digest: WorkflowDigest,
 ) -> TraceResult<Vec<JournalEvent>> {
     use JournalEvent as E;
     let [
@@ -106,12 +95,17 @@ fn expected_history(
             attempt: 1,
             ..
         },
-        E::WaitScheduledEvent { .. },
+        E::WaitScheduledEvent {
+            step: wait,
+            attempt: 1,
+            ..
+        },
     ] = rows.as_slice()
     else {
         return Err(TestCaseError::fail("unexpected first wait prefix"));
     };
-    prop_assert_eq!(*workflow, plan.digest());
+    prop_assert_eq!(*workflow, digest);
+    prop_assert_eq!(wait, first);
     prop_assert_eq!(
         (*init, *succeeded, *first),
         (StepIdx::ZERO, StepIdx::ZERO, StepIdx::new(1))
@@ -235,18 +229,16 @@ impl Projection {
 }
 
 fn follow_recovery(trace: &str, at: Instant) -> TestCaseResult {
-    // The model allows one refused batch. Only that batch is intercepted
-    // and all owners after the refusal use the ordinary strict port.
     let mut fault = trace.split_whitespace().find_map(|edge| match edge {
-        "XG" => Some(Refusal::Schedule),
-        "XH" => Some(Refusal::Finish),
+        "XG" => Some(Fault::Schedule),
+        "XH" => Some(Fault::Finish),
         _ => None,
     });
     let dir = tempfile::tempdir()?;
     let mut owner = Owner::open(dir.path(), fault)?;
     let workflow = strict_workflow()?;
     let rows = owner.start(&workflow)?;
-    let full = expected_history(rows, &workflow)?;
+    let full = expected_history(rows, workflow.digest())?;
     let first = owner.runtime.capture_timer_entry(TRACE_RUN)?;
     prop_assert_eq!(
         (first.run, first.kind, first.deadline),

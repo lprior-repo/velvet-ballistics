@@ -6,7 +6,7 @@ if [[ $(uname -s) != Linux ]] || ! command -v strace >/dev/null; then
     exit 1
 fi
 cd "$(dirname "$0")/.."
-work=$(mktemp -d /tmp/vb-wal-sync.XXXXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/vb-wal-sync.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 
 rustc --edition 2024 -Dwarnings scripts/dst-wal.rs -o "$work/dst-wal"

@@ -1,3 +1,8 @@
+enum StopCommand {
+    Cancel(Option<String>),
+    Kill,
+}
+
 impl Shard {
     pub(crate) fn handle_timer(
         &mut self,
@@ -13,6 +18,7 @@ impl Shard {
         if self.pending_retry_timer(run) {
             return self.handle_retry_timer(run);
         }
+        self.reserve_checked_out_run_slot(run)?;
         let resolved = RuntimeJournalEvent::WaitResolved {
             run,
             step: current_timer.step,
@@ -50,23 +56,37 @@ impl Shard {
         run: RunId,
         reason: Option<String>,
     ) -> RuntimeResult<()> {
-        if !self.run_state_contains(run) && !self.terminal_runs_contains(run) {
-            return Err(RuntimeError::RunNotFound);
-        }
-        if self.run_state_contains(run) {
-            self.cancel_live_run(run, reason)?;
-        }
-        self.discard_journal_sequence(run);
-        Ok(())
+        self.stop_run(run, StopCommand::Cancel(reason))
     }
 
-    fn cancel_live_run(&mut self, run: RunId, reason: Option<String>) -> RuntimeResult<()> {
-        self.reserve_cancel_kill_terminalization(run)?;
+    pub(crate) fn handle_kill(&mut self, run: RunId, _reason: Option<String>) -> RuntimeResult<()> {
+        self.stop_run(run, StopCommand::Kill)
+    }
+
+    fn stop_run(&mut self, run: RunId, command: StopCommand) -> RuntimeResult<()> {
+        let live = self.run_state_contains(run);
+        match terminal::decide(live, !live && self.terminal_runs_contains(run)) {
+            terminal::Decision::Missing => return Err(RuntimeError::RunNotFound),
+            terminal::Decision::AlreadyTerminal => {
+                self.discard_journal_sequence(run);
+                return Ok(());
+            }
+            terminal::Decision::Commit => self.reserve_cancel_kill_terminalization(run)?,
+        }
         let attempt = self
             .run_state_get(run)
             .map(|state| state.run_attempt.get())
             .ok_or(RuntimeError::RunNotFound)?;
-        self.append_cancel_terminal_events(run, reason, attempt)?;
+        let trace = match command {
+            StopCommand::Cancel(reason) => {
+                self.append_cancel_terminal_events(run, reason, attempt)?;
+                TraceEvent::RunCancelled { run }
+            }
+            StopCommand::Kill => {
+                self.append_kill_terminal_events(run, attempt)?;
+                TraceEvent::RunKilled { run }
+            }
+        };
         self.checked_out_run_insert(run)?;
         self.clear_pending_ask_authority(run);
         self.retire_run_gates(run);
@@ -80,38 +100,9 @@ impl Shard {
         self.terminal_runs_insert(run)?;
         self.runtime_state_remove(run);
         self.counters.inc_failed();
-        self.trace_ring.push(TraceEvent::RunCancelled { run });
+        self.trace_ring.push(trace);
         self.clear_executed_step_accounting(run);
         self.fencing_tokens.remove(run);
-        Ok(())
-    }
-
-    pub(crate) fn handle_kill(&mut self, run: RunId, _reason: Option<String>) -> RuntimeResult<()> {
-        if !self.run_state_contains(run) && !self.terminal_runs_contains(run) {
-            return Err(RuntimeError::RunNotFound);
-        }
-        if self.run_state_contains(run) {
-            self.reserve_cancel_kill_terminalization(run)?;
-            let attempt = self
-                .run_state_get(run)
-                .map(|state| state.run_attempt.get())
-                .ok_or(RuntimeError::RunNotFound)?;
-            self.append_kill_terminal_events(run, attempt)?;
-            self.checked_out_run_insert(run)?;
-            self.clear_pending_ask_authority(run);
-            self.retire_run_gates(run);
-            let _removed_timer = self.pending_timer_remove(run);
-        }
-        if let Some(state) = self.run_state_remove(run) {
-            self.release_state_quota(run)?;
-            self.release_frame(state.frame);
-            self.terminal_runs_insert(run)?;
-            self.runtime_state_remove(run);
-            self.counters.inc_failed();
-            self.trace_ring.push(TraceEvent::RunKilled { run });
-            self.clear_executed_step_accounting(run);
-            self.fencing_tokens.remove(run);
-        }
         self.discard_journal_sequence(run);
         Ok(())
     }

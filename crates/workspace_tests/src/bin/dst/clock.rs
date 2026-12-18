@@ -15,11 +15,10 @@ pub enum Tie {
     AdmittedRunId,
 }
 
-/// An independent linear scan oracle for the two timer implementations.
 pub struct Timers {
     tie: Tie,
     serial: u64,
-    active: BTreeMap<u64, (u64, u64, u64)>,
+    runs: BTreeMap<u64, (u64, Option<(u64, u64)>)>,
 }
 
 impl Timers {
@@ -27,33 +26,36 @@ impl Timers {
         Self {
             tie,
             serial: 0,
-            active: BTreeMap::new(),
+            runs: BTreeMap::new(),
         }
     }
 
     pub fn set(&mut self, run: u64, deadline: u64) -> Result<u64, Error> {
-        let generation = add(self.active.get(&run).map_or(0, |entry| entry.2), 1)?;
+        let generation = add(self.runs.get(&run).map_or(0, |entry| entry.0), 1)?;
         self.serial = add(self.serial, 1)?;
         let rank = match self.tie {
             Tie::StandaloneInsertion => self.serial,
             Tie::AdmittedRunId => run,
         };
-        self.active.insert(run, (deadline, rank, generation));
+        self.runs.insert(run, (generation, Some((deadline, rank))));
         Ok(generation)
     }
 
     pub fn cancel(&mut self, run: u64) -> bool {
-        self.active.remove(&run).is_some()
+        self.runs
+            .get_mut(&run)
+            .and_then(|entry| entry.1.take())
+            .is_some()
     }
 
     pub fn pop_due(&mut self, now: u64) -> Option<(u64, u64)> {
-        let (&run, &(deadline, _, generation)) =
-            self.active.iter().min_by_key(|(_, entry)| **entry)?;
-        if deadline > now {
-            return None;
-        }
-        self.active.remove(&run);
-        Some((run, generation))
+        let (&run, (generation, active)) = self
+            .runs
+            .iter_mut()
+            .filter(|(_, (_, active))| active.is_some_and(|(deadline, _)| deadline <= now))
+            .min_by_key(|(_, (_, active))| *active)?;
+        *active = None;
+        Some((run, *generation))
     }
 }
 
@@ -107,8 +109,6 @@ pub fn scenario(mut seed: u64) -> Result<Replay, Error> {
             .ok_or(Error::Overflow)?;
         driver.schedule(10, rank, event)?;
     }
-    // The external client and transport survive a server restart. Any rank
-    // for LoseReply arms the same first delivery after the four tied events.
     driver.schedule(11, 0, Event::Deliver)?;
     let mut replay = Replay::default();
     let mut original = None;

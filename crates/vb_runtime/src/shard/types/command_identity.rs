@@ -32,8 +32,10 @@ impl ShardCommand {
             Self::ActionCompleted { ticket, .. }
             | Self::RegisteredActionCompleted { ticket, .. }
             | Self::ActionFailed { ticket, .. }
-            | Self::RuntimeActionFailed { ticket, .. } => Some(ticket.run),
-            Self::AskAnswered { answer } => Some(answer.ticket.run),
+            | Self::RuntimeActionFailed { ticket, .. }
+            | Self::IpcActionCompleted { ticket, .. }
+            | Self::IpcActionFailed { ticket, .. } => Some(ticket.run),
+            Self::AskAnswered { answer } | Self::IpcAskAnswered { answer } => Some(answer.ticket.run),
             Self::Recover { command } => Some(command.run),
             Self::Shutdown
             | Self::OpenGate { .. }

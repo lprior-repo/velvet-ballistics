@@ -97,7 +97,12 @@ fn assert_stale_route_rejected_without_effects(
         .trace_ring()
         .snapshot_for_run(live, shard.trace_ring().capacity());
     let active = shard.active_run_count();
+    let reservation = shard.aggregate_reservation(live);
+    let global = shard.global_cost_usage();
+    proptest::prop_assert!(reservation.is_some());
     proptest::prop_assert_eq!(operation(shard), Err(expected));
+    proptest::prop_assert_eq!(shard.aggregate_reservation(live), reservation);
+    proptest::prop_assert_eq!(shard.global_cost_usage(), global);
     let after = shard
         .run_state_get(live)
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing after state"))?;
@@ -119,6 +124,86 @@ fn assert_stale_route_rejected_without_effects(
         trace
     );
     proptest::prop_assert_eq!(shard.active_run_count(), active);
+    Ok(())
+}
+
+#[test]
+fn ticket_authority_replays_tlc_deliveries() -> Result<(), Box<dyn std::error::Error>> {
+    let rows = include_str!("../../../tests/fixtures/ticket_authority.txt");
+    let mut seen = std::collections::BTreeSet::new();
+    for present in ["0", "1"] {
+        let (mut shard, journal, _, initial) = stale_run_fixture().map_err(|e| e.to_string())?;
+        let current = ActionTicket {
+            capacity: 3,
+            attempt: 3,
+            fencing_token: shard.fencing_tokens.mint(initial.run),
+            ..initial
+        };
+        let run = current.run;
+        shard
+            .run_state_get_mut(run)
+            .ok_or("missing live state")?
+            .action_attempts[0] = 3;
+        assert_eq!(shard.pending_action_remove(run), Some(initial));
+        if present == "1" {
+            assert_eq!(shard.pending_action_insert(run, current)?, None);
+        }
+        for row in rows.lines().filter(|line| line.starts_with(present)) {
+            let [live, variation, epoch, attempt, fence, decision]: [&str; 6] = row
+                .split('|')
+                .collect::<Vec<_>>()
+                .try_into()
+                .map_err(|_| row)?;
+            assert_eq!(live, present);
+            assert!(seen.insert((live, variation, epoch, attempt, fence)));
+            let mut incoming = rekey_run_ticket(current, epoch.parse()?);
+            incoming.attempt = attempt.parse()?;
+            incoming.fencing_token = match fence {
+                "0" => 0,
+                "1" => initial.fencing_token,
+                "2" => current.fencing_token,
+                _ => return Err(row.into()),
+            };
+            match variation {
+                "Exact" => {}
+                "BadKey" => incoming.idempotency_key ^= 1,
+                "OtherStep" => incoming.step = StepIdx::new(1),
+                "WrongCapacity" => incoming.capacity = 4,
+                "AbsentRun" => incoming.run = RunId::new(run.get() + 1),
+                _ => return Err(row.into()),
+            }
+            let expected = match decision {
+                "Owned" => {
+                    assert_eq!(
+                        shard.require_pending_action_ownership(incoming),
+                        Ok(()),
+                        "{row}"
+                    );
+                    continue;
+                }
+                "StaleRun" => RuntimeError::StaleAttempt {
+                    incoming: incoming.run_attempt,
+                    current: current.run_attempt,
+                },
+                "StaleAction" => RuntimeError::StaleAttempt {
+                    incoming: incoming.attempt,
+                    current: current.attempt,
+                },
+                "StaleFence" => RuntimeError::StaleFencingToken {
+                    incoming: incoming.fencing_token,
+                },
+                "Invalid" => RuntimeError::InvalidActionCompletion,
+                "RunNotFound" => RuntimeError::RunNotFound,
+                _ => return Err(row.into()),
+            };
+            assert_completion_rejected_without_effects(
+                &mut shard, &journal, run, incoming, expected,
+            )
+            .map_err(|error| format!("{row}: {error}"))?;
+        }
+    }
+    assert_eq!(seen.len(), 600);
+    assert_eq!(rows.lines().count(), seen.len());
     Ok(())
 }
 

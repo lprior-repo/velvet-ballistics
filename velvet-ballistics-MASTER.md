@@ -1092,14 +1092,21 @@ Health
 Shutdown
 ```
 
-Architectural decision: IPC v1 has exactly the 11 supported command identifiers
-listed above. Their wire IDs are `1..=11` in that order. Every other `u16`
-command value is reserved for future protocol versions and must decode as a
+The commands listed above retain wire IDs `1..=11` in that order. IPC v1 also
+assigns `18` to `SubmitBoundGateDecision` and `19` to `InspectPendingAsk`.
+Every other `u16` command value is reserved and must decode as a
 typed `UnknownCommand(value)`/equivalent and be rejected by dispatch. This
 reserved range explicitly includes the former semantic query/verification IDs
 `12..=16` (`ListRuns`, `GetMetrics`, `GetWorkflowGraph`, `GetTaintReport`, and
 `VerifyWorkflow`); they are not supported IPC v1 commands unless a future master
 contract revision assigns them explicit wire IDs and acceptance evidence.
+
+For `AnswerAsk`, [inspect and retain the original Ask boundary](docs/binary-ipc.md#answering-an-ask).
+The unbound payload decodes but is never authorized.
+
+For `CompleteAction` and `FailAction`, send the producer's full dispatch ticket
+using the [action-result payloads](docs/binary-ipc.md#returning-an-action-result).
+The legacy step-only payloads decode but are never authorized.
 
 Forbidden on IPC:
 
@@ -1958,7 +1965,7 @@ The current `velvet-ballistics` backend milestone is done when all 24 points are
 13. Fjall stores workflow source, compiled IR, run headers, journals, snapshots, blobs, and indexes with magic/schema/version/kind/length envelopes.
 14. Recovery and replay detect workflow, action, and policy digest mismatch and fail typed without default substitution.
 15. Direct API implements submit, inspect, cancel, list events, answer ask, complete action, fail action, drain trace, health, and shutdown equivalents.
-16. Binary IPC implements `SubmitRun`, `SubmitRunInline`, `CancelRun`, `InspectRun`, `ListEvents`, `AnswerAsk`, `CompleteAction`, `FailAction`, `DrainTrace`, `Health`, and `Shutdown`.
+16. Binary IPC implements `SubmitRun`, `SubmitRunInline`, `CancelRun`, `InspectRun`, `ListEvents`, `InspectPendingAsk`, `AnswerAsk`, `CompleteAction`, `FailAction`, `DrainTrace`, `Health`, and `Shutdown`.
 17. IR-interpreter execution covers every active final IR node and is the accepted execution mode.
 18. Diagnostics include stable code, path, source span, message, and cold side-table context.
 19. Validation, compile, runtime, storage, IPC, action, and replay failures are typed and graceful.
@@ -3564,7 +3571,8 @@ velvet-ballistics replay  <run-id> --db <path> [--emit yaml|postcard]
 velvet-ballistics cancel  <run-id> --db <path>
 velvet-ballistics resume  <run-id> --db <path>
 velvet-ballistics retry   <run-id> --step <step-id> --db <path>
-velvet-ballistics answer  <run-id> --slot <slot-id> --value <file> --db <path>
+velvet-ballistics inspect-pending-ask <run-id> --db <path> [--emit text|yaml|postcard]
+velvet-ballistics answer  <run-id> --slot <slot-id> --boundary-seq <seq> --value <file> --db <path>
 velvet-ballistics ipc-serve --socket <path> --db <path>
 velvet-ballistics graph <workflow.yaml> --emit yaml
 velvet-ballistics system status --emit yaml
@@ -3581,6 +3589,12 @@ The only supported CLI binary name is `velvet-ballistics`. Short aliases such as
 targets.
 
 There is no `ui` command or native Makepad command center in the current contract.
+
+For an Ask, run `inspect-pending-ask` against the live IPC server and save the
+reported `answer_slot` and `boundary_seq` with your answer. Pass both to
+`answer`, using a Postcard `SlotValue` file. If you retry an answer after a
+lost reply, use the same slot, sequence and value, not a newly inspected
+boundary. See [the Ask IPC contract](docs/binary-ipc.md#answering-an-ask).
 
 ### Single-Step Testing
 

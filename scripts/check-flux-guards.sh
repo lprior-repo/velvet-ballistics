@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+cd "$root"
+mkdir -p target/flux-guards
+work=$(mktemp -d "$root/target/flux-guards/run.XXXXXXXX")
+dim=crates/vb_core/src/budget/dimension.rs
+retry=crates/vb_core/src/action/retry.rs
+timer=crates/vb_runtime/src/shard/timer_authority.rs
+args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsummary=on
+    -Ftimings -Fdump-fhir)
+check() {
+    (cd "$work" && flux "${args[@]}" --out-dir "$work" "$@")
+}
+check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
+sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
+jq -e '[.functions[].def_path] | contains(["dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance"])' "$work/log/guards-timings.json" > /dev/null
+grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
+grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
+mkdir -p "$work/$(dirname "$dim")" "$work/$(dirname "$timer")" "$work/$(dirname "$retry")" "$work/verification/flux"
+cp "$retry" "$work/$retry"
+cp verification/flux/guards.rs "$work/verification/flux/guards.rs"
+cp "$dim" "$work/$dim"
+cp "$timer" "$work/$timer"
+rustc --edition 2024 scripts/dst-replace.rs -o "$work/replace-once"
+mutant() {
+    local file=$1 from=$2 to=$3 name=$4
+    "$work/replace-once" "$file" "$work/$file" "$from" "$to"
+    if check "$work/verification/flux/guards.rs" --error-format=json >"$work/$name.log" 2>&1; then
+        printf 'Flux accepted %s\n' "$name" >&2
+        return 1
+    fi
+    jq -Rse --arg file "$file" --arg changed "$to" '
+        split("\n") | map(fromjson?) | any(.level == "error" and
+            (.message | test("refinement type error"; "i")) and
+            any(.spans[]?; .is_primary and (.file_name | endswith($file)) and
+                any(.text[]?; .text | contains($changed))))' "$work/$name.log" > /dev/null || {
+        cat "$work/$name.log" >&2
+        return 1
+    }
+    cp "$file" "$work/$file"
+    printf 'Flux rejected %s\n' "$name"
+}
+mutant "$dim" '    requested <= available' '    requested < available' exact_capacity
+mutant "$timer" '    current == captured' '    current >= captured' stale_generation
+mutant "$retry" '    ticket > 0 && ticket <= limit' '    ticket <= limit' zero_ticket
+mutant "$retry" '    attempt > 0 && attempt < limit' '    attempt > 0 && attempt <= limit' retry_after_exhaustion

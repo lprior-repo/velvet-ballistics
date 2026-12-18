@@ -33,6 +33,14 @@ Default behavior is a read-only dry-run audit.
 
 Options:
   --dry-run              Show exact file counts and byte sizes to be removed (default).
+  --preflight-public-release SHA
+                         Before the first public push, check the reviewed full commit
+                         SHA and all reachable ancestry for forbidden roots. Local only;
+                         does not replace manual review of contents and commit metadata.
+  --verify-github-source SHA [TAG]
+                         Repeat the ancestry check, then check GitHub's automatic ZIP
+                         and tar.gz. With TAG, check the published tag URLs.
+                         Read-only; uses git, curl, bsdtar, unzip, and gzip.
   --apply-working-tree   Run 'git rm -rf --cached' and delete bloat files from the
                          working tree without rewriting git history.
   --cached-only          Only run 'git rm -rf --cached' (unstage/untrack bloat while
@@ -69,37 +77,35 @@ resolve_repo_root() {
 }
 
 is_gitlink() {
-  local path="$1"
   local mode
-  mode="$(git ls-files -s -- "$path" | awk 'NR==1 {print $1}')"
+  mode="$(git ls-files -s -- "$@" | awk 'NR==1 {print $1}')"
   [[ "$mode" == "160000" ]]
 }
 
 measure_pathspec() {
-  local pathspec="$1"
   local count=0
   local bytes=0
 
-  count="$(git ls-files -z -- "$pathspec" | tr -cd '\0' | wc -c | tr -d ' ')"
+  count="$(git ls-files -z -- "$@" | tr -cd '\0' | wc -c | tr -d ' ')"
   if [[ "$count" -eq 0 ]]; then
     printf '0 0\n'
     return 0
   fi
 
-  if [[ "$count" -eq 1 ]] && is_gitlink "$pathspec"; then
+  if [[ "$count" -eq 1 ]] && is_gitlink "$@"; then
     printf '1 0\n'
     return 0
   fi
 
   if stat -c '%s' -- "$0" >/dev/null 2>&1; then
     bytes="$(
-      git ls-files -z -- "$pathspec" \
+      git ls-files -z -- "$@" \
         | xargs -0 -r stat -c '%F %s' -- 2>/dev/null \
         | awk '$1 != "directory" { s += $NF } END { printf "%.0f\n", s + 0 }'
     )"
   else
     bytes="$(
-      git ls-files -z -- "$pathspec" \
+      git ls-files -z -- "$@" \
         | xargs -0 -r stat -f '%HT %z' -- 2>/dev/null \
         | awk '$1 != "Directory" { s += $NF } END { printf "%.0f\n", s + 0 }'
     )"
@@ -111,11 +117,15 @@ measure_pathspec() {
 collect_root_glob_matches() {
   local pattern="$1"
   local -n _out_ref="$2"
-  local f
+  local f root
+  local -A matched=()
 
   while IFS= read -r -d '' f; do
-    _out_ref+=("$f")
-  done < <(git ls-files -z -- ":(glob)${pattern}")
+    root=${f%%/*}
+    [[ ! ${matched[$root]+seen} ]] || continue
+    matched[$root]=1
+    _out_ref+=("$root")
+  done < <(git ls-files -z -- ":(glob)${pattern}" ":(glob)${pattern}/**")
 }
 
 run_audit() {
@@ -168,7 +178,7 @@ run_audit() {
 
   local glob_pat
   for glob_pat in "${BLOAT_ROOT_GLOBS[@]}"; do
-    read -r count bytes < <(measure_pathspec ":(glob)${glob_pat}")
+    read -r count bytes < <(measure_pathspec ":(glob)${glob_pat}" ":(glob)${glob_pat}/**")
     human="$(format_bytes "$bytes")"
 
     if [[ "$count" -gt 0 ]]; then
@@ -233,16 +243,16 @@ run_apply_working_tree() {
 
   local -a tracked_targets=() tracked_files=()
   for p in "${targets[@]}"; do
-    if [[ -n "$(git ls-files -- "$p" | head -n 1)" ]]; then
+    if [[ -n "$(git --literal-pathspecs ls-files -- "$p" | sed -n '1p')" ]]; then
       tracked_targets+=("$p")
       while IFS= read -r -d '' f; do
         tracked_files+=("$f")
-      done < <(git ls-files -z -- "$p")
+      done < <(git --literal-pathspecs ls-files -z -- "$p")
     fi
   done
 
   printf 'Unstaging / removing internal bloat from git index (git rm -rf --cached)...\n'
-  git rm -rf --cached --ignore-unmatch -- "${targets[@]}"
+  git --literal-pathspecs rm -rf --cached --ignore-unmatch -- "${targets[@]}"
 
   if [[ "$cached_only" == "true" ]]; then
     printf '\nDone (--cached-only). Local copies were kept on disk.\n'
@@ -278,7 +288,7 @@ OPTION A: Scrub Git History with `git filter-repo` (Preserves Commit History)
 
 WARNING:
   - Always run `git filter-repo` on a FRESH clone, never your primary working
-    copy. `git filter-repo` rewrites every commit SHA and removes `origin`.
+    copy. The rewrite changes commit SHAs and removes `origin`.
   - Install `git-filter-repo` if not present (e.g., `pip install git-filter-repo`
     or your OS package manager).
 
@@ -287,53 +297,56 @@ Step 1 — Create a fresh staging clone:
   cd ../velvet-ballistics-public-scrub
 
 Step 2 — Prepare personal-path / email redaction rules and mailmap:
-  cat <<'RULES' > /tmp/vb-replace-text.txt
-  regex:/home/[A-Za-z0-9._-]+==>/home/<USER>
-  regex:/Users/[A-Za-z0-9._-]+==>/Users/<USER>
-  # Add any personal email addresses or internal hostnames to redact, e.g.:
-  # personal@example.com==>noreply@example.com
-  RULES
+  rules_dir=$(mktemp -d)
+  printf '%s\n' 'regex:/home/[A-Za-z0-9._-]+==>/home/<USER>' \
+    'regex:/Users/[A-Za-z0-9._-]+==>/Users/<USER>' > "${rules_dir:?}/replace-text"
+  : > "$rules_dir/mailmap"
+Add any personal emails and internal hostnames to replace-text, one rule per line
+(e.g., personal@example.com==>noreply@example.com). Add author/committer identity
+rules to mailmap (e.g., Public Name <public-noreply@users.noreply.github.com>
+<old-personal@example.com>, on one line).
 
-  cat <<'MAILMAP' > /tmp/vb-mailmap.txt
-  # Normalize author/committer identities if needed:
-  # Public Name <public-noreply@users.noreply.github.com> <old-personal@example.com>
-  MAILMAP
-
-Step 3 — Run `git filter-repo` to invert-remove internal bloat and scrub paths/emails:
+Step 3 — Remove internal bloat and scrub paths/emails in one rewrite:
   git filter-repo \
+    --replace-refs delete-no-add \
     --invert-paths \
-    --path .beads/ \
-    --path .evidence/ \
-    --path evidence/ \
-    --path to-fix/ \
-    --path local/ \
-    --path bd/ \
+    --path .beads \
+    --path .evidence \
+    --path evidence \
+    --path to-fix \
+    --path local \
+    --path bd \
     --path config.yaml \
     --path RULES-README.md \
     --path AGENTS.md \
     --path restate \
-    --path-regex '^crash-[^/]+$' \
-    --path-regex '^vb-[^/]+$'
+    --path-regex '^crash-[^/]*(/|$)' \
+    --path-regex '^vb-[^/]*(/|$)' \
+    --replace-text "${rules_dir:?}/replace-text" \
+    --replace-message "${rules_dir:?}/replace-text" \
+    --mailmap "${rules_dir:?}/mailmap"
+Stop if the rewrite fails; do not continue to staging. Clean up temporary rule
+files when done:
+  rm -f "${rules_dir:?}/replace-text" "$rules_dir/mailmap"
+  rmdir "$rules_dir"
 
-  # Scrub personal home paths / emails from remaining tracked files and commit metadata:
-  git filter-repo \
-    --replace-text /tmp/vb-replace-text.txt \
-    --mailmap /tmp/vb-mailmap.txt
-
-  # Clean up temporary rule files:
-  rm -f /tmp/vb-replace-text.txt /tmp/vb-mailmap.txt
-
-Step 4 — Verify the scrubbed repository before pushing:
+Step 4 — Record the candidate SHA and review its entire rewritten history locally:
+  sha=$(git rev-parse --verify 'HEAD^{commit}')
   git status
-  git count-objects -vH
-  git log --format='%an <%ae>' | sort -u
-  git grep -nE '(/home/|/Users/)' || echo "No personal home paths found."
+  git log --format=fuller "${sha:?record the reviewed candidate SHA}"
   ./scripts/prepare-public-release.sh
+Review reachable files, diffs (including merge changes), messages and identities
+for anything private; the automated preflight only knows the listed roots.
+Run the release checks on this commit, not on its original private history.
 
-Step 5 — Push to your public remote:
-  git remote add public <PUBLIC_REMOTE_URL>
-  git push --force --all public
-  git push --force --tags public
+Step 5 — Require a local ancestry preflight BEFORE the first public push:
+Add this remote only if absent; confirm the sole push URL before continuing:
+  git remote add public https://github.com/lprior-repo/velvet-ballistics.git
+  git remote get-url --push --all public
+Choose an unused staging branch in the release repository; stop on rejection:
+  stage=release-v0.1.0-candidate
+  bash scripts/prepare-public-release.sh --preflight-public-release "${sha:?record the reviewed candidate SHA}" &&
+    git -c remote.public.mirror=false push --no-follow-tags --recurse-submodules=no public "$sha:refs/heads/$stage"
 
 
 ==============================================================================
@@ -353,23 +366,57 @@ Step 2 — Start a history-free orphan branch:
 Step 3 — Remove internal bloat from the index and working tree:
   ./scripts/prepare-public-release.sh --apply-working-tree --force
 
-Step 4 — Check for remaining personal paths (replace any remaining `/home/<user>`):
-  git grep -nE '(/home/|/Users/)' || echo "No personal home paths found."
+Step 4 — Review tracked files for private content and redact any personal paths:
+  git grep -nE '(/home/|/Users/)'
+Review any matches; exit 1 means no matches, other failures must be resolved.
+Review all staged files too, including anything added in the next step.
 
-Step 5 — Review, commit, and tag v0.1.0:
+Step 5 — Review and commit the scrubbed candidate:
   git add -A
   git status
   git commit -m "chore: initial public release (v0.1.0)"
-  git tag -a v0.1.0 -m "velvet-ballistics v0.1.0"
 
-Step 6 — Verify and push to the public remote:
-  git log --oneline
-  git count-objects -vH
-  git remote add public <PUBLIC_REMOTE_URL>
-  git push public release-v0.1.0:main
-  git push public v0.1.0
+Step 6 — Record the candidate SHA and confirm it has no parents:
+  sha=$(git rev-parse --verify 'HEAD^{commit}')
+  git rev-list --parents "${sha:?record the reviewed candidate SHA}"
+Expect exactly one line containing only the reviewed SHA. Run the release
+checks on this commit, not on the private clone's other branches or tags.
+
+Step 7 — Require a local ancestry preflight BEFORE the first public push:
+Add this remote only if absent; confirm the sole push URL before continuing:
+  git remote add public https://github.com/lprior-repo/velvet-ballistics.git
+  git remote get-url --push --all public
+Choose an unused staging branch in the release repository; stop on rejection:
+  stage=release-v0.1.0-candidate
+  bash scripts/prepare-public-release.sh --preflight-public-release "${sha:?record the reviewed candidate SHA}" &&
+    git -c remote.public.mirror=false push --no-follow-tags --recurse-submodules=no public "$sha:refs/heads/$stage"
+
+Both flows stage only the reviewed SHA, without tags. Do not push other refs or
+force-push over existing history. Follow RELEASE_CHECKLIST.md sections 5 and 7:
+verify both GitHub source archives by commit, tag only that SHA, and verify
+both tag downloads before publishing the release.
 EOF
 }
+
+if [[ ${1:-} == --preflight-public-release || ${1:-} == --verify-github-source ]]; then
+  mode=$1
+  shift
+  REPO_ROOT="$(resolve_repo_root)"
+  cd "$REPO_ROOT"
+  source "$SCRIPT_DIR/verify-github-source.sh"
+  case $mode in
+    --preflight-public-release)
+      [[ $# == 1 ]] || die 'Usage: --preflight-public-release SHA'
+      preflight_public_release "$1"
+      printf 'PASS local ancestry preflight %s\n' "$1"
+      ;;
+    --verify-github-source)
+      [[ $# == 1 || ( $# == 2 && -n ${2:-} ) ]] || die 'Usage: --verify-github-source SHA [TAG]'
+      verify_github_source "$1" "${2:-}"
+      ;;
+  esac
+  exit 0
+fi
 
 MODE="dry-run"
 CACHED_ONLY="false"

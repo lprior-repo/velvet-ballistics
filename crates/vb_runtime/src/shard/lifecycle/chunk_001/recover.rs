@@ -136,7 +136,7 @@ mod recover_phases {
                 self,
                 continuation.run,
                 Some(&state),
-                continuation.boundary.kind(),
+                continuation.boundary,
             ) {
                 self.release_frame(state.frame);
                 return Err(error);
@@ -192,11 +192,10 @@ mod recover_phases {
         }
 
         fn resume(self, shard: &mut Shard) -> RuntimeResult<()> {
-            if !self.gates.is_empty() {
+            let suspended =
+                shard.restore_suspended_boundary(self.run, self.boundary, self.timer)?;
+            if !self.gates.is_empty() || suspended {
                 self.gates.publish(shard);
-                return Ok(());
-            }
-            if shard.restore_suspended_boundary(self.run, self.boundary, self.timer)? {
                 return Ok(());
             }
             shard.drive_recovered_run(self.run)

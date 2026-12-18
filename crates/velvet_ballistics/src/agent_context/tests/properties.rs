@@ -205,13 +205,13 @@ proptest! {
     }
 
     #[test]
-    fn prop_build_commands_count_is_22(version in "\\PC*") {
+    fn prop_build_commands_count_is_23(version in r"\PC*") {
         let result = build(&version);
         let commands = result
             .get("commands")
             .and_then(serde_json::Value::as_object)
             .ok_or_else(|| TestCaseError::fail("commands must be an object"))?;
-        prop_assert_eq!(commands.len(), 22);
+        prop_assert_eq!(commands.len(), 23);
     }
 
     #[test]

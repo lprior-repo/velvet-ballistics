@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Check queue, admission and deadline mutations in one private workspace.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-work=$(mktemp -d /tmp/vb-queue-mutants.XXXXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/vb-queue-mutants.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml "$work/"
@@ -17,7 +16,6 @@ run_selected_test() {
 }
 
 baseline() {
-    # Restore the previous file before snapshotting the next mutation site.
     if [[ -n $source_file ]]; then
         cp original.rs "$source_file"
     fi
@@ -38,13 +36,11 @@ baseline() {
 
 check_mutant() {
     local name=$1 before=$2 after=$3 trace=$4 cause=${5:-}
-    # Count exact strings, including repeats on the same line. Never stack mutations.
     ./replace-once original.rs "$source_file" "$before" "$after"
     if run_selected_test "$name"; then
         echo "Survived: $name" >&2
         exit 1
     fi
-    # Compilation failures, unrelated panics and empty test selections are errors.
     if ! grep -Fxq "test $test_name ... FAILED" "$name.log" ||
         ! grep -Fq 'test result: FAILED. 0 passed; 1 failed;' "$name.log" ||
         ! grep -F "$signature$trace" "$name.log" | grep -Fq -- "$cause"; then
@@ -65,7 +61,6 @@ check_mutant warning_full 'BackpressureWarningOutcome::ChannelFull' 'Backpressur
 check_mutant disconnected 'BackpressureWarningOutcome::ChannelDisconnected' 'BackpressureWarningOutcome::NotSent' '(0, 1, 529, Submit)'
 check_mutant rounding 'checked_add(scaled, 9)' 'checked_add(scaled, 0)' '(0, 2, 1, Submit)'
 
-# The same temporary build also checks that shard admission is reversible.
 baseline crates/vb_runtime/src/shard/impl_parts/chunk_001/resource_ledger.rs \
     seeded_aggregate_admission_history 'seed=0 Err("step=' \
     -p vb_runtime --test aggregate_admission_dst

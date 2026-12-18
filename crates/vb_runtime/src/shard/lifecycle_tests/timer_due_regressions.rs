@@ -54,6 +54,32 @@ fn timer_due_regression_set_deadline(
 }
 
 #[test]
+fn timer_dst_checkout_refusal_precedes_wait_resolution() -> proptest::test_runner::TestCaseResult {
+    let run = RunId::new(84_004);
+    let other = RunId::new(84_005);
+    let (mut shard, journal) = timer_due_regression_fixture(run)?;
+    let timer = timer_due_regression_set_deadline(&mut shard, run, std::time::Instant::now())?;
+    shard.max_active_runs = 1;
+    shard.checked_out_run_insert(other)?;
+    let before = shard.run_state_get(run).cloned();
+    let events = journal.snapshot()?;
+    let seq = shard.journal_seq_get(run);
+    assert_eq!(
+        shard.handle_timer(run, timer.generation, timer.deadline, timer.kind),
+        Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 1 })
+    );
+    assert_eq!(journal.snapshot()?, events);
+    assert_eq!(shard.journal_seq_get(run), seq);
+    assert_eq!(shard.run_state_get(run), before.as_ref());
+    assert_eq!(shard.pending_timer_get(run), Some(timer));
+    shard.checked_out_run_remove(other);
+    shard.handle_timer(run, timer.generation, timer.deadline, timer.kind)?;
+    assert!(shard.terminal_runs_contains(run));
+    assert_eq!(count_events(&journal.snapshot()?, run, is_wait_resolved), 1);
+    Ok(())
+}
+
+#[test]
 fn owned_timer_fired_before_deadline_preserves_all_run_authority()
 -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(84_001);

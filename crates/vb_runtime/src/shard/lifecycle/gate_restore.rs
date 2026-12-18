@@ -108,7 +108,7 @@ impl Shard {
             self,
             run,
             None,
-            crate::recovery::RecoveredRunBoundaryKind::None,
+            crate::recovery::RecoveredRunBoundary::none(),
         )?;
         gates.publish(self);
         Ok(())

@@ -3,15 +3,14 @@
 use vb_core::ids::SlotIdx;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AnswerSelector {
-    Slot(SlotIdx),
+pub(crate) struct AnswerSelector {
+    pub(crate) slot: SlotIdx,
+    pub(crate) boundary_seq: u64,
 }
 
 impl AnswerSelector {
     pub(crate) fn wire_ticket(self) -> u64 {
-        match self {
-            Self::Slot(slot) => u64::from(slot.get()) | SLOT_TICKET_FLAG,
-        }
+        u64::from(self.slot.get()) | SLOT_TICKET_FLAG
     }
 }
 
@@ -24,10 +23,8 @@ mod tests {
 
     #[test]
     fn wire_ticket_uses_disjoint_ranges() {
-        assert_eq!(AnswerSelector::Slot(SlotIdx::ZERO).wire_ticket(), 65_536);
-        assert_eq!(
-            AnswerSelector::Slot(SlotIdx::new(u16::MAX)).wire_ticket(),
-            131_071
-        );
+        let selector = |slot| AnswerSelector { slot, boundary_seq: 7 };
+        assert_eq!(selector(SlotIdx::ZERO).wire_ticket(), 65_536);
+        assert_eq!(selector(SlotIdx::new(u16::MAX)).wire_ticket(), 131_071);
     }
 }

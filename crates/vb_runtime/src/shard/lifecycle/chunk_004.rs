@@ -32,23 +32,27 @@ impl Shard {
         run: RunId,
         terminal: RuntimeJournalEvent,
     ) -> RuntimeResult<()> {
-        match self.pending_action_get(run) {
-            Some(ticket) if ticket.run == run => self.record_command_journal_events(run, [
-                RuntimeJournalEvent::ActionAbandoned { ticket },
-                terminal,
-            ]),
-            Some(_) => Err(RuntimeError::InvalidActionCompletion),
-            None => self.record_command_journal_events(run, [terminal]),
+        let pending = self.pending_action_get(run).map(|ticket| {
+            let abandoned = RuntimeJournalEvent::ActionAbandoned { ticket };
+            (ticket.run == run, abandoned)
+        });
+        match terminal::batch(pending, terminal) {
+            terminal::Batch::Foreign => Err(RuntimeError::InvalidActionCompletion),
+            terminal::Batch::Single(event) => self.record_command_journal_events(run, [event]),
+            terminal::Batch::Pair(first, last) => {
+                self.record_command_journal_events(run, [first, last])
+            }
         }
     }
 
-    pub(super) fn require_pending_action_ownership(
+    pub(crate) fn require_pending_action_ownership(
         &self,
         ticket: ActionTicket,
     ) -> RuntimeResult<()> {
         if !self.run_state_contains(ticket.run) {
             return Err(RuntimeError::RunNotFound);
         }
+        self.require_closed_action_gates(ticket.run)?;
         match self.pending_action_get(ticket.run) {
             Some(pending) if pending.same_invocation(&ticket) => {
                 self.require_current_fencing_token(ticket)
@@ -98,8 +102,18 @@ impl Shard {
             && ticket.seq <= pending.seq
     }
 
+    fn require_closed_action_gates(&self, run: RunId) -> RuntimeResult<()> {
+        if let Some(gate) = self.open_gate_for(run) {
+            return Err(RuntimeError::GateOpenBlocksResume { run, gate });
+        }
+        Ok(())
+    }
+
     fn require_current_fencing_token(&self, ticket: ActionTicket) -> RuntimeResult<()> {
-        if self.fencing_tokens.accepts(ticket.run, ticket.fencing_token) {
+        if self
+            .fencing_tokens
+            .accepts(ticket.run, ticket.fencing_token)
+        {
             Ok(())
         } else {
             Err(RuntimeError::StaleFencingToken {
@@ -108,17 +122,11 @@ impl Shard {
         }
     }
 
-    fn require_legacy_pending_action_ownership(
-        &self,
-        run: RunId,
-        step: StepIdx,
-    ) -> RuntimeResult<ActionTicket> {
+    pub(crate) fn reject_legacy_action_completion(&self, run: RunId) -> RuntimeResult<()> {
         if !self.run_state_contains(run) {
             return Err(RuntimeError::RunNotFound);
         }
-        match self.pending_action_get(run) {
-            Some(pending) if pending.run == run && pending.step == step => Ok(pending),
-            Some(_) | None => Err(RuntimeError::InvalidActionCompletion),
-        }
+        self.require_closed_action_gates(run)?;
+        Err(RuntimeError::InvalidActionCompletion)
     }
 }

@@ -1,16 +1,15 @@
-//! Structural checks on the Rust call path outside the Verus proof.
-use super::Check;
-use std::fs;
+use std::{fs, path::Path};
+type Check = Result<(), Box<dyn std::error::Error>>;
+use syn::visit::{self, Visit};
 use syn::{Expr, File, ImplItem, ImplItemFn, Item, Member, Pat, Stmt, Type, UseTree};
 
-fn parse(path: &str) -> Result<File, Box<dyn std::error::Error>> {
-    let source =
-        fs::read_to_string(path).map_err(|error| format!("ERROR: cannot read {path}: {error}"))?;
-    syn::parse_file(&source).map_err(|error| format!("ERROR: cannot parse {path}: {error}").into())
+fn parse(path: &Path) -> Result<File, Box<dyn std::error::Error>> {
+    let source = fs::read_to_string(path)
+        .map_err(|error| format!("ERROR: cannot read {}: {error}", path.display()))?;
+    syn::parse_file(&source)
+        .map_err(|error| format!("ERROR: cannot parse {}: {error}", path.display()).into())
 }
 
-// A second cfg-selected module, inline replacement or path attribute can
-// bypass the file checked by Verus. Require a single ordinary declaration.
 pub(super) fn external_module(file: &File, name: &str) -> bool {
     let mut modules = file.items.iter().filter_map(|item| match item {
         Item::Mod(module) if module.ident == name => Some(module),
@@ -39,6 +38,13 @@ fn selector_import(item: &Item) -> bool {
 
 fn named(expr: &Expr, name: &str) -> bool {
     matches!(expr, Expr::Path(path) if path.attrs.is_empty() && path.qself.is_none() && path.path.is_ident(name))
+}
+
+fn called_as(expr: &Expr, name: &str) -> bool {
+    matches!(expr, Expr::Path(path)
+        if path.attrs.is_empty()
+            && path.qself.is_none()
+            && path.path.segments.last().is_some_and(|segment| segment.ident == name))
 }
 
 fn selector_args(call: &syn::ExprCall) -> bool {
@@ -85,7 +91,10 @@ fn selects_length(method: &ImplItemFn) -> bool {
         return false;
     };
     method.attrs.is_empty()
-        && binding(state, "state", true).is_some()
+        && *state
+            == syn::parse_quote! {
+                let mut state = self.state.lock().map_err(|_| JournalError::WriteLockPoisoned)?;
+            }
         && select.attrs.is_empty()
         && call.attrs.is_empty()
         && named(&call.func, "selected_flush_len")
@@ -124,9 +133,24 @@ fn empty_batch(branch: &syn::ExprIf) -> bool {
             if attrs.is_empty() && n.base10_digits() == "0")
 }
 
-// Match the straight-line production statements, including both test hooks.
-// An extra local between selection and retirement could shadow the checked length.
-fn preserves_length(method: &ImplItemFn) -> bool {
+fn preserves_length(method: &ImplItemFn) -> Check {
+    let commit_index = method.block.stmts.iter().position(|stmt| {
+        matches!(
+            stmt,
+            Stmt::Expr(Expr::Try(expr), Some(_))
+                if arguments(&expr.expr, "commit_prepared").is_some()
+        )
+    });
+    if commit_index.is_some_and(|commit| {
+        method
+            .block
+            .stmts
+            .iter()
+            .take(commit)
+            .any(|stmt| calls_in_statement(stmt, "retire_committed"))
+    }) {
+        return Err("ERROR: queue commit/retirement ordering mismatch".into());
+    }
     let [
         _,
         _,
@@ -134,14 +158,33 @@ fn preserves_length(method: &ImplItemFn) -> bool {
         pending,
         guard,
         prepare,
-        Stmt::Expr(..),
+        before_commit,
         Stmt::Expr(Expr::Try(commit), Some(_)),
-        Stmt::Expr(..),
+        after_commit,
         Stmt::Expr(result, None),
     ] = method.block.stmts.as_slice()
     else {
-        return false;
+        return Err("ERROR: queue selected length use mismatch".into());
     };
+    if !selected_flush_dataflow(branch, pending, guard, prepare, commit, result) {
+        return Err("ERROR: queue selected length use mismatch".into());
+    }
+    if !test_crash_cut(before_commit, "before_commit")
+        || !test_crash_cut(after_commit, "after_commit")
+    {
+        return Err("ERROR: queue crash cut ordering mismatch".into());
+    }
+    Ok(())
+}
+
+fn selected_flush_dataflow(
+    branch: &syn::ExprIf,
+    pending: &Stmt,
+    guard: &Stmt,
+    prepare: &Stmt,
+    commit: &syn::ExprTry,
+    result: &Expr,
+) -> bool {
     let Some(bytes) = try_arguments(pending, "pending_bytes", "pending_bytes_after_retirement")
     else {
         return false;
@@ -163,11 +206,64 @@ fn preserves_length(method: &ImplItemFn) -> bool {
     };
     empty_batch(branch)
         && commit.attrs.is_empty()
-        && binding(guard, "_write_guard", false).is_some()
+        && *guard
+            == syn::parse_quote! {
+                let _write_guard = journal.write_lock.lock().map_err(|_| JournalError::WriteLockPoisoned)?;
+            }
         && matches!(bytes.as_slice(), [state, len] if state_ref(state, false) && named(len, "length"))
-        && matches!(batch.as_slice(), [state, journal, len, mode, _] if state_ref(state, false) && named(journal, "journal") && named(len, "length") && named(mode, "durability"))
+        && matches!(batch.as_slice(), [state, journal, len, mode, cap]
+            if state_ref(state, false) && named(journal, "journal") && named(len, "length")
+                && named(mode, "durability") && **cap == syn::parse_quote!(self.max_event_payload_bytes))
         && matches!(done.as_slice(), [prepared, journal] if named(prepared, "prepared") && named(journal, "journal"))
         && matches!(retired.as_slice(), [state, len, bytes] if state_ref(state, true) && named(len, "length") && named(bytes, "pending_bytes"))
+}
+
+fn calls_in_statement(stmt: &Stmt, name: &str) -> bool {
+    struct CallFinder<'a> {
+        name: &'a str,
+        found: bool,
+    }
+
+    impl<'ast> Visit<'ast> for CallFinder<'_> {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            self.found |= called_as(&call.func, self.name);
+            visit::visit_expr_call(self, call);
+        }
+    }
+
+    let mut finder = CallFinder { name, found: false };
+    finder.visit_stmt(stmt);
+    finder.found
+}
+
+fn test_crash_cut(stmt: &Stmt, name: &str) -> bool {
+    let Stmt::Expr(Expr::Call(call), Some(_)) = stmt else {
+        return false;
+    };
+    let [attribute] = call.attrs.as_slice() else {
+        return false;
+    };
+    let Expr::Path(function) = call.func.as_ref() else {
+        return false;
+    };
+    let path = &function.path;
+    attribute.path().is_ident("cfg")
+        && attribute
+            .parse_args::<syn::Ident>()
+            .is_ok_and(|condition| condition == "test")
+        && function.attrs.is_empty()
+        && function.qself.is_none()
+        && path.leading_colon.is_none()
+        && path
+            .segments
+            .iter()
+            .map(|segment| &segment.ident)
+            .eq(["super", "crash_dst", name])
+        && path
+            .segments
+            .iter()
+            .all(|segment| matches!(&segment.arguments, syn::PathArguments::None))
+        && call.args.is_empty()
 }
 
 fn durable_dispatch(method: &ImplItemFn) -> bool {
@@ -221,13 +317,11 @@ fn check_flush(file: &File) -> Check {
     let method = queue_method(file, "flush_batch_with_durability")
         .filter(|m| selects_length(m))
         .ok_or("ERROR: queue flush selection wiring mismatch")?;
-    if !preserves_length(method) {
-        return Err("ERROR: queue selected length use mismatch".into());
-    }
+    preserves_length(method)?;
     Ok(())
 }
 
-pub(super) fn check(queue: &str, writer: &str, flush: &str) -> Check {
+pub(super) fn check(queue: &Path, writer: &Path, flush: &Path) -> Check {
     let parent = parse(writer)?;
     if !external_module(&parse(queue)?, "writer")
         || !external_module(&parent, "group")

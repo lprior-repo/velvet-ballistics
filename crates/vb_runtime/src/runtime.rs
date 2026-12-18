@@ -201,6 +201,10 @@ pub struct Runtime {
     quota: crate::quota::SharedQuotaLedger,
 }
 
+#[cfg(test)]
+#[path = "shard/scheduler_model.rs"]
+mod scheduler_model;
+
 include!("runtime/construction.rs");
 
 include!("runtime/submission.rs");
@@ -224,6 +228,9 @@ include!("runtime/metrics.rs");
 
 include!("runtime/shutdown_shard.rs");
 
+#[cfg(test)]
+#[path = "runtime_tests/batch_port.rs"]
+pub(crate) mod batch_port;
 #[path = "runtime/live_policy_dispatch.rs"]
 mod live_policy_dispatch;
 #[path = "runtime/registered_executor.rs"]

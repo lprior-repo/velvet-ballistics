@@ -16,7 +16,6 @@ pub(super) fn reduce(
     if run(ops)? != original {
         return Err(Error::Unstable);
     }
-    // Replay stops at first divergence, so both initial runs exercised exactly this prefix.
     let mut best = Reduction {
         ops: ops.get(..original.steps).ok_or(Error::Size)?.to_vec(),
         attempts: 2,

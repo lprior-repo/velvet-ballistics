@@ -13,9 +13,10 @@ use crate::server::IpcResponse;
 use crate::server::ticket::{AnswerTarget, answer_target_from_ticket, payload_len};
 
 pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
-    let Ok(crate::IpcPayload::AnswerAsk {
+    let Ok(crate::IpcPayload::AnswerAskBound {
         run_id,
         ticket,
+        boundary_seq,
         answer,
         taint,
     }) = decode_payload::<crate::IpcPayload>(payload)
@@ -54,7 +55,7 @@ pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
         AnswerTarget::Step(ask_step) => runtime.lookup_pending_ask_ticket(run_id, ask_step),
         AnswerTarget::Slot(slot) => runtime.lookup_pending_ask_ticket_for_slot(run_id, slot),
     };
-    let Some(ticket) = pending else {
+    let Some(ticket) = pending.filter(|ticket| ticket.boundary_seq().get() == boundary_seq) else {
         return IpcResponse::BadRequest;
     };
     let answer = AskAnswer {
@@ -65,7 +66,7 @@ pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
         encoded_len,
     };
 
-    match runtime.answer_ask(answer) {
+    match runtime.answer_ask_from_ipc(answer) {
         Ok(()) => IpcResponse::AcceptedRun {
             run_id: run_id.get(),
         },
@@ -76,11 +77,8 @@ pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
 }
 
 pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
-    let Ok(crate::IpcPayload::CompleteAction {
-        run_id,
-        ticket,
-        output,
-    }) = decode_payload::<crate::IpcPayload>(payload)
+    let Ok(crate::IpcPayload::CompleteActionTicket { ticket, output }) =
+        decode_payload::<crate::IpcPayload>(payload)
     else {
         return IpcResponse::BadRequest;
     };
@@ -93,9 +91,9 @@ pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcRespo
             message: String::from("action output exceeds maximum allowed size"),
         };
     }
-    let Some(action_ticket) = runtime.lookup_pending_action_ticket(run_id, ticket) else {
+    if !runtime.is_pending_action_ticket(ticket) {
         return IpcResponse::BadRequest;
-    };
+    }
     let decoded_output = match decode_payload::<crate::IpcActionOutputPayload>(&output) {
         Ok(d) => d,
         Err(response) => return response,
@@ -113,12 +111,11 @@ pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcRespo
             message: crate::IpcError::PayloadEncodeFailed.to_string(),
         };
     };
-    match runtime
-        .complete_action_with_output(action_ticket, decoded_output.into_action_output(output_len))
-    {
+    match runtime.complete_action_from_ipc(ticket, decoded_output.into_action_output(output_len)) {
         Ok(()) => IpcResponse::AcceptedRun {
-            run_id: run_id.get(),
+            run_id: ticket.run.get(),
         },
+        Err(e) if e.is_action_ownership_refusal() => IpcResponse::BadRequest,
         Err(e) => IpcResponse::RuntimeError {
             message: sanitize_runtime_error(&e),
         },
@@ -142,11 +139,8 @@ pub fn handle_submit_bound_gate_decision(payload: &[u8], runtime: &mut Runtime) 
 }
 
 pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
-    let Ok(crate::IpcPayload::FailAction {
-        run_id,
-        ticket,
-        error,
-    }) = decode_payload::<crate::IpcPayload>(payload)
+    let Ok(crate::IpcPayload::FailActionTicket { ticket, error }) =
+        decode_payload::<crate::IpcPayload>(payload)
     else {
         return IpcResponse::BadRequest;
     };
@@ -159,9 +153,9 @@ pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
             message: String::from("action error payload exceeds maximum allowed size"),
         };
     }
-    let Some(action_ticket) = runtime.lookup_pending_action_ticket(run_id, ticket) else {
+    if !runtime.is_pending_action_ticket(ticket) {
         return IpcResponse::BadRequest;
-    };
+    }
     let failure = ActionFailure {
         code: ActionFailureCode::Unknown,
         retry_policy: RetryPolicy::NonRetryable,
@@ -170,10 +164,11 @@ pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
         encoded_len: payload_len(error.len()),
     };
 
-    match runtime.fail_action(action_ticket, failure) {
+    match runtime.fail_action_from_ipc(ticket, failure) {
         Ok(()) => IpcResponse::AcceptedRun {
-            run_id: run_id.get(),
+            run_id: ticket.run.get(),
         },
+        Err(e) if e.is_action_ownership_refusal() => IpcResponse::BadRequest,
         Err(e) => IpcResponse::RuntimeError {
             message: sanitize_runtime_error(&e),
         },

@@ -1,8 +1,7 @@
 #![forbid(unsafe_code)]
 
 use crate::events::JournalEvent;
-#[allow(unused_imports)]
-use vb_core::{ActionId, RunId, StepIdx, workflow::LifecycleState};
+use vb_core::workflow::LifecycleState;
 
 #[derive(Debug, Clone)]
 pub struct SideEffect {
@@ -15,6 +14,7 @@ pub struct SideEffect {
 pub enum SideEffectCertainty {
     Confirmed,
     Failed,
+    Unknown,
 }
 
 #[derive(Debug, Clone)]
@@ -55,7 +55,7 @@ pub fn analyze_incident_events(events: &[JournalEvent]) -> IncidentAnalysis {
                 side_effects.push(SideEffect {
                     step: ticket.step.get(),
                     action: ticket.action.get(),
-                    certainty: SideEffectCertainty::Confirmed,
+                    certainty: SideEffectCertainty::Unknown,
                 });
             }
             JournalEvent::ActionFailedEvent { step, action, .. } => {
@@ -103,25 +103,40 @@ pub fn build_repair_hints(
     failed_at_step: Option<u16>,
 ) -> Vec<String> {
     let mut hints: Vec<String> = Vec::new();
+    let unknown = side_effects
+        .iter()
+        .any(|effect| matches!(effect.certainty, SideEffectCertainty::Unknown));
+    if unknown {
+        hints.push(
+            "check the external system for abandoned actions before retry or compensation".into(),
+        );
+    }
+    let confirmed = side_effects
+        .iter()
+        .any(|effect| matches!(effect.certainty, SideEffectCertainty::Confirmed));
 
     match failure_code {
         "RunFailed" | "StepFailed" => {
             hints.push("investigate step output and engine logs for the failed step".to_string());
-            if !side_effects.is_empty() {
+            if confirmed {
                 hints.push(
                     "review side effects that completed before failure for compensating actions"
                         .to_string(),
                 );
             }
-            if let Some(step) = failed_at_step {
+            if !unknown && let Some(step) = failed_at_step {
                 hints.push(format!(
                     "consider retry from step {step} using the retry command"
                 ));
             }
         }
-        "RunCancelled" => {
-            hints.push("run was cancelled; check if cancellation was intentional".to_string());
-            if !side_effects.is_empty() {
+        "RunCancelled" | "RunKilled" => {
+            hints.push(if failure_code == "RunKilled" {
+                "run was killed; check why it was stopped before taking further action".into()
+            } else {
+                "run was cancelled; check if cancellation was intentional".into()
+            });
+            if confirmed {
                 hints.push("review completed side effects for partial cleanup needs".to_string());
             }
         }
@@ -146,12 +161,15 @@ pub fn lifecycle_state_to_inspect_status(state: LifecycleState) -> &'static str 
 
 #[must_use]
 pub fn derive_lifecycle_state_from_events(events: &[JournalEvent]) -> LifecycleState {
-    for event in events.iter().rev() {
-        if is_lifecycle_affecting(event) {
-            return event_to_lifecycle(event);
-        }
-    }
-    LifecycleState::Pending
+    latest_lifecycle_event(events).map_or(LifecycleState::Pending, event_to_lifecycle)
+}
+
+#[must_use]
+pub fn latest_lifecycle_event(events: &[JournalEvent]) -> Option<&JournalEvent> {
+    events
+        .iter()
+        .rev()
+        .find(|event| is_lifecycle_affecting(event))
 }
 
 #[inline]

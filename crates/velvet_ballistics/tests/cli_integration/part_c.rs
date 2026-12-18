@@ -44,6 +44,8 @@ fn ipc_all_commands_have_distinct_codes() {
         vb_ipc::IpcCommand::CompleteAction,
         vb_ipc::IpcCommand::FailAction,
         vb_ipc::IpcCommand::DrainTrace,
+        vb_ipc::IpcCommand::SubmitBoundGateDecision,
+        vb_ipc::IpcCommand::InspectPendingAsk,
     ];
     let codes: HashSet<u16> = commands.iter().map(|c| c.as_u16()).collect();
     assert_eq!(

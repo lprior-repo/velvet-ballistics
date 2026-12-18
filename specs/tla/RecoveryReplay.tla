@@ -1,14 +1,12 @@
 ---- MODULE RecoveryReplay ----
-EXTENDS Naturals, Sequences, FiniteSets
+EXTENDS Naturals, Sequences, FiniteSets, TLC
 
-\* Full-journal action projection of vb_storage::recovery::replay::replay_events.
-\* One run, one positive attempt, no retry authority. Each (action, step)
-\* has one valid ticket, slot pair and ABI. A and B denote different valid
-\* completion envelopes for that same ticket. No legacy completion records.
-\* The tracker applies evidence. Recovery does not call an external action.
+\* Full-journal projection of replay_events and ActionReplayTracker.
+\* One run, action, attempt, and two steps; B has an invalid value digest.
 CONSTANT RunId, StepId, ActionId, Attempt, MaxEvents
 ASSUME /\ Cardinality(RunId) = 1 /\ Attempt = {1}
-       /\ StepId # {} /\ ActionId # {} /\ MaxEvents \in Nat \ {0}
+       /\ Cardinality(StepId) = 2 /\ Cardinality(ActionId) = 1
+       /\ MaxEvents = 4
 
 Keys == RunId \X StepId \X ActionId \X Attempt
 Completions == {"CompleteA", "CompleteB"}
@@ -28,8 +26,6 @@ Init ==
     /\ effects = <<>>
     /\ status = "Writing"
 
-\* Include malformed order, duplicates and conflicting completions as input.
-\* A crash freezes the journal at any nonempty prefix, including the bound.
 Write ==
     /\ status = "Writing" /\ Len(journal) < MaxEvents
     /\ \E e \in ActionEvent : journal' = Append(journal, e)
@@ -40,17 +36,14 @@ BeginRecovery ==
     /\ status' = "Replaying"
     /\ UNCHANGED <<journal, replay_index, scheduled, resolved, effects>>
 
-\* ActionReplayTracker in crates/vb_storage/src/recovery/types/replay.rs.
-\* A repeated schedule is a duplicate only while unresolved. A matching
-\* completion remains a duplicate after resolution. replay/core.rs checks
-\* schedule authority for envelopes, but accepts a first failure by itself.
 Classify(e) ==
     LET k == e.key
         prior == resolved[k]
-    IN IF e.kind \in Completions
+    IN IF e.kind = "CompleteB" THEN "ReplayDivergence"
+       ELSE IF e.kind = "CompleteA"
        THEN IF k \notin scheduled THEN "ReplayDivergence"
             ELSE CASE prior = "Open" -> "Apply"
-                   [] prior = e.kind -> "Duplicate"
+                   [] prior = "CompleteA" -> "Duplicate"
                    [] prior = "Failed" -> "NonIdempotentActionBlocked"
                    [] OTHER -> "ReplayDivergence"
        ELSE IF prior # "Open" THEN "NonIdempotentActionBlocked"
@@ -95,16 +88,12 @@ TypeOK ==
     /\ status = "Writing" => replay_index = 0
     /\ status # "Writing" => Len(journal) > 0
 
-\* Check actual applications, not uniqueness of rows in the input. This
-\* includes every key regardless of policy. The log is a sequence so that
-\* a second application cannot disappear through set insertion.
 NoDuplicateNonIdempotent ==
     \A k \in Keys :
         LET ids == {i \in DOMAIN effects : effects[i].key = k}
         IN /\ Cardinality({i \in ids : effects[i].kind = "Scheduled"}) <= 1
            /\ Cardinality({i \in ids : effects[i].kind \in Resolutions}) <= 1
 
-\* Independent prefix specification using only raw journal positions.
 Kinds(k, n) ==
     {journal[i].kind : i \in {j \in 1..n : journal[j].key = k}}
 
@@ -112,8 +101,8 @@ Violation(i) ==
     LET e == journal[i]
         before == Kinds(e.key, i - 1)
         ends == before \cap Resolutions
-    IN IF e.kind \in Completions /\
-          ("Scheduled" \notin before \/ ((ends \cap Completions) \ {e.kind}) # {})
+    IN IF e.kind = "CompleteB" \/ (e.kind = "CompleteA" /\
+          ("Scheduled" \notin before \/ ((ends \cap Completions) \ {e.kind}) # {}))
        THEN "ReplayDivergence"
        ELSE IF ends # {} /\ (e.kind \notin Completions \/ "Failed" \in ends)
             THEN "NonIdempotentActionBlocked"
@@ -121,17 +110,30 @@ Violation(i) ==
 
 FirstApplications(n) ==
     LET first == SelectSeq([i \in 1..n |-> i],
-                       LAMBDA i : \A j \in 1..(i - 1) : journal[i] # journal[j])
-    IN [i \in DOMAIN first |-> journal[first[i]]]
+                       LAMBDA i :
+                           IF journal[i].kind = "Scheduled"
+                           THEN \A j \in 1..(i - 1) :
+                                    journal[j].key # journal[i].key
+                                    \/ journal[j].kind # "Scheduled"
+                           ELSE IF journal[i].kind = "CompleteA"
+                           THEN \A j \in 1..(i - 1) :
+                                    journal[j].key # journal[i].key
+                                    \/ journal[j].kind # "CompleteA"
+                           ELSE TRUE)
+    IN first
 
 ReplaySafe ==
     /\ \A i \in 1..replay_index : Violation(i) = "OK"
-    /\ effects = FirstApplications(replay_index)
+    /\ Len(effects) = Len(FirstApplications(replay_index))
+    /\ \A i \in DOMAIN effects : effects[i] = journal[FirstApplications(replay_index)[i]]
     /\ \A k \in Keys :
         LET seen == Kinds(k, replay_index)
             ends == seen \cap Resolutions
         IN /\ (k \in scheduled) = ("Scheduled" \in seen)
-           /\ IF ends = {} THEN resolved[k] = "Open" ELSE ends = {resolved[k]}
+           /\ IF ends = {} THEN resolved[k] = "Open"
+              ELSE IF "CompleteA" \in ends THEN resolved[k] = "CompleteA"
+                   ELSE IF "CompleteB" \in ends THEN resolved[k] = "CompleteB"
+                        ELSE resolved[k] = "Failed"
     /\ status \in Errors =>
         /\ replay_index < Len(journal)
         /\ Violation(replay_index + 1) = status
@@ -147,4 +149,48 @@ ReplayOrder ==
        ELSE replay_index' = replay_index]_vars
 
 RecoveryProgress == <>(status \in Terminal /\ Len(journal) > 0)
+
+KindCode(kind) == CASE kind = "Scheduled" -> "S"
+                       [] kind = "CompleteA" -> "A"
+                       [] kind = "CompleteB" -> "B"
+                       [] kind = "Failed" -> "F"
+EventCode(e) == (IF e.key[2] = 1 THEN "0" ELSE "1") \o KindCode(e.kind)
+RECURSIVE JournalCode(_, _)
+JournalCode(events, i) == IF i > Len(events) THEN ""
+                         ELSE EventCode(events[i]) \o JournalCode(events, i + 1)
+DecisionCode(i, outcome) ==
+    IF i <= replay_index THEN
+        IF Violation(i) = "ReplayDivergence" THEN "V"
+        ELSE IF Violation(i) = "NonIdempotentActionBlocked" THEN "N"
+        ELSE IF journal[i].kind = "Scheduled"
+           THEN IF \E j \in 1..(i - 1) : journal[j].key = journal[i].key
+                    /\ journal[j].kind = "Scheduled" THEN "D" ELSE "A"
+        ELSE IF journal[i].kind = "CompleteA"
+           THEN IF Violation(i) = "OK" /\ \E j \in 1..(i - 1) : journal[j].key = journal[i].key
+                    /\ journal[j].kind = "CompleteA" THEN "D" ELSE "A"
+        ELSE IF journal[i].kind = "Failed" THEN "A" ELSE "-"
+    ELSE IF outcome \in Errors /\ i = replay_index + 1
+         THEN IF outcome = "NonIdempotentActionBlocked" THEN "N" ELSE "V"
+         ELSE "-"
+RECURSIVE Decisions(_, _, _)
+Decisions(events, i, outcome) == IF i > Len(events) THEN ""
+                                  ELSE DecisionCode(i, outcome) \o Decisions(events, i + 1, outcome)
+KeyState(k) == (IF k \in scheduled THEN "1" ELSE "0")
+              \o CASE resolved[k] = "Open" -> "O"
+                    [] resolved[k] = "CompleteA" -> "C"
+                    [] resolved[k] = "CompleteB" -> "C"
+                    [] resolved[k] = "Failed" -> "F"
+KeyStates == KeyState(CHOOSE k \in Keys : k[2] = 1)
+              \o KeyState(CHOOSE k \in Keys : k[2] = 2)
+Row(outcome) == PrintT("VBROW:" \o JournalCode(journal, 1) \o "|"
+                       \o Decisions(journal, 1, outcome) \o "|" \o KeyStates
+                       \o "|" \o outcome)
+Export ==
+    IF status = "Writing" /\ Len(journal) = 0
+       THEN PrintT("VBROW:||0O0O|Complete")
+       ELSE IF status = "Complete" THEN PrintT("VBROW:" \o JournalCode(journal, 1) \o "|"
+                     \o Decisions(journal, 1, "Complete") \o "|" \o KeyStates \o "|Complete")
+            ELSE IF status \in Errors THEN PrintT("VBROW:" \o JournalCode(journal, 1) \o "|"
+                     \o Decisions(journal, 1, status) \o "|" \o KeyStates \o "|" \o status)
+                 ELSE TRUE
 ====

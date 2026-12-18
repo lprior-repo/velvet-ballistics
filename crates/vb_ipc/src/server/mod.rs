@@ -101,7 +101,13 @@ pub enum IpcResponse {
     CountOutOfRange { actual: usize, limit: u32 },
     FrameError { message: String },
     RuntimeError { message: String },
-    SubmissionRefused { diagnostic: u16, message: String },
+    PendingAsk {
+        run_id: u64,
+        ask_step: vb_core::StepIdx,
+        answer_slot: vb_core::SlotIdx,
+        boundary_seq: u64,
+    },
+    NoPendingAsk,
 }
 
 pub trait WorkflowResolver {

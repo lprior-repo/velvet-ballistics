@@ -87,7 +87,7 @@ fn completed(
     plan: &CompiledWorkflow,
     frame: RunFrame,
 ) -> RecoveryResult<CompleteScalarReplay> {
-    let summary = super::replay::summarize_recovery_events(events)?.summary();
+    let summary = super::replay::summary::apply::summarize_with_workflow(events, plan)?.summary();
     let mut steps = Vec::new();
     let mut pending_actions = Vec::new();
     for raw in 0..plan.node_count() {

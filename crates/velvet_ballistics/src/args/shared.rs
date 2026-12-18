@@ -113,7 +113,7 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         "agent-context" | "ai-context" | "status" | "system" | "action" | "verify" | "validate"
         | "explain" | "compile" | "run" | "run-compiled" | "ipc-serve" | "inspect" | "events"
         | "replay" | "trace" | "retry" | "resume" | "bench-run" | "doctor" | "answer" | "graph"
-        | "diff" | "incident" | "simulate" | "submit" | "cancel"
+        | "diff" | "incident" | "simulate" | "submit" | "cancel" | "inspect-pending-ask"
             if has_subcommand_help(args) =>
         {
             Ok(super::types::Command::Help {
@@ -141,6 +141,7 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         "bench-run" => super::workflow::parse_bench_run(args),
         "doctor" => super::other::parse_doctor(args),
         "answer" => super::run_ops::parse_answer(args),
+        "inspect-pending-ask" => super::run_ops::parse_inspect_pending_ask(args),
         "graph" => super::workflow::parse_graph(args),
         "diff" => super::other::parse_diff(args),
         "incident" => super::run_ops::parse_incident(args),

@@ -143,7 +143,6 @@ fn rejects_malformed_traces() {
 
 #[test]
 fn trace_includes_the_failed_operation_even_during_recovery() {
-    // Assertions stay exact; the test returns nothing so a failure may panic.
     for (count, last) in [(1, 0), (24, 23), (25, 24), (36, 35)] {
         let parsed = parse_trace(&with_ops(count, last));
         assert_eq!(parsed.as_ref().map(|trace| trace.ops.len()), Ok(count));

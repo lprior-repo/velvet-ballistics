@@ -1,9 +1,9 @@
 use super::*;
 use crate::EventSeq;
 use crate::JournalEvent;
-use vb_core::ActionTicket;
 use vb_core::action::compute_action_idempotency_key;
 use vb_core::ids::SeqNo;
+use vb_core::{ActionId, ActionTicket, RunId, StepIdx};
 
 #[path = "envelope_tests.rs"]
 mod envelope_tests;
@@ -247,6 +247,24 @@ fn t_012_run_cancelled_2_hints() -> crate::test_assertions::TestResult {
 }
 
 #[test]
+fn killed_incident_distinguishes_confirmed_and_abandoned_effects() {
+    let killed = JournalEvent::RunKilled {
+        run: RunId::new(1),
+        seq: EventSeq::new(5),
+        attempt: 1,
+    };
+    let hints = build_repair_hints("RunKilled", &[], None);
+    assert!(matches!(hints.as_slice(), [reason] if reason.contains("killed")));
+    let analysis =
+        analyze_incident_events(&[action_completed(1, 3), action_abandoned(2, 4), killed]);
+    let hints = build_repair_hints(&analysis.failure_code, &analysis.side_effects, Some(2));
+    assert!(matches!(hints.as_slice(), [unknown, reason, cleanup]
+        if unknown.contains("external system") && reason.contains("killed")
+            && cleanup.contains("completed side effects")));
+    assert!(!hints.iter().any(|hint| hint.contains("consider retry")));
+}
+
+#[test]
 fn t_013_unknown_failure_code() {
     let hints = build_repair_hints("UnknownError", &[], None);
     assert!(hints.is_empty());
@@ -275,33 +293,23 @@ fn action_abandoned(step: u16, action: u16) -> JournalEvent {
 
 #[test]
 fn t_014_action_abandoned_keeps_ticket_identity() -> crate::test_assertions::TestResult {
-    let events = vec![action_abandoned(5, 9), run_cancelled()];
+    let events = [action_abandoned(5, 9), run_cancelled()];
     let analysis = analyze_incident_events(&events);
     check_condition!(analysis.failure_found);
-    check_assert_eq!(analysis.side_effects.len(), 1);
-    check_assert_eq!(
-        analysis
-            .side_effects
-            .first()
-            .ok_or("analysis.side_effects fixture index out of range")?
-            .step,
-        5
-    );
-    check_assert_eq!(
-        analysis
-            .side_effects
-            .first()
-            .ok_or("analysis.side_effects fixture index out of range")?
-            .action,
-        9
-    );
     check_condition!(matches!(
-        analysis
-            .side_effects
-            .first()
-            .ok_or("analysis.side_effects fixture index out of range")?
-            .certainty,
-        SideEffectCertainty::Confirmed
+        analysis.side_effects.as_slice(),
+        [SideEffect {
+            step: 5,
+            action: 9,
+            certainty: SideEffectCertainty::Unknown
+        }]
     ));
+    let hints = build_repair_hints("RunFailed", &analysis.side_effects, Some(5));
+    check_condition!(hints.iter().any(|hint| hint.contains("external system")));
+    check_condition!(
+        !hints
+            .iter()
+            .any(|hint| hint.contains("completed") || hint.contains("consider retry"))
+    );
     Ok(())
 }

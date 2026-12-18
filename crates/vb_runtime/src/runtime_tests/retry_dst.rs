@@ -208,8 +208,6 @@ fn assert_retry_resume_blocked(
 
 #[test]
 fn retry_recovery_obeys_both_clocks() -> ResultOf {
-    // At elapsed 20ms, restart with a normal, rewound, exactly due, or overdue
-    // wall clock. Expected offsets include the one-millisecond retry guard.
     for (restart_wall, due_ms) in [
         (None, 101),
         (Some(1_020), 101),

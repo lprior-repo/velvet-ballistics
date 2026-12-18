@@ -77,6 +77,14 @@ impl RunFrame {
         Some(())
     }
 
+    pub fn charge_executed(&mut self, steps: u64) -> CoreResult<()> {
+        self.executed = self
+            .executed
+            .checked_add(steps)
+            .ok_or(CoreError::StepCounterOverflow)?;
+        Ok(())
+    }
+
     pub fn increment_executed(&mut self) -> CoreResult<()> {
         let Some(()) = self.increment_executed_checked() else {
             return Err(CoreError::StepCounterOverflow);

@@ -81,20 +81,58 @@ impl Driver<'_> {
         Ok(())
     }
 
-    pub(super) fn selected_immediate_retry(
-        &self,
-        tail: &[E],
-    ) -> RecoveryResult<Option<ActionTicket>> {
+    pub(super) fn selected_retry(&self, tail: &[E]) -> RecoveryResult<Option<ActionTicket>> {
         let old = self
             .action
             .as_ref()
             .ok_or_else(|| invalid(self.frame.pc(), "failed action missing"))?;
+        let (start, schedule, delay) = match tail {
+            [
+                E::RetryTimerScheduled {
+                    run,
+                    seq,
+                    step,
+                    attempt,
+                    timer,
+                },
+                start,
+                E::WaitResolvedEvent {
+                    run: resolved_run,
+                    step: resolved_step,
+                    attempt: resolved_attempt,
+                    ..
+                },
+                schedule,
+                ..,
+            ] if *run == old.ticket.run
+                && *step == old.ticket.step
+                && *attempt == old.ticket.run_attempt
+                && timer.failed_ticket == old.ticket
+                && timer.generation == seq.get()
+                && *resolved_run == *run
+                && *resolved_step == *step
+                && *resolved_attempt == *attempt =>
+            {
+                timer
+                    .validate()
+                    .map_err(|_| invalid(*step, "invalid delayed retry timer"))?;
+                (
+                    Some(start),
+                    Some(schedule),
+                    timer.deadline_unix_ms.checked_sub(timer.scheduled_unix_ms),
+                )
+            }
+            [E::RetryTimerScheduled { .. }, ..] => {
+                return Err(invalid(
+                    old.ticket.step,
+                    "incomplete delayed retry resolution",
+                ));
+            }
+            _ => (tail.first(), tail.get(1), Some(0)),
+        };
         let Some(E::StepStarted {
-            run,
-            step,
-            attempt,
-            seq: started_seq,
-        }) = tail.first()
+            run, step, attempt, ..
+        }) = start
         else {
             return Ok(None);
         };
@@ -107,8 +145,8 @@ impl Driver<'_> {
             input,
             output,
             action_abi_digest,
-            seq: scheduled_seq,
-        }) = tail.get(1)
+            ..
+        }) = schedule
         else {
             return Err(invalid(*step, "immediate retry lacks full selected ticket"));
         };
@@ -117,19 +155,18 @@ impl Driver<'_> {
             .node(*step)
             .and_then(|node| node.retry)
             .ok_or_else(|| invalid(*step, "immediate retry policy missing"))?;
-        if policy.delay_ms != 0
+        if Some(policy.delay_ms) != delay
             || *run != old.ticket.run
             || *scheduled_run != *run
             || *attempt != old.ticket.run_attempt
             || policy.max_attempts != old.ticket.capacity
             || old.ticket.attempt.checked_add(1) != Some(ticket.attempt)
             || ticket.attempt > policy.max_attempts
+            || (policy.delay_ms > 0 && old.ticket.seq.get() != self.frame.executed())
             || !same_retry_identity(old.ticket, *ticket)
             || old.input != *input
             || old.output != *output
             || old.abi_digest != *action_abi_digest
-            || self.previous_seq.and_then(|seq| seq.checked_add(1)) != Some(started_seq.get())
-            || started_seq.get().checked_add(1) != Some(scheduled_seq.get())
         {
             return Err(invalid(*step, "invalid selected immediate retry authority"));
         }

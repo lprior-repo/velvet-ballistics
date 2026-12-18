@@ -157,9 +157,12 @@ fn submission_error(error: RuntimeError) -> Result<IpcResponse, IpcServerError> 
         | RuntimeError::QueueFull
         | RuntimeError::JournalFull { .. }
         | RuntimeError::ActiveRunCapacityExceeded { .. }
-        | RuntimeError::ResourceQuotaExceeded { .. } => Ok(IpcResponse::SubmissionRefused {
-            diagnostic: error.diagnostic_code().code(),
-            message: sanitize_runtime_error(&error),
+        | RuntimeError::ResourceQuotaExceeded { .. } => Ok(IpcResponse::RuntimeError {
+            message: format!(
+                "0x{:04X}: {}",
+                error.diagnostic_code().code(),
+                sanitize_runtime_error(&error)
+            ),
         }),
         RuntimeError::StorageJournalAppend { .. }
         | RuntimeError::AdmissionHeaderPersistenceFailed { .. }

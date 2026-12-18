@@ -172,8 +172,24 @@ fn recover_runtime_frame_seed_from_events_inner(
         .ok_or(RecoveryError::NoRecoveryData { run: RunId::new(0) })?;
     let run = first.run_id();
     let receipts = workflow.map(|plan| SuspensionReceipts::from_events(events, plan));
-    let accumulator = recover_frame_seed_accumulator(events, run, first.seq(), receipts.as_ref())?;
+    let accumulator =
+        recover_frame_seed_accumulator(events, run, first.seq(), receipts.as_ref(), None)?;
     build_recovery_frame_seed(accumulator, workflow, receipts.unwrap_or_default(), initial)
+}
+
+pub fn recover_checkpoint_prefix_summary(
+    events: &[JournalEvent],
+    workflow: &CompiledWorkflow,
+) -> RecoveryResult<crate::recovery::RecoveryRuntimeSummary> {
+    reject_workflow_digest_mismatch(events, workflow.digest())?;
+    let first = events
+        .first()
+        .ok_or(RecoveryError::NoRecoveryData { run: RunId::new(0) })?;
+    let acc =
+        recover_frame_seed_accumulator(events, first.run_id(), first.seq(), None, Some(workflow))?;
+    dimension_count(acc.max_step_idx, acc.run)?;
+    dimension_count(acc.max_slot_idx, acc.run)?;
+    Ok(acc.summary)
 }
 
 fn recover_frame_seed_accumulator(
@@ -181,10 +197,16 @@ fn recover_frame_seed_accumulator(
     run: RunId,
     first_seq: crate::EventSeq,
     receipts: Option<&SuspensionReceipts>,
+    workflow: Option<&CompiledWorkflow>,
 ) -> RecoveryResult<FrameSeedAccumulator> {
-    events.iter().try_fold(
+    events.iter().enumerate().try_fold(
         FrameSeedAccumulator::new(run, first_seq, receipts.is_some()),
-        |accumulator, event| accumulator.apply(event, receipts),
+        |mut accumulator, (i, event)| {
+            accumulator
+                .action_tracker
+                .observe_new_invocation(&events[..i], event, workflow);
+            accumulator.apply(event, receipts)
+        },
     )
 }
 

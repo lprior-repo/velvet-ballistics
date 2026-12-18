@@ -1,0 +1,64 @@
+---- MODULE ActionBoundary ----
+EXTENDS Naturals, Sequences, TLC
+
+VARIABLES phase, path, retries, completeFaults, failFaults, journal, pending, queued
+vars == <<phase, path, retries, completeFaults, failFaults, journal, pending, queued>>
+Terminal == {"Completed", "Failed"}
+Init == /\ phase = "Ready" /\ path = "" /\ journal = ""
+        /\ retries = 0 /\ completeFaults = 0 /\ failFaults = 0
+        /\ pending = FALSE /\ queued = TRUE
+
+Bit(p) == IF p THEN "1" ELSE "0"
+Emit(op, result, offered, writes, trace) ==
+    /\ path' = path \o op /\ journal' = journal \o writes
+    /\ PrintT("VBROW:" \o path' \o "|" \o result \o "|" \o offered \o "|" \o writes
+              \o "|" \o trace \o "|" \o phase' \o "|" \o Bit(pending') \o "|"
+              \o Bit(queued') \o "|" \o journal')
+
+Schedule(refuse) ==
+    /\ phase \in {"Ready", "Resume"} /\ (~refuse \/ retries < 2)
+    /\ phase' = IF refuse THEN "Rollback" ELSE "Pending"
+    /\ pending' = ~refuse /\ queued' = FALSE
+    /\ retries' = IF refuse THEN retries + 1 ELSE retries
+    /\ UNCHANGED <<completeFaults, failFaults>>
+    /\ LET header == IF phase = "Ready" THEN "H" ELSE "R"
+           submitted == IF phase = "Ready" THEN "U" ELSE ""
+       IN Emit(IF refuse THEN "s" ELSE "S", IF refuse THEN "Full" ELSE "Ok",
+               header \o "S", IF refuse THEN header ELSE header \o "S",
+               IF refuse THEN submitted ELSE submitted \o "BT")
+Idle == /\ phase = "Rollback" /\ phase' = "Resume"
+        /\ UNCHANGED <<pending, queued, retries, completeFaults, failFaults>>
+        /\ Emit("I", "Ok", "", "", "")
+Request(complete) ==
+    /\ phase = "Pending" /\ queued' = TRUE
+    /\ phase' = IF complete THEN "Complete" ELSE "Fail"
+    /\ UNCHANGED <<pending, retries, completeFaults, failFaults>>
+    /\ Emit(IF complete THEN "C" ELSE "F", "Ok", "", "", "")
+Resolve(refuse) ==
+    /\ phase \in {"Complete", "Fail"}
+    /\ queued' = FALSE /\ pending' = refuse /\ UNCHANGED retries
+    /\ LET success == phase = "Complete"
+           batch == IF success THEN "C" ELSE "F"
+       IN /\ ~refuse \/ (IF success THEN completeFaults ELSE failFaults) < 2
+          /\ completeFaults' = IF refuse /\ success THEN completeFaults + 1 ELSE completeFaults
+          /\ failFaults' = IF refuse /\ ~success THEN failFaults + 1 ELSE failFaults
+          /\ phase' = IF refuse THEN "Pending" ELSE IF success THEN "Completed" ELSE "Failed"
+          /\ IF refuse THEN Emit("x", "Full", batch, "", "")
+             ELSE IF success THEN Emit("Y", "Ok", "CZ", "CZ", "OCBZ")
+             ELSE Emit("Y", "Ok", "FK", "FK", "AZ")
+Service == Idle \/ (\E b \in BOOLEAN : Schedule(b) \/ Request(b) \/ Resolve(b))
+Next == Service \/ (phase \in Terminal /\ UNCHANGED vars)
+Spec == Init /\ [][Next]_vars /\ WF_vars(Service)
+TypeOK == /\ retries \in 0..2 /\ completeFaults \in 0..2 /\ failFaults \in 0..2
+          /\ phase \in {"Ready", "Rollback", "Resume", "Pending", "Complete", "Fail"} \cup Terminal
+          /\ (queued <=> phase \in {"Ready", "Complete", "Fail"})
+DispatchSafety == pending <=> phase \in {"Pending", "Complete", "Fail"}
+Header == CASE retries = 0 -> "H" [] retries = 1 -> "HR" [] OTHER -> "HRR"
+DispatchBeforeCommit == pending => journal = Header \o "S"
+TerminalConsistency == /\ (phase = "Completed" => journal = Header \o "SCZ")
+                       /\ (phase = "Failed" => journal = Header \o "SFK")
+RefusalPreservesDurability == [][Resolve(TRUE) => UNCHANGED <<journal, pending>>]_vars
+RepeatedRefusalPreservesState == [][Schedule(TRUE) => /\ ~pending' /\ ~queued'
+    /\ phase' = "Rollback" /\ journal' = journal \o (IF phase = "Ready" THEN "H" ELSE "R")]_vars
+EventuallyResolved == <> (phase \in Terminal)
+====

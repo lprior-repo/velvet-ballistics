@@ -110,6 +110,7 @@ fn timed_cold_workflow(
 }
 
 struct ColdTimerFixture {
+    original_ask: Option<crate::shard::AskTicket>,
     runtime: crate::runtime::Runtime,
     journal: std::sync::Arc<vb_storage::FjallJournal>,
     _directory: tempfile::TempDir,
@@ -125,7 +126,7 @@ fn hydrate_strict_cold_timer(
     let workflow = timed_cold_workflow(workflow, timeout)?;
     let expected_budget = vb_core::AggregateResourceBudget::from_workflow(&workflow)?;
     let directory = tempfile::tempdir()?;
-    let (before, generation) = {
+    let (before, generation, original_ask) = {
         let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
         let artifact = vb_storage::submit_artifact_with_contracts(
             &journal,
@@ -144,14 +145,18 @@ fn hydrate_strict_cold_timer(
             (entry.run, entry.kind, entry.generation),
             (run, kind, generation)
         );
-        (events, generation)
+        (
+            events,
+            generation,
+            runtime.lookup_pending_ask_ticket(run, step),
+        )
     };
     let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
     let mut runtime = strict_cold_timer_runtime(journal.clone())?;
-    let started = std::time::Instant::now();
+    let started = crate::shard::helpers::timer::monotonic_now();
     runtime.recover_and_resume(run)?;
     proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
-    let finished = std::time::Instant::now();
+    let finished = crate::shard::helpers::timer::monotonic_now();
     proptest::prop_assert_eq!(cold_timer_events(&journal, run)?, before);
     let boundary = runtime.pending_boundary_snapshot(8);
     proptest::prop_assert_eq!(boundary.pending_timer_count(), 1);
@@ -193,6 +198,7 @@ fn hydrate_strict_cold_timer(
         matches!(runtime.snapshot_run(run, 1), Ok(InspectResponse::Found(found)) if found.run == run && found.pc == step)
     );
     Ok(ColdTimerFixture {
+        original_ask,
         runtime,
         journal,
         _directory: directory,
@@ -209,6 +215,7 @@ fn strict_cold_timer_case(
         mut runtime,
         journal,
         _directory,
+        ..
     } = hydrate_strict_cold_timer(workflow, run, step, kind, std::time::Duration::ZERO)?;
     let suspended = cold_timer_events(&journal, run)?;
     let entry = runtime.capture_timer_entry(run)?;
@@ -273,6 +280,7 @@ fn strict_fjall_legacy_standalone_ask_timeout_is_terminal_on_cold_recovery()
         runtime,
         journal,
         _directory,
+        ..
     } = hydrate_strict_cold_timer(
         ask_workflow().ok_or_else(|| TestCaseError::fail("ask workflow"))?,
         run,
@@ -311,6 +319,57 @@ fn strict_fjall_legacy_standalone_ask_timeout_is_terminal_on_cold_recovery()
     );
     proptest::prop_assert_eq!(cold_timer_events(&journal, run)?, expected);
     Ok(())
+}
+
+#[test]
+fn strict_fjall_cold_parallel_wait_retains_exact_occupancy() -> proptest::test_runner::TestCaseResult
+{
+    crate::shard::helpers::timer::with_test_time(std::time::Instant::now(), Some(1_000), || {
+        let run = RunId::new(84_047);
+        let dir = tempfile::tempdir()?;
+        let workflow = honest_digest_workflow(
+            parallel_together_workflow()
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("parallel fixture"))?,
+        )
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+        let prefix = {
+            let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(dir.path(), None)?);
+            vb_storage::submit_artifact_with_contracts(
+                &journal,
+                &workflow,
+                vb_core::RuntimePolicy::Strict,
+                &[],
+            )?;
+            let mut live = strict_cold_timer_runtime(journal.clone())?;
+            live.submit_direct(run, workflow)?;
+            live.tick_all()?;
+            let frame = &live.inspect_run_state(run)?.frame;
+            proptest::prop_assert_eq!((frame.executed(), frame.parallel_in_flight()), (4, 2));
+            proptest::prop_assert_eq!(live.capture_timer_entry(run)?.kind, PendingTimerKind::Wait);
+            cold_timer_events(&journal, run)?
+        };
+        let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(dir.path(), None)?);
+        let mut cold = strict_cold_timer_runtime(journal.clone())?;
+        cold.recover_and_resume(run)?;
+        cold.tick_all()?;
+        let recovered = &cold.inspect_run_state(run)?.frame;
+        proptest::prop_assert_eq!(
+            (recovered.executed(), recovered.parallel_in_flight()),
+            (4, 2)
+        );
+        let entry = cold.capture_timer_entry(run)?;
+        proptest::prop_assert_eq!(
+            (entry.kind, entry.run, recovered.pc()),
+            (PendingTimerKind::Wait, run, StepIdx::new(3))
+        );
+        let boundary = cold.pending_boundary_snapshot(8);
+        proptest::prop_assert_eq!(
+            (boundary.active_run_count(), boundary.pending_timer_count()),
+            (1, 1)
+        );
+        proptest::prop_assert_eq!(cold_timer_events(&journal, run)?, prefix);
+        Ok(())
+    })
 }
 
 #[test]

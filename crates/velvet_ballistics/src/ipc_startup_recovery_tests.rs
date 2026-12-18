@@ -93,7 +93,7 @@ fn startup_workflow(pending: bool) -> TestResult<vb_core::CompiledWorkflow> {
     Ok(vb_core::CompiledWorkflow::try_from_parts(parts)?)
 }
 
-fn startup_contract() -> TestResult<ActionContract> {
+pub(super) fn startup_contract() -> TestResult<ActionContract> {
     Ok(ActionContract {
         id: ActionId::new(0),
         name: ActionName::new("startup-test")?,

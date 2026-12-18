@@ -23,18 +23,31 @@ type AwaitingTimerPlan = (
 impl Shard {
     pub(crate) fn handle_ask_answer(&mut self, answer: AskAnswer) -> RuntimeResult<()> {
         let run = answer.ticket.run;
-        self.validate_ask_answer_request(run, answer)?;
+        self.validate_ask_answer_request(answer)?;
+        self.validate_pending_ask_answer(answer)?;
+        self.commit_ask_answer(run, answer)
+    }
+
+    pub(crate) fn handle_ipc_ask_answer(&mut self, answer: AskAnswer) -> RuntimeResult<()> {
+        if !self.owns_pending_ask_answer(answer) {
+            return Ok(());
+        }
+        let run = answer.ticket.run;
+        self.validate_ask_answer_request(answer)?;
+        self.commit_ask_answer(run, answer)
+    }
+
+    fn commit_ask_answer(&mut self, run: RunId, answer: AskAnswer) -> RuntimeResult<()> {
         if self.append_ask_answer_events(run, answer)? {
             return self.fail_command_run_on_journal_budget(run);
         }
         self.apply_ask_answer_to_run(run, answer)
     }
 
-    fn validate_ask_answer_request(&self, run: RunId, answer: AskAnswer) -> RuntimeResult<()> {
-        if !self.run_state_contains(run) {
-            return Err(RuntimeError::RunNotFound);
-        }
-        let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
+    pub(crate) fn validate_ask_answer_request(&self, answer: AskAnswer) -> RuntimeResult<()> {
+        let state = self
+            .run_state_get(answer.ticket.run())
+            .ok_or(RuntimeError::RunNotFound)?;
         let contract = state.workflow.resource_contract();
         if answer.taint == Taint::Secret && !contract.allows_secret_results.allows() {
             return Err(RuntimeError::SecretResultNotAllowed);
@@ -50,7 +63,6 @@ impl Shard {
         {
             return Err(RuntimeError::RunNotFound);
         }
-        self.validate_pending_ask_answer(answer)?;
         Ok(())
     }
 

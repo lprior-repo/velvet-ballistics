@@ -28,6 +28,12 @@ impl AskTicket {
         self.answer_slot
     }
 
+    /// Sequence of the Ask schedule record for this occurrence.
+    #[must_use]
+    pub const fn boundary_seq(self) -> EventSeq {
+        self.boundary_seq
+    }
+
     pub(crate) const fn issued(
         run: RunId,
         ask_step: StepIdx,

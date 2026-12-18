@@ -372,7 +372,7 @@ fn adversarial_fail_action_with_unregistered_run_id_roundtrips() {
 }
 
 #[test]
-fn adversarial_complete_action_with_mismatched_output_bytes_rejected() {
+fn legacy_complete_action_decoding_preserves_opaque_output_bytes() {
     let payload = IpcPayload::CompleteAction {
         run_id: RunId::new(1),
         ticket: 5,
@@ -384,7 +384,7 @@ fn adversarial_complete_action_with_mismatched_output_bytes_rejected() {
 
     let decoded = decode_payload(&encoded);
 
-    assert_ok!(decoded, "outer IpcPayload should decode");
+    assert_eq!(decoded, Ok(payload));
 }
 
 #[test]

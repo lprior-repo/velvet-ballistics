@@ -11,6 +11,15 @@ use vb_ipc::server::{IpcResponse, IpcServer};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
+#[path = "ipc_restart_tests/admission_retry.rs"]
+mod admission_retry;
+
+#[path = "ipc_restart_tests/ask_boundary.rs"]
+mod ask_boundary;
+
+#[path = "ipc_restart_tests/authority_model.rs"]
+mod authority_model;
+
 struct RestartSession {
     service: IpcJournalService,
     runtime: vb_runtime::runtime::Runtime,
@@ -44,8 +53,7 @@ impl RestartSession {
         let runtime = vb_runtime::runtime::Runtime::new(NonZeroUsize::MIN, config, sink)
             .map_err(|error| format!("valid test configuration: {error:?}"))?;
         let server = IpcServer::bind(socket)?;
-        let client = UnixStream::connect(socket)?;
-        client.set_write_timeout(Some(Duration::from_secs(1)))?;
+        let client = Self::connect(socket)?;
         Ok(Self {
             resolver: StorageWorkflowResolver {
                 journal: Arc::clone(&journal),
@@ -58,34 +66,53 @@ impl RestartSession {
         })
     }
 
+    fn connect(socket: &std::path::Path) -> TestResult<UnixStream> {
+        let client = UnixStream::connect(socket)?;
+        client.set_write_timeout(Some(Duration::from_secs(1)))?;
+        Ok(client)
+    }
+
+    fn turn(&mut self) -> TestResult<bool> {
+        Ok(self.service.turn(
+            &mut self.server,
+            &mut self.runtime,
+            &mut self.resolver,
+            Some(Duration::from_millis(5)),
+        )?)
+    }
+
+    fn write_request(
+        &mut self,
+        command: vb_ipc::IpcCommand,
+        correlation: u64,
+        declared_len: usize,
+        bytes: &[u8],
+    ) -> TestResult {
+        self.client.set_nonblocking(false)?;
+        let header =
+            vb_ipc::IpcFrameHeader::new(command, 0, correlation, u32::try_from(declared_len)?);
+        self.client.write_all(&header.encode()?)?;
+        self.client.write_all(bytes)?;
+        Ok(())
+    }
+
     fn request(
         &mut self,
         command: vb_ipc::IpcCommand,
         correlation: u64,
         payload: &[u8],
     ) -> TestResult<(IpcResponse, bool)> {
-        self.request_with_turn(command, correlation, payload, |session| {
-            Ok(session.service.turn(
-                &mut session.server,
-                &mut session.runtime,
-                &mut session.resolver,
-                Some(Duration::from_millis(5)),
-            )?)
-        })
+        self.request_with_turn(command, correlation, payload, Self::turn)
     }
 
-    fn request_with_turn(
+    fn request_with_turn<T: serde::de::DeserializeOwned>(
         &mut self,
         command: vb_ipc::IpcCommand,
         correlation: u64,
         payload: &[u8],
         mut turn: impl FnMut(&mut Self) -> TestResult<bool>,
-    ) -> TestResult<(IpcResponse, bool)> {
-        self.client.set_nonblocking(false)?;
-        let header =
-            vb_ipc::IpcFrameHeader::new(command, 0, correlation, u32::try_from(payload.len())?);
-        self.client.write_all(&header.encode()?)?;
-        self.client.write_all(payload)?;
+    ) -> TestResult<(T, bool)> {
+        self.write_request(command, correlation, payload.len(), payload)?;
         self.client.set_nonblocking(true)?;
         let mut received = Vec::new();
         for _ in 0..32 {
@@ -108,11 +135,13 @@ impl RestartSession {
                     .get(..vb_ipc::IPC_HEADER_LEN)
                     .ok_or("response header missing")?;
                 let header_bytes = <[u8; vb_ipc::IPC_HEADER_LEN]>::try_from(header_bytes)?;
+                check_assert_eq!(header_bytes.get(4..6), Some(1u16.to_le_bytes().as_slice()));
                 let response = vb_ipc::IpcFrameHeader::decode(
                     &header_bytes,
                     vb_ipc::MaxPayloadBytes::DEFAULT,
                 )?;
                 check_assert_eq!(response.correlation, correlation);
+                check_assert_eq!(response.command, command);
                 let end = vb_ipc::IPC_HEADER_LEN
                     .checked_add(usize::try_from(response.payload_len)?)
                     .ok_or("response length overflow")?;
@@ -124,7 +153,9 @@ impl RestartSession {
                     let payload = received
                         .get(vb_ipc::IPC_HEADER_LEN..end)
                         .ok_or("response payload missing")?;
-                    return Ok((postcard::from_bytes(payload)?, alive));
+                    let (decoded, trailing) = postcard::take_from_bytes(payload)?;
+                    check_condition!(trailing.is_empty());
+                    return Ok((decoded, alive));
                 }
             }
         }
@@ -143,6 +174,13 @@ impl RestartSession {
 }
 
 fn scalar_ask_workflow() -> TestResult<vb_core::CompiledWorkflow> {
+    scalar_ask_with_slots(2, Box::new([]))
+}
+
+fn scalar_ask_with_slots(
+    slot_count: u16,
+    input_slots: Box<[vb_core::CompiledInputSlot]>,
+) -> TestResult<vb_core::CompiledWorkflow> {
     let mut parts = vb_core::WorkflowParts {
         name: "ipc-restart-scalar-ask".into(),
         digest: vb_core::WorkflowDigest::from_bytes([0; 32]),
@@ -186,12 +224,12 @@ fn scalar_ask_workflow() -> TestResult<vb_core::CompiledWorkflow> {
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: Box::from([vb_core::ConstValue::I64(7)]),
-        slot_count: 2,
+        slot_count,
         symbols_count: 0,
         entry: StepIdx::new(0),
         step_names: Box::new([]),
         resource_contract: vb_core::ResourceContract::DEFAULT,
-        input_slots: Box::new([]),
+        input_slots,
     };
     parts.digest = vb_core::WorkflowDigest::from_bytes(
         *blake3::hash(&postcard::to_allocvec(&parts)?).as_bytes(),
@@ -222,11 +260,12 @@ fn ask_submission_payload(
     command: vb_ipc::IpcCommand,
     run: RunId,
     workflow: &vb_core::CompiledWorkflow,
+    input: Vec<u8>,
 ) -> TestResult<Vec<u8>> {
     let submit = vb_ipc::SubmitRunPayload {
         run_id: run,
         workflow: workflow.digest(),
-        input: Vec::new(),
+        input,
     };
     let payload = match command {
         vb_ipc::IpcCommand::SubmitRun => vb_ipc::IpcPayload::SubmitRun(submit),
@@ -252,14 +291,15 @@ fn socket_acknowledges_admission_with_a_committed_prefix_before_any_shard_tick()
     )?;
     let run = RunId::new(80);
     let command = IpcCommand::SubmitRun;
-    let payload = ask_submission_payload(command, run, &workflow)?;
-    let (response, _) = session.request_with_turn(command, 10, &payload, |session| {
-        Ok(session.server.poll_once_with_resolver(
-            &mut session.runtime,
-            Some(Duration::from_millis(5)),
-            Some(&mut session.resolver),
-        )?)
-    })?;
+    let payload = ask_submission_payload(command, run, &workflow, Vec::new())?;
+    let (response, _) =
+        session.request_with_turn::<IpcResponse>(command, 10, &payload, |session| {
+            Ok(session.server.poll_once_with_resolver(
+                &mut session.runtime,
+                Some(Duration::from_millis(5)),
+                Some(&mut session.resolver),
+            )?)
+        })?;
     check_assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
     let events = session.service.journal.events_for_run_full(run)?;
     check_condition!(
@@ -312,7 +352,7 @@ fn socket_submit_refuses_duplicate_and_capacity_without_stopping_service() -> Te
         )?;
         let first = RunId::new(81);
         let other = RunId::new(82);
-        let payload = ask_submission_payload(command, first, &workflow)?;
+        let payload = ask_submission_payload(command, first, &workflow, Vec::new())?;
         check_assert_eq!(
             session.request(command, 11, &payload)?,
             (
@@ -333,13 +373,12 @@ fn socket_submit_refuses_duplicate_and_capacity_without_stopping_service() -> Te
             ),
         ];
         for (run, error) in expected {
-            let payload = ask_submission_payload(command, run, &workflow)?;
+            let payload = ask_submission_payload(command, run, &workflow, Vec::new())?;
             check_assert_eq!(
                 session.request(command, 12, &payload)?,
                 (
-                    IpcResponse::SubmissionRefused {
-                        diagnostic: error.diagnostic_code().code(),
-                        message: error.to_string(),
+                    IpcResponse::RuntimeError {
+                        message: format!("0x{:04X}: {error}", error.diagnostic_code().code()),
                     },
                     true
                 )
@@ -387,7 +426,7 @@ fn socket_submit_admission_storage_failure_is_fatal_and_unacknowledged() -> Test
         vb_core::RuntimePolicy::Strict,
     )?;
     let run = RunId::new(83);
-    let payload = ask_submission_payload(IpcCommand::SubmitRun, run, &workflow)?;
+    let payload = ask_submission_payload(IpcCommand::SubmitRun, run, &workflow, Vec::new())?;
     let Err(error) = session.request(IpcCommand::SubmitRun, 15, &payload) else {
         return Err("refused storage append must not produce a response".into());
     };
@@ -486,9 +525,10 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
     let pending = session.service.queue.pending_profile_counts()?;
     check_assert_eq!(pending.journaled, 0);
     check_assert_eq!(pending.strict, 0);
-    let payload = postcard::to_allocvec(&vb_ipc::IpcPayload::AnswerAsk {
+    let payload = postcard::to_allocvec(&vb_ipc::IpcPayload::AnswerAskBound {
         run_id: run,
         ticket: u64::from(ask_step.get()),
+        boundary_seq: original_ticket.boundary_seq().get(),
         answer: postcard::to_allocvec(&SlotValue::I64(77))?,
         taint: Some(vb_core::Taint::Clean),
     })?;

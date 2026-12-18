@@ -5,7 +5,7 @@ use retry_timer::RetryTimerV1;
 use vb_core::action::compute_action_idempotency_key;
 use vb_core::{ActionId, ActionTicket, RunId, SeqNo, SlotIdx, StepIdx, Taint, WorkflowDigest};
 use vb_storage::recovery::{RecoveryError, RecoveryResult};
-pub use vb_storage::{EventSeq, retry_timer};
+pub use vb_storage::{EventSeq, JournalEvent, retry_timer};
 
 #[path = "../../vb_storage/src/recovery/types/replay.rs"]
 pub mod actual;
@@ -288,8 +288,8 @@ impl Pair {
         assert_eq!(self.rust.has_completed(t.action, t.step), completed);
         assert_eq!(self.model.has_completed(m.action, m.step), completed);
         assert_eq!(
-            self.rust.scheduled_input(t.action, t.step),
-            Some(SlotIdx::new(r.input))
+            self.rust.scheduled_slots(t.action, t.step),
+            Some((SlotIdx::new(r.input), SlotIdx::new(r.output)))
         );
         assert_eq!(
             self.rust.require_scheduled_ticket(

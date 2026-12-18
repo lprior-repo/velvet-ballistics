@@ -4,6 +4,8 @@ use vb_core::{CapabilitySet, CompiledWorkflow, RuntimePolicy};
 
 use crate::{RuntimeError, RuntimeResult};
 
+mod identity;
+
 pub(crate) struct RecoveredAdmissionContext {
     pub(crate) run: RunId,
     pub(crate) expected_workflow: WorkflowDigest,
@@ -42,20 +44,27 @@ pub(crate) fn validate_recovered_admission_evidence(
     evidence: RecoveredAdmissionEvidence<'_>,
 ) -> RuntimeResult<()> {
     validate_current_admission(evidence.admission)?;
-    if evidence.admission.run_id() != evidence.context.run {
-        return Err(cannot_resume_error("admission_run_mismatch"));
-    }
-    if evidence.admission.policy() != evidence.context.runtime_policy {
-        return Err(cannot_resume_error("admission_policy_mismatch"));
-    }
-    if evidence.artifact.digest != evidence.admission.artifact_digest() {
-        return Err(cannot_resume_error("artifact_digest_mismatch"));
-    }
-    if evidence.artifact.source_digest != evidence.context.expected_workflow
-        || evidence.workflow.digest() != evidence.context.expected_workflow
-    {
-        return Err(cannot_resume_error("workflow_digest_mismatch"));
-    }
+    let binding = crate::ipc_refinement::strict_admission_refinement(
+        evidence.admission,
+        evidence.artifact.digest,
+        evidence.context.run,
+        evidence.context.runtime_policy,
+    );
+    identity::validate(
+        binding.run_id_matches,
+        binding.policy_matches,
+        binding.artifact_digest_matches,
+        evidence.artifact.source_digest == evidence.context.expected_workflow,
+        evidence.workflow.digest() == evidence.context.expected_workflow,
+    )
+    .map_err(|mismatch| {
+        cannot_resume_error(match mismatch {
+            identity::Mismatch::Run => "admission_run_mismatch",
+            identity::Mismatch::Policy => "admission_policy_mismatch",
+            identity::Mismatch::Artifact => "artifact_digest_mismatch",
+            identity::Mismatch::Workflow => "workflow_digest_mismatch",
+        })
+    })?;
     validate_recovered_policy_digest(evidence.artifact, evidence.workflow)?;
     validate_recovered_policy_pin(evidence.admission, evidence.artifact)?;
     validate_recovered_capabilities(evidence.admission.granted_capabilities(), evidence.artifact)?;

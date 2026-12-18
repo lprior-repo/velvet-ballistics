@@ -160,15 +160,30 @@ fn storage_dir() -> Result<StorageDir, Box<dyn std::error::Error>> {
     Ok(StorageDir(tempfile::tempdir()?))
 }
 
-fn approval_for(
+fn open_for_pending(
     runtime: &mut Runtime,
     journal: &FjallJournal,
     run: RunId,
     artifact: &vb_storage::AcceptedArtifact,
     gate_id: GateId,
-    decision: GateDecision,
-) -> Result<BoundApprovalReceipt, Box<dyn std::error::Error>> {
-    let _pending = gate_ticket_binding::pending_ticket_from_events(runtime, journal, run)?;
+) -> Result<(vb_core::ActionTicket, u64), Box<dyn std::error::Error>> {
+    let pending = gate_ticket_binding::pending_ticket_from_events(runtime, journal, run)?;
+    let gate = gate_for(journal, run, artifact, gate_id)?;
+    let decided_at_ms = wall_now_ms()?;
+    let opened_at_ms = decided_at_ms
+        .checked_sub(100)
+        .ok_or("clock before 100 ms")?;
+    runtime.open_bound_gate(run, gate, opened_at_ms, person("requester")?)?;
+    runtime.tick_all()?;
+    Ok((pending, decided_at_ms))
+}
+
+fn gate_for(
+    journal: &FjallJournal,
+    run: RunId,
+    artifact: &vb_storage::AcceptedArtifact,
+    gate_id: GateId,
+) -> Result<BoundManualGate, Box<dyn std::error::Error>> {
     let input = journal
         .events_for_run_full(run)?
         .iter()
@@ -184,7 +199,7 @@ fn approval_for(
             _ => None,
         })
         .ok_or("durable admitted input digest missing")?;
-    let gate = BoundManualGate {
+    Ok(BoundManualGate {
         gate: ManualGate {
             id: gate_id,
             run,
@@ -206,12 +221,19 @@ fn approval_for(
             input_digest: GateDigest::from_bytes(input.as_bytes()),
             attempt: 1,
         },
-    };
+    })
+}
+
+fn approval_for(
+    runtime: &mut Runtime,
+    journal: &FjallJournal,
+    run: RunId,
+    artifact: &vb_storage::AcceptedArtifact,
+    gate_id: GateId,
+    decision: GateDecision,
+) -> Result<BoundApprovalReceipt, Box<dyn std::error::Error>> {
+    let (_, decided_at_ms) = open_for_pending(runtime, journal, run, artifact, gate_id)?;
     let requester = person("requester")?;
-    let now_ms = wall_now_ms()?;
-    let opened_ms = now_ms.checked_sub(100).ok_or("clock before 100 ms")?;
-    runtime.open_bound_gate(run, gate, opened_ms, requester.clone())?;
-    runtime.tick_all()?;
     runtime.submit_bound_gate_decision(
         run,
         GateDecisionInput {
@@ -226,7 +248,7 @@ fn approval_for(
             delegated_to: None,
             break_glass_justification: (decision == GateDecision::BreakGlass)
                 .then(|| String::from("production incident")),
-            decided_at_ms: now_ms,
+            decided_at_ms,
         },
     )?;
     runtime.tick_all()?;
@@ -299,6 +321,8 @@ mod gate_cold_recovery;
 mod gate_nonapproval_consumer;
 #[path = "cases/gate_opening_metadata.rs"]
 mod gate_opening_metadata;
+#[path = "cases/gate_owner_shutdown.rs"]
+mod gate_owner_shutdown;
 #[path = "cases/gate_policy_tamper.rs"]
 mod gate_policy_tamper;
 #[path = "cases/gate_reconcile.rs"]

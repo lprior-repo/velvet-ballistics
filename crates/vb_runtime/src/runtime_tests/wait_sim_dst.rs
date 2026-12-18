@@ -13,9 +13,6 @@ include!("wait_sim_dst_tla.rs");
 
 type SimResult<T> = Result<T, TestCaseError>;
 
-// Refuses the next batch that durably schedules wait 2, or the next batch that
-// finishes the run, while the matching flag is armed. A refusal consumes its
-// flag, so a later attempt succeeds. Each reopen starts with both flags clear.
 #[derive(Clone)]
 struct Armed {
     schedule: Arc<AtomicBool>,
@@ -154,8 +151,6 @@ fn runtime_on(db: &Arc<FjallJournal>, armed: &Armed) -> SimResult<Runtime> {
     )?)
 }
 
-/// Durable rows of the run in journal order. Projection problems are returned
-/// as `(kind, detail)` so the driver can report them as divergences.
 fn rows_of(events: &[JournalEvent]) -> SimResult<(Vec<Row>, Option<(&'static str, String)>)> {
     let mut rows = Vec::new();
     let mut problem: Option<(&'static str, String)> = None;
@@ -212,11 +207,9 @@ fn rows_of(events: &[JournalEvent]) -> SimResult<(Vec<Row>, Option<(&'static str
     Ok((rows, problem))
 }
 
-/// Everything the driver needs about one open journal and runtime. Timer
-/// tokens are learned from production captures; a fire with no learned token
-/// uses a token that cannot match, so it is rejected at enqueue.
 struct Rig {
     dir: PathBuf,
+    digest: WorkflowDigest,
     at: Instant,
     armed: Armed,
     db: Option<Arc<FjallJournal>>,
@@ -234,6 +227,7 @@ impl Rig {
         let runtime = runtime_on(&db, &armed)?;
         Ok(Self {
             dir: dir.to_path_buf(),
+            digest: workflow.digest(),
             at,
             armed,
             db: Some(db),
@@ -263,11 +257,6 @@ impl Rig {
         Ok(db.events_for_run_full(TRACE_RUN)?)
     }
 
-    /// Process state is lost: the runtime and every handle to Fjall go first.
-    /// Recovery runs only when the run is durable, as a cold restart would.
-    /// Returns whether the cold recovery needs its tick. A run that was never
-    /// submitted has nothing to recover. A finished run is recovered as terminal
-    /// with no command to dispatch.
     fn reopen(&mut self) -> SimResult<bool> {
         self.runtime = None;
         self.db = None;
@@ -364,7 +353,6 @@ struct Divergence {
     reason: String,
     expected: Step,
     actual: Step,
-    /// Every executed op up to and including the divergent one.
     ops: Vec<Op>,
 }
 
@@ -373,7 +361,7 @@ struct Driver {
     model: Model,
     variant: Variant,
     trace: Trace,
-    prev_events: Vec<JournalEvent>,
+    expected_events: Vec<JournalEvent>,
     prev_executed: Option<u64>,
 }
 
@@ -396,6 +384,38 @@ fn field_difference(expected: &Observation, actual: &Observation) -> Option<&'st
 }
 
 impl Driver {
+    fn check_history(&mut self, events: Vec<JournalEvent>) -> Option<(String, String)> {
+        let phase = self.model.phase;
+        let length = match phase {
+            Phase::New => 0,
+            Phase::W1 => 9,
+            Phase::R1 => 10,
+            Phase::W2 => 12,
+            Phase::R2 => 13,
+            Phase::Done => 16,
+        };
+        if phase == Phase::W1 && self.expected_events.is_empty() {
+            return match strict_timer_dst::strict_timer_recovery::expected_history(
+                events,
+                self.rig.digest,
+            ) {
+                Ok(full) => {
+                    self.expected_events = full;
+                    None
+                }
+                Err(error) => Some(("admission-history".into(), error.to_string())),
+            };
+        }
+        let Some(expected) = self.expected_events.get(..length) else {
+            return Some((
+                "durable-history".into(),
+                format!("missing reference prefix for {phase:?}"),
+            ));
+        };
+        first_difference(&events, expected)
+            .map(|detail| ("durable-history".into(), format!("{phase:?}: {detail}")))
+    }
+
     fn exec(&mut self, op: Op) -> SimResult<Result<(), Divergence>> {
         let before = self.model.clone();
         let (expected_outcome, next_model) = self.model.step(op, self.variant);
@@ -456,27 +476,8 @@ impl Driver {
         let index = self.trace.ops.len().saturating_sub(1);
         let mismatch = if let Some((kind, detail)) = problem {
             Some((kind.to_owned(), detail))
-        } else if !events.starts_with(&self.prev_events) {
-            Some((
-                "history-prefix".to_owned(),
-                "durable history was rewritten".to_owned(),
-            ))
-        } else if matches!(op, Op::FireFirst | Op::FireSecond)
-            && actual_outcome != Outcome::Accepted
-            && events != self.prev_events
-        {
-            Some((
-                "error-changed-history".to_owned(),
-                "rejected delivery appended rows".to_owned(),
-            ))
-        } else if op == Op::Tick
-            && actual_outcome == Outcome::InvalidTimerFire
-            && events != self.prev_events
-        {
-            Some((
-                "error-changed-history".to_owned(),
-                "stale dispatch appended rows".to_owned(),
-            ))
+        } else if let Some(problem) = self.check_history(events) {
+            Some(problem)
         } else if matches!((self.prev_executed, executed), (Some(before), Some(now)) if now < before)
         {
             Some((
@@ -492,7 +493,6 @@ impl Driver {
             field_difference(&expected.observation, &actual.observation)
                 .map(|field| (field.to_owned(), format!("model {field} differs")))
         };
-        self.prev_events = events;
         if let Some(value) = executed {
             self.prev_executed = Some(value);
         }
@@ -531,8 +531,6 @@ enum ScheduleEnd {
 
 const CONVERGENCE_REASON: &str = "heal stopped in ";
 
-/// Generated schedules must converge after healing. A retained failure
-/// already includes any healing operations up to the first divergence.
 fn drive(
     ops: &[Op],
     variant: Variant,
@@ -545,7 +543,7 @@ fn drive(
         model: Model::start(),
         variant,
         trace: Trace::default(),
-        prev_events: Vec::new(),
+        expected_events: Vec::new(),
         prev_executed: None,
     };
     for op in ops {
@@ -601,8 +599,6 @@ fn run_ops(ops: &[Op], variant: Variant, end: ScheduleEnd) -> SimResult<Result<T
     with_test_time(at, Some(1_000), || drive(ops, variant, dir.path(), at, end))
 }
 
-/// Shrink a failing schedule: drop one op at a time while the same divergence
-/// kind persists. Returns the smallest schedule and its divergence.
 fn minimize(ops: &[Op], kind: &str, variant: Variant) -> SimResult<(Vec<Op>, Divergence)> {
     let mut current = ops.to_vec();
     let mut best = match run_schedule(&current, variant)? {
@@ -657,10 +653,6 @@ fn cached_coverage_plan() -> &'static [Vec<Op>] {
     PLAN.get_or_init(coverage_plan)
 }
 
-/// A pure function of the seed and its case offset. Cases inside the cover
-/// plan replay that plan entry, so the first cases together reach every
-/// reachable (state, op) pair. Later cases walk the model, preferring pairs
-/// the walk has not tried yet.
 fn schedule_for_case(seed: u64, case: u64) -> Vec<Op> {
     let plan = cached_coverage_plan();
     if let Some(planned) = usize::try_from(case).ok().and_then(|index| plan.get(index)) {
@@ -761,8 +753,6 @@ fn sequence_from_code(code: usize, length: usize) -> Vec<Op> {
     ops
 }
 
-// The shard planner assigns consecutive seeds modulo 2^64, including
-// ranges that cross u64::MAX. Case counts and offsets remain bounded.
 fn case_seed(first: u64, offset: u64) -> u64 {
     first.wrapping_add(offset)
 }
@@ -835,8 +825,6 @@ fn wait_sim_dst_seeded_histories_match_reference() -> TestCaseResult {
 #[test]
 fn wait_sim_dst_identical_seeds_reproduce_history() -> TestCaseResult {
     prop_assert_eq!(case_seed(u64::MAX, 1), 0);
-    // Hold the case index fixed just past the seed-independent coverage plan.
-    // These two SplitMix64 seeds produce different schedules at that index.
     let case = u64::try_from(cached_coverage_plan().len())?;
     prop_assert!(
         schedule_for_case(0, case) != schedule_for_case(1, case),
@@ -848,7 +836,6 @@ fn wait_sim_dst_identical_seeds_reproduce_history() -> TestCaseResult {
         let first_ops = schedule_for_case(seed, case);
         let second_ops = schedule_for_case(seed, case);
         prop_assert_eq!(&first_ops, &second_ops, "schedule for seed {}", seed);
-        // Give both executions a chance to retain their own failure before returning.
         let first = run_reproduction(seed, &first_ops, "-repeat-1");
         let second = run_reproduction(seed, &second_ops, "-repeat-2");
         let (first, second) = (first?, second?);
@@ -865,8 +852,6 @@ fn wait_sim_dst_identical_seeds_reproduce_history() -> TestCaseResult {
 
 #[test]
 fn wait_sim_dst_exhaustive_short_schedules() -> TestCaseResult {
-    // Each schedule opens its own Fjall database. The tempdir is dropped inside
-    // run_schedule before the next schedule starts, so only one is alive at a time.
     let depth = usize::try_from(env_u64("VB_DST_EXHAUSTIVE_DEPTH", 3)?)?;
     let mut checked = 0usize;
     for length in 0..=depth {
@@ -892,33 +877,75 @@ fn wait_sim_dst_exhaustive_short_schedules() -> TestCaseResult {
 
 enum TraceSource {
     Fixture,
-    External,
+    Exact,
+    Fixed,
 }
 
 fn replay_trace_file(path: &Path, source: TraceSource) -> SimResult<Trace> {
     let text = std::fs::read_to_string(path)?;
     let parsed = parse_trace(&text).map_err(TestCaseError::fail)?;
-    prop_assert!(
-        parsed.divergence.is_none() || matches!(source, TraceSource::External),
-        "{} is a regression trace with a recorded divergence",
-        path.display()
-    );
-    let end = match parsed.divergence {
-        // Version 1 encodes a failed end-of-schedule check in the reason.
-        // Check the final state again without granting another heal budget.
-        Some(d) if d.reason.starts_with(CONVERGENCE_REASON) => ScheduleEnd::RecordedConvergence,
-        Some(_) => ScheduleEnd::RecordedPrefix,
-        None => ScheduleEnd::Heal,
+    replay_recording(path, &parsed, source, Variant::Reference)
+}
+
+fn replay_recording(
+    path: &Path,
+    parsed: &ParsedTrace,
+    source: TraceSource,
+    variant: Variant,
+) -> SimResult<Trace> {
+    let end = match (&parsed.divergence, &source) {
+        (None, TraceSource::Fixture) => ScheduleEnd::Heal,
+        (Some(_), TraceSource::Fixture) => {
+            return Err(TestCaseError::fail(format!(
+                "{} is a regression trace with a recorded divergence",
+                path.display()
+            )));
+        }
+        (None, _) => return Err(TestCaseError::fail("missing recorded divergence")),
+        (Some(d), _) if d.reason.starts_with(CONVERGENCE_REASON) => {
+            ScheduleEnd::RecordedConvergence
+        }
+        (Some(_), _) => ScheduleEnd::RecordedPrefix,
     };
-    run_ops(&parsed.ops, Variant::Reference, end)?.map_err(|divergence| {
-        TestCaseError::fail(format!(
+    let replay = run_ops(&parsed.ops, variant, end)?;
+    match (replay, &parsed.divergence, source) {
+        (Ok(_), Some(recorded), TraceSource::Exact) => Err(TestCaseError::fail(format!(
+            "recorded failure at op {} not reproduced; use --fixed to check the repair",
+            recorded.index
+        ))),
+        (Err(failure), Some(recorded), TraceSource::Exact) => {
+            let observed = ParsedDivergence::from(&failure);
+            if &observed != recorded {
+                return Err(TestCaseError::fail(format!(
+                    "divergence mismatch: recorded {recorded:?}, observed {observed:?}"
+                )));
+            }
+            Err(TestCaseError::fail(format!(
+                "reproduced recorded failure at op {}: {}",
+                failure.index, failure.reason
+            )))
+        }
+        (Ok(trace), Some(recorded), TraceSource::Fixed) => {
+            let step = trace
+                .steps
+                .get(recorded.index)
+                .ok_or_else(|| TestCaseError::fail("missing recorded step"))?;
+            prop_assert_eq!(
+                format!("{step:?}"),
+                recorded.expected.as_str(),
+                "repaired step differs from recorded expectation"
+            );
+            Ok(trace)
+        }
+        (Err(failure), _, _) => Err(TestCaseError::fail(format!(
             "{} diverged at op {} ({}): {}",
             path.display(),
-            divergence.index,
-            divergence.kind,
-            divergence.reason
-        ))
-    })
+            failure.index,
+            failure.kind,
+            failure.reason
+        ))),
+        (Ok(trace), _, _) => Ok(trace),
+    }
 }
 
 #[test]
@@ -940,15 +967,18 @@ fn wait_sim_dst_replays_regression_traces() -> TestCaseResult {
         replay_trace_file(&path, TraceSource::Fixture)?;
     }
     if let Some(extra) = std::env::var_os("VB_DST_SIM_TRACE") {
-        replay_trace_file(Path::new(&extra), TraceSource::External)?;
+        let mode = match std::env::var("VB_DST_SIM_MODE").as_deref() {
+            Ok("exact") | Err(std::env::VarError::NotPresent) => TraceSource::Exact,
+            Ok("fixed") => TraceSource::Fixed,
+            _ => return Err(TestCaseError::fail("invalid wait replay mode")),
+        };
+        replay_trace_file(Path::new(&extra), mode)?;
     }
     Ok(())
 }
 
 #[test]
 fn wait_sim_dst_reducer_keeps_first_divergence() -> TestCaseResult {
-    // Reopen during wait 2 must keep the executed count. The wrong model forgets
-    // it, so the schedule diverges on that reopen.
     let schedule = [
         Op::Submit,
         Op::Tick,
@@ -962,8 +992,6 @@ fn wait_sim_dst_reducer_keeps_first_divergence() -> TestCaseResult {
         Err(divergence) => divergence,
     };
     prop_assert_eq!(first.kind.as_str(), "executed");
-    // A correct replay cannot reproduce this control failure. The original
-    // evidence must survive even when shrinking returns an error.
     let (retained, shrink_error) = minimize_or_original(&schedule, first.clone());
     let Some(TestCaseError::Fail(reason)) = shrink_error else {
         return Err(TestCaseError::fail("expected the reference shrink to fail"));
@@ -987,24 +1015,45 @@ fn wait_sim_dst_reducer_keeps_first_divergence() -> TestCaseResult {
     )?
     .err()
     .ok_or_else(|| TestCaseError::fail("recorded divergence was not reproduced"))?;
-    prop_assert_eq!(parsed.divergence.map(|d| d.index), Some(reproduced.index));
     prop_assert_eq!(reproduced, divergence);
-    // A retained failure records what went wrong in the original run. Only
-    // an external trace may carry that evidence into a fresh reference replay.
-    let Err(TestCaseError::Fail(reason)) = replay_trace_file(&path, TraceSource::Fixture) else {
-        return Err(TestCaseError::fail("fixture accepted a failure trace"));
+    prop_assert!(replay_trace_file(&path, TraceSource::Fixture).is_err());
+    let exact = |record: &ParsedTrace| {
+        replay_recording(
+            &path,
+            record,
+            TraceSource::Exact,
+            Variant::ForgetReopenCharge,
+        )
     };
-    let expected = format!(
-        "{} is a regression trace with a recorded divergence",
-        path.display()
+    prop_assert!(
+        matches!(exact(&parsed), Err(e) if e.to_string().contains("reproduced recorded failure"))
     );
-    // prop_assert appends the source location to the failure description.
-    prop_assert_eq!(
-        reason.message().rsplit_once(" at ").map(|(msg, _)| msg),
-        Some(expected.as_str())
+    for field in ["index", "reason", "expected", "actual"] {
+        let mut altered = parse_trace(&body).map_err(TestCaseError::fail)?;
+        let row = altered
+            .divergence
+            .as_mut()
+            .ok_or_else(|| TestCaseError::fail("no failure"))?;
+        match field {
+            "index" => {
+                row.index = row
+                    .index
+                    .checked_sub(1)
+                    .ok_or_else(|| TestCaseError::fail("missing earlier operation"))?
+            }
+            "reason" => row.reason.push('!'),
+            "expected" => row.expected.push('!'),
+            _ => row.actual.push('!'),
+        }
+        prop_assert!(
+            matches!(exact(&altered), Err(e) if e.to_string().contains("divergence mismatch")),
+            "undetected change to {}",
+            field
+        );
+    }
+    prop_assert!(
+        matches!(replay_trace_file(&path, TraceSource::Fixed), Err(e) if e.to_string().contains("repaired step differs"))
     );
-    let replay = replay_trace_file(&path, TraceSource::External)?;
-    prop_assert_eq!(replay.ops, parsed.ops);
     Ok(())
 }
 
@@ -1018,7 +1067,6 @@ fn wait_sim_dst_sequence_codes_enumerate_all_ops() -> TestCaseResult {
 
 #[test]
 fn wait_sim_dst_model_invariants_hold_on_all_reachable_states() -> TestCaseResult {
-    // Pure model: breadth-first over every reachable state, no database.
     let converged = converged_rows();
     let mut seen = std::collections::HashSet::new();
     let mut frontier = std::collections::VecDeque::new();
@@ -1026,7 +1074,6 @@ fn wait_sim_dst_model_invariants_hold_on_all_reachable_states() -> TestCaseResul
     frontier.push_back(Model::start());
     let mut transitions = 0usize;
     while let Some(state) = frontier.pop_front() {
-        // Heal: a fault-free suffix from this state must reach Done in bound.
         let mut healing = state.clone();
         let mut steps = 0usize;
         while let Some(op) = heal_op(&healing) {
@@ -1040,13 +1087,11 @@ fn wait_sim_dst_model_invariants_hold_on_all_reachable_states() -> TestCaseResul
         for op in ALL_OPS {
             let (outcome, next) = state.step(op, Variant::Reference);
             transitions = transitions.saturating_add(1);
-            // The durable list is always a prefix of the five-row history.
             prop_assert!(
                 converged.starts_with(&next.rows),
                 "rows {:?} not a prefix after {op:?} from {state:?}",
                 next.rows
             );
-            // At most one resolution per wait.
             for wait in [1u16, 2u16] {
                 let resolved = next
                     .rows
@@ -1055,12 +1100,10 @@ fn wait_sim_dst_model_invariants_hold_on_all_reachable_states() -> TestCaseResul
                     .count();
                 prop_assert!(resolved <= 1, "wait {wait} resolved twice after {op:?}");
             }
-            // Executed never decreases.
             prop_assert!(
                 next.executed >= state.executed,
                 "executed fell after {op:?} from {state:?}"
             );
-            // A rejected op leaves the durable list unchanged.
             if matches!(
                 outcome,
                 Outcome::InvalidTimerFire | Outcome::RunNotFound | Outcome::Rejected(_)

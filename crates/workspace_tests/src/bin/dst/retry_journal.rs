@@ -1,5 +1,3 @@
-//! Check every projected RetryJournal transition against the production journal and queue.
-//! One fresh run per input isolates histories within a temporary Fjall database.
 use std::{
     collections::BTreeMap,
     fs::File,

@@ -197,7 +197,7 @@ fn current_admission_validation_rejects_unbudgeted_unbound_and_unpinned_state() 
     );
 }
 
-fn shape_validation_seed() -> RecoveryFrameSeed {
+pub(super) fn shape_validation_seed() -> RecoveryFrameSeed {
     RecoveryFrameSeed {
         summary: RecoveryRuntimeSummary {
             run: RunId::new(26000),

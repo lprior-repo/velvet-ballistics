@@ -20,6 +20,7 @@ pub(crate) fn next_generation(current: u64, retired: u64) -> Option<u64> {
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (current == captured),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(current: u64, captured: u64) -> bool[current == captured]))]
 pub(crate) fn matches_generation(current: u64, captured: u64) -> bool {
     current == captured
 }

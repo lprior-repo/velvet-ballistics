@@ -274,6 +274,42 @@ fn invalid_run_id_rejected_at_enqueue_without_poisoning_queue() -> TestResult {
 }
 
 #[test]
+fn invalid_attempt_refuses_the_whole_group_before_reserving_queue_space() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    let queue = JournalWriterQueue::new(3, 3, StorageLimits::DEFAULT)?;
+    let run = RunId::new(900);
+    let first = checkpoint(0, 8);
+    let invalid = JournalEvent::ActionFailedEvent {
+        run,
+        seq: EventSeq::new(1),
+        step: StepIdx::ZERO,
+        action: vb_core::ActionId::new(1),
+        attempt: 0,
+    };
+    queue.enqueue_strict(first.clone())?;
+    for rejected in [
+        queue.enqueue_strict(invalid.clone()),
+        queue.enqueue_journaled(invalid.clone()),
+        queue.enqueue_journaled_batch(vec![checkpoint(1, 8), invalid]),
+    ] {
+        assert!(matches!(rejected, Err(JournalError::InvalidEvent)));
+    }
+    let counts = queue.pending_profile_counts()?;
+    assert_eq!((counts.strict, counts.journaled), (1, 0));
+    assert_eq!(pending_bytes(&queue)?, record_bytes(&first)?);
+    assert_eq!(queue.pending_high_water_for_run(run)?, Some(EventSeq::ZERO));
+    let second = checkpoint(1, 8);
+    queue.enqueue_journaled(second.clone())?;
+    let flushed = queue.flush_batch_durable(&journal)?;
+    assert_eq!((flushed.written, flushed.drained), (2, 2));
+    drop(journal);
+    let reopened = FjallJournal::open(dir.path(), None)?;
+    assert_eq!(reopened.events_for_run_full(run)?, vec![first, second]);
+    Ok(())
+}
+
+#[test]
 fn reserved_seq_max_rejected_at_flush_with_sequence_overflow() -> TestResult {
     fn check_retained(journaled: usize) {
         assert_eq!(journaled, 1);

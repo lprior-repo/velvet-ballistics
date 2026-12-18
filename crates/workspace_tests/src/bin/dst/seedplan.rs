@@ -1,4 +1,3 @@
-//! Independent seed ranges for the runtime and strict workflow harnesses.
 //! Offsets never wrap. Only the mapping from an offset to a u64 seed wraps.
 
 const MAX_WORKERS: u64 = 65_536;
@@ -44,7 +43,6 @@ fn partition(workers: u64, base: u64, count: u64, limit: u64) -> Result<Stream, 
     let mut shards = Vec::new();
     let mut offset = 0;
     for worker in 0..workers.min(count) {
-        // Round up the remaining share so lower worker IDs get the extra cases.
         let remaining = count.checked_sub(offset).ok_or("offset exceeds count")?;
         let slots = workers.checked_sub(worker).ok_or("worker exceeds limit")?;
         let size = remaining.div_ceil(slots);
@@ -63,7 +61,6 @@ fn partition(workers: u64, base: u64, count: u64, limit: u64) -> Result<Stream, 
     })
 }
 
-/// Assign at most one nonempty shard to each worker in each stream.
 pub fn make_plan(
     workers: u64,
     runtime_seed: u64,
@@ -110,7 +107,6 @@ fn check_stream(workers: u64, stream: &Stream, limit: u64) -> Result<(), String>
     Ok(())
 }
 
-/// Verify coverage in linear time in the number of workers, independently of case count.
 pub fn validate(plan: &Plan) -> Result<(), String> {
     check_stream(plan.workers, &plan.runtime, RUNTIME_LIMIT)
         .map_err(|error| format!("runtime stream {error}"))?;
@@ -140,7 +136,6 @@ impl Stream {
 }
 
 impl Plan {
-    /// Serialize a validated manifest with lossless decimal seed, offset and count strings.
     pub fn to_json(&self) -> Result<String, String> {
         validate(self)?;
         let runtime = self.runtime.json("VB_DST_CASES");

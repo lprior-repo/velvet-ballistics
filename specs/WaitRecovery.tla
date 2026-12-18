@@ -1,30 +1,6 @@
 ---- MODULE WaitRecovery ----
 EXTENDS Naturals, Sequences
 
-\* COMPLEMENT to specs/StrictTimerRecovery.tla (read that first). Same
-\* workflow as repeated_timer_dst.rs / strict_timer_dst.rs:
-\*   step0 SetConst -> step1 WaitUntil -> step2 WaitUntil -> step3 Finish.
-\* StrictTimerRecovery models rows at journal granularity with <= 2 restarts,
-\* ONE refusal and no delivery queue. This module adds what it excludes:
-\*   * one FIFO (bound 2) shared by Submit and the two timer deliveries; the
-\*     FIFO bound is checked at enqueue (QueueFull), authority is decided at
-\*     DISPATCH (Tick): a stale token is InvalidTimerFire, a second Submit is
-\*     Rejected (RunAlreadyExists while active, header DuplicateEvent when done);
-\*   * up to 3 optional Reopen, up to 2 arms, each refusing the NEXT second-
-\*     schedule batch (ArmRefusal) or finish batch (ArmFinishRefusal);
-\* with COARSER rows: only the five boundary rows S1 R1 S2 R2 F.
-\*
-\* Production facts encoded (wait_sim_dst_model.rs `contract:` comments):
-\*  (1) Reopen = lose process state, reopen Fjall, recover_and_resume, tick.
-\*      From R1 it durably schedules wait 2 (-> W2); from R2 it appends the
-\*      finish (-> Done). Recovery never meets a refusal (armed flags are lost).
-\*  (2) A live runtime paused in R1/R2 after a refused batch is NOT re-driven
-\*      by an idle Tick (a no-op); only Reopen makes progress.
-\*  (3) An idle Tick with an empty queue fires a pending wait: every deadline is
-\*      "now", so each pending wait is due (drive_one_ready_run).
-\*  (4) Submit is a queue entry ("U"); admission happens at dispatch. The run is
-\*      "unsubmitted" exactly while the journal is empty.
-\*
 \* Mapping onto StrictTimerRecovery on the shared subset (its journal length
 \* -> this module's durable phase / live frame (pc, charged)):
 \*   9 -> W1 (1,2); 10 -> R1 (2,2); 12 -> W2 (2,3); 13 -> R2 (3,3); 16 -> Done (3,4)
@@ -33,7 +9,6 @@ EXTENDS Naturals, Sequences
 \*
 \* ASSUMPTIONS: (A1) each batch is atomic and durable or absent (no torn
 \* writes); R2 and Finished are separate batches. (A2) single writer.
-\* (A3) REMOVED: a paused run is never re-driven by Tick (see (2)).
 \* (A4) a refusal affects only the NEXT drive append of the armed kind and is
 \* lost on Reopen. (A5) Finish charges one step (executed 4). (A6) no early
 \* fires, cancellation, clocks, migration. The token of a wait is its schedule's
@@ -73,7 +48,6 @@ Init ==
     /\ queue = <<>> /\ armS = FALSE /\ armF = FALSE
     /\ nReopen = 0 /\ nArm = 0 /\ nSub = 0 /\ act = "Init" /\ out = "None"
 
-\* Enqueue: only the FIFO bound is checked here for Submit.
 Submit ==
     /\ act' = "Submit"
     /\ IF Len(queue) < QueueBound
@@ -104,12 +78,10 @@ Fire(t, letter, a) ==
 FireFirst == Fire("first", "F", "FireFirst")
 FireSecond == Fire("second", "S", "FireSecond")
 
-\* Dispatch one command letter; q is the resulting queue.
 Reject(o, q) ==
     /\ out' = o /\ queue' = q
     /\ UNCHANGED <<journal, pc, executed, pending, armS, armF>>
 
-\* Resolution durable, then try the follow-up batch.
 FollowSchedule(q) ==
     /\ queue' = q
     /\ IF armS
@@ -221,11 +193,9 @@ EnqueueAuthority ==
         ((out' = "InvalidTimerFire") <=> pending # (IF act' = "FireFirst" THEN "first" ELSE "second"))
         /\ ((out' = "Accepted") => Len(queue') = Len(queue) + 1)
         /\ ((out' # "Accepted") => queue' = queue)]_vars
-\* A full FIFO rejects at enqueue and leaves it unchanged.
 FullQueueRejects ==
     [][(act' \in {"Submit", "FireFirst", "FireSecond"} /\ Len(queue) >= QueueBound /\ out' # "InvalidTimerFire")
         => (out' = "QueueFull" /\ queue' = queue)]_vars
-\* Idle tick fires the pending wait; a paused run is not re-driven.
 IdleTickFiresDue ==
     [][(act' = "Tick" /\ queue = <<>> /\ pending # "none") => Len(journal') > Len(journal)]_vars
 PausedIdleTickIsNoop ==

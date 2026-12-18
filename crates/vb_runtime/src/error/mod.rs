@@ -221,6 +221,20 @@ pub enum RuntimeError {
     OpenGateCapacityZero,
 }
 
+impl RuntimeError {
+    #[must_use]
+    pub fn is_action_ownership_refusal(&self) -> bool {
+        matches!(
+            self,
+            Self::InvalidActionCompletion
+                | Self::StaleAttempt { .. }
+                | Self::StaleFencingToken { .. }
+                | Self::GateOpenBlocksResume { .. }
+                | Self::RunNotFound
+        )
+    }
+}
+
 impl From<std::io::Error> for RuntimeError {
     fn from(_: std::io::Error) -> Self {
         RuntimeError::JournalPoisoned

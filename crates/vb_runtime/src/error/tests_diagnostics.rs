@@ -81,6 +81,25 @@ fn runtime_input_slot_kind_mismatch_preserves_stable_diagnostic_code() {
 }
 
 #[test]
+fn ownership_refusals_are_not_service_failures() {
+    assert!(RuntimeError::InvalidActionCompletion.is_action_ownership_refusal());
+    assert!(
+        RuntimeError::GateOpenBlocksResume {
+            run: vb_core::RunId::new(1),
+            gate: vb_core::manual_gate::GateId::new(1),
+        }
+        .is_action_ownership_refusal()
+    );
+    assert!(!RuntimeError::JournalPoisoned.is_action_ownership_refusal());
+    assert!(
+        !RuntimeError::StorageJournalAppend {
+            source: std::sync::Arc::new(vb_storage::JournalError::WriteLockPoisoned),
+        }
+        .is_action_ownership_refusal()
+    );
+}
+
+#[test]
 fn open_gate_capacity_errors_have_stable_codes() {
     assert_eq!(
         RuntimeError::OpenGateCapacityExceeded { capacity: 2 }.diagnostic_code(),

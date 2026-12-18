@@ -477,7 +477,7 @@ fn runtime_run_stays_on_one_shard_across_operations() -> proptest::test_runner::
 }
 
 #[test]
-fn runtime_complete_action_for_never_submitted_run_returns_ok_enqueue()
+fn runtime_step_only_completion_for_unknown_run_refuses_before_enqueue()
 -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return Err(proptest::test_runner::TestCaseError::fail(
@@ -486,8 +486,11 @@ fn runtime_complete_action_for_never_submitted_run_returns_ok_enqueue()
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
     let run = vb_core::ids::RunId::new(999);
-    proptest::prop_assert_eq!(runtime.complete_action(run, StepIdx::new(0)), Ok(()));
-    proptest::prop_assert_eq!(runtime.tick_all(), Err(RuntimeError::RunNotFound));
+    proptest::prop_assert_eq!(
+        runtime.complete_action(run, StepIdx::new(0)),
+        Err(RuntimeError::RunNotFound)
+    );
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
     Ok(())
 }
 

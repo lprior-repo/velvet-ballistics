@@ -33,11 +33,11 @@ fn preflight_retry_outcome(
     let policy = crate::shard::helpers::retry_policy_after_action(state, ticket.step)?;
     validate_retry_attempt(ticket, policy.max_attempts)?;
     let current = action_attempt(state, ticket.step)?;
-    let attempt = current.max(ticket.attempt);
-    if attempt >= policy.max_attempts {
+    let Some(next_attempt) =
+        vb_core::action::retry::next_attempt(current, ticket.attempt, policy.max_attempts)
+    else {
         return Ok(None);
-    }
-    let next_attempt = next_retry_attempt(attempt)?;
+    };
     validate_retry_apply(state, ticket.step)?;
     Ok(Some(ActionFailurePreflight {
         ticket,
@@ -50,7 +50,7 @@ fn preflight_retry_outcome(
 }
 
 fn validate_retry_attempt(ticket: ActionTicket, max: u16) -> RuntimeResult<()> {
-    if max == 0 || ticket.attempt == 0 || ticket.attempt > max {
+    if !vb_core::action::retry::valid_ticket(ticket.attempt, max) {
         return Err(RuntimeError::AttemptBeyondMax {
             attempt: ticket.attempt,
             max,
@@ -65,14 +65,6 @@ fn action_attempt(state: &RunState, step: StepIdx) -> RuntimeResult<u16> {
         .get(step.as_usize())
         .copied()
         .ok_or(RuntimeError::InvalidActionCompletion)
-}
-
-fn next_retry_attempt(attempt: u16) -> RuntimeResult<u16> {
-    attempt
-        .checked_add(1)
-        .ok_or(RuntimeError::UnsupportedOperation {
-            operation: "retry_attempt_overflow",
-        })
 }
 
 fn preflight_failure_handler(
@@ -109,9 +101,7 @@ pub(crate) fn apply_action_failure_preflight(
     match preflight.outcome {
         ActionFailureOutcome::RetryNow => apply_retry_failure(state, preflight),
         ActionFailureOutcome::DriveHandler => apply_handler_failure(state, preflight),
-        ActionFailureOutcome::FailRun => {
-            Ok(())
-        }
+        ActionFailureOutcome::FailRun => Ok(()),
     }
 }
 

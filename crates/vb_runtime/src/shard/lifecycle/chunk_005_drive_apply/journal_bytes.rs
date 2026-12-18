@@ -57,16 +57,8 @@ impl Shard {
         state: &RunState,
         events: &[RuntimeJournalEvent],
     ) -> RuntimeResult<bool> {
-        let bytes = self.journal_batch_bytes(events)?;
-        let next = state
-            .journal_bytes_written
-            .checked_add(bytes)
-            .ok_or(RuntimeError::EncodeFailed)?;
-        Ok(state
-            .admission
-            .as_ref()
-            .and_then(|admission| admission.budget())
-            .is_some_and(|budget| next > budget.max_journal_bytes_total))
+        let next = self.journal_bytes_after_append(state, events)?;
+        Ok(Self::journal_bytes_exceeds_budget(state, next))
     }
 
     fn record_command_journal_events<const N: usize>(
@@ -74,15 +66,21 @@ impl Shard {
         run: RunId,
         events: [RuntimeJournalEvent; N],
     ) -> RuntimeResult<()> {
-        let bytes = self.journal_batch_bytes(&events)?;
+        let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
+        let next = self.journal_bytes_after_append(state, &events)?;
+        self.commit_command_events(run, events, next)
+    }
+
+    fn commit_command_events<const N: usize>(
+        &mut self,
+        run: RunId,
+        events: [RuntimeJournalEvent; N],
+        next: u64,
+    ) -> RuntimeResult<()> {
         self.append_journal_events_atomically(events)?;
-        let state = self
-            .run_state_get_mut(run)
-            .ok_or(RuntimeError::RunNotFound)?;
-        state.journal_bytes_written = state
-            .journal_bytes_written
-            .checked_add(bytes)
-            .ok_or(RuntimeError::EncodeFailed)?;
+        self.run_state_get_mut(run)
+            .ok_or(RuntimeError::RunNotFound)?
+            .journal_bytes_written = next;
         Ok(())
     }
 
@@ -92,10 +90,11 @@ impl Shard {
         events: [RuntimeJournalEvent; N],
     ) -> RuntimeResult<bool> {
         let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
-        if self.command_journal_bytes_exceeds(state, &events)? {
+        let next = self.journal_bytes_after_append(state, &events)?;
+        if Self::journal_bytes_exceeds_budget(state, next) {
             return Ok(true);
         }
-        self.record_command_journal_events(run, events)?;
+        self.commit_command_events(run, events, next)?;
         Ok(false)
     }
 

@@ -6,6 +6,8 @@ fn empty_selection_fails_closed() {
     assert!(selection_problem("running 1 test\ntest a ... ok\n").is_none());
     assert!(selection_problem("running 2 tests\ntest a ... ok\nrunning 0 tests\n").is_some());
     assert!(selection_problem("test a ... ok\n").is_some(), "no header");
+    assert!(selection_problem("running invalid tests\n").is_some());
+    assert!(selection_problem("running 1 test\nrunning 18446744073709551616 tests\n").is_some());
 }
 
 #[test]
@@ -55,30 +57,37 @@ fn required_names_match_whole_paths_or_boundary_suffixes_only() {
 }
 
 #[test]
-fn manifest_is_unique_nonblank_and_at_least_the_pinned_size() {
+fn manifest_is_unique_nonblank_and_matches_the_reviewed_set() {
     assert_eq!(manifest_problem(REQUIRED), None);
-    assert!(REQUIRED.lines().count() >= REQUIRED_MINIMUM);
+    let reordered = REQUIRED.lines().rev().collect::<Vec<_>>().join("\r\n");
+    assert_eq!(manifest_problem(&reordered), None);
     assert!(manifest_problem("a\na\n").is_some_and(|e| e.contains("repeats a")));
     assert!(manifest_problem("a\n\nb\n").is_some_and(|e| e.contains("blank")));
     assert!(manifest_problem("a\n   \n").is_some_and(|e| e.contains("blank")));
-    assert!(manifest_problem("a\nb\n").is_some_and(|e| e.contains("pinned minimum")));
+    assert!(manifest_problem("a\nb\n").is_some());
 }
 
 #[test]
-fn release_refuses_unclean_revisions_unless_allowed() {
-    for revision in ["unavailable", "abc-unknown", "abc-dirty"] {
-        assert!(unclean(revision), "{revision}");
-        assert!(
-            completion_line(true, revision, revision, false, 9).is_err(),
-            "{revision}"
-        );
-        assert_eq!(
-            completion_line(true, revision, revision, true, 9),
-            Ok(format!(
-                "DST complete, 9 distinct passing tests{UNCLEAN_SUFFIX}"
-            ))
-        );
-        assert!(release_gate(true, revision, false).is_err());
+fn every_required_replay_resists_omission_and_equal_count_substitution() {
+    for name in REQUIRED.lines() {
+        let others = REQUIRED
+            .lines()
+            .filter(|line| *line != name)
+            .collect::<Vec<_>>();
+        let mut manifest = others.join("\n");
+        assert!(manifest_problem(&manifest).is_some(), "omitted {name}");
+        manifest.push_str("\nrunner::missing_ignored_and_lookalike_tests_fail_closed");
+        assert!(manifest_problem(&manifest).is_some(), "replaced {name}");
+    }
+}
+
+#[test]
+fn release_requires_identifiable_sources_even_with_the_override() {
+    for revision in ["unavailable", "abc-unknown"] {
+        for allow in [true, false] {
+            assert!(completion_line(true, revision, revision, allow, 9).is_err());
+            assert!(require_same_revision(revision, revision).is_err());
+        }
     }
 }
 
@@ -129,23 +138,57 @@ fn release_and_shards_reject_revision_drift_including_after_the_last_test() {
 }
 
 #[test]
-fn toolchain_and_cargo_changes_mark_the_campaign_dirty() {
+fn toolchain_and_cargo_changes_mark_the_campaign_dirty() -> std::io::Result<()> {
+    let dir = tempfile::tempdir()?;
     for path in [
         "rust-toolchain.toml",
         "rust-toolchain",
         "Cargo.toml",
         "Cargo.lock",
+        "contracts",
         ".cargo",
     ] {
-        let end = super::super::revision_from(|args| match args {
+        std::fs::write(dir.path().join(path), "changed")?;
+        let end = super::super::revision_from(dir.path(), |args| match args {
             ["rev-parse", "--verify", "HEAD"] => Some("abc\n".into()),
-            ["status", ..] if args.contains(&path) => Some(format!(" M {path}\n")),
+            ["status", ..] if args.contains(&path) => Some(format!(" M {path}\0")),
             ["status", ..] => Some(String::new()),
             _ => None,
         });
-        assert_eq!(end, "abc-dirty", "{path}");
+        assert!(end.ends_with("-dirty"), "{path}: {end}");
         assert!(completion_line(true, "abc", &end, true, 1).is_err());
     }
+    Ok(())
+}
+
+#[test]
+fn same_status_cannot_hide_changed_sources() -> std::io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("model file\nv1");
+    for status in [" M", "M ", "MM", "??"] {
+        let snapshot = || {
+            super::super::revision_from(dir.path(), |args| match args {
+                ["rev-parse", "--verify", "HEAD"] => Some("abc\n".into()),
+                ["status", ..] => Some(format!("{status} model file\nv1\0 D removed\0")),
+                _ => None,
+            })
+        };
+        std::fs::write(&path, b"first\0second")?;
+        let before = snapshot();
+        assert!(release_gate(true, &before, false).is_err());
+        assert_eq!(
+            completion_line(true, &before, &snapshot(), true, 9),
+            Ok(format!(
+                "DST complete, 9 distinct passing tests{UNCLEAN_SUFFIX}"
+            ))
+        );
+        std::fs::write(&path, b"second\0first")?;
+        let after = snapshot();
+        assert!(after.ends_with("-dirty"));
+        assert!(completion_line(true, &before, &after, true, 9).is_err());
+        assert!(require_same_revision(&before, &after).is_err());
+    }
+    Ok(())
 }
 
 #[test]

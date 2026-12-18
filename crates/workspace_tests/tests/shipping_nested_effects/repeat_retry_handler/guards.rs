@@ -6,10 +6,12 @@ use super::case::{
     OTHER_RUN, OwnedCase, RETRY_ONLY_SOURCE, RUN, action_output, action_step, count, output_for,
     pending_action, retry_timer, wait_for_retry,
 };
-use vb_core::action::{ActionFailure, ActionFailureCode};
 use vb_core::{SlotValue, Taint};
 use vb_runtime::RuntimeError;
 use vb_storage::JournalEvent;
+
+#[path = "handler_cuts.rs"]
+mod handler_cuts;
 
 #[test]
 fn nested_repeat_retry_without_local_handler_reaches_public_action_ticket() -> TestResult {
@@ -122,38 +124,79 @@ fn nested_retry_exhaustion_executes_local_handler_before_next_repeat_activation(
         .checked_mul(64)
         .ok_or("drive bound")?;
     let (journal, mut runtime) = case.activate()?;
-    let first = pending_action(&mut runtime, &journal, &case, step, bound)?;
-    runtime.fail_action(first, ActionFailure::from(ActionFailureCode::Timeout))?;
-    runtime.tick_all()?;
-    let events = journal.events_for_run_full(case.run)?;
-    let timer = retry_timer(&events, first)?;
-    let retry = wait_for_retry(&mut runtime, &journal, &case, step, &timer)?;
-    runtime.fail_action(retry, ActionFailure::from(ActionFailureCode::Timeout))?;
-    runtime.tick_all()?;
-    let handler = match case
+    let retry = handler_cuts::exhaust(&case, &journal, &mut runtime, step, bound)?;
+    let handler = case
         .workflow
-        .to_parts()
-        .nodes
-        .get(step.as_usize())
-        .ok_or("action step missing from workflow")?
-        .routing
-        .error
-    {
-        vb_core::workflow::ErrorRouting::Handler { handler, .. } => handler,
-        other => return Err(format!("local action handler missing: {other:?}").into()),
-    };
+        .node(step)
+        .and_then(|node| node.routing.error.handler())
+        .ok_or("local handler missing")?;
     let third = pending_action(&mut runtime, &journal, &case, step, bound)?;
     try_assert_ne!(third.seq, retry.seq)?;
+    ensure!(third.fencing_token > retry.fencing_token && third.seq > retry.seq)?;
+    try_assert_eq!(third.attempt, retry.capacity)?;
     let events = journal.events_for_run_full(case.run)?;
-    ensure!(events.iter().any(|event| matches!(event, JournalEvent::StepSucceeded { step: succeeded, .. } if *succeeded == handler)))?;
-    runtime.complete_action_with_output(third, output_for(action_output(&case)?, 43)?)?;
-    for _ in 0..bound {
+    try_assert_eq!(handler_successes(&events, handler), 1)?;
+    let frame = runtime.inspect_run_state(RUN)?.frame.checkpoint_v1();
+    let store = runtime.inspect_run_state(RUN)?.store.checkpoint_v1();
+    drop(runtime);
+    drop(journal);
+    let accepted = handler_cuts::expected("owned", &case, retry, &events)?;
+    let reopen = || -> TestResult<_> {
+        let (journal, mut runtime) = case.open()?;
+        let product = runtime.recover_product(RUN)?;
+        try_assert_eq!(product.is_resumable(), accepted)?;
+        let vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(product) = product else {
+            return Err(format!("third ticket was not resumable: {product:?}").into());
+        };
+        try_assert_eq!(
+            product.boundary_kind(),
+            vb_runtime::recovery::RecoveredRunBoundaryKind::PendingAction
+        )?;
+        runtime.recover_and_resume(RUN)?;
         runtime.tick_all()?;
-        if runtime.counters_snapshot().runs_completed == 1 {
-            break;
+        try_assert_eq!(
+            runtime.lookup_pending_action_ticket(RUN, u64::from(step.get())),
+            Some(third)
+        )?;
+        try_assert_eq!(runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(), frame)?;
+        try_assert_eq!(runtime.inspect_run_state(RUN)?.store.checkpoint_v1(), store)?;
+        try_assert_eq!(journal.events_for_run_full(RUN)?, events)?;
+        Ok((journal, runtime))
+    };
+    drop(reopen()?);
+    let (journal, mut runtime) = reopen()?;
+    let live = OwnedCase::new(RUN)?;
+    let (reference, mut uninterrupted) = live.activate()?;
+    try_assert_eq!(
+        handler_cuts::exhaust(&live, &reference, &mut uninterrupted, step, bound)?,
+        retry
+    )?;
+    try_assert_eq!(
+        pending_action(&mut uninterrupted, &reference, &live, step, bound)?,
+        third
+    )?;
+    let live_prefix = reference.events_for_run_full(RUN)?;
+    for driver in [&mut runtime, &mut uninterrupted] {
+        driver.complete_action_with_output(third, output_for(action_output(&case)?, 43)?)?;
+        for _ in 0..bound {
+            driver.tick_all()?;
+            if driver.counters_snapshot().runs_completed == 1 {
+                break;
+            }
         }
+        try_assert_eq!(driver.counters_snapshot().runs_completed, 1)?;
     }
-    let events = journal.events_for_run_full(case.run)?;
+    let complete = journal.events_for_run_full(case.run)?;
+    let live_events = reference.events_for_run_full(RUN)?;
+    try_assert_eq!(
+        complete
+            .strip_prefix(events.as_slice())
+            .ok_or("recovered prefix changed")?,
+        live_events
+            .strip_prefix(live_prefix.as_slice())
+            .ok_or("live prefix changed")?
+    )?;
+    let events = complete;
     try_assert_eq!(
         count(&events, |event| matches!(
             event,
@@ -187,5 +230,15 @@ fn nested_retry_exhaustion_executes_local_handler_before_next_repeat_activation(
         (SlotValue::I64(42), Taint::Clean)
     )?;
     try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
+    try_assert_eq!(handler_successes(&events, handler), 1)?;
+    let terminal = runtime.recover_product(RUN)?;
+    try_assert_eq!(terminal.cannot_resume_reason(), Some("terminal_state"))?;
     Ok(())
+}
+
+fn handler_successes(events: &[JournalEvent], handler: vb_core::StepIdx) -> usize {
+    count(
+        events,
+        |e| matches!(e, JournalEvent::StepSucceeded {step, ..} if *step == handler),
+    )
 }

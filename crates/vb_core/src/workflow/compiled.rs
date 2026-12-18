@@ -148,6 +148,19 @@ impl CompiledWorkflow {
     }
 
     #[must_use]
+    pub fn ask_resume(&self, step: StepIdx) -> Option<(StepIdx, SlotIdx, Option<SlotIdx>)> {
+        let ask = self.node(step)?;
+        let CompiledNodeKind::Ask { timeout_slot, .. } = ask.kind else {
+            return None;
+        };
+        let resume = ask.routing.next.step()?;
+        let CompiledNodeKind::AskResume { answer } = self.node(resume)?.kind else {
+            return None;
+        };
+        Some((resume, answer, timeout_slot.slot()))
+    }
+
+    #[must_use]
     pub fn expression(&self, expr: ExprIdx) -> Option<&ExprProgram> {
         self.expressions.get(expr.as_usize())
     }

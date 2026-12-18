@@ -78,6 +78,7 @@ pub(crate) fn command_mode(command: &Command) -> CommandMode {
         | Command::Resume { .. }
         | Command::Doctor { .. }
         | Command::Answer { .. }
+        | Command::InspectPendingAsk { .. }
         | Command::Diff { .. }
         | Command::WorkflowDiff { .. }
         | Command::Incident { .. }

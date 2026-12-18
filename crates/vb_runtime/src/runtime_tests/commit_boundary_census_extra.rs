@@ -1,10 +1,5 @@
-// Child of commit_boundary_census. Exercise retained inputs, timed asks and
-// successful actions with an unused error handler. HandlerAsk also tests the
-// durable cut after an answer, when both external values must survive replay.
 use vb_core::workflow::{CompiledInputConstraint, CompiledInputSlot, ErrorRouting, InputSlotKind};
 
-// Builds the workflow for one of the shapes above. Input slot 0 is declared
-// for the three input shapes and is bound to input_value() at submission.
 pub(super) fn workflow(shape: Shape) -> TraceResult<CompiledWorkflow> {
     let do_at = |step: u16, next: u16| {
         node(
@@ -123,6 +118,7 @@ pub(super) fn workflow(shape: Shape) -> TraceResult<CompiledWorkflow> {
         ),
         Shape::HandlerAsk | Shape::RetryAsk => {
             let mut action = do_at(1, 2);
+            let ask = shape.ask_step().get();
             if shape == Shape::HandlerAsk {
                 action.routing.error = ErrorRouting::Handler {
                     handler: StepIdx::new(5),
@@ -134,28 +130,30 @@ pub(super) fn workflow(shape: Shape) -> TraceResult<CompiledWorkflow> {
                     delay_ms: 100,
                 });
             }
-            let mut nodes = vec![
-                set_const(0, 0, 0, 1),
-                action,
+            let mut nodes = vec![set_const(0, 0, 0, 1), action];
+            if shape == Shape::RetryAsk {
+                nodes.push(set_const(2, 0, 0, ask));
+            }
+            nodes.extend([
                 node(
-                    StepIdx::new(2),
+                    StepIdx::new(ask),
                     CompiledNodeKind::Ask {
                         prompt: SlotIdx::ZERO,
                         timeout_slot: Option::<SlotIdx>::None.into(),
                     },
                     Some(SlotIdx::new(2)),
-                    Some(StepIdx::new(3)),
+                    Some(StepIdx::new(ask + 1)),
                 ),
                 node(
-                    StepIdx::new(3),
+                    StepIdx::new(ask + 1),
                     CompiledNodeKind::AskResume {
                         answer: SlotIdx::new(2),
                     },
                     None,
-                    Some(StepIdx::new(4)),
+                    Some(StepIdx::new(ask + 2)),
                 ),
-                finish(4, 2),
-            ];
+                finish(ask + 2, 2),
+            ]);
             if shape == Shape::HandlerAsk {
                 nodes.push(finish(5, 0));
             }
@@ -215,17 +213,118 @@ fn commit_boundary_census_input_wait_recovers_at_every_boundary() -> TestCaseRes
 #[test]
 fn commit_boundary_census_handler_action_recovers_at_every_boundary() -> TestCaseResult {
     let at = Instant::now();
-    with_test_time(at, Some(1_000), || census(Shape::HandlerAction))
+    with_test_time(at, Some(1_000), || {
+        census(Shape::HandlerAction)?;
+        fault_census(Shape::HandlerAction)
+    })
 }
 
 #[test]
 fn commit_boundary_census_ask_deadline_recovers_at_every_boundary() -> TestCaseResult {
     let at = Instant::now();
-    with_test_time(at, Some(1_000), || census(Shape::AskDeadline))
+    with_test_time(at, Some(1_000), || {
+        census(Shape::AskDeadline)?;
+        fault_census(Shape::AskDeadline)
+    })
 }
 
-// Finish reads only the answer. Give the action a distinct taint so that
-// losing its output or replacing its taint is observable before the next tick.
+fn drive_fault(
+    runtime: &mut Runtime,
+    db: &FjallJournal,
+    shape: Shape,
+) -> Result<Vec<(&'static str, usize)>, String> {
+    runtime
+        .tick_all()
+        .map_err(|error| format!("activate: {error:?}"))?;
+    let mut stimuli = Vec::new();
+    if runtime.counters_snapshot().runs_completed == 0 {
+        let delivery = match shape {
+            Shape::AskDeadline => {
+                runtime
+                    .lookup_pending_ask_ticket(TRACE_RUN, shape.ask_step())
+                    .ok_or("missing pending Ask")?;
+                Delivery::Advance(
+                    runtime
+                        .capture_timer_entry(TRACE_RUN)
+                        .map_err(|e| format!("missing Ask timer: {e:?}"))?,
+                )
+            }
+            Shape::HandlerAction => Delivery::Fail(
+                runtime
+                    .lookup_pending_action_ticket(TRACE_RUN, 1)
+                    .ok_or("missing pending action")?,
+            ),
+            _ => return Err("unexpected fault shape".into()),
+        };
+        stimuli.push((delivery.label(), durable_len(db)?));
+        deliver(runtime, delivery, shape)?;
+    }
+    runtime
+        .tick_all()
+        .map_err(|error| format!("after delivery: {error:?}"))?;
+    let counts = runtime.counters_snapshot();
+    let expected = if shape == Shape::AskDeadline {
+        (0, 1)
+    } else {
+        (1, 0)
+    };
+    if (counts.runs_completed, counts.runs_failed) != expected {
+        return Err(format!("expected {expected:?}, got {counts:?}"));
+    }
+    Ok(stimuli)
+}
+
+fn fault_census(shape: Shape) -> TestCaseResult {
+    let reference = reference_with(shape, drive_fault)?;
+    let rows = &reference.rows;
+    match shape {
+        Shape::AskDeadline => {
+            prop_assert_eq!(reference.boundaries.as_slice(), &[4, 12, 14]);
+            prop_assert!(
+                matches!(rows.as_slice(), [..,
+                JournalEvent::AskScheduledEvent { step, attempt: 1, .. },
+                JournalEvent::AskTimedOutEvent { step: expired, attempt: 1, .. },
+                JournalEvent::RunFailedEvent { attempt: 1, .. }
+            ] if *step == shape.ask_step() && step == expired),
+                "wrong timeout history: {rows:?}"
+            );
+        }
+        Shape::HandlerAction => {
+            prop_assert_eq!(reference.boundaries.as_slice(), &[4, 9, 10, 13]);
+            prop_assert!(
+                matches!(rows.as_slice(), [..,
+                JournalEvent::ActionScheduledTicket { ticket, .. },
+                JournalEvent::ActionFailedEvent { step, attempt: 1, .. },
+                JournalEvent::StepStarted { step: handler, .. },
+                JournalEvent::StepSucceeded { step: succeeded, .. },
+                JournalEvent::RunFinished { result: SlotIdx::ZERO, .. }
+            ] if ticket.step == *step && step.get() == 1 && handler.get() == 3 && handler == succeeded),
+                "wrong handler history: {rows:?}"
+            );
+        }
+        _ => return Err(TestCaseError::fail("unexpected fault shape")),
+    }
+    for &length in &reference.boundaries {
+        let recovered = recover_with(&reference, shape, length, drive_fault)?;
+        if length == rows.len() {
+            prop_assert_eq!(recovered.product, "CannotResume(terminal_state)");
+        } else {
+            prop_assert_eq!(recovered.product, "Resumable", "{:?} cut {}", shape, length);
+            prop_assert_eq!(
+                recovered.driven.map_err(TestCaseError::fail)?,
+                reference
+                    .stimuli
+                    .iter()
+                    .copied()
+                    .filter(|(_, at)| *at >= length)
+                    .collect::<Vec<_>>()
+            );
+        }
+        prop_assert_eq!(&recovered.combined, rows, "{:?} cut {}", shape, length);
+    }
+    Ok(())
+}
+
 fn secret_action_reference() -> TraceResult<(Vec<JournalEvent>, RunInputsRecord)> {
     let dir = tempfile::tempdir()?;
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
@@ -252,14 +351,18 @@ fn secret_action_reference() -> TraceResult<(Vec<JournalEvent>, RunInputsRecord)
     Ok((db.events_for_run_full(TRACE_RUN)?, inputs))
 }
 
-fn check_answered_frame(runtime: &Runtime, action_taint: Taint) -> TestCaseResult {
+fn check_answered_frame(
+    runtime: &Runtime,
+    action_taint: Taint,
+    expected: (StepIdx, u64),
+) -> TestCaseResult {
     let crate::recovery::RuntimeRecoveryProduct::Resumable(product) =
         runtime.recover_product(TRACE_RUN)?
     else {
         return Err(TestCaseError::fail("answered ask was not resumable"));
     };
     let frame = product.into_recover_command().frame;
-    prop_assert_eq!((frame.pc(), frame.executed()), (StepIdx::new(3), 3));
+    prop_assert_eq!((frame.pc(), frame.executed()), expected);
     prop_assert_eq!(frame.max_parallel_in_flight(), 0);
     prop_assert_eq!(frame.read_slot(SlotIdx::new(1))?, &SlotValue::I64(99));
     prop_assert_eq!(frame.read_taint(SlotIdx::new(1))?, action_taint);
@@ -273,6 +376,7 @@ fn commit_boundary_census_retry_action_ask_resumes_after_answer() -> TestCaseRes
     let at = Instant::now();
     with_test_time(at, Some(1_000), || -> TestCaseResult {
         let shape = Shape::RetryAsk;
+        census(shape)?;
         let reference = reference_run(shape)?;
         let length = crash_boundaries(&reference).into_iter().find(|&length| {
             length.checked_sub(1).and_then(|index| reference.rows.get(index)).is_some_and(|row| {
@@ -300,7 +404,7 @@ fn commit_boundary_census_retry_action_ask_resumes_after_answer() -> TestCaseRes
             answered,
         )?;
         let mut runtime = strict_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
-        check_answered_frame(&runtime, Taint::Clean)?;
+        check_answered_frame(&runtime, Taint::Clean, (StepIdx::new(4), 4))?;
         runtime.recover_and_resume(TRACE_RUN)?;
         runtime.tick_all()?;
         prop_assert_eq!(runtime.counters_snapshot().runs_completed, 1);
@@ -313,7 +417,7 @@ fn commit_boundary_census_retry_action_ask_resumes_after_answer() -> TestCaseRes
 fn commit_boundary_census_handler_action_ask_recovers_at_every_boundary() -> TestCaseResult {
     let at = Instant::now();
     with_test_time(at, Some(1_000), || -> TestCaseResult {
-        census_exact(Shape::HandlerAsk)?;
+        census(Shape::HandlerAsk)?;
         let (rows, inputs) = secret_action_reference()?;
         prop_assert_eq!(rows.len(), 20);
         let admission = rows
@@ -333,7 +437,7 @@ fn commit_boundary_census_handler_action_ask_recovers_at_every_boundary() -> Tes
         )?);
         let db = Arc::new(FjallJournal::open(dir.path(), None)?);
         let mut runtime = strict_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
-        check_answered_frame(&runtime, Taint::Secret)?;
+        check_answered_frame(&runtime, Taint::Secret, (StepIdx::new(3), 3))?;
         runtime.recover_and_resume(TRACE_RUN)?;
         prop_assert_eq!(db.events_for_run_full(TRACE_RUN)?, answered);
         runtime.tick_all()?;

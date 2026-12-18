@@ -107,7 +107,18 @@ pub enum ShardCommand {
         ticket: vb_core::action::ActionTicket,
         failure: vb_core::action::ActionFailure,
     },
+    IpcActionCompleted {
+        ticket: vb_core::action::ActionTicket,
+        output: vb_core::action::ActionOutputReady,
+    },
+    IpcActionFailed {
+        ticket: vb_core::action::ActionTicket,
+        failure: vb_core::action::ActionFailure,
+    },
     AskAnswered {
+        answer: AskAnswer,
+    },
+    IpcAskAnswered {
         answer: AskAnswer,
     },
     TimerFired {

@@ -1,29 +1,165 @@
 #!/usr/bin/env bash
-# Bounded TLC baselines only. No external effect or Rust equivalence claim.
 set -euo pipefail
+[[ $# -eq 0 || ( $# -eq 1 && $1 == --update-fixture ) ]] || { echo "Usage: $0 [--update-fixture]" >&2; exit 2; }
+mode=${1:-check}
 : "${TLA2TOOLS_JAR:?Set TLA2TOOLS_JAR to a local tla2tools.jar}"
 jar=$(realpath "$TLA2TOOLS_JAR")
 [[ -f "$jar" && -r "$jar" ]] || { echo "Unreadable jar: $jar" >&2; exit 1; }
-specs=$(cd "$(dirname "$0")/../specs/tla" && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
+specs=$root/specs/tla
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
 check_model() (
-    local name=$1 generated=$2 distinct=$3
+    local name=$1 generated=$2 distinct=$3 fixture=${4:-} source=${5:-$specs}
     mkdir "$work/$name"
     cd "$work/$name"
-    cp "$specs/$name.tla" "$specs/$name.cfg" .
-    # Graph counts alone cannot detect removal of safety or progress checks.
+    cp "$source/$name.tla" "$source/$name.cfg" .
     awk 'NF {$1=$1; print}' "$name.cfg" > actual
     awk 'NF {$1=$1; print}' > expected
     diff -u expected actual
     java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC \
-        -workers 1 -seed 0 -fp 0 -config "$name.cfg" "$name" | tee tlc.log
-    grep -Fxq 'Model checking completed. No error has been found.' tlc.log
-    grep -Fxq "$generated states generated, $distinct distinct states found, 0 states left on queue." tlc.log
+        -workers 1 -seed 0 -fp 0 -config "$name.cfg" "$name" > tlc.log || { tail -50 tlc.log >&2; exit 1; }
+    grep -Fx 'Model checking completed. No error has been found.' tlc.log
+    grep -Fx "$generated states generated, $distinct distinct states found, 0 states left on queue." tlc.log
+    grep -F 'The depth of the complete state graph search is' tlc.log
+    if grep -Eq '(^| )(TemporalResult|Drain|RecoveryProgress|TickAllProgress|FiniteProgress|EventuallyTerminal|QueueDrains|EventuallyResolved|EventuallyReserved|ResumeEventuallyResponds|HistoryFills|Answered|EventuallySettled|EventualHistoryCompletion)( |$)' expected; then
+        grep -F 'Finished checking temporal properties' tlc.log
+    fi
+    [[ -n $fixture ]] || exit 0
+    awk -f "$root/scripts/tlc-replay-rows.awk" tlc.log | LC_ALL=C sort -u > rows
+    echo "$name: $(wc -l < rows) distinct replay rows"
+    if [[ $mode == --update-fixture ]]; then
+        mkdir -p "$work/fixtures/$(dirname "$fixture")"
+        mv rows "$work/fixtures/$fixture"
+    else
+        diff -u "$root/crates/$fixture" rows
+    fi
 )
 
-check_model AttemptTracking 3553 1877 <<'CFG'
+check_model GateLifecycle 99 78 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+  Cases = {"legacy_approve", "legacy_deny", "legacy_deny_atomic", "legacy_more", "legacy_delegate", "legacy_break", "legacy_timeout", "legacy_timeout_atomic", "legacy_bound_decision", "bound_approve", "bound_deny", "bound_deny_atomic", "bound_more", "bound_delegate", "bound_break", "bound_stale", "bound_legacy_decision", "bound_timeout", "bound_timeout_atomic", "bound_expired_decision", "bound_exact_deadline"}
+INVARIANT TypeOK
+INVARIANT PhaseCoherent
+INVARIANT GateSafety
+PROPERTY FiniteProgress
+CFG
+
+check_model SubmissionCommands 104 88 vb_runtime/tests/fixtures/submission_commands.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK Accounting Publication
+PROPERTY QueueDrains
+CFG
+
+check_model ReactorLifecycle 28 21 vb_ipc/tests/fixtures/reactor_lifecycle.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Cases = {"partial", "wouldblock", "complete", "drain", "peerclose", "expired", "deadline"}
+INVARIANT TypeOK
+INVARIANT ReactorSafety
+PROPERTY FiniteProgress
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model TerminalCommands 62 29 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT OneWinner
+PROPERTY Publication Drain
+CFG
+
+check_model TaintLattice 4185 2790 vb_core/tests/fixtures/taint_operations.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT
+    TypeOK
+    AllLatticeLaws
+    DiagonalCorrect
+    SymmetricTable
+    BottomIsIdentity
+    ProjectionConsistent
+    PairOutputDominatesInputs
+    AppendOutputDominatesInputs
+    RefusalsAreReadOnly
+PROPERTY
+    TemporalResult
+CFG
+
+check_model RecoverCommand 30 24 vb_runtime/tests/fixtures/recover_command.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT OwnershipSafety
+INVARIANT QueueSafety
+INVARIANT SequencePreconditions
+PROPERTY FiniteProgress
+CFG
+
+check_model ResumeBoundary 21 14 vb_runtime/tests/fixtures/resume_model.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Cases = {"success", "append-refusal", "drive-refusal", "already-running", "missing", "not-resumable", "gate-open"}
+INVARIANTS
+    TypeOK
+    AcceptedWasAttempted
+    ResumeGuardsPreserveState
+    AppendRefusalRollsBackToResumable
+    DriveFailureRollsBackToResumable
+    RefusalPreservesAcceptedWrites
+    DriveFailureKeepsResumedWrite
+    SuccessfulResumeWritesInOrder
+    StateEventsMatchOutcome
+PROPERTIES
+    ResumeEventuallyResponds
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model SharedQuota 84601 846 vb_runtime/tests/fixtures/shared_quota.txt <<'CFG'
+SPECIFICATION FairSpec
+CONSTANTS
+    MaxUsage = 3
+    MaxLimit = 3
+INVARIANTS
+    TypeOK
+    NoQuotaOverdraft
+PROPERTIES
+    RefusalAtomicity
+    NoNewDebt
+    EventuallyReserved
+CFG
+
+check_model ActionRace 46 40 workspace_tests/tests/fixtures/action_race.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Fifo
+PROPERTIES OneCommit QueueDrains
+CFG
+
+check_model ActionBoundary 460 290 vb_runtime/tests/fixtures/action_boundary.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS
+    TypeOK
+    DispatchSafety
+    DispatchBeforeCommit
+    TerminalConsistency
+PROPERTY
+    RefusalPreservesDurability
+    RepeatedRefusalPreservesState
+    EventuallyResolved
+CFG
+
+check_model JournalBeforeDispatch 81 70 vb_runtime/tests/fixtures/dispatch_cuts.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT MaxAttempt = 3
+INVARIANTS TypeOK DispatchSafety
+PROPERTIES CommitMonotone FiniteProgress
+CFG
+
+check_model TicketAuthority 1800 1200 vb_runtime/tests/fixtures/ticket_authority.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT Authorized
+PROPERTIES NoRetargeting Answered
+CFG
+
+check_model AttemptTracking 4841 2269 vb_runtime/tests/fixtures/attempt_tracking.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     RunId = {1, 2}
@@ -40,9 +176,74 @@ PROPERTY
     StalePreservesState
     CurrentCompletionAccepted
     CountersNeverDecrease
+    HistoryFills
 CFG
 
-check_model RecoveryReplay 22977 18297 <<'CFG'
+check_model RecoveryFrameHydration 61 46 vb_storage/tests/fixtures/frame_hydration.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    MaxStepCount = 3
+    MaxSlotCount = 2
+    MaxPendingActionCount = 2
+    MaxSlotValue = 1
+INVARIANTS
+    SeedTypeInvariant
+    FrameTypeInvariant
+    TypeInvariant
+    DuplicateFreeSteps
+    DuplicateFreeSlots
+    UnsupportedStateRejected
+    PendingActionsRejected
+    PcValidAfterHydration
+    PcOutOfBoundsMeansErr
+    PcObserved
+    StepStateValid
+    SlotValueValid
+    StepStateMatch
+    UnmentionedStepsPending
+    SuspensionRejected
+    SeedPcTracksHighestObserved
+    SeedAndTailStatesAgree
+    SeedAndTailSlotsAgree
+    RawSeedHydrationIsRefused
+    TailRejectsUnreconstructableState
+    TailPcUsesFirstObserved
+    FrameDimensionsMatchJournal
+    FrameAccountingMatchesJournal
+    TailStateReplayMatchesJournal
+PROPERTIES
+    EventualHistoryCompletion
+CFG
+
+check_model OwnedActivation 11 10 vb_runtime/tests/fixtures/owned_activation.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS
+    TypeOK
+    ActivationSafety
+PROPERTIES
+    RefusalPreservesState
+    FiniteProgress
+CONSTRAINT StateConstraint
+CFG
+
+check_model RegisteredDelivery 113 69 vb_runtime/tests/fixtures/registered_delivery.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    MaxCommands = 2
+INVARIANTS
+    TypeOK
+    HistoryBounded
+    CompletionState
+    ColdCustody
+    NoDuplicateEnvelope
+PROPERTY
+    RefusalPreservesDurability
+    EventuallySettled
+CONSTRAINT
+    StateConstraint
+CFG
+
+check_model RecoveryReplay 22607 17927 vb_storage/tests/fixtures/recovery_replay.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     RunId = {1}
@@ -54,27 +255,42 @@ INVARIANT
     TypeOK
     NoDuplicateNonIdempotent
     ReplaySafe
+    Export
 PROPERTY
     RecoveryReadOnly
     ReplayOrder
     RecoveryProgress
 CFG
 
-check_model ShardOwnership 312 127 <<'CFG'
+check_model ShardOwnership 460 261 vb_runtime/tests/fixtures/shard_ownership.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    RunId = {1, 2}
-    ShardId = {0, 1, 2}
-INVARIANT
+    RunId = {1, 2, 4}
+    ShardId = {0, 1}
+    QueueBound = 2
+INVARIANTS
     TypeOK
     SingleOwner
-    RunOnExactlyOneShard
     NoPendingTransferConflict
-PROPERTY
+    QueueMembership
+PROPERTIES
     TransferConsistency
+    EventuallySettled
 CFG
 
-check_model ShardScheduler 3710 1585 <<'CFG'
+check_model TimerCustody 36 32 vb_runtime/tests/fixtures/timer_custody.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Custody
+PROPERTY FiniteProgress
+CFG
+
+check_model admission_header_before_ack 19 15 vb_runtime/tests/fixtures/admission_ack.txt "$root/specs" <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK FailurePreventsAck AckRequiresPersistence LiveStateRequiresAdmission
+PROPERTIES DuplicateSafety FailureEventuallyRejected SuccessEventuallyAcked FiniteProgress
+CFG
+
+check_model ShardScheduler 3710 1585 vb_runtime/tests/fixtures/shard_scheduler.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     ShardCount = 2
@@ -82,11 +298,17 @@ CONSTANTS
     Capacity = 2
     MaxAccepted = 5
 INVARIANTS
+    TypeOK
     QueueBounded
     Accounting
 PROPERTIES
+    Export
     TickSafety
     StopSafety
     TickAllProgress
     ShutdownProgress
 CFG
+
+if [[ $mode == --update-fixture ]]; then
+    cp -R "$work/fixtures/." "$root/crates/"
+fi

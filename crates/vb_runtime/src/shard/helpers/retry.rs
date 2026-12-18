@@ -9,7 +9,7 @@ use crate::engine::RetryPolicy;
 use crate::{RuntimeError, RuntimeResult};
 
 fn validate_retry_attempt(ticket: ActionTicket, policy: RetryPolicy) -> RuntimeResult<()> {
-    if policy.max_attempts == 0 || ticket.attempt == 0 || ticket.attempt > policy.max_attempts {
+    if !vb_core::action::retry::valid_ticket(ticket.attempt, policy.max_attempts) {
         return Err(RuntimeError::AttemptBeyondMax {
             attempt: ticket.attempt,
             max: policy.max_attempts,
@@ -119,14 +119,12 @@ pub fn record_retry_attempt(
         .action_attempts
         .get_mut(ticket.step.as_usize())
         .ok_or(RuntimeError::InvalidActionCompletion)?;
-    *attempt = (*attempt).max(ticket.attempt);
-    if *attempt >= policy.max_attempts {
+    let Some(next) =
+        vb_core::action::retry::next_attempt(*attempt, ticket.attempt, policy.max_attempts)
+    else {
+        *attempt = (*attempt).max(ticket.attempt);
         return Ok(false);
-    }
-    *attempt = attempt
-        .checked_add(1)
-        .ok_or(RuntimeError::UnsupportedOperation {
-            operation: "retry_attempt_overflow",
-        })?;
+    };
+    *attempt = next;
     Ok(true)
 }

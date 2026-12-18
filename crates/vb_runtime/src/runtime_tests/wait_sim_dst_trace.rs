@@ -1,18 +1,6 @@
-// Line-oriented trace format for wait-sim schedules.
-//
-//   wait-sim-v1
-//   revision <token>
-//   seed <u64>
-//   config max_ops=24 workflow=consecutive_waits policy=strict journal=fjall
-//   op <index> <Submit|Tick|FireFirst|FireSecond|ArmRefusal|ArmFinishRefusal|Reopen>
-//   divergence <index> <one-line reason>                             (failures only)
-//   expected <one-line debug of the model step>
-//   actual <one-line debug of the production step>
-
 const TRACE_HEADER: &str = "wait-sim-v1";
 const TRACE_CONFIG: &str =
     "config max_ops=24 workflow=consecutive_waits policy=strict journal=fjall";
-// Scheduled ops are at most 24. An artifact also records the bounded heal suffix.
 const TRACE_MAX_OPS: usize = PLAN_MAX_OPS + HEAL_BOUND;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -38,8 +26,6 @@ enum TraceBody<'a> {
 
 fn render_trace(revision: &str, seed: u64, body: TraceBody<'_>) -> Result<String, std::fmt::Error> {
     use std::fmt::Write as _;
-    // The minimized input may end before healing or have unused operations
-    // after the first mismatch. Only the executed prefix is replayable.
     let (ops, divergence) = match body {
         TraceBody::Fixture(ops) => (ops, None),
         TraceBody::Failure(failure) => (failure.ops.as_slice(), Some(failure)),
@@ -53,25 +39,23 @@ fn render_trace(revision: &str, seed: u64, body: TraceBody<'_>) -> Result<String
         writeln!(out, "op {index} {}", op.name())?;
     }
     if let Some(divergence) = divergence {
-        let one_line = |text: String| text.replace(['\n', '\r'], " ");
-        writeln!(
-            out,
-            "divergence {} {}",
-            divergence.index,
-            one_line(divergence.reason.clone())
-        )?;
-        writeln!(
-            out,
-            "expected {}",
-            one_line(format!("{:?}", divergence.expected))
-        )?;
-        writeln!(
-            out,
-            "actual {}",
-            one_line(format!("{:?}", divergence.actual))
-        )?;
+        let row = ParsedDivergence::from(divergence);
+        writeln!(out, "divergence {} {}", row.index, row.reason)?;
+        writeln!(out, "expected {}", row.expected)?;
+        writeln!(out, "actual {}", row.actual)?;
     }
     Ok(out)
+}
+
+impl From<&Divergence> for ParsedDivergence {
+    fn from(failure: &Divergence) -> Self {
+        Self {
+            index: failure.index,
+            reason: failure.reason.replace(['\n', '\r'], " "),
+            expected: format!("{:?}", failure.expected),
+            actual: format!("{:?}", failure.actual),
+        }
+    }
 }
 
 fn parse_index(text: &str, what: &str) -> Result<usize, String> {
@@ -145,6 +129,9 @@ fn parse_trace(text: &str) -> Result<ParsedTrace, String> {
                 .next()
                 .and_then(|line| line.strip_prefix("actual "))
                 .ok_or_else(|| "missing actual line".to_owned())?;
+            if reason.is_empty() || expected.is_empty() || actual.is_empty() {
+                return Err("empty divergence evidence".into());
+            }
             Some(ParsedDivergence {
                 index,
                 reason: reason.to_owned(),
@@ -179,14 +166,11 @@ fn wait_sim_dst_trace_parser_round_trips_regression_format() -> TestCaseResult {
 }
 
 fn check_recorded_failure_prefixes() -> TestCaseResult {
-    // Idle ticks before admission leave the model at its initial state.
-    // The first healing operation is Submit, even for an empty input.
     let model = Model::start();
     let op = heal_op(&model).ok_or_else(|| TestCaseError::fail("missing heal op"))?;
     let (outcome, next) = model.step(op, Variant::Reference);
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("wait-sim-failure-9.trace");
-    // Exercise the first heal after 24 generated ops and both wire limits.
     for index in [0, PLAN_MAX_OPS, TRACE_MAX_OPS.saturating_sub(1)] {
         let mut ops = vec![Op::Tick; index];
         ops.push(op);
@@ -210,7 +194,11 @@ fn check_recorded_failure_prefixes() -> TestCaseResult {
         prop_assert_eq!(parsed.divergence.map(|d| d.index), Some(index));
         prop_assert_eq!(parsed.ops.get(index), Some(&op));
         std::fs::write(&path, text)?;
-        let replay = replay_trace_file(&path, TraceSource::External)?;
+        let wrong_claim = replay_trace_file(&path, TraceSource::Exact);
+        prop_assert!(
+            matches!(wrong_claim, Err(error) if error.to_string().contains("not reproduced"))
+        );
+        let replay = replay_trace_file(&path, TraceSource::Fixed)?;
         prop_assert_eq!(&replay.ops, &failure.ops);
         prop_assert_eq!(replay.steps.last(), Some(&failure.expected));
         if index == 0 {
@@ -222,7 +210,7 @@ fn check_recorded_failure_prefixes() -> TestCaseResult {
                 &path,
                 render_trace("abc123", 9, TraceBody::Failure(&stopped))?,
             )?;
-            let result = replay_trace_file(&path, TraceSource::External);
+            let result = replay_trace_file(&path, TraceSource::Fixed);
             prop_assert!(
                 matches!(result, Err(error) if error.to_string().contains(CONVERGENCE_REASON))
             );

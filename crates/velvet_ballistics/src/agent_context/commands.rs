@@ -135,11 +135,15 @@ pub(super) fn commands() -> Value {
             }),
         ),
         command(
+            "inspect-pending-ask",
+            run_id_db_command("Show the run, step, slot and boundary sequence of a pending Ask."),
+        ),
+        command(
             "answer",
             serde_json::json!({
-                "summary": "Answer a suspended ask by its pending slot using --slot with --value.",
+                "summary": "Answer a pending Ask using the slot and boundary sequence originally obtained from inspect-pending-ask.",
                 "positionals": ["run_id"],
-                "flags": {"--slot": {"type": "u16", "required": true}, "--value": {"type": "path", "required": true}, "--db": {"type": "path", "required": true}, "--emit": output_emit_flag()}
+                "flags": {"--slot": {"type": "u16", "required": true}, "--boundary-seq": {"type": "u64", "required": true}, "--value": {"type": "path", "required": true}, "--db": {"type": "path", "required": true}, "--emit": output_emit_flag()}
             }),
         ),
         command(

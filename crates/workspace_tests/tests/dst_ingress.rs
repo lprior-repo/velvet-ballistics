@@ -29,7 +29,6 @@ use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const RUN: RunId = RunId::new(731);
-// Four admission rows, a set with its value, a finish and the terminal row.
 const EVENTS: usize = 10;
 const CORRELATION: u64 = 0x1234_abcd_9876_5678;
 const SOURCE: &[u8] = br"version: velvet-ballistics/v1
@@ -194,21 +193,29 @@ fn reject_invalid(
     submit: SubmitRunPayload,
 ) -> TestResult {
     let mismatch = wire(&IpcPayload::SubmitRunInline(submit))?;
-    let (header, payload) = mismatch
-        .split_at_checked(IPC_HEADER_LEN)
-        .ok_or("missing header")?;
-    let (_, short) = payload.split_last().ok_or("empty payload")?;
+    let (_, short) = mismatch.split_last().ok_or("empty frame")?;
+    let error = node
+        .dispatch(short, resolver)
+        .err()
+        .ok_or("accepted truncated frame")?;
     try_assert_eq!(
-        decode_frame(
-            header.try_into()?,
-            Bytes::copy_from_slice(short),
-            MaxPayloadBytes::DEFAULT
-        ),
-        Err(IpcError::PayloadLengthMismatch {
-            header: payload.len(),
-            actual: short.len()
+        error.downcast_ref::<IpcError>(),
+        Some(&IpcError::PayloadLengthMismatch {
+            header: mismatch
+                .len()
+                .checked_sub(IPC_HEADER_LEN)
+                .ok_or("missing header")?,
+            actual: short
+                .len()
+                .checked_sub(IPC_HEADER_LEN)
+                .ok_or("missing header")?,
         })
     )?;
+    try_assert_eq!(resolver.calls.len(), 0)?;
+    node.runtime.tick_all()?;
+    node.idle()?;
+    node.flush(0)?;
+    node.empty_storage()?;
     try_assert_eq!(
         node.dispatch(&mismatch, resolver)?,
         IpcResponse::CommandPayloadMismatch
@@ -384,12 +391,12 @@ fn ipc_replays_success_after_input_cut() -> TestResult {
         .run_inputs(RUN)?
         .ok_or("missing retained input")?;
     try_assert_eq!(&retained, &expected)?;
-    check_input_replay(&rows, &workflow, &retained)?;
+    let durable = reopened.journal.events_for_run_full(RUN)?;
+    try_assert_eq!(&durable, &rows)?;
+    check_input_replay(&durable, &workflow, &retained)?;
     reopened.runtime.recover_and_resume(RUN)?;
     try_assert_eq!(&reopened.journal.events_for_run_full(RUN)?, &rows)?;
 
-    // Only Finish may run. The snapshot checks the exact three-row suffix,
-    // the clean result 42, and the retained admission inputs.
     reopened.runtime.tick_all()?;
     try_assert_eq!(reopened.runtime.counters_snapshot().runs_completed, 1)?;
     ensure!(
@@ -416,8 +423,6 @@ fn ipc_submission_survives_queued_restart() -> TestResult {
         calls: Vec::new(),
     };
     reject_invalid(&mut node, &mut resolver, submit)?;
-    // In-process dispatch admits the run, but this harness owns the journal
-    // flush. Drop before and after execution without flushing the queued rows.
     for execute in [false, true] {
         try_assert_eq!(
             node.dispatch(&request, &mut resolver)?,

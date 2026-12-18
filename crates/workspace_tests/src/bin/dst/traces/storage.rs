@@ -93,7 +93,6 @@ impl Worker {
         op: Op,
         report: Option<Failure>,
     ) -> Result<Outcome, Error> {
-        // Independent of the queue's selector and its flush report.
         let (a, b) = match model.committed {
             0 => (0, 0),
             1 => (1, 0),

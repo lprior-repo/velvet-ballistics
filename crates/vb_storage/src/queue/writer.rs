@@ -220,6 +220,9 @@ pub(super) fn check_event_payload_size(
             run: event.run_id(),
         });
     }
+    if !event.has_valid_attempt() {
+        return Err(JournalError::InvalidEvent);
+    }
     let size = postcard::experimental::serialized_size(event).map_err(JournalError::Encode)?;
     crate::codec::payload::payload_len_u32(size, max_payload_bytes)?;
     u64::try_from(size)

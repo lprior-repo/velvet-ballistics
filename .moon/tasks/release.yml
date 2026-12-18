@@ -87,8 +87,18 @@ tasks:
       cache: false
       runInCI: false
 
+  test-source-archives:
+    command: 'bash crates/workspace_tests/tests/tooling/github_source_archives.sh'
+    inputs:
+      - 'scripts/prepare-public-release.sh'
+      - 'scripts/verify-github-source.sh'
+      - 'crates/workspace_tests/tests/tooling/github_source_archives.sh'
+    options:
+      runInCI: true
+
   release-checks:
     deps:
+      - 'test-source-archives'
       - 'release-miri'
       - 'release-llvm-cov-workspace'
       - 'release-feature-powerset'

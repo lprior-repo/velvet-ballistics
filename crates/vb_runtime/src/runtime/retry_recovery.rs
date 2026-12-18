@@ -12,6 +12,12 @@ fn invalid(reason: &str) -> RuntimeError {
     }
 }
 
+pub(super) enum TimerRecovery {
+    NoBoundary,
+    LaterInvocation(vb_core::ActionTicket),
+    Product(crate::recovery::RuntimeRecoveryProduct),
+}
+
 struct RetryTimerRestoredState {
     checkpoint: RunCheckpointV1,
     frame: vb_core::RunFrame,
@@ -50,21 +56,58 @@ impl Runtime {
         run: RunId,
         prefix: &RecoveryPrefixEvidence,
         recovered: &RecoveryArtifactWorkflow,
-    ) -> RuntimeResult<Option<crate::recovery::RuntimeRecoveryProduct>> {
+    ) -> RuntimeResult<TimerRecovery> {
         let Some(index) = latest_retry_timer_index(prefix) else {
-            return Ok(None);
+            return Ok(TimerRecovery::NoBoundary);
         };
         let mut record = retry_timer_record(run, index, prefix, recovered)?;
         let tail = retry_timer_tail(prefix, index)?;
+        let failed = record.schedule.timer.failed_ticket;
+        if tail.len() > 3
+            && let Some(JournalEvent::ActionScheduledTicket { ticket, .. }) = tail.last()
+            && ticket.step == failed.step
+            && ticket.seq > failed.seq
+        {
+            return Ok(TimerRecovery::LaterInvocation(*ticket));
+        }
         let Some(boundary) =
             self.retry_timer_boundary(tail, record.schedule, recovered, &mut record.checkpoint)?
         else {
-            return Ok(None);
+            return Ok(TimerRecovery::NoBoundary);
         };
+        if let Some(refusal) =
+            Self::retry_accounting_refusal(prefix, recovered, &record.checkpoint)?
+        {
+            return Ok(TimerRecovery::Product(refusal));
+        }
         let restored = retry_timer_state(prefix, record.checkpoint)?;
-        Ok(Some(resumable_retry_timer_product(
-            run, prefix, boundary, restored,
+        Ok(TimerRecovery::Product(resumable_retry_timer_product(
+            run,
+            prefix,
+            boundary,
+            restored,
+            &recovered.workflow,
         )?))
+    }
+
+    fn retry_accounting_refusal(
+        prefix: &RecoveryPrefixEvidence,
+        recovered: &RecoveryArtifactWorkflow,
+        checkpoint: &RunCheckpointV1,
+    ) -> RuntimeResult<Option<crate::recovery::RuntimeRecoveryProduct>> {
+        let counters = crate::recovery::RecoveredFrameCounters::from_retry_timer_journal(
+            &prefix.events,
+            &recovered.workflow,
+        )?;
+        if counters.is_some_and(|counters| counters.matches_checkpoint(&checkpoint.frame)) {
+            return Ok(None);
+        }
+        Ok(Some(
+            crate::recovery::RuntimeRecoveryProduct::cannot_resume_with_reason(
+                retry_checkpoint_summary(&prefix.events, &recovered.workflow)?,
+                "execution_accounting_unproven",
+            ),
+        ))
     }
 
     fn retry_timer_boundary(
@@ -215,10 +258,11 @@ fn resumable_retry_timer_product(
     prefix: &RecoveryPrefixEvidence,
     boundary: RecoveredRunBoundary,
     restored: RetryTimerRestoredState,
+    workflow: &CompiledWorkflow,
 ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
     Ok(crate::recovery::RuntimeRecoveryProduct::resumable(
         crate::recovery::ResumableRecoveryProduct::new(retry_timer_parts(
-            run, prefix, boundary, restored,
+            run, prefix, boundary, restored, workflow,
         )?),
     ))
 }
@@ -228,13 +272,14 @@ fn retry_timer_parts(
     prefix: &RecoveryPrefixEvidence,
     boundary: RecoveredRunBoundary,
     restored: RetryTimerRestoredState,
+    workflow: &CompiledWorkflow,
 ) -> RuntimeResult<ResumableRecoveryParts> {
     build_retry_timer_parts(RetryTimerProductContext {
         run,
         prefix,
         boundary,
         restored,
-        metadata: retry_timer_metadata(prefix)?,
+        metadata: retry_timer_metadata(prefix, workflow)?,
     })
 }
 
@@ -262,9 +307,24 @@ fn build_retry_timer_parts(
     })
 }
 
-fn retry_timer_metadata(prefix: &RecoveryPrefixEvidence) -> RuntimeResult<RetryTimerMetadata> {
+fn retry_checkpoint_summary(
+    events: &[JournalEvent],
+    workflow: &CompiledWorkflow,
+) -> RuntimeResult<vb_storage::recovery::RecoveryRuntimeSummary> {
+    vb_storage::recovery::replay::summary::derive::recover_checkpoint_prefix_summary(
+        events, workflow,
+    )
+    .map_err(|error| RuntimeError::Recovery {
+        error: error.to_string(),
+    })
+}
+
+fn retry_timer_metadata(
+    prefix: &RecoveryPrefixEvidence,
+    workflow: &CompiledWorkflow,
+) -> RuntimeResult<RetryTimerMetadata> {
     Ok(RetryTimerMetadata {
-        summary: Runtime::recover_frame_seed_from_events(&prefix.events)?.summary(),
+        summary: retry_checkpoint_summary(&prefix.events, workflow)?,
         journal_bytes: crate::recovery::recover_journal_bytes_written(&prefix.events)?,
         tenant: crate::recovery::hydrate_run_tenant(&prefix.events),
     })

@@ -1,5 +1,3 @@
-//! Wait-simulation gate. The campaign runs the vb_runtime `wait_sim_dst` group in a fresh
-//! artifact directory and accepts it only with complete coverage and no failure trace.
 mod format;
 #[cfg(test)]
 mod tests;
@@ -31,8 +29,6 @@ const REPLAY_NAME: &str = "runtime::tests::scenarios::repeated_timer_dst::wait_s
 const REPLAY_FILTER: &str = "wait_sim_dst::wait_sim_dst_replays_regression_traces";
 const MAX_SEEDS: u64 = 4096;
 const DEEP_SEEDS: u64 = 128;
-// Pin the wait-sim-v1 model independently of the coverage producer. Short
-// runs may reach fewer edges, but they use the same model as a release run.
 const TRANSITIONS: u64 = 1_064;
 const FAULT_CLASSES: u64 = 11;
 const COVERAGE_FILE: &str = "wait-sim-coverage.txt";
@@ -40,13 +36,11 @@ const FAILURE_PREFIX: &str = "wait-sim-failure-";
 const COVERAGE_LIMIT: u64 = 512;
 const TRACE_LIMIT: u64 = 64 * 1024;
 
-/// Cargo output for the group, and the single coverage line it produced.
 pub(crate) struct Evidence {
     pub(crate) log: String,
     pub(crate) coverage: String,
 }
 
-/// Runs the wait-sim group for one runtime seed range and gates its artifacts.
 pub(crate) fn step(seed: u64, cases: u64, revision: &str) -> Result<Evidence, String> {
     let parent = std::env::var_os("VB_DST_ARTIFACT_DIR")
         .map(PathBuf::from)
@@ -56,7 +50,6 @@ pub(crate) fn step(seed: u64, cases: u64, revision: &str) -> Result<Evidence, St
             ("VB_DST_SEED", seed.to_string()),
             ("VB_DST_CASES", cases.to_string()),
             ("VB_DST_REVISION", revision.to_string()),
-            // Direct tests may vary depth. Campaigns always check all 400 short schedules.
             ("VB_DST_EXHAUSTIVE_DEPTH", "3".to_owned()),
             ("VB_DST_ARTIFACT_DIR", artifacts.to_string()),
         ];
@@ -64,14 +57,11 @@ pub(crate) fn step(seed: u64, cases: u64, revision: &str) -> Result<Evidence, St
     })
 }
 
-/// Isolate each campaign from earlier traces, even when the caller supplies a
-/// directory. A real divergence fails libtest before the coverage check runs.
 fn run_in_artifacts(
     parent: &Path,
     cases: u64,
     run: impl FnOnce(&str) -> Result<String, String>,
 ) -> Result<Evidence, String> {
-    // Cargo runs the harness from the package root, which may differ from ours.
     let parent = std::path::absolute(parent)
         .map_err(|e| format!("wait-sim artifact directory {}: {e}", parent.display()))?;
     let dir = fs::create_dir_all(&parent)
@@ -102,8 +92,6 @@ fn validate_group(dir: &Path, cases: u64, log: String) -> Result<Evidence, Strin
     Ok(Evidence { log, coverage })
 }
 
-/// Validates one artifact directory and returns the coverage line without its newline.
-/// A failure trace is printed to stderr and reported before coverage is considered.
 pub(crate) fn validate_dir(dir: &Path, cases: u64) -> Result<String, String> {
     let mut coverage = None;
     let mut failures = Vec::new();
@@ -189,8 +177,7 @@ fn read_limited(path: &Path, limit: u64) -> Result<String, String> {
     Ok(text)
 }
 
-/// Replays one trace file through the vb_runtime regression test.
-pub(crate) fn replay(path: &Path) -> Result<String, String> {
+pub(crate) fn replay(path: &Path, fixed: bool) -> Result<String, String> {
     let text = read_limited(path, TRACE_LIMIT)?;
     parse_trace(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     let absolute = fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -199,7 +186,13 @@ pub(crate) fn replay(path: &Path) -> Result<String, String> {
         "vb_runtime",
         &["--lib"],
         &[REPLAY_FILTER],
-        &[("VB_DST_SIM_TRACE", absolute)],
+        &[
+            ("VB_DST_SIM_TRACE", absolute),
+            (
+                "VB_DST_SIM_MODE",
+                if fixed { "fixed" } else { "exact" }.into(),
+            ),
+        ],
     )?;
     let mut passed = Passed::default();
     passed.record(&log);
@@ -207,7 +200,6 @@ pub(crate) fn replay(path: &Path) -> Result<String, String> {
     Ok(log)
 }
 
-/// Pretty-prints a failure artifact after strict validation.
 pub(crate) fn show_file(path: &Path) -> Result<String, String> {
     let text = read_limited(path, TRACE_LIMIT)?;
     let trace = parse_trace(&text).map_err(|e| format!("{}: {e}", path.display()))?;

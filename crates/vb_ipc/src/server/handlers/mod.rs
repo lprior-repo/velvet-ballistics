@@ -10,7 +10,9 @@ pub use command::{
     handle_answer_ask, handle_complete_action, handle_fail_action,
     handle_submit_bound_gate_decision,
 };
-pub use queries::{handle_cancel_run, handle_inspect_run, handle_list_events};
+pub use queries::{
+    handle_cancel_run, handle_inspect_pending_ask, handle_inspect_run, handle_list_events,
+};
 pub use runs::{handle_submit_run, handle_submit_run_inline};
 pub use session::{handle_health, handle_ping, handle_shutdown};
 
@@ -118,9 +120,10 @@ mod tests {
             return;
         };
         answer_bytes.push(0xFF);
-        let payload = postcard::to_allocvec(&crate::IpcPayload::AnswerAsk {
+        let payload = postcard::to_allocvec(&crate::IpcPayload::AnswerAskBound {
             run_id: RunId::new(1),
             ticket: 0,
+            boundary_seq: 7,
             answer: answer_bytes,
             taint: None,
         });
@@ -137,6 +140,20 @@ mod tests {
         );
     }
 
+    fn absent_dispatch() -> vb_core::ActionTicket {
+        vb_core::ActionTicket {
+            run: RunId::new(999),
+            step: vb_core::StepIdx::new(0),
+            seq: vb_core::SeqNo::new(0),
+            action: vb_core::ActionId::new(0),
+            run_attempt: 1,
+            attempt: 1,
+            idempotency_key: 1,
+            capacity: 1,
+            fencing_token: 1,
+        }
+    }
+
     #[test]
     fn handle_complete_action_rejects_oversized_output_before_ticket_lookup() {
         let runtime = make_runtime();
@@ -145,9 +162,8 @@ mod tests {
             return;
         };
         let oversized = vec![0u8; MAX_ACTION_OUTPUT_LEN.saturating_add(1)];
-        let payload = postcard::to_allocvec(&crate::IpcPayload::CompleteAction {
-            run_id: RunId::new(999),
-            ticket: 0,
+        let payload = postcard::to_allocvec(&crate::IpcPayload::CompleteActionTicket {
+            ticket: absent_dispatch(),
             output: oversized,
         });
         assert!(payload.is_ok());
@@ -174,9 +190,8 @@ mod tests {
             return;
         };
         let oversized = vec![0u8; MAX_ACTION_ERROR_LEN.saturating_add(1)];
-        let payload = postcard::to_allocvec(&crate::IpcPayload::FailAction {
-            run_id: RunId::new(999),
-            ticket: 0,
+        let payload = postcard::to_allocvec(&crate::IpcPayload::FailActionTicket {
+            ticket: absent_dispatch(),
             error: oversized,
         });
         assert!(payload.is_ok());

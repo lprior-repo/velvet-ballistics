@@ -6,53 +6,9 @@ use crate::value::{SlotCell, SlotValue, Taint};
 
 mod checkpoint;
 mod handled_failure_rearm;
+mod transition;
 pub use checkpoint::{CheckpointStepState, RunFrameCheckpointV1, RunFrameCheckpointV1Error};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[non_exhaustive]
-pub enum StepState {
-    Pending,
-    Running,
-    Succeeded,
-    Failed,
-    Skipped,
-    Waiting,
-    Asking,
-    Cancelled,
-}
-
-#[must_use]
-pub fn is_valid_step_state_transition(current: StepState, new: StepState) -> bool {
-    if current == new {
-        return true;
-    }
-    const VALID_TRANSITIONS: &[(StepState, StepState)] = &[
-        (StepState::Pending, StepState::Running),
-        (StepState::Pending, StepState::Succeeded),
-        (StepState::Pending, StepState::Failed),
-        (StepState::Pending, StepState::Cancelled),
-        (StepState::Pending, StepState::Skipped),
-        (StepState::Running, StepState::Succeeded),
-        (StepState::Running, StepState::Failed),
-        (StepState::Running, StepState::Waiting),
-        (StepState::Running, StepState::Asking),
-        (StepState::Running, StepState::Cancelled),
-        (StepState::Running, StepState::Skipped),
-        (StepState::Waiting, StepState::Running),
-        (StepState::Asking, StepState::Running),
-        (StepState::Succeeded, StepState::Succeeded),
-        (StepState::Succeeded, StepState::Pending),
-        (StepState::Failed, StepState::Failed),
-        (StepState::Cancelled, StepState::Cancelled),
-        (StepState::Skipped, StepState::Skipped),
-    ];
-    for &(f, t) in VALID_TRANSITIONS {
-        if f == current && t == new {
-            return true;
-        }
-    }
-    false
-}
+pub use transition::{StepState, is_valid_step_state_transition};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunFrame {

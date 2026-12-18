@@ -212,9 +212,16 @@ fn shard_action_completed_marks_step_succeeded() -> proptest::test_runner::TestC
     proptest::prop_assert_eq!(tick1, Ok(true));
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_submitted, 1);
     proptest::prop_assert_eq!(
-        shard.enqueue(ShardCommand::ActionCompletedLegacy {
-            run,
-            step: vb_core::ids::StepIdx::new(0),
+        shard.enqueue(ShardCommand::ActionCompleted {
+            ticket: shard
+                .pending_action_get(run)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing dispatch"))?,
+            output: vb_core::ActionOutputReady {
+                output_slot: SlotIdx::ZERO,
+                value: SlotValue::I64(7),
+                taint: vb_core::Taint::Clean,
+                encoded_len: 2,
+            },
         }),
         Ok(())
     );
@@ -253,9 +260,16 @@ fn shard_action_completed_records_trace_event() -> proptest::test_runner::TestCa
     );
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(
-        shard.enqueue(ShardCommand::ActionCompletedLegacy {
-            run,
-            step: vb_core::ids::StepIdx::new(0),
+        shard.enqueue(ShardCommand::ActionCompleted {
+            ticket: shard
+                .pending_action_get(run)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing dispatch"))?,
+            output: vb_core::ActionOutputReady {
+                output_slot: SlotIdx::ZERO,
+                value: SlotValue::I64(7),
+                taint: vb_core::Taint::Clean,
+                encoded_len: 2,
+            },
         }),
         Ok(())
     );

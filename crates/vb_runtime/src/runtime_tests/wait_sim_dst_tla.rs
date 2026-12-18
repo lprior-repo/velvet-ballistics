@@ -76,8 +76,6 @@ fn fixture_projection(tokens: &[&str]) -> Result<String, String> {
     Ok(format!("{phase} {pending} {queue} {armed}"))
 }
 
-/// Strict parser: every non-comment line is one transition, the trailer must
-/// match the number of transitions, and any other line is an error.
 fn parse_wait_recovery(text: &str) -> Result<(Vec<WaitRecoveryLine>, usize), String> {
     let mut lines = Vec::new();
     let mut trailer = None;
@@ -129,7 +127,6 @@ fn parse_wait_recovery(text: &str) -> Result<(Vec<WaitRecoveryLine>, usize), Str
     Ok((lines, declared))
 }
 
-/// Projection of a model state onto the fixture tuple.
 fn projection(state: &Model) -> String {
     let armed = u8::from(state.armed_schedule) | (u8::from(state.armed_finish) << 1);
     let pending = match state.phase {
@@ -161,10 +158,6 @@ fn model_class(outcome: &Outcome) -> &'static str {
     }
 }
 
-/// Forward direction: each fixture line against the model states that share its
-/// source projection and action. A line agrees when every such state gives the
-/// fixture's outcome class and target projection. Returns (agreeing, unmatched,
-/// non-agreeing canonical lines).
 fn compare_wait_recovery(
     lines: &[WaitRecoveryLine],
     transitions: &[(Model, Op, Outcome)],
@@ -194,8 +187,6 @@ fn compare_wait_recovery(
     (agree, unmatched, disagree)
 }
 
-/// Reverse direction: a (source projection, action) the model takes from a
-/// projection the fixture uses, with no fixture line for that pair.
 fn reverse_gaps(
     lines: &[WaitRecoveryLine],
     transitions: &[(Model, Op, Outcome)],
@@ -218,8 +209,6 @@ fn reverse_gaps(
     gaps.into_iter().collect()
 }
 
-/// Minimal number of arm operations (capped at ARM_BOUND + 1) on any path from
-/// the start state to a state with each projection.
 fn min_arms_by_projection() -> std::collections::BTreeMap<String, u8> {
     let cap = ARM_BOUND.saturating_add(1);
     let mut min_arms: std::collections::BTreeMap<String, u8> = std::collections::BTreeMap::new();
@@ -261,8 +250,6 @@ fn wait_sim_dst_agrees_with_wait_recovery_model() -> TestCaseResult {
     prop_assert_eq!(&disagree, &Vec::<String>::new());
     prop_assert_eq!(agree + unmatched + disagree.len(), lines.len());
 
-    // Reverse direction. Every gap must be an arm refusal from a source that
-    // already needs ARM_BOUND arms, so one more arm would exceed the fixture bound.
     let arms = min_arms_by_projection();
     let gaps = reverse_gaps(&lines, &transitions);
     prop_assert_eq!(gaps.len(), WAIT_RECOVERY_REVERSE_GAPS);
@@ -277,7 +264,6 @@ fn wait_sim_dst_agrees_with_wait_recovery_model() -> TestCaseResult {
         );
     }
 
-    // Model projections the fixture never lists. Each needs more than ARM_BOUND arms.
     let sources: std::collections::BTreeSet<String> =
         lines.iter().map(|line| line.source.clone()).collect();
     let unreached: Vec<String> = transitions

@@ -135,8 +135,6 @@ fn changing_confirmation_rejected() {
     });
     assert_eq!(unstable, Err(Error::Unstable));
 
-    // The reference reduction takes 39 calls including initial replay,
-    // prerequisite checks, trial evaluations and their confirmations.
     for fail_at in 1..=39 {
         let mut attempts = 0usize;
         let result = reduce(EXAMPLE, 256, |ops| {

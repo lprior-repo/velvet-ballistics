@@ -1,0 +1,11 @@
+AfterFlush|1|Admit|Ok|4|1|-|0
+AfterFlush|2|AfterFlush|Unconfirmed|0|1|ADCO|0
+AfterFlush|3|Persist|Ok|0|1|ADCO|1
+BeforeFlush|1|Admit|Ok|4|1|-|0
+BeforeFlush|2|BeforeFlush|Unconfirmed|4|1|-|0
+BeforeFlush|3|Persist|Ok|0|1|ADCO|1
+Full|1|Admit|QueueFull|0|0|-|0
+Normal|1|Admit|Ok|4|1|-|0
+Normal|2|Duplicate|Duplicate|4|1|-|0
+Normal|3|Persist|Ok|0|1|ADCO|1
+Normal|4|Duplicate|Duplicate|0|1|ADCO|1

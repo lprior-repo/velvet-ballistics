@@ -1,16 +1,298 @@
 include!("part_e_support.rs");
 
+#[test]
+fn public_incident_cli_reports_abandonment_as_unknown_in_all_formats()
+-> Result<(), Box<dyn std::error::Error>> {
+    use vb_core::{ActionId, ActionTicket, action::compute_action_idempotency_key, ids::SeqNo};
+    use vb_storage::EventSeq;
+    let dir = cli_tempdir()?;
+    let run = RunId::new(42);
+    let action = ActionId::new(9);
+    let seq = SeqNo::new(1);
+    let ticket = ActionTicket {
+        run,
+        action,
+        step: StepIdx::new(5),
+        seq,
+        attempt: 1,
+        run_attempt: 1,
+        idempotency_key: compute_action_idempotency_key(run, 1, seq, action),
+        capacity: 1,
+        fencing_token: 1,
+    };
+    let advice = "check the external system for abandoned actions before retry or compensation";
+    for (code, terminal) in [
+        (
+            "RunCancelled",
+            JournalEvent::RunCancelled {
+                run,
+                seq: EventSeq::new(3),
+                attempt: 1,
+                reason: None,
+            },
+        ),
+        (
+            "RunKilled",
+            JournalEvent::RunKilled {
+                run,
+                seq: EventSeq::new(3),
+                attempt: 1,
+            },
+        ),
+    ] {
+        let db = dir.path().join(code);
+        let rows = [
+            JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::ZERO,
+                step: ticket.step,
+                attempt: 1,
+            },
+            JournalEvent::ActionScheduledTicket {
+                run,
+                seq: EventSeq::new(1),
+                ticket,
+                input: SlotIdx::ZERO,
+                output: SlotIdx::new(1),
+                action_abi_digest: WorkflowDigest::from_bytes([1; 32]),
+            },
+            JournalEvent::ActionAbandoned {
+                run,
+                seq: EventSeq::new(2),
+                ticket,
+            },
+            terminal,
+        ];
+        {
+            let journal = FjallJournal::open(&db, None)?;
+            journal.append_strict_batch(&rows)?;
+            journal.put_snapshot(&vb_storage::RunSnapshot {
+                run,
+                seq: EventSeq::new(3),
+                workflow: WorkflowDigest::from_bytes([2; 32]),
+                slots: Vec::new(),
+                taint: Vec::new(),
+            })?;
+        }
+        for format in ["text", "yaml", "postcard"] {
+            let output = run_cli(&[
+                "incident".as_ref(),
+                "42".as_ref(),
+                "--db".as_ref(),
+                db.as_os_str(),
+                "--emit".as_ref(),
+                format.as_ref(),
+            ])
+            .ok_or("incident did not run")?;
+            assert_cli_success(&output, "incident");
+            if format == "text" {
+                let text = output_stdout(&output);
+                check_condition!(text.contains("step=5 action=9 certainty=unknown"));
+                check_condition!(text.contains(advice));
+                check_condition!(!text.contains("completed side effects"));
+            } else {
+                let report = if format == "yaml" {
+                    parse_yaml_stdout(&output, "incident")?
+                } else {
+                    cli_postcard::decode_postcard_json(&output.stdout)?.1
+                };
+                check_assert_eq!(report["failure_code"], code);
+                check_assert_eq!(
+                    report["side_effects"],
+                    serde_json::json!([{"step":5,"action":9,"certainty":"unknown"}])
+                );
+                let hints = report["repair_hints"]
+                    .as_array()
+                    .ok_or("missing repair hints")?;
+                check_assert_eq!(
+                    hints.first().and_then(serde_json::Value::as_str),
+                    Some(advice)
+                );
+                check_condition!(!hints.iter().any(|hint| {
+                    hint.as_str()
+                        .is_some_and(|s| s.contains("completed side effects"))
+                }));
+            }
+        }
+        check_assert_eq!(
+            FjallJournal::open(&db, None)?.events_for_run_full(run)?,
+            rows
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn public_cancel_cli_distinguishes_no_ops_from_the_single_durable_cancellation()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = cli_tempdir()?;
+    let db = dir.path().join("cancel.db");
+    let run = RunId::new(17);
+    let accepted = JournalEvent::RunAccepted {
+        run,
+        seq: vb_storage::EventSeq::ZERO,
+        workflow: WorkflowDigest::from_bytes([42; 32]),
+    };
+    FjallJournal::open(&db, None)?.append_journaled(&accepted)?;
+    let mut expected = vec![accepted];
+    for (id, status, detail, resume) in [
+        (
+            "18",
+            "idempotent_no_op",
+            "not found (idempotent no-op)",
+            false,
+        ),
+        ("17", "cancelled", "cancelled", false),
+        (
+            "17",
+            "already_terminal",
+            "already terminal (idempotent no-op)",
+            false,
+        ),
+        ("17", "cancelled", "cancelled", true),
+        (
+            "17",
+            "already_terminal",
+            "already terminal (idempotent no-op)",
+            false,
+        ),
+    ] {
+        if resume {
+            let journal = FjallJournal::open(&db, None)?;
+            let timestamp = vb_core::UtcTimestamp::from_timestamp(100, 0).ok_or("clock")?;
+            velvet_ballistics::lifecycle::resume_with_clock(run, &journal, || timestamp)?;
+            expected.push(JournalEvent::RunResumed {
+                run,
+                seq: vb_storage::EventSeq::new(2),
+                timestamp,
+            });
+        }
+        let output = run_cli(&[
+            "cancel".as_ref(),
+            id.as_ref(),
+            "--db".as_ref(),
+            db.as_os_str(),
+            "--reason".as_ref(),
+            "stop".as_ref(),
+            "--emit".as_ref(),
+            "yaml".as_ref(),
+        ])
+        .ok_or("cancel did not run")?;
+        check_assert_eq!(output.status.code(), Some(0));
+        let reply = serde_saphyr::from_str::<serde_json::Value>(&output_stdout(&output))?;
+        check_assert_eq!(
+            reply,
+            serde_json::json!({
+                "success": true, "run_id": id, "status": status, "detail": detail, "reason": "stop",
+            })
+        );
+        if status == "cancelled" {
+            expected.push(JournalEvent::RunCancelled {
+                run,
+                seq: vb_storage::EventSeq::new(if resume { 3 } else { 1 }),
+                attempt: 1,
+                reason: Some("stop".into()),
+            });
+        }
+        let journal = FjallJournal::open(&db, None)?;
+        check_assert_eq!(journal.events_for_run_full(run)?, expected);
+        check_condition!(journal.events_for_run_full(RunId::new(18))?.is_empty());
+        journal.put_snapshot(&vb_storage::RunSnapshot {
+            run,
+            seq: expected.last().ok_or("missing run history")?.seq(),
+            workflow: WorkflowDigest::from_bytes([42; 32]),
+            slots: Vec::new(),
+            taint: Vec::new(),
+        })?;
+        check_condition!(journal.events_for_run(run)?.is_empty());
+    }
+    Ok(())
+}
+
+#[test]
+fn public_answer_cli_rejects_acknowledgments_for_other_requests()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::io::{ErrorKind, Write};
+    use std::os::unix::net::UnixListener;
+    use vb_ipc::{IpcCommand, server::IpcResponse};
+
+    let dir = tempfile::Builder::new().prefix("vb-").tempdir()?;
+    let db = dir.path().join("answer.db");
+    let value = dir.path().join("value");
+    std::fs::write(&value, postcard::to_allocvec(&SlotValue::I64(42))?)?;
+    let listener = UnixListener::bind(db.with_extension("sock"))?;
+    listener.set_nonblocking(true)?;
+    for (command, correlation, run_id) in [
+        (IpcCommand::AnswerAsk, 0, 18),
+        (IpcCommand::AnswerAsk, 1, 17),
+        (IpcCommand::Health, 0, 17),
+    ] {
+        let mut child = ProcessCommand::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
+            .args([
+                "answer",
+                "17",
+                "--slot",
+                "1",
+                "--boundary-seq",
+                "3",
+                "--value",
+            ])
+            .arg(&value)
+            .arg("--db")
+            .arg(&db)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        for _ in 0..400 {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+                    let header = vb_ipc::read_frame_header(&mut stream)?;
+                    let payload = vb_ipc::read_frame_payload(&mut stream, &header)?;
+                    check_assert_eq!(
+                        (header.command, header.correlation),
+                        (IpcCommand::AnswerAsk, 0)
+                    );
+                    check_condition!(matches!(
+                        postcard::from_bytes::<vb_ipc::IpcPayload>(&payload)?,
+                        vb_ipc::IpcPayload::AnswerAskBound { run_id, .. } if run_id == RunId::new(17)
+                    ));
+                    let reply = postcard::to_allocvec(&IpcResponse::AcceptedRun { run_id })?;
+                    stream.write_all(&vb_ipc::encode_frame(command, 0, correlation, &reply)?)?;
+                }
+                Err(error) if error.kind() == ErrorKind::WouldBlock => {
+                    if child.try_wait()?.is_some() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        if child.try_wait()?.is_none() {
+            child.kill()?;
+            child.wait()?;
+            return Err("answer CLI did not exit".into());
+        }
+        let output = child.wait_with_output()?;
+        check_assert_eq!(output.status.code(), Some(1));
+        check_condition!(output.stdout.is_empty());
+        check_condition!(output_stderr(&output).contains("unexpected response: AcceptedRun"));
+    }
+    Ok(())
+}
+
 fn run_answer_cli(
     fixture: &mut AnswerCliFixture,
     selector_flag: &str,
-    selector: u16,
+    selector: (u16, Option<u64>),
     value_flag: &str,
     value: SlotValue,
     format: Option<&str>,
 ) -> Result<std::process::Output, Box<dyn std::error::Error>> {
     let value_file = fixture._directory.path().join("answer.postcard");
     std::fs::write(&value_file, postcard::to_allocvec(&value)?)?;
-    let mut child = answer_process(
+    let child = answer_process(
         fixture,
         selector_flag,
         selector,
@@ -18,6 +300,13 @@ fn run_answer_cli(
         &value_file,
         format,
     )?;
+    poll_cli(fixture, child)
+}
+
+fn poll_cli(
+    fixture: &mut AnswerCliFixture,
+    mut child: std::process::Child,
+) -> Result<std::process::Output, Box<dyn std::error::Error>> {
     for _ in 0..64 {
         fixture
             .server
@@ -28,13 +317,13 @@ fn run_answer_cli(
     }
     child.kill()?;
     let _output = child.wait_with_output()?;
-    Err(std::io::Error::other("answer CLI did not finish within 64 polls").into())
+    Err(std::io::Error::other("Ask CLI did not finish within 64 polls").into())
 }
 
 fn answer_process(
     fixture: &AnswerCliFixture,
     selector_flag: &str,
-    selector: u16,
+    (selector, boundary_seq): (u16, Option<u64>),
     value_flag: &str,
     value_file: &std::path::Path,
     format: Option<&str>,
@@ -46,6 +335,9 @@ fn answer_process(
         .arg(selector.to_string())
         .arg(value_flag)
         .arg(value_file);
+    if let Some(seq) = boundary_seq {
+        command.arg("--boundary-seq").arg(seq.to_string());
+    }
     command.arg("--db").arg(&fixture.db);
     if let Some(format) = format {
         command.args(["--emit", format]);
@@ -86,17 +378,16 @@ fn observe_answer(
 fn assert_answer_refusal_read_only(
     fixture: &mut AnswerCliFixture,
     ticket: AskTicket,
-    selector_flag: &str,
     selector: u16,
-    value_flag: &str,
+    boundary_seq: u64,
     format: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let before = observe_answer(fixture, ticket.ask_step())?;
     let output = run_answer_cli(
         fixture,
-        selector_flag,
-        selector,
-        value_flag,
+        "--slot",
+        (selector, Some(boundary_seq)),
+        "--value",
         SlotValue::I64(5),
         format,
     )?;
@@ -115,7 +406,7 @@ fn assert_legacy_answer_refusal_read_only(
     let output = run_answer_cli(
         fixture,
         "--step",
-        ticket.ask_step().get(),
+        (ticket.ask_step().get(), None),
         "--value-file",
         SlotValue::I64(5),
         format,
@@ -124,12 +415,60 @@ fn assert_legacy_answer_refusal_read_only(
     check_assert_eq!(output_stdout(&output), "");
     check_condition!(output_stderr(&output).starts_with("unknown flag for answer: --step\n\n"));
     check_condition!(
-        output_stderr(&output)
-            .contains("answer     <run_id> --slot <N> --value <file> --db <path>")
+        output_stderr(&output).contains(
+            "answer     <run_id> --slot <N> --boundary-seq <N> --value <file> --db <path>"
+        )
     );
     fixture.runtime.tick_all()?;
     check_assert_eq!(observe_answer(fixture, ticket.ask_step())?, before);
     Ok(())
+}
+
+fn inspect_ask_cli(
+    fixture: &mut AnswerCliFixture,
+    ticket: AskTicket,
+) -> Result<(u16, u64), Box<dyn std::error::Error>> {
+    let _guard = journal_guard::acquire()?;
+    let child = ProcessCommand::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
+        .args([
+            "inspect-pending-ask",
+            &fixture.run.get().to_string(),
+            "--emit",
+            "yaml",
+            "--db",
+        ])
+        .arg(&fixture.db)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let output = poll_cli(fixture, child)?;
+    check_assert_eq!(output.status.code(), Some(0));
+    check_assert_eq!(output_stderr(&output), "");
+    #[derive(serde::Deserialize)]
+    struct PendingAsk {
+        success: bool,
+        run_id: u64,
+        ask_step: u16,
+        answer_slot: u16,
+        boundary_seq: u64,
+    }
+    let response: PendingAsk = serde_saphyr::from_str(&output_stdout(&output))?;
+    check_condition!(response.success);
+    check_assert_eq!(
+        (
+            response.run_id,
+            response.ask_step,
+            response.answer_slot,
+            response.boundary_seq
+        ),
+        (
+            fixture.run.get(),
+            ticket.ask_step().get(),
+            ticket.answer_slot().get(),
+            ticket.boundary_seq().get()
+        )
+    );
+    Ok((response.answer_slot, response.boundary_seq))
 }
 
 fn assert_cli_refusal(
@@ -262,7 +601,7 @@ fn assert_answer_effects(fixture: &AnswerCliFixture) -> Result<(), Box<dyn std::
 }
 
 #[test]
-fn public_answer_cli_rejects_step_and_answers_by_slot_in_all_formats()
+fn public_answer_cli_requires_original_boundary_and_answers_by_slot_in_all_formats()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut fixture = answer_cli_fixture()?;
     let [first_ask, second_ask, third_ask] = *fixture.asks.as_slice() else {
@@ -272,10 +611,23 @@ fn public_answer_cli_rejects_step_and_answers_by_slot_in_all_formats()
     for format in [None, Some("yaml"), Some("postcard")] {
         assert_legacy_answer_refusal_read_only(&mut fixture, first, format)?;
     }
+    let (slot, first_seq) = inspect_ask_cli(&mut fixture, first)?;
+    let before = observe_answer(&fixture, first_ask)?;
+    let unbound = run_answer_cli(
+        &mut fixture,
+        "--slot",
+        (slot, None),
+        "--value",
+        SlotValue::I64(99),
+        None,
+    )?;
+    check_assert_eq!(unbound.status.code(), Some(2));
+    check_condition!(output_stderr(&unbound).contains("--boundary-seq"));
+    check_assert_eq!(observe_answer(&fixture, first_ask)?, before);
     let output = run_answer_cli(
         &mut fixture,
         "--slot",
-        first.answer_slot().get(),
+        (slot, Some(first_seq)),
         "--value",
         SlotValue::I64(99),
         None,
@@ -286,23 +638,26 @@ fn public_answer_cli_rejects_step_and_answers_by_slot_in_all_formats()
         (second.ask_step(), second.answer_slot()),
         (StepIdx::new(3), SlotIdx::new(2))
     );
+    let (slot, second_seq) = inspect_ask_cli(&mut fixture, second)?;
     for format in [None, Some("yaml"), Some("postcard")] {
-        assert_answer_refusal_read_only(&mut fixture, second, "--slot", 3, "--value", format)?;
+        assert_answer_refusal_read_only(&mut fixture, second, 3, second_seq, format)?;
+        assert_answer_refusal_read_only(&mut fixture, second, slot, first_seq, format)?;
     }
     let output = run_answer_cli(
         &mut fixture,
         "--slot",
-        2,
+        (slot, Some(second_seq)),
         "--value",
         SlotValue::I64(101),
         Some("yaml"),
     )?;
     assert_cli_answer(&output, fixture.run, Some("yaml"))?;
     let third = wait_for_ask(&mut fixture.runtime, fixture.run, third_ask)?;
+    let (slot, third_seq) = inspect_ask_cli(&mut fixture, third)?;
     let output = run_answer_cli(
         &mut fixture,
         "--slot",
-        3,
+        (slot, Some(third_seq)),
         "--value",
         SlotValue::I64(103),
         Some("postcard"),

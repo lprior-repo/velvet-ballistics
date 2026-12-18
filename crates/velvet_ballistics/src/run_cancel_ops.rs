@@ -3,20 +3,24 @@ use std::process::ExitCode;
 
 use crate::app_impl::prelude::*;
 
-pub(crate) fn format_cancel_output(
+enum CancelOutcome {
+    NotFound,
+    AlreadyTerminal,
+    Cancelled,
+}
+
+fn format_cancel_output(
     run_id: &str,
     reason: Option<&str>,
-    status_msg: &str,
+    outcome: CancelOutcome,
     output: OutputFormat,
 ) -> ExitCode {
-    let detail = match reason {
-        Some(r) => format!(" (reason: {r})"),
-        None => String::new(),
-    };
-    let status_field = match status_msg {
-        "idempotent_no_op" => "idempotent_no_op",
-        "already_terminal" => "already_terminal",
-        _ => "cancelled",
+    let (status_field, status_msg) = match outcome {
+        CancelOutcome::NotFound => ("idempotent_no_op", "not found (idempotent no-op)"),
+        CancelOutcome::AlreadyTerminal => {
+            ("already_terminal", "already terminal (idempotent no-op)")
+        }
+        CancelOutcome::Cancelled => ("cancelled", "cancelled"),
     };
     if output != OutputFormat::Text {
         emit_json_or_return!(
@@ -31,28 +35,29 @@ pub(crate) fn format_cancel_output(
         );
         ExitCode::SUCCESS
     } else {
-        outln!("Run {run_id} {status_msg}{detail}");
+        match reason {
+            Some(reason) => outln!("Run {run_id} {status_msg} (reason: {reason})"),
+            None => outln!("Run {run_id} {status_msg}"),
+        }
         ExitCode::SUCCESS
     }
 }
 
-pub(crate) fn write_cancel_event(
-    journal: &vb_storage::FjallJournal,
-    rid: vb_core::RunId,
-    reason: Option<String>,
-    events: &[vb_storage::JournalEvent],
-) -> Result<(), vb_storage::JournalError> {
-    let next_seq = match events.last() {
-        Some(event) => event.seq().get().saturating_add(1),
-        None => 0,
-    };
-    let event = vb_storage::JournalEvent::RunCancelled {
-        run: rid,
-        seq: vb_storage::EventSeq::new(next_seq),
-        attempt: 1,
-        reason,
-    };
-    journal.append_journaled(&event)
+fn run_is_terminal(events: &[vb_storage::JournalEvent], attempt: u16) -> bool {
+    use vb_storage::JournalEvent;
+    for event in events.iter().rev() {
+        match event {
+            JournalEvent::RunResumed { .. } | JournalEvent::RunRetried { .. } => return false,
+            JournalEvent::RunAnswered { .. } => return true,
+            _ if event.attempt() == Some(attempt)
+                && vb_storage::recovery::is_terminal_event(event) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 pub(crate) fn cmd_cancel(
@@ -78,7 +83,7 @@ pub(crate) fn cmd_cancel(
         }
     };
 
-    let events = match journal.events_for_run(rid) {
+    let events = match journal.lifecycle_events(rid) {
         Ok(ev) => ev,
         Err(e) => {
             let message = format!("error reading run {run_id}: {e}");
@@ -91,25 +96,27 @@ pub(crate) fn cmd_cancel(
         }
     };
 
-    if events.is_empty() {
+    let Some(last) = events.last() else {
+        return format_cancel_output(run_id, reason.as_deref(), CancelOutcome::NotFound, output);
+    };
+
+    let attempt = velvet_ballistics::lifecycle::current_attempt(&events);
+    if run_is_terminal(&events, attempt) {
         return format_cancel_output(
             run_id,
             reason.as_deref(),
-            "not found (idempotent no-op)",
+            CancelOutcome::AlreadyTerminal,
             output,
         );
     }
 
-    if run_is_terminal(&events) {
-        return format_cancel_output(
-            run_id,
-            reason.as_deref(),
-            "already terminal (idempotent no-op)",
-            output,
-        );
-    }
-
-    if let Err(e) = write_cancel_event(&journal, rid, reason.clone(), &events) {
+    let cancel = vb_storage::JournalEvent::RunCancelled {
+        run: rid,
+        seq: vb_storage::EventSeq::new(last.seq().get().saturating_add(1)),
+        attempt,
+        reason,
+    };
+    if let Err(e) = journal.append_strict(&cancel) {
         if output != OutputFormat::Text {
             json_error(
                 &serde_json::json!({
@@ -124,5 +131,9 @@ pub(crate) fn cmd_cancel(
         return CliExitCode::StorageError.into();
     }
 
-    format_cancel_output(run_id, reason.as_deref(), "cancelled", output)
+    let reason = match &cancel {
+        vb_storage::JournalEvent::RunCancelled { reason, .. } => reason.as_deref(),
+        _ => None,
+    };
+    format_cancel_output(run_id, reason, CancelOutcome::Cancelled, output)
 }
