@@ -2,13 +2,19 @@ use super::*;
 
 const ROWS: &str = include_str!("../../tests/fixtures/reactor_lifecycle.txt");
 
-fn observe(reactor: &Reactor, clock: &Clock<'_>, reply: &str) -> String {
+fn observe(
+    reactor: &Reactor,
+    clock: &Clock<'_>,
+    offset: usize,
+    effects: &str,
+    reply: &str,
+) -> String {
     let current = now().duration_since(clock.origin).as_millis();
     let Some(client) = reactor.server.clients.get(&1) else {
-        return format!("0|0|0|0|0|0|{current}|{reply}");
+        return format!("0|0|0|0|0|0|{current}|{offset}|{effects}|{reply}");
     };
     format!(
-        "1|{}|{}|{}|{}|{}|{current}|{reply}",
+        "1|{}|{}|{}|{}|{}|{current}|{offset}|{effects}|{reply}",
         client.read_buffer.len(),
         u8::from(client.read_ready),
         u8::from(client.write_ready),
@@ -48,13 +54,14 @@ fn replay(clock: &Clock<'_>, case: &str, ops: &[&str], rows: &mut std::str::Line
     let mut peer = reactor.connect(1)?;
     let frame = IpcFrameHeader::new(IpcCommand::Health, 0, 41, 0).encode()?;
     let mut reply = "None";
+    let mut effects = String::new();
     let mut filler = 0usize;
     let (prefix, rest) = frame
         .split_at_checked(2)
         .ok_or_else(|| TestCaseError::fail("missing magic"))?;
     let mut remaining = frame.as_slice();
     for (index, op) in ops.iter().copied().enumerate() {
-        let before = observe(&reactor, clock, reply);
+        let before = observe(&reactor, clock, 0, &effects, reply);
         match op {
             "ClockAtDeadline" => clock.advance_to(10)?,
             "EvictAtDeadline" => reactor.server.evict_idle_clients(now()),
@@ -76,7 +83,16 @@ fn replay(clock: &Clock<'_>, case: &str, ops: &[&str], rows: &mut std::str::Line
                 peer.write_all(remaining)?;
                 reactor.poll_now()?;
                 healthy_once(&mut peer, 41)?;
+                effects.push_str("H41");
                 reply = "Healthy";
+            }
+            "CompleteAgain" => {
+                let next = IpcFrameHeader::new(IpcCommand::Health, 0, 42, 0).encode()?;
+                peer.write_all(&next)?;
+                reactor.poll_now()?;
+                healthy_once(&mut peer, 42)?;
+                effects.push_str(",H42");
+                reply = "HealthyTwice";
             }
             "QueueResponse" => {
                 filler = fill_send_buffer(&mut reactor)?;
@@ -111,11 +127,18 @@ fn replay(clock: &Clock<'_>, case: &str, ops: &[&str], rows: &mut std::str::Line
                 }
                 reactor.poll_now()?;
                 healthy_once(&mut peer, 41)?;
+                effects.push_str("H41");
                 reply = "Healthy";
             }
             "PeerClose" => {
                 peer.shutdown(std::net::Shutdown::Both)?;
                 reactor.poll_now()?;
+                prop_assert_eq!(peer.read(&mut [0; 1])?, 0);
+            }
+            "InvalidMagic" => {
+                peer.write_all(&0xDEAD_BEEFu32.to_le_bytes())?;
+                reactor.poll_now()?;
+                prop_assert_eq!(peer.read(&mut [0; 1])?, 0);
             }
             "Expire" => {
                 reactor.poll_now()?;
@@ -123,10 +146,149 @@ fn replay(clock: &Clock<'_>, case: &str, ops: &[&str], rows: &mut std::str::Line
             }
             _ => return Err(TestCaseError::fail(format!("unmodeled operation {op}"))),
         }
-        let after = observe(&reactor, clock, reply);
+        let after = observe(&reactor, clock, 0, &effects, reply);
         let actual = format!("{case}|{}|{op}|{before}|{after}", index.saturating_add(1));
         prop_assert_eq!(rows.next(), Some(actual.as_str()), "{}: {}", case, op);
     }
+    if case == "ordered" {
+        prop_assert_eq!(effects.as_str(), "H41,H42");
+    }
+    Ok(())
+}
+
+struct ScriptedWriter {
+    steps: std::collections::VecDeque<std::io::Result<usize>>,
+    accepted: Vec<u8>,
+}
+
+impl std::io::Write for ScriptedWriter {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let count = self.steps.pop_front().ok_or_else(|| {
+            std::io::Error::other("unexpected write after replay script was exhausted")
+        })??;
+        self.accepted.extend_from_slice(
+            bytes
+                .get(..count)
+                .ok_or_else(|| std::io::Error::other("scripted write exceeds offered bytes"))?,
+        );
+        Ok(count)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Err(std::io::Error::other("unexpected flush"))
+    }
+}
+
+fn offset_state(
+    reactor: &Reactor,
+    clock: &Clock<'_>,
+    accepted: &[u8],
+    reply: &str,
+) -> Check<String> {
+    let pending = reactor
+        .server
+        .clients
+        .get(&1)
+        .ok_or_else(|| TestCaseError::fail("lost writer"))?
+        .write_buffer
+        .as_slice();
+    let offset = accepted.len();
+    if !pending.is_empty() || !accepted.is_empty() {
+        prop_assert_eq!(b"abcdefghi".get(offset..), Some(pending));
+    }
+    let effects =
+        std::str::from_utf8(accepted).map_err(|error| TestCaseError::fail(error.to_string()))?;
+    Ok(observe(reactor, clock, offset, effects, reply))
+}
+
+fn replay_write_offsets(clock: &Clock<'_>, rows: &mut std::str::Lines<'_>) -> Check {
+    use crate::server::connection_io::{writable_step, write_pending_bytes};
+    use std::io::{Error, ErrorKind};
+    use std::ops::ControlFlow;
+
+    let mut writer = ScriptedWriter {
+        steps: [
+            Err(Error::from(ErrorKind::WouldBlock)),
+            Ok(2),
+            Err(Error::from(ErrorKind::Interrupted)),
+            Err(Error::from(ErrorKind::WouldBlock)),
+            Ok(3),
+            Ok(4),
+        ]
+        .into(),
+        accepted: Vec::new(),
+    };
+    let mut reactor = Reactor::new()?;
+    let _peer = reactor.connect(1)?;
+    let mut reply = "None";
+    for (index, op) in [
+        "QueueOffsetBuffer",
+        "BlockedWrite",
+        "ReadyToWrite",
+        "PartialWrite",
+        "InterruptedWrite",
+        "RetryWouldBlock",
+        "ReadyToWrite",
+        "ResumeWrite",
+        "FinishWrite",
+        "FinishResponse",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let before = offset_state(&reactor, clock, &writer.accepted, reply)?;
+        let client = reactor
+            .server
+            .clients
+            .get_mut(&1)
+            .ok_or_else(|| TestCaseError::fail("missing writer"))?;
+        match op {
+            "QueueOffsetBuffer" => {
+                client.write_buffer.extend_from_slice(b"abcdefghi");
+                client.write_ready = true;
+            }
+            "ReadyToWrite" => client.write_ready = true,
+            "BlockedWrite" | "PartialWrite" | "InterruptedWrite" | "RetryWouldBlock"
+            | "ResumeWrite" | "FinishWrite" | "FinishResponse" => {
+                clock.advance_to(
+                    u64::try_from(index.saturating_add(1))
+                        .map_err(|_| TestCaseError::fail("clock overflow"))?,
+                )?;
+                let disposition =
+                    writable_step(client, reactor.server.poll.registry(), 1, |client| {
+                        write_pending_bytes(
+                            &mut writer,
+                            &mut client.write_buffer,
+                            &mut client.write_ready,
+                        )
+                    })?;
+                let expected = match op {
+                    "BlockedWrite" | "RetryWouldBlock" | "FinishResponse" => {
+                        ControlFlow::Break(false)
+                    }
+                    _ => ControlFlow::Continue(()),
+                };
+                prop_assert_eq!(disposition, expected);
+                if op == "FinishWrite" {
+                    prop_assert!(client.write_buffer.is_empty());
+                    prop_assert_eq!(writer.accepted.as_slice(), b"abcdefghi");
+                    reply = "Written";
+                }
+            }
+            _ => {
+                return Err(TestCaseError::fail(format!(
+                    "unmodeled write operation {op}"
+                )));
+            }
+        }
+        let after = offset_state(&reactor, clock, &writer.accepted, reply)?;
+        let actual = format!(
+            "writeoffset|{:02}|{op}|{before}|{after}",
+            index.saturating_add(1)
+        );
+        prop_assert_eq!(rows.next(), Some(actual.as_str()), "write offset: {}", op);
+    }
+    prop_assert_eq!(writer.steps.len(), 0);
     Ok(())
 }
 
@@ -134,6 +296,7 @@ fn replay(clock: &Clock<'_>, case: &str, ops: &[&str], rows: &mut std::str::Line
 fn reactor_model_replays_tlc_io() -> Check {
     let mut rows = ROWS.lines();
     for (case, ops) in [
+        ("badmagic", &["InvalidMagic"][..]),
         ("complete", &["Complete"][..]),
         (
             "deadline",
@@ -141,12 +304,14 @@ fn reactor_model_replays_tlc_io() -> Check {
         ),
         ("drain", &["QueueResponse", "BlockedWrite", "Drain"]),
         ("expired", &["ClockAtDeadline", "Expire"]),
+        ("ordered", &["Complete", "CompleteAgain"]),
         ("partial", &["PartialInput", "WouldBlock", "Complete"]),
         ("peerclose", &["PeerClose"]),
         ("wouldblock", &["WouldBlock"]),
     ] {
         TEST_NOW.with(|slot| replay(&Clock::start(slot), case, ops, &mut rows))?;
     }
+    TEST_NOW.with(|slot| replay_write_offsets(&Clock::start(slot), &mut rows))?;
     prop_assert_eq!(rows.next(), None);
     Ok(())
 }

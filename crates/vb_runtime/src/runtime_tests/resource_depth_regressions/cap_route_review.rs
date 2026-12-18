@@ -89,7 +89,8 @@ fn review_owned_cap_journal_with_depth(
     ),
     proptest::test_runner::TestCaseError,
 > {
-    let (run, source, submission) = review_owned_submission(queue_depth)
+    let (run, source, submission) = review_low_wait_workflow(queue_depth)
+        .and_then(|workflow| review_owned_submission(&workflow))
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let directory = tempfile::tempdir()?;
     let journal = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
@@ -108,18 +109,17 @@ fn review_owned_cap_journal_with_depth(
 }
 
 fn review_owned_submission(
-    queue_depth: u32,
+    workflow: &vb_core::CompiledWorkflow,
 ) -> Result<(RunId, WorkflowDigest, vb_storage::RunSubmission), Box<dyn std::error::Error>> {
-    let workflow = review_low_wait_workflow(queue_depth)?;
     let now = crate::shard::helpers::wall_clock_millis_since_epoch().ok_or("clock")?;
     let run = RunId::new(962);
     let source_bytes = b"review owned queue cap".to_vec();
     let source = WorkflowDigest::from_bytes(blake3::hash(&source_bytes).into());
     let artifact =
-        vb_storage::admission::prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
-    let bundle = review_owned_bundle(&workflow)?;
+        vb_storage::admission::prepare_compiled_artifact(workflow, RuntimePolicy::Strict, &[])?;
+    let bundle = review_owned_bundle(workflow)?;
     let inputs =
-        vb_storage::OwnedRunInputsRecordV1::new(run, artifact.digest, source, &bundle, &workflow)?;
+        vb_storage::OwnedRunInputsRecordV1::new(run, artifact.digest, source, &bundle, workflow)?;
     let submission = vb_storage::RunSubmission::owned(
         vb_storage::WorkflowSourceRecord {
             digest: source,

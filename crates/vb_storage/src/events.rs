@@ -17,6 +17,10 @@ pub(crate) use wire::{
 pub use event::{DurableActionOutcome, JournalEvent};
 
 #[cfg(test)]
+#[path = "events/journal_projection_tests.rs"]
+mod journal_projection_tests;
+
+#[cfg(test)]
 mod validity_tests {
     use super::*;
     use crate::EventSeq;

@@ -12,6 +12,54 @@ pub struct UnsupportedRecoveryState {
     pub pending_actions: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+pub struct RecoveryCannotResumeState {
+    pub slot_values: bool,
+    pub slot_taint: bool,
+    pub action_payloads: bool,
+    pub pending_actions: bool,
+    pub pending_timers: bool,
+    pub pending_asks: bool,
+    pub workflow_missing: bool,
+    pub store_missing: bool,
+    pub action_attempts_missing: bool,
+    pub admission_missing: bool,
+    pub collect_states_missing: bool,
+    pub action_contracts_missing: bool,
+    pub action_abi_digests_missing: bool,
+}
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+impl RecoveryCannotResumeState {
+    #[must_use]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+        out == !(self.slot_values || self.slot_taint || self.action_payloads
+            || self.pending_actions || self.pending_timers || self.pending_asks
+            || self.workflow_missing || self.store_missing || self.action_attempts_missing
+            || self.admission_missing || self.collect_states_missing
+            || self.action_contracts_missing || self.action_abi_digests_missing),
+    ))]
+    pub const fn is_resumable(self) -> bool {
+        UnsupportedRecoveryState {
+            slot_values: self.slot_values,
+            slot_taint: self.slot_taint,
+            action_payloads: self.action_payloads,
+            pending_actions: self.pending_actions,
+        }
+        .is_fully_supported()
+            && !self.pending_timers
+            && !self.pending_asks
+            && !self.workflow_missing
+            && !self.store_missing
+            && !self.action_attempts_missing
+            && !self.admission_missing
+            && !self.collect_states_missing
+            && !self.action_contracts_missing
+            && !self.action_abi_digests_missing
+    }
+}
+
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 impl UnsupportedRecoveryState {
     pub const SUPPORTED: Self = Self {

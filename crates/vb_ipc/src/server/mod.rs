@@ -21,6 +21,9 @@ pub mod ticket;
 pub mod trace;
 
 #[cfg(test)]
+mod dispatch_model;
+
+#[cfg(test)]
 mod impl_tests;
 
 #[cfg(test)]

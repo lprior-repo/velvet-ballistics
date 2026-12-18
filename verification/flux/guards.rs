@@ -2,6 +2,8 @@
 
 #[path = "../../crates/vb_core/src/budget/dimension.rs"]
 mod dimension;
+#[path = "../../crates/vb_core/src/frame/rearm_bounds.rs"]
+mod rearm_bounds;
 #[path = "../../crates/vb_core/src/action/retry.rs"]
 mod retry;
 #[path = "../../crates/vb_runtime/src/shard/timer_authority.rs"]

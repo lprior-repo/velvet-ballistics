@@ -18,7 +18,8 @@ fn make_runtime() -> Result<Runtime, vb_runtime::RuntimeError> {
     Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
 }
 
-fn chain_workflow() -> Result<vb_core::workflow::CompiledWorkflow, vb_core::WorkflowError> {
+pub(in crate::server) fn chain_workflow()
+-> Result<vb_core::workflow::CompiledWorkflow, vb_core::WorkflowError> {
     use vb_core::WorkflowDigest;
     use vb_core::ids::{SlotIdx, StepIdx};
     use vb_core::workflow::{CompiledNodeKind, ResourceContract, WorkflowParts, node};

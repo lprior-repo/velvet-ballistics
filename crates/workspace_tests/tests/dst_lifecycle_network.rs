@@ -11,7 +11,7 @@ mod authority;
 mod trace;
 use trace::{Archive, Event, Log};
 use vb_core::{RunId, UtcTimestamp, errors::CoreError};
-use vb_storage::{AcceptedArtifact, FjallJournal, JournalEvent};
+use vb_storage::{AcceptedArtifact, FjallJournal, JournalError, JournalEvent};
 use velvet_ballistics::lifecycle::{AnswerValue, JournalCommand};
 
 const RUN: RunId = RunId::new(83);
@@ -59,9 +59,14 @@ fn effect(event: &JournalEvent) -> Result<&'static str> {
     }
 }
 
-async fn serve(journal: Rc<FjallJournal>, artifact: Rc<AcceptedArtifact>, log: Log) -> Result {
+async fn serve(
+    journal: Rc<FjallJournal>,
+    artifact: Rc<AcceptedArtifact>,
+    log: Log,
+    refuse_first: bool,
+) -> Result {
     let socket = UdpSocket::bind("0.0.0.0:9400").await?;
-    for _ in 0..3 {
+    for delivery in 0..3 {
         let mut packet = [0; 2];
         let (n, peer) = socket.recv_from(&mut packet).await?;
         let [request, _] = packet;
@@ -69,14 +74,31 @@ async fn serve(journal: Rc<FjallJournal>, artifact: Rc<AcceptedArtifact>, log: L
             return Err("invalid delivery length".into());
         }
         let now = clock(log.borrow_mut().record(Event::Receive(request)))?;
-        let result = command(request, &artifact)?.apply_with_clock(RUN, &journal, || now);
+        let history = journal.lifecycle_events(RUN)?;
+        let mut refused = None;
+        let result = command(request, &artifact)?.execute(RUN, &history, now, |event| {
+            if refuse_first && delivery == 0 {
+                refused = Some(event.clone());
+                return Err(JournalError::WriteLockPoisoned);
+            }
+            journal.append_strict(event)
+        });
         let durable = journal.lifecycle_events(RUN)?;
-        let outcome = match result {
-            Ok(()) => effect(durable.last().ok_or("missing committed event")?)?,
-            Err(error) => refusal(error)?,
+        let outcome = match (result, refused) {
+            (Err(CoreError::JournalWriteFailure { .. }), Some(event)) => {
+                log.borrow_mut().record(Event::WriteRefused(event, durable));
+                "WriteFailure"
+            }
+            (result, None) => {
+                let label = match result {
+                    Ok(event) => effect(&event)?,
+                    Err(error) => refusal(error)?,
+                };
+                log.borrow_mut().record(Event::Apply(label.into(), durable));
+                label
+            }
+            _ => return Err("write refusal acknowledged as success".into()),
         };
-        log.borrow_mut()
-            .record(Event::Apply(outcome.into(), durable));
         socket.send_to(outcome.as_bytes(), peer).await?;
         log.borrow_mut().record(Event::Reply(outcome.into()));
     }
@@ -131,7 +153,13 @@ async fn schedule(first: u8, second: u8, log: Log) -> Result {
     Ok(())
 }
 
-fn simulate(log: &Log, artifact: Rc<AcceptedArtifact>, first: u8, second: u8) -> Result {
+fn simulate(
+    log: &Log,
+    artifact: Rc<AcceptedArtifact>,
+    first: u8,
+    second: u8,
+    refuse_first: bool,
+) -> Result {
     let dir = tempfile::tempdir()?;
     {
         let db = Rc::new(FjallJournal::open(dir.path(), None)?);
@@ -143,7 +171,9 @@ fn simulate(log: &Log, artifact: Rc<AcceptedArtifact>, first: u8, second: u8) ->
             .max_message_latency(Duration::from_millis(3))
             .simulation_duration(Duration::from_secs(1))
             .build();
-        sim.host("owner", || serve(db.clone(), artifact.clone(), log.clone()));
+        sim.host("owner", || {
+            serve(db.clone(), artifact.clone(), log.clone(), refuse_first)
+        });
         sim.client("caller", schedule(first, second, log.clone()));
         sim.run()?;
     }
@@ -151,10 +181,10 @@ fn simulate(log: &Log, artifact: Rc<AcceptedArtifact>, first: u8, second: u8) ->
     Ok(())
 }
 
-fn campaign(first: u8, second: u8) -> Result<Archive> {
+fn campaign(first: u8, second: u8, refuse_first: bool) -> Result<Archive> {
     let artifact = Rc::new(authority::artifact()?);
     let log = Rc::new(RefCell::new(Archive::new(first, &artifact)));
-    let result = simulate(&log, artifact, first, second);
+    let result = simulate(&log, artifact, first, second, refuse_first);
     let archive = Rc::into_inner(log)
         .ok_or("owner retained network trace")?
         .into_inner();
@@ -172,8 +202,12 @@ fn campaign(first: u8, second: u8) -> Result<Archive> {
 
 #[test]
 fn turmoil_lifecycle_replays_partition_delay_lost_ack_and_competition() -> Result {
-    campaign(b'A', b'C')?;
-    campaign(b'C', b'A')?;
+    for (first, second) in [(b'A', b'C'), (b'C', b'A')] {
+        for refuse_first in [false, true] {
+            let archive = campaign(first, second, refuse_first)?;
+            assert_eq!(archive.write_refused(), refuse_first);
+        }
+    }
     Ok(())
 }
 
@@ -181,7 +215,7 @@ fn turmoil_lifecycle_replays_partition_delay_lost_ack_and_competition() -> Resul
 fn network_archive_rejects_changed_durability_and_ack_order() -> Result {
     let mut archive = match std::env::var_os("VB_DST_NETWORK_REPLAY") {
         Some(path) => trace::read(&path)?,
-        None => campaign(b'A', b'C')?,
+        None => campaign(b'A', b'C', false)?,
     };
     archive.mutation_controls()
 }

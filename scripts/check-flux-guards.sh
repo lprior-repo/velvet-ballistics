@@ -6,6 +6,7 @@ mkdir -p target/flux-guards
 work=$(mktemp -d "$root/target/flux-guards/run.XXXXXXXX")
 dim=crates/vb_core/src/budget/dimension.rs
 retry=crates/vb_core/src/action/retry.rs
+rearm=crates/vb_core/src/frame/rearm_bounds.rs
 timer=crates/vb_runtime/src/shard/timer_authority.rs
 args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsummary=on
     -Ftimings -Fdump-fhir)
@@ -14,11 +15,13 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 mkdir -p "$work/$(dirname "$dim")" "$work/$(dirname "$timer")" "$work/$(dirname "$retry")" "$work/verification/flux"
 cp "$retry" "$work/$retry"
+mkdir -p "$work/$(dirname "$rearm")"
+cp "$rearm" "$work/$rearm"
 cp verification/flux/guards.rs "$work/verification/flux/guards.rs"
 cp "$dim" "$work/$dim"
 cp "$timer" "$work/$timer"
@@ -45,3 +48,5 @@ mutant "$dim" '    requested <= available' '    requested < available' exact_cap
 mutant "$timer" '    current == captured' '    current >= captured' stale_generation
 mutant "$retry" '    ticket > 0 && ticket <= limit' '    ticket <= limit' zero_ticket
 mutant "$retry" '    attempt > 0 && attempt < limit' '    attempt > 0 && attempt <= limit' retry_after_exhaustion
+mutant "$rearm" '    body <= failed && failed < control' '    body <= failed && failed <= control' control_as_failure
+mutant "$rearm" '    current < handler && handler <= control' '    current <= handler && handler <= control' self_handler

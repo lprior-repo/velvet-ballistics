@@ -44,7 +44,7 @@ obligations:
       tests: [taint_join_associative, taint_join_commutative, taint_join_idempotent]
     commands:
       - cargo nextest run -p vb_core taint_join
-      - verus verification/verus/taint_lattice.rs
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
     verified:
       taint_lattice: deductively_verified
 
@@ -59,7 +59,7 @@ obligations:
     required:
       verus: verification/verus/taint_lattice.rs
     commands:
-      - verus verification/verus/taint_lattice.rs
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
 
   - id: VB-CORE-TAINT-003
     section: [47]
@@ -72,7 +72,7 @@ obligations:
     required:
       verus: verification/verus/taint_lattice.rs
     commands:
-      - verus verification/verus/taint_lattice.rs
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
 
   - id: VB-CORE-TAINT-004
     section: [47]
@@ -86,7 +86,7 @@ obligations:
       verus: verification/verus/taint_lattice.rs
       kani: kani_taint_lattice.rs
     commands:
-      - verus verification/verus/taint_lattice.rs
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
       - cargo kani --package vb_core --harness kani_taint_lattice
 
   - id: VB-CORE-TAINT-005
@@ -100,7 +100,7 @@ obligations:
     required:
       verus: verification/verus/taint_lattice.rs
     commands:
-      - verus verification/verus/taint_lattice.rs
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
 
   - id: VB-CORE-TAINT-006
     section: [47, 68]
@@ -1078,6 +1078,21 @@ verus_registry:
     description: "One-based retry tickets: advance the higher of recorded and incoming attempts exactly once below capacity. Recovery agrees when recorded equals incoming. Does not establish retry eligibility or journal authority."
     verus: verification/verus/retry_attempt.rs
     production: crates/vb_core/src/action/retry.rs
+
+  - id: PO-VERUS-036
+    description: "The four unsupported flags combine by union. Resumption requires all 13 refusal flags clear. Construction of the flags from journal history is checked separately."
+    verus: verification/verus/unsupported_recovery_state.rs
+    production: crates/vb_storage/src/recovery/types/unsupported.rs
+
+  - id: PO-VERUS-037
+    description: "The shipping five-tag join is the least upper bound, with Clean as identity and TimeDependent as top (VB-CORE-TAINT-001 through 005)."
+    verus: verification/verus/taint_lattice.rs
+    production: crates/vb_core/src/value/taint.rs
+
+  - id: PO-VERUS-038
+    description: "For an existing retry grant and schedule keyed by action and step, require failed and uncompleted status, the authorized attempt, identical run, incarnation, capacity, sequence, key and slots, and ABI equality. Digest equality and key validity are caller checks. A fresh fence is permitted."
+    verus: verification/verus/retry_identity.rs
+    production: crates/vb_storage/src/recovery/retry_identity_kernel.rs
 
 evidence_schema:
   kind: ProofEvidence

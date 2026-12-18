@@ -2,25 +2,9 @@
 
 use super::cannot_resume_reason::priority_reason;
 use super::{
-    MissingRunStateComponents, RecoveredStepState, RecoveryFrameSeed, UnsupportedRecoveryState,
+    MissingRunStateComponents, RecoveredStepState, RecoveryCannotResumeState, RecoveryFrameSeed,
+    UnsupportedRecoveryState,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RecoveryCannotResumeState {
-    pub slot_values: bool,
-    pub slot_taint: bool,
-    pub action_payloads: bool,
-    pub pending_actions: bool,
-    pub pending_timers: bool,
-    pub pending_asks: bool,
-    pub workflow_missing: bool,
-    pub store_missing: bool,
-    pub action_attempts_missing: bool,
-    pub admission_missing: bool,
-    pub collect_states_missing: bool,
-    pub action_contracts_missing: bool,
-    pub action_abi_digests_missing: bool,
-}
 
 impl RecoveryCannotResumeState {
     pub const RESUMABLE: Self = Self {
@@ -116,23 +100,6 @@ impl RecoveryCannotResumeState {
             | RecoveredStepState::Succeeded
             | RecoveredStepState::Failed => {}
         }
-    }
-
-    #[must_use]
-    pub const fn is_resumable(self) -> bool {
-        !self.slot_values
-            && !self.slot_taint
-            && !self.action_payloads
-            && !self.pending_actions
-            && !self.pending_timers
-            && !self.pending_asks
-            && !self.workflow_missing
-            && !self.store_missing
-            && !self.action_attempts_missing
-            && !self.admission_missing
-            && !self.collect_states_missing
-            && !self.action_contracts_missing
-            && !self.action_abi_digests_missing
     }
 
     pub const CANNOT_RESUME_REASONS: [&str; 13] = [

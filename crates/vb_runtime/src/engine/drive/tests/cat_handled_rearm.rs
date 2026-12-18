@@ -14,6 +14,14 @@ fn fixture(
     first_handler: Option<u16>,
     second_handler: Option<u16>,
 ) -> TestResult<CompiledWorkflow> {
+    fixture_with_third(first_handler, second_handler, None)
+}
+
+fn fixture_with_third(
+    first_handler: Option<u16>,
+    second_handler: Option<u16>,
+    third_handler: Option<u16>,
+) -> TestResult<CompiledWorkflow> {
     let mut nodes = vec![
         cn(
             0,
@@ -42,7 +50,7 @@ fn fixture(
         ),
         fin(5, 0),
     ];
-    for (id, handler) in [(1, first_handler), (2, second_handler)] {
+    for (id, handler) in [(1, first_handler), (2, second_handler), (3, third_handler)] {
         if let Some(handler) = handler {
             nodes.get_mut(id).ok_or("node")?.routing.error = ErrorRouting::Handler {
                 handler: StepIdx::new(handler),
@@ -333,6 +341,111 @@ fn actual_completed_exit_rearms_abandoned_child_without_touching_pending_nodes_o
     proptest::prop_assert_eq!(frame.read_taint(SlotIdx::new(0))?, vb_core::Taint::Secret);
     proptest::prop_assert_eq!(frame.pc(), BODY);
     Ok(())
+}
+
+#[test]
+fn handler_rearm_replays_tlc_ownership() -> TestResult {
+    let rows = include_str!("../../../../tests/fixtures/handler_rearm.txt");
+    let expected_names = [
+        "ChainedHandlers",
+        "ControlNotSucceeded",
+        "ForeignHandler",
+        "PCMismatch",
+        "StartNotSucceeded",
+        "SucceededBeforeSharedFailures",
+    ];
+    let mut seen = std::collections::BTreeSet::new();
+
+    for line in rows.lines() {
+        let fields = line.split('|').collect::<Vec<_>>();
+        assert_eq!(fields.len(), 9, "invalid TLC row: {line}");
+        let [name, initial_pc, initial_states, outcome, reason, final_pc, final_states,
+            value, taint] = fields.as_slice()
+        else {
+            return Err(format!("invalid TLC row: {line}").into());
+        };
+        assert!(seen.insert(*name), "duplicate TLC case {name}");
+        let initial_pc = initial_pc.parse::<u16>()?;
+        let final_pc = final_pc.parse::<u16>()?;
+        assert_eq!(final_pc, initial_pc, "rearm changed PC in {name}");
+        assert_eq!(*value, "99");
+        assert_eq!(*taint, "Secret");
+
+        let (plan, mut run) = replay_case(name, initial_pc, initial_states)?;
+        let before = run.clone();
+        let result = loop_body_rearm(&plan, &mut run, CONTROL, BODY);
+        if *outcome == "Success" {
+            assert_eq!(*reason, "-");
+            result?;
+            let (_, expected) = replay_case(name, final_pc, final_states)?;
+            assert_eq!(run, expected, "unexpected successful frame in {name}");
+        } else {
+            assert_eq!(*outcome, "Refusal");
+            match result {
+                Err(RuntimeEngineError::Core(CoreError::InvalidCompiledWorkflow {
+                    reason: actual_reason,
+                })) => assert_eq!(actual_reason, *reason, "wrong rearm refusal in {name}"),
+                other => return Err(format!("wrong rearm refusal in {name}: {other:?}").into()),
+            }
+            assert_eq!(run, before, "refusal mutated frame in {name}");
+            assert_eq!(run.pc(), StepIdx::new(initial_pc));
+            assert_eq!(run.read_slot(SlotIdx::new(0))?, &vb_core::SlotValue::I64(99));
+            assert_eq!(run.read_taint(SlotIdx::new(0))?, vb_core::Taint::Secret);
+            assert_eq!(state_codes(&run)?, *final_states);
+        }
+    }
+
+    assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected_names);
+    Ok(())
+}
+
+fn replay_case(
+    name: &str,
+    pc: u16,
+    states: &str,
+) -> TestResult<(CompiledWorkflow, RunFrame)> {
+    let (first, second, third) = match name {
+        "SucceededBeforeSharedFailures" => (None, Some(4), Some(4)),
+        "ChainedHandlers" => (Some(2), Some(3), None),
+        "PCMismatch" => (Some(3), None, None),
+        "ControlNotSucceeded" => (Some(3), None, None),
+        "StartNotSucceeded" => (Some(3), None, None),
+        "ForeignHandler" => (Some(5), None, None),
+        _ => return Err(format!("unknown TLC case {name}").into()),
+    };
+    let plan = fixture_with_third(first, second, third)?;
+    let mut run = mkr(6, 4)?;
+    assert_eq!(states.len(), 6, "invalid frame state row in {name}");
+    for (raw, state) in states.chars().enumerate() {
+        match state {
+            'P' => {}
+            'S' => run.mark_succeeded(StepIdx::new(raw as u16))?,
+            'F' => run.mark_failed(StepIdx::new(raw as u16))?,
+            'R' => run.mark_running(StepIdx::new(raw as u16))?,
+            other => return Err(format!("invalid state code {other} in {name}").into()),
+        }
+    }
+    run.write_slot_with_taint(
+        SlotIdx::new(0),
+        vb_core::SlotValue::I64(99),
+        vb_core::Taint::Secret,
+    )?;
+    run.set_pc(StepIdx::new(pc))?;
+    Ok((plan, run))
+}
+
+fn state_codes(run: &RunFrame) -> TestResult<String> {
+    (0..6)
+        .map(|raw| {
+            Ok(match run.step_state(StepIdx::new(raw))? {
+                StepState::Pending => 'P',
+                StepState::Succeeded => 'S',
+                StepState::Failed => 'F',
+                StepState::Running => 'R',
+                state => return Err(format!("unexpected rearm test state {state:?}").into()),
+            })
+        })
+        .collect()
 }
 
 #[test]

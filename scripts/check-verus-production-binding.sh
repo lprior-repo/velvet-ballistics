@@ -103,6 +103,27 @@ check_binding source identity "$admission.rs" "$proof" "$admission/identity.rs"
 verify_production_body identity "$proof" "$admission/identity.rs" \
     identity::validate recovery_authority first_refusal
 strong_files+=("verification/verus/ipc_strict_admission.rs")
+storage="$REPO_ROOT/crates/vb_storage/src"
+proof="$VERIFICATION_DIR/unsupported_recovery_state.rs"
+check_binding source recovery "$storage/lib.rs" "$proof" "$storage/recovery/types/unsupported.rs"
+verify_production_body recovery "$proof" "$storage/recovery/types/unsupported.rs" \
+    production::UnsupportedRecoveryState::is_fully_supported production::UnsupportedRecoveryState::union \
+    production::RecoveryCannotResumeState::is_resumable resume_requires_every_component \
+    fully_supported_exactly_means_no_unsupported_dimensions union_supports_exactly_when_both_inputs_do \
+    union_never_clears_either_input
+strong_files+=("verification/verus/unsupported_recovery_state.rs")
+proof="$VERIFICATION_DIR/retry_identity.rs"
+kernel="$storage/recovery/retry_identity_kernel.rs"
+check_binding source retry_identity "$storage/recovery/retry_authority.rs" "$proof" "$kernel"
+verify_production_body retry_identity "$proof" "$kernel" production::accepts retry_identity_contract
+strong_files+=("verification/verus/retry_identity.rs")
+core="$REPO_ROOT/crates/vb_core/src"
+proof="$VERIFICATION_DIR/taint_lattice.rs"
+check_binding source taint "$core/lib.rs" "$proof" "$core/value/taint.rs"
+verify_production_body taint "$proof" "$core/value/taint.rs" \
+    production::join_taint rank_ordering associative commutative idempotent identity never_downgrades \
+    least_upper_bound time_dependent_is_top clean_secret_preserves_secret clean_derived_preserves_derived
+strong_files+=("verification/verus/taint_lattice.rs")
 
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT

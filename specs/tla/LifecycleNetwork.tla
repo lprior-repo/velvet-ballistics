@@ -1,7 +1,7 @@
 ---- MODULE LifecycleNetwork ----
 EXTENDS Naturals, Sequences, TLC
-VARIABLES winner, pc, durable, net
-v == <<winner, pc, durable, net>>
+VARIABLES winner, pc, durable, net, refuseFirst
+v == <<winner, pc, durable, net, refuseFirst>>
 C == INSTANCE ControlInventory WITH layer <- "Journal", owner <- "Lifecycle", live <- durable
 Other == IF winner = "Cancel" THEN "Answer" ELSE "Cancel"
 Plan == <<"Partition", "Send", "Timeout", "Repair", "Hold", "Send", "Timeout",
@@ -9,10 +9,12 @@ Plan == <<"Partition", "Send", "Timeout", "Repair", "Hold", "Send", "Timeout",
           "Send", "Receive", "Apply", "Reply", "Ack", "Send", "Receive", "Apply", "Reply", "Ack", "Reopen">>
 Empty == "None"
 Init == /\ winner \in {"Answer", "Cancel"}
+        /\ refuseFirst \in BOOLEAN
         /\ pc = 1 /\ durable = "WaitingAnswer"
         /\ net = [link |-> "Up", sent |-> Empty, request |-> Empty, result |-> Empty, ack |-> Empty]
 Input == IF pc \in {2,20} THEN Other ELSE winner
-Result == C!JournalResult(durable,net.request)
+Scenario == IF refuseFirst THEN winner \o "Refused" ELSE winner
+Result == IF refuseFirst /\ pc = 11 THEN "WriteFailure" ELSE C!JournalResult(durable,net.request)
 Detail(op) == CASE op = "Send" -> Input
                 [] op = "Receive" -> net.sent
                 [] op = "Apply" -> Result
@@ -41,14 +43,14 @@ Advance == /\ pc <= Len(Plan)
               /\ Ready(op)
               /\ net' = Transfer(op)
               /\ durable' = IF op = "Apply" THEN C!JournalNext(durable,Result) ELSE durable
-              /\ PrintT(<<winner,"E" \o ToString(pc),op,Detail(op),durable,durable'>>)
-           /\ pc' = pc + 1 /\ UNCHANGED winner
+              /\ PrintT(<<Scenario,"E" \o ToString(pc),op,Detail(op),durable,durable'>>)
+           /\ pc' = pc + 1 /\ UNCHANGED <<winner, refuseFirst>>
 Next == Advance \/ (pc > Len(Plan) /\ UNCHANGED v)
 Spec == Init /\ [][Next]_v /\ WF_v(Advance)
 Committed == IF winner = "Answer" THEN "Completed" ELSE "Cancelled"
-OneWinner == durable = IF pc <= 11 THEN "WaitingAnswer" ELSE Committed
+OneWinner == durable = IF pc <= (IF refuseFirst THEN 17 ELSE 11) THEN "WaitingAnswer" ELSE Committed
 ReplySafety == /\ (net.ack # Empty => durable = Committed)
-               /\ (pc = 19 => net.ack = "Duplicate")
+               /\ (pc = 19 => net.ack = IF refuseFirst THEN C!JournalResult("WaitingAnswer",winner) ELSE "Duplicate")
                /\ (pc = 24 => net.ack = "Stale")
                /\ (pc = 13 => net.ack = Empty)
 Drained == <> (pc > Len(Plan) /\ net = [link |-> "Up", sent |-> Empty, request |-> Empty,

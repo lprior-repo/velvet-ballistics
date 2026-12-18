@@ -53,7 +53,6 @@ enum AnswerRefusal {
 }
 
 fn answer_slot(
-    run: RunId,
     events: &[JournalEvent],
     latest: Option<&JournalEvent>,
     artifact: &AcceptedArtifact,
@@ -95,22 +94,17 @@ fn answer_slot(
     {
         return Err(R::ForeignWorkflow);
     }
-    if events
-        .iter()
-        .enumerate()
-        .any(|(i, event)| event.run_id() != run || usize::try_from(event.seq().get()) != Ok(i))
-        || rest.iter().any(|event| {
-            matches!(
-                event,
-                E::RunAccepted { .. }
-                    | E::RunAdmission { .. }
-                    | E::RunAdmissionBudget { .. }
-                    | E::RunFinished { .. }
-                    | E::RunAnswered { .. }
-                    | E::RunKilled { .. }
-            )
-        })
-    {
+    if rest.iter().any(|event| {
+        matches!(
+            event,
+            E::RunAccepted { .. }
+                | E::RunAdmission { .. }
+                | E::RunAdmissionBudget { .. }
+                | E::RunFinished { .. }
+                | E::RunAnswered { .. }
+                | E::RunKilled { .. }
+        )
+    }) {
         return Err(R::InvalidHistory);
     }
     let plan = vb_storage::admission::verify_accepted_artifact_for_policy(artifact, policy)
@@ -126,24 +120,34 @@ impl JournalCommand<'_> {
         journal: &FjallJournal,
         now: impl Fn() -> UtcTimestamp,
     ) -> LifecycleResult<()> {
-        let events = journal
-            .lifecycle_events(run)
-            .map_err(|e| CoreError::ReplayCorruption {
-                code: CoreError::REPLAY_CORRUPTION_CODE,
-                context: format!("failed to read events for run {run:?}: {e}"),
-                timestamp: now(),
-                bead_id: Some(run),
-            })?;
-        let timestamp = now();
-        let event = self.decide(run, &events, timestamp)?;
-        journal
-            .append_strict(&event)
-            .map_err(|error| CoreError::JournalWriteFailure {
-                code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-                context: error.to_string(),
-                timestamp,
-                bead_id: Some(run),
-            })
+        let events =
+            journal
+                .lifecycle_events(run)
+                .map_err(|error| CoreError::ReplayCorruption {
+                    code: CoreError::REPLAY_CORRUPTION_CODE,
+                    context: format!("failed to read events for run {run:?}: {error}"),
+                    timestamp: now(),
+                    bead_id: Some(run),
+                })?;
+        self.execute(run, &events, now(), |event| journal.append_strict(event))?;
+        Ok(())
+    }
+
+    pub fn execute(
+        self,
+        run: RunId,
+        events: &[JournalEvent],
+        timestamp: UtcTimestamp,
+        append: impl FnOnce(&JournalEvent) -> Result<(), vb_storage::JournalError>,
+    ) -> LifecycleResult<JournalEvent> {
+        let event = self.decide(run, events, timestamp)?;
+        append(&event).map_err(|error| CoreError::JournalWriteFailure {
+            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
+            context: error.to_string(),
+            timestamp,
+            bead_id: Some(run),
+        })?;
+        Ok(event)
     }
 
     pub fn decide(
@@ -152,6 +156,18 @@ impl JournalCommand<'_> {
         events: &[JournalEvent],
         timestamp: UtcTimestamp,
     ) -> LifecycleResult<JournalEvent> {
+        if events
+            .iter()
+            .enumerate()
+            .any(|(i, event)| event.run_id() != run || usize::try_from(event.seq().get()) != Ok(i))
+        {
+            return Err(CoreError::ReplayCorruption {
+                code: CoreError::REPLAY_CORRUPTION_CODE,
+                context: "lifecycle history run or sequence mismatch".into(),
+                timestamp,
+                bead_id: Some(run),
+            });
+        }
         let latest = latest_lifecycle_event(events);
         let state = latest.map_or(LifecycleState::Pending, vb_storage::event_to_lifecycle);
         let seq = EventSeq::new(u64::try_from(events.len()).map_err(|_| {
@@ -197,7 +213,7 @@ impl JournalCommand<'_> {
             } => JournalEvent::RunAnswered {
                 run,
                 seq,
-                slot_idx: answer_slot(run, events, latest, artifact, boundary_seq).map_err(
+                slot_idx: answer_slot(events, latest, artifact, boundary_seq).map_err(
                     |reason| CoreError::LifecycleStaleRequest {
                         code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
                         context: format!("{reason:?}"),

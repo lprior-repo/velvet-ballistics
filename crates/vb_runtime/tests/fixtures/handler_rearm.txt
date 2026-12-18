@@ -1,0 +1,6 @@
+ChainedHandlers|1|SFFSSP|Success|-|1|SPPPPP|99|Secret
+ControlNotSucceeded|1|SFPSPP|Refusal|loop rearm requires successful owned backedge|1|SFPSPP|99|Secret
+ForeignHandler|1|SFPSSS|Refusal|loop body step not in rearmable state|1|SFPSSS|99|Secret
+PCMismatch|2|SFPSSP|Refusal|loop rearm requires successful owned backedge|2|SFPSSP|99|Secret
+StartNotSucceeded|1|PFPSSP|Refusal|loop body step not in rearmable state|1|PFPSSP|99|Secret
+SucceededBeforeSharedFailures|1|SSFFSP|Success|-|1|SPPPPP|99|Secret

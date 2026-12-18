@@ -27,6 +27,7 @@ tempfile.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 regex = "=1.12.3"
+quote = "=1.0.45"
 syn = { version = "=2.0.117", features = ["full", "visit", "extra-traits"] }
 vb_core = { path = "../vb_core" }
 vb_storage = { path = "../vb_storage" }

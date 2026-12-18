@@ -161,6 +161,7 @@ vars == <<layer, owner, live>>
 Init == \/ /\ layer = "Step" /\ owner \in {"Frame", "FrameMissingStep"} /\ live \in S!StateNames
         \/ /\ layer = "Lifecycle" /\ owner = "Workflow" /\ live \in Life
         \/ /\ layer = "Journal" /\ owner = "Lifecycle" /\ live \in Life
+        \/ /\ layer = "HistoryGuard" /\ owner \in {"ForeignRun","SequenceGap"} /\ live \in Life \ {"Pending"}
         \/ /\ layer = "AnswerGuard" /\ owner \in AnswerFailures /\ live = "WaitingAnswer"
         \/ /\ layer = "Shard" /\ owner \in Owners /\ live \in Forms(owner)
         \/ /\ layer = "ShardDispatch" /\ owner \in ShardCommands /\ live = "Queued"
@@ -222,6 +223,9 @@ Next == /\ UNCHANGED <<layer,owner>>
         /\ CASE layer = "Step" -> \E n \in S!StateNames : Step(n)
              [] layer = "Lifecycle" -> \E c \in Commands : Command(c)
              [] layer = "Journal" -> \E c \in Commands : Journal(c)
+             [] layer = "HistoryGuard" -> \E c \in Commands :
+                    /\ UNCHANGED live
+                    /\ PrintT(<<layer,owner,live,c,"ReplayCorruption",live'>>)
              [] layer = "AnswerGuard" -> /\ UNCHANGED live
                                           /\ PrintT(<<layer,owner,live,"Answer","Stale",live'>>)
              [] layer = "ShardDispatch" -> RouteStep
@@ -246,5 +250,5 @@ OwnershipStable == [][UNCHANGED <<owner,layer>>]_vars
 TerminalStepStable == [][layer = "Step" /\ live \in {"Failed","Skipped","Cancelled"} => live' = live]_vars
 MissingStepStable == [][owner = "FrameMissingStep" => live' = live]_vars
 JournalClosed == [][layer = "Journal" /\ live \in {"Pending","Completed"} => live' = live]_vars
-AnswerGuardStable == [][layer = "AnswerGuard" => live' = live]_vars
+AnswerGuardStable == [][(layer \in {"AnswerGuard","HistoryGuard"}) => live' = live]_vars
 ====

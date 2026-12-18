@@ -1,6 +1,25 @@
 use super::{ActionReplayTracker, RecoveryError, RecoveryResult};
 use crate::retry_timer::RetryTimerV1;
+#[path = "retry_identity_kernel.rs"]
+mod retry_identity_kernel;
+
 use vb_core::{ActionTicket, SlotIdx, WorkflowDigest};
+
+fn identity(
+    ticket: &ActionTicket,
+    input: SlotIdx,
+    output: SlotIdx,
+) -> retry_identity_kernel::Identity {
+    retry_identity_kernel::Identity {
+        run: ticket.run.get(),
+        incarnation: ticket.run_attempt,
+        capacity: ticket.capacity,
+        sequence: ticket.seq.get(),
+        key: ticket.idempotency_key,
+        input: input.get(),
+        output: output.get(),
+    }
+}
 
 impl ActionReplayTracker {
     pub(crate) fn observe_new_invocation(
@@ -62,13 +81,14 @@ impl ActionReplayTracker {
                 .scheduled_tickets
                 .get(&key)
                 .is_none_or(|old| old.ticket != ticket)
-            || self
-                .retry_attempts
-                .insert(key, timer.next_attempt)
-                .is_some()
         {
             return Err(invalid(ticket));
         }
+        let std::collections::hash_map::Entry::Vacant(grant) = self.retry_attempts.entry(key)
+        else {
+            return Err(invalid(ticket));
+        };
+        grant.insert(timer.next_attempt);
         Ok(())
     }
 
@@ -87,19 +107,15 @@ impl ActionReplayTracker {
             .scheduled_tickets
             .get(&key)
             .ok_or_else(|| invalid(ticket))?;
-        let previous = old.ticket;
-        if !self.failed.contains(&key)
-            || self.completed.contains(&key)
-            || ticket.attempt != next
-            || ticket.run != previous.run
-            || ticket.run_attempt != previous.run_attempt
-            || ticket.capacity != previous.capacity
-            || ticket.idempotency_key != previous.idempotency_key
-            || ticket.seq != previous.seq
-            || old.input != input
-            || old.output != output
-            || old.action_abi_digest != abi
-            || !vb_core::action::action_ticket_has_valid_key(ticket)
+        if !retry_identity_kernel::accepts(
+            self.failed.contains(&key),
+            self.completed.contains(&key),
+            ticket.attempt,
+            next,
+            identity(&ticket, input, output),
+            identity(&old.ticket, old.input, old.output),
+            old.action_abi_digest == abi,
+        ) || !vb_core::action::action_ticket_has_valid_key(ticket)
         {
             return Err(invalid(ticket));
         }

@@ -10,7 +10,7 @@ mod payload;
 type Cases = BTreeMap<String, Vec<String>>;
 type Tree = BTreeMap<String, Cases>;
 
-pub(super) fn check(root: &Path, commands: &[String]) -> Result<(), String> {
+pub(super) fn graph(root: &Path, commands: &[String]) -> Result<BTreeSet<String>, String> {
     let module = parse_source(root, "crates/vb_runtime/src/shard/impl_.rs")?;
     let mut tree = Tree::new();
     let mut payloads = payload::Bindings::new(root, &module)?;
@@ -51,8 +51,7 @@ pub(super) fn check(root: &Path, commands: &[String]) -> Result<(), String> {
     if payloads.rows.len() != commands.len() {
         return Err("missing command payload binding".into());
     }
-    let handlers = handlers::bind(root, &routes)?;
-    routes.extend(handlers);
+    let graph = handlers::bind(root, &mut routes)?;
     routes.extend(payloads.rows);
     compare(&fixture, &routes)?;
     let (_, rest) = fixture.split_once('\n').ok_or("empty dispatch inventory")?;
@@ -82,6 +81,27 @@ pub(super) fn check(root: &Path, commands: &[String]) -> Result<(), String> {
     .any(|row| compare(row, &routes).is_ok())
     {
         return Err("missing or altered command delivery escaped detection".into());
+    }
+    Ok(graph)
+}
+
+pub(super) fn check(root: &Path, commands: &[String]) -> Result<(), String> {
+    let graph = graph(root, commands)?;
+    let path = root.join("crates/vb_runtime/tests/fixtures/shard_handlers.tsv");
+    let fixture = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut rows = fixture.lines();
+    for expected in &graph {
+        if rows.next() != Some(expected.as_str()) {
+            let key = expected
+                .rsplit_once('\t')
+                .map_or(expected.as_str(), |(id, _)| id);
+            return Err(format!(
+                "unbound handler change at {key}; review cargo dst handler-graph"
+            ));
+        }
+    }
+    if rows.next().is_some() {
+        return Err("obsolete handler binding".into());
     }
     Ok(())
 }

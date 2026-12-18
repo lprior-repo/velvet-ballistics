@@ -31,6 +31,13 @@ event="$shard/types/runtime_state.rs"
 action=crates/vb_core/src/action
 retry=verification/verus/retry_attempt.rs
 identity=verification/verus/ipc_strict_admission.rs
+recovery=verification/verus/unsupported_recovery_state.rs
+storage=crates/vb_storage/src
+unsupported="$storage/recovery/types/unsupported.rs"
+retry_id=verification/verus/retry_identity.rs
+kernel="$storage/recovery/retry_identity_kernel.rs"
+taint=verification/verus/taint_lattice.rs
+core=crates/vb_core/src
 admission=crates/vb_runtime/src/recovery/full/admission
 refinement=crates/vb_runtime/src/ipc_refinement.rs
 preflight="$shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs"
@@ -40,12 +47,15 @@ restore="$shard/lifecycle/chunk_001/resume_helpers.rs"
 mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
 mkdir -p "$work/$frame/parts"
 for file in "$identity" "$admission.rs" "$admission/identity.rs" "$refinement" "${admission%/*}.rs" \
+    "$recovery" "$storage/lib.rs" "$storage/recovery/mod.rs" "$storage/recovery/types/mod.rs" "$unsupported" \
+    "$retry_id" "$kernel" "$storage/recovery/retry_authority.rs" "$storage/recovery/types/replay.rs" \
+    "$taint" "$core/lib.rs" "$core/value.rs" "$core/value/taint.rs" \
     "$retry" "$action.rs" "$action/retry.rs" "$preflight" "$shard/lifecycle/chunk_003.rs" \
     "$shard/helpers/mod.rs" "$shard/helpers/retry.rs" "$product.rs" "$product/immediate_retry.rs"; do
     mkdir -p "$work/$(dirname "$file")"
     cp "$file" "$work/$file"
 done
-for file in "$frame.rs" "$frame/transition.rs" "$state_machine" "$marks"; do
+for file in "$frame.rs" "$frame/transition.rs" "$frame/handled_failure_rearm.rs" "$frame/rearm_bounds.rs" "$state_machine" "$marks"; do
     cp "$file" "$work/$file"
 done
 mkdir -p "$work/$shard/impl_parts/chunk_001" "$work/$shard/types" "$work/$shard/lifecycle/chunk_001"
@@ -109,6 +119,12 @@ postcondition_mutant() {
     mv original.rs "$body"
 }
 
+postcondition_mutant "$retry_id" "$kernel" \
+    '&& offered.capacity == scheduled.capacity' '&& offered.capacity >= scheduled.capacity' 'retry accepts extra capacity'
+postcondition_mutant "$recovery" "$unsupported" \
+    '&& !self.pending_timers' '&& self.pending_timers' 'recovery accepts pending timer'
+postcondition_mutant "$taint" "$core/value/taint.rs" \
+    'if a_disc >= b_disc' 'if a_disc <= b_disc' 'taint join downgrades operands'
 postcondition_mutant "$identity" "$admission/identity.rs" \
     'else if !source || !workflow' 'else if !source && !workflow' 'identity accepts a single mismatched workflow'
 postcondition_mutant "$retry" "$action/retry.rs" \
@@ -148,6 +164,29 @@ expect_rejected_binding() {
     fi
     echo "Killed: $1"
 }
+
+cp "$frame/handled_failure_rearm.rs" original.rs
+replace_once "$frame/handled_failure_rearm.rs" 'let mut current = failed;' 'return Ok(()); let mut current = failed;'
+expect_rejected_binding 'rearm accepts before inspecting handler' 'frame rearm guard wiring mismatch'
+mv original.rs "$frame/handled_failure_rearm.rs"
+
+cp "$storage/recovery/retry_authority.rs" original.rs
+replace_once "$storage/recovery/retry_authority.rs" 'identity(&old.ticket, old.input, old.output)' 'identity(&old.ticket, input, output)'
+expect_rejected_binding 'retry compares offered slots to themselves' 'retry identity wiring mismatch'
+mv original.rs "$storage/recovery/retry_authority.rs"
+
+cp "$core/value.rs" original.rs
+replace_once "$core/value.rs" 'mod taint;' '#[path = "shadow.rs"] mod taint;'
+expect_rejected_binding 'production redirects taint' 'taint proof binding mismatch'
+mv original.rs "$core/value.rs"
+
+cp "$recovery" original.rs
+cp "$unsupported" verification/verus/copied_recovery.rs
+replace_once "$recovery" "../../$unsupported" 'copied_recovery.rs'
+verus --no-cheating --crate-type=lib "$recovery"
+expect_rejected_binding 'recovery proof uses private copy' 'recovery proof binding mismatch'
+mv original.rs "$recovery"
+rm verification/verus/copied_recovery.rs
 
 cp "$admission.rs" original.rs
 replace_once "$admission.rs" 'binding.policy_matches,' 'binding.run_id_matches,'

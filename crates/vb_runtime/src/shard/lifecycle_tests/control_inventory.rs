@@ -224,7 +224,7 @@ fn control_inventory_replays_every_tlc_state_operation() -> CaseResult {
                 }
                 counts.0 += 1;
             }
-            ("Journal", "Lifecycle") | ("AnswerGuard", _) => continue,
+            ("Journal", "Lifecycle") | ("AnswerGuard" | "HistoryGuard", _) => continue,
             ("Lifecycle", "Workflow") => {
                 replay_lifecycle(before, op, outcome, after)?;
                 counts.1 += 1;

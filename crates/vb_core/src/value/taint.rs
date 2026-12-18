@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(not(verus_keep_ghost), derive(Serialize, Deserialize))]
 #[repr(u8)]
 #[non_exhaustive]
-#[cfg_attr(verus_keep_ghost, verifier::verify)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub enum Taint {
     Clean = 0,
     DerivedFromSecret = 1,

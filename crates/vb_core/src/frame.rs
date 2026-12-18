@@ -6,6 +6,7 @@ use crate::value::{SlotCell, SlotValue, Taint};
 
 mod checkpoint;
 mod handled_failure_rearm;
+mod rearm_bounds;
 mod transition;
 pub use checkpoint::{CheckpointStepState, RunFrameCheckpointV1, RunFrameCheckpointV1Error};
 pub use transition::{StepState, is_valid_step_state_transition};

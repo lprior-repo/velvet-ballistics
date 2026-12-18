@@ -5,6 +5,8 @@ use std::path::Path;
 use syn::Item;
 
 mod dispatch;
+mod ipc;
+mod journal;
 
 type Key = (String, String, String, String);
 
@@ -17,6 +19,23 @@ struct Domains {
     runtime_states: Vec<String>,
     runtime_events: Vec<String>,
     shard_commands: Vec<String>,
+}
+
+pub(super) fn print_graph(root: &Path) -> Result<(), String> {
+    use std::io::Write;
+    check_source_paths(root)?;
+    let commands = "crates/vb_runtime/src/shard/types/commands.rs";
+    let variants = enum_variants(
+        &parse_source(root, commands)?,
+        "ShardCommand",
+        &root.join(commands),
+    )?;
+    let graph = dispatch::graph(root, &variants)?;
+    let mut out = std::io::stdout().lock();
+    for row in graph {
+        writeln!(out, "{row}").map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 pub(super) fn check(root: &Path) -> Result<(), String> {
@@ -73,6 +92,8 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
 
     let fixture_path = root.join("crates/vb_runtime/tests/fixtures/control_inventory.tsv");
     dispatch::check(root, &domains.shard_commands)?;
+    ipc::check(root)?;
+    journal::check(root)?;
     let fixture = fs::read_to_string(&fixture_path)
         .map_err(|error| format!("cannot read {}: {error}", fixture_path.display()))?;
     let expected = expected_domain(&domains)?;
@@ -100,10 +121,29 @@ fn check_source_paths(root: &Path) -> Result<(), String> {
         ("crates/vb_core/src/lib.rs", &["frame", "workflow"][..]),
         ("crates/vb_core/src/frame.rs", &["transition"][..]),
         ("crates/vb_core/src/workflow/mod.rs", &["lifecycle"][..]),
+        ("crates/vb_storage/src/lib.rs", &["events", "recovery"][..]),
+        ("crates/vb_storage/src/events.rs", &["event"][..]),
+        ("crates/vb_storage/src/recovery/mod.rs", &["replay"][..]),
+        (
+            "crates/vb_storage/src/recovery/replay/mod.rs",
+            &["core"][..],
+        ),
+        ("crates/vb_ipc/src/lib.rs", &["commands", "server"][..]),
+        (
+            "crates/vb_ipc/src/server/mod.rs",
+            &["dispatch", "connection_io", "handlers"][..],
+        ),
+        ("crates/vb_ipc/src/server/handlers/mod.rs", &["runs"][..]),
         ("crates/vb_runtime/src/lib.rs", &["shard"][..]),
         (
             "crates/vb_runtime/src/shard/mod.rs",
-            &["types", "impl_", "lifecycle"][..],
+            &[
+                "types",
+                "impl_",
+                "lifecycle",
+                "transitions",
+                "transitions_cleanup",
+            ][..],
         ),
     ] {
         let file = parse_source(root, path)?;
@@ -179,7 +219,8 @@ fn enum_variants(file: &syn::File, name: &str, path: &Path) -> Result<Vec<String
                 &format!("variant {name}::{}", variant.ident),
                 path,
             )?;
-            if (name != "ShardCommand" && !matches!(&variant.fields, syn::Fields::Unit))
+            if (!matches!(name, "ShardCommand" | "JournalEvent")
+                && !matches!(&variant.fields, syn::Fields::Unit))
                 || variant.discriminant.is_some()
             {
                 return Err(format!(
@@ -242,6 +283,11 @@ fn expected_domain(domains: &Domains) -> Result<BTreeSet<Key>, String> {
     for before in &domains.lifecycle_states {
         for op in &domains.lifecycle_commands {
             expected.insert(key("Journal", "Lifecycle", before, op));
+            if before != "Pending" {
+                for corruption in ["ForeignRun", "SequenceGap"] {
+                    expected.insert(key("HistoryGuard", corruption, before, op));
+                }
+            }
             expected.insert(key("Lifecycle", "Workflow", before, op));
         }
     }
@@ -302,6 +348,7 @@ fn consistent_effect(
 ) -> bool {
     match (layer, owner, result) {
         ("AnswerGuard", _, "Stale")
+        | ("HistoryGuard", _, "ReplayCorruption")
         | ("Step", "FrameMissingStep", "OutOfBounds")
         | ("Step", "Frame", "Invalid")
         | ("Journal", _, "Invalid" | "Stale" | "Duplicate")
