@@ -7,7 +7,8 @@ trap 'rm -rf -- "$work"' EXIT
 rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml "$work/"
 cd "$work"
-export CARGO_TARGET_DIR="$work/target" VB_DST_SEED=0 VB_DST_CASES=1
+export CARGO_TARGET_DIR="$work/target" CARGO_BUILD_BUILD_DIR="$work/target"
+export VB_DST_SEED=0 VB_DST_CASES=1
 source_file=
 
 run_selected_test() {

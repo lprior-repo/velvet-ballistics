@@ -13,7 +13,7 @@ cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml "$work/"
 mkdir "$work/scripts"
 cp scripts/check-wal-sync.sh scripts/dst-wal.rs "$work/scripts/"
 cd "$work"
-export CARGO_TARGET_DIR="$work/target"
+export CARGO_TARGET_DIR="$work/target" CARGO_BUILD_BUILD_DIR="$work/target"
 test_name=queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary
 
 run_crash_test() {

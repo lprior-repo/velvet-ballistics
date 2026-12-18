@@ -26,7 +26,9 @@ verus_native_build() {
   {
     flock --exclusive 9
     verus_native_manifest "$root" > "$evidence/source-before.sha256" || return 1
-    if ! RUSTC="$native_rustc" RUSTC_WRAPPER= CARGO_TARGET_DIR="$root/target/verus-native-build" \
+    local native_target="$root/target/verus-native-build"
+    if ! RUSTC="$native_rustc" RUSTC_WRAPPER= \
+      CARGO_TARGET_DIR="$native_target" CARGO_BUILD_BUILD_DIR="$native_target" \
       rustup run "$native_toolchain" cargo build --manifest-path "$root/Cargo.toml" \
         --locked --offline --lib -p vb_core -p vb_storage --message-format=json \
         > "$evidence/build.jsonl" 2> "$evidence/build.stderr"; then
@@ -45,7 +47,6 @@ verus_native_build() {
       while (<$file>) {
         my $item = decode_json($_);
         next unless $item->{reason} eq "compiler-artifact";
-        # Cargo can place each transitive library in its own build directory.
         for my $path (@{$item->{filenames}}) {
           next unless $path =~ /\.(?:rlib|so|dylib|dll)\z/;
           die "invalid dependency path" unless
