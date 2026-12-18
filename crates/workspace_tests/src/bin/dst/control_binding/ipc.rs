@@ -156,12 +156,7 @@ fn socket(root: &Path) -> Result<(), String> {
             &mut client.read_buffer,
             super::frame_total_len(&request.header)?,
         )?;
-        let response = match request.header.command {
-            command @ (crate::IpcCommand::SubmitRun | crate::IpcCommand::SubmitRunInline) => {
-                handle_socket_submit(command, &payload, runtime, resolver)?
-            }
-            _ => dispatch_command_with_resolver(&request.header, &payload, runtime, resolver),
-        };
+        let response = dispatch_external_command(&request.header, &payload, runtime, resolver)?;
         let close = queue_response(client, registry, request.token, &request.header, &response)?;
         self.shutdown_requested |= matches!(response, IpcResponse::ShuttingDown);
         Ok(close)
@@ -217,6 +212,19 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     let inputs = read("ipc_dispatch")?;
     let handlers = routes(&inputs, &tags)?;
     let file = parse_source(root, "crates/vb_ipc/src/server/dispatch.rs")?;
+    let external: Block = parse_quote!({
+        match header.command {
+            command @ (IpcCommand::SubmitRun | IpcCommand::SubmitRunInline) => {
+                handle_socket_submit(command, payload, runtime, resolver)
+            }
+            _ => Ok(dispatch_command_with_resolver(
+                header, payload, runtime, resolver,
+            )),
+        }
+    });
+    if *function(&file, "dispatch_external_command")? != external {
+        return Err("unbound external IPC durability route".into());
+    }
     let body = function(&file, "dispatch_command_with_resolver")?;
     dispatch(body, handlers.clone())?;
     let mut missing = handlers.clone();

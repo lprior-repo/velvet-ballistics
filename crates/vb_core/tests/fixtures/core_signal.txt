@@ -1,0 +1,15 @@
+Ask|0|0|AwaitingAsk|0|0|Asking|-
+Ask|1|0|AwaitingAsk|0|0|Asking|-
+Do|0|0|AwaitingAction|0|0|Running|-
+Do|1|0|AwaitingAction|0|0|Running|-
+FinishClean|0|0|Continue|1|1|Succeeded|Pending
+FinishClean|1|1|Finished77Clean|1|2|Succeeded|Succeeded
+FinishClean|2|1|Invalid|1|2|Succeeded|Succeeded
+FinishMissing|0|0|Continue|1|1|Succeeded|Pending
+FinishMissing|1|1|Missing0|1|1|Succeeded|Failed
+FinishMissing|2|1|Invalid|1|1|Succeeded|Failed
+FinishSecret|0|0|Continue|1|1|Succeeded|Pending
+FinishSecret|1|1|Finished77Secret|1|2|Succeeded|Succeeded
+FinishSecret|2|1|Invalid|1|2|Succeeded|Succeeded
+Wait|0|0|AwaitingWait|0|0|Waiting|-
+Wait|1|0|AwaitingWait|0|0|Waiting|-

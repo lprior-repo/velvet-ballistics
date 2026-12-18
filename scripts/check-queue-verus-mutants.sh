@@ -36,6 +36,7 @@ storage=crates/vb_storage/src
 unsupported="$storage/recovery/types/unsupported.rs"
 retry_id=verification/verus/retry_identity.rs
 kernel="$storage/recovery/retry_identity_kernel.rs"
+step_budget=verification/verus/step_budget.rs
 taint=verification/verus/taint_lattice.rs
 core=crates/vb_core/src
 admission=crates/vb_runtime/src/recovery/full/admission
@@ -49,6 +50,8 @@ mkdir -p "$work/$frame/parts"
 for file in "$identity" "$admission.rs" "$admission/identity.rs" "$refinement" "${admission%/*}.rs" \
     "$recovery" "$storage/lib.rs" "$storage/recovery/mod.rs" "$storage/recovery/types/mod.rs" "$unsupported" \
     "$retry_id" "$kernel" "$storage/recovery/retry_authority.rs" "$storage/recovery/types/replay.rs" \
+    verification/verus/step_state_machine.rs "$core/engine/step.rs" "$core/engine/signals/outcome.rs" \
+    "$step_budget" "$core/engine.rs" "$core/engine/signals.rs" "$core/engine/signals/budget.rs" \
     "$taint" "$core/lib.rs" "$core/value.rs" "$core/value/taint.rs" \
     "$retry" "$action.rs" "$action/retry.rs" "$preflight" "$shard/lifecycle/chunk_003.rs" \
     "$shard/helpers/mod.rs" "$shard/helpers/retry.rs" "$product.rs" "$product/immediate_retry.rs"; do
@@ -119,6 +122,10 @@ postcondition_mutant() {
     mv original.rs "$body"
 }
 
+postcondition_mutant verification/verus/step_state_machine.rs "$core/engine/signals/outcome.rs" \
+    'EngineSignal::AwaitingAsk => Some(StepState::Asking)' 'EngineSignal::AwaitingAsk => Some(StepState::Waiting)' 'ask mapped to wait'
+postcondition_mutant "$step_budget" "$core/engine/signals/budget.rs" \
+    'remaining.saturating_sub(1)' 'remaining.saturating_sub(2)' 'step budget double charge'
 postcondition_mutant "$retry_id" "$kernel" \
     '&& offered.capacity == scheduled.capacity' '&& offered.capacity >= scheduled.capacity' 'retry accepts extra capacity'
 postcondition_mutant "$recovery" "$unsupported" \
@@ -165,6 +172,14 @@ expect_rejected_binding() {
     echo "Killed: $1"
 }
 
+cp "$core/engine/step.rs" original.rs
+replace_once "$core/engine/step.rs" 'run.write_step_state(pc, state)?;' 'run.mark_succeeded(pc)?;'
+expect_rejected_binding 'signal mark bypass' 'signal mark wiring mismatch'
+mv original.rs "$core/engine/step.rs"
+cp "$core/engine/signals.rs" original.rs
+replace_once "$core/engine/signals.rs" 'budget::take(&mut self.remaining, MAX_STEP_BUDGET)' 'budget::take(&mut self.remaining, u64::MAX)'
+expect_rejected_binding 'step budget limit bypass' 'step budget wiring mismatch'
+mv original.rs "$core/engine/signals.rs"
 cp "$frame/handled_failure_rearm.rs" original.rs
 replace_once "$frame/handled_failure_rearm.rs" 'let mut current = failed;' 'return Ok(()); let mut current = failed;'
 expect_rejected_binding 'rearm accepts before inspecting handler' 'frame rearm guard wiring mismatch'
@@ -388,6 +403,22 @@ cp "$budget.rs" original.rs
 replace_once "$budget.rs" '!dimension::fits(requested, available)' 'requested >= available'
 expect_rejected_binding 'budget bypasses comparison' 'reservation wiring mismatch'
 mv original.rs "$budget.rs"
+
+decoy_module() {
+    local wrapper=$1 kernel=$2 module=$3 label=$4 path_attr
+    path_attr="#[path = \"../../$kernel\"]"
+    cp "$wrapper" original.rs
+    cp "$kernel" "verification/verus/$module.rs"
+    replace_once "$wrapper" "$path_attr" "const _: &str = r#\"$path_attr mod $module;\"#;"
+    verus --no-cheating --crate-type=lib "$wrapper"
+    expect_rejected_binding "$label path appears only in a string" "$label proof path mismatch"
+    mv original.rs "$wrapper"
+    rm "verification/verus/$module.rs"
+}
+
+decoy_module "$proof" "$group/selection.rs" selection queue
+decoy_module "$reservations" "$budget/dimension.rs" dimension reservation
+decoy_module "$timer" "$shard/timer_authority.rs" authority timer
 
 cp "$reservations" original.rs
 cp "$budget/dimension.rs" verification/verus/shadow.rs

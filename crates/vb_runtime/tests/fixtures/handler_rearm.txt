@@ -1,6 +1,16 @@
+BodyAsking|1|SFASSP|Refusal|loop body step not in rearmable state|1|SFASSP|99|Secret
+BodyCancelled|1|SFCSSP|Refusal|loop body step not in rearmable state|1|SFCSSP|99|Secret
+BodyFailed|1|SFFSSP|Refusal|loop body step not in rearmable state|1|SFFSSP|99|Secret
+BodyPending|1|SFPSSP|Success|-|1|SPPPPP|99|Secret
+BodyRunning|1|SFRSSP|Refusal|loop body step not in rearmable state|1|SFRSSP|99|Secret
+BodySkipped|1|SFKSSP|Refusal|loop body step not in rearmable state|1|SFKSSP|99|Secret
+BodySucceeded|1|SFSSSP|Success|-|1|SPPPPP|99|Secret
+BodyWaiting|1|SFWSSP|Refusal|loop body step not in rearmable state|1|SFWSSP|99|Secret
 ChainedHandlers|1|SFFSSP|Success|-|1|SPPPPP|99|Secret
 ControlNotSucceeded|1|SFPSPP|Refusal|loop rearm requires successful owned backedge|1|SFPSPP|99|Secret
 ForeignHandler|1|SFPSSS|Refusal|loop body step not in rearmable state|1|SFPSSS|99|Secret
+HandlerAndControlPending|1|SFPPPP|Refusal|loop rearm requires successful owned backedge|1|SFPPPP|99|Secret
+HandlerPending|1|SFPPSP|Refusal|loop body step not in rearmable state|1|SFPPSP|99|Secret
 PCMismatch|2|SFPSSP|Refusal|loop rearm requires successful owned backedge|2|SFPSSP|99|Secret
 StartNotSucceeded|1|PFPSSP|Refusal|loop body step not in rearmable state|1|PFPSSP|99|Secret
 SucceededBeforeSharedFailures|1|SSFFSP|Success|-|1|SPPPPP|99|Secret

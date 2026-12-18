@@ -277,6 +277,7 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows()
     struct AskAnswerBatchFailsOnce {
         run: RunId,
         fail_index: usize,
+        batches: std::sync::Mutex<Vec<(EventSeq, usize)>>,
         failed: std::sync::atomic::AtomicBool,
         events: std::sync::Mutex<Vec<RuntimeJournalEvent>>,
     }
@@ -348,7 +349,7 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows()
         fn append_sequenced_batch(
             &self,
             events: &[RuntimeJournalEvent],
-            _start_seq: vb_storage::EventSeq,
+            start_seq: vb_storage::EventSeq,
         ) -> crate::RuntimeResult<()> {
             for (index, event) in events.iter().enumerate() {
                 if self.fail_index == index
@@ -360,6 +361,10 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows()
                     });
                 }
             }
+            self.batches
+                .lock()
+                .map_err(|_| RuntimeError::JournalPoisoned)?
+                .push((start_seq, events.len()));
             self.events
                 .lock()
                 .map_err(|_| RuntimeError::JournalPoisoned)?
@@ -372,161 +377,225 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows()
         }
     }
 
-    for (fail_index, run, ipc) in [
-        (0, RunId::new(50_041), false),
-        (1, RunId::new(50_042), false),
-        (2, RunId::new(50_043), false),
-        (0, RunId::new(50_044), true),
-        (1, RunId::new(50_045), true),
-        (2, RunId::new(50_046), true),
-    ] {
-        let journal = std::sync::Arc::new(AskAnswerBatchFailsOnce {
-            run,
-            fail_index,
-            failed: std::sync::atomic::AtomicBool::new(false),
-            events: std::sync::Mutex::new(Vec::new()),
-        });
-        let shared: SharedRuntimeJournal = journal.clone();
-        let mut shard = Shard::new_with_journal(small_config(), shared)?;
-        submit_run(
-            &mut shard,
-            run,
-            require_workflow("ask", ask_workflow())
-                .map_err(proptest::test_runner::TestCaseError::fail)?,
-            &[],
-        );
-        let ticket = shard
-            .lookup_pending_ask_ticket(run, StepIdx::new(2))
-            .ok_or_else(|| {
-                proptest::test_runner::TestCaseError::fail("suspended ask must issue a ticket")
-            })?;
-        let answer = AskAnswer {
-            ticket,
-            answer_slot: SlotIdx::new(2),
-            value: SlotValue::I64(77),
-            taint: Taint::Clean,
-            encoded_len: 0,
-        };
-        let command = if ipc {
-            ShardCommand::IpcAskAnswered { answer }
-        } else {
-            ShardCommand::AskAnswered { answer }
-        };
-        let frame_before = shard
-            .run_state_get(run)
-            .ok_or_else(|| {
-                proptest::test_runner::TestCaseError::fail(
-                    "run should remain active after ask suspension",
-                )
-            })?
-            .frame
-            .clone();
-        let timers_before = shard.pending_timer_clone();
-        let counters_before = shard.counters().snapshot();
-        let seq_before = shard.journal_sequences.get(&run).copied();
-        let journal_before = journal
-            .snapshot()
-            .map_err(proptest::test_runner::TestCaseError::fail)?;
-        let trace_before = shard
-            .trace_ring()
-            .snapshot_for_run(run, shard.trace_ring().capacity());
-
-        proptest::prop_assert_eq!(shard.enqueue(command.clone()), Ok(()));
-        let result = shard.tick();
-        proptest::prop_assert!(
-            matches!(
-                &result,
-                Err(RuntimeError::StorageJournalAppend { source })
-                    if matches!(source.as_ref(), vb_storage::JournalError::WriteLockPoisoned)
-            ),
-            "expected typed StorageJournalAppend(WriteLockPoisoned), got {result:?}"
-        );
-        let frame_after = shard
-            .run_state_get(run)
-            .ok_or_else(|| {
-                proptest::test_runner::TestCaseError::fail(
-                    "run must remain active after rejected ask answer",
-                )
-            })?
-            .frame
-            .clone();
-        proptest::prop_assert_eq!(frame_after, frame_before, "frame must be unchanged");
-        proptest::prop_assert_eq!(
-            shard.lookup_pending_ask_ticket(run, StepIdx::new(2)),
-            Some(ticket)
-        );
-        proptest::prop_assert_eq!(shard.pending_timer_clone(), timers_before);
-        proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
-        proptest::prop_assert_eq!(shard.journal_sequences.get(&run).copied(), seq_before);
-        proptest::prop_assert_eq!(
-            journal
-                .snapshot()
-                .map_err(proptest::test_runner::TestCaseError::fail)?,
-            journal_before,
-            "{}",
-            format_args!("failed batch index {fail_index} must not append partial answer rows")
-        );
-        proptest::prop_assert_eq!(
-            shard
-                .trace_ring()
-                .snapshot_for_run(run, shard.trace_ring().capacity()),
-            trace_before,
-            "trace ring must be unchanged"
-        );
-
-        proptest::prop_assert_eq!(shard.enqueue(command), Ok(()));
-        proptest::prop_assert_eq!(shard.tick(), Ok(true));
-        proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
-        proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
-        let journal_after_retry = journal
-            .snapshot()
-            .map_err(proptest::test_runner::TestCaseError::fail)?;
-        proptest::prop_assert_eq!(
-            journal_after_retry
-                .iter()
-                .filter(|event| {
-                    matches!(
-                        event,
-                        RuntimeJournalEvent::SlotWritten { run: event_run, slot, .. }
-                            if *event_run == run && *slot == SlotIdx::new(2)
-                    )
-                })
-                .count(),
-            1,
-            "retry must append exactly one SlotWritten answer row"
-        );
-        proptest::prop_assert_eq!(
-            journal_after_retry
-                .iter()
-                .filter(|event| {
-                    matches!(
-                        event,
-                        RuntimeJournalEvent::AskAnswered { run: event_run, step, slot }
-                            if *event_run == run
-                                && *step == StepIdx::new(2)
-                                && *slot == SlotIdx::new(2)
-                    )
-                })
-                .count(),
-            1,
-            "retry must append exactly one AskAnswered row"
-        );
-        proptest::prop_assert_eq!(
-            journal_after_retry
-                .iter()
-                .filter(|event| {
-                    matches!(
-                        event,
-                        RuntimeJournalEvent::StepSucceeded { run: event_run, step, output, .. }
-                            if *event_run == run
-                                && *step == StepIdx::new(2)
-                                && *output == SlotIdx::new(2)
-                    )
-                })
-                .count(),
-            1,
-            "retry must append exactly one StepSucceeded answer row"
-        );
+    use RuntimeJournalEvent as E;
+    use proptest::test_runner::TestCaseError;
+    use vb_storage::EventSeq;
+    let mut rows = std::collections::BTreeSet::new();
+    for row in include_str!("../../../tests/fixtures/ask_commit.txt").lines() {
+        proptest::prop_assert!(rows.insert(row), "duplicate ask commit: {}", row);
     }
+    let faults = [
+        "Batch0",
+        "Batch1",
+        "Batch2",
+        "OutsideAnswer",
+        "OutsideResume",
+        "Oversize",
+        "Secret",
+        "SecretOversize",
+        "Stale",
+        "StaleOversize",
+        "StaleSecret",
+        "WrongAnswer",
+        "WrongResume",
+        "WrongRun",
+        "WrongStep",
+        "WrongTicketSlot",
+    ];
+    let run = RunId::new(50_041);
+    let slot = SlotIdx::new(2);
+    let step = StepIdx::new(2);
+    let max = ResourceContract::DEFAULT.max_ipc_payload_bytes;
+    for channel in ["Direct", "Ipc"] {
+        for fault in faults {
+            let fail_index = match fault {
+                "Batch0" => 0,
+                "Batch1" => 1,
+                "Batch2" => 2,
+                _ => usize::MAX,
+            };
+            let journal = std::sync::Arc::new(AskAnswerBatchFailsOnce {
+                run,
+                fail_index,
+                failed: std::sync::atomic::AtomicBool::new(false),
+                events: std::sync::Mutex::new(Vec::new()),
+                batches: std::sync::Mutex::new(Vec::new()),
+            });
+            let shared: SharedRuntimeJournal = journal.clone();
+            let mut shard = Shard::new_with_journal(small_config(), shared)?;
+            submit_run(
+                &mut shard,
+                run,
+                require_workflow("ask", ask_workflow()).map_err(TestCaseError::fail)?,
+                &[],
+            );
+            let ticket = shard
+                .lookup_pending_ask_ticket(run, step)
+                .ok_or_else(|| TestCaseError::fail("missing ask"))?;
+            let seq = shard.journal_sequence_for(run);
+            let valid =
+                AskAnswer::with_encoded_len(ticket, slot, SlotValue::I64(77), Taint::Clean, max);
+            let mut rejected = valid;
+            match fault {
+                "Batch0" | "Batch1" | "Batch2" => {}
+                "WrongRun" => rejected.ticket.run = RunId::new(70_701),
+                "WrongStep" => rejected.ticket.ask_step = StepIdx::ZERO,
+                "WrongResume" => rejected.ticket.resume_step = StepIdx::new(4),
+                "OutsideResume" => rejected.ticket.resume_step = StepIdx::new(5),
+                "WrongAnswer" => rejected.answer_slot = SlotIdx::ZERO,
+                "OutsideAnswer" => rejected.answer_slot = SlotIdx::new(3),
+                "WrongTicketSlot" => rejected.ticket.answer_slot = SlotIdx::ZERO,
+                "Stale" | "StaleSecret" | "StaleOversize" => {
+                    rejected.ticket.boundary_seq = EventSeq::ZERO
+                }
+                "Secret" | "Oversize" | "SecretOversize" => {}
+                _ => return Err(TestCaseError::fail(fault)),
+            }
+            if fault.contains("Secret") {
+                rejected.taint = Taint::Secret;
+            }
+            if fault.contains("Oversize") {
+                rejected.encoded_len = max + 1;
+            }
+            for (phase, answer) in [rejected, valid, valid].into_iter().enumerate() {
+                let frame = shard.run_state_get(run).map(|s| s.frame.clone());
+                let timers = shard.pending_timer_clone();
+                let counters = shard.counters().snapshot();
+                let before = journal.snapshot().map_err(TestCaseError::fail)?;
+                let trace = shard
+                    .trace_ring()
+                    .snapshot_for_run(run, shard.trace_ring().capacity());
+                let previous_seq = shard.journal_sequences.get(&run).copied();
+                let command = if channel == "Ipc" {
+                    ShardCommand::IpcAskAnswered { answer }
+                } else {
+                    ShardCommand::AskAnswered { answer }
+                };
+                proptest::prop_assert_eq!(shard.enqueue(command), Ok(()));
+                let result = match shard.tick() {
+                    Ok(true) => "Ok",
+                    Err(RuntimeError::StorageJournalAppend { source })
+                        if matches!(
+                            source.as_ref(),
+                            vb_storage::JournalError::WriteLockPoisoned
+                        ) =>
+                    {
+                        "AppendFailed"
+                    }
+                    Err(RuntimeError::RunNotFound) => "NotFound",
+                    Err(RuntimeError::InvalidActionCompletion) => "Invalid",
+                    Err(RuntimeError::SecretResultNotAllowed) => "Secret",
+                    Err(RuntimeError::IpcPayloadSizeExceeded { size, max: limit })
+                        if limit == max && size == max + 1 =>
+                    {
+                        "TooLarge"
+                    }
+                    other => {
+                        return Err(TestCaseError::fail(format!(
+                            "{channel} {fault} {phase}: {other:?}"
+                        )));
+                    }
+                };
+                let after = journal.snapshot().map_err(TestCaseError::fail)?;
+                let pending = shard.lookup_pending_ask_ticket(run, step);
+                let effects = if phase == 1 {
+                    let value = postcard::to_allocvec(&SlotValue::I64(77))
+                        .map_err(|e| TestCaseError::fail(e.to_string()))?;
+                    let expected = [
+                        E::SlotWritten {
+                            run,
+                            slot,
+                            value,
+                            taint: Taint::Clean,
+                            extra: None,
+                        },
+                        E::AskAnswered { run, step, slot },
+                        E::StepSucceeded {
+                            run,
+                            step,
+                            output: slot,
+                            attempt: 1,
+                        },
+                        E::StepStarted {
+                            run,
+                            step: StepIdx::new(3),
+                            attempt: 1,
+                        },
+                        E::StepSucceeded {
+                            run,
+                            step: StepIdx::new(3),
+                            output: SlotIdx::ZERO,
+                            attempt: 1,
+                        },
+                        E::StepStarted {
+                            run,
+                            step: StepIdx::new(4),
+                            attempt: 1,
+                        },
+                        E::StepSucceeded {
+                            run,
+                            step: StepIdx::new(4),
+                            output: SlotIdx::ZERO,
+                            attempt: 1,
+                        },
+                        E::RunFinished {
+                            run,
+                            result: slot,
+                            attempt: 1,
+                        },
+                    ];
+                    proptest::prop_assert_eq!(after.get(..before.len()), Some(before.as_slice()));
+                    proptest::prop_assert_eq!(after.get(before.len()..), Some(expected.as_slice()));
+                    proptest::prop_assert!(shard.run_state_get(run).is_none());
+                    "W2=77,A2,Y2:2,B3,Y3:0,B4,Y4:0,Done2"
+                } else {
+                    proptest::prop_assert_eq!(after, before);
+                    proptest::prop_assert_eq!(
+                        shard.run_state_get(run).map(|s| &s.frame),
+                        frame.as_ref()
+                    );
+                    proptest::prop_assert_eq!(shard.pending_timer_clone(), timers);
+                    proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
+                    proptest::prop_assert_eq!(
+                        shard.journal_sequences.get(&run).copied(),
+                        previous_seq
+                    );
+                    proptest::prop_assert_eq!(
+                        shard
+                            .trace_ring()
+                            .snapshot_for_run(run, shard.trace_ring().capacity()),
+                        trace
+                    );
+                    "-,-,-,-,-,-,-,-"
+                };
+                let completed = shard.counters().snapshot().runs_completed;
+                let boolean = |b| if b { "TRUE" } else { "FALSE" };
+                let row = format!(
+                    "{channel}|{fault}|{phase}|{result}|{}|{}|{completed}|{effects}",
+                    boolean(pending.is_some()),
+                    boolean(shard.pending_timer_count() == 1)
+                );
+                proptest::prop_assert!(rows.remove(row.as_str()), "unmodeled ask commit: {}", row);
+                proptest::prop_assert_eq!(pending, (phase == 0).then_some(ticket));
+                proptest::prop_assert_eq!(shard.pending_timer_count(), usize::from(phase == 0));
+                let batches = journal
+                    .batches
+                    .lock()
+                    .map_err(|_| TestCaseError::fail("journal poisoned"))?;
+                let suffix = batches
+                    .iter()
+                    .copied()
+                    .filter(|(s, _)| s.get() >= seq.get())
+                    .collect::<Vec<_>>();
+                let expected = if phase == 0 {
+                    vec![]
+                } else {
+                    vec![(seq, 3), (EventSeq::new(seq.get() + 3), 5)]
+                };
+                proptest::prop_assert_eq!(suffix, expected);
+            }
+        }
+    }
+    proptest::prop_assert!(rows.is_empty(), "missing deliveries: {:?}", rows);
     Ok(())
 }

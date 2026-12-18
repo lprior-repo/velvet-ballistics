@@ -83,7 +83,7 @@ fn timer_next_step(state: &crate::shard::types::RunState, step: StepIdx) -> Runt
 }
 
 pub fn wall_clock_millis_since_epoch() -> Option<u64> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-util"))]
     if let Some(millis) = test_wall_clock_millis() {
         return millis;
     }
@@ -106,13 +106,13 @@ fn clock_unavailable() -> RuntimeError {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-util"))]
 thread_local! {
     static TEST_WALL_CLOCK_MILLIS: core::cell::Cell<Option<Option<u64>>> =
         const { core::cell::Cell::new(None) };
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-util"))]
 fn test_wall_clock_millis() -> Option<Option<u64>> {
     TEST_WALL_CLOCK_MILLIS.with(|cell| cell.get())
 }
@@ -150,14 +150,14 @@ pub(crate) fn install_wall_clock_millis_guard(millis: u64) -> WallClockGuard {
 
 #[inline]
 pub(crate) fn monotonic_now() -> std::time::Instant {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-util"))]
     if let Some(now) = TEST_INSTANT.get() {
         return now;
     }
     std::time::Instant::now()
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-util"))]
 thread_local! {
     static TEST_INSTANT: core::cell::Cell<Option<std::time::Instant>> =
         const { core::cell::Cell::new(None) };
@@ -165,8 +165,8 @@ thread_local! {
 
 /// Pin both clocks for one synchronous scheduler operation. Nested operations
 /// restore the caller's clocks on every exit, including unwinding.
-#[cfg(test)]
-pub(crate) fn with_test_time<R>(
+#[cfg(any(test, feature = "test-util"))]
+pub fn with_test_time<R>(
     instant: std::time::Instant,
     wall_ms: Option<u64>,
     f: impl FnOnce() -> R,

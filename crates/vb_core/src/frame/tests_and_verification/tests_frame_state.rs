@@ -10,7 +10,7 @@
                 *frame.states.get_mut(1).ok_or("second step missing")? = from;
                 let mut expected = frame.clone();
                 let result = frame.write_step_state(StepIdx::new(1), to);
-                if crate::frame::is_valid_step_state_transition(from, to) {
+                if crate::kani_step_state_transition::transition_contract(from, to) {
                     check_assert_eq!(result, Ok(()));
                     *expected.states.get_mut(1).ok_or("second step missing")? = to;
                 } else {
@@ -37,11 +37,8 @@
     }
 
     #[test]
-    fn reinitialize_resets_all_hot_state_for_new_run() {
-        let mut frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 2) {
-            Ok(frame) => frame,
-            Err(_) => return,
-        };
+    fn reinitialize_resets_all_hot_state_for_new_run() -> Result<(), CoreError> {
+        let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 2)?;
         assert_eq!(frame.mark_running(StepIdx::new(1)), Ok(()));
         assert_eq!(frame.mark_succeeded(StepIdx::new(1)), Ok(()));
         assert_eq!(
@@ -72,14 +69,13 @@
                 slot: SlotIdx::ZERO
             })
         );
+        Ok(())
     }
 
     #[test]
-    fn reinitialize_rejects_dimension_mismatch_without_mutating_frame() {
-        let mut frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 2) {
-            Ok(frame) => frame,
-            Err(_) => return,
-        };
+    fn reinitialize_rejects_dimension_mismatch_without_mutating_frame() -> Result<(), CoreError> {
+        let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 2)?;
+        let before = frame.clone();
 
         assert_eq!(
             frame.reinitialize(RunId::new(2), StepIdx::ZERO, 4, 2),
@@ -88,9 +84,8 @@
             })
         );
 
-        assert_eq!(frame.run_id(), RunId::new(1));
-        assert_eq!(frame.step_count(), 3);
-        assert_eq!(frame.slot_count(), 2);
+        assert_eq!(frame, before);
+        Ok(())
     }
 
 
@@ -134,20 +129,11 @@
 
 
     #[test]
-    fn frame_new_slot_count_zero_creates_valid_frame_with_empty_slots() {
-        let frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 0) {
-            Ok(frame) => frame,
-            Err(error) => {
-                assert_eq!(
-                    error,
-                    CoreError::SlotOutOfBounds {
-                        slot: SlotIdx::ZERO
-                    }
-                );
-                return;
-            }
-        };
-        assert_eq!(frame.slot_count(), 0);
+    fn frame_new_slot_count_zero_creates_valid_frame_with_empty_slots() -> Result<(), Box<dyn std::error::Error>> {
+        let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 0)?;
+        check_assert_eq!(frame.slot_count(), 0);
+        check_assert_eq!(frame.read_slot(SlotIdx::ZERO), Err(CoreError::SlotOutOfBounds { slot: SlotIdx::ZERO }));
+        Ok(())
     }
 
 
@@ -216,101 +202,113 @@
 
 
     #[test]
-    fn frame_step_state_out_of_bounds_returns_error() {
-        let frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1) {
-            Ok(frame) => frame,
-            Err(_) => return,
-        };
-
-        let result = frame.step_state(StepIdx::new(10));
-        assert_eq!(
-            result,
-            Err(CoreError::StepStateOutOfBounds {
-                step: StepIdx::new(10)
-            })
-        );
+    fn frame_step_state_out_of_bounds_returns_error() -> Result<(), CoreError> {
+        let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
+        let step = StepIdx::new(10);
+        assert_eq!(frame.step_state(step), Err(CoreError::StepStateOutOfBounds { step }));
+        Ok(())
     }
 
     #[test]
-    fn frame_mark_running_out_of_bounds_returns_step_state_out_of_bounds() {
-        let mut frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1) {
-            Ok(frame) => frame,
-            Err(_) => return,
-        };
-
-        let result = frame.mark_running(StepIdx::new(100));
-        assert_eq!(
-            result,
-            Err(CoreError::StepStateOutOfBounds {
-                step: StepIdx::new(100)
-            })
-        );
-    }
-
-
-    #[test]
-    fn frame_read_slot_out_of_bounds_returns_slot_out_of_bounds() {
-        let frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2) {
-            Ok(frame) => frame,
-            Err(_) => return,
-        };
-
-        let result = frame.read_slot(SlotIdx::new(5));
-        assert_eq!(
-            result,
-            Err(CoreError::SlotOutOfBounds {
-                slot: SlotIdx::new(5)
-            })
-        );
+    fn frame_mark_running_out_of_bounds_returns_step_state_out_of_bounds() -> Result<(), CoreError> {
+        let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
+        let step = StepIdx::new(100);
+        assert_eq!(frame.mark_running(step), Err(CoreError::StepStateOutOfBounds { step }));
+        Ok(())
     }
 
     #[test]
-    fn frame_write_slot_out_of_bounds_returns_slot_out_of_bounds() {
-        let mut frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2) {
-            Ok(frame) => frame,
-            Err(_) => return,
-        };
-
-        let result = frame.write_slot(SlotIdx::new(5), SlotValue::Bool(true));
-        assert_eq!(
-            result,
-            Err(CoreError::SlotOutOfBounds {
-                slot: SlotIdx::new(5)
-            })
-        );
+    fn frame_read_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), CoreError> {
+        let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
+        let slot = SlotIdx::new(5);
+        assert_eq!(frame.read_slot(slot), Err(CoreError::SlotOutOfBounds { slot }));
+        Ok(())
     }
 
-
     #[test]
-    fn frame_read_uninitialized_slot_returns_slot_uninitialized() {
-        let frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2) {
-            Ok(frame) => frame,
-            Err(_) => return,
-        };
-
-        let result = frame.read_slot(SlotIdx::ZERO);
-        assert_eq!(
-            result,
-            Err(CoreError::SlotUninitialized {
-                slot: SlotIdx::ZERO
-            })
-        );
+    fn frame_write_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), CoreError> {
+        let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
+        let slot = SlotIdx::new(5);
+        assert_eq!(frame.write_slot(slot, SlotValue::Bool(true)), Err(CoreError::SlotOutOfBounds { slot }));
+        Ok(())
     }
 
+    #[test]
+    fn frame_read_uninitialized_slot_returns_slot_uninitialized() -> Result<(), CoreError> {
+        let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
+        let slot = SlotIdx::ZERO;
+        assert_eq!(frame.read_slot(slot), Err(CoreError::SlotUninitialized { slot }));
+        Ok(())
+    }
 
     #[test]
-    fn frame_increment_executed_overflow_returns_step_counter_overflow() -> Result<(), Box<dyn std::error::Error>> {
-        let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1)?;
-
-        (0..100).try_for_each(|_| frame.increment_executed())?;
-        check_assert_eq!(frame.executed(), 100);
-
-        let max_frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1);
-        check_assert_eq!(max_frame.as_ref().map(RunFrame::step_count), Ok(2));
-        check_assert_eq!(max_frame.as_ref().map(RunFrame::slot_count), Ok(1));
-        check_assert_eq!(max_frame.as_ref().map(RunFrame::pc), Ok(StepIdx::ZERO));
-        check_assert_eq!(max_frame.as_ref().map(RunFrame::executed), Ok(0));
-
+    fn frame_accounting_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
+        use crate::errors::InvariantKind;
+        let mut rows = include_str!("../../../tests/fixtures/frame_accounting.txt").lines();
+        for scenario in ["Counter", "Cursor", "Lanes"] {
+            let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1)?;
+            frame.write_slot_with_taint(SlotIdx::ZERO, SlotValue::I64(7), Taint::Secret)?;
+            frame.mark_running(StepIdx::ZERO)?;
+            frame.charge_executed(u64::MAX - 2)?;
+            check_assert_eq!(frame.executed(), u64::MAX - 2);
+            for turn in 1..=8 {
+                let row = rows.next().ok_or("missing frame transition")?;
+                let mut fields = row.split('|');
+                let [Some(name), Some(index), Some(op), Some(arg), Some(result), Some(pc),
+                     Some(room), Some(active), Some(limit), None] = std::array::from_fn(|_| fields.next())
+                else {
+                    return Err(format!("malformed frame transition {row}").into());
+                };
+                check_assert_eq!((name, index.parse::<u16>()?), (scenario, turn));
+                let n = arg.parse::<u16>()?;
+                let mut expected = frame.clone();
+                expected.pc = StepIdx::new(pc.parse()?);
+                expected.executed = u64::MAX - room.parse::<u64>()?;
+                expected.parallel_in_flight = active.parse()?;
+                expected.max_parallel_in_flight = limit.parse()?;
+                let before_limit = frame.max_parallel_in_flight();
+                let effect = match op {
+                    "charge_executed" => frame.charge_executed(u64::from(n)),
+                    "increment_executed" if n == 1 => frame.increment_executed(),
+                    "set_pc" => frame.set_pc(StepIdx::new(n)),
+                    "set_max_parallel_in_flight" => Ok(frame.set_max_parallel_in_flight(n)),
+                    "add_parallel_in_flight" => frame.add_parallel_in_flight(n),
+                    "sub_parallel_in_flight" => frame.sub_parallel_in_flight(n),
+                    "increment_executed_checked" | "set_pc_checked" => {
+                        let actual = if op == "set_pc_checked" {
+                            frame.set_pc_checked(StepIdx::new(n))
+                        } else {
+                            check_assert_eq!(n, 1);
+                            frame.increment_executed_checked()
+                        };
+                        check_assert_eq!(actual, match result {
+                            "Ok" => Some(()),
+                            "None" => None,
+                            _ => return Err(format!("wrong optional result {row}").into()),
+                        });
+                        check_assert_eq!(&frame, &expected, "{row}");
+                        continue;
+                    }
+                    _ => return Err(format!("unknown accounting operation {row}").into()),
+                };
+                let disposition = match result {
+                    "Ok" => Ok(()),
+                    "CounterOverflow" => Err(CoreError::StepCounterOverflow),
+                    "InvalidPC" => Err(CoreError::InvalidProgramCounter { step: StepIdx::new(n) }),
+                    "Limit" => Err(CoreError::ParallelLimitExceeded { limit: before_limit }),
+                    "Overflow" => Err(CoreError::InternalInvariantViolation {
+                        reason: InvariantKind::ParallelInFlightOverflow,
+                    }),
+                    "Underflow" => Err(CoreError::InternalInvariantViolation {
+                        reason: InvariantKind::ParallelInFlightUnderflow,
+                    }),
+                    _ => return Err(format!("unknown accounting disposition {row}").into()),
+                };
+                check_assert_eq!(effect, disposition, "{row}");
+                check_assert_eq!(&frame, &expected, "{row}");
+            }
+        }
+        check_assert_eq!(rows.next(), None);
         Ok(())
     }
 
@@ -369,19 +367,11 @@
 
 
     #[test]
-    fn frame_read_taint_out_of_bounds_returns_slot_out_of_bounds() {
-        let frame = match RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2) {
-            Ok(frame) => frame,
-            Err(_) => return,
-        };
-
-        let result = frame.read_taint(SlotIdx::new(10));
-        assert_eq!(
-            result,
-            Err(CoreError::SlotOutOfBounds {
-                slot: SlotIdx::new(10)
-            })
-        );
+    fn frame_read_taint_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), CoreError> {
+        let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
+        let slot = SlotIdx::new(10);
+        assert_eq!(frame.read_taint(slot), Err(CoreError::SlotOutOfBounds { slot }));
+        Ok(())
     }
 
 

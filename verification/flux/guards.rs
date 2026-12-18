@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+#[path = "../../crates/vb_core/src/engine/signals/budget.rs"]
+mod budget;
 #[path = "../../crates/vb_core/src/budget/dimension.rs"]
 mod dimension;
 #[path = "../../crates/vb_core/src/frame/rearm_bounds.rs"]

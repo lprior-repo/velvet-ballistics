@@ -22,14 +22,32 @@ pub fn serve_ipc_with_resolver(
     server.poll_once_with_resolver(runtime, timeout, resolver)
 }
 
+use super::handlers::runs::handle_socket_submit;
 use super::handlers::{
     handle_answer_ask, handle_cancel_run, handle_complete_action, handle_fail_action,
     handle_health, handle_inspect_pending_ask, handle_inspect_run, handle_list_events,
-    handle_shutdown, handle_submit_bound_gate_decision, handle_submit_run, handle_submit_run_inline,
+    handle_shutdown, handle_submit_bound_gate_decision, handle_submit_run,
+    handle_submit_run_inline,
 };
 use super::trace::handle_drain_trace;
 use crate::IpcCommand;
 use crate::server::IpcResponse;
+
+pub fn dispatch_external_command(
+    header: &crate::IpcFrameHeader,
+    payload: &[u8],
+    runtime: &mut Runtime,
+    resolver: Option<&mut dyn WorkflowResolver>,
+) -> Result<IpcResponse, IpcServerError> {
+    match header.command {
+        command @ (IpcCommand::SubmitRun | IpcCommand::SubmitRunInline) => {
+            handle_socket_submit(command, payload, runtime, resolver)
+        }
+        _ => Ok(dispatch_command_with_resolver(
+            header, payload, runtime, resolver,
+        )),
+    }
+}
 
 #[cfg(test)]
 pub fn dispatch_command(

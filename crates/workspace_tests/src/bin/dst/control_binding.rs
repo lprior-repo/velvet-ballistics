@@ -5,8 +5,10 @@ use std::path::Path;
 use syn::Item;
 
 mod dispatch;
+pub(super) mod engine;
 mod ipc;
 mod journal;
+mod source;
 
 type Key = (String, String, String, String);
 
@@ -22,7 +24,6 @@ struct Domains {
 }
 
 pub(super) fn print_graph(root: &Path) -> Result<(), String> {
-    use std::io::Write;
     check_source_paths(root)?;
     let commands = "crates/vb_runtime/src/shard/types/commands.rs";
     let variants = enum_variants(
@@ -30,7 +31,16 @@ pub(super) fn print_graph(root: &Path) -> Result<(), String> {
         "ShardCommand",
         &root.join(commands),
     )?;
-    let graph = dispatch::graph(root, &variants)?;
+    print_rows(dispatch::graph(root, &variants)?)
+}
+
+pub(super) fn print_engine(root: &Path) -> Result<(), String> {
+    check_source_paths(root)?;
+    print_rows(engine::graph(root)?)
+}
+
+fn print_rows(graph: BTreeSet<String>) -> Result<(), String> {
+    use std::io::Write;
     let mut out = std::io::stdout().lock();
     for row in graph {
         writeln!(out, "{row}").map_err(|error| error.to_string())?;
@@ -91,6 +101,7 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     }
 
     let fixture_path = root.join("crates/vb_runtime/tests/fixtures/control_inventory.tsv");
+    engine::check(root)?;
     dispatch::check(root, &domains.shard_commands)?;
     ipc::check(root)?;
     journal::check(root)?;
@@ -118,9 +129,15 @@ fn shipping_dispatch_preserves_payload_and_disposition() -> Result<(), String> {
 
 fn check_source_paths(root: &Path) -> Result<(), String> {
     for (path, modules) in [
-        ("crates/vb_core/src/lib.rs", &["frame", "workflow"][..]),
+        (
+            "crates/vb_core/src/lib.rs",
+            &["frame", "workflow", "engine"][..],
+        ),
         ("crates/vb_core/src/frame.rs", &["transition"][..]),
-        ("crates/vb_core/src/workflow/mod.rs", &["lifecycle"][..]),
+        (
+            "crates/vb_core/src/workflow/mod.rs",
+            &["lifecycle", "node_kind"][..],
+        ),
         ("crates/vb_storage/src/lib.rs", &["events", "recovery"][..]),
         ("crates/vb_storage/src/events.rs", &["event"][..]),
         ("crates/vb_storage/src/recovery/mod.rs", &["replay"][..]),
@@ -134,7 +151,10 @@ fn check_source_paths(root: &Path) -> Result<(), String> {
             &["dispatch", "connection_io", "handlers"][..],
         ),
         ("crates/vb_ipc/src/server/handlers/mod.rs", &["runs"][..]),
-        ("crates/vb_runtime/src/lib.rs", &["shard"][..]),
+        (
+            "crates/vb_runtime/src/lib.rs",
+            &["shard", "engine", "primitives"][..],
+        ),
         (
             "crates/vb_runtime/src/shard/mod.rs",
             &[
@@ -155,13 +175,61 @@ fn check_source_paths(root: &Path) -> Result<(), String> {
             }
         }
     }
-    require_include(
-        &parse_source(root, "crates/vb_core/src/frame.rs")?,
-        "frame/parts/impl_004_state_machines.rs",
+    let frame = parse_source(root, "crates/vb_core/src/frame.rs")?;
+    require_include(&frame, "frame/parts/impl_004_state_machines.rs")?;
+    let accessors = "frame/parts/impl_002_accessors.rs";
+    require_include(&frame, accessors)?;
+    check_frame_accounting(
+        root,
+        &parse_source(&root.join("crates/vb_core/src"), accessors)?,
     )?;
     let file = parse_source(root, "crates/vb_runtime/src/shard/types.rs")?;
     require_include(&file, "types/runtime_state.rs")?;
     require_include(&file, "types/commands.rs")
+}
+
+fn check_frame_accounting(root: &Path, file: &syn::File) -> Result<(), String> {
+    let [Item::Impl(block)] = file.items.as_slice() else {
+        return Err("unexpected frame accounting items".into());
+    };
+    if !block.attrs.is_empty()
+        || block.trait_.is_some()
+        || *block.self_ty != syn::parse_quote!(RunFrame)
+    {
+        return Err("unbound frame accounting implementation".into());
+    }
+    let mut methods = BTreeSet::new();
+    for item in &block.items {
+        let syn::ImplItem::Fn(method) = item else {
+            return Err("unbound frame accounting item".into());
+        };
+        let receiver = method.sig.receiver().ok_or("unbound frame function")?;
+        if receiver.reference.is_none() || receiver.colon_token.is_some() {
+            return Err(format!("unsupported frame receiver: {}", method.sig.ident));
+        }
+        if receiver.mutability.is_some()
+            && (!method.attrs.is_empty() || !methods.insert(method.sig.ident.to_string()))
+        {
+            return Err(format!("ambiguous frame operation: {}", method.sig.ident));
+        }
+    }
+    let rows = fs::read_to_string(root.join("crates/vb_core/tests/fixtures/frame_accounting.txt"))
+        .map_err(|error| error.to_string())?;
+    let mut bound = BTreeSet::new();
+    for row in rows.lines() {
+        let method = row
+            .split('|')
+            .nth(2)
+            .ok_or("invalid frame accounting row")?;
+        bound.insert(method.to_owned());
+    }
+    if methods != bound {
+        return Err(format!(
+            "unbound frame operations: {:?}",
+            methods.symmetric_difference(&bound)
+        ));
+    }
+    Ok(())
 }
 
 fn require_include(file: &syn::File, relative: &str) -> Result<(), String> {
@@ -219,7 +287,7 @@ fn enum_variants(file: &syn::File, name: &str, path: &Path) -> Result<Vec<String
                 &format!("variant {name}::{}", variant.ident),
                 path,
             )?;
-            if (!matches!(name, "ShardCommand" | "JournalEvent")
+            if (!matches!(name, "ShardCommand" | "JournalEvent" | "CompiledNodeKind")
                 && !matches!(&variant.fields, syn::Fields::Unit))
                 || variant.discriminant.is_some()
             {

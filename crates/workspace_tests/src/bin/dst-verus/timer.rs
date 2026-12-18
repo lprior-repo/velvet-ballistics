@@ -1,5 +1,5 @@
-use super::{Check, normalize, writer};
-use regex::Regex;
+use super::{Check, proof_body, writer};
+use quote::quote;
 use std::{fs, path::Path};
 
 const ALLOCATION: &str = "
@@ -162,47 +162,38 @@ exec fn journal_rearm(cursor: u64, offset: u64, boundary: u64, later: u64) -> (o
     Some((first, second))
 }";
 
-pub(super) fn check(caller: &Path, proof: &str, path: &Regex) -> Check {
+pub(super) fn check(caller: &Path, proof: &str) -> Check {
     let file = syn::parse_file(&fs::read_to_string(caller)?)?;
     if !writer::external_module(&file, "timer_authority")
         || !writer::external_module(&file, "lifecycle")
     {
         return Err("ERROR: timer production path mismatch".into());
     }
-    let wrapper = syn::parse_file(proof)?;
     let target = syn::parse_quote! {
         #[path = "../../crates/vb_runtime/src/shard/timer_authority.rs"]
         mod authority;
     };
-    if !wrapper.items.contains(&target) || path.find_iter(proof).count() != 1 {
-        return Err("ERROR: timer proof path mismatch".into());
-    }
+    let body = proof_body(proof, target, "timer")?;
     let lemma: syn::ItemMacro = syn::parse_str(&format!("verus! {{ {JOURNAL_REARM} }}"))?;
-    let mut bodies = wrapper.items.iter().filter_map(|item| match item {
-        syn::Item::Macro(m) if m.attrs.is_empty() && m.mac.path.is_ident("verus") => {
-            Some(m.mac.tokens.to_string())
-        }
-        _ => None,
-    });
-    if !bodies
-        .next()
-        .is_some_and(|body| body.ends_with(&lemma.mac.tokens.to_string()))
-        || bodies.next().is_some()
-    {
+    if !body.ends_with(&lemma.mac.tokens.to_string()) {
         return Err("ERROR: timer journal_rearm lemma mismatch".into());
     }
-    let proof = normalize(proof);
     let calls = [
-        "let Some(first) = authority::next_generation(current, retired) else",
-        "let Some(second) = authority::next_generation(0, first) else",
-        "let live = authority::matches_generation(second, second);",
-        "authority::next_generation(u64::MAX, other)",
-        "authority::next_generation(other, u64::MAX)",
+        quote!(let Some(first) = authority::next_generation(current, retired) else),
+        quote!(let Some(second) = authority::next_generation(0, first) else),
+        quote!(let live = authority::matches_generation(second, second);),
+        quote!(authority::next_generation(u64::MAX, other)),
+        quote!(authority::next_generation(other, u64::MAX)),
     ];
-    let stale = "let stale = authority::matches_generation(second, first);";
-    if proof.matches(stale).count() != 2
-        || proof.matches("authority::journal_generation(").count() != 3
-        || calls.iter().any(|call| proof.matches(*call).count() != 1)
+    let stale = quote!(let stale = authority::matches_generation(second, first););
+    if body.matches(&stale.to_string()).count() != 2
+        || body
+            .matches(&quote!(authority::journal_generation).to_string())
+            .count()
+            != 3
+        || calls
+            .iter()
+            .any(|call| body.matches(&call.to_string()).count() != 1)
     {
         return Err("ERROR: timer proof call mismatch".into());
     }

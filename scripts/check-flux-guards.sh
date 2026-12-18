@@ -4,6 +4,7 @@ root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 cd "$root"
 mkdir -p target/flux-guards
 work=$(mktemp -d "$root/target/flux-guards/run.XXXXXXXX")
+budget=crates/vb_core/src/engine/signals/budget.rs
 dim=crates/vb_core/src/budget/dimension.rs
 retry=crates/vb_core/src/action/retry.rs
 rearm=crates/vb_core/src/frame/rearm_bounds.rs
@@ -15,10 +16,12 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 mkdir -p "$work/$(dirname "$dim")" "$work/$(dirname "$timer")" "$work/$(dirname "$retry")" "$work/verification/flux"
+mkdir -p "$work/$(dirname "$budget")"
+cp "$budget" "$work/$budget"
 cp "$retry" "$work/$retry"
 mkdir -p "$work/$(dirname "$rearm")"
 cp "$rearm" "$work/$rearm"
@@ -44,6 +47,7 @@ mutant() {
     cp "$file" "$work/$file"
     printf 'Flux rejected %s\n' "$name"
 }
+mutant "$budget" 'if requested > limit' 'if requested < limit' uncapped_budget
 mutant "$dim" '    requested <= available' '    requested < available' exact_capacity
 mutant "$timer" '    current == captured' '    current >= captured' stale_generation
 mutant "$retry" '    ticket > 0 && ticket <= limit' '    ticket <= limit' zero_ticket

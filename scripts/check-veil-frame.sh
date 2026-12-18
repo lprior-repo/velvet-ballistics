@@ -74,3 +74,22 @@ fi
 awk -v name=missing_results '$1 == name && $2 == "..." {action=1; next} action {if ($0 ~ /Counterexample \(WP\):/) found=1; action=0} END {exit !found}' "$work/invalid-owner.log"
 grep -Fq 'Violation: safety_failure (violates: missing_results)' "$work/invalid-owner.log"
 printf 'Veil rejected a write to a missing owner; counterexample: %s\n' "$work/invalid-owner.log"
+
+bash "$lake" lean CoreSignal.lean -- -DwarningAsError=true | tee "$work/signal.log"
+grep -Fxq 'Initialization must establish the invariant:' "$work/signal.log"
+for obligation in doesNotThrow terminal_probe probe_after_stop terminal_target advance_once finish_path unfinished ask_suspends wait_suspends \
+    action_running missing_failure secret_finish clean_finish; do
+    test "$(grep -Ec "^ +${obligation} \.\.\. " "$work/signal.log")" = 2
+done
+grep -Fq 'No violation (explored 16 states)' "$work/signal.log"
+grep -F '|' "$work/signal.log" | sort > "$work/signal.txt"
+diff -u crates/vb_core/tests/fixtures/core_signal.txt "$work/signal.txt"
+"$work/replace-once" verification/veil/CoreSignal.lean "$work/InvalidSecret.lean" \
+    'outcome := secret_value' 'outcome := clean_value'
+if bash "$lake" lean "$work/InvalidSecret.lean" -- -DwarningAsError=true > "$work/invalid-secret.log" 2>&1; then
+    printf 'Veil accepted loss of finish taint\n' >&2
+    exit 1
+fi
+awk -v name=secret_finish '$1 == name && $2 == "..." {action=1; next} action {if ($0 ~ /Counterexample \(WP\):/) found=1; action=0} END {exit !found}' "$work/invalid-secret.log"
+grep -E 'Violation: safety_failure \(violates: .*secret_finish' "$work/invalid-secret.log"
+printf 'Veil rejected loss of finish taint; counterexample: %s\n' "$work/invalid-secret.log"

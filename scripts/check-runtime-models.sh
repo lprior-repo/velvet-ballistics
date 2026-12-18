@@ -23,7 +23,7 @@ check_model() (
     grep -Fx 'Model checking completed. No error has been found.' tlc.log
     grep -Fx "$generated states generated, $distinct distinct states found, 0 states left on queue." tlc.log
     grep -F 'The depth of the complete state graph search is' tlc.log
-    if grep -Eq '(^| )(TemporalResult|Drain|RecoveryProgress|TickAllProgress|FiniteProgress|EventuallyTerminal|QueueDrains|EventuallyResolved|EventuallyReserved|ResumeEventuallyResponds|HistoryFills|Answered|EventuallySettled|EventualHistoryCompletion|Progress|CompleteProjection)( |$)' expected; then
+    if grep -Eq '^PROPERT(Y|IES)( |$)' expected; then
         grep -F 'Finished checking temporal properties' tlc.log
     fi
     [[ -n $fixture ]] || exit 0
@@ -56,6 +56,93 @@ CFG
 check_model IpcHeader 513 342 vb_ipc/tests/fixtures/ipc_header.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Safe
+PROPERTY Progress
+CFG
+
+check_model AskCommit 160 128 vb_runtime/tests/fixtures/ask_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Atomic NoEarlyCommit
+PROPERTY Progress
+CFG
+
+check_model ScalarDrive 92 62 vb_runtime/tests/fixtures/scalar_drive.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Cases = {"ChooseBoth", "ChooseOtherwise", "ChooseNonBool", "ChooseSlotMissing", "ChooseSlotNonBool", "FinishMissing", "DivideByZero", "EvidenceZero", "Nop", "SetConst", "Copy", "CopyMissing", "EvalExpr", "BuildObject", "BuildList", "ChooseTrue", "ChooseFalse", "ChooseSlotTrue", "ChooseSlotFalse", "Jump", "Finish", "BudgetZero", "BudgetExact", "EvidenceCapacity", "EvidenceCapacityBelow", "EvidenceCapacityExact", "BuildListCapacity", "BuildListCapacityExact", "BuildObjectCapacity", "BuildObjectCapacityExact"}
+INVARIANTS TypeOK NoOverspend NoPublicationOnFailure NoStartOnRefusal
+PROPERTY Progress
+CFG
+
+check_model SuspendDrive 126 84 vb_runtime/tests/fixtures/suspend_drive.txt <<'CFG'
+SPECIFICATION FairSpec
+INVARIANTS
+    TypeOK
+    InputSnapshot
+    RecordedCoherence
+    InputShape
+    NoEarlyEffects
+    TicketConcrete
+PROPERTY Progress
+CFG
+
+check_model LoopDrive 64 55 vb_runtime/tests/fixtures/loop_drive.txt <<'CFG'
+SPECIFICATION FairSpec
+CONSTANTS
+    Cases = {"foreach_empty", "foreach_two", "foreach_limit", "reduce_empty", "reduce_two", "reduce_limit", "repeat_one", "repeat_two", "repeat_attempt"}
+INVARIANTS
+    TypeOK
+    PCValid
+    ProgressBound
+    CursorAndAttemptBound
+    ControlCoherence
+    BodyPendingAtEntry
+PROPERTY
+    FiniteProgress
+CFG
+
+check_model ParallelDrive 55 48 vb_runtime/tests/fixtures/parallel_drive.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT LaneStateSafety
+INVARIANT GroupResultSafety
+INVARIANT BudgetMonotonic
+PROPERTY Progress
+CFG
+
+check_model CollectDrive 37 34 vb_runtime/tests/fixtures/collect_drive.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS
+    TypeOK
+    SourcePreserved
+    CollectCoherence
+    CursorAccounting
+    CollectStateValid
+    TerminalHasNoCollectState
+PROPERTIES
+    FiniteProgress
+CFG
+
+check_model CoreSignal 27 21 vb_core/tests/fixtures/core_signal.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT Shape
+PROPERTY Progress
+CFG
+
+check_model FrameAccounting 30 27 vb_core/tests/fixtures/frame_accounting.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Bounds Atomic
+PROPERTY Progress
+CFG
+
+check_model DriveBudget 72 60 vb_core/tests/fixtures/drive_budget.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT Accounting
+PROPERTY Progress
+CFG
+
+check_model IpcDurability 884 786 workspace_tests/tests/fixtures/ipc_durability.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Prefix SubmitAck CancelAck AtomicStop Recovery Restored
 PROPERTY Progress
 CFG
 
@@ -237,7 +324,7 @@ INVARIANTS TypeOK ProjectionPrefix
 PROPERTY Progress
 CFG
 
-check_model HandlerRearm 14 13 vb_runtime/tests/fixtures/handler_rearm.txt <<'CFG'
+check_model HandlerRearm 34 33 vb_runtime/tests/fixtures/handler_rearm.txt <<'CFG'
 SPECIFICATION FairSpec
 INVARIANT TypeOK
 INVARIANT InputSnapshot

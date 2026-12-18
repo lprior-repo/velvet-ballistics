@@ -137,12 +137,14 @@ obligations:
     files:
       - crates/vb_core/src/frame/transition.rs
       - crates/vb_core/src/frame/parts/impl_004_state_machines.rs
+      - crates/vb_core/src/engine/signals/outcome.rs
+      - crates/vb_core/src/engine/step.rs
     required:
       verus: verification/verus/step_state_machine.rs
       kani: kani_step_state_transition.rs
-      tests: [step_state_valid_transitions, step_state_invalid_transitions_rejected]
+      tests: [step_state_valid_transitions, step_state_invalid_transitions_rejected, engine::step::tests_state::step_once_signal_maps_to_correct_state]
     commands:
-      - verus --crate-type=lib verification/verus/step_state_machine.rs
+      - verus --no-cheating --crate-type=lib verification/verus/step_state_machine.rs
       - verus --no-cheating --crate-type=lib verification/verus/frame_marks.rs
       - cargo kani --package vb_core --harness kani_step_state_transition
       - cargo nextest run -p vb_core step_state
@@ -164,13 +166,16 @@ obligations:
     section: [45]
     statement: |
       Invalid transitions return InternalInvariantViolation { reason: "invalid_state_transition" }
+      without changing the target or its peer.
     proof_level: L3
     crate: vb_core
     files:
       - crates/vb_core/src/frame/parts/impl_004_state_machines.rs
     required:
+      kani: frame_parts_kani_f2345_transitions.rs::checked_frame_write
       tests: [checked_state_writes_only_change_the_requested_cell_on_success]
     commands:
+      - cargo kani --lib -p vb_core --exact --harness frame::checked_frame_write
       - cargo nextest run -p vb_core checked_state_writes_only_change_the_requested_cell_on_success
 
   - id: VB-CORE-BUDGET-001
@@ -180,12 +185,12 @@ obligations:
     proof_level: L3
     crate: vb_core
     files:
-      - crates/vb_core/src/engine.rs
+      - crates/vb_core/src/engine/run_loop.rs
     required:
-      kani: kani_step_budget_zero.rs
-      tests: [step_budget_zero_no_transitions]
+      kani: engine::run_loop::bounded_step_dispatch
+      tests: [engine::run_loop::tests::run_until_blocked_exhausts_zero_budget]
     commands:
-      - cargo kani --package vb_core --harness kani_step_budget_zero
+      - cargo kani --package vb_core --lib --exact --harness engine::run_loop::bounded_step_dispatch
 
   - id: VB-CORE-BUDGET-002
     section: [15, 45]
@@ -194,12 +199,12 @@ obligations:
     proof_level: L3
     crate: vb_core
     files:
-      - crates/vb_core/src/engine.rs
+      - crates/vb_core/src/engine/run_loop.rs
     required:
-      kani: kani_step_budget_one.rs
-      tests: [step_budget_one_single_transition]
+      kani: engine::run_loop::bounded_step_dispatch
+      tests: [engine::run_loop::tests::drive_deterministic_with_one_budget_stops_after_first_step]
     commands:
-      - cargo kani --package vb_core --harness kani_step_budget_one
+      - cargo kani --package vb_core --lib --exact --harness engine::run_loop::bounded_step_dispatch
 
   - id: VB-CORE-BUDGET-003
     section: [15, 45]
@@ -208,13 +213,14 @@ obligations:
     proof_level: L4
     crate: vb_core
     files:
-      - crates/vb_core/src/engine.rs
+      - crates/vb_core/src/engine/signals/budget.rs
+      - crates/vb_core/src/engine/signals.rs
     required:
       verus: verification/verus/step_budget.rs
-      kani: kani_step_budget.rs
+      kani: engine::signals::step_budget_transition
     commands:
-      - verus verification/verus/step_budget.rs
-      - cargo kani --package vb_core --harness kani_step_budget
+      - verus --no-cheating --crate-type=lib verification/verus/step_budget.rs
+      - cargo kani --package vb_core --lib --exact --harness engine::signals::step_budget_transition
 
   - id: VB-CORE-IDX-001
     section: [9, 15]
@@ -932,13 +938,13 @@ verus_registry:
 
   - id: PO-VERUS-006
     description: "StepBudget remaining <= MAX_STEP_BUDGET invariant (INV-001)."
-    verus: verification/verus/signals_invariant.rs
-    production: crates/vb_core/src/engine/signals.rs
+    verus: verification/verus/step_budget.rs
+    production: crates/vb_core/src/engine/signals/budget.rs
 
   - id: PO-VERUS-007
     description: "StepBudget::try_take monotonicity: remaining is monotonically non-increasing; never underflows (INV-006)."
-    verus: verification/verus/signals_try_take.rs
-    production: crates/vb_core/src/engine/signals.rs
+    verus: verification/verus/step_budget.rs
+    production: crates/vb_core/src/engine/signals/budget.rs
 
   - id: PO-VERUS-008
     description: "StepIdx::checked_add arithmetic bound to production; checked_step_offset bounds checking (PO-015, PO-027)."

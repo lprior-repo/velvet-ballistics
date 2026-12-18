@@ -1,8 +1,8 @@
-#![cfg(kani)]
 #![forbid(unsafe_code)]
 
-use crate::frame::{StepState, is_valid_step_state_transition};
+use crate::frame::StepState;
 
+#[cfg(kani)]
 impl kani::Arbitrary for StepState {
     fn any() -> Self {
         match kani::any::<u8>() {
@@ -18,6 +18,7 @@ impl kani::Arbitrary for StepState {
     }
 }
 
+#[cfg(kani)]
 #[kani::proof]
 fn kani_step_state_transition_matches_contract() {
     let current: StepState = kani::any();
@@ -41,13 +42,14 @@ fn kani_step_state_transition_matches_contract() {
     );
 
     kani::assert(
-        is_valid_step_state_transition(current, next) == transition_contract(current, next),
+        crate::frame::is_valid_step_state_transition(current, next)
+            == transition_contract(current, next),
         "runtime StepState transition predicate matches formal contract",
     );
 }
 
 #[allow(clippy::match_same_arms)]
-fn transition_contract(current: StepState, next: StepState) -> bool {
+pub(crate) fn transition_contract(current: StepState, next: StepState) -> bool {
     match (current, next) {
         (state, target) if state == target => true,
         (StepState::Pending, StepState::Running) => true,

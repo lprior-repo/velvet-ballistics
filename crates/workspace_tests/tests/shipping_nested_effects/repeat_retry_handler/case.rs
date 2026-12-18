@@ -290,3 +290,107 @@ pub(super) fn replace_event(case: &OwnedCase, event: &JournalEvent) -> TestResul
 pub(super) fn count(events: &[JournalEvent], predicate: impl Fn(&JournalEvent) -> bool) -> usize {
     events.iter().filter(|event| predicate(event)).count()
 }
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub(super) struct RetryBatches {
+    timer: Vec<String>,
+    issued: Vec<String>,
+}
+
+pub(super) fn check_retry_history(
+    case: &OwnedCase,
+    events: &[JournalEvent],
+    expected: &[(u64, u16, u64)],
+    batches: &RetryBatches,
+) -> TestResult {
+    let step = action_step(case)?;
+    let node = case.workflow.node(step).ok_or("missing action node")?;
+    let CompiledNodeKind::Do { action, input } = node.kind else {
+        return Err("expected action".into());
+    };
+    let output = action_output(case)?;
+    let mut scheduled = expected.iter();
+    let mut abi = None;
+    let mut delayed = None;
+    for (index, event) in events.iter().enumerate() {
+        try_assert_eq!(event.run_id(), case.run)?;
+        try_assert_eq!(event.seq().get(), u64::try_from(index)?)?;
+        match event {
+            JournalEvent::ActionScheduledTicket {
+                ticket,
+                input: found,
+                output: slot,
+                action_abi_digest,
+                ..
+            } => {
+                try_assert_eq!((*found, *slot), (input, output))?;
+                let first = abi.get_or_insert(*action_abi_digest);
+                try_assert_eq!(*action_abi_digest, *first)?;
+                let &(seq, attempt, fence) = scheduled.next().ok_or("unexpected ticket")?;
+                let seq = vb_core::ids::SeqNo::new(seq);
+                try_assert_eq!(
+                    *ticket,
+                    vb_core::ActionTicket {
+                        run: case.run,
+                        step,
+                        seq,
+                        action,
+                        run_attempt: 1,
+                        attempt,
+                        idempotency_key: vb_core::action::compute_action_idempotency_key(
+                            case.run, 1, seq, action
+                        ),
+                        capacity: 2,
+                        fencing_token: fence,
+                    }
+                )?;
+            }
+            JournalEvent::RetryTimerScheduled { timer, seq, .. } => {
+                ensure!(delayed.replace(index).is_none())?;
+                try_assert_eq!(timer.generation, seq.get())?;
+                let [
+                    ..,
+                    JournalEvent::ActionScheduledTicket { ticket, .. },
+                    JournalEvent::ActionFailedEvent {
+                        step: failed,
+                        action: id,
+                        attempt,
+                        ..
+                    },
+                ] = events.get(..index).ok_or("missing failure prefix")?
+                else {
+                    return Err("delay was not scheduled next to its failed ticket".into());
+                };
+                try_assert_eq!(timer.failed_ticket, *ticket)?;
+                try_assert_eq!((*failed, *id, *attempt), (step, action, ticket.attempt))?;
+                try_assert_eq!(batches.timer.as_slice(), ["Failure", "Schedule"])?;
+            }
+            _ => {}
+        }
+    }
+    ensure!(scheduled.next().is_none())?;
+    let start = delayed
+        .and_then(|i| i.checked_add(1))
+        .ok_or("missing timer")?;
+    let [
+        JournalEvent::StepStarted {
+            step: started,
+            attempt: 1,
+            ..
+        },
+        JournalEvent::WaitResolvedEvent {
+            step: resolved,
+            attempt: 1,
+            ..
+        },
+        JournalEvent::ActionScheduledTicket { ticket, .. },
+        ..,
+    ] = events.get(start..).ok_or("missing reissue")?
+    else {
+        return Err("non-atomic retry resolution".into());
+    };
+    try_assert_eq!((*started, *resolved, ticket.attempt), (step, step, 2))?;
+    try_assert_eq!(batches.issued.as_slice(), ["Start", "Resolve", "Reissue"])?;
+    Ok(())
+}

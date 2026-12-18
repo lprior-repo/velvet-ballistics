@@ -109,3 +109,18 @@ baseline crates/vb_storage/src/recovery/complete_scalar.rs \
 check_mutant skip_scalar_wait \
     'K::WaitUntil { .. } => waits = true,' 'K::WaitUntil { .. } => waits = false,' \
     'boundary skipped scalar replay'
+
+baseline crates/vb_runtime/src/engine/types/evidence.rs \
+    engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges 'scalar replay got BuildList|BuildList|' \
+    -p vb_runtime --lib
+check_mutant success_before_output \
+    'self.events
+            .push(EvidenceEvent::StepSucceeded { step, output });' \
+    'self.events
+            .push(EvidenceEvent::StepSucceeded { step, output });
+        let end = self.events.len();
+        if end >= 2 && matches!(self.events.get(end - 2), Some(EvidenceEvent::SlotWritten { .. })) {
+            self.events.swap(end - 2, end - 1);
+        }' \
+    '1|1|0|StepBudgetExhausted|SP-|11;22;L0;-|S;C;S;-|B0,Y0:2,W2=L0@S|L[11@S,22@C]' \
+    'expected BuildList|BuildList|1|1|0|StepBudgetExhausted|SP-|11;22;L0;-|S;C;S;-|B0,W2=L0@S,Y0:2|L[11@S,22@C]'

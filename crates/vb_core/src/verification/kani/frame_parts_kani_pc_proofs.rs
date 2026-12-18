@@ -16,15 +16,54 @@
     }
 
     #[kani::proof]
-    fn increment_executed_no_panic() {
-        let step_count: u16 = kani::any();
-        kani::assume(step_count > 0);
+    fn checked_pc_assignment() {
+        let initial = StepIdx::new(u16::from(kani::any::<bool>()));
+        let Ok(mut frame) = RunFrame::new(RunId::new(1), initial, 2, 0) else {
+            return;
+        };
+        let target = StepIdx::new(kani::any());
+        let accepted = target.get() < 2;
+        let result = frame.set_pc(target);
+        kani::assert(
+            if accepted {
+                result.is_ok()
+            } else {
+                matches!(result, Err(CoreError::InvalidProgramCounter { step }) if step == target)
+            },
+            "PC disposition identifies rejected target",
+        );
+        kani::assert(frame.pc() == if accepted { target } else { initial }, "PC commit is atomic");
+        kani::cover(accepted && initial != target, "PC advances");
+        kani::cover(target.get() == 2, "PC exact upper bound refused");
+        kani::cover(target.get() == u16::MAX, "PC maximum refused");
+    }
 
-        let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, 1);
-        kani::assume(frame.is_ok());
-        let mut frame = frame.unwrap();
-
-        let _result = frame.increment_executed();
+    #[kani::proof]
+    fn execution_charge() {
+        let Ok(mut frame) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 0) else {
+            return;
+        };
+        let before: u64 = kani::any();
+        let single: bool = kani::any();
+        let cost: u64 = if single { 1 } else { kani::any() };
+        frame.executed = before;
+        let result = if single {
+            frame.increment_executed()
+        } else {
+            frame.charge_executed(cost)
+        };
+        let fits = cost <= u64::MAX - before;
+        kani::assert(
+            if fits { result.is_ok() } else { matches!(result, Err(CoreError::StepCounterOverflow)) },
+            "execution charge exact disposition",
+        );
+        kani::assert(
+            frame.executed() == if fits { before + cost } else { before },
+            "execution charge preserves rejected counter",
+        );
+        kani::cover(single && !fits, "single step overflow");
+        kani::cover(!single && !fits, "aggregate overflow");
+        kani::cover(!single && fits && cost > 1 && frame.executed() == u64::MAX, "exact maximum charge");
     }
 
     #[kani::proof]

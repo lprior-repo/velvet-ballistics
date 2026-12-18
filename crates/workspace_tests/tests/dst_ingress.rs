@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Drive complete IPC frames without a socket. Drops discard volatile state
-//! without invoking graceful shutdown. They do not simulate loss of disk writes.
 
 use std::{num::NonZeroUsize, path::Path, sync::Arc};
 
@@ -30,6 +28,9 @@ use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const RUN: RunId = RunId::new(731);
 const EVENTS: usize = 10;
+
+#[path = "dst_ingress/durable.rs"]
+mod durable;
 const CORRELATION: u64 = 0x1234_abcd_9876_5678;
 const SOURCE: &[u8] = br"version: velvet-ballistics/v1
 name: dst_ingress
@@ -76,8 +77,22 @@ impl Node {
         profile: DurabilityProfile,
         step_budget_per_tick: u64,
     ) -> TestResult<Self> {
+        Self::open_bounded(path, profile, step_budget_per_tick, 128, 64)
+    }
+
+    fn open_bounded(
+        path: &Path,
+        profile: DurabilityProfile,
+        step_budget_per_tick: u64,
+        capacity: usize,
+        batch: usize,
+    ) -> TestResult<Self> {
         let journal = Arc::new(FjallJournal::open(path, None)?);
-        let queue = Arc::new(JournalWriterQueue::new(128, 64, StorageLimits::DEFAULT)?);
+        let queue = Arc::new(JournalWriterQueue::new(
+            capacity,
+            batch,
+            StorageLimits::DEFAULT,
+        )?);
         let shared = RuntimeJournalConfig::new(profile)
             .shared_journal(Arc::clone(&journal), Arc::clone(&queue))?;
         let config = ShardConfig {
@@ -142,9 +157,22 @@ impl Node {
     }
 
     fn check_queue(&self, count: usize) -> TestResult {
+        self.check_queue_after(count, 0)
+    }
+
+    fn check_queue_after(&self, count: usize, stable: usize) -> TestResult {
         let counts = self.queue.pending_profile_counts()?;
         try_assert_eq!((counts.journaled, counts.strict), (count, 0))?;
-        let high = u64::try_from(count)?.checked_sub(1).map(EventSeq::new);
+        let high = if count == 0 {
+            None
+        } else {
+            Some(EventSeq::new(u64::try_from(
+                stable
+                    .checked_add(count)
+                    .and_then(|n| n.checked_sub(1))
+                    .ok_or("invalid frontier")?,
+            )?))
+        };
         try_assert_eq!(self.queue.pending_high_water_for_run(RUN)?, high)?;
         Ok(())
     }
@@ -309,7 +337,11 @@ fn snapshot(journal: &FjallJournal, inputs: &RunInputsRecord) -> TestResult<Vec<
 fn submission(
     node: &Node,
     workflow: &CompiledWorkflow,
-) -> TestResult<(RunInputsRecord, SubmitRunPayload)> {
+) -> TestResult<(
+    RunInputsRecord,
+    SubmitRunPayload,
+    vb_storage::AcceptedArtifact,
+)> {
     let artifact = submit_artifact(&node.journal, workflow, RuntimePolicy::Strict)?;
     let [input] = workflow.input_slots() else {
         return Err("expected one input".into());
@@ -326,7 +358,7 @@ fn submission(
         workflow: workflow.digest(),
         input: postcard::to_allocvec([SlotValue::I64(41)].as_slice())?,
     };
-    Ok((expected, submit))
+    Ok((expected, submit, artifact))
 }
 
 fn check_input_replay(
@@ -364,7 +396,7 @@ fn ipc_replays_success_after_input_cut() -> TestResult {
     let dir = tempfile::tempdir()?;
     let workflow = vb_compile::compile_workflow(SOURCE)?;
     let mut node = Node::open_with(dir.path(), DurabilityProfile::Strict, 1)?;
-    let (expected, submit) = submission(&node, &workflow)?;
+    let (expected, submit, _) = submission(&node, &workflow)?;
     let request = wire(&IpcPayload::SubmitRun(submit))?;
     let mut resolver = Resolver {
         workflow: &workflow,
@@ -416,7 +448,7 @@ fn ipc_submission_survives_queued_restart() -> TestResult {
     let dir = tempfile::tempdir()?;
     let workflow = vb_compile::compile_workflow(SOURCE)?;
     let mut node = Node::open(dir.path())?;
-    let (expected, submit) = submission(&node, &workflow)?;
+    let (expected, submit, _) = submission(&node, &workflow)?;
     let request = wire(&IpcPayload::SubmitRun(submit.clone()))?;
     let mut resolver = Resolver {
         workflow: &workflow,

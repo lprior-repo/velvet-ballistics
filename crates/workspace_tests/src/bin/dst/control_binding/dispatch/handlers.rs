@@ -1,4 +1,4 @@
-use super::super::parse_source;
+use super::super::source::{excluded, scan};
 use quote::ToTokens;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -12,7 +12,9 @@ use syn::{
 pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSet<String>, String> {
     let mut methods = BTreeMap::new();
     let base = root.join("crates/vb_runtime/src/shard");
-    scan(&base, "mod.rs", &mut methods)?;
+    scan(&base, "mod.rs", &mut |_, items| {
+        collect_methods(items, &mut methods)
+    })?;
     check_schedule(&methods)?;
     let mut rows = BTreeSet::new();
     let mut graph = BTreeSet::new();
@@ -172,7 +174,7 @@ fn obligation(command: &str) -> Result<(&'static str, &'static str), String> {
             "runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions",
         ),
         "AskAnswered" | "IpcAskAnswered" => (
-            "AskQueueAuthority",
+            "AskCommit",
             "shard::lifecycle::tests::handle_ask_answer_batch_append_failures_leave_no_partial_rows",
         ),
         "ActivateOwnedSubmission" => (
@@ -203,89 +205,10 @@ fn obligation(command: &str) -> Result<(&'static str, &'static str), String> {
     })
 }
 
-fn excluded(attrs: &[syn::Attribute]) -> bool {
-    attrs.iter().any(|attr| {
-        attr.path().is_ident("cfg")
-            && (attr.meta == syn::parse_quote!(cfg(test))
-                || attr.meta == syn::parse_quote!(cfg(kani))
-                || attr.meta == syn::parse_quote!(cfg(any(test, kani)))
-                || attr.meta == syn::parse_quote!(cfg(any(kani, test)))
-                || attr.meta == syn::parse_quote!(cfg(all(test, not(kani)))))
-    })
-}
-
-fn scan(base: &Path, name: &str, methods: &mut BTreeMap<String, Method>) -> Result<(), String> {
-    let file = parse_source(base, name)?;
-    let parent = base.join(name);
-    let source_dir = parent.parent().ok_or("missing source directory")?;
-    let module_dir = match parent.file_stem() {
-        Some(stem) if stem != "mod" => source_dir.join(stem),
-        _ => source_dir.to_path_buf(),
-    };
-    collect(source_dir, &module_dir, &file.items, methods)
-}
-
-fn collect(
-    base: &Path,
-    module_base: &Path,
-    items: &[Item],
-    methods: &mut BTreeMap<String, Method>,
-) -> Result<(), String> {
+fn collect_methods(items: &[Item], methods: &mut BTreeMap<String, Method>) -> Result<(), String> {
     for item in items {
         match item {
-            Item::Macro(m) if m.mac.path.is_ident("include") && m.attrs.is_empty() => {
-                let name = m
-                    .mac
-                    .parse_body::<syn::LitStr>()
-                    .map_err(|e| e.to_string())?;
-                let path = name.value();
-                let file = parse_source(base, &path)?;
-                let parent = base.join(&path);
-                collect(
-                    parent.parent().ok_or("missing include directory")?,
-                    module_base,
-                    &file.items,
-                    methods,
-                )?;
-            }
-            Item::Mod(m) if excluded(&m.attrs) => continue,
-            Item::Macro(m) if excluded(&m.attrs) => continue,
             Item::Impl(block) if excluded(&block.attrs) => continue,
-            Item::Mod(m) => {
-                if let Some((_, items)) = &m.content {
-                    collect(base, &module_base.join(m.ident.to_string()), items, methods)?;
-                } else if m.attrs.is_empty() {
-                    let flat = module_base.join(format!("{}.rs", m.ident));
-                    let nested = module_base.join(m.ident.to_string()).join("mod.rs");
-                    if flat.is_file() {
-                        scan(module_base, &format!("{}.rs", m.ident), methods)?;
-                    } else if nested.is_file() {
-                        scan(module_base, &format!("{}/mod.rs", m.ident), methods)?;
-                    } else {
-                        return Err(format!("missing source for module {}", m.ident));
-                    }
-                } else if let [a] = m.attrs.as_slice() {
-                    if !a.path().is_ident("path") {
-                        return Err(format!("conditional module unhandled: {}", m.ident));
-                    }
-                    let syn::Meta::NameValue(n) = &a.meta else {
-                        return Err("invalid module path".into());
-                    };
-                    let Expr::Lit(syn::ExprLit {
-                        lit: syn::Lit::Str(name),
-                        ..
-                    }) = &n.value
-                    else {
-                        return Err("nonliteral module path".into());
-                    };
-                    scan(base, &name.value(), methods)?;
-                } else if !m.attrs.is_empty() {
-                    return Err(format!(
-                        "conditional or attributed module unhandled: {}",
-                        m.ident
-                    ));
-                }
-            }
             Item::Impl(block) if matches!(&*block.self_ty, Type::Path(p) if p.path.segments.last().is_some_and(|segment| segment.ident == "Shard")) =>
             {
                 if block.trait_.is_some() || !block.attrs.is_empty() {
@@ -320,12 +243,6 @@ fn collect(
                         return Err(format!("ambiguous handler {name}"));
                     }
                 }
-            }
-            Item::Macro(m) => {
-                return Err(format!(
-                    "unhandled macro in shard source: {}",
-                    m.mac.path.to_token_stream()
-                ));
             }
             _ => {}
         }

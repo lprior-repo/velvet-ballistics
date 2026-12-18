@@ -52,7 +52,8 @@ struct ModelDecision {
 
 #[derive(serde::Deserialize)]
 struct ModelOracle {
-    tickets: Vec<(u64, u16)>,
+    tickets: Vec<(u64, u16, u64)>,
+    batches: super::case::RetryBatches,
     final_charge: u64,
     cuts: Vec<ModelDecision>,
 }
@@ -333,17 +334,7 @@ fn finish(
         }
     }
     let events = journal.events_for_run_full(RUN)?;
-    let tickets: Vec<_> = events
-        .iter()
-        .filter_map(|event| match event {
-            JournalEvent::ActionScheduledTicket { ticket, .. } => {
-                Some((ticket.seq.get(), ticket.attempt))
-            }
-            _ => None,
-        })
-        .collect();
-    try_assert_eq!(tickets, [(2, 1), (5, 1), (12, 1), (15, 1), (15, 2)])?;
-    try_assert_eq!(tickets, oracle.tickets)?;
+    super::case::check_retry_history(case, &events, &oracle.tickets, &oracle.batches)?;
     let product = runtime.recover_product(RUN)?;
     try_assert_eq!(product.cannot_resume_reason(), Some("terminal_state"))?;
     try_assert_eq!(product.summary().actions_scheduled, 5)?;

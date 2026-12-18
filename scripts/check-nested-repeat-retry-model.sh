@@ -17,6 +17,8 @@ cp "$root"/specs/NestedRepeatRetry.{tla,cfg} "$work/"
 cd "$work"
 "${checker[@]}" -workers 1 -seed 0 -fp 0 -config NestedRepeatRetry.cfg NestedRepeatRetry | tee tlc.log
 grep -Fxq 'Model checking completed. No error has been found.' tlc.log
+grep -Fxq '343 states generated, 210 distinct states found, 0 states left on queue.' tlc.log
+grep -Fq 'Finished checking temporal properties' tlc.log
 awk '/^<< *"NESTED_REPEAT_RETRY",/ {active=1; tuple=""}
 active {
     opens=gsub(/<</,"["); closes=gsub(/>>/,"]"); depth+=opens-closes
@@ -28,16 +30,18 @@ END {if(active) exit 1}' tlc.log |
         unique as $rows |
         ($rows | map(select(.[1] == "trace"))) as $trace |
         ($rows | map(select(.[1] == "cut"))) as $cuts |
+        ($rows | map(select(.[1] == "batch"))) as $batches |
         ($rows | map(select(.[1] == "handler")) | group_by(.[2])) as $handlers |
-        if ($trace | length) != 1 or ($cuts | length) != 6 or
+        if ($batches | map(.[2])) != ["Issued", "Timer"] or ($trace | length) != 1 or ($cuts | length) != 6 or
            ($handlers | map(.[0][2])) != ["abandoned","foreign_backedge","foreign_handler","owned","unhandled"] or
            any($handlers[]; map(.[3]) != ["Done","Reopened"] or .[0][4:] != .[1][4:]) then
             error("expected one trace, six cuts, and two consistent reopens per handler case")
         else {
+            batches: ($batches | map({key: .[2], value: .[3]}) | from_entries),
             tickets: $trace[0][2],
             final_charge: $trace[0][3],
             cuts: ($cuts | map({cut: .[2][0], proposal: .[2][1], accepted: .[2][2], charge: .[3]})),
-            handler_cases: ($handlers | map(.[0] | {case: .[2], accepted: .[4], events: .[5]}))
+            handler_cases: ($handlers | map(.[0] | {case: .[2], accepted: .[4], events: .[5], tickets: (.[6] + (if .[7] == [] then [] else [.[7]] end))}))
         } end' > fixture.json
 if [[ $# -eq 1 ]]; then
     cp fixture.json "$fixture"

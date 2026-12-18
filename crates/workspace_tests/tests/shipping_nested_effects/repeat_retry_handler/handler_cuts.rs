@@ -33,11 +33,13 @@ struct Row {
     case: String,
     accepted: bool,
     events: Vec<String>,
+    tickets: Vec<(u64, u16, u64)>,
 }
 
 #[derive(serde::Deserialize)]
 struct Oracle {
     handler_cases: Vec<Row>,
+    batches: super::super::case::RetryBatches,
 }
 
 pub(super) fn expected(
@@ -51,6 +53,7 @@ pub(super) fn expected(
     let mut rows = oracle.handler_cases.iter().filter(|row| row.case == name);
     let row = rows.next().ok_or("missing handler decision")?;
     ensure!(rows.next().is_none())?;
+    super::super::case::check_retry_history(case, events, &row.tickets, &oracle.batches)?;
     let start = events
         .iter()
         .position(|event| {
