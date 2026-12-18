@@ -22,9 +22,10 @@ CARGO_TARGET_DIR="$root/target/kani-frame/build" cargo kani --lib -p vb_core -j 
 awk -v symbolic="$symbolic" -v pairs="$pairs" -v write="$write" -v budget="$budget" -v dispatch="$dispatch" -v retry="$retry" -v rearm="$rearm" \
     -v charge="$charge" -v pc="$pc" -v lifecycle="$lifecycle" -v associative="$associative" -v monotonic="$monotonic" -f scripts/kani-frame-results.awk "$log"
 
+capacity=bounded::capacity_contract
 flags=kani_flag_validation::differential_model_matches_production
 header=kani_ipc_decode_order::kani_harness_ipc_decode_order
 log=$(mktemp "$root/target/kani-frame/flags.XXXXXXXX")
 CARGO_TARGET_DIR="$root/target/kani-frame/build" cargo kani --lib -p vb_ipc -j 1 \
-    --exact --harness "$flags" --harness "$header" --default-unwind 20 --output-format regular 2>&1 | tee "$log"
-awk -v flags="$flags" -v header="$header" -f scripts/kani-frame-results.awk "$log"
+    --exact --harness "$capacity" --harness "$flags" --harness "$header" --default-unwind 20 --output-format regular 2>&1 | tee "$log"
+awk -v capacity="$capacity" -v flags="$flags" -v header="$header" -f scripts/kani-frame-results.awk "$log"

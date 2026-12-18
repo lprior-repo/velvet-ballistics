@@ -8,6 +8,7 @@ pub(super) struct GateLifecycleJournal {
     legacy_decisions: Mutex<Vec<GateOutcomeRecord>>,
     opened: Mutex<Vec<&'static str>>,
     runtime_events: Mutex<Vec<RuntimeJournalEvent>>,
+    pub(super) fallback_seq: Mutex<Option<(vb_storage::EventSeq, bool)>>,
     pub(super) fail_next_failing_pair: std::sync::atomic::AtomicBool,
 }
 
@@ -137,8 +138,22 @@ impl RuntimeJournal for GateLifecycleJournal {
     fn append_sequenced_batch(
         &self,
         events: &[RuntimeJournalEvent],
-        _start_seq: vb_storage::EventSeq,
+        start_seq: vb_storage::EventSeq,
     ) -> crate::RuntimeResult<()> {
+        if let Some((seq, refuse)) = self
+            .fallback_seq
+            .lock()
+            .map_err(|_| RuntimeError::JournalPoisoned)?
+            .as_mut()
+        {
+            if !matches!(events, [RuntimeJournalEvent::RunFailed { .. }]) || *seq != start_seq {
+                return Err(RuntimeError::InvalidGateDecisionRecord);
+            }
+            Self::push(&self.callback_calls, "F")?;
+            if std::mem::take(refuse) {
+                return Err(RuntimeError::JournalFull { capacity: 0 });
+            }
+        }
         for event in events {
             self.append(event.clone())?;
         }

@@ -24,6 +24,10 @@ struct GateLifecycleRow {
     next_now: u64,
     next_result: String,
     next_callbacks: String,
+    limited: bool,
+    refuse: bool,
+    next_limited: bool,
+    next_refuse: bool,
 }
 
 #[path = "gate_lifecycle_model/journal.rs"]
@@ -37,7 +41,7 @@ fn parse_gate_lifecycle_fixture(text: &str) -> Result<Vec<GateLifecycleRow>, Str
             continue;
         }
         let fields: Vec<&str> = line.split('|').collect();
-        if fields.len() != 22 {
+        if fields.len() != 26 {
             return Err(format!(
                 "line {} has {} fields",
                 line_number + 1,
@@ -74,6 +78,10 @@ fn parse_gate_lifecycle_fixture(text: &str) -> Result<Vec<GateLifecycleRow>, Str
             next_now: u64_field(fields[19])?,
             next_result: fields[20].to_owned(),
             next_callbacks: fields[21].to_owned(),
+            limited: boolean(fields[22])?,
+            refuse: boolean(fields[23])?,
+            next_limited: boolean(fields[24])?,
+            next_refuse: boolean(fields[25])?,
         });
     }
     if rows.is_empty() {
@@ -164,6 +172,7 @@ fn phase(replay: &GateReplay) -> Result<&'static str, String> {
         Some(RuntimeState::Running) => Ok("Running"),
         Some(RuntimeState::Resumable) => Ok("Resumable"),
         Some(state) => Err(format!("unmodeled runtime state {state:?}")),
+        None if !shard.run_state_contains(replay.run) => Ok("Missing"),
         None => Err("run state missing".to_owned()),
     }
 }
@@ -248,6 +257,17 @@ fn assert_gate_row_state(replay: &GateReplay, row: &GateLifecycleRow) -> Result<
         .shards
         .first()
         .ok_or_else(|| "missing shard".to_owned())?;
+    let plan = *replay
+        .journal
+        .fallback_seq
+        .lock()
+        .map_err(|_| "poisoned fallback plan")?;
+    if plan.is_some() != row.limited || plan.is_some_and(|(_, refuse)| refuse) != row.refuse {
+        return Err(format!(
+            "{}:{} unexpected failure-write plan {plan:?}",
+            row.case_id, row.pc
+        ));
+    }
     let observed_gate = shard.open_gate_for(replay.run);
     let observed_open = observed_gate.is_some();
     let observed_binding = binding_ok(replay)?;
@@ -259,7 +279,8 @@ fn assert_gate_row_state(replay: &GateReplay, row: &GateLifecycleRow) -> Result<
         .durability_profile()
         .map(|profile| format!("{profile:?}"))
         .unwrap_or_else(|| "None".to_owned());
-    if phase(replay)? != row.phase
+    if shard.checked_out_run_contains(replay.run)
+        || phase(replay)? != row.phase
         || kind(replay) != row.kind
         || actual_kind != row.kind
         || observed_open != replay.open
@@ -294,6 +315,9 @@ fn assert_gate_row_state(replay: &GateReplay, row: &GateLifecycleRow) -> Result<
 
 fn expected_steps(case_id: &str) -> Option<usize> {
     match case_id {
+        "bound_approve_budget" => Some(5),
+        "legacy_orphan" | "bound_orphan" => Some(4),
+        "legacy_duplicate" | "bound_duplicate" => Some(3),
         "legacy_approve"
         | "legacy_deny"
         | "legacy_more"
@@ -307,6 +331,10 @@ fn expected_steps(case_id: &str) -> Option<usize> {
         | "bound_exact_deadline" => Some(2),
         "legacy_deny_atomic" | "legacy_timeout" | "bound_deny_atomic" | "bound_stale"
         | "bound_timeout" => Some(3),
+        "legacy_deny_budget"
+        | "legacy_timeout_budget"
+        | "bound_deny_budget"
+        | "bound_timeout_budget" => Some(4),
         "legacy_delegate"
         | "legacy_timeout_atomic"
         | "bound_more"
@@ -358,8 +386,15 @@ fn result_name(result: &crate::RuntimeResult<()>) -> Result<&'static str, String
     match result {
         Ok(()) => Ok("Ok"),
         Err(RuntimeError::JournalFull { .. }) => Ok("JournalFull"),
+        Err(RuntimeError::GateJournalBudgetExceeded { gate }) if *gate == GateId::new(7) => {
+            Ok("GateJournalBudgetExceeded")
+        }
         Err(RuntimeError::GateWrongDelegate { .. }) => Ok("GateWrongDelegate"),
-        Err(RuntimeError::GateNotOpen { .. }) => Ok("GateNotOpen"),
+        Err(RuntimeError::GateNotOpen { gate }) if *gate == GateId::new(7) => Ok("GateNotOpen"),
+        Err(RuntimeError::GateAlreadyOpen { gate }) if *gate == GateId::new(7) => {
+            Ok("GateAlreadyOpen")
+        }
+        Err(RuntimeError::RunNotFound) => Ok("RunNotFound"),
         Err(RuntimeError::GateEvaluationFailed { source }) => match source {
             crate::manual_gate::GateError::NotTimedOut => Ok("NotTimedOut"),
             crate::manual_gate::GateError::DecisionAfterTimeout { .. } => {
@@ -429,6 +464,34 @@ fn outcome_name(outcome: GateOutcome) -> &'static str {
     }
 }
 
+fn limit_to_failure(replay: &mut GateReplay) -> Result<(), String> {
+    let run = replay.run;
+    let shard = replay.runtime.shards.first_mut().ok_or("missing shard")?;
+    let attempt = shard
+        .run_state_get(run)
+        .ok_or("missing gate run")?
+        .run_attempt
+        .get();
+    let bytes = shard
+        .journal_event_bytes(&RuntimeJournalEvent::RunFailed { run, attempt })
+        .map_err(|error| format!("failure charge: {error:?}"))?;
+    let seq = shard.journal_sequence_for(run);
+    let state = shard.run_state_get_mut(run).ok_or("missing gate run")?;
+    let admission = state.admission.take().ok_or("missing gate admission")?;
+    let mut budget = admission.budget().ok_or("missing gate budget")?;
+    budget.max_journal_bytes_total = state
+        .journal_bytes_written
+        .checked_add(bytes)
+        .ok_or("gate budget overflow")?;
+    state.admission = Some(admission.with_attached_budget(budget));
+    *replay
+        .journal
+        .fallback_seq
+        .lock()
+        .map_err(|_| "poisoned fallback plan")? = Some((seq, true));
+    Ok(())
+}
+
 fn execute_operation(
     replay: &mut GateReplay,
     row: &GateLifecycleRow,
@@ -458,6 +521,7 @@ fn execute_operation(
     let bound = match row.op.as_str() {
         "BoundApprove" | "OpenBound" => true,
         "LegacyApprove" => false,
+        "Approve" if row.case_id == "bound_orphan" => true,
         _ => observed_gate_kind(replay)? == "Bound",
     };
     if matches!(row.op.as_str(), "DenyRefused" | "TimeoutRefused") {
@@ -482,6 +546,20 @@ fn execute_operation(
                 requester: gate_person("bob").map_err(|error| format!("requester: {error}"))?,
             };
             enqueue_and_tick(replay, command)
+        }
+        "DetachRun" => {
+            replay
+                .runtime
+                .shards
+                .first_mut()
+                .ok_or("missing shard")?
+                .run_state_remove(replay.run)
+                .ok_or("missing gate owner")?;
+            Ok(())
+        }
+        "LimitToFailure" => {
+            limit_to_failure(replay)?;
+            Ok(())
         }
         "StaleBinding" => {
             let shard = replay
@@ -564,7 +642,37 @@ fn execute_operation(
             row.op
         ));
     }
-    if op_result.is_err() {
+    if matches!(result_name, "RunNotFound" | "GateNotOpen") && before_state.is_none() {
+        let shard = replay.runtime.shards.first().ok_or("missing shard")?;
+        if shard.run_state_contains(replay.run)
+            || shard.open_gate_for(replay.run).is_some()
+            || replay
+                .journal
+                .ordered_writes()
+                .map_err(|e| format!("journal: {e:?}"))?
+                != before_writes
+        {
+            return Err("orphan cleanup changed writes or retained the gate".into());
+        }
+        replay.decision = "Retired";
+        replay.open = false;
+        replay.kind = "None";
+    } else if result_name == "GateJournalBudgetExceeded"
+        && matches!(row.op.as_str(), "Deny" | "Timeout")
+    {
+        let shard = replay.runtime.shards.first().ok_or("missing shard")?;
+        if shard.run_state_contains(replay.run)
+            || shard.checked_out_run_contains(replay.run)
+            || !shard.terminal_runs_contains(replay.run)
+            || shard.counters().snapshot().runs_failed != 1
+        {
+            return Err("budget failure did not retire the run exactly once".into());
+        }
+        replay.decision = "BudgetExceeded";
+        replay.open = false;
+        replay.kind = "None";
+        replay.delegated = false;
+    } else if op_result.is_err() {
         let callbacks_after = replay
             .journal
             .callback_projection()
@@ -622,7 +730,7 @@ fn execute_operation(
                 };
                 replay.open = true;
             }
-            "StaleBinding" => {}
+            "StaleBinding" | "LimitToFailure" | "DetachRun" => {}
             "BoundApprove" | "LegacyApprove" | "WrongDelegate" | "ExpiredApprove"
             | "TimeoutAtDeadline" => {
                 return Err(format!("{} unexpectedly succeeded", row.op));
@@ -672,7 +780,7 @@ fn gate_lifecycle_model_replays_tlc_decisions() -> proptest::test_runner::TestCa
     for row in &rows {
         case_ids.insert(row.case_id.as_str());
     }
-    proptest::prop_assert_eq!(case_ids.len(), 21);
+    proptest::prop_assert_eq!(case_ids.len(), 30);
     for case_id in case_ids {
         let mut replay = make_gate_replay(case_id)?;
         let case_rows: Vec<&GateLifecycleRow> =
@@ -710,6 +818,8 @@ fn gate_lifecycle_model_replays_tlc_decisions() -> proptest::test_runner::TestCa
             next.now = row.next_now;
             next.result.clone_from(&row.next_result);
             next.callbacks.clone_from(&row.next_callbacks);
+            next.limited = row.next_limited;
+            next.refuse = row.next_refuse;
             assert_gate_row_state(&replay, &next)
                 .map_err(proptest::test_runner::TestCaseError::fail)?;
         }

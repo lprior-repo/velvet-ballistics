@@ -503,13 +503,9 @@ obligations:
   - id: VB-RUNTIME-EXEC-DO-001
     section: [49]
     statement: |
-      vb_runtime::engine::action::execute_do is deterministic and
-      outcome-kind valid. All seven public exec wrappers in
-      crates/vb_runtime/src/engine/action/mod.rs (execute_do,
-      execute_do_without_contract, execute_retry_check,
-      execute_error_handler, resume_action_outcome,
-      compute_idempotency_key, resolve_contract) are production-bound
-      via assume_specification bridges to pure projections.
+      The pure execute_do projection is deterministic and returns a valid
+      outcome kind. The seven wrapper contracts assume correspondence to
+      their projections; Verus does not check the production wrapper bodies.
     proof_level: L4
     crate: vb_runtime
     files:
@@ -528,7 +524,7 @@ obligations:
       resume_action_outcome_deterministic: deductively_verified
       compute_idempotency_key_deterministic: deductively_verified
       resolve_contract_deterministic: deductively_verified
-    note: "Production-bound Verus contracts for vb_runtime action dispatcher; pure projections bound via assume_specification"
+    note: "The verified properties apply to the projections only. The assume_specification bridges are weak bindings."
 
   - id: VB-REPLAY-002
     section: [49, 68]
@@ -1008,9 +1004,9 @@ verus_registry:
     production: crates/vb_storage/src/recovery/types/replay.rs
 
   - id: PO-VERUS-021
-    description: "IPC capacity bounds: QueueCapacity::new, MaxPayloadBytes arithmetic bound to production bounded.rs (REFINE-IPC-002 / PO-002)."
+    description: "Payload admission checks the inclusive byte limit and preserves both values on refusal. Kani checks nonzero capacity constructors. Crossbeam send linearization is an external contract; MemoryIngress replays the queue against it."
     verus: verification/verus/ipc_capacity_bounds.rs
-    production: crates/vb_ipc/src/bounded.rs
+    production: crates/vb_ipc/src/bounded/limits.rs
 
   - id: PO-VERUS-022
     description: "RuntimeEvent target, terminal and resumability predicates used by Shard::apply and IPC. The ControlInventory replay checks owner guards and writes; reactor I/O, capacity and timer delivery are outside this proof."
@@ -1061,7 +1057,7 @@ verus_registry:
     production: crates/vb_runtime/src/shard/lifecycle/terminal.rs
 
   - id: PO-VERUS-031
-    description: "vb-6da68 append_strict commit contract: a failed batch.strict().commit() surfaces as Err(JournalError::Fjall) (NOT Ok or DuplicateEvent); the staged event is NOT visible after the failure (events keyspace unchanged — Fjall OwnedWriteBatch atomicity); a retry append_strict of the same event returns Ok(()) (idempotent-retry). Supersedes the vb-vzcuf-PS-004 commit-bridge for the append_strict surface (POB-vb-vzcuf-013 coverage of the commit-failure mode). Single localized trusted axiom: Fjall OwnedWriteBatch atomicity on Err (TBP-008 + vb-o6qcf.3 LIVE test compensating evidence)."
+    description: "The append_strict mirror assumes spec_fjall_commit_atomic_on_err in verification/verus/vb-6da68-append-strict-commit.rs. Under that assumption a failed commit returns Fjall without changing visible events, and a subsequent successful retry can insert the event. This does not establish WAL absence after reopen."
     verus: verification/verus/vb-6da68-append-strict-commit.rs
     production: crates/vb_storage/src/journal/append.rs
 

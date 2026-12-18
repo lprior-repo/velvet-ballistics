@@ -59,13 +59,6 @@ impl Case {
         )
     }
 
-    fn is_repeat(self) -> bool {
-        matches!(
-            self,
-            Self::RepeatOne | Self::RepeatTwo | Self::RepeatAttempt
-        )
-    }
-
     fn item_count(self) -> usize {
         match self {
             Self::ForEachEmpty | Self::ReduceEmpty => 0,

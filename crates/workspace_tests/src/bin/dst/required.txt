@@ -62,6 +62,9 @@ durable::ipc_durability_replays_tlc_acknowledgements
 engine::signals::tests::drive_budget_replays_tlc_consumption
 engine::step::tests_state::step_once_signal_maps_to_correct_state
 frame::tests_and_verification::tests::checked_state_writes_only_change_the_requested_cell_on_success
+frame::slot_model::frame_slots_replay_tlc_edges
+frame::reuse_model::frame_reuse_replays_tlc_edges
+ingress::model::memory_ingress_replays_tlc_edges
 frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges
 frame::tests_and_verification::tests::frame_new_slot_count_zero_creates_valid_frame_with_empty_slots
 ask::recovered_open_ask_keeps_its_ticket_and_the_answer_completes_the_run

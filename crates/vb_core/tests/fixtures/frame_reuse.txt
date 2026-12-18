@@ -1,0 +1,16 @@
+CleanReuse|1|new|11|1|3|2|Ok|TRUE|11|1|0|3|2|65535|0|Pending,Pending,Pending|empty,empty|Fresh
+CleanReuse|2|reinitialize|12|2|3|2|Ok|TRUE|12|2|0|3|2|65535|0|Pending,Pending,Pending|empty,empty|Fresh
+DirtyReuse|1|reinitialize|22|1|3|2|Ok|TRUE|22|1|0|3|2|65535|0|Pending,Pending,Pending|empty,empty|Pooled
+NewBadFirst|1|new|13|3|3|2|InvalidPC_3|FALSE|0|0|0|0|0|0|0|-|-|None
+NewPrecedence|1|new|14|5|0|9|ZeroSteps|FALSE|0|0|0|0|0|0|0|-|-|None
+NewZeroSlots|1|new|15|1|2|0|Ok|TRUE|15|1|0|2|0|65535|0|Pending,Pending|-|Fresh
+NewZeroSteps|1|new|16|0|0|2|ZeroSteps|FALSE|0|0|0|0|0|0|0|-|-|None
+ReinitBadFirst|1|reinitialize|23|3|3|2|InvalidPC_3|TRUE|7|2|7|3|2|9|2|Succeeded,Failed,Cancelled|i64_41_Secret,bool_false_Random|Pooled
+ReinitPrecedence|1|reinitialize|24|5|0|9|ZeroSteps|TRUE|7|2|7|3|2|9|2|Succeeded,Failed,Cancelled|i64_41_Secret,bool_false_Random|Pooled
+ReinitPrecedence|2|reinitialize|24|4|4|9|InvalidPC_4|TRUE|7|2|7|3|2|9|2|Succeeded,Failed,Cancelled|i64_41_Secret,bool_false_Random|Pooled
+ReinitPrecedence|3|reinitialize|24|0|4|2|DimensionMismatch|TRUE|7|2|7|3|2|9|2|Succeeded,Failed,Cancelled|i64_41_Secret,bool_false_Random|Pooled
+ReinitPrecedence|4|reinitialize|24|0|3|9|DimensionMismatch|TRUE|7|2|7|3|2|9|2|Succeeded,Failed,Cancelled|i64_41_Secret,bool_false_Random|Pooled
+ReinitSlotMismatch|1|reinitialize|25|0|3|9|DimensionMismatch|TRUE|7|2|7|3|2|9|2|Succeeded,Failed,Cancelled|i64_41_Secret,bool_false_Random|Pooled
+ReinitStepMismatch|1|reinitialize|26|0|4|2|DimensionMismatch|TRUE|7|2|7|3|2|9|2|Succeeded,Failed,Cancelled|i64_41_Secret,bool_false_Random|Pooled
+ReinitZeroSlots|1|reinitialize|27|1|2|0|Ok|TRUE|27|1|0|2|0|65535|0|Pending,Pending|-|Pooled
+ReinitZeroSteps|1|reinitialize|28|5|0|2|ZeroSteps|TRUE|7|2|7|3|2|9|2|Succeeded,Failed,Cancelled|i64_41_Secret,bool_false_Random|Pooled

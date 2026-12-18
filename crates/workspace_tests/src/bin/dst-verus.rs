@@ -439,6 +439,29 @@ fn signal_mark(caller: &Path, proof: &str) -> Check {
     Ok(())
 }
 
+fn payload_limit(caller: &Path, proof: &str) -> Check {
+    let root = caller.parent().ok_or("missing IPC directory")?;
+    let lib = syn::parse_file(&fs::read_to_string(root.join("lib.rs"))?)?;
+    let bounded = syn::parse_file(&fs::read_to_string(caller)?)?;
+    let binding = syn::parse_quote! {
+        #[path = "../../crates/vb_ipc/src/bounded/limits.rs"]
+        mod limits;
+    };
+    proof_body(proof, binding, "payload")?;
+    let expected: syn::Block = syn::parse_quote!({
+        limits::check(payload.len(), max.get())
+            .map_err(|(actual, limit)| IpcError::PayloadTooLarge { actual, limit })?;
+        Ok(Self(payload))
+    });
+    if !writer::external_module(&lib, "bounded")
+        || !writer::external_module(&bounded, "limits")
+        || terminal::method_on(caller, "BoundedPayload", "new")? != expected.stmts
+    {
+        return Err("ERROR: payload limit wiring mismatch".into());
+    }
+    Ok(())
+}
+
 fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
     for file in [caller, proof, body] {
         if !Path::new(file).is_file() {
@@ -447,6 +470,7 @@ fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
     }
     let source = fs::read_to_string(proof)?;
     match label {
+        "payload" => payload_limit(Path::new(caller), &source),
         "queue" => queue(&fs::read_to_string(caller)?, &source),
         "reservation" => reservation(&fs::read_to_string(caller)?, &source),
         "timer" => timer::check(Path::new(caller), &source),
@@ -547,7 +571,7 @@ fn failure(body: &str) -> Check {
     let status = report.verification_results;
     let expected = if body.ends_with("/recovery/retry_identity_kernel.rs") {
         1
-    } else if body.ends_with("/admission/identity.rs") {
+    } else if body.ends_with("/admission/identity.rs") || body.ends_with("/bounded/limits.rs") {
         2
     } else if body.ends_with("/lifecycle/terminal.rs") {
         3

@@ -211,6 +211,21 @@ pub(super) fn inventory() -> Result<(), String> {
         (
             "vb_core",
             "--lib",
+            "frame::slot_model::frame_slots_replay_tlc_edges",
+        ),
+        (
+            "vb_core",
+            "--lib",
+            "frame::reuse_model::frame_reuse_replays_tlc_edges",
+        ),
+        (
+            "vb_ipc",
+            "--lib",
+            "ingress::model::memory_ingress_replays_tlc_edges",
+        ),
+        (
+            "vb_core",
+            "--lib",
             "frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges",
         ),
         (
@@ -389,6 +404,8 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         &[
             "engine::signals::tests::drive_budget_replays_tlc_consumption",
             "engine::run_loop::tests::",
+            "frame::slot_model::frame_slots_replay_tlc_edges",
+            "frame::reuse_model::frame_reuse_replays_tlc_edges",
             "engine::step::tests_state::step_once_signal_maps_to_correct_state",
             "frame::tests_and_verification::tests::checked_state_writes_only_change_the_requested_cell_on_success",
             "frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges",
@@ -527,6 +544,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "reactor_model_replays_tlc_io",
             "header_model_replays_tlc_precedence",
             "ipc_dispatch_replays_tlc_inputs",
+            "ingress::model::memory_ingress_replays_tlc_edges",
         ],
     )?;
     run.test(

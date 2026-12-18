@@ -112,5 +112,8 @@ fn submit_to_sender(sender: &Sender<IngressFrame>, frame: IngressFrame) -> Resul
 }
 
 #[cfg(test)]
+mod model;
+
+#[cfg(test)]
 #[path = "ingress/tests.rs"]
 mod tests;

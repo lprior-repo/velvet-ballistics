@@ -37,10 +37,10 @@ check_model() (
     fi
 )
 
-check_model GateLifecycle 99 78 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
+check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-  Cases = {"legacy_approve", "legacy_deny", "legacy_deny_atomic", "legacy_more", "legacy_delegate", "legacy_break", "legacy_timeout", "legacy_timeout_atomic", "legacy_bound_decision", "bound_approve", "bound_deny", "bound_deny_atomic", "bound_more", "bound_delegate", "bound_break", "bound_stale", "bound_legacy_decision", "bound_timeout", "bound_timeout_atomic", "bound_expired_decision", "bound_exact_deadline"}
+  Cases = {"legacy_approve", "legacy_deny", "legacy_deny_atomic", "legacy_more", "legacy_delegate", "legacy_break", "legacy_timeout", "legacy_timeout_atomic", "legacy_bound_decision", "bound_approve", "bound_deny", "bound_deny_atomic", "bound_more", "bound_delegate", "bound_break", "bound_stale", "bound_legacy_decision", "bound_timeout", "bound_timeout_atomic", "bound_expired_decision", "bound_exact_deadline", "legacy_deny_budget", "legacy_timeout_budget", "bound_deny_budget", "bound_timeout_budget", "bound_approve_budget", "legacy_orphan", "bound_orphan", "legacy_duplicate", "bound_duplicate"}
 INVARIANT TypeOK
 INVARIANT PhaseCoherent
 INVARIANT GateSafety
@@ -125,6 +125,35 @@ CFG
 check_model CoreSignal 27 21 vb_core/tests/fixtures/core_signal.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Shape
+PROPERTY Progress
+CFG
+
+check_model FrameReuse 40 28 vb_core/tests/fixtures/frame_reuse.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS
+    TypeOK
+    RefusalIsAtomic
+    Ready
+    ReusePreservesIdentity
+    NewAllocationSucceeds
+PROPERTY Progress
+CFG
+
+check_model FrameSlots 40 38 vb_core/tests/fixtures/frame_slots.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Bounds
+INVARIANT RefusalIdentity
+INVARIANT CellTaintConsistency
+PROPERTY Progress
+CFG
+
+check_model MemoryIngress 58 51 vb_ipc/tests/fixtures/memory_ingress.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Capacity = 2
+    MaxPayload = 2
+INVARIANTS TypeOK Bounds Conservation RefusalAtomic
 PROPERTY Progress
 CFG
 
