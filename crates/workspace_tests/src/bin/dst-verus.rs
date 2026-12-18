@@ -144,10 +144,63 @@ fn frame(caller: &Path, proof: &str) -> Check {
         pub use transition::{StepState, is_valid_step_state_transition};
     );
     if !writer::external_module(&parent, "transition")
+        || !writer::external_module(&parent, "handled_failure_rearm")
+        || !writer::external_module(&parent, "rearm_bounds")
         || !parent.items.contains(&include)
         || !parent.items.contains(&export)
     {
         return Err("ERROR: frame module mismatch".into());
+    }
+    let rearm = caller.with_extension("").join("handled_failure_rearm.rs");
+    let validation = terminal::method_on(&rearm, "RunFrame", "validate_handled_failure_rearm")?;
+    let owner: syn::Stmt = syn::parse_quote! {
+        if self.pc() != region.body()
+            || self.step_state(region.start())? != StepState::Succeeded
+            || self.step_state(control)? != StepState::Succeeded
+            || !super::rearm_bounds::owns_failure(region.body().get(), failed.get(), control.get())
+            || self.step_state(failed)? != StepState::Failed
+        {
+            return Err(unauthorized());
+        }
+    };
+    let advance: syn::Stmt = syn::parse_quote! {
+        if !super::rearm_bounds::advances(current.get(), handler.get(), control.get()) {
+            return Err(unauthorized());
+        }
+    };
+    let expected_validation: syn::Block = syn::parse_quote!({
+        let Some(region) = plan.loop_region(control) else {
+            return Err(unauthorized());
+        };
+        #owner
+        let mut current = failed;
+        for _ in 0..plan.node_count() {
+            let Some(handler) = plan.node(current).and_then(|node| node.routing.error.handler()) else {
+                return Err(unauthorized());
+            };
+            #advance
+            match self.step_state(handler)? {
+                StepState::Succeeded => return Ok(()),
+                StepState::Failed => current = handler,
+                _ => return Err(unauthorized()),
+            }
+        }
+        Err(unauthorized())
+    });
+    let expected_mutation: syn::Block = syn::parse_quote!({
+        self.validate_handled_failure_rearm(plan, control, failed)?;
+        let state = self
+            .states
+            .get_mut(failed.as_usize())
+            .ok_or(CoreError::StepStateOutOfBounds { step: failed })?;
+        *state = StepState::Pending;
+        Ok(())
+    });
+    if validation != expected_validation.stmts
+        || terminal::method_on(&rearm, "RunFrame", "rearm_handled_failure")?
+            != expected_mutation.stmts
+    {
+        return Err("ERROR: frame rearm guard wiring mismatch".into());
     }
     let part = caller
         .with_extension("")
@@ -218,6 +271,60 @@ fn runtime(shard: &Path, proof: &str) -> Check {
     Ok(())
 }
 
+fn direct(label: &str, caller: &Path, proof: &str) -> Check {
+    let root = caller.parent().ok_or("missing crate source directory")?;
+    let lib = syn::parse_file(&fs::read_to_string(caller)?)?;
+    let (module, binding, export): (_, syn::Item, syn::Item) = match label {
+        "taint" => (
+            "taint",
+            syn::parse_quote! {
+                #[path = "../../crates/vb_core/src/value/taint.rs"]
+                mod production;
+            },
+            syn::parse_quote!(
+                pub use taint::{SlotCell, Taint, join_taint};
+            ),
+        ),
+        "recovery" => (
+            "unsupported",
+            syn::parse_quote! {
+                #[path = "../../crates/vb_storage/src/recovery/types/unsupported.rs"]
+                mod production;
+            },
+            syn::parse_quote!(
+                pub use unsupported::{RecoveryCannotResumeState, UnsupportedRecoveryState};
+            ),
+        ),
+        _ => return Err("unknown direct proof".into()),
+    };
+    let parent = if label == "taint" {
+        if !writer::external_module(&lib, "value")
+            || !lib.items.contains(&syn::parse_quote!(
+                pub use value::{ConstValue, FiniteF64, SlotCell, SlotValue, Taint, join_taint};
+            ))
+        {
+            return Err("ERROR: value module mismatch".into());
+        }
+        root.join("value.rs")
+    } else {
+        let recovery = syn::parse_file(&fs::read_to_string(root.join("recovery/mod.rs"))?)?;
+        if !writer::external_module(&lib, "recovery")
+            || !writer::external_module(&recovery, "types")
+        {
+            return Err("ERROR: recovery module mismatch".into());
+        }
+        root.join("recovery/types/mod.rs")
+    };
+    let parent = syn::parse_file(&fs::read_to_string(parent)?)?;
+    if !writer::external_module(&parent, module)
+        || !parent.items.contains(&export)
+        || !syn::parse_file(proof)?.items.contains(&binding)
+    {
+        return Err(format!("ERROR: {label} proof binding mismatch").into());
+    }
+    Ok(())
+}
+
 fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
     for file in [caller, proof, body] {
         if !Path::new(file).is_file() {
@@ -235,7 +342,9 @@ fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
         "terminal" => terminal::check(Path::new(caller), &wrapper),
         "runtime" => runtime(Path::new(caller), &wrapper),
         "retry" => retry::check(Path::new(caller), &wrapper),
+        "retry_identity" => retry::identity(Path::new(caller), &source),
         "identity" => identity::check(Path::new(caller), &wrapper),
+        "taint" | "recovery" => direct(label, Path::new(caller), &source),
         _ => Err("unknown source label".into()),
     }
 }
@@ -322,7 +431,9 @@ fn failure(body: &str) -> Check {
     }
     let report: Report = serde_json::from_reader(io::stdin().lock())?;
     let status = report.verification_results;
-    let expected = if body.ends_with("/admission/identity.rs") {
+    let expected = if body.ends_with("/recovery/retry_identity_kernel.rs") {
+        1
+    } else if body.ends_with("/admission/identity.rs") {
         2
     } else if body.ends_with("/lifecycle/terminal.rs") {
         3
@@ -332,6 +443,10 @@ fn failure(body: &str) -> Check {
         5
     } else if body.ends_with("/types/runtime_state.rs") {
         7
+    } else if body.ends_with("/types/unsupported.rs") {
+        19
+    } else if body.ends_with("/value/taint.rs") {
+        13
     } else {
         6
     };

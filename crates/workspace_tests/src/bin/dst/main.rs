@@ -20,6 +20,7 @@ use std::{
 const HELP: &str = "cargo dst [check|release|verify]
   check                    workspace simulations and boundary checks
   inventory                check dispatch and replay control and journal outcomes
+  handler-graph            print production handler edges and ordered operations for review
   release                  check with 4096 runtime and 64 workflow seeds
   verify                   release plus TLC, Veil, Kani, Flux, Verus and mutation controls
   plan WORKERS             print seed allocations as JSON
@@ -133,6 +134,7 @@ fn run(args: &[&str]) -> Result<(), String> {
     match args {
         [] | ["check"] => runner::campaign(&plan(1, false, false)?, CampaignMode::Check),
         ["inventory"] => runner::inventory(),
+        ["handler-graph"] => control_binding::print_graph(runner::root()),
         ["release"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Release),
         ["verify"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Verify),
         ["plan", workers] => {

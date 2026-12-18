@@ -55,6 +55,54 @@ impl RunState {
     }
 }
 
+#[cfg(kani)]
+#[kani::proof]
+fn workflow_commands() {
+    use LifecycleCommand::*;
+    use LifecycleState::*;
+    let state = match kani::any::<u8>() {
+        0 => Pending,
+        1 => Active,
+        2 => WaitingAnswer,
+        3 => Cancelled,
+        4 => Completed,
+        _ => Failed,
+    };
+    let command = match kani::any::<u8>() {
+        0 => Cancel,
+        1 => Resume,
+        2 => Retry,
+        _ => Answer,
+    };
+    let permitted = check_lifecycle_transition(state, command);
+    let allowed = match command {
+        Cancel => matches!(state, Active | WaitingAnswer),
+        Resume | Answer => state == WaitingAnswer,
+        Retry => state == Failed,
+    };
+    kani::assert(
+        permitted == allowed,
+        "workflow command matches lifecycle authority",
+    );
+    kani::assert(
+        state.is_terminal() == matches!(state, Cancelled | Completed),
+        "terminal lifecycle classification",
+    );
+    kani::assert(
+        !state.is_terminal() || !permitted,
+        "terminal workflow rejects every command",
+    );
+    kani::cover!(
+        state == Cancelled && command == Resume && !permitted,
+        "workflow refuses cancelled resume"
+    );
+    kani::cover!(command == Retry && permitted, "failed workflow can retry");
+    kani::cover!(
+        command == Answer && permitted,
+        "pending question can be answered"
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

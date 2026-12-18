@@ -1,4 +1,37 @@
 BEGIN {
+    if (flags != "") {
+        required[header, "magic first"] = "SUCCESS"
+        required[header, "version before body"] = "SUCCESS"
+        required[header, "reserved before payload"] = "SUCCESS"
+        required[header, "length before flags"] = "SUCCESS"
+        required[header, "decode succeeds"] = "SATISFIED"
+        required[header, "bad magic"] = "SATISFIED"
+        required[header, "bad version"] = "SATISFIED"
+        required[header, "reserved bits"] = "SATISFIED"
+        required[header, "oversize"] = "SATISFIED"
+        required[flags, "wire command roundtrip"] = "SUCCESS"
+        required[flags, "wire tags select exactly their declared commands"] = "SUCCESS"
+        required[flags, "bound decision reachable"] = "SATISFIED"
+        required[flags, "pending Ask query reachable"] = "SATISFIED"
+        required[flags, "differential: Valid case — model and production agree"] = "SATISFIED"
+        required[flags, "differential: ReservedBitsSet case — model and production agree"] = "SATISFIED"
+        required[flags, "differential: InvalidFlags case — model and production agree"] = "SATISFIED"
+        required[flags, "wire flags follow reserved then command precedence"] = "SUCCESS"
+    } else {
+        core_properties()
+    }
+    for (key in required) {
+        split(key, fields, SUBSEP)
+        expected[fields[1]] = 1
+    }
+}
+function core_properties() {
+    required[lifecycle, "workflow command matches lifecycle authority"] = "SUCCESS"
+    required[lifecycle, "terminal lifecycle classification"] = "SUCCESS"
+    required[lifecycle, "terminal workflow rejects every command"] = "SUCCESS"
+    required[lifecycle, "workflow refuses cancelled resume"] = "SATISFIED"
+    required[lifecycle, "failed workflow can retry"] = "SATISFIED"
+    required[lifecycle, "pending question can be answered"] = "SATISFIED"
     required[pairs, "exhaustive 64 pairs covered"] = "SUCCESS"
     required[pairs, "all 64 pairs validated correctly"] = "SUCCESS"
     required[symbolic, "runtime StepState transition predicate matches formal contract"] = "SUCCESS"
@@ -11,11 +44,20 @@ BEGIN {
     required[retry, "retry increments once without wrapping"] = "SUCCESS"
     required[retry, "retry reaches final recorded attempt"] = "SATISFIED"
     required[retry, "exhaustion refuses retry"] = "SATISFIED"
+    required[rearm, "failed step belongs to the open-ended body"] = "SUCCESS"
+    required[rearm, "handler must advance without leaving the owner"] = "SUCCESS"
+    required[rearm, "handler strictly decreases remaining distance"] = "SUCCESS"
+    required[rearm, "failed intermediate handler stays owned"] = "SUCCESS"
+    required[rearm, "maximum control is reachable"] = "SATISFIED"
+    required[rearm, "foreign handler refused"] = "SATISFIED"
+    required[associative, "join_taint(join_taint(a, b), c) == join_taint(a, join_taint(b, c))"] = "SUCCESS"
+    required[monotonic, "join(a,b).disc >= a.disc"] = "SUCCESS"
+    required[monotonic, "join(a,b).disc >= b.disc"] = "SUCCESS"
 }
 /^Checking harness / {
     harness = $3
     sub(/\.\.\.$/, "", harness)
-    if (harness != pairs && harness != symbolic && harness != retry || headers[harness]++) bad = 1
+    if (!(harness in expected) || headers[harness]++) bad = 1
 }
 /^Check [0-9]+:/ { property = $3; status = "" }
 $1 == "-" && $2 == "Status:" {
@@ -34,11 +76,15 @@ $1 == "-" && $2 == "Description:" {
     }
 }
 /^VERIFICATION:-/ { if ($0 != "VERIFICATION:- SUCCESSFUL") bad = 1; passed[harness]++ }
-/^Complete - 3 successfully verified harnesses, 0 failures, 3 total\.$/ { complete++ }
+/^Complete - / {
+    count = length(expected)
+    if ($0 != "Complete - " count " successfully verified harnesses, 0 failures, " count " total.") bad = 1
+    complete++
+}
 END {
     for (key in required) if (seen[key] != 1) bad = 1
     for (h in headers) if (headers[h] != 1 || passed[h] != 1) bad = 1
-    if (length(headers) != 3 || complete != 1) bad = 1
-    if (bad) print "Incomplete or unsuccessful Kani frame or retry properties" > "/dev/stderr"
+    if (length(headers) != length(expected) || complete != 1) bad = 1
+    if (bad) print "Incomplete or unsuccessful Kani transition properties" > "/dev/stderr"
     exit bad
 }

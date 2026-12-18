@@ -1,4 +1,5 @@
 use super::super::parse_source;
+use quote::ToTokens;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
@@ -8,56 +9,95 @@ use syn::{
     visit::{self, Visit},
 };
 
-pub(super) fn bind(root: &Path, routes: &BTreeSet<String>) -> Result<BTreeSet<String>, String> {
+pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSet<String>, String> {
     let mut methods = BTreeMap::new();
     let base = root.join("crates/vb_runtime/src/shard");
-    scan(&base, "lifecycle.rs", &mut methods)?;
+    scan(&base, "mod.rs", &mut methods)?;
     check_schedule(&methods)?;
-    let publish = methods
-        .get_mut("publish_awaiting_action_plan")
-        .ok_or("missing schedule publication")?;
-    *publish = publish.replacen(
-        "restore__push_trace_events",
-        "push_trace_events__restore",
-        1,
-    );
-    if check_schedule(&methods).is_ok() {
-        return Err("reordered schedule effects escaped detection".into());
-    }
-    methods.remove("publish_awaiting_action_plan");
-    if check_schedule(&methods).is_ok() {
-        return Err("unbound schedule publication escaped detection".into());
-    }
     let mut rows = BTreeSet::new();
-    for route in routes {
-        let fields = route.split('\t').collect::<Vec<_>>();
-        let ["ShardDispatch", command, _, _, first, second] = fields.as_slice() else {
-            continue;
+    let mut graph = BTreeSet::new();
+    let mut pending = Vec::new();
+    for route in routes.iter() {
+        let mut fields = route.split('\t');
+        let (command, first, second) = match std::array::from_fn(|_| fields.next()) {
+            [
+                Some("ShardDispatch"),
+                Some(command),
+                Some(_),
+                Some(_),
+                Some(first),
+                Some(second),
+                None,
+            ] => (command, first, second),
+            [
+                Some("ShardBranch"),
+                Some(_),
+                Some(_),
+                Some(_),
+                Some(_),
+                Some(_),
+                None,
+            ] => continue,
+            _ => return Err(format!("invalid shard route: {route}")),
         };
         let (model, replay) = obligation(command)?;
         if !include_str!("../../required.txt")
             .lines()
-            .any(|line| line.rsplit("::").next() == Some(replay))
+            .any(|line| line == replay)
         {
             return Err(format!("{model} replay not required: {replay}"));
         }
-        for method in [*first, *second] {
-            let controls = match method {
-                "None" => continue,
-                "SetShuttingDown" => "set_shutting_down",
-                _ => methods
+        let replay = replay
+            .rsplit_once("::")
+            .ok_or("unqualified handler replay")?
+            .1;
+        for method in [first, second] {
+            if method == "None" {
+                continue;
+            }
+            let controls = if method == "SetShuttingDown" {
+                graph.insert("ShardHandlerNode\tset_shutting_down\tcontrol.shutting_down = true; return Ok(false)".into());
+                "set_shutting_down"
+            } else {
+                pending.push(method.to_owned());
+                methods
                     .get(method)
-                    .ok_or_else(|| format!("missing production handler {method}"))?,
+                    .ok_or_else(|| format!("missing production handler {method}"))?
+                    .controls
+                    .as_str()
             };
             rows.insert(format!(
                 "ShardHandler\t{command}\t{method}\t{model}\t{replay}\t{controls}"
             ));
         }
     }
-    Ok(rows)
+    routes.extend(rows);
+    let mut reachable = BTreeSet::new();
+    while let Some(caller) = pending.pop() {
+        if !reachable.insert(caller.clone()) {
+            continue;
+        }
+        let method = methods
+            .get(&caller)
+            .ok_or_else(|| format!("missing reachable production handler {caller}"))?;
+        if let Some(name) = &method.calls.opaque {
+            return Err(format!(
+                "opaque macro in reachable handler {caller}: {name}"
+            ));
+        }
+        graph.insert(format!("ShardHandlerNode\t{caller}\t{}", method.digest));
+        for callee in &method.calls.targets {
+            if !methods.contains_key(callee) {
+                return Err(format!("unresolved self call {caller}::{callee}"));
+            }
+            graph.insert(format!("ShardHandlerEdge\t{caller}\t{callee}"));
+            pending.push(callee.clone());
+        }
+    }
+    Ok(graph)
 }
 
-fn check_schedule(methods: &BTreeMap<String, String>) -> Result<(), String> {
+fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
     for (name, effects) in [
         ("apply_awaiting_action", "commit_awaiting_action"),
         (
@@ -84,8 +124,11 @@ fn check_schedule(methods: &BTreeMap<String, String>) -> Result<(), String> {
         let actual = methods
             .get(name)
             .ok_or_else(|| format!("missing JournalBeforeDispatch::{name}"))?;
-        if actual != effects {
-            return Err(format!("unbound JournalBeforeDispatch::{name}: {actual}"));
+        if actual.controls != effects {
+            return Err(format!(
+                "unbound JournalBeforeDispatch::{name}: {}",
+                actual.controls
+            ));
         }
     }
     if !include_str!("../../required.txt").lines().any(|name| name == "runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts") {
@@ -105,7 +148,7 @@ fn obligation(command: &str) -> Result<(&'static str, &'static str), String> {
         | "SubmitWithInputsAndContracts"
         | "SubmitTenantWithInputsAndContracts" => (
             "SubmissionCommands",
-            "submission_model_replays_tlc_commands",
+            "runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands",
         ),
         "OpenGate"
         | "OpenBoundGate"
@@ -114,53 +157,79 @@ fn obligation(command: &str) -> Result<(&'static str, &'static str), String> {
         | "EscalateGate"
         | "EscalateBoundGate" => (
             "GateLifecycle",
-            "gate_lifecycle_model_replays_tlc_decisions",
+            "runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions",
         ),
         "ActionCompleted" | "IpcActionCompleted" | "ActionCompletedLegacy" => (
             "ActionBoundary",
-            "action_boundary_model_replays_tlc_effects",
+            "runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects",
         ),
         "RegisteredActionCompleted" => (
             "RegisteredDelivery",
-            "registered_model_replays_tlc_receipts",
+            "shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts",
         ),
-        "ActionFailed" | "RuntimeActionFailed" | "IpcActionFailed" => {
-            ("RetryFSM", "retry_failure_model_replays_tlc_decisions")
-        }
+        "ActionFailed" | "RuntimeActionFailed" | "IpcActionFailed" => (
+            "RetryFSM",
+            "runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions",
+        ),
         "AskAnswered" | "IpcAskAnswered" => (
             "AskQueueAuthority",
-            "handle_ask_answer_batch_append_failures_leave_no_partial_rows",
+            "shard::lifecycle::tests::handle_ask_answer_batch_append_failures_leave_no_partial_rows",
         ),
-        "ActivateOwnedSubmission" => ("OwnedActivation", "owned_activation_replays_tlc_prefixes"),
-        "Recover" => ("RecoverCommand", "recover_command_replays_tlc_outcomes"),
+        "ActivateOwnedSubmission" => (
+            "OwnedActivation",
+            "runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes",
+        ),
+        "Recover" => (
+            "RecoverCommand",
+            "shard::lifecycle::tests::recover_command_model::recover_command_replays_tlc_outcomes",
+        ),
         "Resume" => (
             "ResumeBoundary",
-            "resume_model_replays_tlc_journal_outcomes",
+            "shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes",
         ),
-        "TimerFired" => ("WaitRecovery", "repeated_timer_dst_replays_every_tlc_edge"),
+        "TimerFired" => (
+            "WaitRecovery",
+            "runtime::tests::scenarios::repeated_timer_dst::repeated_timer_dst_replays_every_tlc_edge",
+        ),
         "Cancel" | "Kill" => (
             "TerminalCommands",
-            "terminal_model_replays_tlc_stop_outcomes",
+            "shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes",
         ),
-        "Inspect" | "Shutdown" => ("ShardScheduler", "scheduler_model_replays_tlc_queues"),
+        "Inspect" | "Shutdown" => (
+            "ShardScheduler",
+            "runtime::scheduler_model::scheduler_model_replays_tlc_queues",
+        ),
         _ => return Err(format!("unbound command: {command}")),
     })
 }
 
-fn scan(base: &Path, name: &str, methods: &mut BTreeMap<String, String>) -> Result<(), String> {
+fn excluded(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        attr.path().is_ident("cfg")
+            && (attr.meta == syn::parse_quote!(cfg(test))
+                || attr.meta == syn::parse_quote!(cfg(kani))
+                || attr.meta == syn::parse_quote!(cfg(any(test, kani)))
+                || attr.meta == syn::parse_quote!(cfg(any(kani, test)))
+                || attr.meta == syn::parse_quote!(cfg(all(test, not(kani)))))
+    })
+}
+
+fn scan(base: &Path, name: &str, methods: &mut BTreeMap<String, Method>) -> Result<(), String> {
     let file = parse_source(base, name)?;
     let parent = base.join(name);
-    collect(
-        parent.parent().ok_or("missing source directory")?,
-        &file.items,
-        methods,
-    )
+    let source_dir = parent.parent().ok_or("missing source directory")?;
+    let module_dir = match parent.file_stem() {
+        Some(stem) if stem != "mod" => source_dir.join(stem),
+        _ => source_dir.to_path_buf(),
+    };
+    collect(source_dir, &module_dir, &file.items, methods)
 }
 
 fn collect(
     base: &Path,
+    module_base: &Path,
     items: &[Item],
-    methods: &mut BTreeMap<String, String>,
+    methods: &mut BTreeMap<String, Method>,
 ) -> Result<(), String> {
     for item in items {
         match item {
@@ -169,12 +238,36 @@ fn collect(
                     .mac
                     .parse_body::<syn::LitStr>()
                     .map_err(|e| e.to_string())?;
-                scan(base, &name.value(), methods)?;
+                let path = name.value();
+                let file = parse_source(base, &path)?;
+                let parent = base.join(&path);
+                collect(
+                    parent.parent().ok_or("missing include directory")?,
+                    module_base,
+                    &file.items,
+                    methods,
+                )?;
             }
-            Item::Mod(m) if m.attrs.iter().all(|a| a.path().is_ident("path")) => {
+            Item::Mod(m) if excluded(&m.attrs) => continue,
+            Item::Macro(m) if excluded(&m.attrs) => continue,
+            Item::Impl(block) if excluded(&block.attrs) => continue,
+            Item::Mod(m) => {
                 if let Some((_, items)) = &m.content {
-                    collect(base, items, methods)?;
+                    collect(base, &module_base.join(m.ident.to_string()), items, methods)?;
+                } else if m.attrs.is_empty() {
+                    let flat = module_base.join(format!("{}.rs", m.ident));
+                    let nested = module_base.join(m.ident.to_string()).join("mod.rs");
+                    if flat.is_file() {
+                        scan(module_base, &format!("{}.rs", m.ident), methods)?;
+                    } else if nested.is_file() {
+                        scan(module_base, &format!("{}/mod.rs", m.ident), methods)?;
+                    } else {
+                        return Err(format!("missing source for module {}", m.ident));
+                    }
                 } else if let [a] = m.attrs.as_slice() {
+                    if !a.path().is_ident("path") {
+                        return Err(format!("conditional module unhandled: {}", m.ident));
+                    }
                     let syn::Meta::NameValue(n) = &a.meta else {
                         return Err("invalid module path".into());
                     };
@@ -186,31 +279,53 @@ fn collect(
                         return Err("nonliteral module path".into());
                     };
                     scan(base, &name.value(), methods)?;
+                } else if !m.attrs.is_empty() {
+                    return Err(format!(
+                        "conditional or attributed module unhandled: {}",
+                        m.ident
+                    ));
                 }
             }
-            Item::Impl(block)
-                if block.trait_.is_none()
-                    && block.attrs.is_empty()
-                    && matches!(&*block.self_ty, Type::Path(p) if p.path.is_ident("Shard")) =>
+            Item::Impl(block) if matches!(&*block.self_ty, Type::Path(p) if p.path.segments.last().is_some_and(|segment| segment.ident == "Shard")) =>
             {
+                if block.trait_.is_some() || !block.attrs.is_empty() {
+                    return Err("trait or attributed Shard impl unhandled".into());
+                }
                 for member in &block.items {
                     let ImplItem::Fn(method) = member else {
-                        continue;
+                        return Err("non-function Shard impl member unhandled".into());
                     };
-                    if method.attrs.iter().any(|a| {
-                        !a.path().is_ident("allow")
-                            && !a.path().is_ident("cold")
-                            && !a.path().is_ident("inline")
-                    }) {
+                    if excluded(&method.attrs) {
                         continue;
                     }
+                    if method.attrs.iter().any(|attr| {
+                        !attr.path().is_ident("allow")
+                            && !attr.path().is_ident("cold")
+                            && !attr.path().is_ident("inline")
+                            && !attr.path().is_ident("must_use")
+                            && !attr.path().is_ident("doc")
+                            && attr.meta != syn::parse_quote!(cfg(not(kani)))
+                            && attr.meta != syn::parse_quote!(cfg_attr(not(test), allow(dead_code)))
+                    }) {
+                        return Err(format!("unhandled method attribute: {}", method.sig.ident));
+                    }
                     let name = method.sig.ident.to_string();
-                    let mut walk = Controls::default();
-                    walk.visit_block(&method.block);
-                    if methods.insert(name.clone(), walk.0.join("__")).is_some() {
+                    if method.sig.asyncness.is_some() {
+                        return Err(format!("async shard method unhandled: {name}"));
+                    }
+                    if methods
+                        .insert(name.clone(), Method::from_fn(method))
+                        .is_some()
+                    {
                         return Err(format!("ambiguous handler {name}"));
                     }
                 }
+            }
+            Item::Macro(m) => {
+                return Err(format!(
+                    "unhandled macro in shard source: {}",
+                    m.mac.path.to_token_stream()
+                ));
             }
             _ => {}
         }
@@ -218,18 +333,123 @@ fn collect(
     Ok(())
 }
 
+struct Method {
+    controls: String,
+    digest: blake3::Hash,
+    calls: Calls,
+}
+
+impl Method {
+    fn from_fn(method: &syn::ImplItemFn) -> Self {
+        let mut controls = Controls::default();
+        controls.visit_block(&method.block);
+        let mut calls = Calls::default();
+        calls.visit_block(&method.block);
+        Self {
+            controls: controls.events.join("__"),
+            digest: blake3::hash(method.to_token_stream().to_string().as_bytes()),
+            calls,
+        }
+    }
+}
+
 #[derive(Default)]
-struct Controls(Vec<String>, bool);
+struct Calls {
+    targets: BTreeSet<String>,
+    opaque: Option<String>,
+}
+
+fn self_receiver(mut expr: &Expr) -> bool {
+    loop {
+        expr = match expr {
+            Expr::Paren(e) => &e.expr,
+            Expr::Group(e) => &e.expr,
+            Expr::Reference(e) => &e.expr,
+            Expr::Unary(e) if matches!(e.op, syn::UnOp::Deref(_)) => &e.expr,
+            Expr::Path(p) => return p.path.is_ident("self"),
+            _ => return false,
+        };
+    }
+}
+
+impl<'ast> Visit<'ast> for Calls {
+    fn visit_expr_if(&mut self, branch: &'ast syn::ExprIf) {
+        if !excluded(&branch.attrs) {
+            visit::visit_expr_if(self, branch);
+        }
+    }
+    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+        if self_receiver(&call.receiver) {
+            self.targets.insert(call.method.to_string());
+        }
+        visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+        let mut segments = path.path.segments.iter().rev();
+        if let (Some(method), Some(owner)) = (segments.next(), segments.next())
+            && (owner.ident == "Self" || owner.ident == "Shard")
+        {
+            self.targets.insert(method.ident.to_string());
+        }
+        visit::visit_expr_path(self, path);
+    }
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        let name = mac.path.to_token_stream().to_string();
+        if name == "matches" {
+            let parse = |input: syn::parse::ParseStream<'_>| -> syn::Result<_> {
+                let value = input.parse::<Expr>()?;
+                input.parse::<syn::Token![,]>()?;
+                syn::Pat::parse_multi_with_leading_vert(input)?;
+                let guard = if input.peek(syn::Token![if]) {
+                    input.parse::<syn::Token![if]>()?;
+                    Some(input.parse::<Expr>()?)
+                } else {
+                    None
+                };
+                input.parse::<Option<syn::Token![,]>>()?;
+                Ok((value, guard))
+            };
+            if let Ok((value, guard)) = mac.parse_body_with(parse) {
+                self.visit_expr(&value);
+                if let Some(guard) = guard {
+                    self.visit_expr(&guard);
+                }
+                return;
+            }
+            self.opaque = Some(name);
+            return;
+        }
+        if !matches!(
+            name.as_str(),
+            "format" | "vec" | "debug_assert" | "debug_assert_eq"
+        ) || mac
+            .tokens
+            .to_string()
+            .split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|s| matches!(s, "self" | "Self" | "Shard"))
+        {
+            self.opaque = Some(name);
+        }
+    }
+}
+
+#[derive(Default)]
+struct Controls {
+    events: Vec<String>,
+    in_guard: bool,
+}
 
 impl Controls {
     fn mark(&mut self, name: &str) {
-        self.0.push(name.into());
+        self.events.push(name.into());
     }
 
     fn guard(&mut self, expr: &Expr) {
-        let outer = std::mem::replace(&mut self.1, true);
+        let outer = std::mem::replace(&mut self.in_guard, true);
         self.visit_expr(expr);
-        self.1 = outer;
+        self.in_guard = outer;
     }
 }
 
@@ -281,7 +501,7 @@ impl<'ast> Visit<'ast> for Controls {
                 self.visit_expr(&e.right);
                 match &*e.left {
                     Expr::Field(f) => match &f.member {
-                        syn::Member::Named(n) => self.0.push(format!("set_{n}")),
+                        syn::Member::Named(n) => self.events.push(format!("set_{n}")),
                         _ => self.mark("unsupported"),
                     },
                     _ => self.mark("unsupported"),
@@ -291,7 +511,7 @@ impl<'ast> Visit<'ast> for Controls {
                 visit::visit_expr(self, expr);
                 match expr {
                     Expr::Call(e) => match &*e.func {
-                        Expr::Path(p) => self.0.push(
+                        Expr::Path(p) => self.events.push(
                             p.path
                                 .segments
                                 .last()
@@ -299,11 +519,11 @@ impl<'ast> Visit<'ast> for Controls {
                         ),
                         _ => self.mark("unsupported"),
                     },
-                    Expr::MethodCall(e) => self.0.push(e.method.to_string()),
+                    Expr::MethodCall(e) => self.events.push(e.method.to_string()),
                     Expr::Try(_) => self.mark("try"),
                     Expr::Return(_) => self.mark("return"),
                     Expr::Unary(e) if matches!(e.op, syn::UnOp::Not(_)) => self.mark("not"),
-                    Expr::Path(p) if self.1 => {
+                    Expr::Path(p) if self.in_guard => {
                         if p.qself.is_some()
                             || p.path.leading_colon.is_some()
                             || p.path.segments.iter().any(|s| !s.arguments.is_empty())
@@ -311,44 +531,44 @@ impl<'ast> Visit<'ast> for Controls {
                             self.mark("unsupported");
                         } else {
                             for segment in &p.path.segments {
-                                self.0.push(format!("var_{}", segment.ident));
+                                self.events.push(format!("var_{}", segment.ident));
                             }
                         }
                     }
-                    Expr::Field(f) if self.1 => match &f.member {
-                        syn::Member::Named(name) => self.0.push(format!("field_{name}")),
+                    Expr::Field(f) if self.in_guard => match &f.member {
+                        syn::Member::Named(name) => self.events.push(format!("field_{name}")),
                         _ => self.mark("unsupported"),
                     },
-                    Expr::Let(e) if self.1 => {
+                    Expr::Let(e) if self.in_guard => {
                         self.mark(if *e.pat == syn::parse_quote!(Some(gate)) {
                             "some_gate"
                         } else {
                             "unsupported"
                         })
                     }
-                    Expr::Reference(r) if self.1 => self.mark(if r.mutability.is_some() {
+                    Expr::Reference(r) if self.in_guard => self.mark(if r.mutability.is_some() {
                         "mut_ref"
                     } else {
                         "ref"
                     }),
-                    Expr::Array(_) if self.1 => self.mark("array"),
+                    Expr::Array(_) if self.in_guard => self.mark("array"),
                     Expr::Lit(_)
                     | Expr::Tuple(_)
                     | Expr::Block(_)
                     | Expr::Closure(_)
                     | Expr::Struct(_)
-                        if self.1 =>
+                        if self.in_guard =>
                     {
                         self.mark("unsupported")
                     }
                     Expr::Path(p) if p.path.segments.len() > 1 => {
                         if let Some(s) = p.path.segments.last() {
-                            self.0.push(s.ident.to_string());
+                            self.events.push(s.ident.to_string());
                         }
                     }
                     Expr::Struct(e) => {
                         if let Some(s) = e.path.segments.last() {
-                            self.0.push(s.ident.to_string());
+                            self.events.push(s.ident.to_string());
                         }
                     }
                     Expr::Array(_)
@@ -407,11 +627,58 @@ impl<'ast> Visit<'ast> for Controls {
 }
 
 #[test]
+fn graph_tracks_nested_calls_and_effect_order() {
+    let left = Method::from_fn(&syn::parse_quote!(
+        fn handle(&mut self) {
+            if self.allowed() {
+                self.commit().map_err(Self::refuse)?;
+                self.publish(run);
+            }
+        }
+    ));
+    let right = Method::from_fn(&syn::parse_quote!(
+        fn handle(&mut self) {
+            if self.allowed() {
+                self.publish(run);
+                self.commit().map_err(Self::refuse)?;
+            }
+        }
+    ));
+    assert_eq!(
+        left.calls.targets,
+        BTreeSet::from([
+            "allowed".into(),
+            "commit".into(),
+            "publish".into(),
+            "refuse".into()
+        ])
+    );
+    assert_eq!(left.calls.targets, right.calls.targets);
+    assert_ne!(left.digest, right.digest);
+}
+
+#[test]
+fn graph_distinguishes_reborrowed_handlers_from_field_calls() {
+    let method = Method::from_fn(&syn::parse_quote!(
+        fn handle(&mut self) {
+            if (&*self).allowed() {
+                (&mut *self).finish_run();
+                (&mut self.journal).append();
+            }
+        }
+    ));
+    assert_eq!(
+        method.calls.targets,
+        BTreeSet::from(["allowed".into(), "finish_run".into()])
+    );
+}
+
+#[test]
 fn guard_rejects_changed_authority_and_budget_operands() {
     fn controls(expr: Expr) -> Vec<String> {
         let mut visitor = Controls::default();
         visitor.guard(&expr);
-        visitor.0
+        visitor.events
     }
     assert_ne!(
         controls(syn::parse_quote!(budget_exceeded)),
@@ -428,5 +695,24 @@ fn guard_rejects_changed_authority_and_budget_operands() {
     assert_ne!(
         controls(syn::parse_quote!(self.stale_run_attempt(ticket, pending))),
         controls(syn::parse_quote!(self.stale_run_attempt(pending, ticket)))
+    );
+    assert_ne!(
+        controls(syn::parse_quote!(if self.allowed(run) {
+            self.publish(state);
+        })),
+        controls(syn::parse_quote!(if self.allowed(run) {
+            self.publish(other);
+        })),
+        "nested effect operand changes must be bound"
+    );
+    assert_ne!(
+        controls(syn::parse_quote!(if self.allowed(run) {
+            self.publish(state);
+        })),
+        controls(syn::parse_quote!(if self.allowed(run) {
+            self.publish(state);
+            self.audit();
+        })),
+        "new nested effects must be bound"
     );
 }

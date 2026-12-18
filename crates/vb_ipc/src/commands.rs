@@ -124,6 +124,9 @@ impl IpcCommand {
 }
 
 #[cfg(test)]
+mod header_model;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

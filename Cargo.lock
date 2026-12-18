@@ -2096,6 +2096,7 @@ dependencies = [
  "mio",
  "postcard",
  "proptest",
+ "quote",
  "rand",
  "regex",
  "rtrb",

@@ -143,4 +143,4 @@ pub fn handle_drain_trace(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

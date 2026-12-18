@@ -150,7 +150,9 @@ impl ActionReplayTracker {
             action_abi_digest,
         };
         if let Some(schedule) = self.scheduled_tickets.get(&key).copied()
-            && (schedule.ticket != ticket || schedule.output != output)
+            && (schedule.ticket != ticket
+                || schedule.output != output
+                || schedule.action_abi_digest != action_abi_digest)
         {
             return Err(RecoveryError::ReplayDivergence {
                 step: ticket.step,
@@ -212,6 +214,11 @@ impl ActionReplayTracker {
             });
         }
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn retry_grant(&self, action: ActionId, step: StepIdx) -> Option<u16> {
+        self.retry_attempts.get(&(action, step)).copied()
     }
 
     pub fn mark_failed(&mut self, action: ActionId, step: StepIdx) {

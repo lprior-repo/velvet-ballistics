@@ -306,6 +306,35 @@ fn replay_journal_case(
         _ => return Err(format!("unknown journal operation {op}").into()),
     };
     let now = vb_core::UtcTimestamp::from_timestamp(123, 456).ok_or("invalid clock input")?;
+    if !snapshot && before != "Pending" {
+        let fixture = include_str!("../../vb_runtime/tests/fixtures/control_inventory.tsv");
+        for reason in ["ForeignRun", "SequenceGap"] {
+            let row = format!("HistoryGuard\t{reason}\t{before}\t{op}\tReplayCorruption\t{before}");
+            assert!(fixture.lines().any(|line| line == row), "missing {row}");
+            let mut corrupt = expected.clone();
+            let Some(JournalEvent::RunAccepted { run: id, seq, .. }) = corrupt.first_mut() else {
+                return Err("missing initial admission".into());
+            };
+            if reason == "ForeignRun" {
+                *id = RunId::new(99);
+            } else {
+                *seq = EventSeq::new(1);
+            }
+            let mut offered = false;
+            let result = command.execute(run, &corrupt, now, |event| {
+                offered = true;
+                journal.append_strict(event)
+            });
+            assert!(
+                matches!(result, Err(vb_core::errors::CoreError::ReplayCorruption {
+                bead_id: Some(id), timestamp, ..
+            }) if id == run && timestamp == now),
+                "{row}: {result:?}"
+            );
+            assert!(!offered, "{row}");
+            assert_eq!(journal.lifecycle_events(run)?, expected, "{row}");
+        }
+    }
     let result = command.apply_with_clock(run, &journal, || now);
     check_journal_outcome(result, &mut expected, run, now, op, outcome)?;
     assert_eq!(journal.events_for_run_full(run)?, expected, "{before}/{op}");

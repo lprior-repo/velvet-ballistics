@@ -14,7 +14,6 @@ mod runtime;
 mod seed;
 mod unsupported;
 
-pub use cannot_resume::RecoveryCannotResumeState;
 pub use digest_check::DigestCheck;
 pub use digests::{
     ActionAbiDigestComparison, DigestPair, DigestVerificationRequest, FullDigestEvidence,
@@ -33,4 +32,4 @@ pub(crate) use replay::ActionReplayEffect;
 pub use replay::{ActionReplayTracker, RunSnapshot};
 pub use runtime::{RecoveredRunAdmission, RecoveryRuntimeSummary, RecoveryTerminalState};
 pub use seed::RecoveryFrameSeed;
-pub use unsupported::UnsupportedRecoveryState;
+pub use unsupported::{RecoveryCannotResumeState, UnsupportedRecoveryState};

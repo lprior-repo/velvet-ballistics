@@ -1,4 +1,4 @@
-use super::{Check, writer};
+use super::{Check, terminal, writer};
 use std::{fs, path::Path};
 use syn::{Item, parse_quote};
 
@@ -13,6 +13,85 @@ fn body(file: &syn::File, name: &str, expected: syn::Block) -> Check {
         || functions.next().is_some()
     {
         return Err(format!("ERROR: retry wiring mismatch in {name}").into());
+    }
+    Ok(())
+}
+
+pub(super) fn identity(caller: &Path, proof: &str) -> Check {
+    let root = caller.parent().ok_or("missing recovery directory")?;
+    let replay = root.join("types/replay.rs");
+    let authority = syn::parse_file(&fs::read_to_string(caller)?)?;
+    if !writer::external_module(
+        &syn::parse_file(&fs::read_to_string(root.join("types/mod.rs"))?)?,
+        "replay",
+    ) || !syn::parse_file(&fs::read_to_string(&replay)?)?
+        .items
+        .contains(&parse_quote! {
+            #[path = "../retry_authority.rs"]
+            mod retry_authority;
+        })
+        || !authority.items.contains(&parse_quote! {
+            #[path = "retry_identity_kernel.rs"]
+            mod retry_identity_kernel;
+        })
+        || !syn::parse_file(proof)?.items.contains(&parse_quote! {
+            #[path = "../../crates/vb_storage/src/recovery/retry_identity_kernel.rs"]
+            mod production;
+        })
+    {
+        return Err("ERROR: retry identity path mismatch".into());
+    }
+    body(
+        &authority,
+        "identity",
+        parse_quote!({
+            retry_identity_kernel::Identity {
+                run: ticket.run.get(),
+                incarnation: ticket.run_attempt,
+                capacity: ticket.capacity,
+                sequence: ticket.seq.get(),
+                key: ticket.idempotency_key,
+                input: input.get(),
+                output: output.get(),
+            }
+        }),
+    )?;
+    let expected: syn::Block = parse_quote!({
+        let key = (ticket.action, ticket.step);
+        let Some(next) = self.retry_attempts.get(&key).copied() else {
+            return Ok(());
+        };
+        let old = self
+            .scheduled_tickets
+            .get(&key)
+            .ok_or_else(|| invalid(ticket))?;
+        if !retry_identity_kernel::accepts(
+            self.failed.contains(&key),
+            self.completed.contains(&key),
+            ticket.attempt,
+            next,
+            identity(&ticket, input, output),
+            identity(&old.ticket, old.input, old.output),
+            old.action_abi_digest == abi,
+        ) || !vb_core::action::action_ticket_has_valid_key(ticket)
+        {
+            return Err(invalid(ticket));
+        }
+        self.retry_attempts.remove(&key);
+        self.failed.remove(&key);
+        self.scheduled_tickets.remove(&key);
+        Ok(())
+    });
+    let schedule = terminal::method_on(
+        &replay,
+        "ActionReplayTracker",
+        "mark_scheduled_ticket_effect",
+    )?;
+    if terminal::method_on(caller, "ActionReplayTracker", "consume_retry")? != expected.stmts
+        || schedule.get(1)
+            != Some(&parse_quote!(self.consume_retry(ticket, input, output, action_abi_digest)?;))
+    {
+        return Err("ERROR: retry identity wiring mismatch".into());
     }
     Ok(())
 }

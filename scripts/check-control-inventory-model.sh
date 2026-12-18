@@ -4,7 +4,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 jar=$(realpath "${TLA2TOOLS_JAR:?Set TLA2TOOLS_JAR to a local tla2tools.jar}")
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-cp "$root"/specs/tla/{ControlInventory,StepState,LifecycleNetwork}.{tla,cfg} "$work/"
+cp "$root"/specs/tla/{ControlInventory,StepState,LifecycleNetwork,HandlerClosure}.{tla,cfg} "$work/"
 cd "$work"
 check() {
     awk 'NF {$1=$1; print}' "$1.cfg" > actual
@@ -16,11 +16,29 @@ check() {
         exit 1
     }
     grep -F 'The depth of the complete state graph search is' tlc.log
-    if [[ $# == 4 ]]; then
+    if [[ $1 != StepState ]]; then
         grep -Fq 'Finished checking temporal properties' tlc.log
+    fi
+    if [[ $# == 4 ]]; then
         awk -f "$root/scripts/control-inventory-rows.awk" tlc.log | LC_ALL=C sort -u > "$4"
     fi
 }
+handlers="$root/crates/vb_runtime/tests/fixtures/shard_handlers.tsv"
+awk -f "$root/scripts/handler-graph.awk" "$handlers" > ShardGraph.tla
+check HandlerClosure 332 301 <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Bound StopOnly Restricted Parents
+PROPERTY Progress
+CFG
+awk -F '\t' 'BEGIN {print "ShardHandlerEdge\thandle_inspect\tstop_run"} {print}' "$handlers" |
+    awk -f "$root/scripts/handler-graph.awk" > ShardGraph.tla
+if java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC -workers 1 -seed 0 -fp 0 \
+    -config HandlerClosure.cfg HandlerClosure > mutant.log ||
+    ! grep -Fq 'Invariant StopOnly is violated' mutant.log; then
+    tail -35 mutant.log >&2
+    exit 1
+fi
+echo 'Killed: inspect reaches terminal mutation'
 check StepState 5761 512 <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -30,24 +48,24 @@ TypeInvariant
 TerminalStateBlocksOutwardTransitions
 SucceededReentryOnlyToPending
 CFG
-check ControlInventory 581 189 all_rows <<'CFG'
+check ControlInventory 631 199 all_rows <<'CFG'
 SPECIFICATION Spec
 INVARIANT Typed
 PROPERTY OwnershipStable TerminalStepStable MissingStepStable GuardBeforeDelivery DispatchProgress JournalClosed AnswerGuardStable
 CFG
-check LifecycleNetwork 54 52 network <<'CFG'
+check LifecycleNetwork 108 104 network <<'CFG'
 SPECIFICATION Spec
 INVARIANT OneWinner ReplySafety
 PROPERTY Drained
 CFG
-awk -F '\t' 'NF!=6 || seen[$1,$2]++ {exit 1} {n[$1]++} END {if(n["Answer"]!=25 || n["Cancel"]!=25 || NR!=50) exit 1}' network
+awk -F '\t' 'NF!=6 || seen[$1,$2]++ {exit 1} {n[$1]++} END {if(n["Answer"]!=25 || n["Cancel"]!=25 || n["AnswerRefused"]!=25 || n["CancelRefused"]!=25 || NR!=100) exit 1}' network
 awk -F '\t' '$1 !~ /^Shard(Dispatch|Branch|Payload|Handler)$/' all_rows > rows
 awk -F '\t' '$1 ~ /^Shard(Dispatch|Branch|Payload|Handler)$/ {
     if (seen[$1,$2,($1=="ShardHandler" ? $3 : $4)]++) exit 1
     if ($1=="ShardDispatch") handlers += 1 + ($6!="None")
     print; n[$1]++
 } END {if (!n["ShardDispatch"] || !n["ShardBranch"] || n["ShardPayload"] != n["ShardDispatch"] || n["ShardHandler"] != handlers) exit 1}' all_rows > routes
-awk -F '\t' 'NF!=6 || seen[$1,$2,$3,$4]++ {exit 1} {n[$1]++} END {if(n["Step"]!=128 || n["Lifecycle"]!=24 || n["Shard"]!=168 || n["Journal"]!=24 || n["AnswerGuard"]!=8 || NR!=352) exit 1}' rows
+awk -F '\t' 'NF!=6 || seen[$1,$2,$3,$4]++ {exit 1} {n[$1]++} END {if(n["Step"]!=128 || n["Lifecycle"]!=24 || n["Shard"]!=168 || n["Journal"]!=24 || n["AnswerGuard"]!=8 || n["HistoryGuard"]!=40 || NR!=392) exit 1}' rows
 fixture="$root/crates/vb_runtime/tests/fixtures/control_inventory.tsv"
 dispatch="$root/crates/vb_runtime/tests/fixtures/shard_dispatch.tsv"
 link="$root/crates/workspace_tests/tests/fixtures/lifecycle_network.tsv"

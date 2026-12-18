@@ -125,6 +125,14 @@ impl Passed {
         }
     }
 
+    fn require_exact(&self, name: &str) -> Result<(), String> {
+        if self.0.contains(name) {
+            Ok(())
+        } else {
+            Err(format!("missing passing simulation {name}"))
+        }
+    }
+
     pub(crate) fn require(&self, name: &str) -> Result<(), String> {
         if self
             .0
@@ -189,6 +197,22 @@ pub(super) fn inventory() -> Result<(), String> {
             "vb_runtime",
             "--lib",
             "control_inventory_replays_every_tlc_state_operation",
+        ),
+        (
+            "vb_storage",
+            "--lib",
+            "journal_projection_replays_all_events",
+        ),
+        ("vb_runtime", "--lib", "handler_rearm_replays_tlc_ownership"),
+        (
+            "vb_ipc",
+            "--lib",
+            "commands::header_model::header_model_replays_tlc_precedence",
+        ),
+        (
+            "vb_ipc",
+            "--lib",
+            "server::dispatch_model::ipc_dispatch_replays_tlc_inputs",
         ),
         (
             "velvet-ballistics",
@@ -328,6 +352,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "resume_model_replays_tlc_journal_outcomes",
             "registered_model_replays_tlc_receipts",
             "owned_activation_replays_tlc_prefixes",
+            "handler_rearm_replays_tlc_ownership",
             "recover_command_replays_tlc_outcomes",
             "timer_dst_",
             "strict_restart_matrix_",
@@ -370,6 +395,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         &[
             "queue::writer::queue_failure_tests::",
             "recovery_replay_model_compares_all_tlc_prefixes",
+            "journal_projection_replays_all_events",
             "snapshot_tail_matches_full_journal",
         ],
     )?;
@@ -433,6 +459,8 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         &[
             "ask_boundary_wire_tags_and_field_order_are_stable",
             "reactor_model_replays_tlc_io",
+            "header_model_replays_tlc_precedence",
+            "ipc_dispatch_replays_tlc_inputs",
         ],
     )?;
     run.test(
@@ -446,7 +474,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         &["action_authority::"],
     )?;
     for name in REQUIRED.lines() {
-        run.passed.require(name)?;
+        run.passed.require_exact(name)?;
     }
     run.boundaries()?;
     if matches!(mode, CampaignMode::Verify) {
@@ -466,6 +494,8 @@ fn missing_ignored_and_lookalike_tests_fail_closed() {
     let mut passed = Passed::default();
     passed.record("test result: ok. 0 passed\ntest sentry ... ignored\ntest sentry_again ... ok");
     assert!(passed.require("sentry").is_err());
+    passed.record("test unrelated::sentry ... ok");
+    assert!(passed.require_exact("sentry").is_err());
     passed.record("test sentry ... ok");
     assert!(passed.require("sentry").is_ok());
 }

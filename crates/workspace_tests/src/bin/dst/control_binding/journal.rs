@@ -1,0 +1,140 @@
+use super::{enum_variants, parse_source};
+use std::{collections::BTreeMap, fs, path::Path};
+use syn::{Expr, Item, Pat, Stmt, parse_quote};
+
+pub(super) fn check(root: &Path) -> Result<(), String> {
+    let path = "crates/vb_storage/src/events/event.rs";
+    let events = enum_variants(&parse_source(root, path)?, "JournalEvent", &root.join(path))?;
+    let replay = parse_source(root, "crates/vb_storage/src/recovery/replay/core.rs")?;
+    let routes = dispatch(&replay, &events)?;
+    let path = root.join("crates/vb_storage/tests/fixtures/journal_projection.txt");
+    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    compare(&text, &routes)?;
+    let missing = text
+        .lines()
+        .filter(|s| !s.starts_with("ActionScheduledTicket|"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if compare(&missing, &routes).is_ok()
+        || compare(&text.replacen("|Envelope\n", "|Ignore\n", 1), &routes).is_ok()
+    {
+        return Err("missing ticket or ignored completion escaped detection".into());
+    }
+    Ok(())
+}
+
+fn compare(text: &str, routes: &BTreeMap<&str, &str>) -> Result<(), String> {
+    let mut seen = std::collections::BTreeSet::new();
+    for row in text.lines() {
+        let (event, fields) = row.split_once('|').ok_or("invalid event projection")?;
+        let (_, route) = fields.rsplit_once('|').ok_or("missing replay operation")?;
+        if routes.get(event) != Some(&route) {
+            return Err(format!("unbound replay operation: {event} -> {route}"));
+        }
+        seen.insert(event);
+    }
+    for event in routes.keys() {
+        if !seen.contains(event) {
+            return Err(format!("JournalProjection lacks {event}"));
+        }
+    }
+    Ok(())
+}
+
+fn dispatch<'a>(
+    file: &syn::File,
+    events: &'a [String],
+) -> Result<BTreeMap<&'a str, &'static str>, String> {
+    let mut functions = file.items.iter().filter_map(|item| match item {
+        Item::Fn(f) if f.sig.ident == "dispatch_replay_event" => Some(f),
+        _ => None,
+    });
+    let function = functions.next().ok_or("missing replay dispatcher")?;
+    let [Stmt::Expr(Expr::Match(dispatch), None)] = function.block.stmts.as_slice() else {
+        return Err("unmodeled replay dispatcher control flow".into());
+    };
+    if functions.next().is_some()
+        || !function.attrs.is_empty()
+        || *dispatch.expr != parse_quote!(event)
+    {
+        return Err("conditional or ambiguous replay dispatcher".into());
+    }
+    let mut routes = BTreeMap::new();
+    let step: Expr = parse_quote!(replay_step_started_event(*step, last_step));
+    let envelope: Expr = parse_quote!({
+        replay_action_completed_envelope_event(
+            event,
+            tracker,
+            require_schedule,
+            expected_action_abi_digests,
+        )?;
+        Ok(last_step)
+    });
+    let action: Expr = parse_quote!({
+        replay_action_event(event, tracker, expected_action_abi_digests)?;
+        Ok(last_step)
+    });
+    let mut fallback = false;
+    for arm in &dispatch.arms {
+        if fallback || arm.guard.is_some() || !arm.attrs.is_empty() {
+            return Err("unmodeled conditional replay arm".into());
+        }
+        if matches!(arm.pat, Pat::Wild(_)) && *arm.body == parse_quote!(Ok(last_step)) {
+            fallback = true;
+            continue;
+        }
+        let route = if *arm.body == step {
+            "Step"
+        } else if *arm.body == envelope {
+            "Envelope"
+        } else if *arm.body == action {
+            "Action"
+        } else {
+            return Err("unmodeled replay arm effects".into());
+        };
+        let mut record = |pat: &Pat| -> Result<(), String> {
+            let Pat::Struct(pattern) = pat else {
+                return Err("unsupported replay pattern".into());
+            };
+            let name = pattern
+                .path
+                .segments
+                .last()
+                .ok_or("missing event")?
+                .ident
+                .to_string();
+            let event = events
+                .iter()
+                .find(|event| **event == name)
+                .ok_or("unknown event")?;
+            let ident = syn::parse_str::<syn::Ident>(event).map_err(|e| e.to_string())?;
+            let expected: Pat = if route == "Step" {
+                parse_quote!(JournalEvent::#ident { step, .. })
+            } else {
+                parse_quote!(JournalEvent::#ident { .. })
+            };
+            if *pat != expected || routes.insert(event.as_str(), route).is_some() {
+                return Err(format!(
+                    "conditional or overlapping replay route for {event}"
+                ));
+            }
+            Ok(())
+        };
+        if let Pat::Or(patterns) = &arm.pat {
+            for pat in &patterns.cases {
+                record(pat)?;
+            }
+        } else {
+            record(&arm.pat)?;
+        }
+    }
+    if fallback {
+        for event in events {
+            routes.entry(event).or_insert("Ignore");
+        }
+    }
+    if routes.len() != events.len() {
+        return Err("replay event domain incomplete".into());
+    }
+    Ok(routes)
+}

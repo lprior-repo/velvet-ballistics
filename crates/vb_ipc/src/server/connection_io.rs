@@ -8,6 +8,7 @@ use super::{
 use crate::{IPC_HEADER_LEN, IpcError, IpcFrameHeader, MaxPayloadBytes};
 use mio::{Interest, Token};
 use std::io::{Read, Write};
+use std::ops::ControlFlow;
 use vb_runtime::runtime::Runtime;
 
 const IO_OPERATIONS_PER_TURN: usize = 64;
@@ -22,7 +23,7 @@ enum ReadProgress {
     Request(IpcFrameHeader),
 }
 
-enum WriteResult {
+pub(super) enum WriteResult {
     Closed,
     Wrote,
     WouldBlock,
@@ -118,17 +119,10 @@ impl IpcServer {
             return Ok(true);
         };
         for _ in 0..IO_OPERATIONS_PER_TURN {
-            if client.write_buffer.is_empty() {
-                return finish_response(client, self.poll.registry(), token);
-            }
-            match write_pending_chunk(client)? {
-                WriteResult::Closed => return Ok(true),
-                WriteResult::Wrote => {
-                    client.last_activity = super::now();
-                    continue;
-                }
-                WriteResult::WouldBlock => return Ok(false),
-                WriteResult::Interrupted => continue,
+            if let ControlFlow::Break(close) =
+                writable_step(client, self.poll.registry(), token, write_pending_chunk)?
+            {
+                return Ok(close);
             }
         }
         client.write_ready = true;
@@ -142,6 +136,26 @@ fn clone_registry(poll: &mio::Poll) -> Result<mio::Registry, IpcServerError> {
         .map_err(|source| IpcServerError::PollFailed { source })
 }
 
+pub(super) fn writable_step(
+    client: &mut ClientConnection,
+    registry: &mio::Registry,
+    token: usize,
+    write: impl FnOnce(&mut ClientConnection) -> Result<WriteResult, IpcServerError>,
+) -> Result<ControlFlow<bool>, IpcServerError> {
+    if client.write_buffer.is_empty() {
+        return finish_response(client, registry, token).map(ControlFlow::Break);
+    }
+    match write(client)? {
+        WriteResult::Closed => Ok(ControlFlow::Break(true)),
+        WriteResult::WouldBlock => Ok(ControlFlow::Break(false)),
+        WriteResult::Wrote => {
+            client.last_activity = super::now();
+            Ok(ControlFlow::Continue(()))
+        }
+        WriteResult::Interrupted => Ok(ControlFlow::Continue(())),
+    }
+}
+
 fn write_pending_chunk(client: &mut ClientConnection) -> Result<WriteResult, IpcServerError> {
     write_pending_bytes(
         &mut client.stream,
@@ -150,7 +164,7 @@ fn write_pending_chunk(client: &mut ClientConnection) -> Result<WriteResult, Ipc
     )
 }
 
-fn write_pending_bytes(
+pub(super) fn write_pending_bytes(
     writer: &mut impl Write,
     pending: &mut Vec<u8>,
     ready: &mut bool,

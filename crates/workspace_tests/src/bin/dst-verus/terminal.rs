@@ -3,15 +3,22 @@ use std::{fs, path::Path};
 use syn::{ImplItem, Item, Stmt, parse_quote};
 
 pub(super) fn method(path: &Path, name: &str) -> Result<Vec<Stmt>, Box<dyn std::error::Error>> {
+    method_on(path, "Shard", name)
+}
+
+pub(super) fn method_on(
+    path: &Path,
+    receiver: &str,
+    name: &str,
+) -> Result<Vec<Stmt>, Box<dyn std::error::Error>> {
+    let ty = syn::parse_str::<syn::Type>(receiver)?;
     let file = syn::parse_file(&fs::read_to_string(path)?)?;
     let mut methods = file
         .items
         .into_iter()
         .filter_map(|item| match item {
             Item::Impl(block)
-                if block.attrs.is_empty()
-                    && block.trait_.is_none()
-                    && *block.self_ty == parse_quote!(Shard) =>
+                if block.attrs.is_empty() && block.trait_.is_none() && *block.self_ty == ty =>
             {
                 Some(block.items)
             }
@@ -26,9 +33,9 @@ pub(super) fn method(path: &Path, name: &str) -> Result<Vec<Stmt>, Box<dyn std::
         });
     let statements = methods
         .next()
-        .ok_or_else(|| format!("missing Shard::{name}"))?;
+        .ok_or_else(|| format!("missing {receiver}::{name}"))?;
     if methods.next().is_some() {
-        return Err(format!("duplicate Shard::{name}").into());
+        return Err(format!("duplicate {receiver}::{name}").into());
     }
     Ok(statements)
 }

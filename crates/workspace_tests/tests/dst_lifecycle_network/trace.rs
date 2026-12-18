@@ -23,6 +23,7 @@ pub(super) enum Event {
     Reply(String),
     Ack(Vec<u8>),
     Timeout,
+    WriteRefused(JournalEvent, Vec<JournalEvent>),
 }
 
 impl Event {
@@ -38,6 +39,7 @@ impl Event {
             Self::Send(r) => ("Send", name(*r)?),
             Self::Receive(r) => ("Receive", name(*r)?),
             Self::Apply(outcome, _) => ("Apply", outcome),
+            Self::WriteRefused(..) => ("Apply", "WriteFailure"),
             Self::Reply(outcome) => ("Reply", outcome),
             Self::Ack(payload) => ("Ack", std::str::from_utf8(payload)?),
         })
@@ -70,16 +72,26 @@ impl Archive {
         at
     }
 
+    pub(super) fn write_refused(&self) -> bool {
+        matches!(self.timeline.get(10), Some((_, Event::WriteRefused(..))))
+    }
+
     fn check(&self) -> Result {
         let artifact = authority::artifact()?;
         let mut history = authority::history(RUN, &artifact);
         if self.initial != history || self.seed != SEED {
             return Err("wrong lifecycle fixture or random seed".into());
         }
-        let winner = name(self.winner)?;
+        let winner = match (name(self.winner)?, self.write_refused()) {
+            ("Answer", true) => "AnswerRefused",
+            ("Cancel", true) => "CancelRefused",
+            (name, _) => name,
+        };
         let mut previous = Duration::ZERO;
         let mut waiting = Duration::ZERO;
         let mut request = None;
+        let mut pending_reply = None;
+        let mut pending_ack = None;
         for (ordinal, (at, event)) in (1..).zip(&self.timeline) {
             let (op, detail) = event.projection()?;
             if *at < previous || *at > Duration::from_secs(1) {
@@ -87,7 +99,11 @@ impl Archive {
             }
             let before = derive_lifecycle_state_from_events(&history);
             match event {
-                Event::Send(_) | Event::BlockReply => waiting = *at,
+                Event::Send(_) => {
+                    waiting = *at;
+                    pending_ack = None;
+                }
+                Event::BlockReply => waiting = *at,
                 Event::Timeout if at.saturating_sub(waiting) < DELAY => {
                     return Err(format!("premature timeout at E{ordinal}").into());
                 }
@@ -95,13 +111,23 @@ impl Archive {
                     return Err(format!("late ack at E{ordinal}").into());
                 }
                 Event::Receive(r) => request = Some((*r, *at)),
-                Event::Apply(outcome, durable) => {
+                Event::Apply(_, durable) | Event::WriteRefused(_, durable) => {
                     let (r, received) = request.take().ok_or("apply without receive")?;
+                    if pending_reply.is_some() {
+                        return Err(format!("second effect before reply at E{ordinal}").into());
+                    }
                     let now = clock(received)?;
-                    let result = command(r, &artifact)?.decide(RUN, &history, now);
-                    let actual = match result {
-                        Ok(event) => {
-                            let kind = effect(&event)?;
+                    let mut attempted = None;
+                    let result = command(r, &artifact)?.execute(RUN, &history, now, |row| {
+                        attempted = Some(row.clone());
+                        if matches!(event, Event::WriteRefused(..)) {
+                            Err(JournalError::WriteLockPoisoned)
+                        } else {
+                            Ok(())
+                        }
+                    });
+                    let actual = match (attempted, result) {
+                        (Some(row), result) => {
                             let seq = EventSeq::new(3);
                             let expected = if r == b'A' {
                                 JournalEvent::RunAnswered {
@@ -119,21 +145,54 @@ impl Archive {
                                     reason: None,
                                 }
                             };
-                            if event != expected {
-                                return Err(format!(
-                                    "incorrect owner event at E{ordinal}: {event:?}"
-                                )
-                                .into());
+                            if row != expected {
+                                return Err(
+                                    format!("incorrect append at E{ordinal}: {row:?}").into()
+                                );
                             }
-                            history.push(event);
-                            kind
+                            match (event, result) {
+                                (Event::Apply(..), Ok(committed)) if row == committed => {
+                                    let kind = effect(&row)?;
+                                    history.push(row);
+                                    kind
+                                }
+                                (
+                                    Event::WriteRefused(observed, _),
+                                    Err(CoreError::JournalWriteFailure {
+                                        bead_id: Some(RUN),
+                                        timestamp,
+                                        ..
+                                    }),
+                                ) if timestamp == now && observed == &row => "WriteFailure",
+                                _ => {
+                                    return Err(
+                                        format!("wrong append outcome at E{ordinal}").into()
+                                    );
+                                }
+                            }
                         }
-                        Err(error) => refusal(error)?,
+                        (None, Err(error)) => refusal(error)?,
+                        (None, Ok(_)) => return Err("acknowledged without append".into()),
                     };
-                    if received != *at || actual != outcome || &history != durable {
+                    if received != *at || actual != detail || &history != durable {
                         return Err(
-                            format!("decision or durable prefix mismatch at E{ordinal}").into()
+                            format!("effect or durable prefix mismatch at E{ordinal}").into()
                         );
+                    }
+                    pending_reply = Some(actual);
+                }
+                Event::Reply(outcome) => {
+                    let expected = pending_reply.take().ok_or("reply before planned effect")?;
+                    if expected != outcome {
+                        return Err(format!("reply differs from plan at E{ordinal}").into());
+                    }
+                    pending_ack = Some(expected);
+                }
+                Event::Ack(payload) => {
+                    let actual = std::str::from_utf8(payload)?;
+                    let expected = pending_ack.take().ok_or("ack before reply")?;
+                    if expected != actual {
+                        return Err(format!("ack differs from reply at E{ordinal}").into());
                     }
                 }
                 _ => {}
@@ -157,18 +216,31 @@ impl Archive {
     }
 
     pub(super) fn mutation_controls(&mut self) -> Result {
-        let Some((_, Event::Apply(_, history))) = self.timeline.get_mut(16) else {
-            return Err("missing duplicate decision".into());
+        let Some((_, Event::Apply(_, durable))) = self.timeline.get_mut(16) else {
+            return Err("missing retry decision".into());
         };
-        let committed = history.pop().ok_or("missing commit")?;
+        let committed = durable.pop().ok_or("missing commit")?;
         assert!(
             self.check().is_err(),
             "lost durable row masked by later reopen"
         );
-        let Some((_, Event::Apply(_, history))) = self.timeline.get_mut(16) else {
-            return Err("missing duplicate decision".into());
+        let Some((_, Event::Apply(_, durable))) = self.timeline.get_mut(16) else {
+            return Err("missing retry decision".into());
         };
-        history.push(committed);
+        durable.push(committed);
+        self.check()?;
+        let Some((_, Event::Apply(outcome, _))) = self.timeline.get_mut(16) else {
+            return Err("missing retry result".into());
+        };
+        let expected = std::mem::replace(outcome, "Stale".into());
+        assert!(
+            self.check().is_err(),
+            "changed retry acknowledgement accepted"
+        );
+        let Some((_, Event::Apply(outcome, _))) = self.timeline.get_mut(16) else {
+            return Err("missing retry result".into());
+        };
+        *outcome = expected;
         self.check()?;
         let [.., (_, reply), (_, ack)] = self.timeline.as_mut_slice() else {
             return Err("missing reply and ack".into());

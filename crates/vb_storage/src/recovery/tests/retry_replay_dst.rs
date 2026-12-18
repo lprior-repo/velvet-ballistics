@@ -6,6 +6,8 @@ use crate::recovery::{ActionReplayTracker, RecoveryError, RecoveryResult};
 use crate::retry_timer::RetryTimerV1;
 use vb_core::{ActionId, ActionTicket, RunId, SeqNo, SlotIdx, StepIdx, Taint, WorkflowDigest};
 
+const MODEL_ROWS: &str = include_str!("../../../tests/fixtures/retry_grant.txt");
+
 #[derive(Clone, Copy)]
 struct Schedule {
     ticket: ActionTicket,
@@ -31,7 +33,6 @@ impl Schedule {
         )
     }
 
-    // A mask is a replayable seed. Each bit changes one field of the authorized request.
     fn perturb(mut self, mask: u16) -> Self {
         if mask & 1 != 0 {
             self.ticket.attempt = 1;
@@ -90,58 +91,130 @@ fn retry_replay_dst_preserves_authority_until_matching_schedule() {
         output: SlotIdx::new(1),
         abi: sample_digest(8),
     };
+    let mut rows = Vec::new();
     let mut failed = ActionReplayTracker::new();
     assert!(matches!(
         first.apply(&mut failed),
         Ok(ActionReplayEffect::Apply)
     ));
+    push_row(
+        &mut rows,
+        "-",
+        "seed-schedule",
+        "Apply",
+        &failed,
+        first,
+        first,
+        "1",
+    );
+
     failed.mark_failed(first.ticket.action, first.ticket.step);
+    push_row(
+        &mut rows,
+        "-",
+        "mark-failed",
+        "FailureRecorded",
+        &failed,
+        first,
+        first,
+        "-",
+    );
     let timer = retry_timer(first.ticket);
     let next = Schedule {
         ticket: ActionTicket {
             attempt: timer.next_attempt,
-            // A new dispatch can mint a fresh token for the retry.
             fencing_token: 2,
             ..first.ticket
         },
         ..first
     };
+
+    let preauthorization = next.apply(&mut failed);
     assert!(matches!(
-        next.apply(&mut failed),
+        preauthorization,
         Err(RecoveryError::NonIdempotentActionBlocked { .. })
     ));
+    assert!(failed.has_failed(first.ticket.action, first.ticket.step));
+    assert!(
+        failed
+            .require_scheduled_ticket(first.ticket, first.output, first.abi)
+            .is_ok()
+    );
+    push_row(
+        &mut rows,
+        "-",
+        "preauth-schedule",
+        "NonIdempotentActionBlocked",
+        &failed,
+        first,
+        next,
+        "2",
+    );
+
     assert!(failed.authorize_retry(&timer).is_ok());
-    let duplicate = failed.authorize_retry(&timer);
+    push_row(
+        &mut rows, "-", "grant", "Granted", &failed, first, next, "-",
+    );
+    let duplicate_grant = failed.authorize_retry(&timer);
     assert!(matches!(
-        duplicate,
+        duplicate_grant,
         Err(RecoveryError::ReplayDivergence { .. })
     ));
+    push_row(
+        &mut rows,
+        "-",
+        "duplicate-grant",
+        "ReplayDivergence",
+        &failed,
+        first,
+        next,
+        "-",
+    );
+
     for mask in 0..512 {
         let mut tracker = failed.clone();
         if mask != 0 {
-            let outcome = next.perturb(mask).apply(&mut tracker);
+            let bad_schedule = next.perturb(mask).apply(&mut tracker);
             assert!(
-                matches!(outcome, Err(RecoveryError::ReplayDivergence { .. })),
-                "mask={mask} outcome={outcome:?}"
+                matches!(bad_schedule, Err(RecoveryError::ReplayDivergence { .. })),
+                "mask={mask} outcome={bad_schedule:?}"
             );
             assert!(tracker.has_failed(first.ticket.action, first.ticket.step));
             assert!(
                 tracker
                     .require_scheduled_ticket(first.ticket, first.output, first.abi)
                     .is_ok(),
-                "mask={mask}"
+                "mask={mask} changed the retained schedule"
+            );
+            push_row(
+                &mut rows,
+                &mask.to_string(),
+                "bad-schedule",
+                "ReplayDivergence",
+                &tracker,
+                first,
+                next,
+                "2",
             );
         }
-        check_retry_suffix(tracker, first, next, mask);
+        check_retry_suffix(&mut rows, tracker, first, next, mask);
+    }
+
+    rows.sort_unstable();
+    assert_eq!(rows.len(), MODEL_ROWS.lines().count());
+    for (actual, expected) in rows.iter().zip(MODEL_ROWS.lines()) {
+        assert_eq!(actual, expected, "Rust tracker replay diverged from TLC");
     }
 }
 
 fn check_retry_suffix(
+    rows: &mut Vec<String>,
     mut tracker: ActionReplayTracker,
     first: Schedule,
     next: Schedule,
     mask: u16,
 ) {
+    let mask = mask.to_string();
     let ticket = next.ticket;
     let outcome = next.apply(&mut tracker);
     assert!(
@@ -149,26 +222,169 @@ fn check_retry_suffix(
         "mask={mask} outcome={outcome:?}"
     );
     assert!(!tracker.is_resolved(ticket.action, ticket.step));
+    push_row(
+        rows,
+        &mask,
+        "matching-retry",
+        "Apply",
+        &tracker,
+        first,
+        next,
+        "2",
+    );
+
     assert!(matches!(
         next.apply(&mut tracker),
         Ok(ActionReplayEffect::Duplicate)
     ));
+    push_row(
+        rows,
+        &mask,
+        "duplicate-schedule",
+        "Duplicate",
+        &tracker,
+        first,
+        next,
+        "2",
+    );
+
+    let stale_completion = first.complete(&mut tracker);
     assert!(matches!(
-        first.complete(&mut tracker),
+        stale_completion,
         Err(RecoveryError::ReplayDivergence { .. })
     ));
+    assert!(!tracker.is_resolved(ticket.action, ticket.step));
+    push_row(
+        rows,
+        &mask,
+        "stale-completion",
+        "ReplayDivergence",
+        &tracker,
+        first,
+        next,
+        "1",
+    );
+
+    let wrong_abi = tracker.mark_completed_envelope(
+        ticket,
+        next.output,
+        1,
+        Taint::Clean,
+        [7; 32],
+        sample_digest(9),
+    );
+    assert!(matches!(
+        wrong_abi,
+        Err(RecoveryError::ReplayDivergence { .. })
+    ));
+    push_row(
+        rows,
+        &mask,
+        "wrong-abi",
+        "ReplayDivergence",
+        &tracker,
+        first,
+        next,
+        "2",
+    );
+
     assert!(matches!(
         next.complete(&mut tracker),
         Ok(ActionReplayEffect::Apply)
     ));
+    assert!(tracker.has_completed(ticket.action, ticket.step));
+    assert!(!tracker.has_failed(ticket.action, ticket.step));
+    push_row(
+        rows,
+        &mask,
+        "completion",
+        "Apply",
+        &tracker,
+        first,
+        next,
+        "2",
+    );
+
     assert!(matches!(
         next.complete(&mut tracker),
         Ok(ActionReplayEffect::Duplicate)
     ));
+    push_row(
+        rows,
+        &mask,
+        "duplicate-completion",
+        "Duplicate",
+        &tracker,
+        first,
+        next,
+        "2",
+    );
+
     assert!(matches!(
         first.apply(&mut tracker),
         Err(RecoveryError::NonIdempotentActionBlocked { .. })
     ));
     assert!(tracker.has_completed(ticket.action, ticket.step));
     assert!(!tracker.has_failed(ticket.action, ticket.step));
+    push_row(
+        rows,
+        &mask,
+        "old-schedule",
+        "NonIdempotentActionBlocked",
+        &tracker,
+        first,
+        next,
+        "1",
+    );
+}
+
+fn push_row(
+    rows: &mut Vec<String>,
+    mask: &str,
+    operation: &str,
+    result: &str,
+    tracker: &ActionReplayTracker,
+    old: Schedule,
+    retry: Schedule,
+    fence: &str,
+) {
+    let action = old.ticket.action;
+    let step = old.ticket.step;
+    let scheduled = if tracker
+        .require_scheduled_ticket(old.ticket, old.output, old.abi)
+        .is_ok()
+    {
+        "old"
+    } else if tracker
+        .require_scheduled_ticket(retry.ticket, retry.output, retry.abi)
+        .is_ok()
+    {
+        "retry"
+    } else {
+        "none"
+    };
+    let failed = if tracker.has_failed(action, step) {
+        "failed"
+    } else {
+        "open"
+    };
+    let grant = match tracker.retry_grant(action, step) {
+        Some(2) => "2",
+        Some(attempt) => panic!("unexpected grant for attempt {attempt}"),
+        None => "none",
+    };
+    let completed = if tracker.has_completed(action, step) {
+        "complete"
+    } else {
+        "open"
+    };
+    let ordinal = rows
+        .iter()
+        .rev()
+        .take_while(|row| row.split_once('|').is_some_and(|(key, _)| key == mask))
+        .count()
+        + usize::from(mask == "0");
+    rows.push(format!(
+        "{mask}|{ordinal}|{operation}|{result}|{scheduled}|{failed}|{grant}|{completed}|{fence}"
+    ));
 }

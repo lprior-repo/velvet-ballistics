@@ -164,6 +164,32 @@ fn differential_model_matches_production() {
         return;
     };
     kani::assert(command.as_u16() == cmd_raw, "wire command roundtrip");
+    let expected = match command {
+        IpcCommand::SubmitRun => 1,
+        IpcCommand::SubmitRunInline => 2,
+        IpcCommand::CancelRun => 3,
+        IpcCommand::InspectRun => 4,
+        IpcCommand::ListEvents => 5,
+        IpcCommand::AnswerAsk => 6,
+        IpcCommand::CompleteAction => 7,
+        IpcCommand::FailAction => 8,
+        IpcCommand::DrainTrace => 9,
+        IpcCommand::Health => 10,
+        IpcCommand::Shutdown => 11,
+        IpcCommand::SubmitBoundGateDecision => 18,
+        IpcCommand::InspectPendingAsk => 19,
+        IpcCommand::UnknownCommand(tag) => {
+            kani::assert(
+                !matches!(tag, 1..=11 | 18 | 19),
+                "known command cannot decode as unknown",
+            );
+            tag
+        }
+    };
+    kani::assert(
+        expected == cmd_raw,
+        "wire tags select exactly their declared commands",
+    );
     kani::assert(
         (cmd_raw == 18) == (command == IpcCommand::SubmitBoundGateDecision),
         "wire identifier 18 belongs exclusively to SubmitBoundGateDecision",
@@ -176,37 +202,41 @@ fn differential_model_matches_production() {
         (cmd_raw == 19) == (command == IpcCommand::InspectPendingAsk),
         "wire identifier 19 belongs exclusively to InspectPendingAsk",
     );
-    kani::cover!(command == IpcCommand::InspectPendingAsk, "pending Ask query reachable");
+    kani::cover!(
+        command == IpcCommand::InspectPendingAsk,
+        "pending Ask query reachable"
+    );
     let raw_flags: u16 = kani::any();
     let model_result = validate_flags_model(command, raw_flags);
     let prod_result = validate_production_impl(command, raw_flags);
+    kani::assert(
+        matches!(
+            (&model_result, prod_result),
+            (FlagCheckResult::Valid, ValidationOutcome::Valid)
+                | (
+                    FlagCheckResult::ReservedBitsSet { .. },
+                    ValidationOutcome::ReservedBitsSet
+                )
+                | (
+                    FlagCheckResult::InvalidFlags { .. },
+                    ValidationOutcome::InvalidFlags
+                )
+        ),
+        "wire flags follow reserved then command precedence",
+    );
 
-    match (&model_result, prod_result) {
-        (FlagCheckResult::Valid, ValidationOutcome::Valid) => {
-            kani::cover!(
-                true,
-                "differential: Valid case — model and production agree"
-            );
-        }
-        (FlagCheckResult::ReservedBitsSet { .. }, ValidationOutcome::ReservedBitsSet) => {
-            kani::cover!(
-                true,
-                "differential: ReservedBitsSet case — model and production agree"
-            );
-        }
-        (FlagCheckResult::InvalidFlags { .. }, ValidationOutcome::InvalidFlags) => {
-            kani::cover!(
-                true,
-                "differential: InvalidFlags case — model and production agree"
-            );
-        }
-        _ => {
-            kani::assert(
-                false,
-                "DIFFERENTIAL FAILURE: model and production implementations disagree",
-            );
-        }
-    }
+    kani::cover!(
+        is_prod_valid(prod_result),
+        "differential: Valid case — model and production agree"
+    );
+    kani::cover!(
+        is_prod_reserved(prod_result),
+        "differential: ReservedBitsSet case — model and production agree"
+    );
+    kani::cover!(
+        is_prod_invalid(prod_result),
+        "differential: InvalidFlags case — model and production agree"
+    );
 }
 
 #[kani::proof]

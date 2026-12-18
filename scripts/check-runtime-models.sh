@@ -23,7 +23,7 @@ check_model() (
     grep -Fx 'Model checking completed. No error has been found.' tlc.log
     grep -Fx "$generated states generated, $distinct distinct states found, 0 states left on queue." tlc.log
     grep -F 'The depth of the complete state graph search is' tlc.log
-    if grep -Eq '(^| )(TemporalResult|Drain|RecoveryProgress|TickAllProgress|FiniteProgress|EventuallyTerminal|QueueDrains|EventuallyResolved|EventuallyReserved|ResumeEventuallyResponds|HistoryFills|Answered|EventuallySettled|EventualHistoryCompletion)( |$)' expected; then
+    if grep -Eq '(^| )(TemporalResult|Drain|RecoveryProgress|TickAllProgress|FiniteProgress|EventuallyTerminal|QueueDrains|EventuallyResolved|EventuallyReserved|ResumeEventuallyResponds|HistoryFills|Answered|EventuallySettled|EventualHistoryCompletion|Progress|CompleteProjection)( |$)' expected; then
         grep -F 'Finished checking temporal properties' tlc.log
     fi
     [[ -n $fixture ]] || exit 0
@@ -53,10 +53,26 @@ INVARIANT TypeOK Accounting Publication
 PROPERTY QueueDrains
 CFG
 
-check_model ReactorLifecycle 28 21 vb_ipc/tests/fixtures/reactor_lifecycle.txt <<'CFG'
+check_model IpcHeader 513 342 vb_ipc/tests/fixtures/ipc_header.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT Safe
+PROPERTY Progress
+CFG
+
+check_model IpcDispatch 256 192 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT RefusalNoOp
+INVARIANT CancelDrains
+INVARIANT SubmissionAdmission
+INVARIANT ShutdownStops
+PROPERTY Progress
+CFG
+
+check_model ReactorLifecycle 47 37 vb_ipc/tests/fixtures/reactor_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    Cases = {"partial", "wouldblock", "complete", "drain", "peerclose", "expired", "deadline"}
+    Cases = {"partial", "wouldblock", "complete", "drain", "peerclose", "expired", "deadline", "ordered", "writeoffset", "badmagic"}
 INVARIANT TypeOK
 INVARIANT ReactorSafety
 PROPERTY FiniteProgress
@@ -215,11 +231,38 @@ PROPERTIES
     EventualHistoryCompletion
 CFG
 
-check_model OwnedActivation 11 10 vb_runtime/tests/fixtures/owned_activation.txt <<'CFG'
+check_model JournalProjection 148 111 vb_storage/tests/fixtures/journal_projection.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK ProjectionPrefix
+PROPERTY Progress
+CFG
+
+check_model HandlerRearm 14 13 vb_runtime/tests/fixtures/handler_rearm.txt <<'CFG'
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT InputSnapshot
+INVARIANT DecisionCorrectness
+INVARIANT RefusalAtomicity
+INVARIANT SuccessExactness
+PROPERTY Progress
+CFG
+
+check_model RetryGrant 5124 4612 vb_storage/tests/fixtures/retry_grant.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    MaxMask = 511
+INVARIANT TypeOK
+INVARIANT TrackerSafety
+INVARIANT OutcomeCoherent
+PROPERTY FiniteProgress
+CFG
+
+check_model OwnedActivation 28 26 vb_runtime/tests/fixtures/owned_activation.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS
     TypeOK
     ActivationSafety
+    DriveCommitOrder
 PROPERTIES
     RefusalPreservesState
     FiniteProgress

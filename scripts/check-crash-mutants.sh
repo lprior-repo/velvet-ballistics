@@ -65,7 +65,13 @@ if [[ ${1:-} == --wal-sync ]]; then
     ./replace-once "$flush" "$flush" "Some(fjall::PersistMode::SyncAll)" "Some(fjall::PersistMode::Buffer)"
     status=0
     scripts/check-wal-sync.sh >buffer.log 2>&1 || status=$?
-    if [[ $status != 1 ]] || ! grep -Eq '^Expected successful fsync at byte [1-9][0-9]* before the buffered batch, observed ([1-9][0-9]*)/\1 WAL bytes, synced=False$' buffer.log; then
+    if [[ $status != 1 ]] || ! awk '
+        /^Expected successful fsync at byte [1-9][0-9]* before the buffered batch, observed [1-9][0-9]*\/[1-9][0-9]* WAL bytes, synced=False$/ {
+            split($12, bytes, "/")
+            if (bytes[1] == bytes[2] && $6 < bytes[1]) matched++
+        }
+        END {exit matched != 1}
+    ' buffer.log; then
         cat buffer.log >&2
         echo 'Expected a missing fsync with all bytes written' >&2
         exit 1

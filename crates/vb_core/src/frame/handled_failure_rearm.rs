@@ -22,8 +22,7 @@ impl RunFrame {
         if self.pc() != region.body()
             || self.step_state(region.start())? != StepState::Succeeded
             || self.step_state(control)? != StepState::Succeeded
-            || failed < region.body()
-            || failed >= control
+            || !super::rearm_bounds::owns_failure(region.body().get(), failed.get(), control.get())
             || self.step_state(failed)? != StepState::Failed
         {
             return Err(unauthorized());
@@ -37,7 +36,7 @@ impl RunFrame {
             else {
                 return Err(unauthorized());
             };
-            if handler <= current || handler > control {
+            if !super::rearm_bounds::advances(current.get(), handler.get(), control.get()) {
                 return Err(unauthorized());
             }
             match self.step_state(handler)? {
