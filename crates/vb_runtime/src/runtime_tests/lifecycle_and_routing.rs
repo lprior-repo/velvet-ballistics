@@ -662,7 +662,7 @@ fn runtime_cancel_run_routes_to_correct_shard() -> proptest::test_runner::TestCa
 }
 
 #[test]
-fn runtime_complete_action_routes_to_correct_shard() -> proptest::test_runner::TestCaseResult {
+fn ticketed_completion_routes_to_correct_shard() -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return Err(proptest::test_runner::TestCaseError::fail(
             "test fixture unavailable",
@@ -677,7 +677,17 @@ fn runtime_complete_action_routes_to_correct_shard() -> proptest::test_runner::T
     let run = vb_core::ids::RunId::new(1);
     proptest::prop_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
     proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
-    proptest::prop_assert_eq!(runtime.complete_action(run, StepIdx::new(0)), Ok(()));
+    let ticket = runtime
+        .lookup_pending_action_ticket(run, 0)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing dispatch"))?;
+    let value = SlotValue::I64(7);
+    let output = ActionOutputReady {
+        output_slot: SlotIdx::ZERO,
+        value,
+        taint: Taint::Clean,
+        encoded_len: encoded_len(&value),
+    };
+    proptest::prop_assert_eq!(runtime.complete_action_with_output(ticket, output), Ok(()));
     proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
     let events = runtime.list_events(run);
     match events {

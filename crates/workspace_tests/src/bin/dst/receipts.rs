@@ -1,5 +1,3 @@
-//! Verify collected stdout and process statuses against independently supplied
-//! release inputs. See docs/deterministic-simulation.md for the directory layout.
 use super::{number, seedplan};
 #[cfg(test)]
 mod tests;

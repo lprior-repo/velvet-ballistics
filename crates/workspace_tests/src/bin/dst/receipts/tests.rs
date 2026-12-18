@@ -140,7 +140,6 @@ fn files_cover_wrapped_and_sparse_streams() -> Result<(), Box<dyn std::error::Er
     Ok(())
 }
 
-/// Succeeds only when the verifier refused the input.
 fn refused(result: Check<()>, what: &str) -> Check<()> {
     match result {
         Ok(()) => Err(format!("accepted {what}")),

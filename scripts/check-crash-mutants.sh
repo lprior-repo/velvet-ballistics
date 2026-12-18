@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Check journal group boundaries, optional WAL sync and lost-report replay.
 set -euo pipefail
 
 if [[ $# -gt 1 || ($# == 1 && $1 != --wal-sync) ]]; then
@@ -7,7 +6,7 @@ if [[ $# -gt 1 || ($# == 1 && $1 != --wal-sync) ]]; then
     exit 2
 fi
 cd "$(dirname "$0")/.."
-work=$(mktemp -d /tmp/vb-crash-mutants.XXXXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/vb-crash-mutants.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml "$work/"

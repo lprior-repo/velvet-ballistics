@@ -1,4 +1,15 @@
 use crate::app_impl::prelude::*;
+use vb_core::RunId;
+use vb_ipc::server::IpcResponse;
+
+#[path = "run_cancel/answer/response.rs"]
+mod response;
+
+#[cfg(test)]
+mod answer_tests;
+
+const ANSWER_COMMAND: IpcCommand = IpcCommand::AnswerAsk;
+const ANSWER_CORRELATION: u64 = 0;
 
 pub(crate) fn cmd_answer(
     run_id: &str,
@@ -8,23 +19,15 @@ pub(crate) fn cmd_answer(
     output: OutputFormat,
 ) -> ExitCode {
     let rid = match run_id.parse::<u64>() {
-        Ok(id) => vb_core::RunId::new(id),
-        Err(e) => {
-            if output != OutputFormat::Text {
-                json_error(
-                    &serde_json::json!({
-                        "success": false,
-                        "error": format!("invalid run_id '{run_id}': {e}")
-                    }),
-                    output,
-                );
-            } else {
-                errln!("invalid run_id '{run_id}': {e}");
-            }
-            return CliExitCode::ValidationFailed.into();
+        Ok(id) => RunId::new(id),
+        Err(error) => {
+            return response::answer_error(
+                &format!("invalid run_id '{run_id}': {error}"),
+                output,
+                CliExitCode::ValidationFailed,
+            );
         }
     };
-
     let answer_bytes = match crate::file_io::read_file_bounded(
         value_file,
         vb_ipc::MaxPayloadBytes::DEFAULT.get(),
@@ -34,138 +37,122 @@ pub(crate) fn cmd_answer(
         Ok(bytes) => bytes,
         Err(code) => return code,
     };
-
     let socket_path = db.with_extension("sock");
-
     let mut client = match IpcClient::connect(&socket_path) {
-        Ok(c) => c,
-        Err(e) => {
-            if output != OutputFormat::Text {
-                json_error(
-                    &serde_json::json!({
-                        "success": false,
-                        "error": format!("error connecting to IPC server at {}: {e}", socket_path.display())
-                    }),
-                    output,
-                );
-            } else {
-                errln!(
-                    "error connecting to IPC server at {}: {e}",
+        Ok(client) => client,
+        Err(error) => {
+            return response::answer_error(
+                &format!(
+                    "error connecting to IPC server at {}: {error}",
                     socket_path.display()
-                );
-            }
-            return CliExitCode::IpcError.into();
+                ),
+                output,
+                CliExitCode::IpcError,
+            );
         }
     };
-
-    let payload = IpcPayload::AnswerAsk {
+    let payload = IpcPayload::AnswerAskBound {
         run_id: rid,
         ticket: selector.wire_ticket(),
+        boundary_seq: selector.boundary_seq,
         answer: answer_bytes,
         taint: None,
     };
 
-    if let Err(e) = client.send_command(IpcCommand::AnswerAsk, 0, &payload) {
-        if output != OutputFormat::Text {
-            json_error(
-                &serde_json::json!({
-                    "success": false,
-                    "error": format!("error sending answer: {e}")
-                }),
-                output,
-            );
-        } else {
-            errln!("error sending answer: {e}");
-        }
-        return CliExitCode::IpcError.into();
+    if let Err(error) = client.send_command(ANSWER_COMMAND, ANSWER_CORRELATION, &payload) {
+        return response::answer_error(
+            &format!("error sending answer: {error}"),
+            output,
+            CliExitCode::IpcError,
+        );
     }
-
     match client.recv_response(vb_ipc::MaxPayloadBytes::DEFAULT) {
-        Ok((_header, response)) => match response {
-            vb_ipc::server::IpcResponse::AcceptedRun { run_id: _ } => {
-                if output != OutputFormat::Text {
-                    emit_json_or_return!(
-                        &serde_json::json!({
-                            "success": true,
-                            "run_id": rid.get()
-                        }),
-                        output,
-                    );
-                } else {
-                    outln!("answer accepted for run {}", rid.get());
-                }
-                ExitCode::SUCCESS
-            }
-            vb_ipc::server::IpcResponse::RuntimeError { message } => {
-                if output != OutputFormat::Text {
-                    json_error(
-                        &serde_json::json!({
-                            "success": false,
-                            "error": message
-                        }),
-                        output,
-                    );
-                } else {
-                    errln!("runtime error: {message}");
-                }
-                CliExitCode::RuntimeFailed.into()
-            }
-            vb_ipc::server::IpcResponse::PayloadError {
-                diagnostic: _,
-                message,
-            } => {
-                if output != OutputFormat::Text {
-                    json_error(
-                        &serde_json::json!({
-                            "success": false,
-                            "error": message
-                        }),
-                        output,
-                    );
-                } else {
-                    errln!("payload error: {message}");
-                }
-                CliExitCode::ValidationFailed.into()
-            }
-            other => {
-                if output != OutputFormat::Text {
-                    json_error(
-                        &serde_json::json!({
-                            "success": false,
-                            "error": format!("unexpected response: {other:?}")
-                        }),
-                        output,
-                    );
-                } else {
-                    errln!("unexpected response: {other:?}");
-                }
-                CliExitCode::RuntimeFailed.into()
-            }
-        },
-        Err(e) => {
-            if output != OutputFormat::Text {
-                json_error(
-                    &serde_json::json!({
-                        "success": false,
-                        "error": format!("error receiving response: {e}")
-                    }),
-                    output,
+        Ok((header, reply)) => response::answer_response_with_identity(
+            header.command,
+            header.correlation,
+            reply,
+            rid,
+            output,
+        ),
+        Err(error) => response::answer_error(
+            &format!("error receiving response: {error}"),
+            output,
+            CliExitCode::IpcError,
+        ),
+    }
+}
+
+pub(crate) fn cmd_inspect_pending_ask(
+    run_id: &str,
+    db: &std::path::Path,
+    output: OutputFormat,
+) -> ExitCode {
+    let run_id = match parse_run_id(run_id, output) {
+        Ok(run_id) => run_id,
+        Err(code) => return code,
+    };
+    let response = (|| {
+        let mut client = IpcClient::connect(&db.with_extension("sock"))?;
+        client.send_command(
+            IpcCommand::InspectPendingAsk,
+            0,
+            &IpcPayload::InspectPendingAsk { run_id },
+        )?;
+        client.recv_response(vb_ipc::MaxPayloadBytes::DEFAULT)
+    })();
+    match response {
+        Ok((
+            header,
+            IpcResponse::PendingAsk {
+                run_id: found,
+                ask_step,
+                answer_slot,
+                boundary_seq,
+            },
+        )) if header.command == IpcCommand::InspectPendingAsk
+            && header.correlation == 0
+            && found == run_id.get() =>
+        {
+            if output == OutputFormat::Text {
+                outln!(
+                    "run_id={found} ask_step={} answer_slot={} boundary_seq={boundary_seq}",
+                    ask_step.get(),
+                    answer_slot.get()
                 );
             } else {
-                errln!("error receiving response: {e}");
+                emit_json_or_return!(
+                    &serde_json::json!({"success": true, "run_id": found,
+                        "ask_step": ask_step.get(), "answer_slot": answer_slot.get(),
+                        "boundary_seq": boundary_seq}),
+                    output,
+                );
             }
+            ExitCode::SUCCESS
+        }
+        Ok((header, IpcResponse::NoPendingAsk))
+            if header.command == IpcCommand::InspectPendingAsk && header.correlation == 0 =>
+        {
+            inspect_ask_error(format!("run {} has no pending Ask", run_id.get()), output);
+            CliExitCode::ValidationFailed.into()
+        }
+        Ok((_, other)) => {
+            inspect_ask_error(format!("unexpected response: {other:?}"), output);
+            CliExitCode::RuntimeFailed.into()
+        }
+        Err(error) => {
+            inspect_ask_error(format!("error inspecting pending Ask: {error}"), output);
             CliExitCode::IpcError.into()
         }
     }
 }
 
-pub(crate) fn run_is_terminal(events: &[vb_storage::JournalEvent]) -> bool {
-    events.iter().any(|e| {
-        matches!(
-            e,
-            vb_storage::JournalEvent::RunFinished { .. }
-                | vb_storage::JournalEvent::RunFailedEvent { .. }
-                | vb_storage::JournalEvent::RunCancelled { .. }
-        )
-    })
+fn inspect_ask_error(message: String, output: OutputFormat) {
+    if output == OutputFormat::Text {
+        errln!("{message}");
+    } else {
+        json_error(
+            &serde_json::json!({"success": false, "error": message}),
+            output,
+        );
+    }
 }

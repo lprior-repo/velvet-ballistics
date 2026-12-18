@@ -77,6 +77,7 @@ const KNOWN_IPC_COMMANDS: &[IpcCommand] = &[
     IpcCommand::Health,
     IpcCommand::Shutdown,
     IpcCommand::SubmitBoundGateDecision,
+    IpcCommand::InspectPendingAsk,
 ];
 
 fn arb_known_ipc_command() -> impl Strategy<Value = IpcCommand> {

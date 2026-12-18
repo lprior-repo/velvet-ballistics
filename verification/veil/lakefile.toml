@@ -1,0 +1,6 @@
+name = "velvet_verification"
+
+[[require]]
+name = "veil"
+git = "https://github.com/verse-lab/veil.git"
+rev = "d618dab314bf67d96f78e1ef226e9b2eb45f9080"

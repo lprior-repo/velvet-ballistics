@@ -1,4 +1,3 @@
-//! Deterministic event ordering shared by the model and runtime tests.
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
@@ -91,7 +90,6 @@ impl<E> Driver<E> {
         Ok(())
     }
 
-    /// Callbacks can enqueue children, including at the same offset.
     pub fn run(
         &mut self,
         limit: usize,

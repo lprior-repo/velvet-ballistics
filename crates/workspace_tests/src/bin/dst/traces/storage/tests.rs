@@ -60,8 +60,6 @@ fn storage_trace_rejects_simulated_faults_and_wrong_backend() {
 
 #[test]
 fn every_group_boundary_reopens_with_or_without_a_lost_reply() {
-    // Vary restart after submission, after the first and second confirmed
-    // reports, and loss of the mixed group's report. Always reopen at end.
     for mask in 0u8..16 {
         let mut ops = vec![Submit];
         for (cut, group) in [(1, 0), (2, 1), (4, 2)] {

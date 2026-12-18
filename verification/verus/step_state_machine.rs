@@ -1,11 +1,6 @@
-// `EngineSignal` crates/vb_core/src/engine/signals.rs:67-75;
-// `StepBudget` crates/vb_core/src/engine/signals.rs:8-10)
-//                                               (mirror of crates/vb_core/src/engine/signals.rs:13-15)
-//                                               (mirror of crates/vb_core/src/engine/signals.rs:17-26)
-//                                               (mirror of crates/vb_core/src/engine/signals.rs:40-42)
-//                                               (mirror of crates/vb_core/src/engine/signals.rs:28-38)
-//                                               crates/vb_core/src/engine/step.rs:96-108 match arms)
-// at `crates/vb_core/src/engine/step.rs:96-108`. Any production
+mod frame_marks;
+
+use frame_marks::transition::StepState as SpecStepState;
 use vstd::prelude::*;
 
 verus! {
@@ -16,7 +11,6 @@ mod production;
 pub use production::{
     EngineSignal,
     SpecEngineError,
-    SpecStepStateMirror,
     StepBudget,
     engine_signal_discriminant,
     spec_mark_step_after_signal,
@@ -27,11 +21,8 @@ pub use production::{
     step_budget_try_take,
 };
 
-// `MAX_STEP_BUDGET = 10_000` from `crates/vb_core/src/limits.rs:43`.
 pub const SPEC_MAX_STEP_BUDGET: u64 = 10_000;
 
-// Mirror of `MAX_STEP_BUDGET = 10_000` from `crates/vb_core/src/limits.rs:43`.
-// `crates/vb_core/src/engine/signals.rs:17-26`:
 pub assume_specification[ production::step_budget_new ](value: u64) -> (budget:
     production::StepBudget)
     ensures
@@ -90,9 +81,9 @@ pub assume_specification[ production::step_budget_from_env ]() -> (result: Resul
 // `crates/vb_core/src/engine/step.rs:96-108`:
 pub assume_specification[ production::spec_mark_step_after_signal ](
     signal: &production::EngineSignal,
-) -> (state: production::SpecStepStateMirror)
+) -> (state: SpecStepState)
     ensures
-        mirror_to_spec(state) == spec_signal_to_state(*signal),
+        state == spec_signal_to_state(*signal),
 ;
 
 // Mirrors the production variant order at crates/vb_core/src/engine/signals.rs:67-75:
@@ -115,301 +106,14 @@ pub open spec fn spec_max_step_budget() -> int {
     SPEC_MAX_STEP_BUDGET as int
 }
 
-pub open spec fn is_terminal_mirror(s: SpecStepStateMirror) -> bool {
-    match s {
-        SpecStepStateMirror::Succeeded => true,
-        SpecStepStateMirror::Failed => true,
-        SpecStepStateMirror::Cancelled => true,
-        SpecStepStateMirror::Skipped => true,
-        _ => false,
-    }
-}
-
-pub open spec fn is_suspended_mirror(s: SpecStepStateMirror) -> bool {
-    match s {
-        SpecStepStateMirror::Waiting => true,
-        SpecStepStateMirror::Asking => true,
-        _ => false,
-    }
-}
-
-// the production match at crates/vb_core/src/engine/step.rs:96-108).
-pub enum SpecStepState {
-    Pending,
-    Running,
-    Succeeded,
-    Failed,
-    Skipped,
-    Waiting,
-    Asking,
-    Cancelled,
-}
-
-pub open spec fn is_terminal(s: SpecStepState) -> bool {
-    match s {
-        SpecStepState::Succeeded => true,
-        SpecStepState::Failed => true,
-        SpecStepState::Cancelled => true,
-        SpecStepState::Skipped => true,
-        _ => false,
-    }
-}
-
-pub open spec fn is_suspended(s: SpecStepState) -> bool {
-    match s {
-        SpecStepState::Waiting => true,
-        SpecStepState::Asking => true,
-        _ => false,
-    }
-}
-
-pub open spec fn non_idempotent_transition(current: SpecStepState, next: SpecStepState) -> bool {
-    match current {
-        SpecStepState::Pending => match next {
-            SpecStepState::Running => true,
-            SpecStepState::Succeeded => true,
-            SpecStepState::Failed => true,
-            SpecStepState::Cancelled => true,
-            SpecStepState::Skipped => true,
-            _ => false,
-        },
-        SpecStepState::Running => match next {
-            SpecStepState::Succeeded => true,
-            SpecStepState::Failed => true,
-            SpecStepState::Waiting => true,
-            SpecStepState::Asking => true,
-            SpecStepState::Cancelled => true,
-            SpecStepState::Skipped => true,
-            _ => false,
-        },
-        SpecStepState::Waiting => match next {
-            SpecStepState::Running => true,
-            _ => false,
-        },
-        SpecStepState::Asking => match next {
-            SpecStepState::Running => true,
-            _ => false,
-        },
-        SpecStepState::Succeeded => match next {
-            SpecStepState::Pending => true,
-            _ => false,
-        },
-        SpecStepState::Failed => false,
-        SpecStepState::Cancelled => false,
-        SpecStepState::Skipped => false,
-    }
-}
-
-pub open spec fn validate_transition(current: SpecStepState, next: SpecStepState) -> bool {
-    current == next || non_idempotent_transition(current, next)
-}
-
-pub exec fn validate_transition_exec(current: SpecStepState, next: SpecStepState) -> (res: bool)
+pub exec fn check_signal_to_state(signal: &EngineSignal) -> (state: SpecStepState)
     ensures
-        res == validate_transition(current, next),
+        state == spec_signal_to_state(*signal),
+        frame_marks::allowed(SpecStepState::Running, state),
 {
-    match current {
-        SpecStepState::Pending => match next {
-            SpecStepState::Pending => true,
-            SpecStepState::Running => true,
-            SpecStepState::Succeeded => true,
-            SpecStepState::Failed => true,
-            SpecStepState::Cancelled => true,
-            SpecStepState::Skipped => true,
-            _ => false,
-        },
-        SpecStepState::Running => match next {
-            SpecStepState::Running => true,
-            SpecStepState::Succeeded => true,
-            SpecStepState::Failed => true,
-            SpecStepState::Waiting => true,
-            SpecStepState::Asking => true,
-            SpecStepState::Cancelled => true,
-            SpecStepState::Skipped => true,
-            _ => false,
-        },
-        SpecStepState::Waiting => match next {
-            SpecStepState::Waiting => true,
-            SpecStepState::Running => true,
-            _ => false,
-        },
-        SpecStepState::Asking => match next {
-            SpecStepState::Asking => true,
-            SpecStepState::Running => true,
-            _ => false,
-        },
-        SpecStepState::Succeeded => match next {
-            SpecStepState::Succeeded => true,
-            SpecStepState::Pending => true,
-            _ => false,
-        },
-        SpecStepState::Failed => match next {
-            SpecStepState::Failed => true,
-            _ => false,
-        },
-        SpecStepState::Cancelled => match next {
-            SpecStepState::Cancelled => true,
-            _ => false,
-        },
-        SpecStepState::Skipped => match next {
-            SpecStepState::Skipped => true,
-            _ => false,
-        },
-    }
+    spec_mark_step_after_signal(signal)
 }
 
-pub proof fn proof_idempotent_remark_allowed(current: SpecStepState)
-    ensures
-        validate_transition(current, current),
-{
-    assert(current == current);
-}
-
-pub proof fn proof_terminal_blocks_outward(current: SpecStepState, next: SpecStepState)
-    requires
-        is_terminal(current),
-        current != next,
-    ensures
-        !validate_transition(current, next) || (current == SpecStepState::Succeeded && next
-            == SpecStepState::Pending),
-{
-    match current {
-        SpecStepState::Succeeded => assert(!validate_transition(current, next) || (current
-            == SpecStepState::Succeeded && next == SpecStepState::Pending)),
-        SpecStepState::Failed => assert(!validate_transition(current, next)),
-        SpecStepState::Cancelled => assert(!validate_transition(current, next)),
-        SpecStepState::Skipped => assert(!validate_transition(current, next)),
-        _ => assert(false),
-    }
-}
-
-pub proof fn proof_succeeded_reentry_only_to_pending(current: SpecStepState, next: SpecStepState)
-    requires
-        current == SpecStepState::Succeeded,
-        current != next,
-        validate_transition(current, next),
-    ensures
-        next == SpecStepState::Pending,
-{
-    assert(next == SpecStepState::Pending);
-}
-
-pub proof fn proof_suspended_resumes_only_to_running(current: SpecStepState, next: SpecStepState)
-    requires
-        is_suspended(current),
-        current != next,
-        validate_transition(current, next),
-    ensures
-        next == SpecStepState::Running,
-{
-    match current {
-        SpecStepState::Waiting => assert(next == SpecStepState::Running),
-        SpecStepState::Asking => assert(next == SpecStepState::Running),
-        _ => assert(false),
-    }
-}
-
-pub proof fn proof_all_pairs()
-    ensures
-        validate_transition(SpecStepState::Pending, SpecStepState::Pending) == true,
-        validate_transition(SpecStepState::Pending, SpecStepState::Running) == true,
-        validate_transition(SpecStepState::Pending, SpecStepState::Succeeded) == true,
-        validate_transition(SpecStepState::Pending, SpecStepState::Failed) == true,
-        validate_transition(SpecStepState::Pending, SpecStepState::Cancelled) == true,
-        validate_transition(SpecStepState::Pending, SpecStepState::Skipped) == true,
-        validate_transition(SpecStepState::Pending, SpecStepState::Waiting) == false,
-        validate_transition(SpecStepState::Pending, SpecStepState::Asking) == false,
-        validate_transition(SpecStepState::Running, SpecStepState::Pending) == false,
-        validate_transition(SpecStepState::Running, SpecStepState::Running) == true,
-        validate_transition(SpecStepState::Running, SpecStepState::Succeeded) == true,
-        validate_transition(SpecStepState::Running, SpecStepState::Failed) == true,
-        validate_transition(SpecStepState::Running, SpecStepState::Waiting) == true,
-        validate_transition(SpecStepState::Running, SpecStepState::Asking) == true,
-        validate_transition(SpecStepState::Running, SpecStepState::Cancelled) == true,
-        validate_transition(SpecStepState::Running, SpecStepState::Skipped) == true,
-        validate_transition(SpecStepState::Waiting, SpecStepState::Waiting) == true,
-        validate_transition(SpecStepState::Waiting, SpecStepState::Running) == true,
-        validate_transition(SpecStepState::Waiting, SpecStepState::Asking) == false,
-        validate_transition(SpecStepState::Asking, SpecStepState::Asking) == true,
-        validate_transition(SpecStepState::Asking, SpecStepState::Running) == true,
-        validate_transition(SpecStepState::Asking, SpecStepState::Waiting) == false,
-        validate_transition(SpecStepState::Succeeded, SpecStepState::Succeeded) == true,
-        validate_transition(SpecStepState::Succeeded, SpecStepState::Pending) == true,
-        validate_transition(SpecStepState::Succeeded, SpecStepState::Running) == false,
-        validate_transition(SpecStepState::Succeeded, SpecStepState::Failed) == false,
-        validate_transition(SpecStepState::Failed, SpecStepState::Failed) == true,
-        validate_transition(SpecStepState::Failed, SpecStepState::Succeeded) == false,
-        validate_transition(SpecStepState::Cancelled, SpecStepState::Cancelled) == true,
-        validate_transition(SpecStepState::Cancelled, SpecStepState::Running) == false,
-        validate_transition(SpecStepState::Skipped, SpecStepState::Skipped) == true,
-        validate_transition(SpecStepState::Skipped, SpecStepState::Running) == false,
-{
-    assert(validate_transition(SpecStepState::Pending, SpecStepState::Pending) == true);
-    assert(validate_transition(SpecStepState::Pending, SpecStepState::Running) == true);
-    assert(validate_transition(SpecStepState::Pending, SpecStepState::Succeeded) == true);
-    assert(validate_transition(SpecStepState::Pending, SpecStepState::Failed) == true);
-    assert(validate_transition(SpecStepState::Pending, SpecStepState::Cancelled) == true);
-    assert(validate_transition(SpecStepState::Pending, SpecStepState::Skipped) == true);
-    assert(validate_transition(SpecStepState::Pending, SpecStepState::Waiting) == false);
-    assert(validate_transition(SpecStepState::Pending, SpecStepState::Asking) == false);
-    assert(validate_transition(SpecStepState::Running, SpecStepState::Pending) == false);
-    assert(validate_transition(SpecStepState::Running, SpecStepState::Running) == true);
-    assert(validate_transition(SpecStepState::Running, SpecStepState::Succeeded) == true);
-    assert(validate_transition(SpecStepState::Running, SpecStepState::Failed) == true);
-    assert(validate_transition(SpecStepState::Running, SpecStepState::Waiting) == true);
-    assert(validate_transition(SpecStepState::Running, SpecStepState::Asking) == true);
-    assert(validate_transition(SpecStepState::Running, SpecStepState::Cancelled) == true);
-    assert(validate_transition(SpecStepState::Running, SpecStepState::Skipped) == true);
-    assert(validate_transition(SpecStepState::Waiting, SpecStepState::Waiting) == true);
-    assert(validate_transition(SpecStepState::Waiting, SpecStepState::Running) == true);
-    assert(validate_transition(SpecStepState::Waiting, SpecStepState::Asking) == false);
-    assert(validate_transition(SpecStepState::Asking, SpecStepState::Asking) == true);
-    assert(validate_transition(SpecStepState::Asking, SpecStepState::Running) == true);
-    assert(validate_transition(SpecStepState::Asking, SpecStepState::Waiting) == false);
-    assert(validate_transition(SpecStepState::Succeeded, SpecStepState::Succeeded) == true);
-    assert(validate_transition(SpecStepState::Succeeded, SpecStepState::Pending) == true);
-    assert(validate_transition(SpecStepState::Succeeded, SpecStepState::Running) == false);
-    assert(validate_transition(SpecStepState::Succeeded, SpecStepState::Failed) == false);
-    assert(validate_transition(SpecStepState::Failed, SpecStepState::Failed) == true);
-    assert(validate_transition(SpecStepState::Failed, SpecStepState::Succeeded) == false);
-    assert(validate_transition(SpecStepState::Cancelled, SpecStepState::Cancelled) == true);
-    assert(validate_transition(SpecStepState::Cancelled, SpecStepState::Running) == false);
-    assert(validate_transition(SpecStepState::Skipped, SpecStepState::Skipped) == true);
-    assert(validate_transition(SpecStepState::Skipped, SpecStepState::Running) == false);
-}
-
-pub open spec fn mirror_to_spec(m: SpecStepStateMirror) -> SpecStepState {
-    match m {
-        SpecStepStateMirror::Pending => SpecStepState::Pending,
-        SpecStepStateMirror::Running => SpecStepState::Running,
-        SpecStepStateMirror::Succeeded => SpecStepState::Succeeded,
-        SpecStepStateMirror::Failed => SpecStepState::Failed,
-        SpecStepStateMirror::Skipped => SpecStepState::Skipped,
-        SpecStepStateMirror::Waiting => SpecStepState::Waiting,
-        SpecStepStateMirror::Asking => SpecStepState::Asking,
-        SpecStepStateMirror::Cancelled => SpecStepState::Cancelled,
-    }
-}
-
-pub exec fn check_signal_to_state(signal: &EngineSignal) -> (state: SpecStepStateMirror)
-    ensures
-
-        (match signal {
-            EngineSignal::Continue => state == SpecStepStateMirror::Succeeded,
-            EngineSignal::Finished => state == SpecStepStateMirror::Succeeded,
-            EngineSignal::StepBudgetExhausted => state == SpecStepStateMirror::Running,
-            EngineSignal::AwaitingAction => state == SpecStepStateMirror::Running,
-            EngineSignal::ActionFailureUnhandled => state == SpecStepStateMirror::Failed,
-            EngineSignal::AwaitingWait => state == SpecStepStateMirror::Waiting,
-            EngineSignal::AwaitingAsk => state == SpecStepStateMirror::Asking,
-        }),
-{
-    let result = spec_mark_step_after_signal(signal);
-    assert(mirror_to_spec(result) == spec_signal_to_state(*signal));
-    result
-}
-
-// Mirrors `crates/vb_core/src/engine/step.rs:96-108` projection onto
 pub open spec fn spec_signal_to_state(signal: EngineSignal) -> SpecStepState {
     match signal {
         EngineSignal::AwaitingWait => SpecStepState::Waiting,
@@ -424,7 +128,6 @@ pub open spec fn spec_signal_to_state(signal: EngineSignal) -> SpecStepState {
 
 pub proof fn proof_production_signal_mapping_total(signal: EngineSignal)
     ensures
-
         match signal {
             EngineSignal::Continue => true,
             EngineSignal::Finished => true,
@@ -668,4 +371,4 @@ pub exec fn checked_step_budget_remaining(budget: &StepBudget) -> (r: u64)
 fn main() {
 }
 
-}
+} // verus!

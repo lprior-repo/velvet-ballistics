@@ -1,5 +1,3 @@
-//! Strict grammar for wait-sim coverage lines and failure traces. Numbers are canonical,
-//! keys are fixed and in order, and unknown keys, extra tokens or trailing text are errors.
 use crate::number;
 
 pub(crate) const HEADER: &str = "wait-sim-v1";
@@ -53,7 +51,6 @@ pub(crate) struct Trace {
     pub(crate) actual: String,
 }
 
-/// Accepts exactly one newline-terminated line with no carriage return and no extra newline.
 fn one_line(text: &str) -> Result<&str, String> {
     let body = text
         .strip_suffix('\n')
@@ -107,7 +104,6 @@ pub(crate) fn parse_coverage(text: &str) -> Result<Coverage, String> {
     })
 }
 
-/// Returns the value after `key `, rejecting any other leading word.
 fn value<'a>(line: &'a str, key: &str) -> Result<&'a str, String> {
     line.strip_prefix(key)
         .and_then(|rest| rest.strip_prefix(' '))
@@ -121,7 +117,6 @@ fn non_empty(text: &str, what: &str) -> Result<String, String> {
     Ok(text.to_string())
 }
 
-/// Takes the next line from a slice cursor.
 fn take<'a>(rest: &mut &[&'a str], what: &str) -> Result<&'a str, String> {
     let slice = *rest;
     let (first, tail) = slice
@@ -211,7 +206,6 @@ pub(crate) fn parse_trace(text: &str) -> Result<Trace, String> {
     })
 }
 
-/// Human-readable rendering of a validated failure trace.
 pub(crate) fn show(trace: &Trace) -> String {
     let mut out = format!(
         "wait-sim failure\nrevision: {}\nseed: {}\nconfig: {CONFIG}\nops: {}\n",

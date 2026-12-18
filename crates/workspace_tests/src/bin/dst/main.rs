@@ -1,12 +1,14 @@
-//! Developer-only deterministic simulation and replay commands.
 #![forbid(unsafe_code)]
 pub mod clock;
+mod control_binding;
 mod receipts;
 mod retry_journal;
 mod runner;
 pub mod seedplan;
 mod traces;
 mod waitsim;
+#[path = "../dst-verus/writer.rs"]
+mod writer;
 
 use std::io::Write;
 use std::{
@@ -17,21 +19,24 @@ use std::{
 
 const HELP: &str = "cargo dst [check|release|verify]
   check                    workspace simulations and boundary checks
+  inventory                check dispatch and replay control and journal outcomes
   release                  check with 4096 runtime and 64 workflow seeds
-  verify                   release plus TLC, Verus and mutation controls
+  verify                   release plus TLC, Veil, Kani, Flux, Verus and mutation controls
   plan WORKERS             print seed allocations as JSON
   shard WORKERS WORKER     run the selected zero-based worker's seeded tests
   verify-shards WORKERS REVISION DIR   verify collected shard results
   replay-retry FILE        compare projected RetryJournal cases with Fjall
+  replay-network FILE      replay recorded lifecycle deliveries without Turmoil
   schedule SEED            replay a virtual-clock ordering in the model
   example [storage]        emit a synthetic or two-run Fjall trace
   replay [WRITER]          replay a queue trace from stdin
   minimize WRITER          reduce a failing queue trace from stdin
-  wait-sim-replay FILE     validate a wait-sim trace, then replay it through vb_runtime
+  wait-sim-replay FILE     diagnose exact failure reproduction (nonzero)
+  wait-sim-replay --fixed FILE  require repair matching the recorded expectation
   wait-sim-show FILE       validate and pretty-print a wait-sim failure trace
 
-release refuses a -dirty, -unknown or unavailable revision unless VB_DST_ALLOW_DIRTY=1.
-Unclean runs (including check) print an UNCLEAN TREE suffix on the final line.
+release and verify require a clean revision. VB_DST_ALLOW_DIRTY=1 permits
+local runs on a fingerprinted dirty tree, never release evidence.
 
 WRITER is correct (default), duplicate, competing or storage. Duplicate
 and competing inject synthetic faults. Storage runs a fresh temporary
@@ -127,6 +132,7 @@ enum CampaignMode {
 fn run(args: &[&str]) -> Result<(), String> {
     match args {
         [] | ["check"] => runner::campaign(&plan(1, false, false)?, CampaignMode::Check),
+        ["inventory"] => runner::inventory(),
         ["release"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Release),
         ["verify"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Verify),
         ["plan", workers] => {
@@ -141,8 +147,9 @@ fn run(args: &[&str]) -> Result<(), String> {
         ["shard", workers, index] => {
             runner::worker(&plan(number(workers)?, false, true)?, number(index)?)
         }
-        ["wait-sim-replay", path] => {
-            let log = waitsim::replay(std::path::Path::new(path))?;
+        ["replay-network", path] => runner::replay_network(std::path::Path::new(path)),
+        ["wait-sim-replay", path] | ["wait-sim-replay", "--fixed", path] => {
+            let log = waitsim::replay(std::path::Path::new(path), args.len() == 3)?;
             write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())
         }
         ["wait-sim-show", path] => {

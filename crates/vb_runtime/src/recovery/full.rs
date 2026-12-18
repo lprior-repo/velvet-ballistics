@@ -14,6 +14,10 @@ mod product;
 mod suspended;
 
 #[cfg(test)]
+#[path = "recovery_inventory.rs"]
+mod recovery_inventory;
+
+#[cfg(test)]
 #[path = "lifetime_submission_tests.rs"]
 mod lifetime_submission_tests;
 

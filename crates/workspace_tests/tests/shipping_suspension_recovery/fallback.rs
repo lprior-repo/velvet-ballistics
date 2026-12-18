@@ -54,10 +54,20 @@ fn resolved_timer_recovers_after_a_durably_failed_wait() -> TestResult {
             &[],
             Box::new([(invalid, SlotValue::Bool(true))]),
         )?;
-        try_assert_eq!(
-            live.inspect_run_state(RUN)?.frame.step_state(failed)?,
-            StepState::Failed
-        )?;
+        let frame = &live.inspect_run_state(RUN)?.frame;
+        try_assert_eq!(frame.step_state(failed)?, StepState::Failed)?;
+        let executed = frame.executed();
+        try_assert_eq!(executed, 3, "seed, synchronous failure route, handler wait")?;
+        let suspended = journal.events_for_run_full(RUN)?;
+        let retained = journal.run_inputs(RUN)?.ok_or("retained inputs")?;
+        {
+            let (_dir, reopened, mut recovered) =
+                scratch_store(&workflow, &suspended, &[], &retained)?;
+            recovered.recover_and_resume(RUN)?;
+            recovered.tick_all()?;
+            try_assert_eq!(recovered.inspect_run_state(RUN)?.frame.executed(), executed)?;
+            try_assert_eq!(reopened.events_for_run_full(RUN)?, suspended)?;
+        }
         fire_timer(&mut live)?;
         let rows = journal.events_for_run_full(RUN)?;
         let resolved = rows
@@ -67,7 +77,6 @@ fn resolved_timer_recovers_after_a_durably_failed_wait() -> TestResult {
             )
             .ok_or("timer resolution receipt")?;
         let prefix = rows.get(..=resolved).ok_or("resolved prefix")?;
-        let retained = journal.run_inputs(RUN)?.ok_or("retained inputs")?;
         reject_wrong_activation(&workflow, prefix, &retained, failed, timer)?;
         let (_dir, reopened, mut recovered) = scratch_store(&workflow, prefix, &[], &retained)?;
         recovered.recover_and_resume(RUN)?;

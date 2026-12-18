@@ -153,6 +153,15 @@ pub(super) fn parse_incident(args: &[OsString]) -> Result<Command, ParseError> {
     })
 }
 
+pub(super) fn parse_inspect_pending_ask(args: &[OsString]) -> Result<Command, ParseError> {
+    let a = parse_run_db_args(args, "inspect-pending-ask")?;
+    Ok(Command::InspectPendingAsk {
+        run_id: a.run_id,
+        db: a.db,
+        output: a.output,
+    })
+}
+
 pub(super) fn parse_answer(args: &[OsString]) -> Result<Command, ParseError> {
     validate_known_flags(args, "answer")?;
     let run_id = run_id_argument(args)?;
@@ -177,9 +186,13 @@ fn run_id_argument(args: &[OsString]) -> Result<String, ParseError> {
 }
 
 fn answer_selector_and_file(args: &[OsString]) -> Result<(AnswerSelector, String), ParseError> {
-    let slot = named_flag(args, "--slot").ok_or(ParseError::MissingArgument("--slot"))?;
+    let slot = parse_answer_slot(required_flag(args, "--slot")?)?;
+    let raw_seq = required_flag(args, "--boundary-seq")?;
+    let boundary_seq = raw_seq
+        .parse::<u64>()
+        .map_err(|_| ParseError::InvalidArgument(format!("invalid --boundary-seq: {raw_seq}")))?;
     Ok((
-        AnswerSelector::Slot(parse_answer_slot(slot)?),
+        AnswerSelector { slot, boundary_seq },
         required_flag(args, "--value")?,
     ))
 }

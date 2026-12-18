@@ -334,14 +334,27 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
             | IpcTraceEventKind::RunFailed { .. }
             | IpcTraceEventKind::RunCancelled { .. }
     )));
+    let query = postcard::to_allocvec(&IpcPayload::InspectPendingAsk { run_id: run })?;
+    let IpcResponse::PendingAsk {
+        run_id: found,
+        ask_step,
+        boundary_seq,
+        ..
+    } = fixture.request(IpcCommand::InspectPendingAsk, 250, &query)?
+    else {
+        return Err("socket did not report the pending Ask before the crash".into());
+    };
+    check_assert_eq!(found, run.get());
+    check_assert_eq!(ask_step, StepIdx::new(1));
     let killed = fixture.kill_and_reap()?;
     check_assert_eq!(killed.signal(), Some(9));
     fixture.copy_after_exit()?;
 
     fixture.start_server("second.sock")?;
-    let answer = postcard::to_allocvec(&IpcPayload::AnswerAsk {
+    let answer = postcard::to_allocvec(&IpcPayload::AnswerAskBound {
         run_id: run,
-        ticket: u64::from(StepIdx::new(1).get()),
+        ticket: u64::from(ask_step.get()),
+        boundary_seq,
         answer: postcard::to_allocvec(&SlotValue::I64(77))?,
         taint: Some(vb_core::Taint::Clean),
     })?;
@@ -387,6 +400,7 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
                 && *policy == vb_core::RuntimePolicy::Strict
     )));
     let schedule = scheduled_ask(&crashed.events, run)?;
+    check_assert_eq!((boundary_seq, ask_step), (schedule.0.get(), schedule.1));
     check_condition!(!crashed.events.iter().any(|event| matches!(
         event,
         JournalEvent::AskAnsweredEvent { .. }

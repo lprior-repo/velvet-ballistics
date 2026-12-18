@@ -141,11 +141,11 @@
             let c = StepState::Succeeded;
             {
                 let r = validate_transition_inline(c, StepState::Pending);
-                if r {
+                if !r {
                     errors += 1;
                 }
                 total += 1;
-                kani::assert(!r, "X->P!");
+                kani::assert(r, "Succeeded->Pending");
             }
             {
                 let r = validate_transition_inline(c, StepState::Running);

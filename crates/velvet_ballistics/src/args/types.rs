@@ -167,6 +167,11 @@ pub(crate) enum Command {
         #[allow(dead_code)]
         output: OutputFormat,
     },
+    InspectPendingAsk {
+        run_id: String,
+        db: PathBuf,
+        output: OutputFormat,
+    },
     Answer {
         run_id: String,
         selector: super::AnswerSelector,
@@ -214,7 +219,7 @@ pub(crate) enum Command {
     },
 }
 
-pub(crate) const VALID_COMMANDS: &str = "help, version, agent-context, ai-context, status, system, action, validate, verify, explain, compile, run, run-compiled, ipc-serve, inspect, events, replay, trace, retry, resume, bench-run, doctor, answer, graph, diff, incident, submit, simulate, cancel";
+pub(crate) const VALID_COMMANDS: &str = "help, version, agent-context, ai-context, status, system, action, validate, verify, explain, compile, run, run-compiled, ipc-serve, inspect, events, replay, trace, retry, resume, bench-run, doctor, inspect-pending-ask, answer, graph, diff, incident, submit, simulate, cancel";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct StatusOptions {

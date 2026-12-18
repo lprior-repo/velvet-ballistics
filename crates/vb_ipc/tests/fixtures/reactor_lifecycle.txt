@@ -1,0 +1,14 @@
+complete|1|Complete|1|0|1|0|0|0|0|None|1|0|1|0|0|0|0|Healthy
+deadline|1|ClockAtDeadline|1|0|1|0|0|0|0|None|1|0|1|0|0|0|10|None
+deadline|2|DeadlineComplete|1|0|1|0|0|0|10|None|1|0|1|0|0|10|10|Healthy
+deadline|3|EvictAtDeadline|1|0|1|0|0|10|10|Healthy|1|0|1|0|0|10|10|Healthy
+drain|1|QueueResponse|1|0|1|0|0|0|0|None|1|0|1|1|1|0|0|None
+drain|2|BlockedWrite|1|0|1|1|1|0|0|None|1|0|1|0|1|0|0|None
+drain|3|Drain|1|0|1|0|1|0|0|None|1|0|0|0|0|0|0|Healthy
+expired|1|ClockAtDeadline|1|0|1|0|0|0|0|None|1|0|1|0|0|0|10|None
+expired|2|Expire|1|0|1|0|0|0|10|None|0|0|0|0|0|0|10|None
+partial|1|PartialInput|1|0|1|0|0|0|0|None|1|2|0|0|0|0|0|None
+partial|2|WouldBlock|1|2|0|0|0|0|0|None|1|2|0|0|0|0|0|None
+partial|3|Complete|1|2|0|0|0|0|0|None|1|0|1|0|0|0|0|Healthy
+peerclose|1|PeerClose|1|0|1|0|0|0|0|None|0|0|0|0|0|0|0|None
+wouldblock|1|WouldBlock|1|0|1|0|0|0|0|None|1|0|0|0|0|0|0|None

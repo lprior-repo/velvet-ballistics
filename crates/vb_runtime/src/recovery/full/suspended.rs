@@ -81,21 +81,12 @@ fn recoverable_ask_schedule(
     if seed.pc != step {
         return None;
     }
-    let node = workflow.node(step)?;
-    let CompiledNodeKind::Ask { timeout_slot, .. } = node.kind else {
-        return None;
-    };
-    if timed != timeout_slot.slot().is_some() {
+    let (_, _, timeout_slot) = workflow.ask_resume(step)?;
+    if timed != timeout_slot.is_some() {
         return None;
     }
-    let resume_step = node.routing.next.step()?;
-    match workflow.node(resume_step).map(|resume| &resume.kind) {
-        Some(CompiledNodeKind::AskResume { .. }) => {
-            pending_ask_schedule_for_step(events, seed.summary.run, step)
-                .filter(|(seq, _)| seq_in_seed_range(seed, *seq))
-        }
-        _ => None,
-    }
+    pending_ask_schedule_for_step(events, seed.summary.run, step)
+        .filter(|(seq, _)| seq_in_seed_range(seed, *seq))
 }
 
 pub(super) fn recoverable_open_wait_event_boundary(

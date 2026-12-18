@@ -1,15 +1,4 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum StepState {
-    Pending,
-    Running,
-    Waiting,
-    Asking,
-    Succeeded,
-    Failed,
-    Cancelled,
-    Skipped,
-}
+pub use crate::frame::{StepState, is_valid_step_state_transition as is_valid_transition};
 
 impl StepState {
     pub fn is_terminal(&self) -> bool {
@@ -18,39 +7,6 @@ impl StepState {
             StepState::Succeeded | StepState::Failed | StepState::Cancelled | StepState::Skipped
         )
     }
-}
-
-const VALID_TRANSITIONS: &[(StepState, StepState)] = &[
-    (StepState::Pending, StepState::Running),
-    (StepState::Pending, StepState::Succeeded),
-    (StepState::Pending, StepState::Failed),
-    (StepState::Pending, StepState::Cancelled),
-    (StepState::Pending, StepState::Skipped),
-    (StepState::Running, StepState::Succeeded),
-    (StepState::Running, StepState::Failed),
-    (StepState::Running, StepState::Waiting),
-    (StepState::Running, StepState::Asking),
-    (StepState::Running, StepState::Cancelled),
-    (StepState::Running, StepState::Skipped),
-    (StepState::Waiting, StepState::Running),
-    (StepState::Asking, StepState::Running),
-    (StepState::Succeeded, StepState::Succeeded),
-    (StepState::Succeeded, StepState::Pending),
-    (StepState::Failed, StepState::Failed),
-    (StepState::Cancelled, StepState::Cancelled),
-    (StepState::Skipped, StepState::Skipped),
-];
-
-pub fn is_valid_transition(from: StepState, to: StepState) -> bool {
-    if from == to {
-        return true;
-    }
-    for &(f, t) in VALID_TRANSITIONS {
-        if f == from && t == to {
-            return true;
-        }
-    }
-    false
 }
 
 pub fn validate_transition(from: StepState, to: StepState) -> Result<StepState, &'static str> {
@@ -62,13 +18,17 @@ pub fn validate_transition(from: StepState, to: StepState) -> Result<StepState, 
 }
 
 pub fn next_states(from: StepState) -> Vec<StepState> {
-    let mut result = vec![from];
-    for &(f, t) in VALID_TRANSITIONS {
-        if f == from && !result.contains(&t) {
-            result.push(t);
-        }
-    }
-    result
+    use StepState::*;
+    let targets = [
+        Running, Succeeded, Failed, Waiting, Asking, Cancelled, Skipped, Pending,
+    ];
+    std::iter::once(from)
+        .chain(
+            targets
+                .into_iter()
+                .filter(|&to| from != to && is_valid_transition(from, to)),
+        )
+        .collect()
 }
 
 pub fn terminal_states() -> Vec<StepState> {

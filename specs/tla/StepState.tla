@@ -1,18 +1,4 @@
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ---- MODULE StepState ----
 
 EXTENDS Integers, FiniteSets, TLC
@@ -47,9 +33,6 @@ TerminalStateBlocksOutwardTransitions ==
         step_state[step] \in TerminalStates
             => \A next \in StateNames :
                 IsValidTransition(step_state[step], next) <=> (next = step_state[step] \/ (step_state[step] = "Succeeded" /\ next = "Pending"))
-
-
-
 
 SucceededReentryOnlyToPending ==
     \A step \in StepId :

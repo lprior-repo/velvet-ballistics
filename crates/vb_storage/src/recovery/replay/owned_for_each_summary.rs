@@ -117,7 +117,6 @@ pub(super) fn unsupported_replay_event(event: &JournalEvent) -> bool {
             | JournalEvent::AskTimedOutEvent { .. }
             | JournalEvent::ActionCompletedEvent { .. }
             | JournalEvent::ActionAbandoned { .. }
-            | JournalEvent::RetryTimerScheduled { .. }
             | JournalEvent::RetryScheduledEvent { .. }
             | JournalEvent::RunCancelled { .. }
             | JournalEvent::RunKilled { .. }

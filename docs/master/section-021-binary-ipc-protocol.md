@@ -42,14 +42,21 @@ Health
 Shutdown
 ```
 
-Architectural decision: IPC v1 has exactly the 11 supported command identifiers
-listed above. Their wire IDs are `1..=11` in that order. Every other `u16`
-command value is reserved for future protocol versions and must decode as a
+The commands listed above retain wire IDs `1..=11` in that order. IPC v1 also
+assigns `18` to `SubmitBoundGateDecision` and `19` to `InspectPendingAsk`.
+Every other `u16` command value is reserved and must decode as a
 typed `UnknownCommand(value)`/equivalent and be rejected by dispatch. This
 reserved range explicitly includes the former semantic query/verification IDs
 `12..=16` (`ListRuns`, `GetMetrics`, `GetWorkflowGraph`, `GetTaintReport`, and
 `VerifyWorkflow`); they are not supported IPC v1 commands unless a future master
 contract revision assigns them explicit wire IDs and acceptance evidence.
+
+For `AnswerAsk`, [inspect and retain the original Ask boundary](../binary-ipc.md#answering-an-ask).
+The unbound payload decodes but is never authorized.
+
+For `CompleteAction` and `FailAction`, send the producer's full dispatch ticket
+using the [action-result payloads](../binary-ipc.md#returning-an-action-result).
+The legacy step-only payloads decode but are never authorized.
 
 Forbidden on IPC:
 

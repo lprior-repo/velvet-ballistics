@@ -1,5 +1,5 @@
+use vb_core::frame::StepState;
 use vb_core::ids::{RunId, SlotIdx, StepIdx};
-use vb_core::{CompiledNodeKind, frame::StepState};
 
 use super::types::{AskAnswer, AskTicket, PendingAskAuthority, PendingTimerKind, RunState, Shard};
 use crate::{RuntimeError, RuntimeResult};
@@ -16,9 +16,13 @@ impl Shard {
         run: RunId,
         slot: SlotIdx,
     ) -> Option<AskTicket> {
+        self.current_pending_ask_ticket(run)
+            .filter(|ticket| ticket.answer_slot() == slot)
+    }
+
+    pub(crate) fn current_pending_ask_ticket(&self, run: RunId) -> Option<AskTicket> {
         let ask_step = self.pending_ask_authorities.get(&run)?.step;
-        let ticket = self.pending_ask_ticket(run, ask_step)?;
-        (ticket.answer_slot() == slot).then_some(ticket)
+        self.pending_ask_ticket(run, ask_step)
     }
 
     pub(crate) fn pending_ask_ticket(&self, run: RunId, ask_step: StepIdx) -> Option<AskTicket> {
@@ -27,8 +31,7 @@ impl Shard {
         if !Self::is_asking_boundary_current(state, authority, ask_step) {
             return None;
         }
-        let (resume_step, answer_slot, timeout_slot) =
-            Self::compiled_ask_resume_authority(state, ask_step)?;
+        let (resume_step, answer_slot, timeout_slot) = state.workflow.ask_resume(ask_step)?;
         if !self.ask_timer_matches(run, ask_step, timeout_slot) {
             return None;
         }
@@ -51,27 +54,6 @@ impl Shard {
             && state.frame.step_state(ask_step) == Ok(StepState::Asking)
     }
 
-    fn compiled_ask_resume_authority(
-        state: &RunState,
-        ask_step: StepIdx,
-    ) -> Option<(
-        StepIdx,
-        vb_core::ids::SlotIdx,
-        Option<vb_core::ids::SlotIdx>,
-    )> {
-        let ask = state.workflow.node(ask_step)?;
-        let CompiledNodeKind::Ask { timeout_slot, .. } = &ask.kind else {
-            return None;
-        };
-        let resume_step = ask.routing.next.step()?;
-        match &state.workflow.node(resume_step)?.kind {
-            CompiledNodeKind::AskResume { answer } => {
-                Some((resume_step, *answer, timeout_slot.slot()))
-            }
-            _ => None,
-        }
-    }
-
     fn ask_timer_matches(
         &self,
         run: RunId,
@@ -86,13 +68,16 @@ impl Shard {
     }
 
     pub(crate) fn validate_pending_ask_answer(&self, answer: AskAnswer) -> RuntimeResult<()> {
-        let ticket = self
-            .pending_ask_ticket(answer.ticket.run(), answer.ticket.ask_step())
-            .ok_or(RuntimeError::InvalidActionCompletion)?;
-        if ticket != answer.ticket || answer.answer_slot != ticket.answer_slot() {
+        if !self.owns_pending_ask_answer(answer) {
             return Err(RuntimeError::InvalidActionCompletion);
         }
         Ok(())
+    }
+
+    pub(crate) fn owns_pending_ask_answer(&self, answer: AskAnswer) -> bool {
+        answer.answer_slot == answer.ticket.answer_slot()
+            && self.pending_ask_ticket(answer.ticket.run(), answer.ticket.ask_step())
+                == Some(answer.ticket)
     }
 
     pub(crate) fn record_pending_ask_authority(

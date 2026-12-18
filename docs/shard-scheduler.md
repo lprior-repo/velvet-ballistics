@@ -1,38 +1,9 @@
-# Shard Scheduler
+# Shard scheduler
 
-The shard scheduler is the ownership model for Phase 2. It does not exist as a production crate yet.
+One shard owns each live run. Bound queues, active runs, frame pools, retries, fanout and timer batches. Never share mutable run state through a global lock.
 
-## Target Ownership
+Set `Runtime::set_shard_aggregate_capacity` per zero-based shard before submission and again before recovery. Limits are not journaled. A limit below current reservations is rejected without changing policy. Inspect `Runtime::shard_status`; shared tenant and global cost quotas are separate.
 
-Each shard owns:
+A queued submission can hold a cost charge before it owns an aggregate reservation. Admission uses the destination limit at dispatch, including after migration. Refusal consumes the command and refunds its queued charge. Make room, then resubmit or call `recover_and_resume` with the original run ID.
 
-```text
-ready queue
-run frame pool
-blob arena
-binary trace ring
-local metrics
-```
-
-No global `Arc<Mutex<RunState>>` is allowed in the hot path. A run belongs to one shard at a time.
-
-## Loop Shape
-
-```text
-drain inbound commands
-drive ready runs
-poll action completions
-poll timers
-flush optional trace ring
-wait or spin according to latency profile
-```
-
-Deterministic steps run synchronously until finish, error, budget exhaustion, or a future suspension boundary.
-
-## Bounds
-
-Shard queues, active run counts, frame pools, retry loops, fanout, and timer batches must be bounded by configuration.
-
-## Current Integration Points
-
-The current scaffold provides `RunFrame`, `run_until_blocked`, bounded `StepBudget`, and bounded `MemoryIngress`. Phase 2 will connect these into shard-owned execution.
+Recheck timer authority at dispatch. Storage-backed generations use schedule sequence numbers. Volatile generations must survive run-ID reuse and migration; low-level callers choosing their own tokens must keep them fresh.

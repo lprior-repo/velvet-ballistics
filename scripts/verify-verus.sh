@@ -7,6 +7,7 @@ REGISTRY="${VERUS_PROOF_REGISTRY:-contracts/proof_obligations.yaml}"
 EVIDENCE_DIR="${VERUS_EVIDENCE_DIR:-.evidence/verus}"
 
 cd "$ROOT"
+source "$SCRIPT_DIR/verus-env.sh"
 
 if ! command -v verus >/dev/null 2>&1; then
   printf 'Verus is required by registry L4 obligations but is unavailable on PATH.\n' >&2
@@ -85,22 +86,17 @@ for target in "${targets[@]}"; do
       verus_args+=("${VERUS_NATIVE_ARGS[@]}")
       ;;
   esac
+  verus_args+=(--out-dir "$EVIDENCE_DIR")
   printf '[verus] verus %s %s\n' "${verus_args[*]}" "$target" | tee "$evidence_file"
   set +e
   verus "${verus_args[@]}" "$target" 2>&1 | tee -a "$evidence_file"
-  status=${PIPESTATUS[0]}
+  status=$?
   set -e
-  generated_name="$(basename "${target%.rs}")"
-  for generated_path in "$generated_name" "lib${generated_name}.rlib"; do
-    if ! git ls-files --error-unmatch "$generated_path" >/dev/null 2>&1; then
-      rm -f -- "$generated_path"
-    fi
-  done
   if [ "$status" -ne 0 ]; then
     printf 'Verus target failed: %s (exit %s)\n' "$target" "$status" >&2
     exit "$status"
   fi
-  if ! rg -q 'verification results:: .* 0 errors' "$evidence_file"; then
+  if ! rg -q '^verification results:: [1-9][0-9]* verified, 0 errors' "$evidence_file"; then
     printf 'Verus evidence lacks zero-error summary: %s\n' "$evidence_file" >&2
     exit 1
   fi

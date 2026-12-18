@@ -96,6 +96,19 @@ Use this checklist before cutting any release of `velvet-ballistics`.
 ## 5. Public Release Scrubbing & Packaging Verification
 
 - [ ] Review `./scripts/prepare-public-release.sh` dry-run output (and `--print-filter-repo` if scrubbing history or cutting an orphan-branch public release) to strip internal directories (`.beads`, `.evidence`, `evidence`, `to-fix`, `local`, `bd`, `config.yaml`, `RULES-README.md`, `AGENTS.md`, `restate`, root `crash-*`, root `vb-*`) and check whether any other internal files (e.g., `.omp/`, `reports/`) should be excluded.
+- [ ] Freeze a **scrubbed commit**, not just a clean attached archive. Record its full SHA (`sha=$(git rev-parse --verify 'HEAD^{commit}')` from the candidate checkout). Review this SHA and **all of its reachable history** (including every merge parent) for anything not intended for publication: tracked files, historical diffs, commit messages and identities. Include `.artifacts/`, `.omp/` and `reports/` in the review. A reviewed orphan root or fully reviewed rewritten history is acceptable; deleting files in the tip is not enough. Run the build and release checks on this SHA, not on its unsanitized parent.
+- [ ] Run the **mandatory local ancestry preflight before the first public push**, for both rewritten and orphan releases. Use a complete staging clone; the preflight rejects shallow, grafted, replacement-ref or incomplete views and checks the listed forbidden roots in every reachable commit. This is not a substitute for the manual review. Record the full SHA and the preflight result. Then stage **only that SHA** on one unused branch, without tags. Configure `public` for `https://github.com/lprior-repo/velvet-ballistics.git` and confirm `git remote get-url --push --all public` lists only the intended destination before running:
+  ```bash
+  stage=release-vX.Y.Z-candidate
+  bash scripts/prepare-public-release.sh --preflight-public-release "${sha:?record the reviewed candidate SHA}" &&
+    git -c remote.public.mirror=false push --no-follow-tags --recurse-submodules=no public "$sha:refs/heads/$stage"
+  ```
+  Stop if preflight or staging fails; do not force-push or push other branches or tags.
+- [ ] Before tagging, verify **both** [GitHub-generated source archives](https://docs.github.com/en/repositories/working-with-files/using-files/downloading-source-code-archives) from the release repository. Use the recorded staging SHA, not a new `HEAD`:
+  ```bash
+  bash scripts/prepare-public-release.sh --verify-github-source "$sha"
+  ```
+  Record the full SHA and successful output for both URLs. The verifier repeats the ancestry preflight and compares the downloads' paths, entry types, file digests, symlink targets and regular-file executable status (not exact permissions) to the Git export. `.gitignore`, an `export-ignore` rule, a local `git archive`, or a clean hand-built asset is not a substitute for checking the downloads. A download failure blocks the release.
 - [ ] Dry-run packaging for publishable crates (and the `velvet-ballistics` binary crate):
   ```bash
   cargo package --workspace --locked --exclude velvet-ballistics-fuzz --exclude velvet-ballistics-workspace-tests --allow-dirty
@@ -114,12 +127,19 @@ Use this checklist before cutting any release of `velvet-ballistics`.
 
 ## 7. Tag & GitHub Release
 
-- [ ] Merge the release preparation PR to `main` and verify `moon ci` passes on the merge commit.
-- [ ] Create a signed/annotated tag on the release commit:
+- [ ] Confirm `moon ci` and the section 5 checks passed on the recorded SHA. If a merge or scrub changes the commit, repeat those checks on the new candidate.
+- [ ] Create a signed/annotated tag **on that exact SHA**, never on an implicit `HEAD`. Push only the new tag to the same confirmed `public` destination:
   ```bash
-  git tag -a vX.Y.Z -m "velvet-ballistics vX.Y.Z"
-  git push origin vX.Y.Z
+  tag=vX.Y.Z
+  bash scripts/prepare-public-release.sh --preflight-public-release "$sha" &&
+    git tag -a "$tag" "$sha" -m "velvet-ballistics $tag" &&
+    git -c remote.public.mirror=false push --no-follow-tags --recurse-submodules=no public "refs/tags/$tag:refs/tags/$tag"
   ```
+- [ ] Before publishing the GitHub Release, check its **Source code (zip)** and **Source code (tar.gz)** links by tag, separately from any attached assets:
+  ```bash
+  bash scripts/prepare-public-release.sh --verify-github-source "$sha" "$tag"
+  ```
+  Keep both URL results and require a successful command exit: the verifier checks that the remote tag resolves to the recorded SHA both before and after the downloads. Keep the release tag protected from change through publication. Stop if either lookup or download fails; do not silently move a published tag.
 - [ ] Create the GitHub Release on `lprior-repo/velvet-ballistics` for tag `vX.Y.Z`:
   - Copy the `[X.Y.Z]` section from `CHANGELOG.md` into the release notes.
   - Attach any release binaries and SHA-256 checksums (if distributing prebuilt binaries).

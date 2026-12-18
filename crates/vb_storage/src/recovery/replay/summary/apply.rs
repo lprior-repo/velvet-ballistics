@@ -84,6 +84,21 @@ pub fn apply_summary_event(summary: &mut RecoveryRuntimeSummary, event: &Journal
 }
 
 pub fn summarize_recovery_events(events: &[JournalEvent]) -> RecoveryResult<RecoveryHydration> {
+    summarize(events, None)
+}
+
+pub fn summarize_with_workflow(
+    events: &[JournalEvent],
+    workflow: &vb_core::CompiledWorkflow,
+) -> RecoveryResult<RecoveryHydration> {
+    super::derive::reject_workflow_digest_mismatch(events, workflow.digest())?;
+    summarize(events, Some(workflow))
+}
+
+fn summarize(
+    events: &[JournalEvent],
+    workflow: Option<&vb_core::CompiledWorkflow>,
+) -> RecoveryResult<RecoveryHydration> {
     let Some(first) = events.first() else {
         return Err(RecoveryError::NoRecoveryData { run: RunId::new(0) });
     };
@@ -102,8 +117,7 @@ pub fn summarize_recovery_events(events: &[JournalEvent]) -> RecoveryResult<Reco
         terminal: None,
     };
     let mut tracker = ActionReplayTracker::new();
-
-    for event in events {
+    for (i, event) in events.iter().enumerate() {
         if event.run_id() != run {
             return Err(RecoveryError::ReplayDivergence {
                 step: StepIdx::ZERO,
@@ -120,6 +134,7 @@ pub fn summarize_recovery_events(events: &[JournalEvent]) -> RecoveryResult<Reco
             });
         }
         summary.last_seq = event.seq();
+        tracker.observe_new_invocation(&events[..i], event, workflow);
         apply_summary_event_checked(&mut summary, event, &mut tracker)?;
     }
 

@@ -16,6 +16,7 @@ workspace = true
 [features]
 
 [dependencies]
+blake3.workspace = true
 fjall.workspace = true
 rand.workspace = true
 serde.workspace = true
@@ -26,12 +27,13 @@ tempfile.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 regex = "=1.12.3"
-syn = { version = "=2.0.117", features = ["full", "visit"] }
+syn = { version = "=2.0.117", features = ["full", "visit", "extra-traits"] }
 vb_core = { path = "../vb_core" }
 vb_storage = { path = "../vb_storage" }
 
 [dev-dependencies]
-blake3.workspace = true
+tokio = { version = "1", features = ["net", "time", "sync"] }
+turmoil = "=0.7.2"
 bytes.workspace = true
 crc32c.workspace = true
 mio = { workspace = true, features = ["net", "os-poll"] }

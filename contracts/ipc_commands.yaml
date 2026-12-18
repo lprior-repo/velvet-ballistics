@@ -17,14 +17,15 @@ commands:
   - {variant: CancelRun, wire: 3, valid_mask: 0x0000}
   - {variant: InspectRun, wire: 4, valid_mask: 0x0003}
   - {variant: ListEvents, wire: 5, valid_mask: 0x00FF}
-  - {variant: AnswerAsk, wire: 6, valid_mask: 0x0000}
-  - {variant: CompleteAction, wire: 7, valid_mask: 0x0000}
-  - {variant: FailAction, wire: 8, valid_mask: 0x0000}
+  - {variant: AnswerAsk, wire: 6, valid_mask: 0x0000, note: "AnswerAskBound (tag 14) requires the original boundary_seq; legacy AnswerAsk (tag 5) always returns BadRequest"}
+  - {variant: CompleteAction, wire: 7, valid_mask: 0x0000, note: "payload CompleteActionTicket (tag 12)"}
+  - {variant: FailAction, wire: 8, valid_mask: 0x0000, note: "payload FailActionTicket (tag 13)"}
   - {variant: DrainTrace, wire: 9, valid_mask: 0x0007}
   - {variant: Health, wire: 10, valid_mask: 0x0000}
   - {variant: Shutdown, wire: 11, valid_mask: 0x0000}
   - {variant: "UnknownCommand(u16)", wire: 12, valid_mask: 0x0000, note: "wire 12 is the decode fallback; not a client command"}
   - {variant: SubmitBoundGateDecision, wire: 18, valid_mask: 0x0000}
+  - {variant: InspectPendingAsk, wire: 19, valid_mask: 0x0000, note: "InspectPendingAsk (tag 15), read-only"}
 
 responses:
   source: crates/vb_ipc/src/server/mod.rs
@@ -44,3 +45,5 @@ responses:
     - "CountOutOfRange {actual: usize, limit: u32}"
     - "FrameError {message: String}"
     - "RuntimeError {message: String}"
+    - "PendingAsk {run_id: u64, ask_step: StepIdx, answer_slot: SlotIdx, boundary_seq: u64}"
+    - NoPendingAsk

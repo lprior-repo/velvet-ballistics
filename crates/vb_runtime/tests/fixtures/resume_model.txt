@@ -1,0 +1,7 @@
+already-running|AlreadyRunning|Running|-|-|-|0|-|-
+append-refusal|AppendFailed|Resumable|Resumed|-|Resume,ResumeRollback|0|Wait:1:1:10|Wait:1:1:10
+drive-refusal|DriveFailed|Resumable|Resumed,StepStarted,WaitScheduled|Resumed|Resume,ResumeRollback,ResumeRollback|0|Wait:1:1:10|Wait:1:1:10
+gate-open|GateOpen|Resumable|-|-|-|0|-|-
+missing|NotFound|Missing|-|-|-|0|-|-
+not-resumable|NotResumable|Resuming|-|-|-|0|-|-
+success|Resumed|Resumable|Resumed,StepStarted,WaitScheduled|Resumed,StepStarted,WaitScheduled|Resume,AwaitTimer|0|Wait:1:1:10|Wait:1:2:14

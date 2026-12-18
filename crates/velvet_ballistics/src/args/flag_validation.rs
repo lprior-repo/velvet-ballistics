@@ -9,7 +9,8 @@ fn max_positionals(command: &str) -> Option<usize> {
     match command {
         "validate" | "verify" | "explain" | "compile" | "bench-run" | "graph" | "simulate"
         | "run" | "run-compiled" | "submit" | "inspect" | "events" | "replay" | "resume"
-        | "incident" | "retry" | "trace" | "cancel" | "answer" | "ai-context" => Some(1),
+        | "incident" | "retry" | "trace" | "cancel" | "answer" | "ai-context"
+        | "inspect-pending-ask" => Some(1),
         "diff" => Some(2),
         "ipc-serve" | "doctor" => Some(0),
         _ => None,

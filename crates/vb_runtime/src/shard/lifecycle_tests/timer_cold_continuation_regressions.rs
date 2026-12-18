@@ -221,6 +221,11 @@ fn strict_fjall_cold_cancelled_ask_cannot_time_out_after_deadline()
 #[test]
 fn strict_fjall_cold_answered_ask_cannot_time_out_after_deadline()
 -> proptest::test_runner::TestCaseResult {
+    let at = std::time::Instant::now();
+    crate::shard::helpers::timer::with_test_time(at, Some(1_000), || cold_original_ask_case(at))
+}
+
+fn cold_original_ask_case(at: std::time::Instant) -> proptest::test_runner::TestCaseResult {
     let run = RunId::new(84_054);
     let mut fixture = hydrate_strict_cold_timer(
         timer_ask_workflow()
@@ -233,9 +238,8 @@ fn strict_fjall_cold_answered_ask_cannot_time_out_after_deadline()
     let before = cold_timer_events(&fixture.journal, run)?;
     let stale = fixture.runtime.capture_timer_entry(run)?;
     let ticket = fixture
-        .runtime
-        .lookup_pending_ask_ticket(run, StepIdx::new(2))
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("recovered ask ticket"))?;
+        .original_ask
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("pre-crash ask ticket"))?;
     proptest::prop_assert_eq!(
         fixture.runtime.answer_ask(AskAnswer {
             ticket,
@@ -280,10 +284,8 @@ fn strict_fjall_cold_answered_ask_cannot_time_out_after_deadline()
         fixture.runtime.timer_entry_fired(stale),
         Err(RuntimeError::InvalidTimerFire)
     );
-    std::thread::sleep(
-        stale
-            .deadline
-            .saturating_duration_since(std::time::Instant::now()),
-    );
-    assert_cold_idle_unchanged(&mut fixture, run, &after)
+    proptest::prop_assert!(stale.deadline > at);
+    crate::shard::helpers::timer::with_test_time(stale.deadline, Some(1_010), || {
+        assert_cold_idle_unchanged(&mut fixture, run, &after)
+    })
 }

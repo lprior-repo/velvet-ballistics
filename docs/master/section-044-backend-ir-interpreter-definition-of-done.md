@@ -24,7 +24,7 @@ The current `velvet-ballistics` backend milestone is done when all 24 points are
 13. Fjall stores workflow source, compiled IR, run headers, journals, snapshots, blobs, and indexes with magic/schema/version/kind/length envelopes.
 14. Recovery and replay detect workflow, action, and policy digest mismatch and fail typed without default substitution.
 15. Direct API implements submit, inspect, cancel, list events, answer ask, complete action, fail action, drain trace, health, and shutdown equivalents.
-16. Binary IPC implements `SubmitRun`, `SubmitRunInline`, `CancelRun`, `InspectRun`, `ListEvents`, `AnswerAsk`, `CompleteAction`, `FailAction`, `DrainTrace`, `Health`, and `Shutdown`.
+16. Binary IPC implements `SubmitRun`, `SubmitRunInline`, `CancelRun`, `InspectRun`, `ListEvents`, `InspectPendingAsk`, `AnswerAsk`, `CompleteAction`, `FailAction`, `DrainTrace`, `Health`, and `Shutdown`.
 17. IR-interpreter execution covers every active final IR node and is the accepted execution mode.
 18. Diagnostics include stable code, path, source span, message, and cold side-table context.
 19. Validation, compile, runtime, storage, IPC, action, and replay failures are typed and graceful.

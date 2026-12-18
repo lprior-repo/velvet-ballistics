@@ -239,7 +239,8 @@ pub use types::*;
 
 pub use journal::incident::{
     IncidentAnalysis, SideEffect, SideEffectCertainty, analyze_incident_events, build_repair_hints,
-    derive_lifecycle_state_from_events, event_to_lifecycle, lifecycle_state_to_inspect_status,
+    derive_lifecycle_state_from_events, event_to_lifecycle, latest_lifecycle_event,
+    lifecycle_state_to_inspect_status,
 };
 pub use journal::{EventReplayLimit, FjallJournal, ReadOnlyJournal};
 

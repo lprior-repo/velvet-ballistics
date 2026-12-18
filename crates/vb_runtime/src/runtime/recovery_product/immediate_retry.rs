@@ -70,7 +70,7 @@ fn remaining_immediate_retry(
     if ticket.capacity != policy.max_attempts {
         return Err(super::attempts::action_capacity_mismatch());
     }
-    Ok((ticket.attempt > 0 && ticket.attempt < policy.max_attempts).then_some(ticket))
+    Ok(vb_core::action::retry::can_advance(ticket.attempt, policy.max_attempts).then_some(ticket))
 }
 
 fn matching_schedule(failed: &FailedAction<'_>) -> Option<ActionTicket> {

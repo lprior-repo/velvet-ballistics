@@ -7,6 +7,7 @@ mod lifecycle_error;
 mod name;
 mod payload;
 mod registry;
+pub mod retry;
 mod ticket;
 mod validation;
 

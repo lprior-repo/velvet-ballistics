@@ -18,6 +18,7 @@ SubmitRun
 CancelRun
 InspectRun
 ListEvents
+InspectPendingAsk
 AnswerAsk
 CompleteAction
 FailAction
@@ -27,6 +28,18 @@ DrainTrace
 Health
 Shutdown
 ```
+
+Ask callers retain the ticket from `Runtime::current_pending_ask_ticket`
+(or the run, step or slot selector, and sequence reported by
+[`InspectPendingAsk`](../binary-ipc.md#answering-an-ask) over IPC). An answer
+retry uses the original boundary rather than looking up the current one.
+
+Worker results use the ticket captured at dispatch: call
+`Runtime::complete_action_with_output(ticket, output)` or
+`Runtime::fail_action(ticket, failure)`. The old `complete_action(run, step)`
+method cannot identify a dispatch and does not enqueue a completion. The
+[IPC result commands](../binary-ipc.md#returning-an-action-result) enforce the
+same distinction.
 
 Forbidden in IPC runtime core:
 

@@ -536,6 +536,19 @@ mod answer_command {
     }
 
     #[test]
+    fn cli_answer_without_boundary_sequence_fails_before_connecting()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&[
+            "answer", "42", "--slot", "3", "--value", "value.bin", "--db", "journal-db",
+        ])?;
+        try_assert_eq!(output.status.code(), Some(2))?;
+        ensure!(output.stdout.is_empty())?;
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        ensure!(stderr.starts_with("missing argument: --boundary-seq\n\n"))?;
+        Ok(())
+    }
+
+    #[test]
     fn cli_answer_rejects_legacy_step_selector() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "answer",

@@ -1,80 +1,7 @@
+use super::strict_restart_matrix::{Fault, port, strict_runtime};
 use super::*;
-use crate::RuntimeResult;
-use crate::journal::SharedRuntimeJournal;
 use proptest::{prop_assert, prop_assert_ne};
 use vb_storage::EventSeq;
-
-// Reject only the follow-up batch. The triggering resolution is already durable.
-#[derive(Clone, Copy)]
-enum Refusal {
-    Schedule,
-    Finish,
-}
-
-struct RefuseBatch(StorageRuntimeJournal, Refusal);
-
-impl RuntimeJournal for RefuseBatch {
-    fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
-        self.0.durability_profile()
-    }
-
-    fn storage_journal(&self) -> Option<Arc<FjallJournal>> {
-        self.0.storage_journal()
-    }
-
-    fn append(&self, event: RuntimeJournalEvent) -> RuntimeResult<()> {
-        self.0.append(event)
-    }
-
-    fn append_admission_batch(
-        &self,
-        events: &[RuntimeJournalEvent],
-        seq: EventSeq,
-        inputs: vb_storage::RunInputsRecord,
-    ) -> RuntimeResult<()> {
-        self.0.append_admission_batch(events, seq, inputs)
-    }
-
-    fn append_sequenced(&self, event: RuntimeJournalEvent, seq: EventSeq) -> RuntimeResult<()> {
-        self.append_sequenced_batch(&[event], seq)
-    }
-
-    fn convert_to_storage_event(
-        &self,
-        event: RuntimeJournalEvent,
-        seq: EventSeq,
-    ) -> RuntimeResult<JournalEvent> {
-        self.0.convert_to_storage_event(event, seq)
-    }
-
-    fn append_sequenced_batch(
-        &self,
-        events: &[RuntimeJournalEvent],
-        seq: EventSeq,
-    ) -> RuntimeResult<()> {
-        for event in events {
-            let operation = match (self.1, event) {
-                (Refusal::Schedule, RuntimeJournalEvent::WaitScheduled { run, step })
-                    if *run == TRACE_RUN && step.get() == 2 =>
-                {
-                    "refused_second_schedule"
-                }
-                (Refusal::Finish, RuntimeJournalEvent::RunFinished { run, .. })
-                    if *run == TRACE_RUN =>
-                {
-                    "refused_finish"
-                }
-                _ => continue,
-            };
-            return Err(RuntimeError::UnsupportedOperation { operation });
-        }
-        self.0.append_sequenced_batch(events, seq)
-    }
-
-    fn probe(&self) -> RuntimeResult<()> {
-        self.0.probe()
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cut {
@@ -89,17 +16,6 @@ struct Prefix {
     pending: Option<TimerEntry>,
 }
 
-fn strict_runtime(port: SharedRuntimeJournal) -> TraceResult<Runtime> {
-    Ok(Runtime::new(
-        NonZeroUsize::MIN,
-        ShardConfig {
-            policy: RuntimePolicy::Strict,
-            ..runtime_config()
-        },
-        port,
-    )?)
-}
-
 fn check_progress(runtime: &Runtime, pc: u16, executed: u64) -> TestCaseResult {
     let state = runtime.inspect_run_state(TRACE_RUN)?;
     prop_assert_eq!(
@@ -111,14 +27,7 @@ fn check_progress(runtime: &Runtime, pc: u16, executed: u64) -> TestCaseResult {
 
 fn capture_prefix(path: &std::path::Path, cut: Cut) -> TraceResult<Prefix> {
     let db = Arc::new(FjallJournal::open(path, None)?);
-    let port: SharedRuntimeJournal = match cut {
-        Cut::Refused => Arc::new(RefuseBatch(
-            StorageRuntimeJournal::strict(db.clone()),
-            Refusal::Schedule,
-        )),
-        _ => StorageRuntimeJournal::shared_strict(db.clone()),
-    };
-    let mut runtime = strict_runtime(port)?;
+    let mut runtime = strict_runtime(port(&db, (cut == Cut::Refused).then_some(Fault::Schedule)))?;
     let workflow = strict_workflow()?;
     vb_storage::submit_artifact_with_contracts(&db, &workflow, RuntimePolicy::Strict, &[])?;
     runtime.submit_direct_with_grants_and_contracts(
@@ -447,8 +356,6 @@ fn strict_timer_dst_rejects_nonnumeric_ask_deadline() -> TestCaseResult {
         .ok_or_else(|| TestCaseError::fail("numeric Ask deadline skipped scalar replay"))?
         .into_frame();
     prop_assert_eq!((valid.pc(), valid.executed()), (wait, 4));
-    // Keep the workflow and all schedule evidence intact. Only the dynamic
-    // answer changes, so replay must reject it when validating the deadline.
     let value = rows
         .iter_mut()
         .find_map(|event| match event {
@@ -473,6 +380,6 @@ fn strict_timer_dst_rejects_nonnumeric_ask_deadline() -> TestCaseResult {
     Ok(())
 }
 
-mod strict_timer_recovery {
+pub(super) mod strict_timer_recovery {
     include!("strict_timer_recovery.rs");
 }

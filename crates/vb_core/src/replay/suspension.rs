@@ -47,7 +47,9 @@ pub(super) fn apply(
             apply_wait_failure(plan, node, frame, kind, handler)
         }
         (K::Ask { .. }, O::AskAnswered { slot, value, taint })
-            if ask_answer_slot(plan, node) == Some(slot) =>
+            if plan
+                .ask_resume(node.id)
+                .is_some_and(|(_, answer, _)| answer == slot) =>
         {
             frame
                 .write_slot_with_taint(slot, value, taint)
@@ -67,13 +69,6 @@ pub(super) fn apply(
             kind,
         }),
     }
-}
-
-fn ask_answer_slot(plan: &CompiledWorkflow, node: &CompiledNode) -> Option<SlotIdx> {
-    let K::AskResume { answer } = plan.node(node.routing.next.step()?)?.kind else {
-        return None;
-    };
-    Some(answer)
 }
 
 fn complete_suspension(node: &CompiledNode, frame: &mut RunFrame) -> Result<StepIdx, ReplayError> {

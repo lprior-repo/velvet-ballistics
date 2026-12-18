@@ -102,6 +102,12 @@ fn replacement_and_equal_deadline_ties() {
         assert_eq!(timers.pop_due(12), None);
         assert_eq!(timers.pop_due(13), Some((8, 2)));
         assert_eq!(timers.pop_due(13), None);
+        assert_eq!(timers.set(8, 13), Ok(3));
+        assert!(timers.cancel(8));
+        assert!(!timers.cancel(8));
+        assert_eq!(timers.pop_due(13), None);
+        assert_eq!(timers.set(8, 13), Ok(4));
+        assert_eq!(timers.pop_due(13), Some((8, 4)));
     }
 }
 

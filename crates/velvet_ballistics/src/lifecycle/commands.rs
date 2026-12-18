@@ -2,198 +2,297 @@
 
 use vb_core::UtcTimestamp;
 use vb_core::errors::CoreError;
-use vb_core::ids::RunId;
+use vb_core::ids::{RunId, SlotIdx};
+use vb_core::value::ConstValue;
 use vb_core::workflow::{LifecycleCommand, LifecycleState, check_lifecycle_transition};
-use vb_storage::{EventSeq, FjallJournal, JournalEvent};
+use vb_storage::{AcceptedArtifact, EventSeq, FjallJournal, JournalEvent, latest_lifecycle_event};
 
-use super::{EventSeqExt, LifecycleResult, current_state_from_journal};
+use super::LifecycleResult;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnswerValue {
+    Null,
+    Bool(bool),
+    I64(i64),
+    F64(vb_core::FiniteF64),
+}
+
+impl From<AnswerValue> for ConstValue {
+    fn from(value: AnswerValue) -> Self {
+        match value {
+            AnswerValue::Null => Self::Null,
+            AnswerValue::Bool(v) => Self::Bool(v),
+            AnswerValue::I64(v) => Self::I64(v),
+            AnswerValue::F64(v) => Self::F64(v),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum JournalCommand<'a> {
+    Cancel,
+    Resume,
+    Retry,
+    Answer {
+        artifact: &'a AcceptedArtifact,
+        boundary_seq: EventSeq,
+        value: AnswerValue,
+    },
+}
+
+#[derive(Debug)]
+enum AnswerRefusal {
+    NotAsk,
+    Resolved,
+    StaleBoundary,
+    MissingAdmission,
+    ForeignWorkflow,
+    InvalidArtifact,
+    InvalidStep,
+    InvalidHistory,
+}
+
+fn answer_slot(
+    run: RunId,
+    events: &[JournalEvent],
+    latest: Option<&JournalEvent>,
+    artifact: &AcceptedArtifact,
+    boundary_seq: EventSeq,
+) -> Result<SlotIdx, AnswerRefusal> {
+    use AnswerRefusal as R;
+    use JournalEvent as E;
+    let (step, seq) = match latest {
+        Some(E::AskScheduledEvent {
+            step, seq, attempt, ..
+        }) if *attempt != 0 => (*step, *seq),
+        Some(E::AskAnsweredEvent { .. }) => return Err(R::Resolved),
+        _ => return Err(R::NotAsk),
+    };
+    if seq != boundary_seq {
+        return Err(R::StaleBoundary);
+    }
+    let [E::RunAccepted { workflow, .. }, admission, rest @ ..] = events else {
+        return Err(R::MissingAdmission);
+    };
+    let (digest, pin, policy) = match admission {
+        E::RunAdmission {
+            artifact_digest,
+            policy_pin,
+            policy,
+            ..
+        }
+        | E::RunAdmissionBudget {
+            artifact_digest,
+            policy_pin,
+            policy,
+            ..
+        } => (*artifact_digest, *policy_pin, *policy),
+        _ => return Err(R::MissingAdmission),
+    };
+    if *workflow != artifact.source_digest
+        || digest != artifact.digest
+        || pin != vb_storage::RunPolicyPin::Pinned(artifact.policy_digest)
+    {
+        return Err(R::ForeignWorkflow);
+    }
+    if events
+        .iter()
+        .enumerate()
+        .any(|(i, event)| event.run_id() != run || usize::try_from(event.seq().get()) != Ok(i))
+        || rest.iter().any(|event| {
+            matches!(
+                event,
+                E::RunAccepted { .. }
+                    | E::RunAdmission { .. }
+                    | E::RunAdmissionBudget { .. }
+                    | E::RunFinished { .. }
+                    | E::RunAnswered { .. }
+                    | E::RunKilled { .. }
+            )
+        })
+    {
+        return Err(R::InvalidHistory);
+    }
+    let plan = vb_storage::admission::verify_accepted_artifact_for_policy(artifact, policy)
+        .map_err(|_| R::InvalidArtifact)?;
+    let (_, slot, _) = plan.ask_resume(step).ok_or(R::InvalidStep)?;
+    Ok(slot)
+}
+
+impl JournalCommand<'_> {
+    pub fn apply_with_clock(
+        self,
+        run: RunId,
+        journal: &FjallJournal,
+        now: impl Fn() -> UtcTimestamp,
+    ) -> LifecycleResult<()> {
+        let events = journal
+            .lifecycle_events(run)
+            .map_err(|e| CoreError::ReplayCorruption {
+                code: CoreError::REPLAY_CORRUPTION_CODE,
+                context: format!("failed to read events for run {run:?}: {e}"),
+                timestamp: now(),
+                bead_id: Some(run),
+            })?;
+        let timestamp = now();
+        let event = self.decide(run, &events, timestamp)?;
+        journal
+            .append_strict(&event)
+            .map_err(|error| CoreError::JournalWriteFailure {
+                code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
+                context: error.to_string(),
+                timestamp,
+                bead_id: Some(run),
+            })
+    }
+
+    pub fn decide(
+        self,
+        run: RunId,
+        events: &[JournalEvent],
+        timestamp: UtcTimestamp,
+    ) -> LifecycleResult<JournalEvent> {
+        let latest = latest_lifecycle_event(events);
+        let state = latest.map_or(LifecycleState::Pending, vb_storage::event_to_lifecycle);
+        let seq = EventSeq::new(u64::try_from(events.len()).map_err(|_| {
+            CoreError::ReplayCorruption {
+                code: CoreError::REPLAY_CORRUPTION_CODE,
+                context: "journal sequence overflow".into(),
+                timestamp,
+                bead_id: Some(run),
+            }
+        })?);
+        let (command, name) = match self {
+            Self::Cancel => (LifecycleCommand::Cancel, "cancel"),
+            Self::Resume => (LifecycleCommand::Resume, "resume"),
+            Self::Retry => (LifecycleCommand::Retry, "retry"),
+            Self::Answer { .. } => (LifecycleCommand::Answer, "answer"),
+        };
+        if !check_lifecycle_transition(state, command)
+            && !matches!((self, state), (Self::Resume, LifecycleState::Cancelled))
+        {
+            return Err(self.refusal(run, state, name, timestamp));
+        }
+        Ok(match self {
+            Self::Cancel => JournalEvent::RunCancelled {
+                run,
+                seq,
+                attempt: super::current_attempt(events),
+                reason: None,
+            },
+            Self::Resume => JournalEvent::RunResumed {
+                run,
+                seq,
+                timestamp,
+            },
+            Self::Retry => JournalEvent::RunRetried {
+                run,
+                seq,
+                timestamp,
+            },
+            Self::Answer {
+                artifact,
+                boundary_seq,
+                value,
+            } => JournalEvent::RunAnswered {
+                run,
+                seq,
+                slot_idx: answer_slot(run, events, latest, artifact, boundary_seq).map_err(
+                    |reason| CoreError::LifecycleStaleRequest {
+                        code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
+                        context: format!("{reason:?}"),
+                        timestamp,
+                        bead_id: Some(run),
+                        command: Some("answer"),
+                    },
+                )?,
+                answer: value.into(),
+                timestamp,
+            },
+        })
+    }
+
+    fn refusal(
+        self,
+        run: RunId,
+        state: LifecycleState,
+        name: &'static str,
+        timestamp: UtcTimestamp,
+    ) -> CoreError {
+        let duplicate = match (self, state) {
+            (Self::Cancel, LifecycleState::Cancelled) => Some("run already cancelled"),
+            (Self::Resume, LifecycleState::Active) => Some("run already active"),
+            (Self::Retry, LifecycleState::Active) => Some("run already retried"),
+            (Self::Answer { .. }, LifecycleState::Completed) => Some("run already answered"),
+            _ => None,
+        };
+        if let Some(context) = duplicate {
+            return CoreError::LifecycleDuplicateRequest {
+                code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
+                context: context.into(),
+                timestamp,
+                bead_id: Some(run),
+                command: Some(name),
+            };
+        }
+        let context = if matches!(self, Self::Cancel) && state.is_terminal() {
+            format!("run already in terminal state {state:?}")
+        } else {
+            format!("{name} not valid from {state:?} state")
+        };
+        if state.is_terminal()
+            || matches!(self, Self::Answer { .. }) && state != LifecycleState::Pending
+        {
+            CoreError::LifecycleStaleRequest {
+                code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
+                context,
+                timestamp,
+                bead_id: Some(run),
+                command: Some(name),
+            }
+        } else {
+            CoreError::LifecycleInvalidTransition {
+                code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
+                context,
+                timestamp,
+                bead_id: Some(run),
+                command: Some(name),
+            }
+        }
+    }
+}
 
 pub fn cancel(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
-    let current_state = current_state_from_journal(run, journal)?;
-
-    if current_state == LifecycleState::Cancelled {
-        return Err(CoreError::LifecycleDuplicateRequest {
-            code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
-            context: "run already cancelled".to_string(),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("cancel"),
-        });
-    }
-
-    if current_state.is_terminal() {
-        return Err(CoreError::LifecycleStaleRequest {
-            code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
-            context: format!("run already in terminal state {:?}", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("cancel"),
-        });
-    }
-
-    if !check_lifecycle_transition(current_state, LifecycleCommand::Cancel) {
-        return Err(CoreError::LifecycleInvalidTransition {
-            code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
-            context: format!("cancel not valid from {:?} state", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("cancel"),
-        });
-    }
-
-    let next_seq = journal
-        .events_for_run(run)
-        .map_err(|e| CoreError::JournalWriteFailure {
-            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-            context: format!("failed to read events: {}", e),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?
-        .last()
-        .map(|e| e.seq().increment())
-        .unwrap_or(EventSeq::ZERO);
-
-    let event = JournalEvent::RunCancelled {
-        run,
-        seq: next_seq,
-        attempt: 1,
-        reason: None,
-    };
-
-    journal
-        .append_journaled(&event)
-        .map_err(|e| CoreError::JournalWriteFailure {
-            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-            context: e.to_string(),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?;
-
-    Ok(())
+    JournalCommand::Cancel.apply_with_clock(run, journal, UtcTimestamp::now)
 }
+
 pub fn resume(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
-    let current_state = current_state_from_journal(run, journal)?;
-
-    if current_state == LifecycleState::Active {
-        return Err(CoreError::LifecycleDuplicateRequest {
-            code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
-            context: "run already active".to_string(),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("resume"),
-        });
-    }
-
-    let is_resumable = current_state == LifecycleState::Cancelled
-        || current_state == LifecycleState::WaitingAnswer;
-
-    if is_resumable {
-    } else if current_state == LifecycleState::Completed {
-        return Err(CoreError::LifecycleStaleRequest {
-            code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
-            context: format!("resume not valid from {:?} state", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("resume"),
-        });
-    } else {
-        return Err(CoreError::LifecycleInvalidTransition {
-            code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
-            context: format!("resume not valid from {:?} state", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("resume"),
-        });
-    }
-
-    let next_seq = journal
-        .events_for_run(run)
-        .map_err(|e| CoreError::JournalWriteFailure {
-            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-            context: format!("failed to read events: {}", e),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?
-        .last()
-        .map(|e| e.seq().increment())
-        .unwrap_or(EventSeq::ZERO);
-
-    let event = JournalEvent::RunResumed {
-        run,
-        seq: next_seq,
-        timestamp: UtcTimestamp::now(),
-    };
-
-    journal
-        .append_journaled(&event)
-        .map_err(|e| CoreError::JournalWriteFailure {
-            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-            context: e.to_string(),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?;
-
-    Ok(())
+    resume_with_clock(run, journal, UtcTimestamp::now)
 }
+
+pub fn resume_with_clock(
+    run: RunId,
+    journal: &FjallJournal,
+    now: impl Fn() -> UtcTimestamp,
+) -> LifecycleResult<()> {
+    JournalCommand::Resume.apply_with_clock(run, journal, now)
+}
+
 pub fn retry(run: RunId, journal: &FjallJournal) -> LifecycleResult<()> {
-    let current_state = current_state_from_journal(run, journal)?;
+    JournalCommand::Retry.apply_with_clock(run, journal, UtcTimestamp::now)
+}
 
-    if current_state == LifecycleState::Active {
-        return Err(CoreError::LifecycleDuplicateRequest {
-            code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
-            context: "run already retried".to_string(),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("retry"),
-        });
+pub fn answer(
+    run: RunId,
+    artifact: &AcceptedArtifact,
+    boundary_seq: EventSeq,
+    value: AnswerValue,
+    journal: &FjallJournal,
+) -> LifecycleResult<()> {
+    JournalCommand::Answer {
+        artifact,
+        boundary_seq,
+        value,
     }
-
-    if current_state.is_terminal() {
-        return Err(CoreError::LifecycleStaleRequest {
-            code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
-            context: format!("retry not valid from {:?} state", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("retry"),
-        });
-    }
-
-    if !check_lifecycle_transition(current_state, LifecycleCommand::Retry) {
-        return Err(CoreError::LifecycleInvalidTransition {
-            code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
-            context: format!("retry not valid from {:?} state", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("retry"),
-        });
-    }
-
-    let next_seq = journal
-        .events_for_run(run)
-        .map_err(|e| CoreError::JournalWriteFailure {
-            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-            context: format!("failed to read events: {}", e),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?
-        .last()
-        .map(|e| e.seq().increment())
-        .unwrap_or(EventSeq::ZERO);
-
-    let event = JournalEvent::RunRetried {
-        run,
-        seq: next_seq,
-        timestamp: UtcTimestamp::now(),
-    };
-
-    journal
-        .append_journaled(&event)
-        .map_err(|e| CoreError::JournalWriteFailure {
-            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-            context: e.to_string(),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?;
-
-    Ok(())
+    .apply_with_clock(run, journal, UtcTimestamp::now)
 }

@@ -21,6 +21,7 @@ pub enum IpcCommand {
     Shutdown = 11,
     SubmitBoundGateDecision = 18,
     UnknownCommand(u16) = 12,
+    InspectPendingAsk = 19,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +49,7 @@ impl CommandFlags {
             | IpcCommand::Health
             | IpcCommand::Shutdown
             | IpcCommand::SubmitBoundGateDecision
+            | IpcCommand::InspectPendingAsk
             | IpcCommand::UnknownCommand(_) => 0x0000,
         }
     }
@@ -95,6 +97,7 @@ impl IpcCommand {
             10 => Ok(Self::Health),
             11 => Ok(Self::Shutdown),
             18 => Ok(Self::SubmitBoundGateDecision),
+            19 => Ok(Self::InspectPendingAsk),
             other => Ok(Self::UnknownCommand(other)),
         }
     }
@@ -114,6 +117,7 @@ impl IpcCommand {
             Self::Health => 10,
             Self::Shutdown => 11,
             Self::SubmitBoundGateDecision => 18,
+            Self::InspectPendingAsk => 19,
             Self::UnknownCommand(id) => id,
         }
     }

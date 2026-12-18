@@ -599,6 +599,7 @@ fn commands_includes_all_expected_names() -> Result<(), Box<dyn std::error::Erro
         "graph",
         "incident",
         "inspect",
+        "inspect-pending-ask",
         "ipc-serve",
         "replay",
         "resume",
@@ -628,7 +629,7 @@ fn command_count_is_stable() -> Result<(), String> {
         .get("commands")
         .and_then(Value::as_object)
         .ok_or("commands must be an object")?;
-    check_assert_eq!(commands.len(), 22);
+    check_assert_eq!(commands.len(), 23);
     Ok(())
 }
 
@@ -1023,7 +1024,7 @@ fn command_answer_describes_current_slot_selector_and_required_database()
         .and_then(Value::as_object)
         .ok_or("flags must be an object")?;
 
-    for (flag_name, kind) in [("--slot", "u16"), ("--value", "path")] {
+    for (flag_name, kind) in [("--slot", "u16"), ("--boundary-seq", "u64"), ("--value", "path")] {
         let expected = serde_json::json!({"type": kind, "required": true});
         check_assert_eq!(flags.get(flag_name), Some(&expected), "{flag_name}");
     }

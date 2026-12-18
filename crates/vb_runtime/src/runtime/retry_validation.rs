@@ -13,7 +13,18 @@ impl Runtime {
             })?;
         validate_retry_budget_origin(&events, run, checkpoint)?;
         let durable = latest_retry_checkpoint(&events, run)?;
-        validate_durable_retry_checkpoint(&events, run, checkpoint, next_seq, durable)
+        validate_durable_retry_checkpoint(&events, run, checkpoint, next_seq, durable)?;
+        let recovered =
+            self.load_recovery_artifact_and_workflow(journal, checkpoint.artifact_digest)?;
+        if crate::recovery::RecoveredFrameCounters::from_journal(&events, &recovered.workflow)?
+            .is_some_and(|counts| counts.matches_checkpoint(&checkpoint.frame))
+        {
+            Ok(())
+        } else {
+            Err(RuntimeError::RecoveryCannotResume {
+                reason: String::from("execution_accounting_unproven"),
+            })
+        }
     }
 
     fn rejected_recovery_product_error(

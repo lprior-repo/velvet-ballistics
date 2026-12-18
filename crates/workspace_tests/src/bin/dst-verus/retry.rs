@@ -1,0 +1,156 @@
+use super::{Check, writer};
+use std::{fs, path::Path};
+use syn::{Item, parse_quote};
+
+fn body(file: &syn::File, name: &str, expected: syn::Block) -> Check {
+    let mut functions = file.items.iter().filter_map(|item| match item {
+        Item::Fn(f) if f.sig.ident == name => Some(f),
+        _ => None,
+    });
+    if !functions
+        .next()
+        .is_some_and(|f| f.attrs.is_empty() && *f.block == expected)
+        || functions.next().is_some()
+    {
+        return Err(format!("ERROR: retry wiring mismatch in {name}").into());
+    }
+    Ok(())
+}
+
+pub(super) fn check(caller: &Path, proof: &str) -> Check {
+    let read = |path: &Path| -> Result<syn::File, Box<dyn std::error::Error>> {
+        Ok(syn::parse_file(&fs::read_to_string(path)?)?)
+    };
+    let crates = caller
+        .ancestors()
+        .nth(3)
+        .ok_or("missing crates directory")?;
+    let runtime = crates.join("vb_runtime/src");
+    let shard = runtime.join("shard");
+    let binding = parse_quote! {
+        #[path = "../../crates/vb_core/src/action/retry.rs"]
+        pub mod retry;
+    };
+    if !writer::external_module(&read(caller)?, "retry")
+        || !syn::parse_file(proof)?.items.contains(&binding)
+        || !read(&shard.join("lifecycle.rs"))?
+            .items
+            .contains(&parse_quote!(include!("lifecycle/chunk_003.rs");))
+        || !read(&shard.join("lifecycle/chunk_003.rs"))?
+            .items
+            .contains(&parse_quote!(include!("chunk_003_chunks/chunk_002_failure_preflight.rs");))
+        || !writer::external_module(&read(&shard.join("helpers/mod.rs"))?, "retry")
+        || !read(&runtime.join("runtime/recovery_product.rs"))?
+            .items
+            .contains(&parse_quote! {
+                #[path = "recovery_product/immediate_retry.rs"]
+                mod immediate_retry;
+            })
+    {
+        return Err("ERROR: retry proof path mismatch".into());
+    }
+    let preflight = read(&shard.join("lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs"))?;
+    body(
+        &preflight,
+        "preflight_retry_outcome",
+        parse_quote!({
+            if failure.retry_policy != VbCoreRetryPolicy::Retryable
+                || !failure.code.is_transient()
+                || !crate::shard::helpers::retry_metadata_exists(state, ticket.step)
+            {
+                return Ok(None);
+            }
+            let policy = crate::shard::helpers::retry_policy_after_action(state, ticket.step)?;
+            validate_retry_attempt(ticket, policy.max_attempts)?;
+            let current = action_attempt(state, ticket.step)?;
+            let Some(next_attempt) =
+                vb_core::action::retry::next_attempt(current, ticket.attempt, policy.max_attempts)
+            else {
+                return Ok(None);
+            };
+            validate_retry_apply(state, ticket.step)?;
+            Ok(Some(ActionFailurePreflight {
+                ticket,
+                outcome: ActionFailureOutcome::RetryNow,
+                next_attempt,
+                delay_ms: policy.base_delay_ms,
+                handler_pc: None,
+                error_slot: None,
+            }))
+        }),
+    )?;
+    body(
+        &preflight,
+        "validate_retry_attempt",
+        parse_quote!({
+            if !vb_core::action::retry::valid_ticket(ticket.attempt, max) {
+                return Err(RuntimeError::AttemptBeyondMax {
+                    attempt: ticket.attempt,
+                    max,
+                });
+            }
+            Ok(())
+        }),
+    )?;
+    let helper = read(&shard.join("helpers/retry.rs"))?;
+    body(
+        &helper,
+        "validate_retry_attempt",
+        parse_quote!({
+            if !vb_core::action::retry::valid_ticket(ticket.attempt, policy.max_attempts) {
+                return Err(RuntimeError::AttemptBeyondMax {
+                    attempt: ticket.attempt,
+                    max: policy.max_attempts,
+                });
+            }
+            Ok(())
+        }),
+    )?;
+    body(
+        &helper,
+        "record_retry_attempt",
+        parse_quote!({
+            validate_retry_attempt(ticket, policy)?;
+            let attempt = state
+                .action_attempts
+                .get_mut(ticket.step.as_usize())
+                .ok_or(RuntimeError::InvalidActionCompletion)?;
+            let Some(next) =
+                vb_core::action::retry::next_attempt(*attempt, ticket.attempt, policy.max_attempts)
+            else {
+                *attempt = (*attempt).max(ticket.attempt);
+                return Ok(false);
+            };
+            *attempt = next;
+            Ok(true)
+        }),
+    )?;
+    let recovery = read(&runtime.join("runtime/recovery_product/immediate_retry.rs"))?;
+    let advance: syn::Expr = parse_quote!(
+        vb_core::action::retry::can_advance(ticket.attempt, policy.max_attempts).then_some(ticket)
+    );
+    body(
+        &recovery,
+        "remaining_immediate_retry",
+        parse_quote!({
+            let Some(node) = workflow.node(failed.step) else {
+                return Ok(None);
+            };
+            let Some(policy) = node.retry else {
+                return Ok(None);
+            };
+            if policy.delay_ms != 0
+                || !matches!(node.kind, CompiledNodeKind::Do { action, .. } if action == failed.action)
+            {
+                return Ok(None);
+            }
+            let Some(ticket) = matching_schedule(failed) else {
+                return Ok(None);
+            };
+            if ticket.capacity != policy.max_attempts {
+                return Err(super::attempts::action_capacity_mismatch());
+            }
+            Ok(#advance)
+        }),
+    )
+}

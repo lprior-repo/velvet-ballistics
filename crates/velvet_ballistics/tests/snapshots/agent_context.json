@@ -46,6 +46,10 @@
     },
     "answer": {
       "flags": {
+        "--boundary-seq": {
+          "required": true,
+          "type": "u64"
+        },
         "--db": {
           "required": true,
           "type": "path"
@@ -71,7 +75,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Answer a suspended ask by its pending slot using --slot with --value."
+      "summary": "Answer a pending Ask using the slot and boundary sequence originally obtained from inspect-pending-ask."
     },
     "bench-run": {
       "flags": {
@@ -303,6 +307,27 @@
         "run_id"
       ],
       "summary": "Inspect a durable run."
+    },
+    "inspect-pending-ask": {
+      "flags": {
+        "--db": {
+          "required": true,
+          "type": "path"
+        },
+        "--emit": {
+          "default": "text",
+          "type": "enum",
+          "values": [
+            "text",
+            "yaml",
+            "postcard"
+          ]
+        }
+      },
+      "positionals": [
+        "run_id"
+      ],
+      "summary": "Show the run, step, slot and boundary sequence of a pending Ask."
     },
     "ipc-serve": {
       "flags": {

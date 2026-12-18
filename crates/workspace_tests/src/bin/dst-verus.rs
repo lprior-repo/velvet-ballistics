@@ -1,6 +1,11 @@
-//! Validate caller wiring and Verus JSON for the production binding gates.
 #![forbid(unsafe_code)]
 
+#[path = "dst-verus/identity.rs"]
+mod identity;
+#[path = "dst-verus/retry.rs"]
+mod retry;
+#[path = "dst-verus/terminal.rs"]
+mod terminal;
 #[path = "dst-verus/timer.rs"]
 mod timer;
 #[path = "dst-verus/writer.rs"]
@@ -17,15 +22,23 @@ fn normalize(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn wired(source: &str, name: &str, expected: &str) -> bool {
-    source.matches(&format!("fn {name}(")).count() == 1 && source.contains(&normalize(expected))
+fn wired(file: &syn::File, expected: &str) -> Result<bool, syn::Error> {
+    let function: syn::ItemFn = syn::parse_str(expected)?;
+    let mut items = file.items.iter().filter_map(|item| match item {
+        syn::Item::Fn(f) if f.sig.ident == function.sig.ident => Some(f),
+        _ => None,
+    });
+    Ok(items.next() == Some(&function) && items.next().is_none())
 }
 
 fn queue(source: &str, proof: &str, path: &Regex) -> Check {
-    if path.is_match(source) {
+    let file = syn::parse_file(source)?;
+    if !writer::external_module(&file, "selection") {
         return Err("ERROR: queue writer path override".into());
     }
-    if !source.starts_with("mod selection; use self::selection::{Selection, select_group};") {
+    if !file.items.contains(&syn::parse_quote!(
+        use self::selection::{Selection, select_group};
+    )) {
         return Err("ERROR: queue selection import mismatch".into());
     }
     let expected = "
@@ -49,7 +62,7 @@ pub(super) fn selected_flush_len(
     Ok(selected)
 }
 ";
-    if !wired(source, "selected_flush_len", expected) {
+    if !wired(&file, expected)? {
         return Err("ERROR: queue selection wiring mismatch".into());
     }
     let target =
@@ -64,8 +77,8 @@ pub(super) fn selected_flush_len(
 }
 
 fn reservation(source: &str, proof: &str, path: &Regex) -> Check {
-    let without_tests = source.replace(r#"#[path = "budget/tests.rs"] mod tests;"#, "");
-    if source.matches("mod dimension;").count() != 1 || path.is_match(&without_tests) {
+    let file = syn::parse_file(source)?;
+    if !writer::external_module(&file, "dimension") {
         return Err("ERROR: reservation production path mismatch".into());
     }
     for (name, error) in [("add_dim", "Overflow"), ("sub_dim", "Underflow")] {
@@ -84,7 +97,7 @@ fn reservation(source: &str, proof: &str, path: &Regex) -> Check {
         }}
 "
         );
-        if !wired(source, name, &expected) {
+        if !wired(&file, &expected)? {
             return Err("ERROR: reservation wiring mismatch".into());
         }
     }
@@ -105,7 +118,7 @@ fn reservation(source: &str, proof: &str, path: &Regex) -> Check {
         }
     }
 ";
-    if !wired(source, "check_capacity", capacity) {
+    if !wired(&file, capacity)? {
         return Err("ERROR: reservation wiring mismatch".into());
     }
     let target = r#"#[path = "../../crates/vb_core/src/budget/dimension.rs"] mod dimension;"#;
@@ -124,6 +137,87 @@ fn reservation(source: &str, proof: &str, path: &Regex) -> Check {
     Ok(())
 }
 
+fn frame(caller: &Path, proof: &str) -> Check {
+    let parent = syn::parse_file(&fs::read_to_string(caller)?)?;
+    let include: syn::Item = syn::parse_quote!(include!("frame/parts/impl_004_state_machines.rs"););
+    let export: syn::Item = syn::parse_quote!(
+        pub use transition::{StepState, is_valid_step_state_transition};
+    );
+    if !writer::external_module(&parent, "transition")
+        || !parent.items.contains(&include)
+        || !parent.items.contains(&export)
+    {
+        return Err("ERROR: frame module mismatch".into());
+    }
+    let part = caller
+        .with_extension("")
+        .join("parts/impl_004_state_machines.rs");
+    let file = syn::parse_file(&fs::read_to_string(part)?)?;
+    let expected: syn::ImplItem = syn::parse_quote! {
+        fn write_step_state(&mut self, step: StepIdx, state: StepState) -> CoreResult<()> {
+            let Some(current) = self.states.get_mut(step.as_usize()) else {
+                return Err(CoreError::StepStateOutOfBounds { step });
+            };
+            if transition::mark(current, state) {
+                Ok(())
+            } else {
+                Err(CoreError::InternalInvariantViolation {
+                    reason: "invalid_state_transition".into(),
+                })
+            }
+        }
+    };
+    if !matches!(file.items.as_slice(), [syn::Item::Impl(block)]
+        if block.attrs.is_empty() && block.trait_.is_none()
+        && *block.self_ty == syn::parse_quote!(RunFrame) && block.items.contains(&expected))
+    {
+        return Err("ERROR: frame mark wiring mismatch".into());
+    }
+    let binding: syn::Item = syn::parse_quote! {
+        #[path = "../../crates/vb_core/src/frame/transition.rs"]
+        pub mod transition;
+    };
+    let proof = syn::parse_file(proof)?;
+    if !proof.items.contains(&binding) {
+        return Err("ERROR: frame proof path mismatch".into());
+    }
+    Ok(())
+}
+
+fn runtime(shard: &Path, proof: &str) -> Check {
+    let parent = syn::parse_file(&fs::read_to_string(shard)?)?;
+    let root = shard.parent().ok_or("missing shard directory")?;
+    let types = syn::parse_file(&fs::read_to_string(root.join("types.rs"))?)?;
+    let binding = syn::parse_quote! {
+        #[path = "../../crates/vb_runtime/src/shard/types/runtime_state.rs"]
+        pub mod runtime_state;
+    };
+    if !writer::external_module(&parent, "types")
+        || !writer::external_module(&parent, "transitions")
+        || !types
+            .items
+            .contains(&syn::parse_quote!(include!("types/runtime_state.rs");))
+        || !syn::parse_file(proof)?.items.contains(&binding)
+    {
+        return Err("ERROR: runtime event module mismatch".into());
+    }
+    let apply: syn::Block = syn::parse_quote!({
+        match event.target() {
+            Some(state) => {
+                self.runtime_state_insert(run, state)?;
+            }
+            None => self.runtime_state_terminal_clear(run),
+        }
+        #[cfg(all(test, not(kani)))]
+        record_applied(run, event);
+        Ok(())
+    });
+    if terminal::method(&root.join("transitions.rs"), "apply")? != apply.stmts {
+        return Err("ERROR: runtime event target wiring mismatch".into());
+    }
+    Ok(())
+}
+
 fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
     for file in [caller, proof, body] {
         if !Path::new(file).is_file() {
@@ -131,12 +225,17 @@ fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
         }
     }
     let path = Regex::new(r"\bpath\s*=")?;
-    let production = normalize(&fs::read_to_string(caller)?);
-    let wrapper = normalize(&fs::read_to_string(proof)?);
+    let source = fs::read_to_string(proof)?;
+    let wrapper = normalize(&source);
     match label {
-        "queue" => queue(&production, &wrapper, &path),
-        "reservation" => reservation(&production, &wrapper, &path),
-        "timer" => timer::check(Path::new(caller), &wrapper, &path),
+        "queue" => queue(&fs::read_to_string(caller)?, &wrapper, &path),
+        "reservation" => reservation(&fs::read_to_string(caller)?, &wrapper, &path),
+        "timer" => timer::check(Path::new(caller), &source, &path),
+        "frame" => frame(Path::new(caller), &wrapper),
+        "terminal" => terminal::check(Path::new(caller), &wrapper),
+        "runtime" => runtime(Path::new(caller), &wrapper),
+        "retry" => retry::check(Path::new(caller), &wrapper),
+        "identity" => identity::check(Path::new(caller), &wrapper),
         _ => Err("unknown source label".into()),
     }
 }
@@ -206,7 +305,6 @@ fn postcondition_at(diagnostic: &str, body: &str) -> bool {
         if !body.ends_with("/queue_crash.rs") {
             return true;
         }
-        // Reject an unrelated failed lemma even when the error total is one.
         if lines
             .clone()
             .take_while(|line| !line.is_empty())
@@ -224,10 +322,16 @@ fn failure(body: &str) -> Check {
     }
     let report: Report = serde_json::from_reader(io::stdin().lock())?;
     let status = report.verification_results;
-    let expected = if body.ends_with("/dimension.rs") {
+    let expected = if body.ends_with("/admission/identity.rs") {
+        2
+    } else if body.ends_with("/lifecycle/terminal.rs") {
+        3
+    } else if body.ends_with("/dimension.rs") || body.ends_with("/action/retry.rs") {
         4
     } else if body.ends_with("/shard/timer_authority.rs") {
         5
+    } else if body.ends_with("/types/runtime_state.rs") {
+        7
     } else {
         6
     };
@@ -239,13 +343,18 @@ fn failure(body: &str) -> Check {
     {
         Ok(())
     } else {
-        Err("Unexpected Verus diagnostic".into())
+        Err(format!(
+            "Expected one failed postcondition and {expected} verified in {body}, got {} errors and {} verified",
+            status.errors, status.verified
+        ).into())
     }
 }
 
 fn run(args: &[String]) -> Check {
     match args {
-        [cmd, queue, parent, flush] if cmd == "writer" => writer::check(queue, parent, flush),
+        [cmd, queue, parent, flush] if cmd == "writer" => {
+            writer::check(queue.as_ref(), parent.as_ref(), flush.as_ref())
+        }
         [cmd, label, caller, proof, body] if cmd == "source" => source(label, caller, proof, body),
         [cmd, label, proof, names @ ..] if cmd == "report" => report(label, proof, names),
         [cmd, body] if cmd == "failure" => failure(body),

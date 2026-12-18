@@ -93,6 +93,9 @@ impl Driver<'_> {
             || ticket.attempt == 0
             || ticket.run_attempt != self.active_run_attempt
             || ticket.capacity != expected_capacity
+            || self.settled_retry_fence.is_some_and(|previous| {
+                ticket.seq.get() != self.frame.executed() || ticket.fencing_token <= previous
+            })
         {
             return Err(invalid(
                 ticket.step,
@@ -100,6 +103,9 @@ impl Driver<'_> {
             ));
         }
         self.validate_retry_schedule(ticket)?;
+        if self.settled_retry_fence.is_some() {
+            self.settled_retry_fence = Some(ticket.fencing_token);
+        }
         self.action = Some(ScheduledAction {
             ticket,
             output,
@@ -133,7 +139,7 @@ impl Driver<'_> {
             return Err(invalid(step, "action failure authority mismatch"));
         }
         self.validate_failed_schedule(step, action_id, attempt)?;
-        if let Some(ticket) = self.selected_immediate_retry(tail)? {
+        if let Some(ticket) = self.selected_retry(tail)? {
             self.frame
                 .mark_waiting(step)
                 .and_then(|()| self.frame.set_pc(step))

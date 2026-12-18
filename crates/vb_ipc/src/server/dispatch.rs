@@ -24,8 +24,8 @@ pub fn serve_ipc_with_resolver(
 
 use super::handlers::{
     handle_answer_ask, handle_cancel_run, handle_complete_action, handle_fail_action,
-    handle_health, handle_inspect_run, handle_list_events, handle_shutdown,
-    handle_submit_bound_gate_decision, handle_submit_run, handle_submit_run_inline,
+    handle_health, handle_inspect_pending_ask, handle_inspect_run, handle_list_events,
+    handle_shutdown, handle_submit_bound_gate_decision, handle_submit_run, handle_submit_run_inline,
 };
 use super::trace::handle_drain_trace;
 use crate::IpcCommand;
@@ -53,6 +53,7 @@ pub fn dispatch_command_with_resolver(
         IpcCommand::SubmitRunInline => handle_submit_run_inline(payload, runtime, resolver),
         IpcCommand::CancelRun => handle_cancel_run(payload, runtime),
         IpcCommand::InspectRun => handle_inspect_run(payload, runtime),
+        IpcCommand::InspectPendingAsk => handle_inspect_pending_ask(payload, runtime),
         IpcCommand::ListEvents => handle_list_events(payload, runtime),
         IpcCommand::AnswerAsk => handle_answer_ask(payload, runtime),
         IpcCommand::CompleteAction => handle_complete_action(payload, runtime),

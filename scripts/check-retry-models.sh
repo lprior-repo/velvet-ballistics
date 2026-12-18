@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Usage: TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-retry-models.sh
-# Tested with TLA+ tools v1.8.0. TLC exit code 12 means a safety violation.
 set -euo pipefail
+[[ $# -eq 0 || ( $# -eq 1 && $1 == --update-fixture ) ]] || { echo "Usage: $0 [--update-fixture]" >&2; exit 2; }
 
 : "${TLA2TOOLS_JAR:?Set TLA2TOOLS_JAR to a local tla2tools.jar}"
 if [[ ! -f "$TLA2TOOLS_JAR" || ! -r "$TLA2TOOLS_JAR" ]]; then
@@ -13,8 +12,6 @@ specs=$(cd "$(dirname "$0")/../specs" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
-# Check the exact configs passed to TLC. Dropping a property can leave every
-# graph count unchanged. Ignore indentation and blank lines only.
 for cfg in RetryFSM RetryFSM_test RetryJournal RetryJournal_test ResumeStateMachine; do
     cp "$specs/$cfg.cfg" "$work/"
     printf '[%s]\n' "$cfg" >> "$work/configs"
@@ -29,6 +26,7 @@ StepId = {1, 2}
 MaxAttemptsValue = 2
 INVARIANT
 TypeOK
+NoImplicitRetry
 INVARIANT
 NoDoubleRetryAfterExhaustion
 INVARIANT
@@ -107,8 +105,8 @@ check_model() {
         diagnostic="Temporal property $property was violated."
     fi
     case "$cfg" in
-        RetryFSM) generated=10713 distinct=1764 ;;
-        RetryFSM_test) generated=289 distinct=72 ;;
+        RetryFSM) generated=16132 distinct=2664 ;;
+        RetryFSM_test) generated=540 distinct=134 ;;
         RetryJournal) generated=13713 distinct=857 ;;
         RetryJournal_test) generated=173601 distinct=5425 ;;
         ResumeStateMachine) generated=36221 distinct=12552 ;;
@@ -124,7 +122,6 @@ check_model() {
             -workers 1 -seed 0 -fp 0 -config "$cfg.cfg" "$model"
     ) >"$dir/tlc.log" 2>&1 || status=$?
     if [[ "$variant" == baseline ]]; then
-        # Losing all StartStep edges still leaves multiple AddRun states.
         if [[ $status == 0 ]] &&
             grep -Fxq 'Model checking completed. No error has been found.' "$dir/tlc.log" &&
             { [[ $cfg != RetryFSM ]] || grep -Fq 'Finished checking temporal properties' "$dir/tlc.log"; } &&
@@ -135,7 +132,7 @@ check_model() {
         printf 'Mutant caught by %s\n' "$property"
         return
     fi
-    cat "$dir/tlc.log" >&2
+    tail -60 "$dir/tlc.log" >&2
     printf 'Unexpected TLC outcome for %s (%s), exit %s\n' "$cfg" "$variant" "$status" >&2
     exit 1
 }
@@ -143,14 +140,12 @@ check_model() {
 mkdir "$work"/{baseline,accept-all,ignore-action,write-on-refusal}
 cp "$specs"/{RetryFSM,RetryJournal,ResumeStateMachine}.tla "$work/baseline/"
 
-# Re-enter Running on exhaustion. The primary and reduced configurations
-# must both reach the attempt bound and reject that transition.
-mkdir "$work"/{retry-exhausted,no-fairness}
+mkdir "$work"/{retry-exhausted,no-fairness,implicit-retry}
 fsm="$work/baseline/RetryFSM.tla"
 sed '/error |-> "RetryExhausted"/s/state |-> "Failed"/state |-> "Running"/' \
     "$fsm" > "$work/retry-exhausted/RetryFSM.tla"
-# With no fairness obligation a running step can stutter forever.
 sed '/^Spec ==/s/ Fairness$/ TRUE/' "$fsm" > "$work/no-fairness/RetryFSM.tla"
+sed '/CASE failureType/s/step \\notin retrySteps/FALSE/' "$fsm" > "$work/implicit-retry/RetryFSM.tla"
 
 journal="$work/baseline/RetryJournal.tla"
 if [[ $(grep -Fc 'ELSE IF events[k] = e THEN' "$journal") != 1 ]]; then
@@ -161,8 +156,6 @@ sed 's/ELSE IF events\[k\] = e THEN/ELSE IF TRUE THEN/' "$journal" >"$work/accep
 sed 's/ELSE IF events\[k\] = e THEN/ELSE IF [events[k] EXCEPT !.action = e.action] = e THEN/' \
     "$journal" >"$work/ignore-action/RetryJournal.tla"
 
-# Persist a Resumed record despite reporting an append failure. Keep the
-# journal length guard so that TypeOK cannot mask the intended violation.
 sed -f - "$work/baseline/ResumeStateMachine.tla" >"$work/write-on-refusal/ResumeStateMachine.tla" <<'SED'
 /^AppendResumedEventFail(r) ==/,/^ResumeDriveContinue(r) ==/ {
     s|UNCHANGED <<journal, driveFailures>>|CanAppendJournal /\\ journal' = AppendJournal("Resumed", r) /\\ UNCHANGED driveFailures|
@@ -185,8 +178,13 @@ for cfg in RetryFSM RetryFSM_test; do
     check_model RetryFSM "$cfg" retry-exhausted NoDoubleRetryAfterExhaustion
 done
 check_model RetryFSM RetryFSM no-fairness EventuallyTerminalOrExhausted
+check_model RetryFSM RetryFSM implicit-retry NoImplicitRetry
 
-# Project from the exact baseline and configuration snapshots already checked.
+fixture="$specs/../crates/vb_runtime/tests/fixtures/retry_failure.txt"
+awk -f "$specs/../scripts/tlc-replay-rows.awk" "$work"/{RetryFSM,RetryFSM_test}-baseline/tlc.log | LC_ALL=C sort -u > "$work/rows"
+if [[ ${1:-} != --update-fixture ]]; then
+    diff -u "$fixture" "$work/rows"
+fi
 work=$(realpath "$work")
 (
     cd "$specs/.."
@@ -196,3 +194,6 @@ work=$(realpath "$work")
     cargo dst replay-retry "$work/projection/retry-journal-traces.txt" | tee "$work/replay.log"
     grep -Fxq 'RetryJournal replay passed 5296 transitions' "$work/replay.log"
 )
+if [[ ${1:-} == --update-fixture ]]; then
+    cp "$work/rows" "$fixture"
+fi

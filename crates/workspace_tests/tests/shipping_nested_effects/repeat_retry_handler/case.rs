@@ -25,11 +25,11 @@ use super::super::support::TestResult;
 
 pub(super) const RUN: RunId = RunId::new(4_713_031);
 pub(super) const OTHER_RUN: RunId = RunId::new(4_713_032);
-const SOURCE: &str = "version: velvet-ballistics/v1\nname: repeat_retry_handler\nwhen: {manual: {}}\ninputs: {seed: {is: number, min: 0, max: 100}}\nsteps:\n  - id: outer\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: work\n          try_again: {max_attempts: 2, delay: '25ms'}\n          on_error: {handler: recovered}\n          then: success\n          do: {action: '0', input: '$input.seed'}\n        - id: recovered\n          set: {output: recovery_signal, value: '99'}\n          then: join\n        - id: success\n          set: {output: continuation, value: '$step.work + 1'}\n          then: join\n        - id: join\n          set: {output: body_result, value: '42'}\n  - id: done\n    finish: {result: '$step.outer'}\n";
+pub(super) const SOURCE: &str = "version: velvet-ballistics/v1\nname: repeat_retry_handler\nwhen: {manual: {}}\ninputs: {seed: {is: number, min: 0, max: 100}}\nsteps:\n  - id: outer\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: work\n          try_again: {max_attempts: 2, delay: '25ms'}\n          on_error: {handler: recovered}\n          then: success\n          do: {action: '0', input: '$input.seed'}\n        - id: recovered\n          set: {output: recovery_signal, value: '99'}\n          then: join\n        - id: success\n          set: {output: continuation, value: '$step.work + 1'}\n          then: join\n        - id: join\n          set: {output: body_result, value: '42'}\n  - id: done\n    finish: {result: '$step.outer'}\n";
 pub(super) const RETRY_ONLY_SOURCE: &str = "version: velvet-ballistics/v1\nname: repeat_retry_only_control\nwhen: {manual: {}}\ninputs: {seed: {is: number, min: 0, max: 100}}\nsteps:\n  - id: outer\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: work\n          try_again: {max_attempts: 2, delay: '25ms'}\n          do: {action: '0', input: '$input.seed'}\n  - id: done\n    finish: {result: '$step.outer'}\n";
 
 pub(super) struct OwnedCase {
-    directory: tempfile::TempDir,
+    pub(super) directory: tempfile::TempDir,
     pub(super) workflow: vb_core::CompiledWorkflow,
     pub(super) source_digest: WorkflowDigest,
     pub(super) run: RunId,
@@ -88,7 +88,7 @@ impl OwnedCase {
         })
     }
 
-    fn open(&self) -> TestResult<(Arc<FjallJournal>, Runtime)> {
+    pub(super) fn open(&self) -> TestResult<(Arc<FjallJournal>, Runtime)> {
         let journal = Arc::new(FjallJournal::open(self.directory.path(), None)?);
         let runtime = Runtime::new(
             NonZeroUsize::MIN,
@@ -263,6 +263,28 @@ pub(super) fn output_for(slot: SlotIdx, value: i64) -> TestResult<ActionOutputRe
         taint: Taint::Clean,
         encoded_len: u32::try_from(encoded.len())?,
     })
+}
+
+pub(super) fn replace_event(case: &OwnedCase, event: &JournalEvent) -> TestResult {
+    use vb_storage::constants;
+    try_assert_eq!(case.run, event.run_id())?;
+    let bytes = vb_storage::encode_record(
+        constants::MAGIC_JOURNAL_EVENT,
+        event.record_kind(),
+        event.seq().get(),
+        event,
+        constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+    )?;
+    let db = fjall::Database::builder(case.directory.path()).open()?;
+    let rows = db.keyspace(
+        constants::KEYSPACE_RUN_EVENT,
+        fjall::KeyspaceCreateOptions::default,
+    )?;
+    let key = vb_storage::keys::run_event_key(case.run, event.seq())?;
+    ensure!(rows.contains_key(key)?)?;
+    rows.insert(key, bytes)?;
+    db.persist(fjall::PersistMode::SyncAll)?;
+    Ok(())
 }
 
 pub(super) fn count(events: &[JournalEvent], predicate: impl Fn(&JournalEvent) -> bool) -> usize {

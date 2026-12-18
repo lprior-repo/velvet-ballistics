@@ -4,6 +4,8 @@ pub mod attempt;
 pub mod core;
 pub mod owned_for_each;
 mod owned_for_each_summary;
+#[cfg(test)]
+mod recovery_replay_model;
 pub mod summary;
 
 pub use core::{

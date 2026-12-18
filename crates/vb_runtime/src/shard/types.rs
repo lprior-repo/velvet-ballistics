@@ -52,6 +52,7 @@ include!("types/timer_generations.rs");
 include!("types/shard.rs");
 
 include!("types/runtime_state.rs");
+include!("types/resume.rs");
 
 include!("types/timers.rs");
 

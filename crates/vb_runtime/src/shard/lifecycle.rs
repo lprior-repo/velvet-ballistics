@@ -14,6 +14,7 @@ mod registered_completion;
 mod registered_completion_context;
 #[path = "lifecycle/registered_context_helpers.rs"]
 mod registered_context_helpers;
+mod terminal;
 pub(crate) use registered_completion::RegisteredActionContext;
 
 include!("lifecycle/chunk_003.rs");
@@ -51,6 +52,17 @@ include!("lifecycle/gate_restore.rs");
 
 #[cfg(test)]
 mod tests {
+    mod recover_command_model {
+        use super::*;
+        include!("lifecycle_tests/recover_command_model.rs");
+    }
+    mod registered_model {
+        include!("lifecycle_tests/registered_model.rs");
+    }
+    mod control_inventory {
+        include!("lifecycle_tests/control_inventory.rs");
+    }
+
     include!("lifecycle_tests/chunk_001.rs");
     include!("lifecycle_tests/chunk_002.rs");
     include!("lifecycle_tests/chunk_003.rs");
@@ -78,6 +90,14 @@ mod tests {
     include!("lifecycle_tests/legacy_completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/cancel_kill_refusal_tests.rs");
+    #[cfg(not(kani))]
+    mod terminal_model {
+        include!("lifecycle_tests/terminal_model.rs");
+    }
+    #[cfg(not(kani))]
+    mod resume_model {
+        include!("lifecycle_tests/resume_model.rs");
+    }
     include!("lifecycle_tests/timer_due_regressions.rs");
     include!("lifecycle_tests/timer_retry_regressions.rs");
     include!("lifecycle_tests/timer_answer_regressions.rs");

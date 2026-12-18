@@ -1,13 +1,13 @@
 #[cfg(not(kani))]
 #[test]
-fn legacy_completion_budget_fallback_preserves_ticket_until_commit()
+fn ticketed_completion_over_budget_preserves_ticket_until_terminal_commit()
 -> proptest::test_runner::TestCaseResult {
-    struct LegacyCompletionBudgetJournal {
+    struct TicketedCompletionBudgetJournal {
         refuse: bool,
         accepted: crate::journal::VolatileRuntimeJournal,
         attempted: std::sync::Mutex<Option<(Vec<RuntimeJournalEvent>, vb_storage::EventSeq)>>,
     }
-    impl crate::journal::RuntimeJournal for LegacyCompletionBudgetJournal {
+    impl crate::journal::RuntimeJournal for TicketedCompletionBudgetJournal {
         fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
             Some(vb_storage::DurabilityProfile::Volatile)
         }
@@ -37,7 +37,7 @@ fn legacy_completion_budget_fallback_preserves_ticket_until_commit()
                 *attempted = Some((events.to_vec(), seq));
                 if self.refuse {
                     return Err(RuntimeError::UnsupportedOperation {
-                        operation: "test_legacy_completion_budget_refusal",
+                        operation: "test_ticketed_completion_budget_refusal",
                     });
                 }
             }
@@ -49,7 +49,7 @@ fn legacy_completion_budget_fallback_preserves_ticket_until_commit()
     }
 
     for refuse in [true, false] {
-        let journal = std::sync::Arc::new(LegacyCompletionBudgetJournal {
+        let journal = std::sync::Arc::new(TicketedCompletionBudgetJournal {
             refuse,
             accepted: crate::journal::VolatileRuntimeJournal::new(),
             attempted: std::sync::Mutex::new(None),
@@ -62,7 +62,7 @@ fn legacy_completion_budget_fallback_preserves_ticket_until_commit()
         let run = RunId::new(50_162);
         shard.checked_out_run_insert(retained)?;
         shard.terminal_runs_insert(retained)?;
-        let workflow = require_workflow("legacy-completion-budget-ticket", suspended_workflow())
+        let workflow = require_workflow("ticketed-completion-budget", suspended_workflow())
             .map_err(proptest::test_runner::TestCaseError::fail)?;
         submit_run(
             &mut shard,
@@ -90,27 +90,6 @@ fn legacy_completion_budget_fallback_preserves_ticket_until_commit()
         let state = shard
             .run_state_get(run)
             .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing before state"))?;
-        proptest::prop_assert!(
-            shard.command_journal_bytes_exceeds(
-                state,
-                &[RuntimeJournalEvent::StepSucceeded {
-                    run,
-                    step: ticket.step,
-                    output: SlotIdx::ZERO,
-                    attempt: ticket.attempt,
-                },]
-            )?,
-            "assertion failed: {}",
-            stringify!(shard.command_journal_bytes_exceeds(
-                state,
-                &[RuntimeJournalEvent::StepSucceeded {
-                    run,
-                    step: ticket.step,
-                    output: SlotIdx::ZERO,
-                    attempt: ticket.attempt,
-                },]
-            )?)
-        );
         let attempt = state.run_attempt.get();
         let expected_events = vec![RuntimeJournalEvent::RunFailed { run, attempt }];
         let before = state.clone();
@@ -134,7 +113,7 @@ fn legacy_completion_budget_fallback_preserves_ticket_until_commit()
                 .is_none()
         );
 
-        let result = shard.handle_legacy_action_completion(run, ticket.step);
+        let result = shard.handle_action_completion(ticket, completion_output());
         if !refuse {
             proptest::prop_assert_eq!(result, Ok(()));
             proptest::prop_assert_eq!(shard.pending_action_get(run), None);
@@ -156,7 +135,7 @@ fn legacy_completion_budget_fallback_preserves_ticket_until_commit()
         proptest::prop_assert_eq!(
             result,
             Err(RuntimeError::UnsupportedOperation {
-                operation: "test_legacy_completion_budget_refusal",
+                operation: "test_ticketed_completion_budget_refusal",
             })
         );
         let attempted = journal

@@ -29,6 +29,7 @@ pub(super) fn sub_dim<E>(current: u64, requested: u64, underflow: E) -> Result<u
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (requested <= available),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(requested: u64, available: u64) -> bool[requested <= available]))]
 pub(super) fn fits(requested: u64, available: u64) -> bool {
     requested <= available
 }

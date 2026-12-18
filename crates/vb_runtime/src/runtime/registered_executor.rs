@@ -170,16 +170,28 @@ impl Runtime {
             .lookup_pending_action_ticket(run, wire_step)
             .ok_or(RuntimeError::InvalidActionCompletion)?;
         let shard = self.shard_for_run(run)?;
+        if shard.is_shutting_down() {
+            return Err(RuntimeError::ShutdownInProgress.into());
+        }
         let context = shard.registered_action_context(ticket)?;
+        self.verify_registered_artifact(&context.artifact, grant)?;
+        Ok((ticket, context))
+    }
+
+    fn verify_registered_artifact(
+        &self,
+        artifact: &vb_storage::AcceptedArtifact,
+        grant: &RegisterGrant,
+    ) -> Result<(), RegisteredExecutionError> {
         let catalog = self
             .journal
             .executor_catalog()
             .ok_or(ExecutorError::CatalogRequired)?;
-        catalog.verify_artifact(&context.artifact, self.policy)?;
-        if grant.artifact_digest() != context.artifact.digest {
+        catalog.verify_artifact(artifact, self.policy)?;
+        if grant.artifact_digest() != artifact.digest {
             return Err(ExecutorError::Unauthorized.into());
         }
-        Ok((ticket, context))
+        Ok(())
     }
 
     fn enqueue_registered_completion(

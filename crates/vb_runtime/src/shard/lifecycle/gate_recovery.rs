@@ -15,12 +15,12 @@ impl RecoveredGates {
         shard: &mut Shard,
         run: RunId,
         state: Option<&RunState>,
-        boundary: crate::recovery::RecoveredRunBoundaryKind,
+        boundary: crate::recovery::RecoveredRunBoundary,
     ) -> RuntimeResult<()> {
         if self.is_empty() {
             return Ok(());
         }
-        if boundary != crate::recovery::RecoveredRunBoundaryKind::None {
+        if !self.permits_boundary(boundary) {
             return Err(RuntimeError::Recovery {
                 error: "recovered run has both an open gate and a suspended boundary".to_string(),
             });
@@ -32,6 +32,20 @@ impl RecoveredGates {
         }
         self.validate_entries(shard, run, state)?;
         self.reserve_slots(shard)
+    }
+
+    fn permits_boundary(&self, boundary: crate::recovery::RecoveredRunBoundary) -> bool {
+        if let Some(pending) = boundary.pending_action_ticket() {
+            let ticket = pending.ticket();
+            return self.legacy.is_empty()
+                && self.bound.iter().all(|open| {
+                    open.opening_seq > pending.event_seq().get()
+                        && open.gate.gate.run == ticket.run
+                        && open.gate.gate.action == ticket.action
+                        && open.gate.binding.attempt == ticket.run_attempt
+                });
+        }
+        boundary.kind() == crate::recovery::RecoveredRunBoundaryKind::None
     }
 
     fn reserve_slots(&self, shard: &mut Shard) -> RuntimeResult<()> {

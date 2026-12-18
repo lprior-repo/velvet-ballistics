@@ -3,107 +3,22 @@
 use vb_core::UtcTimestamp;
 use vb_core::errors::CoreError;
 use vb_core::ids::RunId;
-use vb_core::workflow::{LifecycleCommand, LifecycleState, RunState, check_lifecycle_transition};
-use vb_storage::{EventSeq, FjallJournal, JournalEvent, derive_lifecycle_state_from_events};
+use vb_core::workflow::RunState;
+use vb_storage::{FjallJournal, derive_lifecycle_state_from_events};
 
 mod commands;
 
-pub use commands::{cancel, resume, retry};
+pub use commands::{AnswerValue, JournalCommand, answer, cancel, resume, resume_with_clock, retry};
 
 pub type LifecycleResult<T> = Result<T, CoreError>;
 
-fn current_state_from_journal(
-    run: RunId,
-    journal: &FjallJournal,
-) -> LifecycleResult<LifecycleState> {
-    let events = journal
-        .events_for_run(run)
-        .map_err(|e| CoreError::ReplayCorruption {
-            code: CoreError::REPLAY_CORRUPTION_CODE,
-            context: format!("failed to read events for run {:?}: {}", run, e),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?;
-    Ok(derive_lifecycle_state_from_events(&events))
-}
-
-pub fn answer(run: RunId, answer: String, journal: &FjallJournal) -> LifecycleResult<()> {
-    let current_state = current_state_from_journal(run, journal)?;
-
-    if current_state == LifecycleState::Completed {
-        return Err(CoreError::LifecycleDuplicateRequest {
-            code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
-            context: "run already answered".to_string(),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("answer"),
-        });
-    }
-
-    if current_state == LifecycleState::WaitingAnswer {
-    } else if current_state == LifecycleState::Pending {
-        return Err(CoreError::LifecycleInvalidTransition {
-            code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
-            context: format!("answer not valid from {:?} state", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("answer"),
-        });
-    } else {
-        return Err(CoreError::LifecycleStaleRequest {
-            code: CoreError::LIFECYCLE_STALE_REQUEST_CODE,
-            context: format!("answer not valid from {:?} state", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("answer"),
-        });
-    }
-
-    if !check_lifecycle_transition(current_state, LifecycleCommand::Answer) {
-        return Err(CoreError::LifecycleInvalidTransition {
-            code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
-            context: format!("answer not valid from {:?} state", current_state),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-            command: Some("answer"),
-        });
-    }
-
-    let next_seq = journal
-        .events_for_run(run)
-        .map_err(|e| CoreError::JournalWriteFailure {
-            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-            context: format!("failed to read events: {}", e),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?
-        .last()
-        .map(|e| e.seq().increment())
-        .unwrap_or(EventSeq::ZERO);
-
-    use std::num::Wrapping;
-    let hash = answer.bytes().fold(Wrapping(0u32), |acc, byte| {
-        acc * Wrapping(31) + Wrapping(u32::from(byte))
-    });
-    let answer_symbol = vb_core::ids::SymbolId::new(hash.0 % u32::MAX);
-    let event = JournalEvent::RunAnswered {
-        run,
-        seq: next_seq,
-        slot_idx: vb_core::ids::SlotIdx::new(0),
-        answer: vb_core::value::ConstValue::Symbol(answer_symbol),
-        timestamp: UtcTimestamp::now(),
-    };
-
-    journal
-        .append_journaled(&event)
-        .map_err(|e| CoreError::JournalWriteFailure {
-            code: CoreError::JOURNAL_WRITE_FAILURE_CODE,
-            context: e.to_string(),
-            timestamp: UtcTimestamp::now(),
-            bead_id: Some(run),
-        })?;
-
-    Ok(())
+#[must_use]
+pub fn current_attempt(events: &[vb_storage::JournalEvent]) -> u16 {
+    events
+        .iter()
+        .filter_map(vb_storage::JournalEvent::attempt)
+        .max()
+        .unwrap_or(1)
 }
 
 pub fn replay(journal: &FjallJournal) -> LifecycleResult<Vec<RunState>> {
@@ -120,7 +35,7 @@ pub fn replay(journal: &FjallJournal) -> LifecycleResult<Vec<RunState>> {
     for header in &headers {
         let events =
             journal
-                .events_for_run(header.run)
+                .lifecycle_events(header.run)
                 .map_err(|e| CoreError::ReplayCorruption {
                     code: CoreError::REPLAY_CORRUPTION_CODE,
                     context: format!("replay corruption for run {:?}: {}", header.run, e),
@@ -135,16 +50,6 @@ pub fn replay(journal: &FjallJournal) -> LifecycleResult<Vec<RunState>> {
     }
 
     Ok(states)
-}
-
-trait EventSeqExt {
-    fn increment(self) -> Self;
-}
-
-impl EventSeqExt for EventSeq {
-    fn increment(self) -> Self {
-        Self::new(self.get().saturating_add(1))
-    }
 }
 
 pub mod test_helpers {

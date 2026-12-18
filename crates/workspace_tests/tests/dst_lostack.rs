@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Suppress a successful flush report after retirement. Recover every prefix
-//! in the parent and compare the client ledger with all persisted rows.
 
 #[path = "dst/oracle.rs"]
 mod oracle;

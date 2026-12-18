@@ -157,22 +157,29 @@ impl Runtime {
         retained_inputs: &crate::recovery::RecoveredRetainedInputs,
         store: Option<&vb_core::value_store::ValueStore>,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
-        // Hydration takes the complete frame and validates gate histories.
-        // Even a blocked run needs a proven successor before later approval.
-        let missing_successor = product::missing_step_successor(&context);
-        let components = resumable_components(&mut context, retained_inputs, store)?;
-        if missing_successor {
+        if let Some(reason) = Self::unsupported_frame_reason(&context) {
             return Ok(
                 crate::recovery::RuntimeRecoveryProduct::cannot_resume_with_reason(
                     context.seed.summary(),
-                    "missing_step_successor",
+                    reason,
                 ),
             );
         }
+        let components = resumable_components(&mut context, retained_inputs, store)?;
         let parts = resumable_parts(context, retained_inputs, components)?;
         Ok(crate::recovery::RuntimeRecoveryProduct::resumable(
             crate::recovery::ResumableRecoveryProduct::new(parts),
         ))
+    }
+
+    fn unsupported_frame_reason(context: &RecoveredSeedProductContext) -> Option<&'static str> {
+        if product::missing_step_successor(context) {
+            return Some("missing_step_successor");
+        }
+        if context.complete_frame.is_none() && context.summary_counters.is_none() {
+            return Some("execution_accounting_unproven");
+        }
+        context.prefix.events.iter().any(|event| matches!(event, vb_storage::JournalEvent::StepStarted { attempt, .. } if *attempt > 1)).then_some("run_attempt_restore_unproven")
     }
 
     fn hydrate_recovered_collect_states(

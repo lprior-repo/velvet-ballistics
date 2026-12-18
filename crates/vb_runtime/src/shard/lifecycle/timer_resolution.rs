@@ -25,8 +25,6 @@ impl Shard {
         self.reserve_terminal_run_slot(run)?;
         let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
         let attempt = state.run_attempt.get();
-        // Keep the run, timer, and answer authority intact until the terminal
-        // append commits, including the journal-budget failure fallback.
         if self.append_command_journal_events(
             run,
             [

@@ -48,6 +48,24 @@ impl FjallJournal {
         self.events_for_run_full_bounded(run, EventReplayLimit::DEFAULT)
     }
 
+    pub fn lifecycle_events(&self, run: vb_core::RunId) -> Result<Vec<JournalEvent>, JournalError> {
+        let view = self.database.snapshot();
+        let snapshot = self.latest_snapshot_in(&view, run)?;
+        let events =
+            self.events_for_run_from(&view, run, EventSeq::ZERO, EventReplayLimit::DEFAULT)?;
+        if let Some(snapshot) = snapshot {
+            let expected =
+                u64::try_from(events.len()).map_err(|_| JournalError::SequenceOverflow)?;
+            if snapshot.seq.get() >= expected {
+                return Err(JournalError::SequenceGap {
+                    expected: EventSeq::new(expected),
+                    actual: crate::codec::next_seq(snapshot.seq)?,
+                });
+            }
+        }
+        Ok(events)
+    }
+
     pub fn get_event_bytes(
         &self,
         run: vb_core::RunId,

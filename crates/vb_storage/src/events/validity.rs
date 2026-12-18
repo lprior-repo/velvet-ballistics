@@ -50,9 +50,10 @@ impl JournalEvent {
         if self.run_id().get() == 0 {
             return false;
         }
-        if self.seq().get() == u64::MAX {
-            return false;
-        }
+        self.seq().get() != u64::MAX && self.has_valid_attempt()
+    }
+
+    pub(crate) const fn has_valid_attempt(&self) -> bool {
         match self {
             Self::RunContinuation { carrier } => carrier.header().actual_attempt() != 0,
             Self::ActionScheduled { attempt, .. }

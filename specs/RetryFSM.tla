@@ -1,11 +1,4 @@
 
-
-
-
-
-
-
-
 ---- MODULE RetryFSM ----
 
 EXTENDS Integers, Sequences, TLC
@@ -21,40 +14,51 @@ VARIABLES
     actionAttempts,
     framePC,
     stepState,
-    maxAttempts,
-    retryPolicy,
-    stepHasRetryCheck,
+    retrySteps,
     last_error
 
 Runs == RunId
 Steps == StepId
 MaxAttempts == MaxAttemptsValue
+
 StepStates == {"Pending", "Running", "Failed"}
-RetryPolicies == {"Retryable", "NonRetryable"}
 FailureTypes == {"Retryable", "NonRetryable"}
 ErrorKinds == {"None", "NonRetryableFailure", "RetryExhausted"}
 
-
-
-
-
 FailureOutcome(run, step, failureType) ==
-    CASE failureType = "NonRetryable" \/ ~stepHasRetryCheck[run][step] ->
+    CASE failureType = "NonRetryable" \/ step \notin retrySteps ->
         [state |-> "Failed", attempts |-> actionAttempts[run][step], pc |-> framePC[run], error |-> "NonRetryableFailure"]
-      [] actionAttempts[run][step] + 1 < maxAttempts[run][step] ->
+      [] actionAttempts[run][step] + 1 < MaxAttempts ->
         [state |-> "Running", attempts |-> actionAttempts[run][step] + 1, pc |-> step, error |-> "None"]
       [] OTHER ->
         [state |-> "Failed", attempts |-> actionAttempts[run][step] + 1, pc |-> framePC[run], error |-> "RetryExhausted"]
 
+Capacity(step) == ToString(IF step \in retrySteps THEN MaxAttempts ELSE 1)
+
+ReplayKey(run, step, operation) ==
+    "VBROW:" \o Capacity(1) \o "|" \o Capacity(2) \o "|"
+        \o ToString(run) \o "|" \o ToString(step) \o "|"
+        \o ToString(actionAttempts[run][step] + 1) \o "|" \o operation \o "|"
+
+FailureRow(run, step, failureType, outcome) ==
+    LET retry == outcome.state = "Running"
+        ticket == IF retry THEN outcome.attempts + 1 ELSE actionAttempts[run][step] + 1
+    IN PrintT(ReplayKey(run, step, failureType)
+        \o ToString(outcome.pc) \o "|" \o ToString(ticket) \o "|"
+        \o (IF retry THEN "Resumable|0|ActionFailed,StepStarted,ActionScheduledTicket|ActionFailed,StepStarted,ActionScheduled"
+            ELSE "Absent|1|ActionFailed,RunFailed,RetryCheckpoint|ActionFailed,RunFailed"))
+
+StaleRefusalRow(run, step) ==
+    PrintT(ReplayKey(run, step, "StaleCompletion")
+        \o ToString(framePC[run]) \o "|" \o ToString(actionAttempts[run][step] + 1)
+        \o "|Resumable|0|None|None")
 
 Init ==
     /\ runs = {}
     /\ actionAttempts = [run \in Runs |-> [step \in Steps |-> 0]]
     /\ framePC = [run \in Runs |-> 1]
     /\ stepState = [run \in Runs |-> [step \in Steps |-> "Pending"]]
-    /\ maxAttempts = [run \in Runs |-> [step \in Steps |-> MaxAttempts]]
-    /\ retryPolicy = [run \in Runs |-> [step \in Steps |-> "Retryable"]]
-    /\ stepHasRetryCheck = [run \in Runs |-> [step \in Steps |-> TRUE]]
+    /\ retrySteps \in SUBSET Steps
     /\ last_error = [run \in Runs |-> [step \in Steps |-> "None"]]
 
 
@@ -65,7 +69,7 @@ AddRun(run) ==
     /\ stepState' = [stepState EXCEPT ![run] = [step \in Steps |-> "Pending"]]
     /\ framePC' = [framePC EXCEPT ![run] = 1]
     /\ last_error' = [last_error EXCEPT ![run] = [step \in Steps |-> "None"]]
-    /\ UNCHANGED <<maxAttempts, retryPolicy, stepHasRetryCheck>>
+    /\ UNCHANGED <<retrySteps>>
 
 
 StartStep(run, step) ==
@@ -75,54 +79,49 @@ StartStep(run, step) ==
     /\ stepState' = [stepState EXCEPT ![run][step] = "Running"]
     /\ framePC' = [framePC EXCEPT ![run] = step]
     /\ last_error' = [last_error EXCEPT ![run][step] = "None"]
-    /\ UNCHANGED <<runs, actionAttempts, maxAttempts, retryPolicy, stepHasRetryCheck>>
-
-
-
-
+    /\ UNCHANGED <<runs, actionAttempts, retrySteps>>
 
 
 ActionFailed(run, step, failureType) ==
     /\ run \in runs
     /\ stepState[run][step] = "Running"
-    /\ IF failureType = "NonRetryable" \/ ~stepHasRetryCheck[run][step] THEN TRUE
-       ELSE actionAttempts[run][step] < maxAttempts[run][step]
+    /\ actionAttempts[run][step] < MaxAttempts
     /\ LET outcome == FailureOutcome(run, step, failureType) IN
+        /\ FailureRow(run, step, failureType, outcome)
         /\ stepState' = [stepState EXCEPT ![run][step] = outcome.state]
         /\ actionAttempts' = [actionAttempts EXCEPT ![run][step] = outcome.attempts]
         /\ framePC' = [framePC EXCEPT ![run] = outcome.pc]
         /\ last_error' = [last_error EXCEPT ![run][step] = outcome.error]
-        /\ UNCHANGED <<maxAttempts, retryPolicy, runs, stepHasRetryCheck>>
-
-
+    /\ UNCHANGED <<runs, retrySteps>>
 
 
 StaleCompletionRejected(run, step) ==
     /\ stepState[run][step] = "Running"
     /\ actionAttempts[run][step] > 0
+    /\ StaleRefusalRow(run, step)
     /\ actionAttempts' = actionAttempts
     /\ framePC' = framePC
     /\ stepState' = stepState
-    /\ UNCHANGED <<maxAttempts, retryPolicy, runs, stepHasRetryCheck, last_error>>
+    /\ UNCHANGED <<runs, retrySteps, last_error>>
 
 TerminalStutter ==
     /\ runs = Runs
     /\ \A run \in Runs, step \in Steps : stepState[run][step] # "Running"
-    /\ UNCHANGED <<runs, actionAttempts, framePC, stepState, maxAttempts, retryPolicy, stepHasRetryCheck, last_error>>
+    /\ UNCHANGED <<runs, actionAttempts, framePC, stepState, retrySteps, last_error>>
 
 
 
 
 
 Next ==
-    \E run \in Runs, step \in Steps, ftype \in {"Retryable", "NonRetryable"} :
+    \E run \in Runs, step \in Steps, ftype \in FailureTypes :
         \/ AddRun(run)
         \/ StartStep(run, step)
         \/ ActionFailed(run, step, ftype)
         \/ StaleCompletionRejected(run, step)
         \/ TerminalStutter
 
-vars == <<runs, actionAttempts, framePC, stepState, maxAttempts, retryPolicy, stepHasRetryCheck, last_error>>
+vars == <<runs, actionAttempts, framePC, stepState, retrySteps, last_error>>
 
 ActionFailedRetryable(run, step) == ActionFailed(run, step, "Retryable")
 
@@ -141,30 +140,31 @@ TypeOK ==
     /\ actionAttempts \in [Runs -> [Steps -> 0..MAX_U16]]
     /\ framePC \in [Runs -> Steps]
     /\ stepState \in [Runs -> [Steps -> StepStates]]
-    /\ maxAttempts \in [Runs -> [Steps -> 1..MAX_U16]]
-    /\ retryPolicy \in [Runs -> [Steps -> RetryPolicies]]
-    /\ stepHasRetryCheck \in [Runs -> [Steps -> BOOLEAN]]
+    /\ retrySteps \subseteq Steps
     /\ last_error \in [Runs -> [Steps -> ErrorKinds]]
-    /\ \A run \in Runs, step \in Steps : actionAttempts[run][step] <= maxAttempts[run][step]
+    /\ \A run \in Runs, step \in Steps : actionAttempts[run][step] <= MaxAttempts
 
 
 
 
+
+NoImplicitRetry ==
+    \A run \in Runs, step \in Steps \ retrySteps : actionAttempts[run][step] = 0
 
 NoDoubleRetryAfterExhaustion ==
     \A run \in Runs, step \in Steps :
-        actionAttempts[run][step] >= maxAttempts[run][step]
+        actionAttempts[run][step] >= MaxAttempts
             => stepState[run][step] = "Failed"
 
 RetryExhaustionIsTyped ==
     \A run \in Runs, step \in Steps :
-        actionAttempts[run][step] >= maxAttempts[run][step]
+        actionAttempts[run][step] >= MaxAttempts
             => last_error[run][step] = "RetryExhausted"
 
 NoSilentSaturation ==
     \A run \in Runs, step \in Steps :
         stepState[run][step] = "Running"
-            => actionAttempts[run][step] < maxAttempts[run][step]
+            => actionAttempts[run][step] < MaxAttempts
 
 
 

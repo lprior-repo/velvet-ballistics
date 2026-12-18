@@ -44,6 +44,7 @@ const fn valid_mask_model(command: IpcCommand) -> u16 {
         IpcCommand::InspectRun => 0x0003,
         IpcCommand::ListEvents => 0x00FF,
         IpcCommand::AnswerAsk => 0x0000,
+        IpcCommand::InspectPendingAsk => 0x0000,
         IpcCommand::CompleteAction => 0x0000,
         IpcCommand::FailAction => 0x0000,
         IpcCommand::DrainTrace => 0x0007,
@@ -146,12 +147,13 @@ const fn is_zero_mask_command(command: IpcCommand) -> bool {
             | IpcCommand::Health
             | IpcCommand::Shutdown
             | IpcCommand::SubmitBoundGateDecision
+            | IpcCommand::InspectPendingAsk
             | IpcCommand::UnknownCommand(_)
     )
 }
 
 fn assume_known_wire_command(cmd_raw: u16) {
-    kani::assume((1..=11).contains(&cmd_raw) || cmd_raw == 18);
+    kani::assume((1..=11).contains(&cmd_raw) || matches!(cmd_raw, 18 | 19));
 }
 
 #[kani::proof]
@@ -170,6 +172,11 @@ fn differential_model_matches_production() {
         command == IpcCommand::SubmitBoundGateDecision,
         "bound decision reachable"
     );
+    kani::assert(
+        (cmd_raw == 19) == (command == IpcCommand::InspectPendingAsk),
+        "wire identifier 19 belongs exclusively to InspectPendingAsk",
+    );
+    kani::cover!(command == IpcCommand::InspectPendingAsk, "pending Ask query reachable");
     let raw_flags: u16 = kani::any();
     let model_result = validate_flags_model(command, raw_flags);
     let prod_result = validate_production_impl(command, raw_flags);

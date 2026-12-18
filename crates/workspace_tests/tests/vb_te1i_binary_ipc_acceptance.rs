@@ -332,7 +332,7 @@ fn ipc_returns_queue_full_when_backpressure_limit_is_hit() -> Result<(), Box<dyn
 }
 
 #[test]
-fn ipc_all_11_commands_have_typed_responses() -> Result<(), Box<dyn std::error::Error>> {
+fn ipc_original_commands_and_ask_query_have_typed_responses() -> Result<(), Box<dyn std::error::Error>> {
     let path = temp_socket_path("bdd005_all_commands");
     let _cleanup = CleanupPath(path.clone());
 
@@ -349,6 +349,7 @@ fn ipc_all_11_commands_have_typed_responses() -> Result<(), Box<dyn std::error::
         IpcCommand::InspectRun,
         IpcCommand::ListEvents,
         IpcCommand::AnswerAsk,
+        IpcCommand::InspectPendingAsk,
         IpcCommand::CompleteAction,
         IpcCommand::FailAction,
         IpcCommand::DrainTrace,
@@ -381,25 +382,26 @@ fn ipc_all_11_commands_have_typed_responses() -> Result<(), Box<dyn std::error::
                 from_sequence: 0,
             })
             .unwrap_or_default(),
-            IpcCommand::AnswerAsk => postcard::to_allocvec(&IpcPayload::AnswerAsk {
+            IpcCommand::AnswerAsk => postcard::to_allocvec(&IpcPayload::AnswerAskBound {
                 run_id: RunId::new(1),
                 ticket: 0,
-                answer: vec![],
+                boundary_seq: 0,
+                answer: postcard::to_allocvec(&vb_core::SlotValue::I64(7))?,
                 taint: None,
-            })
-            .unwrap_or_default(),
+            })?,
+            IpcCommand::InspectPendingAsk => postcard::to_allocvec(&IpcPayload::InspectPendingAsk {
+                run_id: RunId::new(1),
+            })?,
             IpcCommand::CompleteAction => postcard::to_allocvec(&IpcPayload::CompleteAction {
                 run_id: RunId::new(1),
                 ticket: 0,
                 output: vec![],
-            })
-            .unwrap_or_default(),
+            })?,
             IpcCommand::FailAction => postcard::to_allocvec(&IpcPayload::FailAction {
                 run_id: RunId::new(1),
                 ticket: 0,
                 error: vec![],
-            })
-            .unwrap_or_default(),
+            })?,
             IpcCommand::DrainTrace => postcard::to_allocvec(&IpcPayload::DrainTrace {
                 run_id: RunId::new(1),
                 max_records: 10,
@@ -424,7 +426,16 @@ fn ipc_all_11_commands_have_typed_responses() -> Result<(), Box<dyn std::error::
         )?;
 
         let payload_len = usize::try_from(response_header.payload_len)?;
-        if payload_len > 0 {
+        if command == IpcCommand::InspectPendingAsk {
+            let bytes = read_exact_timeout(&mut client, payload_len)?;
+            try_assert_eq!(postcard::from_bytes::<IpcResponse>(&bytes)?, IpcResponse::NoPendingAsk)?;
+        } else if matches!(command, IpcCommand::AnswerAsk | IpcCommand::CompleteAction | IpcCommand::FailAction) {
+            let bytes = read_exact_timeout(&mut client, payload_len)?;
+            try_assert_eq!(
+                postcard::from_bytes::<IpcResponse>(&bytes)?,
+                IpcResponse::BadRequest
+            )?;
+        } else if payload_len > 0 {
             let response_payload = read_exact_timeout(&mut client, payload_len)?;
             let response: IpcResponse = postcard::from_bytes(&response_payload)?;
 

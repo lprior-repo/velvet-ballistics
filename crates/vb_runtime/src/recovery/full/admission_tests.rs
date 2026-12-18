@@ -986,3 +986,6 @@ fn recovered_capabilities_reject_extra_cap_when_required_capabilities_has_duplic
 #[cfg(test)]
 #[path = "admission_tests/concurrent_lifetime.rs"]
 mod concurrent_lifetime;
+
+#[path = "admission_tests/identity.rs"]
+mod identity_cases;

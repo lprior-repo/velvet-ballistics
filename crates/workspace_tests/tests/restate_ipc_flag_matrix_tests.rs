@@ -12,7 +12,7 @@ use vb_ipc::{
 
 const DEFAULT_MAX_PAYLOAD: u32 = 1_048_576;
 
-const ALL_COMMANDS: [IpcCommand; 11] = [
+const ALL_COMMANDS: [IpcCommand; 13] = [
     IpcCommand::SubmitRun,
     IpcCommand::SubmitRunInline,
     IpcCommand::CancelRun,
@@ -24,15 +24,19 @@ const ALL_COMMANDS: [IpcCommand; 11] = [
     IpcCommand::DrainTrace,
     IpcCommand::Health,
     IpcCommand::Shutdown,
+    IpcCommand::SubmitBoundGateDecision,
+    IpcCommand::InspectPendingAsk,
 ];
 
-const ZERO_MASK_COMMANDS: [IpcCommand; 6] = [
+const ZERO_MASK_COMMANDS: [IpcCommand; 8] = [
     IpcCommand::CancelRun,
     IpcCommand::AnswerAsk,
     IpcCommand::CompleteAction,
     IpcCommand::FailAction,
     IpcCommand::Health,
     IpcCommand::Shutdown,
+    IpcCommand::SubmitBoundGateDecision,
+    IpcCommand::InspectPendingAsk,
 ];
 
 const NONZERO_MASK_COMMANDS: [IpcCommand; 5] = [
@@ -43,7 +47,7 @@ const NONZERO_MASK_COMMANDS: [IpcCommand; 5] = [
     IpcCommand::DrainTrace,
 ];
 
-const CONTRACT_VALID_MASKS: [(IpcCommand, u16); 11] = [
+const CONTRACT_VALID_MASKS: [(IpcCommand, u16); 13] = [
     (IpcCommand::SubmitRun, 0x00FF),
     (IpcCommand::SubmitRunInline, 0x00FF),
     (IpcCommand::CancelRun, 0x0000),
@@ -55,6 +59,8 @@ const CONTRACT_VALID_MASKS: [(IpcCommand, u16); 11] = [
     (IpcCommand::DrainTrace, 0x0007),
     (IpcCommand::Health, 0x0000),
     (IpcCommand::Shutdown, 0x0000),
+    (IpcCommand::SubmitBoundGateDecision, 0x0000),
+    (IpcCommand::InspectPendingAsk, 0x0000),
 ];
 
 fn raw_header_bytes(
@@ -113,7 +119,7 @@ fn proptest_header_roundtrip_preserves_all_fields() -> Result<(), String> {
     let mut rng = StdRng::seed_from_u64(0xDEAD_BEEF_CAFE_BABE);
 
     for _ in 0..1000 {
-        let cmd_idx: usize = rng.random_range(0..11);
+        let cmd_idx: usize = rng.random_range(0..ALL_COMMANDS.len());
         let command = *ALL_COMMANDS
             .get(cmd_idx)
             .ok_or_else(|| format!("cmd_idx {cmd_idx} out of bounds"))?;
@@ -215,7 +221,7 @@ fn proptest_idempotent_header_encode_decode_roundtrip() -> Result<(), String> {
     let mut rng = StdRng::seed_from_u64(0xCAFE_FADE_FEED_FACE);
 
     for _ in 0..500 {
-        let cmd_idx: usize = rng.random_range(0..11);
+        let cmd_idx: usize = rng.random_range(0..ALL_COMMANDS.len());
         let command = *ALL_COMMANDS
             .get(cmd_idx)
             .ok_or_else(|| format!("cmd_idx {cmd_idx} out of bounds"))?;
@@ -251,7 +257,7 @@ fn proptest_encode_succeeds_for_any_flags_value() -> Result<(), String> {
     let mut rng = StdRng::seed_from_u64(0xFEED_FACE_CAFE_BABE);
 
     for _ in 0..500 {
-        let cmd_idx: usize = rng.random_range(0..11);
+        let cmd_idx: usize = rng.random_range(0..ALL_COMMANDS.len());
         let command = *ALL_COMMANDS
             .get(cmd_idx)
             .ok_or_else(|| format!("cmd_idx {cmd_idx} out of bounds"))?;
@@ -309,7 +315,7 @@ fn proptest_decode_reserved_field_error_takes_precedence_over_flag_error() -> Re
     let mut rng = StdRng::seed_from_u64(0xBEEF_DEAD_FADE_CAFE);
 
     for _ in 0..200 {
-        let cmd_idx: usize = rng.random_range(0..11);
+        let cmd_idx: usize = rng.random_range(0..ALL_COMMANDS.len());
         let command = *ALL_COMMANDS
             .get(cmd_idx)
             .ok_or_else(|| format!("cmd_idx {cmd_idx} out of bounds"))?;
@@ -1199,15 +1205,10 @@ fn decode_accepts_payload_len_exactly_at_tight_max_bound() -> Result<(), String>
 }
 
 #[test]
-fn all_11_commands_have_correct_wire_ids_and_roundtrip_from_u16() -> Result<(), String> {
-    for &command in &ALL_COMMANDS {
-        let wire_id = command.as_u16();
-        ensure!(
-            (1..=11).contains(&wire_id),
-            "command {:?} has wire ID {} outside 1..=11",
-            command,
-            wire_id
-        )?;
+fn known_commands_have_correct_wire_ids_and_roundtrip_from_u16() -> Result<(), String> {
+    let wire_ids = (1..=11).chain([18, 19]);
+    for (command, wire_id) in ALL_COMMANDS.into_iter().zip(wire_ids) {
+        try_assert_eq!(command.as_u16(), wire_id)?;
 
         let roundtripped = IpcCommand::from_u16(wire_id).map_err(err)?;
         try_assert_eq!(

@@ -1,11 +1,11 @@
 #![forbid(unsafe_code)]
-//! The DST driver orders external commands and ticks on one runtime shard.
-//! Runtime clock reads are real. Only post-submission bytes must repeat.
 
 #[path = "../src/bin/dst/clock/driver.rs"]
 pub mod driver;
 #[path = "dst_races/multi.rs"]
 mod multi;
+#[path = "dst_races/network.rs"]
+mod network;
 use driver::{Clock, Decision, Driver};
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::action::{
@@ -279,8 +279,6 @@ fn deliveries(
         return Err(driver::Error::Exhausted);
     }
     let mut driver = Driver::new(Clock::new(None));
-    // Queue ticks before commands and the loser before the winner, so ties
-    // exercise rank ordering even when insertion order disagrees.
     for now in 0..=last_tick {
         driver.schedule(now, 2, Delivery::Tick)?;
     }

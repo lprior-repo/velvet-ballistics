@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Run from any directory with Verus and Cargo on PATH.
 set -euo pipefail
 
 cd "$(dirname -- "$0")/.."
+source scripts/verus-env.sh
 work=$(mktemp -d "${TMPDIR:-/tmp}/vb-queue-verus.XXXXXXXX")
 work=$(cd "$work" && pwd)
 trap 'rm -rf -- "$work"' EXIT
@@ -16,15 +16,42 @@ budget=crates/vb_core/src/budget
 reservations=verification/verus/shard_reservations.rs
 shard=crates/vb_runtime/src/shard
 timer=verification/verus/timer_authority.rs
+frame=crates/vb_core/src/frame
+marks=verification/verus/frame_marks.rs
+state_machine="$frame/parts/impl_004_state_machines.rs"
 generation="$shard/impl_parts/chunk_001/tick_drive.rs"
 pending="$shard/types/pending_timer.rs"
 lifecycle="$shard/lifecycle.rs"
+stop="$shard/lifecycle/terminal.rs"
+control="$shard/lifecycle/chunk_002_run_control.rs"
+batch="$shard/lifecycle/chunk_004.rs"
+lattice=verification/verus/cancel_kill_lattice.rs
+runtime=verification/verus/ipc_runtime_transitions.rs
+event="$shard/types/runtime_state.rs"
+action=crates/vb_core/src/action
+retry=verification/verus/retry_attempt.rs
+identity=verification/verus/ipc_strict_admission.rs
+admission=crates/vb_runtime/src/recovery/full/admission
+refinement=crates/vb_runtime/src/ipc_refinement.rs
+preflight="$shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs"
+product=crates/vb_runtime/src/runtime/recovery_product
 schedule="$shard/lifecycle/timer_resolution.rs"
 restore="$shard/lifecycle/chunk_001/resume_helpers.rs"
 mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
+mkdir -p "$work/$frame/parts"
+for file in "$identity" "$admission.rs" "$admission/identity.rs" "$refinement" "${admission%/*}.rs" \
+    "$retry" "$action.rs" "$action/retry.rs" "$preflight" "$shard/lifecycle/chunk_003.rs" \
+    "$shard/helpers/mod.rs" "$shard/helpers/retry.rs" "$product.rs" "$product/immediate_retry.rs"; do
+    mkdir -p "$work/$(dirname "$file")"
+    cp "$file" "$work/$file"
+done
+for file in "$frame.rs" "$frame/transition.rs" "$state_machine" "$marks"; do
+    cp "$file" "$work/$file"
+done
 mkdir -p "$work/$shard/impl_parts/chunk_001" "$work/$shard/types" "$work/$shard/lifecycle/chunk_001"
 for file in "$timer" "$shard/mod.rs" "$shard/timer_authority.rs" "$generation" "$pending" \
-    "$lifecycle" "$schedule" "$restore"; do
+    "$lifecycle" "$schedule" "$restore" "$stop" "$control" "$batch" "$lattice" \
+    "$runtime" "$event" "$shard/types.rs" "$shard/transitions.rs"; do
     cp "$file" "$work/$file"
 done
 cp "$budget.rs" "$work/$budget.rs"
@@ -45,7 +72,23 @@ replace_once() {
 bash "$audit" "$PWD"
 echo 'Baseline passed'
 
-# A parse error, tool failure or unrelated failing lemma cannot kill a mutant.
+unbound=verification/verus/unbound.rs
+printf 'use vstd::prelude::*;\nverus! {\npub(crate) proof fn orphan(n: nat) ensures n + 1 > n {}\n}\n' > "$unbound"
+verus --no-cheating --crate-type=lib "$unbound"
+if bash "$audit" "$PWD" >audit.log 2>&1 || ! grep -Fxq "Unbound proof: $unbound" audit.log; then
+    cat audit.log >&2
+    exit 1
+fi
+echo 'Killed: unbound restricted proof'
+mkdir -p verification/verus/production_inner
+mv "$unbound" "verification/verus/production_inner/unbound.rs"
+if bash "$audit" "$PWD" >audit.log 2>&1 || ! grep -Fxq 'Unbound proof: verification/verus/production_inner/unbound.rs' audit.log; then
+    cat audit.log >&2
+    exit 1
+fi
+echo 'Killed: unbound proof under production_inner'
+rm verification/verus/production_inner/unbound.rs
+
 postcondition_mutant() {
     local module=$1 body=$2 before=$3 after=$4 name=$5
     local diagnostic=${6:-$after}
@@ -66,6 +109,16 @@ postcondition_mutant() {
     mv original.rs "$body"
 }
 
+postcondition_mutant "$identity" "$admission/identity.rs" \
+    'else if !source || !workflow' 'else if !source && !workflow' 'identity accepts a single mismatched workflow'
+postcondition_mutant "$retry" "$action/retry.rs" \
+    'recorded.max(ticket).checked_add(1)' 'ticket.checked_add(1)' 'retry ignores recorded attempt'
+postcondition_mutant "$runtime" "$event" \
+    'Self::Resume => Some(RuntimeState::Resuming)' 'Self::Resume => Some(RuntimeState::Running)' 'resume skips Resuming'
+postcondition_mutant "$lattice" "$stop" \
+    '=> Batch::Pair(abandoned, terminal)' '=> Batch::Pair(terminal, abandoned)' 'terminal row precedes abandonment'
+postcondition_mutant "$lattice" "$stop" \
+    'if live {' 'if live || retained {' 'terminal run wins twice'
 postcondition_mutant "$proof" "$group/selection.rs" \
     'selected > 0 && candidate > limit' 'candidate > limit' 'oversized first group rejected'
 postcondition_mutant "$proof" "$proof" \
@@ -76,13 +129,10 @@ postcondition_mutant "$reservations" "$budget/dimension.rs" \
     'current.checked_sub(requested)' 'current.checked_add(requested)' 'release adds'
 postcondition_mutant "$reservations" "$budget/dimension.rs" \
     '    requested <= available' '    requested < available' 'exact capacity refused'
-# Use the same two expressions as the equal-deadline Rust controls.
 postcondition_mutant "$timer" "$shard/timer_authority.rs" \
     '    latest.checked_add(1)' '    latest.min(current).checked_add(1)' 'timer ignores retired generation'
 postcondition_mutant "$timer" "$shard/timer_authority.rs" \
     '    current == captured' '    current >= captured' 'timer accepts older capture'
-# Verus highlights the failed postcondition and the final expression, not
-# necessarily the preceding checked addition that supplied its input.
 postcondition_mutant "$timer" "$shard/timer_authority.rs" \
     'cursor.checked_add(offset)' 'cursor.checked_add(0)' 'timer ignores preceding events' \
     'out == (if cursor + offset < u64::MAX'
@@ -99,8 +149,64 @@ expect_rejected_binding() {
     echo "Killed: $1"
 }
 
-# Change only the production writer. Each probe must fail for the intended reason.
-# A separate group module can satisfy its own imports while bypassing the verified file.
+cp "$admission.rs" original.rs
+replace_once "$admission.rs" 'binding.policy_matches,' 'binding.run_id_matches,'
+expect_rejected_binding 'recovery substitutes run for policy' 'admission identity wiring mismatch'
+mv original.rs "$admission.rs"
+
+cp "$preflight" original.rs
+replace_once "$preflight" 'next_attempt(current, ticket.attempt' 'next_attempt(0, ticket.attempt'
+expect_rejected_binding 'live retry discards current attempt' 'retry wiring mismatch in preflight_retry_outcome'
+mv original.rs "$preflight"
+
+cp "$product/immediate_retry.rs" original.rs
+replace_once "$product/immediate_retry.rs" 'retry::can_advance(' 'retry::valid_ticket('
+expect_rejected_binding 'recovery authorizes exhausted attempt' 'retry wiring mismatch in remaining_immediate_retry'
+mv original.rs "$product/immediate_retry.rs"
+
+cp "$shard/transitions.rs" original.rs
+replace_once "$shard/transitions.rs" 'match event.target()' 'match RuntimeEvent::Submit.target()'
+expect_rejected_binding 'adapter ignores runtime event' 'runtime event target wiring mismatch'
+mv original.rs "$shard/transitions.rs"
+
+cp "$shard/transitions.rs" original.rs
+replace_once "$shard/transitions.rs" 'record_applied(run, event);' 'record_applied(run, RuntimeEvent::Resume);'
+expect_rejected_binding 'observer substitutes runtime event' 'runtime event target wiring mismatch'
+mv original.rs "$shard/transitions.rs"
+
+cp "$batch" original.rs
+replace_once "$batch" '[first, last]' '[last, first]'
+expect_rejected_binding 'adapter reverses terminal batch' 'terminal batch wiring mismatch'
+mv original.rs "$batch"
+
+cp "$control" original.rs
+replace_once "$control" 'terminal::decide(live, !live' 'terminal::decide(true, !live'
+expect_rejected_binding 'adapter bypasses live ownership' 'terminal decision wiring mismatch'
+mv original.rs "$control"
+
+cp "$control" original.rs
+replace_once "$control" 'let attempt = self' 'return Ok(()); let attempt = self'
+expect_rejected_binding 'terminal commit returns before writing' 'terminal decision wiring mismatch'
+mv original.rs "$control"
+
+cp "$batch" original.rs
+replace_once "$batch" 'RuntimeJournalEvent::RunKilled { run, attempt }' \
+    'RuntimeJournalEvent::RunCancelled { run, reason: None, attempt }'
+expect_rejected_binding 'kill journals cancellation' 'terminal reservation or event mismatch'
+mv original.rs "$batch"
+
+cp "$state_machine" original.rs
+replace_once "$state_machine" 'if transition::mark(current, state)' 'if transition::mark(current, StepState::Running)'
+expect_rejected_binding 'frame ignores requested state' 'frame mark wiring mismatch'
+mv original.rs "$state_machine"
+
+cp "$marks" original.rs
+cp "$frame/transition.rs" verification/verus/copied.rs
+replace_once "$marks" "../../$frame/transition.rs" 'copied.rs'
+verus --no-cheating --crate-type=lib "$marks"
+expect_rejected_binding 'frame proof uses private copy' 'frame proof path mismatch'
+mv original.rs "$marks"
+
 mkdir -p "$queue/writer/shadow"
 cp "$group.rs" "$queue/writer/shadow/group.rs"
 cp "$group/selection.rs" "$queue/writer/shadow/selection.rs"
@@ -113,6 +219,19 @@ cp "$queue/writer/flush.rs" original.rs
 replace_once "$queue/writer/flush.rs" 'selected_flush_len(&state, self.batch_size)?' \
     'selected_flush_len(&state, usize::MAX)?'
 expect_rejected_binding 'flush ignores batch limit' 'queue flush selection wiring mismatch'
+mv original.rs "$queue/writer/flush.rs"
+
+cp "$queue/writer/flush.rs" original.rs
+replace_once "$queue/writer/flush.rs" 'let _write_guard = journal
+            .write_lock
+            .lock()
+            .map_err(|_| JournalError::WriteLockPoisoned)?;' 'let _write_guard = ();'
+expect_rejected_binding 'writer skips journal serialization' 'queue selected length use mismatch'
+mv original.rs "$queue/writer/flush.rs"
+
+cp "$queue/writer/flush.rs" original.rs
+replace_once "$queue/writer/flush.rs" 'self.max_event_payload_bytes,' 'u32::MAX,'
+expect_rejected_binding 'writer bypasses event limit' 'queue selected length use mismatch'
 mv original.rs "$queue/writer/flush.rs"
 
 cp "$queue/writer/flush.rs" original.rs
@@ -132,6 +251,39 @@ replace_once "$queue/writer/flush.rs" 'commit_prepared(prepared, journal)?;' \
 expect_rejected_binding 'commit limited to tests' 'queue selected length use mismatch'
 mv original.rs "$queue/writer/flush.rs"
 
+cp "$queue/writer/flush.rs" original.rs
+replace_once "$queue/writer/flush.rs" \
+    '        #[cfg(test)]
+        super::crash_dst::before_commit();
+        commit_prepared(prepared, journal)?;
+        #[cfg(test)]
+        super::crash_dst::after_commit();
+        Ok(retire_committed(&mut state, length, pending_bytes))' \
+    '        let report = retire_committed(&mut state, length, pending_bytes);
+        #[cfg(test)]
+        super::crash_dst::before_commit();
+        commit_prepared(prepared, journal)?;
+        #[cfg(test)]
+        super::crash_dst::after_commit();
+        Ok(report)'
+expect_rejected_binding 'writer retires before durable commit' 'queue commit/retirement ordering mismatch'
+mv original.rs "$queue/writer/flush.rs"
+
+cp "$queue/writer/flush.rs" original.rs
+replace_once "$queue/writer/flush.rs" \
+    '        #[cfg(test)]
+        super::crash_dst::before_commit();
+        commit_prepared(prepared, journal)?;
+        #[cfg(test)]
+        super::crash_dst::after_commit();' \
+    '        #[cfg(test)]
+        super::crash_dst::after_commit();
+        commit_prepared(prepared, journal)?;
+        #[cfg(test)]
+        super::crash_dst::before_commit();'
+expect_rejected_binding 'writer swaps crash cuts' 'queue crash cut ordering mismatch'
+mv original.rs "$queue/writer/flush.rs"
+
 writer_mutant() {
     cp "$group.rs" original.rs
     replace_once "$group.rs" "$1" "$2"
@@ -139,6 +291,8 @@ writer_mutant() {
     mv original.rs "$group.rs"
 }
 
+writer_mutant 'pub(super) fn selected_flush_len(' '#[cfg(test)] pub(super) fn selected_flush_len(' \
+    'selector limited to tests' 'queue selection wiring mismatch'
 writer_mutant 'match select_group(selected, span, state.pending.len(), batch_size)' \
     'match Selection::Advance(span)' 'writer bypasses selection' 'queue selection wiring mismatch'
 writer_mutant 'let span = queued_event_span(item)?;' \
@@ -151,7 +305,6 @@ writer_mutant 'mod selection;' '#[path = "shadow.rs"] mod selection;' \
 writer_mutant 'use self::selection::{Selection, select_group};' \
     'use self::selection::Selection;' 'missing selector import' 'queue selection import mismatch'
 
-# Production can bypass a verified helper without changing its proof.
 cp "$generation" original.rs
 replace_once "$generation" 'self.run_aggregate.retired_generation(run)' '0'
 expect_rejected_binding 'timer forgets retired generation' 'timer wiring mismatch in next_pending_timer_generation'
@@ -162,7 +315,6 @@ replace_once "$pending" 'matches_generation(self.generation, generation)' 'match
 expect_rejected_binding 'timer compares capture to itself' 'timer wiring mismatch in matches_authority'
 mv original.rs "$pending"
 
-# Leave the verified call in place but discard its result in each caller.
 cp "$schedule" original.rs
 replace_once "$schedule" 'crate::shard::timer_authority::journal_generation(cursor, offset)' \
     'let _ = crate::shard::timer_authority::journal_generation(cursor, offset); cursor.checked_add(1)'
@@ -205,7 +357,6 @@ verus --no-cheating --crate-type=lib "$reservations"
 expect_rejected_binding 'budget proof uses a private copy' 'reservation proof path mismatch'
 mv original.rs "$reservations"
 
-# A copied module still verifies, but it no longer proves the production body.
 cp "$group/selection.rs" verification/verus/shadow.rs
 replace_once "$proof" "../../$group/selection.rs" 'shadow.rs'
 verus --no-cheating --crate-type=lib "$proof"

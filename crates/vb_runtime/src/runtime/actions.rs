@@ -1,10 +1,7 @@
 impl Runtime {
-    pub fn complete_action(&self, run: RunId, step: StepIdx) -> RuntimeResult<()> {
-        let shard = self.shard_for(run)?;
-        if let Some(ticket) = self.lookup_pending_action_ticket(run, u64::from(step.get())) {
-            shard.reject_unregistered_completion(ticket)?;
-        }
-        shard.enqueue(ShardCommand::ActionCompletedLegacy { run, step })
+    pub fn complete_action(&self, run: RunId, _step: StepIdx) -> RuntimeResult<()> {
+        self.shard_for_run(run)?
+            .reject_legacy_action_completion(run)
     }
 
     pub fn complete_action_with_output(
@@ -19,25 +16,50 @@ impl Runtime {
         }
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output })
     }
+    pub fn complete_action_from_ipc(
+        &mut self,
+        ticket: ActionTicket,
+        output: ActionOutputReady,
+    ) -> RuntimeResult<()> {
+        let shard = self.shard_for_mut(ticket.run)?;
+        shard.require_pending_action_ownership(ticket)?;
+        shard.reject_unregistered_completion(ticket)?;
+        if let Some(state) = shard.run_state_get(ticket.run) {
+            crate::shard::lifecycle::preflight_action_completion(state, ticket, output)?;
+        }
+        shard.enqueue(ShardCommand::IpcActionCompleted { ticket, output })
+    }
 
     pub fn fail_action(&self, ticket: ActionTicket, failure: ActionFailure) -> RuntimeResult<()> {
         let shard = self.shard_for(ticket.run)?;
         shard.enqueue(ShardCommand::RuntimeActionFailed { ticket, failure })
     }
 
-    #[must_use]
-    pub fn lookup_pending_action_ticket(
+    pub fn fail_action_from_ipc(
         &self,
-        run: RunId,
-        ticket_wire: u64,
-    ) -> Option<vb_core::action::ActionTicket> {
-        let shard = self.shard_for_run(run).ok()?;
-        let canonical = shard.pending_action_get(run)?;
-        let wire_step = u16::try_from(ticket_wire).ok()?;
-        if canonical.step.get() != wire_step {
-            return None;
-        }
-        Some(canonical)
+        ticket: ActionTicket,
+        failure: ActionFailure,
+    ) -> RuntimeResult<()> {
+        let shard = self.shard_for(ticket.run)?;
+        shard.require_pending_action_ownership(ticket)?;
+        shard.enqueue(ShardCommand::IpcActionFailed { ticket, failure })
+    }
+
+    #[must_use]
+    pub fn is_pending_action_ticket(&self, ticket: ActionTicket) -> bool {
+        self.shard_for_run(ticket.run)
+            .ok()
+            .and_then(|shard| shard.pending_action_get(ticket.run))
+            == Some(ticket)
+    }
+
+    #[must_use]
+    pub fn lookup_pending_action_ticket(&self, run: RunId, step: u64) -> Option<ActionTicket> {
+        let step = u16::try_from(step).ok()?;
+        self.shard_for_run(run)
+            .ok()?
+            .pending_action_get(run)
+            .filter(|ticket| ticket.step.get() == step)
     }
 
     #[must_use]
@@ -62,6 +84,13 @@ impl Runtime {
             .lookup_pending_ask_ticket_for_slot(run, slot)
     }
 
+    #[must_use]
+    pub fn current_pending_ask_ticket(&self, run: RunId) -> Option<crate::shard::AskTicket> {
+        self.shard_for_run(run)
+            .ok()?
+            .current_pending_ask_ticket(run)
+    }
+
     pub fn list_events(&self, run: RunId) -> RuntimeResult<Vec<TraceEvent>> {
         let shard = self.shard_for_run(run)?;
         let limit = shard.trace_ring().capacity();
@@ -73,6 +102,14 @@ impl Runtime {
         let shard = self.shard_for_run(run)?;
         shard.validate_pending_ask_answer(answer)?;
         shard.enqueue(ShardCommand::AskAnswered { answer })
+    }
+
+    pub fn answer_ask_from_ipc(&self, answer: AskAnswer) -> RuntimeResult<()> {
+        let run = answer.ticket.run();
+        let shard = self.shard_for_run(run)?;
+        shard.validate_pending_ask_answer(answer)?;
+        shard.validate_ask_answer_request(answer)?;
+        shard.enqueue(ShardCommand::IpcAskAnswered { answer })
     }
 
     pub fn open_bound_gate(

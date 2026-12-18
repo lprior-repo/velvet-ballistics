@@ -1,7 +1,3 @@
-//! Bounded lost-acknowledgement traces with separate synthetic and Fjall backends.
-//! Synthetic run 73 commits the groups `[0]`, `[1, 2]` and `[3]`.
-//! Replay stops at the first divergence and reports the processed prefix length.
-
 use std::collections::VecDeque;
 
 const HEADER: &str = "trace-v1 run73-groups121 empty";
@@ -37,7 +33,6 @@ pub(crate) enum Writer {
     Storage,
 }
 
-/// A closed vocabulary keeps diagnostics independent of untrusted input values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Error {
     Header,
@@ -210,7 +205,6 @@ impl Worker {
             Op::Ack | Op::Drop => {
                 let group = self.pending.pop_front().ok_or(Error::Prerequisite)?;
                 let retry = self.rows.contains(group.first().ok_or(Error::Size)?);
-                // Deliberate defects make failure identity observable during reduction.
                 let duplicate =
                     mode == Writer::Duplicate || (mode == Writer::Competing && self.sync_failed);
                 if !retry || duplicate {

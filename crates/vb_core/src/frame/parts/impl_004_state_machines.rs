@@ -42,13 +42,7 @@ impl RunFrame {
         let Some(current) = self.states.get_mut(step.as_usize()) else {
             return Err(CoreError::StepStateOutOfBounds { step });
         };
-        Self::validate_transition(*current, state)?;
-        *current = state;
-        Ok(())
-    }
-
-    fn validate_transition(current: StepState, new: StepState) -> CoreResult<()> {
-        if is_valid_step_state_transition(current, new) {
+        if transition::mark(current, state) {
             Ok(())
         } else {
             Err(CoreError::InternalInvariantViolation {

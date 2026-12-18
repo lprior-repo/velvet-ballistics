@@ -45,6 +45,24 @@ pub fn handle_inspect_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
     }
 }
 
+pub fn handle_inspect_pending_ask(payload: &[u8], runtime: &Runtime) -> IpcResponse {
+    let Ok(crate::IpcPayload::InspectPendingAsk { run_id }) =
+        decode_payload::<crate::IpcPayload>(payload)
+    else {
+        return IpcResponse::BadRequest;
+    };
+
+    runtime.current_pending_ask_ticket(run_id).map_or(
+        IpcResponse::NoPendingAsk,
+        |ticket| IpcResponse::PendingAsk {
+            run_id: ticket.run().get(),
+            ask_step: ticket.ask_step(),
+            answer_slot: ticket.answer_slot(),
+            boundary_seq: ticket.boundary_seq().get(),
+        },
+    )
+}
+
 pub fn handle_list_events(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(crate::IpcPayload::ListEvents {
         run_id,

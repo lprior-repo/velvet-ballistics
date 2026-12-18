@@ -6,6 +6,8 @@ use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
 #[path = "artifact_evidence_support/mod.rs"]
 mod artifact_fixture;
 
+#[path = "shipping_ipc_command_behaviors/action_authority.rs"]
+mod action_authority;
 #[path = "shipping_ipc_command_behaviors/batch.rs"]
 mod batch;
 
@@ -17,7 +19,8 @@ use std::{
     time::Duration,
 };
 use vb_core::{
-    RunId, RuntimePolicy, SlotIdx, SlotValue, StepIdx, Taint, capability::CapabilitySet,
+    ActionTicket, CompiledWorkflow, RunId, RuntimePolicy, SlotIdx, SlotValue, StepIdx, Taint,
+    capability::CapabilitySet,
 };
 use vb_ipc::server::{IpcResponse, IpcServer};
 use vb_ipc::{
@@ -43,7 +46,15 @@ fn open(path: &Path) -> TestResult<(Arc<FjallJournal>, Runtime)> {
 }
 
 fn submit_pending(runtime: &Runtime, journal: &FjallJournal, run: RunId) -> TestResult {
-    let workflow = artifact_fixture::action_workflow()?;
+    submit_workflow(runtime, journal, run, artifact_fixture::action_workflow()?)
+}
+
+fn submit_workflow(
+    runtime: &Runtime,
+    journal: &FjallJournal,
+    run: RunId,
+    workflow: CompiledWorkflow,
+) -> TestResult {
     let mut contract = artifact_fixture::contract()?;
     contract.side_effect = vb_core::SideEffect::None;
     contract.idempotency = vb_core::Idempotency::DeterministicPure;
@@ -64,10 +75,14 @@ fn submit_pending(runtime: &Runtime, journal: &FjallJournal, run: RunId) -> Test
     Ok(())
 }
 
-fn tick_pending(runtime: &mut Runtime, run: RunId) -> TestResult<vb_core::action::ActionTicket> {
+fn tick_pending(runtime: &mut Runtime, run: RunId) -> TestResult<ActionTicket> {
+    tick_pending_at(runtime, run, StepIdx::new(1))
+}
+
+fn tick_pending_at(runtime: &mut Runtime, run: RunId, step: StepIdx) -> TestResult<ActionTicket> {
     for _ in 0..12 {
         runtime.tick_all()?;
-        if let Some(ticket) = runtime.lookup_pending_action_ticket(run, 1) {
+        if let Some(ticket) = runtime.lookup_pending_action_ticket(run, u64::from(step.get())) {
             return Ok(ticket);
         }
     }
@@ -209,9 +224,8 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
         &path,
         IpcCommand::CompleteAction,
         61061,
-        IpcPayload::CompleteAction {
-            run_id: run,
-            ticket: u64::from(ticket.step.get()),
+        IpcPayload::CompleteActionTicket {
+            ticket,
             output: output.clone(),
         },
     )?;
@@ -254,9 +268,8 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
             &path,
             IpcCommand::CompleteAction,
             61062,
-            IpcPayload::CompleteAction {
-                run_id: run,
-                ticket: u64::from(ticket.step.get()),
+            IpcPayload::CompleteActionTicket {
+                ticket,
                 output: output.clone(),
             }
         )?,
@@ -279,11 +292,7 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
             &path,
             IpcCommand::CompleteAction,
             61063,
-            IpcPayload::CompleteAction {
-                run_id: run,
-                ticket: u64::from(ticket.step.get()),
-                output,
-            }
+            IpcPayload::CompleteActionTicket { ticket, output }
         )?,
         IpcResponse::BadRequest
     )?;
@@ -309,9 +318,8 @@ fn fail_action_over_socket_records_nonretryable_terminal_failure() -> TestResult
         &path,
         IpcCommand::FailAction,
         61071,
-        IpcPayload::FailAction {
-            run_id: run,
-            ticket: u64::from(ticket.step.get()),
+        IpcPayload::FailActionTicket {
+            ticket,
             error: b"failure".to_vec(),
         },
     )?;
@@ -405,41 +413,47 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         taint: Taint::Clean,
     })?;
     for (index, payload) in [
-        IpcPayload::CompleteAction {
-            run_id: target,
-            ticket: u64::MAX,
+        IpcPayload::CompleteActionTicket {
+            ticket: ActionTicket {
+                fencing_token: 0,
+                ..ticket
+            },
             output: output.clone(),
         },
-        IpcPayload::FailAction {
-            run_id: RunId::new(9999),
-            ticket: u64::from(ticket.step.get()),
+        IpcPayload::FailActionTicket {
+            ticket: ActionTicket {
+                run: RunId::new(9999),
+                ..ticket
+            },
             error: b"foreign".to_vec(),
         },
-        IpcPayload::CompleteAction {
-            run_id: target,
-            ticket: u64::from(ticket.step.get()),
+        IpcPayload::CompleteActionTicket {
+            ticket,
             output: vec![0xff],
         },
-        IpcPayload::FailAction {
-            run_id: target,
-            ticket: u64::from(ticket.step.get()).saturating_add(1),
+        IpcPayload::FailActionTicket {
+            ticket: ActionTicket {
+                step: StepIdx::new(2),
+                ..ticket
+            },
             error: b"wrong-step".to_vec(),
         },
         IpcPayload::InspectRun {
             run_id: RunId::new(9999),
         },
-        IpcPayload::CompleteAction {
-            run_id: target,
-            ticket: u64::from(ticket.step.get()),
+        IpcPayload::CompleteActionTicket {
+            ticket,
             output: postcard::to_allocvec(&IpcActionOutputPayload {
                 output_slot: SlotIdx::new(0),
                 value: SlotValue::I64(42),
                 taint: Taint::Clean,
             })?,
         },
-        IpcPayload::CompleteAction {
-            run_id: RunId::new(9999),
-            ticket: u64::from(ticket.step.get()),
+        IpcPayload::CompleteActionTicket {
+            ticket: ActionTicket {
+                run: RunId::new(9999),
+                ..ticket
+            },
             output: output.clone(),
         },
     ]
@@ -447,7 +461,7 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
     .enumerate()
     {
         let command = match payload {
-            IpcPayload::FailAction { .. } => IpcCommand::FailAction,
+            IpcPayload::FailActionTicket { .. } => IpcCommand::FailAction,
             IpcPayload::InspectRun { .. } => IpcCommand::InspectRun,
             _ => IpcCommand::CompleteAction,
         };
@@ -644,9 +658,8 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
             &path,
             IpcCommand::FailAction,
             71075,
-            IpcPayload::FailAction {
-                run_id: target,
-                ticket: u64::from(ticket.step.get()),
+            IpcPayload::FailActionTicket {
+                ticket,
                 error: b"duplicate".to_vec()
             }
         )?,

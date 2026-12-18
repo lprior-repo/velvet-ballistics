@@ -1,16 +1,3 @@
-// Binds the reference model to the TLC-exported edges of specs/StrictTimerRecovery.tla.
-//
-// Each fixture line is a whitespace-separated sequence of two-character labels.
-// The first character is the edge kind and the second is the durable phase the
-// edge reaches: 1 = W1, G = R1, 2 = W2, H = R2, 0 = Done. The translation follows
-// crates/vb_runtime/src/runtime_tests/strict_timer_recovery.rs:
-//   F2 / F0  deliver the first / second token and drive the tick (success).
-//   XG / XH  deliver the token while the next wait-2 schedule / finish batch is
-//            refused. The refused tick leaves the run in R1 / R2.
-//   R1 / R2 / R0  cold restart from W1 / W2-or-R1 / Done-or-R2.
-//   S2 / S0  deliver the stale first token in W2 / Done. The shard rejects it.
-// Every line starts at Init, which the translation reaches with Submit and Tick.
-
 #[derive(Clone, Copy, Debug)]
 enum LabelExpect {
     Accepted,
@@ -26,8 +13,6 @@ fn expectation_met(outcome: &Outcome, expect: LabelExpect) -> bool {
     }
 }
 
-/// The operations a label stands for, each with the outcome the edge requires,
-/// and the durable phase the label reaches.
 fn translate_label(label: &str) -> Result<(Vec<(Op, LabelExpect)>, Phase), String> {
     use LabelExpect::{Accepted, Refused, Stale};
     match label {

@@ -31,7 +31,6 @@ pub(crate) mod prelude {
         write_failure_message, write_json_pretty_stdout,
     };
     pub(crate) use crate::run::report_compiled_ir_store_error;
-    pub(crate) use crate::run_cancel::run_is_terminal;
     pub(crate) use crate::run_compiled::{
         map_runtime_inputs, runtime_config_for_durability, runtime_journal_for_mode,
     };

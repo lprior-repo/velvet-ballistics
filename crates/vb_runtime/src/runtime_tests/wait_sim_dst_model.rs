@@ -1,16 +1,3 @@
-// Independent reference model for the consecutive-WaitUntil workflow:
-// SetConst -> WaitUntil(1) -> WaitUntil(2) -> Finish.
-//
-// This file is pure data. It makes no call into vb_runtime, vb_storage or
-// vb_core logic. Transitions follow the workflow's intended semantics: a wait
-// is charged when it is durably scheduled, a delivery is accepted only while
-// its timer is the current one, and each refusal is a one-shot failure of the
-// next batch that schedules wait 2 or finishes the run. Places where production
-// behaviour is a legitimate contract carry a `contract:` comment naming the
-// test or the source that establishes it.
-
-/// Capacity of the shard command FIFO in the simulated runtime. The driver
-/// configures the production queue with the same bound.
 const MODEL_QUEUE_CAPACITY: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -52,24 +39,16 @@ impl Op {
     }
 }
 
-/// Durable phase of the single run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Phase {
-    /// Not submitted: no durable rows.
     New,
-    /// Wait 1 durably scheduled and pending.
     W1,
-    /// Wait 1 resolved; wait 2 not durable after a refused schedule.
     R1,
-    /// Wait 2 durably scheduled and pending.
     W2,
-    /// Both waits resolved; the finish batch was refused and is not durable.
     R2,
-    /// Finish durable.
     Done,
 }
 
-/// One durable boundary of the run, in journal order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Row {
     Scheduled(u16),
@@ -77,18 +56,14 @@ enum Row {
     Finished,
 }
 
-/// Which captured timer token is pending.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Pending {
     None,
     First,
     Second,
-    /// A token that is neither the first nor the second capture. Never
-    /// produced by the model; seeing it means production issued a new token.
     Other,
 }
 
-/// A command in the shard FIFO.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Cmd {
     Submit,
@@ -100,9 +75,6 @@ enum Cmd {
 enum Outcome {
     Accepted,
     InvalidTimerFire,
-    /// The shard does not know the run: never submitted, or reopened after
-    /// it had already finished.
-    /// contract: strict_timer_recovery.rs `Projection::absent`.
     RunNotFound,
     Refused,
     Rejected(String),
@@ -124,8 +96,6 @@ struct Step {
     observation: Observation,
 }
 
-/// `ForgetReopenCharge` is a deliberately wrong model used only to prove the
-/// harness detects and reduces a divergence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Variant {
     Reference,
@@ -135,16 +105,11 @@ enum Variant {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Model {
     phase: Phase,
-    /// Steps charged so far. Zero before submission.
     executed: u64,
     queue: Vec<Cmd>,
-    /// One-shot refusal of the batch that durably schedules wait 2.
     armed_schedule: bool,
-    /// One-shot refusal of the batch that finishes the run.
     armed_finish: bool,
     rows: Vec<Row>,
-    /// Whether the current shard tracks the run. Lost on reopen of a finished
-    /// run, which is recovered as terminal and never registered.
     known: bool,
 }
 
@@ -162,8 +127,6 @@ impl Model {
     }
 
     fn observation(&self) -> Observation {
-        // contract: a run that is unknown or terminal has no frame to inspect
-        // (strict_timer_recovery.rs `check`, which skips phase 0 progress).
         let (pc, executed) = match (self.known, self.phase) {
             (false, _) | (true, Phase::New | Phase::Done) => (None, None),
             (true, Phase::W1) => (Some(1), Some(self.executed)),
@@ -185,8 +148,6 @@ impl Model {
         }
     }
 
-    /// Enqueue a delivery. The identity check happens first and is decided by
-    /// the current timer; the FIFO bound is checked after it.
     fn fire(&mut self, cmd: Cmd, expected: Phase) -> Outcome {
         if self.phase != expected {
             return self.stale();
@@ -210,19 +171,13 @@ impl Model {
         Outcome::Accepted
     }
 
-    /// Dispatch one queued command, or the due wait on an idle tick.
     fn dispatch(&mut self, cmd: Cmd) -> Outcome {
         match cmd {
             Cmd::Submit => {
                 if self.phase == Phase::Done {
-                    // contract: a terminal run is not active in the shard, so the
-                    // duplicate reaches the journal, which refuses a second
-                    // admission header (DuplicateEvent). History is unchanged.
                     return Outcome::Rejected("AdmissionHeaderPersistenceFailed".to_owned());
                 }
                 if self.phase != Phase::New {
-                    // contract: an active run rejects a duplicate admission in the
-                    // shard before any durable write.
                     return Outcome::Rejected("RunAlreadyExists".to_owned());
                 }
                 self.rows.push(Row::Scheduled(1));
@@ -237,9 +192,6 @@ impl Model {
                 }
                 self.rows.push(Row::Resolved(1));
                 if self.armed_schedule {
-                    // contract: a refused second schedule leaves the first
-                    // resolution durable and the run blocked
-                    // (strict_timer_dst_reopen_after_refusal, RefuseBatch::Schedule).
                     self.armed_schedule = false;
                     self.phase = Phase::R1;
                     return Outcome::Refused;
@@ -255,8 +207,6 @@ impl Model {
                 }
                 self.rows.push(Row::Resolved(2));
                 if self.armed_finish {
-                    // contract: a refused finish leaves both waits resolved and
-                    // the run unfinished (strict_timer_recovery.rs, edge XH).
                     self.armed_finish = false;
                     self.phase = Phase::R2;
                     return Outcome::Refused;
@@ -270,7 +220,6 @@ impl Model {
     }
 
     fn reopen(&mut self, variant: Variant) {
-        // Process state is lost: queued deliveries and both armed refusals go.
         self.queue.clear();
         self.armed_schedule = false;
         self.armed_finish = false;
@@ -285,16 +234,12 @@ impl Model {
                 }
             }
             Phase::R1 => {
-                // contract: cold recovery re-schedules wait 2 with the same
-                // charge as an uninterrupted run (strict_timer_recovery.rs, edge R2 from G).
                 self.rows.push(Row::Scheduled(2));
                 self.executed = 3;
                 self.phase = Phase::W2;
                 self.known = true;
             }
             Phase::R2 => {
-                // contract: the recovery tick appends the finish and counts the
-                // completion in this owner (strict_timer_recovery.rs, edge R0 from H).
                 self.rows.push(Row::Finished);
                 self.executed = 4;
                 self.phase = Phase::Done;
@@ -303,22 +248,15 @@ impl Model {
         }
     }
 
-    /// One transition. Returns the expected outcome class and the next state.
     fn step(&self, op: Op, variant: Variant) -> (Outcome, Model) {
         let mut next = self.clone();
         let outcome = match op {
-            // Enqueue checks only the FIFO bound; admission is decided when
-            // the command is dispatched.
             Op::Submit => next.push(Cmd::Submit),
             Op::Tick => {
                 if !next.queue.is_empty() {
                     let cmd = next.queue.remove(0);
                     next.dispatch(cmd)
                 } else {
-                    // contract: an idle tick resolves a pending wait whose
-                    // deadline has passed (drive_one_ready_run). The harness pins
-                    // every deadline at the current instant, so the pending wait
-                    // is always due.
                     match next.phase {
                         Phase::W1 => next.dispatch(Cmd::FireFirst),
                         Phase::W2 => next.dispatch(Cmd::FireSecond),
@@ -345,9 +283,6 @@ impl Model {
     }
 }
 
-/// The fault-free suffix step that moves a run towards Done, or `None` when it
-/// is done and the queue is empty. Queued commands drain first. A pending wait
-/// resolves on an idle tick, and a blocked run is recovered by a cold restart.
 fn heal_op(model: &Model) -> Option<Op> {
     if !model.queue.is_empty() {
         return Some(Op::Tick);
@@ -360,7 +295,6 @@ fn heal_op(model: &Model) -> Option<Op> {
     }
 }
 
-/// Fault classes the schedules must exercise.
 const FAULT_CLASSES: [&str; 11] = [
     "refused-schedule",
     "refused-finish",
@@ -413,9 +347,6 @@ fn faults_of(state: &Model, op: Op, outcome: &Outcome) -> Vec<&'static str> {
     faults
 }
 
-/// Every (state, op, outcome) reachable from the start state, with the fault
-/// classes each transition exercises. Breadth-first and finite: the FIFO is
-/// bounded and the phases and armed flags are finite.
 struct Reachable {
     transitions: std::collections::HashSet<(Model, Op, Outcome)>,
     faults: std::collections::BTreeSet<&'static str>,
@@ -447,14 +378,8 @@ fn enumerate_reachable() -> Reachable {
     }
 }
 
-/// Longest schedule the plan builder emits, matching the seeded-schedule bound.
 const PLAN_MAX_OPS: usize = 24;
 
-/// Deterministic cover plan: schedules that together execute every reachable
-/// (state, op) pair of the reference model. Each schedule is grown greedily
-/// from the start state: take an uncovered op where the walk stands, otherwise
-/// walk the shortest model path to the nearest state that still has one. The
-/// plan depends only on the model, never on a seed.
 fn coverage_plan() -> Vec<Vec<Op>> {
     let reachable = enumerate_reachable();
     let mut uncovered: std::collections::HashSet<(Model, Op)> = reachable
@@ -477,7 +402,6 @@ fn coverage_plan() -> Vec<Vec<Op>> {
                 ops.push(op);
                 continue;
             }
-            // Shortest walk to the nearest state with an uncovered op.
             let mut parent: std::collections::HashMap<Model, (Model, Op)> =
                 std::collections::HashMap::new();
             let mut frontier = std::collections::VecDeque::new();

@@ -1,18 +1,5 @@
-//                                          (mirror of crates/vb_core/src/frame/parts/impl_001_construct.rs:34-54)
-//                                          (mirror of crates/vb_core/src/frame/parts/impl_001_construct.rs:58-92)
-// `step_count` (mirror of crates/vb_core/src/frame/parts/impl_002_accessors.rs:18-20)
-// `slot_count` (mirror of crates/vb_core/src/frame/parts/impl_002_accessors.rs:23-25)
-//                                          (mirror of crates/vb_core/src/frame/parts/impl_002_accessors.rs:8-10; returns StepIdx)
-//                                          (mirror of crates/vb_core/src/frame/parts/impl_002_accessors.rs:65-70)
-// `states_snapshot` (mirror of crates/vb_core/src/frame/parts/impl_003_slots_taints.rs:64-66)
-//                                          (mirror of crates/vb_core/src/frame/parts/impl_003_slots_taints.rs:41-46)
-//                                          (mirror of crates/vb_core/src/frame/parts/impl_003_slots_taints.rs:56-61)
-//                                          (mirror of crates/vb_core/src/frame/parts/impl_003_slots_taints.rs:18-30)
-// `is_valid_step_state_transition` (mirror of crates/vb_core/src/frame.rs:25-55;
-//                                          (mirror of crates/vb_core/src/value/taint.rs:26-29)
-//                                          (mirror of value/taint.rs:16-22;
-// `InvalidCompiledWorkflow` (mirror of crates/vb_core/src/errors.rs:314-314
-// `InvalidProgramCounter` and crates/vb_core/src/errors.rs:273-273)
+mod frame_marks;
+
 use vstd::prelude::*;
 
 verus! {
@@ -31,7 +18,6 @@ pub use production::{
     StepIdx,
     StepState,
     Taint,
-    is_valid_step_state_transition,
     run_frame_new,
     run_frame_pc,
     run_frame_reinitialize,
@@ -190,7 +176,6 @@ pub open spec fn spec_valid_step_index(step: int, step_count: int) -> bool {
     &&& step < step_count
 }
 
-// production `Taint` enum at `crates/vb_core/src/value/taint.rs:16-22` is a
 pub open spec fn spec_taint_valid_write(taint: Taint) -> bool {
     match taint {
         Taint::Clean => true,
@@ -201,7 +186,6 @@ pub open spec fn spec_taint_valid_write(taint: Taint) -> bool {
     }
 }
 
-// Bridge: `RunFrame::new`  (crates/vb_core/src/frame/parts/impl_001_construct.rs:34-54)
 pub assume_specification[ production::run_frame_new ](
     run_id: RunId,
     first_step: StepIdx,
@@ -232,7 +216,6 @@ pub assume_specification[ production::run_frame_new ](
         },
 ;
 
-// Bridge: `RunFrame::reinitialize`  (crates/vb_core/src/frame/parts/impl_001_construct.rs:58-92)
 pub assume_specification[ production::run_frame_reinitialize ](
     frame: &mut RunFrame,
     run_id: RunId,
@@ -259,11 +242,22 @@ pub assume_specification[ production::run_frame_reinitialize ](
                 &&& final(frame).pc.0 == first_step.0
                 &&& final(frame).executed == 0
                 &&& final(frame).parallel_in_flight == 0
+                &&& final(frame).max_parallel_in_flight == u16::MAX
+                &&& final(frame).step_count == step_count == old(frame).step_count
+                &&& final(frame).slot_count == slot_count == old(frame).slot_count
+                &&& final(frame).states@.len() == old(frame).states@.len()
+                &&& final(frame).cells@.len() == old(frame).cells@.len()
+                &&& forall|i: int|
+                    0 <= i < final(frame).states@.len() ==> #[trigger] final(frame).states@[i]
+                        == StepState::Pending
+                &&& forall|i: int|
+                    0 <= i < final(frame).cells@.len() ==> #[trigger] final(frame).cells@[i]
+                        == SlotCell::Empty
             },
         },
+        result.is_err() ==> *final(frame) == *old(frame),
 ;
 
-// Bridge: `RunFrame::set_pc`  (crates/vb_core/src/frame/parts/impl_002_accessors.rs:65-70)
 pub assume_specification[ production::run_frame_set_pc ](
     frame: &mut RunFrame,
     pc: StepIdx,
@@ -279,7 +273,6 @@ pub assume_specification[ production::run_frame_set_pc ](
         },
 ;
 
-// Bridge: `RunFrame::write_slot_with_taint`  (crates/vb_core/src/frame/parts/impl_003_slots_taints.rs:18-30)
 pub assume_specification[ production::run_frame_write_slot_with_taint ](
     frame: &mut RunFrame,
     slot: SlotIdx,
@@ -288,13 +281,19 @@ pub assume_specification[ production::run_frame_write_slot_with_taint ](
 ) -> (result: CoreResult<()>)
     ensures
         match result {
-            Err(CoreError::InvalidCompiledWorkflow { reason: r }) => {
-                &&& r == "slot_index_out_of_bounds"
+            Err(CoreError::SlotOutOfBounds { slot: rejected }) => {
+                &&& rejected == slot
                 &&& (slot.0 as int) >= (old(frame).cells@.len() as int)
+                &&& *final(frame) == *old(frame)
             },
             Err(_) => false,
             Ok(()) => {
-                &&& (slot.0 as int) < (final(frame).cells@.len() as int)
+                &&& (slot.0 as int) < old(frame).cells@.len()
+                &&& final(frame).cells@ == old(frame).cells@.update(
+                    slot.0 as int,
+                    SlotCell::Value { value, taint },
+                )
+                &&& *final(frame) == (RunFrame { cells: final(frame).cells, ..*old(frame) })
                 &&& spec_slot_at_value_eq(final(frame), slot.0 as int, value)
                 &&& match final(frame).cells@[slot.0 as int] {
                     SlotCell::Empty => false,
@@ -304,7 +303,6 @@ pub assume_specification[ production::run_frame_write_slot_with_taint ](
         },
 ;
 
-// Bridges: accessor fns (crates/vb_core/src/frame/parts/impl_002_accessors.rs:1-70, crates/vb_core/src/frame/parts/impl_003_slots_taints.rs:1-66)
 pub assume_specification[ production::run_frame_pc ](frame: &RunFrame) -> (pc: StepIdx)
     ensures
         pc.0 == frame.pc.0,
@@ -324,7 +322,7 @@ pub assume_specification[ production::run_frame_states_snapshot ](frame: &RunFra
     StepState,
 >)
     ensures
-        snap@.len() == frame.states@.len(),
+        snap@ == frame.states@,
 ;
 
 pub assume_specification[ production::run_frame_slots_snapshot ](frame: &RunFrame) -> (snap: Vec<
@@ -332,6 +330,11 @@ pub assume_specification[ production::run_frame_slots_snapshot ](frame: &RunFram
 >)
     ensures
         snap@.len() == frame.cells@.len(),
+        forall|i: int|
+            0 <= i < snap@.len() ==> #[trigger] snap@[i] == match frame.cells@[i] {
+                SlotCell::Empty => None,
+                SlotCell::Value { value, .. } => Some(value),
+            },
 ;
 
 pub assume_specification[ production::run_frame_taint_snapshot ](frame: &RunFrame) -> (snap: Vec<
@@ -339,6 +342,11 @@ pub assume_specification[ production::run_frame_taint_snapshot ](frame: &RunFram
 >)
     ensures
         snap@.len() == frame.cells@.len(),
+        forall|i: int|
+            0 <= i < snap@.len() ==> #[trigger] snap@[i] == match frame.cells@[i] {
+                SlotCell::Empty => Taint::Clean,
+                SlotCell::Value { taint, .. } => taint,
+            },
 ;
 
 pub exec fn exec_run_frame_new(
@@ -497,7 +505,6 @@ pub proof fn proof_frame_new_bounds(first_step: int, step_count: int)
     requires
         valid_u16_dim(step_count),
     ensures
-
         step_count == 0 ==> !spec_run_frame_new_valid(first_step, step_count),
         first_step >= step_count ==> !spec_run_frame_new_valid(first_step, step_count),
         0 < step_count && 0 <= first_step && first_step < step_count ==> spec_run_frame_new_valid(
@@ -554,7 +561,6 @@ pub proof fn proof_valid_dimensions_accepted(first_step: int, step_count: int)
     assert(spec_run_frame_new_valid(first_step, step_count));
 }
 
-// `crates/vb_core/src/value/taint.rs:16-22` has 5 closed variants (was 3 in
 pub proof fn lemma_taint_valid_write(taint: Taint)
     ensures
         spec_taint_valid_write(taint) == true,
@@ -657,4 +663,4 @@ pub proof fn lemma_oob_step_invalid(pc: int, step_count: int)
 fn main() {
 }
 
-}
+} // verus!

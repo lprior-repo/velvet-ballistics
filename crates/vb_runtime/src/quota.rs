@@ -89,21 +89,19 @@ impl SharedQuotaLedger {
             },
         )?;
         if let Some(tenant) = tenant {
-            let mut next_usage = ledger.tenant_usage.clone();
-            next_usage
+            ledger
+                .tenant_usage
                 .release_tenant_cost(tenant, cost)
                 .map_err(map_budget_error)?;
-            ledger.global_usage = next_global;
-            ledger.tenant_usage = next_usage;
         } else {
             let next_untenanted = ledger.untenanted_usage.checked_sub(cost).ok_or(
                 RuntimeError::ResourceAccountingUnderflow {
                     resource: "global_quota_cost_units",
                 },
             )?;
-            ledger.global_usage = next_global;
             ledger.untenanted_usage = next_untenanted;
         }
+        ledger.global_usage = next_global;
         Ok(())
     }
 
@@ -174,6 +172,10 @@ impl RuntimeQuotaUsage {
 use checks::{checked_global_reservation, map_budget_error, reserve_tenant_cost};
 
 mod checks;
+
+#[cfg(test)]
+#[path = "quota_model.rs"]
+mod quota_model;
 
 #[cfg(test)]
 mod tests {

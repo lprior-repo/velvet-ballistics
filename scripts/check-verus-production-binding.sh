@@ -3,6 +3,7 @@
 set -euo pipefail
 
 SCRIPT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+source "$SCRIPT_ROOT/scripts/verus-env.sh"
 check_binding() {
     cargo run --quiet --locked --manifest-path "$SCRIPT_ROOT/Cargo.toml" \
         -p velvet-ballistics-workspace-tests --bin dst-verus -- "$@"
@@ -20,25 +21,11 @@ vacuum_files=()
 weak_files=()
 strong_files=()
 
-extract_path_target() {
-    sed -nE 's|^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"([^"]+)".*|\1|p; t quit; b; :quit q' "$1"
-}
-
-path_target_is_proof_kernels() {
-    local target
-    target="$(extract_path_target "$1")"
-    [[ "${target}" == *proof_kernels/* ]]
-}
-
-# A verified production body needs no assumed specification. Require both
-# the production function and its caller in a complete verification run.
 verify_queue_selection() {
     local proof="$1" writer="$REPO_ROOT/crates/vb_storage/src/queue/writer/group"
     local body="$writer/selection.rs"
     local queue="$REPO_ROOT/crates/vb_storage/src/queue"
     check_binding writer "$queue/mod.rs" "$queue/writer.rs" "$queue/writer/flush.rs" || return 1
-    # Pin the small, unverified caller as a drift check. Normalize indentation and line breaks.
-    # Only selection.rs and the proof itself are checked by Verus.
     check_binding source queue "$writer.rs" "$proof" "$body" || return 1
     verify_production_body queue "$proof" "$body" \
         initial commit retire restart selection::select_group select_and_commit mixed_run_projection
@@ -47,8 +34,6 @@ verify_queue_selection() {
 verify_shard_reservations() {
     local proof="$1" budget="$REPO_ROOT/crates/vb_core/src/budget"
     local body="$budget/dimension.rs"
-    # The conversion to named resource errors is in Rust outside the proof.
-    # Check that those wrappers still call the verified helpers unchanged.
     check_binding source reservation "$budget.rs" "$proof" "$body" || return 1
     verify_production_body reservation "$proof" "$body" \
         dimension::add_dim dimension::sub_dim dimension::fits reserve reserve_and_release
@@ -61,6 +46,14 @@ verify_timer_authority() {
     verify_production_body timer "$proof" "$body" \
         authority::next_generation authority::matches_generation authority::journal_generation \
         rearm exhausted journal_rearm
+}
+
+verify_frame_marks() {
+    local proof="$1" frame="$REPO_ROOT/crates/vb_core/src/frame"
+    local body="$frame/transition.rs"
+    check_binding source frame "$frame.rs" "$proof" "$body" || return 1
+    verify_production_body frame "$proof" "$body" \
+        transition::is_valid_step_state_transition transition::mark ordinary_marks checked_mark
 }
 
 verify_production_body() {
@@ -83,35 +76,56 @@ verify_shard_reservations "$VERIFICATION_DIR/shard_reservations.rs"
 strong_files+=("verification/verus/shard_reservations.rs")
 verify_timer_authority "$VERIFICATION_DIR/timer_authority.rs"
 strong_files+=("verification/verus/timer_authority.rs")
+verify_frame_marks "$VERIFICATION_DIR/frame_marks.rs"
+strong_files+=("verification/verus/frame_marks.rs")
+stop="$REPO_ROOT/crates/vb_runtime/src/shard/lifecycle"
+proof="$VERIFICATION_DIR/cancel_kill_lattice.rs"
+check_binding source terminal "$stop.rs" "$proof" "$stop/terminal.rs"
+verify_production_body terminal "$proof" "$stop/terminal.rs" \
+    terminal::decide terminal::batch single_winner terminal_rows
+strong_files+=("verification/verus/cancel_kill_lattice.rs")
+runtime="$REPO_ROOT/crates/vb_runtime/src/shard"
+proof="$VERIFICATION_DIR/ipc_runtime_transitions.rs"
+check_binding source runtime "$runtime/mod.rs" "$proof" "$runtime/types/runtime_state.rs"
+verify_production_body runtime "$proof" "$runtime/types/runtime_state.rs" \
+    runtime_state::RuntimeEvent::target runtime_state::RuntimeEvent::is_terminal \
+    runtime_state::RuntimeEvent::is_resumable runtime_state::RuntimeState::is_resumable classify resumable_after
+strong_files+=("verification/verus/ipc_runtime_transitions.rs")
+action="$REPO_ROOT/crates/vb_core/src/action"
+proof="$VERIFICATION_DIR/retry_attempt.rs"
+check_binding source retry "$action.rs" "$proof" "$action/retry.rs"
+verify_production_body retry "$proof" "$action/retry.rs" \
+    retry::valid_ticket retry::can_advance retry::next_attempt advance replay_agrees
+strong_files+=("verification/verus/retry_attempt.rs")
+admission="$REPO_ROOT/crates/vb_runtime/src/recovery/full/admission"
+proof="$VERIFICATION_DIR/ipc_strict_admission.rs"
+check_binding source identity "$admission.rs" "$proof" "$admission/identity.rs"
+verify_production_body identity "$proof" "$admission/identity.rs" \
+    identity::validate recovery_authority first_refusal
+strong_files+=("verification/verus/ipc_strict_admission.rs")
 
+manifest=$(mktemp)
+trap 'rm -f -- "$manifest"' EXIT
+find "$VERIFICATION_DIR" -type f -name '*.rs' -print0 > "$manifest"
 while IFS= read -r -d '' file; do
     rel="${file#${REPO_ROOT}/}"
 
-    if [[ "$rel" == verification/verus/queue_crash.rs || "$rel" == verification/verus/shard_reservations.rs ||
-          "$rel" == verification/verus/timer_authority.rs ]]; then
-        continue # Checked unconditionally above, including when the file is missing.
-    fi
+    for direct in "${strong_files[@]}"; do
+        if [[ $rel == "$direct" ]]; then
+            continue 2
+        fi
+    done
 
-    case "${rel}" in
-        */extern_*.rs)
-            continue
-            ;;
-        */production_inner/*)
-            continue
-            ;;
-    esac
 
-    if ! grep -qE '^([[:space:]]*)(pub[[:space:]]*)?proof[[:space:]]+fn[[:space:]]' "${file}"; then
+    grep -zEq '(^|[[:space:]{;])(pub([[:space:]]*\([^)]*\))?[[:space:]]+)?proof[[:space:]]+fn[[:space:]]' "$file" || {
+        status=$?
+        if (( status != 1 )); then exit "$status"; fi
         continue
-    fi
+    }
 
     if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${file}" \
        && grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
-        if path_target_is_proof_kernels "${file}"; then
-            weak_files+=("${rel}")
-        else
-            strong_files+=("${rel}")
-        fi
+        weak_files+=("${rel}")
         continue
     fi
 
@@ -127,13 +141,7 @@ while IFS= read -r -d '' file; do
             if grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
                 if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${VERIFICATION_DIR}/${extern_file}" \
                    || grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*production_inner/' "${VERIFICATION_DIR}/${extern_file}"; then
-                    if path_target_is_proof_kernels "${VERIFICATION_DIR}/${extern_file}"; then
-                        weak_files+=("${rel}")
-                    elif grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${VERIFICATION_DIR}/${extern_file}"; then
-                        strong_files+=("${rel}")
-                    else
-                        weak_files+=("${rel}")
-                    fi
+                    weak_files+=("${rel}")
                     continue
                 fi
             fi
@@ -141,34 +149,12 @@ while IFS= read -r -d '' file; do
     fi
 
     vacuum_files+=("${rel}")
-done < <(find "${VERIFICATION_DIR}" -type f -name '*.rs' -print0)
+done < "$manifest"
 
-echo "================================================================"
-echo "  Verus production-binding audit (ABSOLUTE — no exceptions)"
-echo "================================================================"
-printf "  STRONG (direct crates/ binding): %d\n" "${#strong_files[@]}"
-printf "  WEAK (production_inner/ mirror): %d\n" "${#weak_files[@]}"
-printf "  VACUUM (no production binding):  %d\n" "${#vacuum_files[@]}"
-echo
-
+printf "  STRONG (verified production bodies): %d\n" "${#strong_files[@]}"
+printf "  WEAK (assumed contracts or mirrors): %d\n" "${#weak_files[@]}"
+printf "  VACUUM (no production binding): %d\n" "${#vacuum_files[@]}"
 if (( ${#vacuum_files[@]} > 0 )); then
-    echo "  VACUUM files — GOD RULE 2 VIOLATION:"
-    for f in "${vacuum_files[@]}"; do
-        echo "    - ${f}"
-    done
-    echo
-    echo "  Every VACUUM file MUST be fixed. NO EXCEPTIONS."
-    echo "  Options:"
-    echo "    1. Bind via #[path = \".../crates/.../src/...rs\"] + assume_specification"
-    echo "    2. Bind via #[path = \"production_inner/...rs\"] + assume_specification"
-    echo "    3. Verify the production function and its proof directly with Verus"
-    echo
-    echo "  There is no fourth option. There is no override. There is no allowlist."
-    echo "  Hand-written shadow types are NOT proof. They prove nothing."
-    echo "  If your spec cannot bind to production, delete it."
-fi
-
-if (( ${#vacuum_files[@]} > 0 )); then
+    printf 'Unbound proof: %s\n' "${vacuum_files[@]}" >&2
     exit 1
 fi
-exit 0

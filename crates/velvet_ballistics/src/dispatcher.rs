@@ -109,6 +109,9 @@ pub(crate) fn run_from_env() -> ExitCode {
             crate::bench_run::cmd_bench_run(&workflow, output)
         }
         Ok(Command::Doctor { db, output }) => crate::doctor::cmd_doctor(db.as_deref(), output),
+        Ok(Command::InspectPendingAsk { run_id, db, output }) => {
+            crate::run_cancel::cmd_inspect_pending_ask(&run_id, &db, output)
+        }
         Ok(Command::Answer {
             run_id,
             selector,

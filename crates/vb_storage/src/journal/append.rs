@@ -28,12 +28,10 @@ impl FjallJournal {
         let Some(snapshot_row) = self.latest_snapshot_row(&view, run) else {
             return Ok(());
         };
-        // Legacy trimming left no marker. Use the first retained event, not the
-        // latest snapshot (which may have advanced since the prefix was removed).
+        let snapshot_seq = decode_snapshot_seq(snapshot_row.key()?.as_ref(), run)?;
         let baseline = match view.prefix(&self.events, run_prefix_key(run)?).next() {
-            Some(row) => decode_run_event_key(row.key()?.as_ref(), run)?.1,
-            // A cutoff beyond the last event could have removed every event.
-            None => decode_snapshot_seq(snapshot_row.key()?.as_ref(), run)?,
+            Some(row) => snapshot_seq.min(decode_run_event_key(row.key()?.as_ref(), run)?.1),
+            None => snapshot_seq,
         };
         if seq < baseline {
             return Err(JournalError::AppendBeforeRetainedBaseline { run, seq, baseline });

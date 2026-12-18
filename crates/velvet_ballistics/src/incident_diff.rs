@@ -28,7 +28,7 @@ pub(crate) fn cmd_incident(run_id: &str, db: &std::path::Path, output: OutputFor
         }
     };
 
-    let events = match journal.events_for_run(rid) {
+    let events = match journal.lifecycle_events(rid) {
         Ok(evts) => evts,
         Err(e) => {
             if output != OutputFormat::Text {

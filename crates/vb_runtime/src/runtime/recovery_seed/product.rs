@@ -114,9 +114,10 @@ fn summary_frame(
         retained_inputs.initial_inputs().to_vec(),
         store,
     )?;
-    if let Some(counters) = context.summary_counters {
-        counters.apply(&mut frame)?;
-    }
+    context
+        .summary_counters
+        .ok_or(RuntimeError::InvalidRecoveryHydration)?
+        .apply(&mut frame)?;
     Ok(frame)
 }
 

@@ -1,4 +1,3 @@
-//! Script reactor turns over real local sockets. Only the script advances idle time.
 #![forbid(unsafe_code)]
 
 use super::{IpcServer, MagicValidationState};
@@ -14,6 +13,10 @@ use std::time::{Duration, Instant};
 use vb_runtime::{runtime::Runtime, shard::ShardConfig};
 
 type Check<T = ()> = Result<T, TestCaseError>;
+
+mod reactor_model {
+    include!("reactor_model.rs");
+}
 
 struct Clock<'a> {
     slot: &'a Cell<Option<Instant>>,
@@ -81,7 +84,6 @@ impl Reactor {
     }
 
     fn turn(&mut self, readable: Option<usize>) -> Check {
-        // Inject readiness before polling, including a deliberate spurious wakeup.
         if let Some(token) = readable {
             let client = self
                 .server
@@ -91,8 +93,6 @@ impl Reactor {
             client.read_ready = true;
         }
         self.poll_now()?;
-        // A short initial response write can leave a suffix. Give the reactor
-        // bounded writable turns without advancing the idle clock.
         for _ in 0..4 {
             if !self.server.has_pending_responses() {
                 break;
@@ -211,13 +211,11 @@ fn schedule(clock: &Clock<'_>, order: Order) -> Check {
     reactor.remaining(0)?;
     match order {
         Order::ReadableFirst => {
-            // A ready request is serviced before eviction in the same poll turn.
             active.write_all(suffix)?;
             reactor.turn(Some(1))?;
             healthy_once(&mut active, 71)?;
         }
         Order::TimeoutFirst => {
-            // The idle poll completes first. A stale read cannot reach a new peer.
             reactor.turn(None)?;
             prop_assert_eq!(reactor.server.client_count(), 0);
             prop_assert_eq!(active.read(&mut [0; 1])?, 0);

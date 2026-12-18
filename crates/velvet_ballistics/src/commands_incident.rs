@@ -38,6 +38,7 @@ pub fn build_incident_report(run_id: &str, events: &[JournalEvent]) -> IncidentR
                     "certainty": match se.certainty {
                         SideEffectCertainty::Confirmed => "confirmed",
                         SideEffectCertainty::Failed => "failed",
+                        SideEffectCertainty::Unknown => "unknown",
                     }
                 })
             })

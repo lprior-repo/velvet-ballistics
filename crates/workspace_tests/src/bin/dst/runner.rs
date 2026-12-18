@@ -1,4 +1,3 @@
-//! Require exact passing test names. Cargo accepts a filter matching zero tests.
 use super::{CampaignMode, seedplan::Plan, waitsim};
 use audit::{ALLOWED_IGNORED, REQUIRED};
 use std::io::Write;
@@ -24,12 +23,12 @@ const RUNTIME_ARGS: &[&str] = &[
     "--test",
     "aggregate_admission_dst",
 ];
-fn root() -> &'static Path {
+pub(super) fn root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
 fn revision() -> String {
-    revision_from(|args| {
+    revision_from(root(), |args| {
         Command::new("git")
             .current_dir(root())
             .args(args)
@@ -40,15 +39,20 @@ fn revision() -> String {
     })
 }
 
-fn revision_from(git: impl Fn(&[&str]) -> Option<String>) -> String {
+fn revision_from(root: &Path, git: impl Fn(&[&str]) -> Option<String>) -> String {
     let Some(head) = git(&["rev-parse", "--verify", "HEAD"]) else {
         return "unavailable".into();
     };
-    let suffix = match git(&[
+    let head = head.trim();
+    let status = git(&[
         "status",
-        "--porcelain",
-        "--untracked-files=normal",
+        "--porcelain=v1",
+        "-z",
+        "--no-renames",
+        "--untracked-files=all",
         "--",
+        ".gitignore",
+        ".gitattributes",
         "crates",
         "scripts",
         "Cargo.toml",
@@ -59,13 +63,52 @@ fn revision_from(git: impl Fn(&[&str]) -> Option<String>) -> String {
         ".cargo",
         ".moon",
         "specs",
+        "contracts",
         "verification",
-    ]) {
-        Some(s) if s.is_empty() => "",
-        Some(_) => "-dirty",
-        None => "-unknown",
-    };
-    format!("{}{suffix}", head.trim())
+    ]);
+    match status.as_deref() {
+        Some("") => head.to_owned(),
+        Some(changes) => match dirty_digest(root, changes) {
+            Some(digest) => format!("{head}-{digest}-dirty"),
+            None => format!("{head}-unknown"),
+        },
+        None => format!("{head}-unknown"),
+    }
+}
+
+fn dirty_digest(root: &Path, changes: &str) -> Option<blake3::Hash> {
+    let mut hash = blake3::Hasher::new();
+    for entry in changes.strip_suffix('\0')?.split('\0') {
+        let name = entry.get(3..)?;
+        if name.is_empty() || entry.as_bytes().get(2) != Some(&b' ') {
+            return None;
+        }
+        hash.update(entry.as_bytes()).update(&[0]);
+        let path = root.join(name);
+        let meta = match path.symlink_metadata() {
+            Ok(meta) if meta.is_file() => meta,
+            Err(e)
+                if e.kind() == std::io::ErrorKind::NotFound
+                    && matches!(entry.get(..2), Some("D " | " D")) =>
+            {
+                hash.update(b"deleted");
+                continue;
+            }
+            _ => return None,
+        };
+        let mut content = blake3::Hasher::new();
+        content
+            .update_reader(std::fs::File::open(path).ok()?)
+            .ok()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            hash.update(&meta.permissions().mode().to_le_bytes());
+        }
+        hash.update(&meta.len().to_le_bytes())
+            .update(content.finalize().as_bytes());
+    }
+    Some(hash.finalize())
 }
 
 #[derive(Default)]
@@ -82,7 +125,6 @@ impl Passed {
         }
     }
 
-    /// Accepts a reported path equal to `name` or ending in `::name`, never a substring.
     pub(crate) fn require(&self, name: &str) -> Result<(), String> {
         if self
             .0
@@ -96,7 +138,6 @@ impl Passed {
     }
 }
 
-/// Environment shared by every cargo test group in a campaign.
 pub(crate) fn base_env(seed: u64, cases: u64, workflows: u64) -> Vec<(&'static str, String)> {
     vec![
         ("VB_DST_SEED", seed.to_string()),
@@ -108,7 +149,6 @@ pub(crate) fn base_env(seed: u64, cases: u64, workflows: u64) -> Vec<(&'static s
     ]
 }
 
-/// Runs one cargo test group and returns its stdout. Failed groups echo the log to stderr.
 pub(crate) fn run_group(
     package: &str,
     targets: &[&str],
@@ -142,6 +182,45 @@ pub(crate) fn run_group(
     Ok(log)
 }
 
+pub(super) fn inventory() -> Result<(), String> {
+    super::control_binding::check(root())?;
+    for (package, target, name) in [
+        (
+            "vb_runtime",
+            "--lib",
+            "control_inventory_replays_every_tlc_state_operation",
+        ),
+        (
+            "velvet-ballistics",
+            "--test=lifecycle_integration",
+            "journal_lifecycle_replays_every_tlc_row",
+        ),
+    ] {
+        let log = run_group(package, &[target], &[name], &[])?;
+        let mut passed = Passed::default();
+        passed.record(&log);
+        passed.require(name)?;
+        write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub(super) fn replay_network(path: &Path) -> Result<(), String> {
+    let name = "network_archive_rejects_changed_durability_and_ack_order";
+    let file = path.canonicalize().map_err(|e| e.to_string())?;
+    let path = file.to_str().ok_or("non-UTF8 network trace path")?;
+    let log = run_group(
+        WORKSPACE,
+        &["--test=dst_lifecycle_network"],
+        &[name, "--exact"],
+        &[("VB_DST_NETWORK_REPLAY", path.to_owned())],
+    )?;
+    let mut passed = Passed::default();
+    passed.record(&log);
+    passed.require(name)?;
+    write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())
+}
+
 struct Campaign {
     seed: u64,
     cases: u64,
@@ -170,6 +249,19 @@ mod boundaries;
 
 pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
     let release = !matches!(mode, CampaignMode::Check);
+    let start_revision = revision();
+    let allow_dirty = env::var("VB_DST_ALLOW_DIRTY").as_deref() == Ok("1");
+    audit::release_gate(release, &start_revision, allow_dirty)?;
+    super::control_binding::check(root())?;
+    if matches!(mode, CampaignMode::Verify) {
+        let queue = root().join("crates/vb_storage/src/queue");
+        super::writer::check(
+            &queue.join("mod.rs"),
+            &queue.join("writer.rs"),
+            &queue.join("writer/flush.rs"),
+        )
+        .map_err(|error| error.to_string())?;
+    }
     if let Some(problem) = audit::manifest_problem(REQUIRED) {
         return Err(problem);
     }
@@ -182,9 +274,6 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
     if run.cases == 0 || run.workflows == 0 {
         return Err("both campaign streams require at least one case".into());
     }
-    let start_revision = revision();
-    let allow_dirty = env::var("VB_DST_ALLOW_DIRTY").as_deref() == Ok("1");
-    audit::release_gate(release, &start_revision, allow_dirty)?;
     writeln!(
         std::io::stdout().lock(),
         "DST revision={start_revision} seed={} runtime_cases={} workflow_cases={}",
@@ -200,24 +289,65 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "dst",
             "--test=dst_races",
             "--test=dst_lostack",
+            "--test=dst_lifecycle_network",
             "--test=dst_ingress",
             "--test=runtime_fjall_pending_action_recovery",
+            "--test=quality_labs_replay",
         ],
         &[],
     )?;
-    run.test("vb_core", &["--test", "aggregate_usage_dimensions"], &[])?;
+    run.test(
+        "velvet-ballistics",
+        &["--test", "lifecycle_integration"],
+        &["journal_lifecycle_"],
+    )?;
+    run.test(
+        "vb_core",
+        &["--test=aggregate_usage_dimensions", "--test=taint_model"],
+        &[],
+    )?;
     run.test("vb_runtime", RUNTIME_ARGS, &[])?;
     run.test(
         "vb_runtime",
         &["--lib"],
         &[
             "migrated_submission_checks_destination_capacity",
+            "ownership_model_replays_tlc_transfers",
+            "scheduler_model_replays_tlc_queues",
+            "attempt_model_replays_tlc_attempts",
+            "journal_before_dispatch_replays_commit_cuts",
+            "ticket_authority_replays_tlc_deliveries",
+            "gate_lifecycle_model_replays_tlc_decisions",
+            "action_boundary_model_replays_tlc_effects",
+            "retry_failure_model_replays_tlc_decisions",
+            "submission_model_replays_tlc_commands",
+            "quota_model_replays_tlc_ledger",
+            "last_global_units_have_one_winner",
+            "timer_custody_replays_tlc_migration",
+            "admission_ack_replays_tlc_outcomes",
+            "resume_model_replays_tlc_journal_outcomes",
+            "registered_model_replays_tlc_receipts",
+            "owned_activation_replays_tlc_prefixes",
+            "recover_command_replays_tlc_outcomes",
             "timer_dst_",
             "strict_restart_matrix_",
+            "control_inventory_replays_every_tlc_state_operation",
+            "terminal_model_replays_tlc_stop_outcomes",
+            "cancel_kill_append_refusal_preserves_ticket_and_retained_identity",
+            "recovery_inventory_replays_every_tlc_",
+            "handle_ask_answer_batch_append_failures_leave_no_partial_rows",
             "commit_boundary_census_",
             "retry_dst::",
             "await_deadline_tests::",
             "private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once",
+        ],
+    )?;
+    run.test(
+        WORKSPACE,
+        &["--test=vb_7x0ol_probe_registered_executor"],
+        &[
+            "runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect",
+            "--exact",
         ],
     )?;
     let wait_sim = waitsim::step(run.seed, run.cases, &start_revision)?;
@@ -229,11 +359,19 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
     run.passed.record(&wait_sim.log);
-    run.test("vb_storage", &["--test", "stale_batch"], &[])?;
+    run.test(
+        "vb_storage",
+        &["--test=stale_batch", "--test=frame_hydration_model"],
+        &[],
+    )?;
     run.test(
         "vb_storage",
         &["--lib"],
-        &["poisoned_writer_stops_both_flush_modes_before_staging_or_retirement"],
+        &[
+            "queue::writer::queue_failure_tests::",
+            "recovery_replay_model_compares_all_tlc_prefixes",
+            "snapshot_tail_matches_full_journal",
+        ],
     )?;
     run.test("vb_storage", &["--lib"], &["_dst"])?;
     run.test(
@@ -271,6 +409,41 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "runtime_strict_resume_crash_prefix",
         ],
         &[],
+    )?;
+    run.test(
+        "velvet-ballistics",
+        &["--bin", "velvet-ballistics"],
+        &[
+            "ipc_restart_tests::ask_boundary::",
+            "ipc_authority_replays_all_tlc_service_decisions",
+        ],
+    )?;
+    run.test(
+        "velvet-ballistics",
+        &["--test", "cli_integration"],
+        &[
+            "public_answer_cli_",
+            "public_cancel_cli_",
+            "public_incident_cli_",
+        ],
+    )?;
+    run.test(
+        "vb_ipc",
+        &["--lib"],
+        &[
+            "ask_boundary_wire_tags_and_field_order_are_stable",
+            "reactor_model_replays_tlc_io",
+        ],
+    )?;
+    run.test(
+        WORKSPACE,
+        &["--test", "shipping_nested_effects"],
+        &["repeat_retry_handler::"],
+    )?;
+    run.test(
+        WORKSPACE,
+        &["--test", "shipping_ipc_command_behaviors"],
+        &["action_authority::"],
     )?;
     for name in REQUIRED.lines() {
         run.passed.require(name)?;

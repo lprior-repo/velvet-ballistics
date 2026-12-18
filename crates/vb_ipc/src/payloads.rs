@@ -53,6 +53,24 @@ pub enum IpcPayload {
         run_id: RunId,
         input: vb_core::manual_gate::GateDecisionInput,
     },
+    CompleteActionTicket {
+        ticket: vb_core::ActionTicket,
+        output: Vec<u8>,
+    },
+    FailActionTicket {
+        ticket: vb_core::ActionTicket,
+        error: Vec<u8>,
+    },
+    AnswerAskBound {
+        run_id: RunId,
+        ticket: u64,
+        boundary_seq: u64,
+        answer: Vec<u8>,
+        taint: Option<Taint>,
+    },
+    InspectPendingAsk {
+        run_id: RunId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
