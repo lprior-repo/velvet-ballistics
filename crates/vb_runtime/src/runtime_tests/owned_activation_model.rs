@@ -56,12 +56,35 @@ fn observe(runtime: &Runtime, events: &[Event], run: RunId) -> Check<String> {
     let (active, cap) = match runtime.inspect_run_state(run) {
         Ok(state) => {
             assert_eq!(state.run_started_millis, Some(ORIGIN));
-            let budget = state
-                .admission
-                .as_ref()
-                .and_then(|a| a.budget())
-                .ok_or("missing budget")?;
-            (1, budget.max_queue_depth)
+            let live = state.admission.as_ref().ok_or("missing admission")?;
+            let [
+                Event::RunAccepted { workflow, .. },
+                Event::RunAdmissionBudget {
+                    artifact_digest,
+                    input_digest,
+                    policy_pin,
+                    granted_capabilities,
+                    policy,
+                    budget,
+                    ..
+                },
+                Event::CompatibilityDecisionEvent { decision, .. },
+                ..,
+            ] = events
+            else {
+                return Err("missing owned admission prefix".into());
+            };
+            assert_eq!(state.workflow.digest(), *workflow);
+            assert_eq!(live.run_id(), run);
+            assert_eq!(live.artifact_digest(), *artifact_digest);
+            assert_eq!(live.input_digest(), *input_digest);
+            assert_eq!(live.policy_pin(), *policy_pin);
+            assert_eq!(live.granted_capabilities(), granted_capabilities);
+            assert_eq!(live.policy(), *policy);
+            assert_eq!(live.ir_compat_decision(), Some(*decision));
+            let live_budget = live.budget().ok_or("missing budget")?;
+            assert_eq!(&live_budget, budget);
+            (1, live_budget.max_queue_depth)
         }
         Err(RuntimeError::RunNotFound) => (0, 0),
         Err(error) => return Err(error.into()),
