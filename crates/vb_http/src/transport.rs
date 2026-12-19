@@ -116,9 +116,6 @@ fn exchange(
     let header_capture = capture_headers
         .then(|| crate::observation::ObservedResponseHeaders::capture(response.headers()));
     let body = read_body(response.body_mut().as_reader(), limits.body_bytes, declared)?;
-    if matches!(declared, Some(expected) if expected != body.len()) {
-        return Err(AttemptFailure::Transport);
-    }
     if started.elapsed() > limits.deadline() {
         return Err(AttemptFailure::Timeout);
     }
@@ -150,6 +147,9 @@ fn map_error(error: ureq::Error) -> AttemptFailure {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod body_model;
 
 #[cfg(test)]
 mod deadline_tests;

@@ -53,6 +53,13 @@ INVARIANT TypeOK Accounting Publication
 PROPERTY QueueDrains
 CFG
 
+check_model HttpBody 203 88 vb_http/tests/fixtures/http_body.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Limit = 3
+INVARIANT Safe
+PROPERTIES RefusalAtomic Progress
+CFG
+
 check_model IpcHeader 513 342 vb_ipc/tests/fixtures/ipc_header.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Safe

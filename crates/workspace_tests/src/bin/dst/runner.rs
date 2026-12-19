@@ -258,6 +258,11 @@ pub(super) fn inventory() -> Result<(), String> {
             "--lib",
             "codec::decode_model::journal_decode_replays_tlc_fault_pairs",
         ),
+        (
+            "vb_http",
+            "--lib",
+            "transport::body_model::http_body_replays_tlc_completions",
+        ),
         ("vb_runtime", "--lib", "handler_rearm_replays_tlc_ownership"),
         (
             "vb_ipc",
@@ -570,6 +575,14 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         WORKSPACE,
         &["--test", "shipping_ipc_command_behaviors"],
         &["action_authority::"],
+    )?;
+    run.test(
+        "vb_http",
+        &["--lib"],
+        &[
+            "transport::body_model::http_body_replays_tlc_completions",
+            "transport::tests::body_framing_and_encoding_failures_remain_typed",
+        ],
     )?;
     for name in REQUIRED.lines() {
         run.passed.require_exact(name)?;
