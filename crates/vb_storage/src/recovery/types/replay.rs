@@ -217,6 +217,7 @@ impl ActionReplayTracker {
     }
 
     #[cfg(test)]
+    #[allow(dead_code)] // used by vb_storage lib tests; dead in workspace_tests dst binaries
     pub(crate) fn retry_grant(&self, action: ActionId, step: StepIdx) -> Option<u16> {
         self.retry_attempts.get(&(action, step)).copied()
     }

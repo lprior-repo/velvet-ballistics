@@ -22,6 +22,7 @@ fn identity(
 }
 
 impl ActionReplayTracker {
+    #[allow(dead_code)] // used by recovery summary replay; dead in some workspace_tests dst binaries
     pub(crate) fn observe_new_invocation(
         &mut self,
         prefix: &[crate::JournalEvent],
@@ -126,6 +127,7 @@ impl ActionReplayTracker {
     }
 }
 
+#[allow(dead_code)] // used by recovery summary replay; dead in some workspace_tests dst binaries
 fn crossed_repeat(
     history: &[crate::JournalEvent],
     plan: &vb_core::CompiledWorkflow,
