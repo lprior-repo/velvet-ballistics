@@ -125,3 +125,5 @@ isolates/
 # Beads workspace state
 .beads/
 .beads/*/agent-invocation-ledger.jsonl
+velvet-ballistics-release-kit*.zip
+velvet_ballistics_20_agent_audit.md
