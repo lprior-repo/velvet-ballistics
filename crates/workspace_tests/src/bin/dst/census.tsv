@@ -43,6 +43,7 @@ vb_http/decode/	bound	HttpBody	transport::tests::body_framing_and_encoding_failu
 vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	2	ac134f36e0283a26
 vb_ipc/client/	bound	IpcHeader	commands::header_model::header_model_replays_tlc_precedence	-	11	13c1b64d7d90e2c2
 vb_ipc/frame.rs	bound	IpcHeader	commands::header_model::header_model_replays_tlc_precedence	-	6	e997e0279f59132f
+vb_ipc/ingress.rs	bound	MemoryIngress	ingress::model::memory_ingress_replays_tlc_edges	-	0	-
 vb_ipc/server/dispatch.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	0f8cb3e4ae033597
 vb_ipc/server/handlers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	14	6ffad963a4d81df0
 vb_ipc/server/helpers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	6d2566472dfe0f96
@@ -64,8 +65,8 @@ vb_runtime/idempotency.rs	bound	ActionBoundary	runtime::tests::scenarios::action
 vb_runtime/ipc_refinement.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	2	ce83b9fca85b585b
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	2	8c26b02f0b34f508
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
+vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	0	-
 vb_runtime/policy	bound	BoundedAdmission	runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	-	3	77327c95ec3afd7f
-vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
 vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	27	6a0ac6c2f5138c30
 vb_runtime/primitives/for_each	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	8	8202bb5c72f04923
 vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	10	81c5afe78bddc54b
@@ -116,8 +117,8 @@ vb_storage/keys/	bound	JournalDecode	codec::decode_model::journal_decode_replays
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
 vb_storage/records/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	1	414de4040e513729
 vb_storage/preview.rs	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	1	525d6c61972838d7
-vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	4	0dd976c46a529552
-vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	7	6a8c8388afb1c84f
+vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	0	-
+vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	0	-
 vb_storage/process_lock.rs	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	1	62e4292712959ebc
 vb_storage/owned_writer/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	2	2e506d0e0c39449f
 vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
