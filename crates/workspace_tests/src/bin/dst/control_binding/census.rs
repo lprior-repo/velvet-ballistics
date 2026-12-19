@@ -1,7 +1,6 @@
 use super::source::{excluded, scan_lenient};
 use std::collections::BTreeSet;
 use std::path::Path;
-use proc_macro2::{TokenStream, TokenTree};
 use syn::{FnArg, ImplItem, Item, Pat, Type};
 
 const CRATES: [&str; 10] = [
@@ -52,14 +51,10 @@ fn record(
 }
 
 fn macro_mutates(mac: &syn::Macro) -> bool {
-    fn walk(stream: TokenStream) -> bool {
-        stream.into_iter().any(|tree| match tree {
-            TokenTree::Ident(ident) => ident == "mut",
-            TokenTree::Group(group) => walk(group.stream()),
-            _ => false,
-        })
-    }
-    walk(mac.tokens.clone())
+    mac.tokens
+        .to_string()
+        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .any(|word| word == "mut")
 }
 
 fn refuse_macro(prefix: &str, attrs: &[syn::Attribute], mac: &syn::Macro) -> Result<(), String> {

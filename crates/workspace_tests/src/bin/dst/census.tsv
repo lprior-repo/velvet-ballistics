@@ -130,11 +130,11 @@ vb_storage/admission/	bound	BoundedAdmission	runtime::tests::scenarios::admissio
 vb_storage/inputs/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	3	c7ca4d3a326e4139
 vb_storage/error/	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	1	bacd7b486cdd56c8
 vb_expr/expr_eval/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	39	3e78c2e3cd7a19a3
-velvet_ballistics/commands_verify.rs	bound	DriveBudget	seeded_strict_workflow_replay_matches_uninterrupted	-	2	f20b09d010369073
-velvet_ballistics/commands_workflow/simulate.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	9ab03e0a48c65b51
-velvet_ballistics/ipc_serve.rs	bound	IpcDispatch	ipc_serve::ipc_restart_tests::authority_model::ipc_authority_replays_all_tlc_service_decisions	-	3	499a62a3c1272f6e
-velvet_ballistics/ipc_serve/	bound	IpcDispatch	ipc_serve::ipc_restart_tests::authority_model::ipc_authority_replays_all_tlc_service_decisions	-	1	387f4d949c3ff87e
+velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
+velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51
+velvet_ballistics/ipc_serve.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	3	499a62a3c1272f6e
+velvet_ballistics/ipc_serve/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	1	387f4d949c3ff87e
 velvet_ballistics/replay/pristine_resume.rs	bound	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	3	7e535d8819e1e914
-velvet_ballistics/run_compiled_runtime/	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	4	05066debe80af943
-velvet_ballistics/step_helpers.rs	bound	DriveBudget	seeded_strict_workflow_replay_matches_uninterrupted	-	1	b31ba391b4e3552d
+velvet_ballistics/run_compiled_runtime/	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	4	05066debe80af943
+velvet_ballistics/step_helpers.rs	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	1	b31ba391b4e3552d
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
