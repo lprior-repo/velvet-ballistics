@@ -12,6 +12,7 @@ pub(super) mod engine;
 mod ipc;
 mod journal;
 mod source;
+mod transition_ids;
 
 type Key = (String, String, String, String);
 
@@ -127,7 +128,8 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     journal::check(root)?;
     decoder::check(root)?;
     body::check(root)?;
-    census::check(root)?;
+    let bindings = census::bindings(root)?;
+    transition_ids::check(root, &bindings)?;
     let fixture = fs::read_to_string(&fixture_path)
         .map_err(|error| format!("cannot read {}: {error}", fixture_path.display()))?;
     let expected = expected_domain(&domains)?;

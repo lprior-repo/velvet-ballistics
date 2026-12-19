@@ -8,6 +8,7 @@ use vb_storage::recovery::{RecoveryError, RecoveryResult};
 pub use vb_storage::{EventSeq, JournalEvent, retry_timer};
 
 #[path = "../../vb_storage/src/recovery/types/replay.rs"]
+#[allow(dead_code)]
 pub mod actual;
 #[path = "../../../verification/verus/production_inner/action_replay_tracker_production.rs"]
 pub mod mirror;

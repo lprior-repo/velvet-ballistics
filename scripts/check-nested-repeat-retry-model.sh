@@ -17,7 +17,7 @@ cp "$root"/specs/NestedRepeatRetry.{tla,cfg} "$work/"
 cd "$work"
 "${checker[@]}" -workers 1 -seed 0 -fp 0 -config NestedRepeatRetry.cfg NestedRepeatRetry | tee tlc.log
 grep -Fxq 'Model checking completed. No error has been found.' tlc.log
-grep -Fxq '343 states generated, 210 distinct states found, 0 states left on queue.' tlc.log
+grep -Fxq '313 states generated, 190 distinct states found, 0 states left on queue.' tlc.log
 grep -Fq 'Finished checking temporal properties' tlc.log
 awk '/^<< *"NESTED_REPEAT_RETRY",/ {active=1; tuple=""}
 active {
@@ -34,8 +34,19 @@ END {if(active) exit 1}' tlc.log |
         ($rows | map(select(.[1] == "handler")) | group_by(.[2])) as $handlers |
         if ($batches | map(.[2])) != ["Issued", "Timer"] or ($trace | length) != 1 or ($cuts | length) != 6 or
            ($handlers | map(.[0][2])) != ["abandoned","foreign_backedge","foreign_handler","owned","unhandled"] or
-           any($handlers[]; map(.[3]) != ["Done","Reopened"] or .[0][4:] != .[1][4:]) then
-            error("expected one trace, six cuts, and two consistent reopens per handler case")
+           any($handlers[];
+               map(.[3]) != ["Done","Reopened"] or .[0][4:] != .[1][4:] or
+               .[0][4] != (.[0][2] == "owned") or
+               (((.[0][6] + (if .[0][7] == [] then [] else [.[0][7]] end)) | length) !=
+                   (if .[0][2] == "owned" then 3 else 2 end)) or
+               ((.[0][5] | index("FreshTicket") != null) != (.[0][2] == "owned")) or
+               (.[0][2] == "abandoned" and .[0][5] != ["RetryIssued","Abandoned","RunCancelled"]) or
+               (.[0][2] == "foreign_backedge" and .[0][5] != ["RetryIssued","CapacityFailure","HandlerStart","HandlerWrite","HandlerSucceeded","JoinStart","JoinWrite","JoinSucceeded","CopyStart","CopyWrite","CopySucceeded","ForeignCheck"]) or
+               (.[0][2] == "foreign_handler" and .[0][5] != ["RetryIssued","CapacityFailure","ForeignStart"]) or
+               (.[0][2] != "owned" and (.[0][5] | index("FreshTicket") != null)) or
+               (.[0][2] == "unhandled" and .[0][5] != ["RetryIssued","CapacityFailure","RunFailed","RetryCheckpoint"]) or
+               (.[0][2] == "owned" and .[0][5] != ["RetryIssued","CapacityFailure","HandlerStart","HandlerWrite","HandlerSucceeded","JoinStart","JoinWrite","JoinSucceeded","CopyStart","CopyWrite","CopySucceeded","RepeatStart","RepeatWrite","Backedge","BodyStart","FreshTicket"])) then
+            error("expected one trace, six cuts, and exact authorized/blocked handler histories across two reopens")
         else {
             batches: ($batches | map({key: .[2], value: .[3]}) | from_entries),
             tickets: $trace[0][2],

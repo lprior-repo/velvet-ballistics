@@ -22,6 +22,8 @@
 #[path = "extern_idempotency_replay_tracker.rs"]
 mod production;
 
+pub use vb_storage::JournalEvent;
+
 use vstd::prelude::*;
 
 verus! {

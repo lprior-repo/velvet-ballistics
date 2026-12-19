@@ -287,6 +287,33 @@ pub(super) fn replace_event(case: &OwnedCase, event: &JournalEvent) -> TestResul
     Ok(())
 }
 
+pub(super) fn truncate_events_after(
+    case: &OwnedCase,
+    seq: vb_storage::EventSeq,
+    last: vb_storage::EventSeq,
+) -> TestResult {
+    use vb_storage::constants;
+    let Some(first) = seq.get().checked_add(1) else {
+        return Ok(());
+    };
+    if first > last.get() {
+        return Ok(());
+    }
+    let db = fjall::Database::builder(case.directory.path()).open()?;
+    let rows = db.keyspace(
+        constants::KEYSPACE_RUN_EVENT,
+        fjall::KeyspaceCreateOptions::default,
+    )?;
+    for raw in first..=last.get() {
+        rows.remove(vb_storage::keys::run_event_key(
+            case.run,
+            vb_storage::EventSeq::new(raw),
+        )?)?;
+    }
+    db.persist(fjall::PersistMode::SyncAll)?;
+    Ok(())
+}
+
 pub(super) fn count(events: &[JournalEvent], predicate: impl Fn(&JournalEvent) -> bool) -> usize {
     events.iter().filter(|event| predicate(event)).count()
 }
@@ -369,7 +396,9 @@ pub(super) fn check_retry_history(
             _ => {}
         }
     }
-    ensure!(scheduled.next().is_none())?;
+    if let Some(extra) = scheduled.next() {
+        return Err(format!("unexpected extra action ticket: {extra:?}").into());
+    }
     let start = delayed
         .and_then(|i| i.checked_add(1))
         .ok_or("missing timer")?;

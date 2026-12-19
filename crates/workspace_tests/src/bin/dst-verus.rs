@@ -4,6 +4,8 @@
 mod identity;
 #[path = "dst-verus/retry.rs"]
 mod retry;
+#[path = "dst-verus/replay_tracker.rs"]
+mod replay_tracker;
 #[path = "dst-verus/terminal.rs"]
 mod terminal;
 #[path = "dst-verus/timer.rs"]
@@ -479,6 +481,11 @@ fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
         "runtime" => runtime(Path::new(caller), &source),
         "retry" => retry::check(Path::new(caller), &source),
         "retry_identity" => retry::identity(Path::new(caller), &source),
+        "replay_tracker" => replay_tracker::check(
+            Path::new(caller),
+            Path::new(proof),
+            Path::new(body),
+        ),
         "signal_mark" => signal_mark(Path::new(caller), &source),
         "step_budget" => step_budget(Path::new(caller), &source),
         "identity" => identity::check(Path::new(caller), &source),

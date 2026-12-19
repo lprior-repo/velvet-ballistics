@@ -83,20 +83,7 @@
       "events": [
         "RetryIssued",
         "Abandoned",
-        "HandlerStart",
-        "HandlerWrite",
-        "HandlerSucceeded",
-        "JoinStart",
-        "JoinWrite",
-        "JoinSucceeded",
-        "CopyStart",
-        "CopyWrite",
-        "CopySucceeded",
-        "RepeatStart",
-        "RepeatWrite",
-        "Backedge",
-        "BodyStart",
-        "FreshTicket"
+        "RunCancelled"
       ],
       "tickets": [
         [
@@ -108,11 +95,6 @@
           1,
           2,
           2
-        ],
-        [
-          5,
-          2,
-          3
         ]
       ]
     },
@@ -131,11 +113,7 @@
         "CopyStart",
         "CopyWrite",
         "CopySucceeded",
-        "ForeignCheck",
-        "RepeatWrite",
-        "Backedge",
-        "BodyStart",
-        "FreshTicket"
+        "ForeignCheck"
       ],
       "tickets": [
         [
@@ -147,11 +125,6 @@
           1,
           2,
           2
-        ],
-        [
-          5,
-          2,
-          3
         ]
       ]
     },
@@ -161,20 +134,7 @@
       "events": [
         "RetryIssued",
         "CapacityFailure",
-        "ForeignStart",
-        "HandlerWrite",
-        "HandlerSucceeded",
-        "JoinStart",
-        "JoinWrite",
-        "JoinSucceeded",
-        "CopyStart",
-        "CopyWrite",
-        "CopySucceeded",
-        "RepeatStart",
-        "RepeatWrite",
-        "Backedge",
-        "BodyStart",
-        "FreshTicket"
+        "ForeignStart"
       ],
       "tickets": [
         [
@@ -186,11 +146,6 @@
           1,
           2,
           2
-        ],
-        [
-          5,
-          2,
-          3
         ]
       ]
     },

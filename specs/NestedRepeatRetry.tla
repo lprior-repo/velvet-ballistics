@@ -1,9 +1,10 @@
 ---- MODULE NestedRepeatRetry ----
 EXTENDS Integers, Sequences, FiniteSets, TLC
 
-CONSTANTS OuterMax, InnerMax
+CONSTANTS OuterMax, InnerMax, HandlerEventBound
 ASSUME /\ OuterMax \in Nat \ {0}
        /\ InnerMax \in Nat \ {0}
+       /\ HandlerEventBound = 16
 
 VARIABLES outer, inner, pc, journal, executed, owner, offer, decision, quiet,
           handlerIndex, handlerPhase, handlerEvents, handlerOutcome
@@ -20,24 +21,39 @@ TimerBatch == <<"Failure", "Schedule">>
 IssueBatch == <<"Start", "Resolve", "Reissue">>
 HandlerOutcomes == {"Pending", "Accepted", "Blocked"}
 Route == [Handler |-> "Join", Join |-> "Copy", Copy |-> "Repeat", Repeat |-> "Body"]
+OwnedHandlerTrace ==
+    <<"RetryIssued", "CapacityFailure",
+      "HandlerStart", "HandlerWrite", "HandlerSucceeded",
+      "JoinStart", "JoinWrite", "JoinSucceeded",
+      "CopyStart", "CopyWrite", "CopySucceeded",
+      "RepeatStart", "RepeatWrite", "Backedge",
+      "BodyStart", "FreshTicket">>
 HandlerPhases == (DOMAIN Route) \cup {"Exhaust", "Fail", "Body", "Cold", "Reopened", "Done"}
 ControlEffects(node) == <<node \o "Start", node \o "Write", IF node = "Repeat" THEN "Backedge" ELSE node \o "Succeeded">>
+OwnsControl(node) ==
+    /\ node \in DOMAIN Route
+    /\ (node # "Handler" \/ handlerIndex # "foreign_handler")
+    /\ (node # "Repeat" \/ handlerIndex # "foreign_backedge")
 ControlReceipt(node) ==
     LET e == ControlEffects(node)
     IN CASE node = "Handler" /\ handlerIndex = "foreign_handler" -> [e EXCEPT ![1] = "ForeignStart"]
          [] node = "Repeat" /\ handlerIndex = "foreign_backedge" -> [e EXCEPT ![1] = "ForeignCheck"]
          [] OTHER -> e
-HandlerBatch(node) == CASE node = "Exhaust" -> <<"RetryIssued", IF handlerIndex = "abandoned" THEN "Abandoned" ELSE "CapacityFailure">>
+HandlerBatch(node) == CASE node = "Exhaust" -> IF handlerIndex = "abandoned"
+                                                    THEN <<"RetryIssued", "Abandoned", "RunCancelled">>
+                                                    ELSE <<"RetryIssued", "CapacityFailure">>
                         [] node = "Fail" -> <<"RunFailed", "RetryCheckpoint">>
                         [] node = "Body" -> <<"BodyStart", "FreshTicket">>
                         [] OTHER -> ControlReceipt(node)
-NextOwner(node) == CASE node = "Exhaust" -> IF handlerIndex = "unhandled" THEN "Fail" ELSE "Handler"
+NextOwner(node) == CASE node = "Exhaust" -> IF handlerIndex = "abandoned" THEN "Cold"
+                                                       ELSE IF handlerIndex = "unhandled" THEN "Fail" ELSE "Handler"
                      [] node \in {"Fail", "Body"} -> "Cold"
                      [] OTHER -> Route[node]
 RECURSIVE ReplayHandler(_, _, _)
 ReplayHandler(h, target, charge) ==
     IF target = "Body" THEN
         IF h = <<"BodyStart", "FreshTicket">> /\ charge = Cardinality(DOMAIN Route) THEN "Accepted" ELSE "Blocked"
+    ELSE IF ~OwnsControl(target) THEN "Blocked"
     ELSE IF Len(h) < 3 \/ SubSeq(h,1,3) # ControlEffects(target) THEN "Blocked"
     ELSE ReplayHandler(SubSeq(h,4,Len(h)), Route[target], charge + 1)
 ReplayOutcome(h) ==
@@ -141,9 +157,25 @@ StopFaults == ~quiet /\ quiet' = TRUE /\ UNCHANGED <<control, journal,
 HandlerStep ==
     /\ Local /\ pc = "Issued" /\ owner = "Live"
     /\ UNCHANGED <<control, journal, executed, owner, offer, decision, quiet, handlerIndex>>
-    /\ CASE handlerPhase \in (DOMAIN Route \cup {"Exhaust", "Fail", "Body"}) ->
+    /\ CASE handlerPhase = "Exhaust" ->
               /\ handlerEvents' = handlerEvents \o HandlerBatch(handlerPhase)
               /\ handlerPhase' = NextOwner(handlerPhase)
+              /\ UNCHANGED handlerOutcome
+         [] handlerPhase = "Fail" ->
+              /\ handlerEvents' = handlerEvents \o HandlerBatch(handlerPhase)
+              /\ handlerPhase' = "Cold"
+              /\ UNCHANGED handlerOutcome
+         [] handlerPhase = "Body" ->
+              /\ handlerEvents' = handlerEvents \o HandlerBatch(handlerPhase)
+              /\ handlerPhase' = "Cold"
+              /\ UNCHANGED handlerOutcome
+         [] handlerPhase \in DOMAIN Route ->
+              /\ handlerEvents' = handlerEvents \o
+                   IF OwnsControl(handlerPhase)
+                   THEN ControlEffects(handlerPhase)
+                   ELSE <<Head(ControlReceipt(handlerPhase))>>
+              /\ handlerPhase' = IF OwnsControl(handlerPhase)
+                                  THEN Route[handlerPhase] ELSE "Cold"
               /\ UNCHANGED handlerOutcome
          [] handlerPhase \in {"Cold", "Reopened"} ->
               /\ UNCHANGED handlerEvents
@@ -168,7 +200,8 @@ TypeOK ==
            /\ journal[i][4] = Batch(journal[i][1])
     /\ handlerIndex \in HandlerCases \cup {"charges"} /\ handlerPhase \in HandlerPhases
     /\ handlerOutcome \in HandlerOutcomes
-    /\ Len(handlerEvents) <= 16
+    /\ Len(OwnedHandlerTrace) = HandlerEventBound
+    /\ Len(handlerEvents) <= HandlerEventBound
 
 ExactCharge ==
     /\ executed = (IF owner = "Live" THEN ColdCharge(journal) ELSE -1)
@@ -210,11 +243,37 @@ HandlerTraceInvariant ==
     /\ Local /\ handlerPhase # "Exhaust" =>
            /\ pc = "Issued" /\ executed = 1
            /\ TicketRows(journal,0) = << <<1,1,1>>, <<1,2,2>> >>
-    /\ (ReplayOutcome(handlerEvents) = "Accepted") <=> (handlerIndex = "owned" /\ Len(handlerEvents) = 16)
+    /\ (ReplayOutcome(handlerEvents) = "Accepted") <=>
+         (handlerIndex = "owned" /\ handlerEvents = OwnedHandlerTrace)
     /\ handlerOutcome # "Pending" => (handlerOutcome = "Accepted" <=> handlerIndex = "owned")
+
+HandlerAuthority ==
+    /\ handlerOutcome = "Accepted" =>
+           /\ handlerIndex = "owned"
+           /\ handlerEvents = OwnedHandlerTrace
+           /\ handlerEvents[2] = "CapacityFailure"
+           /\ handlerEvents[5] = "HandlerSucceeded"
+           /\ handlerEvents[14] = "Backedge"
+           /\ handlerEvents[16] = "FreshTicket"
+    /\ handlerPhase = "Done" /\ handlerIndex \in (HandlerCases \ {"owned"}) =>
+           /\ handlerOutcome = "Blocked"
+           /\ ~("FreshTicket" \in {handlerEvents[i] : i \in DOMAIN handlerEvents})
+    /\ handlerPhase = "Done" /\ handlerIndex = "abandoned" =>
+           handlerEvents = <<"RetryIssued", "Abandoned", "RunCancelled">>
+    /\ handlerPhase = "Done" /\ handlerIndex = "foreign_handler" =>
+           handlerEvents = <<"RetryIssued", "CapacityFailure", "ForeignStart">>
+    /\ handlerPhase = "Done" /\ handlerIndex = "foreign_backedge" =>
+           handlerEvents = <<"RetryIssued", "CapacityFailure",
+                             "HandlerStart", "HandlerWrite", "HandlerSucceeded",
+                             "JoinStart", "JoinWrite", "JoinSucceeded",
+                             "CopyStart", "CopyWrite", "CopySucceeded", "ForeignCheck">>
+    /\ handlerPhase = "Done" /\ handlerIndex = "unhandled" =>
+           /\ handlerEvents = <<"RetryIssued", "CapacityFailure", "RunFailed", "RetryCheckpoint">>
 
 ReopenIsStable ==
     [][handlerPhase = "Reopened" => UNCHANGED <<handlerEvents, handlerOutcome>>]_vars
+HandlerRecoveryIsReadOnly ==
+    [][(handlerPhase = "Cold" \/ handlerPhase = "Reopened") => UNCHANGED <<handlerEvents, journal>>]_vars
 HandlerCasesComplete == Local => <> (handlerPhase = "Done")
 
 RecoveryIsReadOnly ==
@@ -231,5 +290,5 @@ ExportOracle ==
     /\ handlerPhase \in {"Reopened", "Done"} =>
          PrintT(<<"NESTED_REPEAT_RETRY", "handler", handlerIndex, handlerPhase,
                   handlerOutcome = "Accepted", handlerEvents, TicketRows(journal,0),
-                  IF Len(handlerEvents) = 16 THEN <<executed + Cardinality(DOMAIN Route), 2, 3>> ELSE <<>>>>)
+                  IF Len(handlerEvents) = HandlerEventBound THEN <<executed + Cardinality(DOMAIN Route), 2, 3>> ELSE <<>>>>)
 ====

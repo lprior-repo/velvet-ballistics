@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use super::super::case::{SOURCE, replace_event};
+use super::super::case::{SOURCE, replace_event, truncate_events_after};
 use super::{
     OTHER_RUN, OwnedCase, RETRY_ONLY_SOURCE, RUN, TestResult, action_step, pending_action,
     retry_timer, wait_for_retry,
@@ -53,7 +53,12 @@ pub(super) fn expected(
     let mut rows = oracle.handler_cases.iter().filter(|row| row.case == name);
     let row = rows.next().ok_or("missing handler decision")?;
     ensure!(rows.next().is_none())?;
-    super::super::case::check_retry_history(case, events, &row.tickets, &oracle.batches)?;
+    let history_tickets: &[_] = if name == "abandoned" || name == "foreign_handler" || name == "foreign_backedge" {
+        &row.tickets[..2]
+    } else {
+        &row.tickets
+    };
+    super::super::case::check_retry_history(case, events, history_tickets, &oracle.batches)?;
     let start = events
         .iter()
         .position(|event| {
@@ -92,6 +97,7 @@ pub(super) fn expected(
                 "CapacityFailure"
             }
             JournalEvent::ActionAbandoned { ticket, .. } if *ticket == retry => "Abandoned",
+            JournalEvent::RunCancelled { .. } => "RunCancelled",
             JournalEvent::RunFailedEvent { attempt: 1, .. } => "RunFailed",
             JournalEvent::RetryCheckpoint {
                 step,
@@ -176,11 +182,11 @@ fn control_effect(
         if *step == action {
             return Ok("BodyStart");
         }
-        let (foreign, other) = owners(case, action, true)?;
-        if *step == foreign {
+        let (foreign_handler, foreign_control) = owners(case, action, true)?;
+        if *step == foreign_handler {
             return Ok("ForeignStart");
         }
-        if *step == other {
+        if *step == foreign_control {
             return Ok("ForeignCheck");
         }
     }
@@ -218,9 +224,17 @@ fn unhandled_exhaustion_stays_terminal_after_reopen() -> TestResult {
             .iter()
             .any(|e| matches!(e, JournalEvent::RunFailedEvent { .. }))
     )?;
+    try_assert_eq!(
+        events
+            .iter()
+            .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
+            .count(),
+        2
+    )?;
     drop(runtime);
     drop(journal);
     let accepted = expected("unhandled", &case, retry, &events)?;
+    try_assert_eq!(accepted, false)?;
     for _ in 0..2 {
         let (journal, runtime) = case.open()?;
         let product = runtime.recover_product(case.run)?;
@@ -239,7 +253,7 @@ fn unhandled_exhaustion_stays_terminal_after_reopen() -> TestResult {
     Ok(())
 }
 
-fn owners(case: &OwnedCase, step: StepIdx, other: bool) -> TestResult<(StepIdx, StepIdx)> {
+pub(super) fn owners(case: &OwnedCase, step: StepIdx, other: bool) -> TestResult<(StepIdx, StepIdx)> {
     let nodes = (0..case.workflow.node_count()).map(StepIdx::new);
     let action = nodes
         .clone()
@@ -259,7 +273,7 @@ fn owners(case: &OwnedCase, step: StepIdx, other: bool) -> TestResult<(StepIdx, 
     Ok((handler, control))
 }
 
-fn cut(
+pub(super) fn cut(
     events: &[JournalEvent],
     case: &OwnedCase,
     retry: ActionTicket,
@@ -310,8 +324,147 @@ fn cut(
     Ok((event, reason.to_owned()))
 }
 
+fn ticket_count(events: &[JournalEvent]) -> usize {
+    events
+        .iter()
+        .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
+        .count()
+}
+
+fn step_started_prefix(
+    case: &OwnedCase,
+    journal: &FjallJournal,
+    runtime: &mut Runtime,
+    target: StepIdx,
+    bound: usize,
+) -> TestResult<Vec<JournalEvent>> {
+    for _ in 0..bound {
+        let events = journal.events_for_run_full(case.run)?;
+        if events.iter().any(
+            |event| matches!(event, JournalEvent::StepStarted { step, .. } if *step == target),
+        ) {
+            return Ok(events);
+        }
+        runtime.tick_all()?;
+    }
+    Err(format!("step {target:?} did not start within the bounded drive").into())
+}
+
 #[test]
-fn cold_handler_recovery_refuses_abandon_and_foreign_ownership() -> TestResult {
+fn abandoned_retry_has_no_handler_authority_and_cold_recovery_is_read_only() -> TestResult {
+    let case = OwnedCase::new(RUN)?;
+    let step = action_step(&case)?;
+    let bound = usize::from(case.workflow.node_count())
+        .checked_mul(64)
+        .ok_or("drive bound")?;
+    let (journal, mut runtime) = case.activate()?;
+    let first = pending_action(&mut runtime, &journal, &case, step, bound)?;
+    runtime.fail_action(first, ActionFailure::from(ActionFailureCode::Timeout))?;
+    runtime.tick_all()?;
+    let before_retry = journal.events_for_run_full(case.run)?;
+    let timer = retry_timer(&before_retry, first)?;
+    let retry = wait_for_retry(&mut runtime, &journal, &case, step, &timer)?;
+    runtime.cancel_run(case.run)?;
+    runtime.tick_all()?;
+    let events = journal.events_for_run_full(case.run)?;
+    ensure!(events.iter().any(
+        |event| matches!(event, JournalEvent::ActionAbandoned { ticket, .. } if *ticket == retry)
+    ))?;
+    ensure!(events.iter().any(|event| matches!(event, JournalEvent::RunCancelled { .. })))?;
+    let accepted = expected("abandoned", &case, retry, &events)?;
+    try_assert_eq!(accepted, false)?;
+    try_assert_eq!(ticket_count(&events), 2)?;
+    drop(runtime);
+    drop(journal);
+    for _ in 0..2 {
+        let (journal, runtime) = case.open()?;
+        let durable = journal.events_for_run_full(case.run)?;
+        try_assert_eq!(durable, events)?;
+        let product = runtime.recover_product(case.run)?;
+        try_assert_eq!(product.is_resumable(), false)?;
+        try_assert_eq!(product.cannot_resume_reason(), Some("terminal_state"))?;
+        ensure!(matches!(
+            runtime.recover_and_resume(case.run),
+            Err(RuntimeError::RecoveryCannotResume { .. })
+        ))?;
+        try_assert_eq!(
+            runtime.lookup_pending_action_ticket(case.run, u64::from(step.get())),
+            None
+        )?;
+        try_assert_eq!(journal.events_for_run_full(case.run)?, durable)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn foreign_handler_or_repeat_backedge_prefix_cannot_grant_authority() -> TestResult {
+    for name in ["foreign_handler", "foreign_backedge"] {
+        let source = SOURCE.replace("  - id: done\n", SECOND_REPEAT);
+        let case = OwnedCase::new_from_source(RUN, &source)?;
+        let step = action_step(&case)?;
+        let bound = usize::from(case.workflow.node_count())
+            .checked_mul(64)
+            .ok_or("drive bound")?;
+        let (journal, mut runtime) = case.activate()?;
+        let retry = exhaust(&case, &journal, &mut runtime, step, bound)?;
+        let (handler, control) = owners(&case, step, false)?;
+        let target = if name == "foreign_handler" { handler } else { control };
+        let events = step_started_prefix(&case, &journal, &mut runtime, target, bound)?;
+        let (mut event, reason) = cut(&events, &case, retry, name)?;
+        let last = events.last().ok_or("missing durable prefix")?.seq();
+        let JournalEvent::StepStarted { step: replaced, .. } = &mut event else {
+            return Err("ownership cut was not a step start".into());
+        };
+        let (foreign_handler, foreign_control) = owners(&case, retry.step, true)?;
+        *replaced = if name == "foreign_handler" {
+            foreign_handler
+        } else {
+            foreign_control
+        };
+        drop(runtime);
+        drop(journal);
+        replace_event(&case, &event)?;
+        truncate_events_after(&case, event.seq(), last)?;
+        let mut durable: Vec<_> = events
+            .into_iter()
+            .filter(|saved| saved.seq() <= event.seq())
+            .collect();
+        let saved = durable
+            .iter_mut()
+            .find(|saved| saved.seq() == event.seq())
+            .ok_or("missing ownership cut")?;
+        *saved = event.clone();
+        try_assert_eq!(durable.last(), Some(&event))?;
+        try_assert_eq!(ticket_count(&durable), 2)?;
+        try_assert_eq!(expected(name, &case, retry, &durable)?, false)?;
+        for _ in 0..2 {
+            let (journal, runtime) = case.open()?;
+            let before = journal.events_for_run_full(case.run)?;
+            try_assert_eq!(before, durable)?;
+            let result = runtime.recover_product(case.run);
+            try_assert_eq!(result.as_ref().is_ok_and(|product| product.is_resumable()), false)?;
+            let Err(RuntimeError::Recovery { error }) = result else {
+                return Err(format!("{name}: unexpected recovery product: {result:?}").into());
+            };
+            if !error.contains(&reason) {
+                return Err(format!("{name}: expected {reason}, got {error}").into());
+            }
+            try_assert_eq!(
+                runtime.recover_and_resume(case.run),
+                Err(RuntimeError::Recovery { error })
+            )?;
+            try_assert_eq!(
+                runtime.lookup_pending_action_ticket(case.run, u64::from(step.get())),
+                None
+            )?;
+            try_assert_eq!(journal.events_for_run_full(case.run)?, before)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn cold_handler_recovery_refuses_forged_ticket_history_after_abandon_and_foreign_ownership() -> TestResult {
     for name in ["abandoned", "foreign_handler", "foreign_backedge"] {
         let case =
             OwnedCase::new_from_source(RUN, &SOURCE.replace("  - id: done\n", SECOND_REPEAT))?;
@@ -331,15 +484,15 @@ fn cold_handler_recovery_refuses_abandon_and_foreign_ownership() -> TestResult {
             .find(|e| e.seq() == event.seq())
             .ok_or("missing cut row")?;
         *replaced = event;
-        let accepted = expected(name, &case, retry, &durable)?;
         for _ in 0..2 {
             let (journal, runtime) = case.open()?;
             try_assert_eq!(journal.events_for_run_full(case.run)?, durable)?;
             ensure!(
                 matches!(durable.last(), Some(JournalEvent::ActionScheduledTicket {ticket, ..}) if *ticket == third)
             )?;
+            try_assert_eq!(ticket_count(&durable), 3)?;
             let result = runtime.recover_product(case.run);
-            try_assert_eq!(result.as_ref().is_ok_and(|p| p.is_resumable()), accepted)?;
+            try_assert_eq!(result.as_ref().is_ok_and(|p| p.is_resumable()), false)?;
             let Err(RuntimeError::Recovery { error }) = result else {
                 return Err(format!("{name}: unexpected product: {result:?}").into());
             };

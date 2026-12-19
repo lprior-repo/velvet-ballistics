@@ -152,11 +152,27 @@ fn nested_retry_exhaustion_executes_local_handler_before_next_repeat_activation(
             product.boundary_kind(),
             vb_runtime::recovery::RecoveredRunBoundaryKind::PendingAction
         )?;
+        let cold_ticket = product
+            .pending_action_ticket()
+            .ok_or("pending action ticket missing from recovery product")?;
+        try_assert_eq!(cold_ticket, third)?;
+        try_assert_eq!(
+            (cold_ticket.seq, cold_ticket.fencing_token, cold_ticket.attempt),
+            (third.seq, third.fencing_token, third.attempt)
+        )?;
         runtime.recover_and_resume(RUN)?;
         runtime.tick_all()?;
+        let recovered_ticket = runtime
+            .lookup_pending_action_ticket(RUN, u64::from(step.get()))
+            .ok_or("pending action ticket missing after recovery")?;
+        try_assert_eq!(recovered_ticket, third)?;
         try_assert_eq!(
-            runtime.lookup_pending_action_ticket(RUN, u64::from(step.get())),
-            Some(third)
+            (
+                recovered_ticket.seq,
+                recovered_ticket.fencing_token,
+                recovered_ticket.attempt
+            ),
+            (third.seq, third.fencing_token, third.attempt)
         )?;
         try_assert_eq!(runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(), frame)?;
         try_assert_eq!(runtime.inspect_run_state(RUN)?.store.checkpoint_v1(), store)?;

@@ -290,6 +290,13 @@ pub(super) fn inventory() -> Result<(), String> {
 }
 
 pub(super) fn replay_network(path: &Path) -> Result<(), String> {
+    super::replay_exact::check_bindings(
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../specs/tla/LifecycleNetwork.tla"
+        )),
+        super::replay_exact::NETWORK_ACTION_BINDINGS,
+    )?;
     replay_archive(
         path,
         "--test=dst_lifecycle_network",
@@ -299,6 +306,13 @@ pub(super) fn replay_network(path: &Path) -> Result<(), String> {
 }
 
 pub(super) fn replay_ipc(path: &Path) -> Result<(), String> {
+    super::replay_exact::check_bindings(
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../specs/tla/IpcDurability.tla"
+        )),
+        super::replay_exact::IPC_ACTION_BINDINGS,
+    )?;
     replay_archive(
         path,
         "--test=dst_ingress",

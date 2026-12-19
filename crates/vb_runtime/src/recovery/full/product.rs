@@ -173,6 +173,13 @@ impl ResumableRecoveryProduct {
     }
 
     #[must_use]
+    pub fn pending_action_ticket(&self) -> Option<vb_core::ActionTicket> {
+        self.boundary
+            .pending_action_ticket()
+            .map(|ticket| ticket.ticket())
+    }
+
+    #[must_use]
     pub(crate) fn into_recover_command(self) -> crate::shard::types::RecoverRunCommand {
         let command = crate::shard::types::RecoverRunCommand::new(
             self.run,

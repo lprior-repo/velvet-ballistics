@@ -54,6 +54,17 @@ awk -v name=cancelled_resume_exception '$1 == name && $2 == "..." {action=1; nex
 grep -Fq 'Violation: safety_failure (violates: invalid_target, cancelled_resume_exception)' "$work/invalid-journal.log"
 printf 'Veil rejected misclassified cancelled resume; counterexample: %s\n' "$work/invalid-journal.log"
 
+"$work/replace-once" verification/veil/JournalCommands.lean "$work/InvalidJournalRetry.lean" \
+    'requested = retry ∧ old = failed' \
+    'requested = retry ∧ old = cancelled'
+if bash "$lake" lean "$work/InvalidJournalRetry.lean" -- -DwarningAsError=true > "$work/invalid-journal-retry.log" 2>&1; then
+    printf 'Veil accepted a retry from a cancelled lifecycle\n' >&2
+    exit 1
+fi
+awk -v name=accepted_has_append '$1 == name && $2 == "..." {action=1; next} action {if ($0 ~ /Counterexample \(WP\):/) found=1; action=0} END {exit !found}' "$work/invalid-journal-retry.log"
+grep -Fq 'Violation: safety_failure (violates: accepted_has_append, cancelled_resume_exception)' "$work/invalid-journal-retry.log"
+printf 'Veil rejected retry from Cancelled; counterexample: %s\n' "$work/invalid-journal-retry.log"
+
 bash "$lake" lean RuntimeOwners.lean -- -DwarningAsError=true | tee "$work/owners.log"
 grep -Fxq 'Initialization must establish the invariant:' "$work/owners.log"
 for obligation in doesNotThrow owner_stable refusal_preserves_state checked_out_owner_retained \

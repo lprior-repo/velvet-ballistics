@@ -4,69 +4,9 @@
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
-#[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ActionId(pub u16);
-
-impl ActionId {
-    pub const fn new(value: u16) -> Self {
-        Self(value)
-    }
-    pub const fn get(self) -> u16 {
-        self.0
-    }
-}
-
-#[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct StepIdx(pub u16);
-
-impl StepIdx {
-    pub const fn new(value: u16) -> Self {
-        Self(value)
-    }
-    pub const fn get(self) -> u16 {
-        self.0
-    }
-}
-
-#[repr(transparent)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct SlotIdx(pub u16);
-
-impl SlotIdx {
-    pub const fn new(value: u16) -> Self {
-        Self(value)
-    }
-    pub const fn get(self) -> u16 {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ActionTicket {
-    pub run: u64,
-    pub seq: u64,
-    pub run_attempt: u16,
-    pub attempt: u16,
-    pub capacity: u16,
-    pub fencing_token: u64,
-    pub idempotency_key: u128,
-    pub action: ActionId,
-    pub step: StepIdx,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WorkflowDigest(pub [u8; 32]);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Taint {
-    Clean,
-    DerivedFromSecret,
-    Secret,
-    Random,
-    TimeDependent,
-}
+pub use vb_core::{ActionId, ActionTicket, SlotIdx, StepIdx, Taint, WorkflowDigest};
+#[path = "../../../crates/vb_storage/src/recovery/retry_identity_kernel.rs"]
+mod retry_identity_kernel;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum RecoveryError {
@@ -114,7 +54,72 @@ pub(crate) enum ActionReplayEffect {
     Duplicate,
 }
 
+fn identity(
+    ticket: &ActionTicket,
+    input: SlotIdx,
+    output: SlotIdx,
+) -> retry_identity_kernel::Identity {
+    retry_identity_kernel::Identity {
+        run: ticket.run.get(),
+        incarnation: ticket.run_attempt,
+        capacity: ticket.capacity,
+        sequence: ticket.seq.get(),
+        key: ticket.idempotency_key,
+        input: input.get(),
+        output: output.get(),
+    }
+}
+
 impl ActionReplayTracker {
+    pub(crate) fn observe_new_invocation(
+        &mut self,
+        prefix: &[crate::JournalEvent],
+        event: &crate::JournalEvent,
+        plan: Option<&vb_core::CompiledWorkflow>,
+    ) {
+        let Some(plan) = plan else { return };
+        let previous = prefix.last();
+        let (
+            Some(crate::JournalEvent::StepStarted {
+                run,
+                step,
+                attempt,
+                seq: start,
+            }),
+            crate::JournalEvent::ActionScheduledTicket {
+                run: scheduled_run,
+                seq,
+                ticket,
+                input,
+                output,
+                action_abi_digest,
+            },
+        ) = (previous, event)
+        else {
+            return;
+        };
+        let key = (ticket.action, ticket.step);
+        let Some(old) = self.scheduled_tickets.get(&key) else {
+            return;
+        };
+        if self.completed_envelopes.get(&key).is_some_and(|end| end.ticket == old.ticket)
+            && !self.failed.contains(&key)
+            && *scheduled_run == *run && ticket.run == *run && ticket.step == *step
+            && start.get().checked_add(1) == Some(seq.get())
+            && ticket.run_attempt == *attempt && ticket.run_attempt == old.ticket.run_attempt
+            && ticket.run == old.ticket.run && ticket.attempt == 1
+            && ticket.capacity == old.ticket.capacity && ticket.seq > old.ticket.seq
+            && old.input == *input && old.output == *output && old.action_abi_digest == *action_abi_digest
+            && vb_core::action::action_ticket_has_valid_key(*ticket)
+            && plan.node(*step).is_some_and(|node| node.output.slot() == Some(*output) && matches!(node.kind, vb_core::CompiledNodeKind::Do { action, input: slot } if action == ticket.action && slot == *input))
+            && crossed_repeat(prefix, plan, old.ticket)
+        {
+            self.completed.remove(&key);
+            self.completed_envelopes.remove(&key);
+            self.scheduled_tickets.remove(&key);
+        }
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -298,15 +303,44 @@ impl Default for ActionReplayTracker {
     }
 }
 
+fn crossed_repeat(
+    history: &[crate::JournalEvent],
+    plan: &vb_core::CompiledWorkflow,
+    previous: ActionTicket,
+) -> bool {
+    use crate::JournalEvent as E;
+    let mut crossed = false;
+    let mut next_start = None;
+    for event in history.iter().rev() {
+        match event {
+            E::ActionCompletedEnvelope { ticket, .. } if ticket.step == previous.step => {
+                return crossed && *ticket == previous;
+            }
+            E::StepStarted { step, attempt, .. } => next_start = Some((*step, *attempt)),
+            E::StepSucceeded { step, .. } => {
+                if let Some(region) = plan.loop_region(*step) {
+                    crossed |= next_start == Some((region.body(), previous.run_attempt))
+                        && region.body() <= previous.step
+                        && previous.step < region.control()
+                        && matches!(
+                            plan.node(*step).map(|n| &n.kind),
+                            Some(vb_core::CompiledNodeKind::RepeatCheck { .. })
+                        );
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 impl ActionReplayTracker {
     pub(crate) fn authorize_retry(
         &mut self,
         timer: &vb_storage::retry_timer::RetryTimerV1,
     ) -> RecoveryResult<()> {
-        timer
-            .validate()
-            .map_err(|_| invalid(ActionTicket::from_actual(timer.failed_ticket)))?;
-        let ticket = ActionTicket::from_actual(timer.failed_ticket);
+        timer.validate().map_err(|_| invalid(timer.failed_ticket))?;
+        let ticket = timer.failed_ticket;
         let key = (ticket.action, ticket.step);
         if !self.failed.contains(&key)
             || self.completed.contains(&key)
@@ -351,7 +385,7 @@ impl ActionReplayTracker {
             || old.input != input
             || old.output != output
             || old.action_abi_digest != abi
-            || !vb_core::action::action_ticket_has_valid_key(ticket.into_actual())
+            || !vb_core::action::action_ticket_has_valid_key(ticket)
         {
             return Err(invalid(ticket));
         }
@@ -369,31 +403,3 @@ fn invalid(ticket: ActionTicket) -> RecoveryError {
     }
 }
 
-impl ActionTicket {
-    fn from_actual(ticket: vb_core::ActionTicket) -> Self {
-        Self {
-            run: ticket.run.get(),
-            seq: ticket.seq.get(),
-            action: ActionId::new(ticket.action.get()),
-            step: StepIdx::new(ticket.step.get()),
-            run_attempt: ticket.run_attempt,
-            attempt: ticket.attempt,
-            capacity: ticket.capacity,
-            fencing_token: ticket.fencing_token,
-            idempotency_key: ticket.idempotency_key,
-        }
-    }
-    fn into_actual(self) -> vb_core::ActionTicket {
-        vb_core::ActionTicket {
-            run: vb_core::RunId::new(self.run),
-            seq: vb_core::SeqNo::new(self.seq),
-            action: vb_core::ActionId::new(self.action.get()),
-            step: vb_core::StepIdx::new(self.step.get()),
-            run_attempt: self.run_attempt,
-            attempt: self.attempt,
-            capacity: self.capacity,
-            fencing_token: self.fencing_token,
-            idempotency_key: self.idempotency_key,
-        }
-    }
-}

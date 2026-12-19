@@ -117,6 +117,9 @@ kernel="$storage/recovery/retry_identity_kernel.rs"
 check_binding source retry_identity "$storage/recovery/retry_authority.rs" "$proof" "$kernel"
 verify_production_body retry_identity "$proof" "$kernel" production::accepts retry_identity_contract
 strong_files+=("verification/verus/retry_identity.rs")
+proof="$VERIFICATION_DIR/idempotency_replay_tracker.rs"
+mirror="$VERIFICATION_DIR/production_inner/action_replay_tracker_production.rs"
+check_binding source replay_tracker "$storage/recovery/retry_authority.rs" "$proof" "$mirror"
 core="$REPO_ROOT/crates/vb_core/src"
 proof="$VERIFICATION_DIR/step_state_machine.rs"
 check_binding source signal_mark "$core/engine/step.rs" "$proof" "$core/engine/signals/outcome.rs"

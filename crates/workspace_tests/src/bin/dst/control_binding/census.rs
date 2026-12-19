@@ -1,5 +1,5 @@
 use super::source::{excluded, scan_lenient};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use syn::{FnArg, ImplItem, Item, Pat, Type};
 
@@ -143,13 +143,20 @@ pub(super) fn functions(root: &Path) -> Result<Vec<Function>, String> {
 }
 
 pub(super) struct Row {
-    key: String,
-    bound: bool,
-    tla: String,
-    test: String,
-    reason: String,
-    count: usize,
-    digest: String,
+    pub(super) key: String,
+    pub(super) bound: bool,
+    pub(super) tla: String,
+    pub(super) test: String,
+    pub(super) reason: String,
+    pub(super) count: usize,
+    pub(super) digest: String,
+}
+
+pub(super) struct Binding {
+    pub(super) source_id: String,
+    pub(super) census_key: String,
+    pub(super) model: String,
+    pub(super) verification: String,
 }
 
 pub(super) fn parse(text: &str) -> Result<Vec<Row>, String> {
@@ -249,7 +256,6 @@ pub(super) fn assign<'a>(
             unbound.len(),
             unbound
                 .iter()
-                .take(60)
                 .copied()
                 .collect::<Vec<_>>()
                 .join(", ")
@@ -323,12 +329,34 @@ pub(super) fn render(rows: &[Row], assigned: &[Vec<&str>]) -> String {
     text
 }
 
-pub(super) fn check(root: &Path) -> Result<(), String> {
+pub(super) fn bindings(root: &Path) -> Result<Vec<Binding>, String> {
     let rows = parse(include_str!("../census.tsv"))?;
     validate(root, &rows, include_str!("../required.txt"))?;
     let ids = mutators(root)?;
     let assigned = assign(&rows, &ids)?;
-    verify(&rows, &assigned)
+    verify(&rows, &assigned)?;
+    let names: BTreeMap<&str, &str> = ids
+        .iter()
+        .map(|(id, name)| (id.as_str(), name.as_str()))
+        .collect();
+    let mut bindings = Vec::new();
+    for (row, row_ids) in rows.iter().zip(assigned) {
+        if !row.bound {
+            continue;
+        }
+        for source_id in row_ids {
+            if !names.contains_key(source_id) {
+                return Err(format!("census row {} assigned unknown mutator {source_id}", row.key));
+            }
+            bindings.push(Binding {
+                source_id: source_id.to_owned(),
+                census_key: row.key.clone(),
+                model: row.tla.clone(),
+                verification: row.test.clone(),
+            });
+        }
+    }
+    Ok(bindings)
 }
 
 pub(super) fn sync(root: &Path) -> Result<String, String> {
