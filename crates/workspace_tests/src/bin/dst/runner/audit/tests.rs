@@ -68,6 +68,16 @@ fn manifest_is_unique_nonblank_and_matches_the_reviewed_set() {
 }
 
 #[test]
+fn exact_replay_rejection_controls_are_required() {
+    for name in [
+        "replay_rejects_a_dropped_tla_action_mapping",
+        "replay_rejects_effect_reordering_with_the_same_final_state",
+    ] {
+        assert!(REQUIRED.lines().any(|required| required == name), "{name}");
+    }
+}
+
+#[test]
 fn every_required_replay_resists_omission_and_equal_count_substitution() {
     for name in REQUIRED.lines() {
         let others = REQUIRED

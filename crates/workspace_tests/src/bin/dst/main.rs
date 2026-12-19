@@ -21,6 +21,7 @@ use std::{
 const HELP: &str = "cargo dst [check|release|verify]
   check                    workspace simulations and boundary checks
   inventory                check dispatch and replay control and journal outcomes
+  replay-controls          demonstrate exact-replay rejection controls (not release evidence)
   handler-graph            print production handler edges and ordered operations for review
   engine-graph             print compiled node handlers and production module identities
   decoder-graph            print journal decoder stages, refusals and production identities
@@ -140,6 +141,7 @@ fn run(args: &[&str]) -> Result<(), String> {
     match args {
         [] | ["check"] => runner::campaign(&plan(1, false, false)?, CampaignMode::Check),
         ["inventory"] => runner::inventory(),
+        ["replay-controls"] => runner::replay_controls(),
         ["handler-graph"] => control_binding::print_graph(runner::root()),
         ["engine-graph"] => control_binding::print_engine(runner::root()),
         ["decoder-graph"] => control_binding::print_decoder(runner::root()),
