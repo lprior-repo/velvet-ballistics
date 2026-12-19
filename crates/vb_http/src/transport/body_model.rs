@@ -49,6 +49,89 @@ fn apply(body: &mut Body, declared: Option<usize>, event: Completion) -> Result<
     ))
 }
 
+struct Reads<'a> {
+    remaining: &'a [Completion],
+    offset: usize,
+    calls: usize,
+}
+
+impl io::Read for Reads<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.calls += 1;
+        let Some((event, rest)) = self.remaining.split_first() else {
+            return Err(io::Error::other("read after terminal completion"));
+        };
+        self.remaining = rest;
+        assert_eq!(buffer.len(), event.request, "{event:?}");
+        let n = event.read.map_err(io::Error::from)?;
+        let end = self.offset + n;
+        let data = DATA.get(self.offset..end).ok_or(ErrorKind::InvalidInput)?;
+        buffer
+            .get_mut(..n)
+            .ok_or(ErrorKind::InvalidInput)?
+            .copy_from_slice(data);
+        self.offset = end;
+        Ok(n)
+    }
+}
+
+fn replay_reader(declared: Option<usize>, used: usize, event: Completion, row: &str) -> Result {
+    let mut fields = row.rsplit('|');
+    let next = fields
+        .next()
+        .ok_or("missing body length")?
+        .parse::<usize>()?;
+    let phase = fields.next().ok_or("missing body outcome")?;
+    let prefix = Completion {
+        at: Duration::ZERO,
+        request: LIMIT + 1,
+        read: Ok(used),
+    };
+    let eof = Completion {
+        at: Duration::ZERO,
+        request: LIMIT + 1 - next,
+        read: Ok(0),
+    };
+    let tape = [prefix, event, eof];
+    let start = usize::from(used == 0);
+    let (stop, terminal) = if phase == "Read" {
+        let key = format!(
+            "{}|{next}|{}|Eof|0|",
+            declared.unwrap_or(LIMIT + 1),
+            eof.request
+        );
+        let outcome = ROWS
+            .lines()
+            .find_map(|line| line.strip_prefix(&key))
+            .and_then(|tail| tail.split_once('|'))
+            .ok_or("missing TLC EOF successor")?
+            .0;
+        (3, outcome)
+    } else {
+        (2, phase)
+    };
+    let mut reads = Reads {
+        remaining: tape.get(start..stop).ok_or("invalid HTTP read trace")?,
+        offset: 0,
+        calls: 0,
+    };
+    let result = super::body::read_body(&mut reads, LIMIT, declared);
+    assert!(
+        reads.remaining.is_empty(),
+        "HTTP adapter skipped a read: {row}"
+    );
+    assert_eq!(reads.calls, stop - start, "HTTP read past terminal: {row}");
+    let expected = match terminal {
+        "Done" => Ok(DATA.get(..next).ok_or("invalid final body")?),
+        "BodyLimit" => Err(AttemptFailure::BodyLimit),
+        "Timeout" => Err(AttemptFailure::Timeout),
+        "Transport" => Err(AttemptFailure::Transport),
+        _ => return Err(format!("invalid terminal outcome: {terminal}").into()),
+    };
+    assert_eq!(result.as_deref().map_err(|error| *error), expected, "{row}");
+    Ok(())
+}
+
 #[test]
 fn http_body_replays_tlc_completions() -> Result {
     let mut actual = BTreeSet::new();
@@ -71,15 +154,14 @@ fn http_body_replays_tlc_completions() -> Result {
                     assert!(ROWS.lines().any(|expected| expected == row), "{row}");
                     assert_eq!(body.bytes.len(), used);
                 }
-                actual.insert(apply(
-                    &mut body,
-                    declared,
-                    Completion {
-                        at: Duration::ZERO,
-                        request,
-                        read,
-                    },
-                )?);
+                let event = Completion {
+                    at: Duration::ZERO,
+                    request,
+                    read,
+                };
+                let row = apply(&mut body, declared, event)?;
+                replay_reader(declared, used, event, &row)?;
+                actual.insert(row);
             }
         }
     }

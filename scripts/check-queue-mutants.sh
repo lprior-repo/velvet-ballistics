@@ -124,3 +124,14 @@ check_mutant success_before_output \
         }' \
     '1|1|0|StepBudgetExhausted|SP-|11;22;L0;-|S;C;S;-|B0,Y0:2,W2=L0@S|L[11@S,22@C]' \
     'expected BuildList|BuildList|1|1|0|StepBudgetExhausted|SP-|11;22;L0;-|S;C;S;-|B0,W2=L0@S,Y0:2|L[11@S,22@C]'
+
+baseline crates/vb_http/src/transport/body.rs \
+    transport::body_model::http_body_replays_tlc_completions 'HTTP adapter skipped a read: ' \
+    -p vb_http --lib
+check_mutant skip_body_probe \
+    'let completion = reader.read(destination);' \
+    'if body.bytes.len() == limit {
+            return Ok(body.bytes);
+        }
+        let completion = reader.read(destination);' \
+    '4|0|4|Chunk|3|Read|3'
