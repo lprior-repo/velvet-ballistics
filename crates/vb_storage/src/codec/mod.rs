@@ -75,12 +75,11 @@ pub fn decode_record<T>(
 where
     T: DeserializeOwned + EnforceKindParity,
 {
-    let header = decode_record_header(bytes, expected_magic, max_payload_len)?;
-    if header.record_kind == RecordKind::RunContinuation.id() {
+    let checked = self::payload::CheckedHeader::parse(bytes, expected_magic, max_payload_len)?;
+    if checked.header().record_kind == RecordKind::RunContinuation.id() {
         return Err(JournalError::InvalidEvent);
     }
-    let (envelope, payload) =
-        self::payload::decode_record_payload(bytes, expected_magic, max_payload_len)?;
+    let (envelope, payload) = checked.into_payload()?;
     let (value, remainder) = T::decode_payload(&envelope, payload)?;
     if !remainder.is_empty() {
         return Err(JournalError::PostcardDecodeFailed(
@@ -169,6 +168,9 @@ pub(crate) fn validate_replayed_event(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod decode_model;
 
 #[cfg(test)]
 mod tests;

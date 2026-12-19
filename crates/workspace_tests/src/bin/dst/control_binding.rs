@@ -4,6 +4,7 @@ use std::path::Path;
 
 use syn::Item;
 
+mod decoder;
 mod dispatch;
 pub(super) mod engine;
 mod ipc;
@@ -32,6 +33,11 @@ pub(super) fn print_graph(root: &Path) -> Result<(), String> {
         &root.join(commands),
     )?;
     print_rows(dispatch::graph(root, &variants)?)
+}
+
+pub(super) fn print_decoder(root: &Path) -> Result<(), String> {
+    check_source_paths(root)?;
+    print_rows(decoder::graph(root)?)
 }
 
 pub(super) fn print_engine(root: &Path) -> Result<(), String> {
@@ -105,6 +111,7 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     dispatch::check(root, &domains.shard_commands)?;
     ipc::check(root)?;
     journal::check(root)?;
+    decoder::check(root)?;
     let fixture = fs::read_to_string(&fixture_path)
         .map_err(|error| format!("cannot read {}: {error}", fixture_path.display()))?;
     let expected = expected_domain(&domains)?;
@@ -138,8 +145,22 @@ fn check_source_paths(root: &Path) -> Result<(), String> {
             "crates/vb_core/src/workflow/mod.rs",
             &["lifecycle", "node_kind"][..],
         ),
-        ("crates/vb_storage/src/lib.rs", &["events", "recovery"][..]),
-        ("crates/vb_storage/src/events.rs", &["event"][..]),
+        (
+            "crates/vb_storage/src/lib.rs",
+            &["events", "recovery", "codec", "records"][..],
+        ),
+        (
+            "crates/vb_storage/src/events.rs",
+            &["event", "wire", "validity"][..],
+        ),
+        (
+            "crates/vb_storage/src/records.rs",
+            &["kind", "kind_magic"][..],
+        ),
+        (
+            "crates/vb_storage/src/codec/mod.rs",
+            &["payload", "validation", "header", "kind_parity"][..],
+        ),
         ("crates/vb_storage/src/recovery/mod.rs", &["replay"][..]),
         (
             "crates/vb_storage/src/recovery/replay/mod.rs",

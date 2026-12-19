@@ -253,6 +253,11 @@ pub(super) fn inventory() -> Result<(), String> {
             "--lib",
             "journal_projection_replays_all_events",
         ),
+        (
+            "vb_storage",
+            "--lib",
+            "codec::decode_model::journal_decode_replays_tlc_fault_pairs",
+        ),
         ("vb_runtime", "--lib", "handler_rearm_replays_tlc_ownership"),
         (
             "vb_ipc",
@@ -479,6 +484,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "queue::writer::queue_failure_tests::",
             "recovery_replay_model_compares_all_tlc_prefixes",
             "journal_projection_replays_all_events",
+            "codec::decode_model::journal_decode_replays_tlc_fault_pairs",
             "snapshot_tail_matches_full_journal",
         ],
     )?;

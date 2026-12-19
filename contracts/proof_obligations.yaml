@@ -457,12 +457,12 @@ obligations:
     files:
       - crates/vb_storage/src/codec/payload.rs
     required:
-      kani: kani_postcard_envelope_wire.rs::kani_harness_digest_before_postcard
-      tests: [digest_validated_before_decode]
+      kani: codec/payload.rs::kani_harness_digest_before_postcard
+      tests: [decode_rejects_mismatched_digest_in_header, journal_decode_replays_tlc_fault_pairs]
     commands:
-      - cargo kani --package vb_storage --features legacy-kani --harness kani_harness_digest_before_postcard
-      - cargo nextest run -p vb_storage digest
-    note: "Kani leg re-pointed 2026-11-12: kani_record_digest.rs never existed; the digest-before-decode property is the subject of kani_harness_digest_before_postcard in crates/vb_storage/src/verification/kani/kani_postcard_envelope_wire.rs. Kani run 2026-11-12 on this box FAILS pre-existing: 2 of 3302 checks failed (3300 undetermined) — blake3 __cpuid_count InlineAsm is unsupported by Kani, and the harness payload loop exceeds its #[kani::unwind(4)] bound; the harness assertions are undetermined, not passed. No vb_storage code changes in this branch, so the failure is independent of this re-point. Test leg covered by codec::tests::decode_rejects_mismatched_digest_in_header."
+      - cargo kani --lib -p vb_storage -j 1 --exact --harness codec::payload::kani_harness_digest_before_postcard --output-format regular
+      - cargo test -p vb_storage --lib -- decode_rejects_mismatched_digest_in_header journal_decode_replays_tlc_fault_pairs
+    note: "Kani checks payload admission at 0–4 physical bytes, arbitrary u32 declared length and two symbolic 32-byte digests, unwind 34. The hash output is external. JournalDecode replays real CRC32C and BLAKE3 on the AskTimedOut fault matrix."
 
   - id: VB-STORAGE-REPLAY-001
     section: [49, 68]

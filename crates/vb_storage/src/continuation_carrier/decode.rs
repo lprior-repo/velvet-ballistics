@@ -15,19 +15,15 @@ pub fn decode_owned_continuation<'a>(
     if record.len() > operation.record_limit {
         return Err(Error::Bound("whole_record").into());
     }
-    let envelope = crate::codec::decode_record_header(
+    let checked = crate::codec::payload::CheckedHeader::parse(
         record,
         crate::MAGIC_JOURNAL_EVENT,
         crate::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    if envelope.record_kind != 43 {
+    if checked.header().record_kind != crate::RecordKind::RunContinuation.id() {
         return Err(CarrierError::Identity("record kind"));
     }
-    let (_, payload) = crate::codec::payload::decode_record_payload(
-        record,
-        crate::MAGIC_JOURNAL_EVENT,
-        crate::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    )?;
+    let (envelope, payload) = checked.into_payload()?;
     let view = payload_view(payload, operation.record_limit)?;
     let (key_run, key_seq) = crate::keys::decode_run_event_key(key, expected_run)?;
     if view.header.run() != key_run

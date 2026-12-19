@@ -347,6 +347,12 @@ PROPERTIES
     EventualHistoryCompletion
 CFG
 
+check_model JournalDecode 572 411 vb_storage/tests/fixtures/journal_decode.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT Integrity
+PROPERTY Progress
+CFG
+
 check_model JournalProjection 148 111 vb_storage/tests/fixtures/journal_projection.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK ProjectionPrefix

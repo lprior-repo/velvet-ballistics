@@ -29,3 +29,9 @@ log=$(mktemp "$root/target/kani-frame/flags.XXXXXXXX")
 CARGO_TARGET_DIR="$root/target/kani-frame/build" cargo kani --lib -p vb_ipc -j 1 \
     --exact --harness "$capacity" --harness "$flags" --harness "$header" --default-unwind 20 --output-format regular 2>&1 | tee "$log"
 awk -v capacity="$capacity" -v flags="$flags" -v header="$header" -f scripts/kani-frame-results.awk "$log"
+
+decode=codec::payload::kani_harness_digest_before_postcard
+log=$(mktemp "$root/target/kani-frame/decode.XXXXXXXX")
+CARGO_TARGET_DIR="$root/target/kani-frame/build" cargo kani --lib -p vb_storage -j 1 \
+    --exact --harness "$decode" --output-format regular 2>&1 | tee "$log"
+awk -v decode="$decode" -f scripts/kani-frame-results.awk "$log"

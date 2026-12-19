@@ -1,5 +1,14 @@
 BEGIN {
-    if (flags != "") {
+    if (decode != "") {
+        required[decode, "digest input is the whole body"] = "SUCCESS"
+        required[decode, "hash only exact physical lengths"] = "SUCCESS"
+        required[decode, "only an intact body reaches the decoder"] = "SUCCESS"
+        required[decode, "maximum declared length refused"] = "SATISFIED"
+        required[decode, "trailing physical byte refused"] = "SATISFIED"
+        required[decode, "wrong digest refused"] = "SATISFIED"
+        required[decode, "empty verified body admitted"] = "SATISFIED"
+        required[decode, "full verified body admitted"] = "SATISFIED"
+    } else if (flags != "") {
         required[capacity, "capacity constructors preserve nonzero limits"] = "SUCCESS"
         required[capacity, "default payload cap is one MiB"] = "SUCCESS"
         required[capacity, "IPC payload limit and exact refusal"] = "SUCCESS"

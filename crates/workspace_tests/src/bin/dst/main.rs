@@ -22,6 +22,7 @@ const HELP: &str = "cargo dst [check|release|verify]
   inventory                check dispatch and replay control and journal outcomes
   handler-graph            print production handler edges and ordered operations for review
   engine-graph             print compiled node handlers and production module identities
+  decoder-graph            print journal decoder stages, refusals and production identities
   release                  check with 4096 runtime and 64 workflow seeds
   verify                   release plus TLC, Veil, Kani, Flux, Verus and mutation controls
   plan WORKERS             print seed allocations as JSON
@@ -138,6 +139,7 @@ fn run(args: &[&str]) -> Result<(), String> {
         ["inventory"] => runner::inventory(),
         ["handler-graph"] => control_binding::print_graph(runner::root()),
         ["engine-graph"] => control_binding::print_engine(runner::root()),
+        ["decoder-graph"] => control_binding::print_decoder(runner::root()),
         ["release"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Release),
         ["verify"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Verify),
         ["plan", workers] => {
