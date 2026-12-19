@@ -2,7 +2,7 @@ use super::*;
 use crate::run_compiled_runtime::secret_presence::AvailableNames;
 use vb_storage::journal::startup_discovery::StartupDiscoveryError;
 
-pub(super) const STARTUP_ENCODED_BYTE_SCAN_LIMIT: usize = 67_108_864;
+const STARTUP_ENCODED_BYTE_SCAN_LIMIT: usize = 67_108_864;
 
 pub(super) fn recover_startup(
     service: &IpcJournalService,

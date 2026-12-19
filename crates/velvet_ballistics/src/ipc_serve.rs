@@ -1,7 +1,7 @@
 use crate::app_impl::prelude::*;
 #[path = "ipc_serve/startup.rs"]
 mod startup;
-use startup::{recover_startup, STARTUP_ENCODED_BYTE_SCAN_LIMIT};
+use startup::recover_startup;
 
 pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> ExitCode {
     let journal = match vb_storage::FjallJournal::open(db, None) {
@@ -36,17 +36,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         Some(count) => count,
         None => NonZeroUsize::MIN,
     };
-    // Derive the runtime policy from the persisted admission so runs admitted under
-    // a non-Strict durability policy (e.g. `--durability journaled`) can be recovered
-    // here. Recovery validates each artifact's pinned policy against the runtime
-    // policy, so a mismatch would abort startup with `artifact structure validation
-    // failed`. A journal normally holds runs under a single policy; adopt the first
-    // admission's policy and fall back to Strict when none is found.
-    let persisted_policy = detect_admission_policy(&journal);
-    let config = vb_runtime::shard::ShardConfig {
-        policy: persisted_policy,
-        ..vb_runtime::shard::ShardConfig::default()
-    };
+    let config = vb_runtime::shard::ShardConfig::default();
     let mut runtime = match vb_runtime::runtime::Runtime::new(shard_count, config, runtime_journal)
     {
         Ok(runtime) => runtime,
@@ -244,31 +234,6 @@ fn decode_workflow_parts(
 }
 
 const STARTUP_HEADER_SCAN_LIMIT: usize = 65_536;
-
-/// Scan the journal for the first persisted run admission and adopt its runtime
-/// policy. Best-effort: a storage error or an empty journal leaves the Strict
-/// default, which is the prior behavior.
-fn detect_admission_policy(journal: &vb_storage::FjallJournal) -> vb_core::policy::RuntimePolicy {
-    let row_limit = match NonZeroUsize::new(STARTUP_HEADER_SCAN_LIMIT) {
-        Some(limit) => limit,
-        None => return vb_core::policy::RuntimePolicy::Strict,
-    };
-    let byte_limit = match NonZeroUsize::new(STARTUP_ENCODED_BYTE_SCAN_LIMIT) {
-        Some(limit) => limit,
-        None => return vb_core::policy::RuntimePolicy::Strict,
-    };
-    let mut detected = vb_core::policy::RuntimePolicy::Strict;
-    let _ = journal.try_for_each_startup_run_bounded(row_limit, byte_limit, |run| {
-        if let Ok(events) = journal.events_for_run_full(run)
-            && let Some(admission) =
-                vb_runtime::recovery::hydrate_run_admission_from_events(&events)
-        {
-            detected = admission.policy();
-        }
-        Ok::<_, std::convert::Infallible>(())
-    });
-    detected
-}
 
 impl IpcJournalService {
     fn flush_startup_journal(&self) -> Result<(), vb_runtime::RuntimeError> {
