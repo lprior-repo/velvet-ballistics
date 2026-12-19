@@ -2097,7 +2097,6 @@ dependencies = [
  "fjall",
  "mio",
  "postcard",
- "proc-macro2",
  "proptest",
  "quote",
  "rand",

@@ -125,14 +125,18 @@ pub(super) fn functions(root: &Path) -> Result<Vec<Function>, String> {
             if !base.join(entry).is_file() {
                 continue;
             }
-            scan_lenient(&base, entry, &mut |path: &std::path::Path, list: &[Item]| {
-                if !seen.insert(path.to_path_buf()) {
-                    return Ok(());
-                }
-                let relative = path.strip_prefix(&base).map_err(|e| e.to_string())?;
-                let prefix = format!("{name}/{}", relative.display());
-                items(&mut found, &prefix, "", list)
-            })?;
+            scan_lenient(
+                &base,
+                entry,
+                &mut |path: &std::path::Path, list: &[Item]| {
+                    if !seen.insert(path.to_path_buf()) {
+                        return Ok(());
+                    }
+                    let relative = path.strip_prefix(&base).map_err(|e| e.to_string())?;
+                    let prefix = format!("{name}/{}", relative.display());
+                    items(&mut found, &prefix, "", list)
+                },
+            )?;
         }
     }
     Ok(found)
@@ -338,6 +342,16 @@ pub(super) fn sync(root: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn macro_refusal_pins_mut_detection() {
+        let with_mut: syn::Macro = syn::parse_str("m!(fn f(x: &mut u8) {})").expect("macro");
+        assert!(refuse_macro("p", &[], &with_mut).is_err());
+        let without_mut: syn::Macro = syn::parse_str("m!(fn f(x: &u8) {})").expect("macro");
+        assert!(refuse_macro("p", &[], &without_mut).is_ok());
+        let mutate_word: syn::Macro = syn::parse_str("m!(fn mutate(x: &u8) {})").expect("macro");
+        assert!(refuse_macro("p", &[], &mutate_word).is_ok());
+    }
 
     fn ids(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter()
