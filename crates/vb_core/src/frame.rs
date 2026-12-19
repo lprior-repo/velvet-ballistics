@@ -24,11 +24,24 @@ pub struct RunFrame {
     cells: Box<[SlotCell]>,
 }
 
+fn assign_pc(current: &mut StepIdx, count: u16, target: StepIdx) -> Option<()> {
+    if target.get() >= count {
+        return None;
+    }
+    *current = target;
+    Some(())
+}
+
 include!("frame/parts/impl_001_construct.rs");
 include!("frame/parts/impl_002_accessors.rs");
 include!("frame/parts/impl_003_slots_taints.rs");
 include!("frame/parts/impl_004_state_machines.rs");
 include!("frame/parts/initialized_slot_entry.rs");
+
+#[cfg(test)]
+mod reuse_model;
+#[cfg(test)]
+mod slot_model;
 
 #[cfg(test)]
 #[path = "frame/tests_and_verification.rs"]

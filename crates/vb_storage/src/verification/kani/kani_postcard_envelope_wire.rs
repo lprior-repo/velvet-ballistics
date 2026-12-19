@@ -1,9 +1,8 @@
 #![forbid(unsafe_code)]
 #![cfg(kani)]
 
-use crate::codec::header::{decode_record_header, decode_record_header_unchecked_len};
+use crate::codec::header::decode_record_header;
 use crate::{
-    codec::payload::{decode_record_payload, verify_digest_match},
     constants::{
         CRC_OFFSET, CURRENT_SCHEMA_VERSION, DIGEST_BYTES, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         RECORD_HEADER_BYTES, RECORD_HEADER_LEN,
@@ -204,56 +203,5 @@ fn kani_harness_crc_before_digest() {
     kani::cover!(
         matches!(result, Err(JournalError::HeaderChecksumMismatch)),
         "CRC error path"
-    );
-}
-
-#[kani::proof]
-#[kani::unwind(4)]
-fn kani_harness_digest_before_postcard() {
-    let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    let valid_magic: u32 = kani::any();
-    let payload_len: u32 = kani::any();
-    kani::assume(payload_len as usize <= MAX_JOURNAL_EVENT_PAYLOAD_BYTES as usize);
-
-    header[0..4].copy_from_slice(&valid_magic.to_le_bytes());
-    header[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header[6..8].copy_from_slice(&RecordKind::RunAccepted.id().to_le_bytes());
-    header[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header[12..16].copy_from_slice(&payload_len.to_le_bytes());
-    header[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let payload: Vec<u8> = (0..payload_len as usize).map(|_| kani::any()).collect();
-    let correct_digest = blake3::hash(&payload);
-    header[24..24 + DIGEST_BYTES].copy_from_slice(correct_digest.as_bytes());
-
-    let crc = crc32c::crc32c(&header[..CRC_OFFSET]);
-    header[CRC_OFFSET..CRC_OFFSET.saturating_add(4)].copy_from_slice(&crc.to_le_bytes());
-
-    let wrong_payload: Vec<u8> = (0..payload_len as usize).map(|_| kani::any()).collect();
-    kani::assume(wrong_payload != payload);
-
-    let mut record_bytes = header.to_vec();
-    record_bytes.extend_from_slice(&wrong_payload);
-
-    let result = decode_record_payload(&record_bytes, valid_magic, DEFAULT_MAX_PAYLOAD);
-
-    match result {
-        Err(JournalError::PayloadDigestMismatch) => {
-            kani::cover!(
-                matches!(result, Err(JournalError::PayloadDigestMismatch)),
-                "PayloadDigestMismatch returned"
-            );
-        }
-        Err(JournalError::BadMagic { .. }) => {}
-        Err(JournalError::HeaderChecksumMismatch) => {}
-        Err(_) => {}
-        Ok(_) => {
-            kani::cover!(result.is_ok(), "decode succeeded (payload matched digest)");
-        }
-    }
-
-    kani::cover!(
-        matches!(result, Err(JournalError::PayloadDigestMismatch)),
-        "digest mismatch error"
     );
 }

@@ -24,10 +24,12 @@ check() {
     fi
 }
 handlers="$root/crates/vb_runtime/tests/fixtures/shard_handlers.tsv"
-awk -f "$root/scripts/handler-graph.awk" "$handlers" > ShardGraph.tla
-check HandlerClosure 332 301 <<'CFG'
+(cd "$root" && cargo dst handler-graph) > production.tsv
+diff -u "$handlers" production.tsv
+awk -f "$root/scripts/handler-graph.awk" production.tsv > ShardGraph.tla
+check HandlerClosure 335 304 <<'CFG'
 SPECIFICATION Spec
-INVARIANTS Bound StopOnly Restricted Parents
+INVARIANTS Bound StopOnly Restricted Parents GateRegistry
 PROPERTY Progress
 CFG
 awk -F '\t' 'BEGIN {print "ShardHandlerEdge\thandle_inspect\tstop_run"} {print}' "$handlers" |
@@ -39,6 +41,24 @@ if java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC -workers 1 -seed 0 -fp 0
     exit 1
 fi
 echo 'Killed: inspect reaches terminal mutation'
+awk -F '\t' '$1 != "ShardHandlerEdge" || $3 != "via_Continuation__resume"' "$handlers" |
+    awk -f "$root/scripts/handler-graph.awk" > ShardGraph.tla
+if java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC -workers 1 -seed 0 -fp 0 \
+    -config HandlerClosure.cfg HandlerClosure > mutant.log ||
+    ! grep -Fq 'Invariant Restricted is violated' mutant.log; then
+    tail -35 mutant.log >&2
+    exit 1
+fi
+echo 'Killed: recovery no longer reaches continuation'
+awk 'BEGIN {print "ShardGateSite\tfree__cleanup\tlegacy_clear"} {print}' "$handlers" |
+    awk -f "$root/scripts/handler-graph.awk" > ShardGraph.tla
+if java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC -workers 1 -seed 0 -fp 0 \
+    -config HandlerClosure.cfg HandlerClosure > mutant.log ||
+    ! grep -Fq 'Invariant GateRegistry is violated' mutant.log; then
+    tail -35 mutant.log >&2
+    exit 1
+fi
+echo 'Killed: unmodeled gate registry mutation'
 check StepState 5761 512 <<'CFG'
 SPECIFICATION Spec
 CONSTANTS

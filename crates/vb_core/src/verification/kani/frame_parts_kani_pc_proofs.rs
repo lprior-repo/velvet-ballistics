@@ -12,7 +12,7 @@
         let mut frame = frame.unwrap();
 
         let result = frame.set_pc(pc);
-        kani::assert(result.is_ok(), "set_pc with valid idx returns Ok");
+        kani::assert(result.is_ok() && frame.pc() == pc, "set_pc with valid idx commits");
     }
 
     #[kani::proof]
@@ -36,6 +36,15 @@
         kani::cover(accepted && initial != target, "PC advances");
         kani::cover(target.get() == 2, "PC exact upper bound refused");
         kani::cover(target.get() == u16::MAX, "PC maximum refused");
+        let count: u16 = kani::any();
+        let start = StepIdx::new(kani::any());
+        let mut position = start;
+        let assigned = assign_pc(&mut position, count, target);
+        let fits = target.get() < count;
+        kani::assert(assigned.is_some() == fits, "checked PC respects every step count");
+        kani::assert(position == if fits { target } else { start }, "checked PC preserves position on every refusal");
+        kani::cover(count == u16::MAX && target.get() == count - 1 && fits, "last representable step commits");
+        kani::cover(count > 2 && target.get() == count && start.get() < count && !fits, "larger frame rejects upper bound");
     }
 
     #[kani::proof]
@@ -80,6 +89,6 @@
         let mut frame = frame.unwrap();
 
         let result = frame.set_pc(pc);
-        kani::assert(result.is_err(), "set_pc with out-of-bounds idx returns Err");
+        kani::assert(matches!(result, Err(CoreError::InvalidProgramCounter { step }) if step == pc) && frame.pc() == StepIdx::ZERO, "out-of-bounds set_pc preserves PC");
     }
 

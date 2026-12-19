@@ -3,18 +3,15 @@ use crate::{
     constants::{DIGEST_BYTES, RECORD_HEADER_BYTES},
     error::JournalError,
     records::RecordKind,
-    types::RecordEnvelope,
+    types::{RecordEnvelope, RecordHeader},
 };
 
 pub fn verify_digest_match(
     payload: &[u8],
     expected_digest: [u8; DIGEST_BYTES],
 ) -> Result<(), JournalError> {
-    if blake3::hash(payload).as_bytes() == &expected_digest {
-        Ok(())
-    } else {
-        Err(JournalError::PayloadDigestMismatch)
-    }
+    check_digest(payload, &expected_digest, blake3::hash)
+        .map_err(|_| JournalError::PayloadDigestMismatch)
 }
 
 pub(crate) fn payload_len_u32(len: usize, max: u32) -> Result<u32, JournalError> {
@@ -53,35 +50,132 @@ pub(crate) fn encode_record_payload(
     Ok(encoded)
 }
 
-pub(crate) fn decode_record_payload(
-    bytes: &[u8],
-    expected_magic: u32,
-    max_payload_len: u32,
-) -> Result<(RecordEnvelope, &[u8]), JournalError> {
-    let header = decode_record_header(bytes, expected_magic, max_payload_len)?;
-    let payload_start =
-        usize::try_from(header.header_len).map_err(|_| JournalError::UnexpectedEof)?;
-    let payload_len_usize =
-        usize::try_from(header.payload_len).map_err(|_| JournalError::UnexpectedEof)?;
-    let payload_end = payload_start
-        .checked_add(payload_len_usize)
-        .ok_or(JournalError::UnexpectedEof)?;
-    let payload = bytes
-        .get(payload_start..payload_end)
-        .ok_or(JournalError::UnexpectedEof)?;
-    if bytes.len() != payload_end {
-        return Err(JournalError::PostcardDecodeFailed(
-            postcard::Error::DeserializeBadEncoding,
-        ));
+pub(crate) struct CheckedHeader<'a> {
+    header: RecordHeader,
+    body: &'a [u8],
+}
+
+impl<'a> CheckedHeader<'a> {
+    pub(crate) fn parse(bytes: &'a [u8], magic: u32, limit: u32) -> Result<Self, JournalError> {
+        let header = decode_record_header(bytes, magic, limit)?;
+        let body = bytes
+            .get(RECORD_HEADER_BYTES..)
+            .ok_or(JournalError::UnexpectedEof)?;
+        Ok(Self { header, body })
     }
-    verify_digest_match(payload, header.payload_digest)?;
-    Ok((
-        RecordEnvelope {
-            magic: header.magic,
-            schema_version: header.schema_version,
-            record_kind: header.record_kind,
-            sequence: header.sequence,
-        },
-        payload,
-    ))
+
+    pub(crate) fn header(&self) -> &RecordHeader {
+        &self.header
+    }
+
+    pub(crate) fn into_payload(self) -> Result<(RecordEnvelope, &'a [u8]), JournalError> {
+        let header = self.header;
+        let body = admit(
+            self.body,
+            header.payload_len,
+            &header.payload_digest,
+            blake3::hash,
+        )
+        .map_err(|reason| match reason {
+            Refusal::Short => JournalError::UnexpectedEof,
+            Refusal::Trailing => {
+                JournalError::PostcardDecodeFailed(postcard::Error::DeserializeBadEncoding)
+            }
+            Refusal::Digest => JournalError::PayloadDigestMismatch,
+        })?;
+        Ok((
+            RecordEnvelope {
+                magic: header.magic,
+                schema_version: header.schema_version,
+                record_kind: header.record_kind,
+                sequence: header.sequence,
+            },
+            body,
+        ))
+    }
+}
+
+enum Refusal {
+    Short,
+    Trailing,
+    Digest,
+}
+
+fn check_digest(
+    payload: &[u8],
+    expected: &[u8; DIGEST_BYTES],
+    hash: impl FnOnce(&[u8]) -> blake3::Hash,
+) -> Result<(), Refusal> {
+    if hash(payload).as_bytes() == expected {
+        Ok(())
+    } else {
+        Err(Refusal::Digest)
+    }
+}
+
+fn admit<'a>(
+    body: &'a [u8],
+    declared: u32,
+    expected: &[u8; DIGEST_BYTES],
+    hash: impl FnOnce(&[u8]) -> blake3::Hash,
+) -> Result<&'a [u8], Refusal> {
+    let len = usize::try_from(declared).map_err(|_| Refusal::Short)?;
+    match body.len().cmp(&len) {
+        std::cmp::Ordering::Less => Err(Refusal::Short),
+        std::cmp::Ordering::Greater => Err(Refusal::Trailing),
+        std::cmp::Ordering::Equal => {
+            check_digest(body, expected, hash)?;
+            Ok(body)
+        }
+    }
+}
+
+#[cfg(kani)]
+#[kani::proof]
+#[kani::unwind(34)]
+fn kani_harness_digest_before_postcard() {
+    let bytes: [u8; 4] = kani::any();
+    let size = usize::from(kani::any::<u8>()) % 5;
+    let declared: u32 = kani::any();
+    let stored: [u8; DIGEST_BYTES] = kani::any();
+    let actual: [u8; DIGEST_BYTES] = kani::any();
+    let mut hashed = None;
+    let body = &bytes[..size];
+    let result = admit(body, declared, &stored, |input| {
+        hashed = Some(input == body);
+        blake3::Hash::from_bytes(actual)
+    });
+    kani::assert(hashed != Some(false), "digest input is the whole body");
+    let mut same = true;
+    for i in 0..DIGEST_BYTES {
+        same &= stored[i] == actual[i];
+    }
+    kani::assert(
+        hashed.is_some() == (size as u32 == declared),
+        "hash only exact physical lengths",
+    );
+    let exact = if (size as u32) < declared {
+        matches!(result, Err(Refusal::Short))
+    } else if size as u32 > declared {
+        matches!(result, Err(Refusal::Trailing))
+    } else if !same {
+        matches!(result, Err(Refusal::Digest))
+    } else {
+        matches!(result, Ok(payload) if payload == body)
+    };
+    kani::assert(exact, "only an intact body reaches the decoder");
+    kani::cover!(
+        declared == u32::MAX && matches!(result, Err(Refusal::Short)),
+        "maximum declared length refused"
+    );
+    kani::cover!(
+        matches!(result, Err(Refusal::Trailing)),
+        "trailing physical byte refused"
+    );
+    kani::cover!(
+        matches!(result, Err(Refusal::Digest)),
+        "wrong digest refused"
+    );
+    kani::cover!(size == 0 && result.is_ok(), "empty verified body admitted");
+    kani::cover!(size == 4 && result.is_ok(), "full verified body admitted");
 }

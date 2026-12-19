@@ -134,6 +134,13 @@ verify_production_body taint "$proof" "$core/value/taint.rs" \
     least_upper_bound time_dependent_is_top clean_secret_preserves_secret clean_derived_preserves_derived
 strong_files+=("verification/verus/taint_lattice.rs")
 
+proof="$VERIFICATION_DIR/ipc_capacity_bounds.rs"
+ipc="$REPO_ROOT/crates/vb_ipc/src"
+check_binding source payload "$ipc/bounded.rs" "$proof" "$ipc/bounded/limits.rs"
+verify_production_body payload "$proof" "$ipc/bounded/limits.rs" \
+    limits::check admission increasing_limit
+strong_files+=("verification/verus/ipc_capacity_bounds.rs")
+
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT
 find "$VERIFICATION_DIR" -type f -name '*.rs' -print0 > "$manifest"

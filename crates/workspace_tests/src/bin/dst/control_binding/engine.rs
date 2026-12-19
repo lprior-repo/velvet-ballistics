@@ -153,13 +153,7 @@ fn production(root: &Path, rows: &mut BTreeSet<String>) -> Result<Routing, Strin
             if !sources.insert(relative.to_owned()) {
                 return Ok(());
             }
-            let mut hash = blake3::Hasher::new();
             for item in items {
-                if matches!(item, Item::Mod(module) if source::excluded(&module.attrs)) {
-                    continue;
-                }
-                hash.update(item.to_token_stream().to_string().as_bytes())
-                    .update(&[0]);
                 if let Item::Fn(function) = item {
                     bind_dispatch(relative, function, &mut routes)?;
                 }
@@ -167,7 +161,7 @@ fn production(root: &Path, rows: &mut BTreeSet<String>) -> Result<Routing, Strin
             rows.insert(format!(
                 "EngineSource\t{}\t{}",
                 relative.display(),
-                hash.finalize()
+                source::digest(items)
             ));
             Ok(())
         })?;

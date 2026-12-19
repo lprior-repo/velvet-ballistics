@@ -4,6 +4,7 @@ use std::path::Path;
 
 use syn::Item;
 
+mod decoder;
 mod dispatch;
 pub(super) mod engine;
 mod ipc;
@@ -32,6 +33,11 @@ pub(super) fn print_graph(root: &Path) -> Result<(), String> {
         &root.join(commands),
     )?;
     print_rows(dispatch::graph(root, &variants)?)
+}
+
+pub(super) fn print_decoder(root: &Path) -> Result<(), String> {
+    check_source_paths(root)?;
+    print_rows(decoder::graph(root)?)
 }
 
 pub(super) fn print_engine(root: &Path) -> Result<(), String> {
@@ -105,6 +111,7 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     dispatch::check(root, &domains.shard_commands)?;
     ipc::check(root)?;
     journal::check(root)?;
+    decoder::check(root)?;
     let fixture = fs::read_to_string(&fixture_path)
         .map_err(|error| format!("cannot read {}: {error}", fixture_path.display()))?;
     let expected = expected_domain(&domains)?;
@@ -138,14 +145,31 @@ fn check_source_paths(root: &Path) -> Result<(), String> {
             "crates/vb_core/src/workflow/mod.rs",
             &["lifecycle", "node_kind"][..],
         ),
-        ("crates/vb_storage/src/lib.rs", &["events", "recovery"][..]),
-        ("crates/vb_storage/src/events.rs", &["event"][..]),
+        (
+            "crates/vb_storage/src/lib.rs",
+            &["events", "recovery", "codec", "records"][..],
+        ),
+        (
+            "crates/vb_storage/src/events.rs",
+            &["event", "wire", "validity"][..],
+        ),
+        (
+            "crates/vb_storage/src/records.rs",
+            &["kind", "kind_magic"][..],
+        ),
+        (
+            "crates/vb_storage/src/codec/mod.rs",
+            &["payload", "validation", "header", "kind_parity"][..],
+        ),
         ("crates/vb_storage/src/recovery/mod.rs", &["replay"][..]),
         (
             "crates/vb_storage/src/recovery/replay/mod.rs",
             &["core"][..],
         ),
-        ("crates/vb_ipc/src/lib.rs", &["commands", "server"][..]),
+        (
+            "crates/vb_ipc/src/lib.rs",
+            &["commands", "server", "ingress", "bounded"][..],
+        ),
         (
             "crates/vb_ipc/src/server/mod.rs",
             &["dispatch", "connection_io", "handlers"][..],
@@ -177,57 +201,74 @@ fn check_source_paths(root: &Path) -> Result<(), String> {
     }
     let frame = parse_source(root, "crates/vb_core/src/frame.rs")?;
     require_include(&frame, "frame/parts/impl_004_state_machines.rs")?;
-    let accessors = "frame/parts/impl_002_accessors.rs";
-    require_include(&frame, accessors)?;
-    check_frame_accounting(
-        root,
-        &parse_source(&root.join("crates/vb_core/src"), accessors)?,
-    )?;
+    check_frame_operations(root, &frame)?;
     let file = parse_source(root, "crates/vb_runtime/src/shard/types.rs")?;
     require_include(&file, "types/runtime_state.rs")?;
     require_include(&file, "types/commands.rs")
 }
 
-fn check_frame_accounting(root: &Path, file: &syn::File) -> Result<(), String> {
-    let [Item::Impl(block)] = file.items.as_slice() else {
-        return Err("unexpected frame accounting items".into());
-    };
-    if !block.attrs.is_empty()
-        || block.trait_.is_some()
-        || *block.self_ty != syn::parse_quote!(RunFrame)
-    {
-        return Err("unbound frame accounting implementation".into());
-    }
-    let mut methods = BTreeSet::new();
-    for item in &block.items {
-        let syn::ImplItem::Fn(method) = item else {
-            return Err("unbound frame accounting item".into());
-        };
-        let receiver = method.sig.receiver().ok_or("unbound frame function")?;
-        if receiver.reference.is_none() || receiver.colon_token.is_some() {
-            return Err(format!("unsupported frame receiver: {}", method.sig.ident));
+fn check_frame_operations(root: &Path, frame: &syn::File) -> Result<(), String> {
+    let core = root.join("crates/vb_core/src");
+    for (part, fixture) in [
+        ("impl_001_construct", "frame_reuse"),
+        ("impl_002_accessors", "frame_accounting"),
+        ("impl_003_slots_taints", "frame_slots"),
+    ] {
+        let path = format!("frame/parts/{part}.rs");
+        require_include(frame, &path)?;
+        let source = parse_source(&core, &path)?;
+        let mut methods = BTreeSet::new();
+        for item in &source.items {
+            let Item::Impl(block) = item else { continue };
+            if !block.attrs.is_empty()
+                || block.trait_.is_some()
+                || *block.self_ty != syn::parse_quote!(RunFrame)
+            {
+                return Err(format!("unbound frame implementation in {part}"));
+            }
+            for member in &block.items {
+                let syn::ImplItem::Fn(method) = member else {
+                    return Err(format!("unexpected frame item in {part}"));
+                };
+                let name = method.sig.ident.to_string();
+                if let Some(receiver) = method.sig.receiver() {
+                    if receiver.reference.is_none() || receiver.colon_token.is_some() {
+                        return Err(format!("unsupported frame receiver: {name}"));
+                    }
+                    if receiver.mutability.is_none()
+                        && !matches!(name.as_str(), "read_slot" | "read_taint")
+                    {
+                        continue;
+                    }
+                }
+                if !method.attrs.is_empty() || !methods.insert(name.clone()) {
+                    return Err(format!("ambiguous frame operation: {name}"));
+                }
+                if name == "set_pc_checked"
+                    && method.block
+                        != syn::parse_quote!({ assign_pc(&mut self.pc, self.step_count, pc) })
+                {
+                    return Err("PC assignment bypasses the verified bounds".into());
+                }
+            }
         }
-        if receiver.mutability.is_some()
-            && (!method.attrs.is_empty() || !methods.insert(method.sig.ident.to_string()))
-        {
-            return Err(format!("ambiguous frame operation: {}", method.sig.ident));
+        let rows = fs::read_to_string(core.join(format!("../tests/fixtures/{fixture}.txt")))
+            .map_err(|e| e.to_string())?;
+        let mut bound = BTreeSet::new();
+        for row in rows.lines() {
+            bound.insert(
+                row.split('|')
+                    .nth(2)
+                    .ok_or("invalid frame operation row")?
+                    .to_owned(),
+            );
         }
-    }
-    let rows = fs::read_to_string(root.join("crates/vb_core/tests/fixtures/frame_accounting.txt"))
-        .map_err(|error| error.to_string())?;
-    let mut bound = BTreeSet::new();
-    for row in rows.lines() {
-        let method = row
-            .split('|')
-            .nth(2)
-            .ok_or("invalid frame accounting row")?;
-        bound.insert(method.to_owned());
-    }
-    if methods != bound {
-        return Err(format!(
-            "unbound frame operations: {:?}",
-            methods.symmetric_difference(&bound)
-        ));
+        if methods.is_empty() || methods != bound {
+            return Err(format!(
+                "unbound {part} operations: {:?}",
+                methods.symmetric_difference(&bound)
+            ));
+        }
     }
     Ok(())
 }

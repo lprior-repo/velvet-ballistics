@@ -1,5 +1,19 @@
 BEGIN {
-    if (flags != "") {
+    if (decode != "") {
+        required[decode, "digest input is the whole body"] = "SUCCESS"
+        required[decode, "hash only exact physical lengths"] = "SUCCESS"
+        required[decode, "only an intact body reaches the decoder"] = "SUCCESS"
+        required[decode, "maximum declared length refused"] = "SATISFIED"
+        required[decode, "trailing physical byte refused"] = "SATISFIED"
+        required[decode, "wrong digest refused"] = "SATISFIED"
+        required[decode, "empty verified body admitted"] = "SATISFIED"
+        required[decode, "full verified body admitted"] = "SATISFIED"
+    } else if (flags != "") {
+        required[capacity, "capacity constructors preserve nonzero limits"] = "SUCCESS"
+        required[capacity, "default payload cap is one MiB"] = "SUCCESS"
+        required[capacity, "IPC payload limit and exact refusal"] = "SUCCESS"
+        required[capacity, "maximum payload exactly fits"] = "SATISFIED"
+        required[capacity, "maximum payload refused"] = "SATISFIED"
         required[header, "magic first"] = "SUCCESS"
         required[header, "version before body"] = "SUCCESS"
         required[header, "reserved before payload"] = "SUCCESS"
@@ -28,6 +42,10 @@ BEGIN {
 function core_properties() {
     required[pc, "PC disposition identifies rejected target"] = "SUCCESS"
     required[pc, "PC commit is atomic"] = "SUCCESS"
+    required[pc, "checked PC respects every step count"] = "SUCCESS"
+    required[pc, "checked PC preserves position on every refusal"] = "SUCCESS"
+    required[pc, "last representable step commits"] = "SATISFIED"
+    required[pc, "larger frame rejects upper bound"] = "SATISFIED"
     required[pc, "PC advances"] = "SATISFIED"
     required[pc, "PC exact upper bound refused"] = "SATISFIED"
     required[pc, "PC maximum refused"] = "SATISFIED"

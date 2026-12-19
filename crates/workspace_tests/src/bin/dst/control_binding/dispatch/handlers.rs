@@ -1,3 +1,6 @@
+mod borrowed;
+mod gate_sites;
+
 use super::super::source::{excluded, scan};
 use quote::ToTokens;
 use std::{
@@ -12,12 +15,21 @@ use syn::{
 pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSet<String>, String> {
     let mut methods = BTreeMap::new();
     let base = root.join("crates/vb_runtime/src/shard");
-    scan(&base, "mod.rs", &mut |_, items| {
+    let mut helpers = borrowed::Borrowed::default();
+    let mut graph = BTreeSet::new();
+    let mut sources = BTreeSet::new();
+    scan(&base, "mod.rs", &mut |path, items| {
+        if sources.insert(path.to_path_buf()) {
+            let key = path.strip_prefix(&base).map_err(|e| e.to_string())?;
+            let digest = super::super::source::digest(items);
+            graph.insert(format!("ShardSource\t{}\t{digest}", key.display()));
+        }
+        gate_sites::collect(items, &mut graph)?;
+        helpers.collect(path, items, &mut methods)?;
         collect_methods(items, &mut methods)
     })?;
     check_schedule(&methods)?;
     let mut rows = BTreeSet::new();
-    let mut graph = BTreeSet::new();
     let mut pending = Vec::new();
     for route in routes.iter() {
         let mut fields = route.split('\t');
@@ -88,6 +100,14 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
             ));
         }
         graph.insert(format!("ShardHandlerNode\t{caller}\t{}", method.digest));
+        for handoff in &method.calls.handoffs {
+            if caller == "commit_gate_failure" && handoff == "append_pair" {
+                continue;
+            }
+            let callee = helpers.resolve(handoff)?;
+            graph.insert(format!("ShardHandlerEdge\t{caller}\t{callee}"));
+            pending.push(callee.to_owned());
+        }
         for callee in &method.calls.targets {
             if !methods.contains_key(callee) {
                 return Err(format!("unresolved self call {caller}::{callee}"));
@@ -274,38 +294,108 @@ impl Method {
 struct Calls {
     targets: BTreeSet<String>,
     opaque: Option<String>,
+    borrowed: Option<String>,
+    aliases: Vec<String>,
+    handoffs: BTreeSet<String>,
 }
 
-fn self_receiver(mut expr: &Expr) -> bool {
-    loop {
-        expr = match expr {
-            Expr::Paren(e) => &e.expr,
-            Expr::Group(e) => &e.expr,
-            Expr::Reference(e) => &e.expr,
-            Expr::Unary(e) if matches!(e.op, syn::UnOp::Deref(_)) => &e.expr,
-            Expr::Path(p) => return p.path.is_ident("self"),
-            _ => return false,
-        };
+impl Calls {
+    fn shard(&self, mut expr: &Expr) -> bool {
+        loop {
+            expr = match expr {
+                Expr::Paren(e) => &e.expr,
+                Expr::Group(e) => &e.expr,
+                Expr::Reference(e) => &e.expr,
+                Expr::Unary(e) if matches!(e.op, syn::UnOp::Deref(_)) => &e.expr,
+                Expr::Path(p) => {
+                    return p.path.is_ident(self.borrowed.as_deref().unwrap_or("self"))
+                        || self.aliases.iter().any(|s| p.path.is_ident(s.as_str()));
+                }
+                _ => return false,
+            };
+        }
+    }
+
+    fn handoff(&mut self, name: &str, args: &syn::punctuated::Punctuated<Expr, syn::Token![,]>) {
+        for (i, arg) in args.iter().enumerate() {
+            if self.shard(arg) {
+                if i == 0 {
+                    self.handoffs.insert(name.to_owned());
+                } else {
+                    self.opaque = Some(format!("shard argument {i} to {name}"));
+                }
+            }
+        }
     }
 }
 
 impl<'ast> Visit<'ast> for Calls {
+    fn visit_block(&mut self, block: &'ast syn::Block) {
+        let scope = self.aliases.len();
+        visit::visit_block(self, block);
+        self.aliases.truncate(scope);
+    }
+
+    fn visit_local(&mut self, local: &'ast syn::Local) {
+        visit::visit_local(self, local);
+        if let Some(init) = &local.init
+            && self.shard(&init.expr)
+        {
+            match &local.pat {
+                syn::Pat::Ident(i) => self.aliases.push(i.ident.to_string()),
+                _ => self.opaque = Some("complex shard alias".into()),
+            }
+        }
+    }
+
+    fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+        if let Expr::Path(p) = &*call.func {
+            let mut parts = p.path.segments.iter().rev();
+            if let Some(f) = parts.next() {
+                match parts.next() {
+                    Some(owner)
+                        if owner.ident == "Shard"
+                            || (self.borrowed.is_none() && owner.ident == "Self") => {}
+                    Some(owner) => {
+                        self.handoff(&format!("{}__{}", owner.ident, f.ident), &call.args)
+                    }
+                    None => self.handoff(&f.ident.to_string(), &call.args),
+                }
+            }
+        } else if call.args.iter().any(|a| self.shard(a)) {
+            self.opaque = Some("indirect shard call".into());
+        }
+        visit::visit_expr_call(self, call);
+    }
+
     fn visit_expr_if(&mut self, branch: &'ast syn::ExprIf) {
         if !excluded(&branch.attrs) {
             visit::visit_expr_if(self, branch);
         }
     }
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-        if self_receiver(&call.receiver) {
+        let scope = self.aliases.len();
+        if self.shard(&call.receiver) {
             self.targets.insert(call.method.to_string());
+            if call.method == "fail_gate_run" {
+                if let Some(Expr::Closure(c)) = call.args.last()
+                    && let Some(syn::Pat::Ident(i)) = c.inputs.first()
+                {
+                    self.aliases.push(i.ident.to_string());
+                } else {
+                    self.opaque = Some("unbound gate failure callback".into());
+                }
+            }
         }
+        self.handoff(&call.method.to_string(), &call.args);
         visit::visit_expr_method_call(self, call);
+        self.aliases.truncate(scope);
     }
 
     fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
         let mut segments = path.path.segments.iter().rev();
         if let (Some(method), Some(owner)) = (segments.next(), segments.next())
-            && (owner.ident == "Self" || owner.ident == "Shard")
+            && ((self.borrowed.is_none() && owner.ident == "Self") || owner.ident == "Shard")
         {
             self.targets.insert(method.ident.to_string());
         }
@@ -345,7 +435,11 @@ impl<'ast> Visit<'ast> for Calls {
             .tokens
             .to_string()
             .split(|c: char| !c.is_alphanumeric() && c != '_')
-            .any(|s| matches!(s, "self" | "Self" | "Shard"))
+            .any(|s| {
+                matches!(s, "self" | "Self" | "Shard")
+                    || self.borrowed.as_deref() == Some(s)
+                    || self.aliases.iter().any(|a| a == s)
+            })
         {
             self.opaque = Some(name);
         }

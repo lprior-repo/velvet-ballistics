@@ -36,6 +36,8 @@ storage=crates/vb_storage/src
 unsupported="$storage/recovery/types/unsupported.rs"
 retry_id=verification/verus/retry_identity.rs
 kernel="$storage/recovery/retry_identity_kernel.rs"
+ipc=crates/vb_ipc/src
+payload=verification/verus/ipc_capacity_bounds.rs
 step_budget=verification/verus/step_budget.rs
 taint=verification/verus/taint_lattice.rs
 core=crates/vb_core/src
@@ -47,7 +49,8 @@ schedule="$shard/lifecycle/timer_resolution.rs"
 restore="$shard/lifecycle/chunk_001/resume_helpers.rs"
 mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
 mkdir -p "$work/$frame/parts"
-for file in "$identity" "$admission.rs" "$admission/identity.rs" "$refinement" "${admission%/*}.rs" \
+for file in "$ipc/lib.rs" "$ipc/bounded.rs" "$ipc/bounded/limits.rs" "$payload" \
+    "$identity" "$admission.rs" "$admission/identity.rs" "$refinement" "${admission%/*}.rs" \
     "$recovery" "$storage/lib.rs" "$storage/recovery/mod.rs" "$storage/recovery/types/mod.rs" "$unsupported" \
     "$retry_id" "$kernel" "$storage/recovery/retry_authority.rs" "$storage/recovery/types/replay.rs" \
     verification/verus/step_state_machine.rs "$core/engine/step.rs" "$core/engine/signals/outcome.rs" \
@@ -122,6 +125,7 @@ postcondition_mutant() {
     mv original.rs "$body"
 }
 
+postcondition_mutant "$payload" "$ipc/bounded/limits.rs" 'actual > limit' 'actual >= limit' 'payload rejects exact fit'
 postcondition_mutant verification/verus/step_state_machine.rs "$core/engine/signals/outcome.rs" \
     'EngineSignal::AwaitingAsk => Some(StepState::Asking)' 'EngineSignal::AwaitingAsk => Some(StepState::Waiting)' 'ask mapped to wait'
 postcondition_mutant "$step_budget" "$core/engine/signals/budget.rs" \
@@ -171,6 +175,11 @@ expect_rejected_binding() {
     fi
     echo "Killed: $1"
 }
+
+cp "$ipc/bounded.rs" original.rs
+replace_once "$ipc/bounded.rs" 'limits::check(payload.len(), max.get())' 'limits::check(payload.len(), usize::MAX)'
+expect_rejected_binding 'payload bypasses configured limit' 'payload limit wiring mismatch'
+mv original.rs "$ipc/bounded.rs"
 
 cp "$core/engine/step.rs" original.rs
 replace_once "$core/engine/step.rs" 'run.write_step_state(pc, state)?;' 'run.mark_succeeded(pc)?;'
@@ -416,6 +425,7 @@ decoy_module() {
     rm "verification/verus/$module.rs"
 }
 
+decoy_module "$payload" "$ipc/bounded/limits.rs" limits payload
 decoy_module "$proof" "$group/selection.rs" selection queue
 decoy_module "$reservations" "$budget/dimension.rs" dimension reservation
 decoy_module "$timer" "$shard/timer_authority.rs" authority timer

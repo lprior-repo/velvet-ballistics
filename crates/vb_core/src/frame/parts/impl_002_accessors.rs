@@ -70,11 +70,7 @@ impl RunFrame {
     }
 
     pub(crate) fn set_pc_checked(&mut self, pc: StepIdx) -> Option<()> {
-        if pc.as_usize() >= usize::from(self.step_count) {
-            return None;
-        }
-        self.pc = pc;
-        Some(())
+        assign_pc(&mut self.pc, self.step_count, pc)
     }
 
     pub fn charge_executed(&mut self, steps: u64) -> CoreResult<()> {

@@ -15,6 +15,18 @@ pub(super) fn excluded(attrs: &[syn::Attribute]) -> bool {
     })
 }
 
+pub(super) fn digest(items: &[Item]) -> blake3::Hash {
+    let mut hash = blake3::Hasher::new();
+    for item in items {
+        if matches!(item, Item::Mod(module) if excluded(&module.attrs)) {
+            continue;
+        }
+        hash.update(item.to_token_stream().to_string().as_bytes())
+            .update(&[0]);
+    }
+    hash.finalize()
+}
+
 type Visitor<'a> = dyn FnMut(&Path, &[Item]) -> Result<(), String> + 'a;
 
 pub(super) fn scan(base: &Path, name: &str, visit: &mut Visitor<'_>) -> Result<(), String> {
