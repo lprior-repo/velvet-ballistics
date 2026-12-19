@@ -114,6 +114,15 @@ fn seed_startup_run(
     run: RunId,
     pending: bool,
 ) -> TestResult<Option<vb_core::ActionTicket>> {
+    seed_startup_run_with_policy(service, run, pending, RuntimePolicy::Strict)
+}
+
+fn seed_startup_run_with_policy(
+    service: &IpcJournalService,
+    run: RunId,
+    pending: bool,
+    policy: RuntimePolicy,
+) -> TestResult<Option<vb_core::ActionTicket>> {
     let workflow = startup_workflow(pending)?;
     let digest = workflow.digest();
     let contracts: Box<[ActionContract]> = if pending {
@@ -124,14 +133,17 @@ fn seed_startup_run(
     vb_storage::submit_artifact_with_contracts(
         &service.journal,
         &workflow,
-        RuntimePolicy::Strict,
+        policy,
         &contracts,
     )?;
     let journal =
         vb_runtime::journal::StorageRuntimeJournal::shared_journaled(Arc::clone(&service.journal));
     let mut producer = vb_runtime::runtime::Runtime::new(
         NonZeroUsize::MIN,
-        vb_runtime::shard::ShardConfig::default(),
+        vb_runtime::shard::ShardConfig {
+            policy,
+            ..vb_runtime::shard::ShardConfig::default()
+        },
         journal,
     )
     .map_err(|error| format!("valid test configuration: {error:?}"))?;
@@ -154,6 +166,47 @@ fn seed_startup_run(
         .put_run_header(&startup_header(run, digest))?;
     service.journal.persist_strict()?;
     Ok(ticket)
+}
+
+#[test]
+fn startup_recovers_journaled_admission_by_deriving_runtime_policy() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let service = startup_service(dir.path())?;
+    let run = RunId::new(51);
+    check_condition!(
+        seed_startup_run_with_policy(&service, run, false, RuntimePolicy::Journaled)?.is_none()
+    );
+
+    // The persisted admission pins Journaled; startup must adopt it, not the Strict default.
+    check_assert_eq!(detect_admission_policy(&service.journal), RuntimePolicy::Journaled);
+
+    // Pre-fix behavior: a Strict runtime rejects the pinned-Journaled artifact as malformed.
+    let mut strict_runtime = startup_runtime(&service)?;
+    check_condition!(matches!(
+        recover_startup(&service, &mut strict_runtime, STARTUP_HEADER_SCAN_LIMIT),
+        Err(
+            vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(
+                vb_runtime::RuntimeError::Recovery { .. }
+            )
+        )
+    ));
+
+    // Fixed behavior: a runtime built on the derived policy recovers the run end to end.
+    let derived = detect_admission_policy(&service.journal);
+    let journal = vb_runtime::journal::RuntimeJournalConfig::new(
+        vb_storage::DurabilityProfile::Journaled,
+    )
+    .shared_journal(Arc::clone(&service.journal), Arc::clone(&service.queue))?;
+    let mut derived_runtime = vb_runtime::runtime::Runtime::new(
+        NonZeroUsize::MIN,
+        vb_runtime::shard::ShardConfig {
+            policy: derived,
+            ..vb_runtime::shard::ShardConfig::default()
+        },
+        journal,
+    )?;
+    recover_startup(&service, &mut derived_runtime, STARTUP_HEADER_SCAN_LIMIT)?;
+    Ok(())
 }
 
 #[test]
