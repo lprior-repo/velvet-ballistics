@@ -4,6 +4,7 @@ use std::path::Path;
 
 use syn::Item;
 
+mod body;
 mod decoder;
 mod dispatch;
 pub(super) mod engine;
@@ -33,6 +34,11 @@ pub(super) fn print_graph(root: &Path) -> Result<(), String> {
         &root.join(commands),
     )?;
     print_rows(dispatch::graph(root, &variants)?)
+}
+
+pub(super) fn print_body(root: &Path) -> Result<(), String> {
+    check_source_paths(root)?;
+    print_rows(body::graph(root)?)
 }
 
 pub(super) fn print_decoder(root: &Path) -> Result<(), String> {
@@ -112,6 +118,7 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     ipc::check(root)?;
     journal::check(root)?;
     decoder::check(root)?;
+    body::check(root)?;
     let fixture = fs::read_to_string(&fixture_path)
         .map_err(|error| format!("cannot read {}: {error}", fixture_path.display()))?;
     let expected = expected_domain(&domains)?;
@@ -166,6 +173,8 @@ fn check_source_paths(root: &Path) -> Result<(), String> {
             "crates/vb_storage/src/recovery/replay/mod.rs",
             &["core"][..],
         ),
+        ("crates/vb_http/src/lib.rs", &["transport", "limits"][..]),
+        ("crates/vb_http/src/transport.rs", &["body"][..]),
         (
             "crates/vb_ipc/src/lib.rs",
             &["commands", "server", "ingress", "bounded"][..],

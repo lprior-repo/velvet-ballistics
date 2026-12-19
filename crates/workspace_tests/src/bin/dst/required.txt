@@ -189,6 +189,8 @@ shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts
 runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect
 runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes
 engine::drive::tests::cat_handled_rearm::handler_rearm_replays_tlc_ownership
+transport::body_model::http_body_replays_tlc_completions
+transport::tests::body_framing_and_encoding_failures_remain_typed
 codec::decode_model::journal_decode_replays_tlc_fault_pairs
 events::journal_projection_tests::journal_projection_replays_all_events
 shard::lifecycle::tests::recover_command_model::recover_command_replays_tlc_outcomes
