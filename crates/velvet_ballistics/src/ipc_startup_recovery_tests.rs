@@ -114,6 +114,15 @@ fn seed_startup_run(
     run: RunId,
     pending: bool,
 ) -> TestResult<Option<vb_core::ActionTicket>> {
+    seed_startup_run_with_policy(service, run, pending, RuntimePolicy::Strict)
+}
+
+fn seed_startup_run_with_policy(
+    service: &IpcJournalService,
+    run: RunId,
+    pending: bool,
+    policy: RuntimePolicy,
+) -> TestResult<Option<vb_core::ActionTicket>> {
     let workflow = startup_workflow(pending)?;
     let digest = workflow.digest();
     let contracts: Box<[ActionContract]> = if pending {
@@ -121,17 +130,15 @@ fn seed_startup_run(
     } else {
         Box::from([])
     };
-    vb_storage::submit_artifact_with_contracts(
-        &service.journal,
-        &workflow,
-        RuntimePolicy::Strict,
-        &contracts,
-    )?;
+    vb_storage::submit_artifact_with_contracts(&service.journal, &workflow, policy, &contracts)?;
     let journal =
         vb_runtime::journal::StorageRuntimeJournal::shared_journaled(Arc::clone(&service.journal));
     let mut producer = vb_runtime::runtime::Runtime::new(
         NonZeroUsize::MIN,
-        vb_runtime::shard::ShardConfig::default(),
+        vb_runtime::shard::ShardConfig {
+            policy,
+            ..vb_runtime::shard::ShardConfig::default()
+        },
         journal,
     )
     .map_err(|error| format!("valid test configuration: {error:?}"))?;
@@ -347,5 +354,58 @@ fn startup_discovers_acceptance_only_without_header_and_preserves_refusal() -> T
         runtime.snapshot_run(run, 1)?,
         vb_runtime::shard::InspectResponse::Found(_)
     ));
+    Ok(())
+}
+
+fn startup_runtime_with_policy(
+    service: &IpcJournalService,
+    policy: RuntimePolicy,
+) -> TestResult<vb_runtime::runtime::Runtime> {
+    let journal =
+        vb_runtime::journal::RuntimeJournalConfig::new(vb_storage::DurabilityProfile::Journaled)
+            .shared_journal(Arc::clone(&service.journal), Arc::clone(&service.queue))?;
+    Ok(vb_runtime::runtime::Runtime::new(
+        NonZeroUsize::MIN,
+        vb_runtime::shard::ShardConfig {
+            policy,
+            ..vb_runtime::shard::ShardConfig::default()
+        },
+        journal,
+    )
+    .map_err(|error| format!("valid test configuration: {error:?}"))?)
+}
+
+#[test]
+fn startup_recovers_journaled_admission_by_deriving_runtime_policy() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let service = startup_service(dir.path())?;
+    let run = RunId::new(61);
+    seed_startup_run_with_policy(&service, run, false, RuntimePolicy::Journaled)?;
+
+    // Detection adopts the persisted admission's policy rather than the Strict default.
+    let detected = detect_admission_policy(&service.journal)?;
+    check_assert_eq!(detected, RuntimePolicy::Journaled);
+
+    // A Strict runtime still rejects the journaled artifact (pin mismatch).
+    let mut strict_runtime = startup_runtime_with_policy(&service, RuntimePolicy::Strict)?;
+    check_condition!(
+        recover_startup(&service, &mut strict_runtime, STARTUP_HEADER_SCAN_LIMIT).is_err()
+    );
+
+    // The derived-policy runtime recovers the same run end to end.
+    let mut derived = startup_runtime_with_policy(&service, RuntimePolicy::Journaled)?;
+    recover_startup(&service, &mut derived, STARTUP_HEADER_SCAN_LIMIT)?;
+    Ok(())
+}
+
+#[test]
+fn startup_detect_fails_loudly_on_mixed_admission_policies() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let service = startup_service(dir.path())?;
+    seed_startup_run_with_policy(&service, RunId::new(71), false, RuntimePolicy::Strict)?;
+    seed_startup_run_with_policy(&service, RunId::new(72), true, RuntimePolicy::Journaled)?;
+
+    let result = detect_admission_policy(&service.journal);
+    check_condition!(matches!(result, Err(IpcServiceError::MixedPolicies { .. })));
     Ok(())
 }

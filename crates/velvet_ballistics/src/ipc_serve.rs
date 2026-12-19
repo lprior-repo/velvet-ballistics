@@ -36,7 +36,17 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         Some(count) => count,
         None => NonZeroUsize::MIN,
     };
-    let config = vb_runtime::shard::ShardConfig::default();
+    let admission_policy = match detect_admission_policy(&journal) {
+        Ok(policy) => policy,
+        Err(error) => {
+            errln!("error deriving runtime durability policy: {error}");
+            return CliExitCode::IpcError.into();
+        }
+    };
+    let config = vb_runtime::shard::ShardConfig {
+        policy: admission_policy,
+        ..vb_runtime::shard::ShardConfig::default()
+    };
     let mut runtime = match vb_runtime::runtime::Runtime::new(shard_count, config, runtime_journal)
     {
         Ok(runtime) => runtime,
@@ -134,6 +144,10 @@ enum IpcServiceError {
     Ipc(vb_ipc::server::IpcServerError),
     Runtime(vb_runtime::RuntimeError),
     Storage(vb_storage::JournalError),
+    MixedPolicies {
+        first: vb_core::policy::RuntimePolicy,
+        conflicting: vb_core::policy::RuntimePolicy,
+    },
 }
 
 impl std::fmt::Display for IpcServiceError {
@@ -142,6 +156,10 @@ impl std::fmt::Display for IpcServiceError {
             Self::Ipc(error) => write!(f, "IPC: {error}"),
             Self::Runtime(error) => write!(f, "runtime: {error}"),
             Self::Storage(error) => write!(f, "storage: {error}"),
+            Self::MixedPolicies { first, conflicting } => write!(
+                f,
+                "journal holds mixed runtime durability policies ({first:?} and {conflicting:?}); ipc-serve recovers one policy per database"
+            ),
         }
     }
 }
@@ -152,6 +170,7 @@ impl std::error::Error for IpcServiceError {
             Self::Ipc(error) => Some(error),
             Self::Runtime(error) => Some(error),
             Self::Storage(error) => Some(error),
+            Self::MixedPolicies { .. } => None,
         }
     }
 }
@@ -255,6 +274,53 @@ impl IpcJournalService {
             });
         }
         Ok(())
+    }
+}
+
+/// Derives the runtime durability policy for recovery from the journal's own
+/// persisted admissions. Recovery validates each accepted artifact against the
+/// runtime policy, so every run admitted into one `--db` must share a single
+/// policy; this returns that sole policy, defaulting to `Strict` when no
+/// admission has been hydrated. When two distinct policies are present it fails
+/// loudly via `IpcServiceError::MixedPolicies` rather than aborting order-
+/// dependently inside recovery. A storage/scan failure falls back to `Strict`
+/// (the previous default) instead of aborting startup.
+fn detect_admission_policy(
+    journal: &vb_storage::FjallJournal,
+) -> Result<vb_core::policy::RuntimePolicy, IpcServiceError> {
+    let row_limit = std::num::NonZeroUsize::new(STARTUP_HEADER_SCAN_LIMIT)
+        .unwrap_or(std::num::NonZeroUsize::MIN);
+    let byte_limit = std::num::NonZeroUsize::new(startup::STARTUP_ENCODED_BYTE_SCAN_LIMIT)
+        .unwrap_or(std::num::NonZeroUsize::MIN);
+    let mut first: Option<vb_core::policy::RuntimePolicy> = None;
+    let scan = journal.try_for_each_startup_run_bounded(row_limit, byte_limit, |run| {
+        let events = match journal.events_for_run_full(run) {
+            Ok(events) => events,
+            Err(_) => return Ok(()),
+        };
+        let admission = match vb_runtime::recovery::hydrate_run_admission_from_events(&events) {
+            Some(admission) => admission,
+            None => return Ok(()),
+        };
+        let policy = admission.policy();
+        match first {
+            None => {
+                first = Some(policy);
+                Ok(())
+            }
+            Some(prev) if prev == policy => Ok(()),
+            Some(prev) => Err(IpcServiceError::MixedPolicies {
+                first: prev,
+                conflicting: policy,
+            }),
+        }
+    });
+    match scan {
+        Ok(()) => Ok(first.unwrap_or(vb_core::policy::RuntimePolicy::Strict)),
+        Err(vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(error)) => {
+            Err(error)
+        }
+        Err(_) => Ok(vb_core::policy::RuntimePolicy::Strict),
     }
 }
 
