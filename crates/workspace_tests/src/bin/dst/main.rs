@@ -24,6 +24,7 @@ const HELP: &str = "cargo dst [check|release|verify]
   engine-graph             print compiled node handlers and production module identities
   decoder-graph            print journal decoder stages, refusals and production identities
   body-graph               print HTTP body read requests and completion outcomes
+  census                   print the production mutator census with current counts and digests
   release                  check with 4096 runtime and 64 workflow seeds
   verify                   release plus TLC, Veil, Kani, Flux, Verus and mutation controls
   plan WORKERS             print seed allocations as JSON
@@ -142,6 +143,7 @@ fn run(args: &[&str]) -> Result<(), String> {
         ["engine-graph"] => control_binding::print_engine(runner::root()),
         ["decoder-graph"] => control_binding::print_decoder(runner::root()),
         ["body-graph"] => control_binding::print_body(runner::root()),
+        ["census"] => control_binding::print_census(runner::root()),
         ["release"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Release),
         ["verify"] => runner::campaign(&plan(1, true, false)?, CampaignMode::Verify),
         ["plan", workers] => {

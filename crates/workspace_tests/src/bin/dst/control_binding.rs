@@ -5,6 +5,7 @@ use std::path::Path;
 use syn::Item;
 
 mod body;
+mod census;
 mod decoder;
 mod dispatch;
 pub(super) mod engine;
@@ -34,6 +35,13 @@ pub(super) fn print_graph(root: &Path) -> Result<(), String> {
         &root.join(commands),
     )?;
     print_rows(dispatch::graph(root, &variants)?)
+}
+
+pub(super) fn print_census(root: &Path) -> Result<(), String> {
+    check_source_paths(root)?;
+    let text = census::sync(root)?;
+    std::io::Write::write_all(&mut std::io::stdout().lock(), text.as_bytes())
+        .map_err(|error| error.to_string())
 }
 
 pub(super) fn print_body(root: &Path) -> Result<(), String> {
@@ -119,6 +127,7 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     journal::check(root)?;
     decoder::check(root)?;
     body::check(root)?;
+    census::check(root)?;
     let fixture = fs::read_to_string(&fixture_path)
         .map_err(|error| format!("cannot read {}: {error}", fixture_path.display()))?;
     let expected = expected_domain(&domains)?;

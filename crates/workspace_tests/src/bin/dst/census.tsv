@@ -1,0 +1,140 @@
+name:fmt	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	42	eb57811bce7b0144
+name:expecting	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	2	ff98f4e59d68adac
+name:write_fraction	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	1	dac0a540975be2fc
+vb_runtime/error/	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	11	70e5d184b5fe082f
+vb_compile/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	219	95bcacd003e97808
+vb_validate/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	9	381011a3fe6059e1
+vb_yaml/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	22	6af31d17f5737272
+vb_expr/expr_bytecode/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	11	efe05105715d2fcc
+vb_expr/expr_lexer/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	1	729c0f46141d1d27
+vb_expr/expr_parser/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	9	ea60802ab219dbff
+vb_expr/expr_stack_ops.rs	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	3	5935ba96af516b9d
+vb_expr/expr_typecheck/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	1	5bcbcdf2ba0cb315
+vb_core/workflow/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	65	539b21a9ee907580
+vb_core/budget/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	34	ba1502c8650f3547
+vb_core/input_schema/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	11	f8657b1db43fec1a
+vb_core/input_validation	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	4	0de3443735d7492c
+vb_core/root_bundle	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	21	317feabaae2fbd70
+vb_core/utc_timestamp	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	6	afafba9e36b3bf0d
+vb_core/proof_kernels/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	3	a11eea3eed3db395
+vb_runtime/verification/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	4	d16365dd8a506be5
+vb_storage/verification/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	2	66ee74c51ebaebf8
+vb_http/local_conformance	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	13	d7003a2dc2e8d1c1
+vb_storage/executor/conformance.rs	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	1	745fdd27f575f8bb
+vb_runtime/shard/tests/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	1	04f3fab894d8eac2
+velvet_ballistics/naming_scan/	excluded	-	-	repository tooling outside the workflow runtime	8	c9cf820292072d1a
+vb_core/budget/remaining.rs	bound	DriveBudget	engine::signals::tests::drive_budget_replays_tlc_consumption	-	9	fcc209615df89d98
+vb_core/engine/expr_eval/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	50	ca432c3a81d47e83
+vb_core/engine/object_list.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	3dc26271a89dee57
+vb_core/engine/choose.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	f3167391f13d5708
+vb_core/engine/node_helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	629b7e33f3511886
+vb_core/engine/error_routing.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	4	b14d3194dd81ba08
+vb_core/engine/validate/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	2	7c53e9d102c96cce
+vb_core/engine/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	4	f8bcb06e12e1a51e
+vb_core/engine/run_loop.rs	bound	DriveBudget	engine::signals::tests::drive_budget_replays_tlc_consumption	-	3	e27447d108ac70f3
+vb_core/engine/signals	bound	DriveBudget	engine::signals::tests::drive_budget_replays_tlc_consumption	-	2	511ac0198b08e4e6
+vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	9	86e6071c3f4c80b4
+vb_core/execution_lanes/	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	23	cd95436423511472
+vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	15	2817a4c891f4ef7d
+vb_core/frame/parts/impl_004_state_machines.rs	bound	StepState	frame::tests_and_verification::tests::checked_state_writes_only_change_the_requested_cell_on_success	-	9	52078d07fa18dc9e
+vb_core/replay/	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	105	acb9da1e71c436b6
+vb_core/value_store/	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	19	9bc8198b5ad4021a
+vb_http/decode/	bound	HttpBody	transport::tests::body_framing_and_encoding_failures_remain_typed	-	19	9474b50400b35f08
+vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	2	ac134f36e0283a26
+vb_ipc/client/	bound	IpcHeader	commands::header_model::header_model_replays_tlc_precedence	-	11	13c1b64d7d90e2c2
+vb_ipc/frame.rs	bound	IpcHeader	commands::header_model::header_model_replays_tlc_precedence	-	6	e997e0279f59132f
+vb_ipc/server/dispatch.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	0f8cb3e4ae033597
+vb_ipc/server/handlers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	14	6ffad963a4d81df0
+vb_ipc/server/helpers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	6d2566472dfe0f96
+vb_ipc/server/mod.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	469004fe996176ec
+vb_ipc/server/trace/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	1	4656cc6db5092666
+vb_ipc/server/connection_io.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	13	e26c7ad90fedfc1a
+vb_ipc/server/reactor.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	11	e1bde12bdb6af502
+vb_ipc/server/response_io.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	5	29fbcef7a3263fd9
+vb_ipc/server/impl_.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	4	b65d4bab97c55745
+vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	32	a67b6a8294ded3c4
+vb_runtime/engine/execute/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	87	129decd7c244a5ce
+vb_runtime/engine/helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	96eff646118ce2d6
+vb_runtime/engine/jitter.rs	bound	RetryFSM	runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions	-	1	dfbd463a2239fef4
+vb_runtime/engine/retry_math	bound	RetryFSM	runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions	-	3	758f0a1b311329ec
+vb_runtime/engine/types/	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	7	8c7b78a20eaf5d49
+vb_runtime/action.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	3	189555bea3302ff8
+vb_runtime/frame_pool.rs	bound	FrameReuse	frame::reuse_model::frame_reuse_replays_tlc_edges	-	2	b29c53b7546152a1
+vb_runtime/idempotency.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	5	0377a1896df7ef8a
+vb_runtime/ipc_refinement.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	2	ce83b9fca85b585b
+vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	2	8c26b02f0b34f508
+vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
+vb_runtime/policy	bound	BoundedAdmission	runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	-	3	77327c95ec3afd7f
+vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
+vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	27	6a0ac6c2f5138c30
+vb_runtime/primitives/for_each	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	8	8202bb5c72f04923
+vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	10	81c5afe78bddc54b
+vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	6	4aca54ad387c1862
+vb_runtime/primitives/body_entry.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	2	36560e4fc036cff1
+vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	806488cc80d9aaab
+vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
+vb_runtime/primitives/retry.rs	bound	RetryFSM	runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions	-	3	d8789fe09367dbdc
+vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
+vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	18	fd3ab653c0770101
+vb_runtime/run_continuation/	bound	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	16	0b5ba3b12351bd45
+vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	5	bbbf866f21c6c4cb
+vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
+vb_runtime/runtime/construction.rs	bound	BoundedAdmission	runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	-	3	193490bf7c79c53e
+vb_runtime/runtime/live_policy_dispatch.rs	bound	BoundedAdmission	runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	-	3	fbd9a0bec2866370
+vb_runtime/runtime/quota_api.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	2	5e2dfdf43efb56be
+vb_runtime/runtime/recovery_	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	8	3b5d003dad5f3aa3
+vb_runtime/runtime/registered_executor	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	5	402ca84be7907bfb
+vb_runtime/runtime/retry_recovery	bound	RetryFSM	runtime::tests::scenarios::retry_dst::retry_recovery_obeys_both_clocks	-	4	396a005a3f013f73
+vb_runtime/runtime/shutdown	bound	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	7	e8283178c3ec9251
+vb_runtime/runtime/submission.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	f99ea14d06ac02c2
+vb_runtime/runtime/tick.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	11	ddbf57ef88c08372
+vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
+vb_runtime/shard/ask_authority.rs	bound	AskCommit	ask::recovered_open_ask_keeps_its_ticket_and_the_answer_completes_the_run	-	2	0bb563d9230b3fcd
+vb_runtime/shard/completion_watermark.rs	bound	TicketAuthority	shard::lifecycle::tests::ticket_authority_replays_tlc_deliveries	-	6	113acaa8a1daf56c
+vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	b372a3810817384a
+vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	5	cf8c501c48314d93
+vb_runtime/shard/timer_wheel.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	e64510205dd727ca
+vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	5	6c852d2a789b1a36
+vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	84	69f98c5d0f96288a
+vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	7	b012a9d409c05d1a
+vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	5	7d1b33c65414cbbb
+vb_runtime/shard/impl_parts/policy_decision.rs	bound	BoundedAdmission	runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	-	1	08f53aeb286f1349
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	171	b9d217c12f8f6696
+vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
+vb_runtime/shard/snapshot_chunks/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	1	4899604a2ccb6546
+vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	23	c14c546d91340c9a
+vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	30	3169554b91cfbbac
+vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	16ff6795e6467203
+vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	17	ed863035899ffb3d
+vb_runtime/shard/types/introspection.rs	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	5	03cf6b8b9f7916f4
+vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	5	b6e34e74abb8cdaf
+vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	16	fb7d36ff61cf3ee0
+vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
+vb_storage/events/	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	2	b10ec80665a35975
+vb_storage/keys/	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	1	1992f5b385c1e76b
+vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
+vb_storage/records/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	1	414de4040e513729
+vb_storage/preview.rs	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	1	525d6c61972838d7
+vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	4	0dd976c46a529552
+vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	7	6a8c8388afb1c84f
+vb_storage/process_lock.rs	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	1	62e4292712959ebc
+vb_storage/owned_writer/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	2	2e506d0e0c39449f
+vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
+vb_storage/public_api.rs	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	94389d8560e92de1
+vb_storage/recovery/complete_scalar/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	41	c10bef1162bb1a75
+vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	31	72a39026c9f8d2d0
+vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	22	ac224315c690c533
+vb_storage/recovery/types/	bound	RecoveryReplayErrors	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	9	797718e11d08fd9d
+vb_storage/admission/	bound	BoundedAdmission	runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	-	2	c5c298aa0037707a
+vb_storage/inputs/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	3	c7ca4d3a326e4139
+vb_storage/error/	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	1	bacd7b486cdd56c8
+vb_expr/expr_eval/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	39	3e78c2e3cd7a19a3
+velvet_ballistics/commands_verify.rs	bound	DriveBudget	seeded_strict_workflow_replay_matches_uninterrupted	-	2	f20b09d010369073
+velvet_ballistics/commands_workflow/simulate.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	9ab03e0a48c65b51
+velvet_ballistics/ipc_serve.rs	bound	IpcDispatch	ipc_serve::ipc_restart_tests::authority_model::ipc_authority_replays_all_tlc_service_decisions	-	3	499a62a3c1272f6e
+velvet_ballistics/ipc_serve/	bound	IpcDispatch	ipc_serve::ipc_restart_tests::authority_model::ipc_authority_replays_all_tlc_service_decisions	-	1	387f4d949c3ff87e
+velvet_ballistics/replay/pristine_resume.rs	bound	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	3	7e535d8819e1e914
+velvet_ballistics/run_compiled_runtime/	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	4	05066debe80af943
+velvet_ballistics/step_helpers.rs	bound	DriveBudget	seeded_strict_workflow_replay_matches_uninterrupted	-	1	b31ba391b4e3552d
+velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
