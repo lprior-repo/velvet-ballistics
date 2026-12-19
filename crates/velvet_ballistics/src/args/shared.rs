@@ -110,10 +110,34 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
     match subcommand {
         "help" | "--help" | "-h" => Ok(super::types::Command::Help { command: None }),
         "version" | "--version" | "-V" => Ok(super::types::Command::Version),
-        "agent-context" | "ai-context" | "status" | "system" | "action" | "verify" | "validate"
-        | "explain" | "compile" | "run" | "run-compiled" | "ipc-serve" | "inspect" | "events"
-        | "replay" | "trace" | "retry" | "resume" | "bench-run" | "doctor" | "answer" | "graph"
-        | "diff" | "incident" | "simulate" | "submit" | "cancel" | "inspect-pending-ask"
+        "agent-context"
+        | "ai-context"
+        | "status"
+        | "system"
+        | "action"
+        | "verify"
+        | "validate"
+        | "explain"
+        | "compile"
+        | "run"
+        | "run-compiled"
+        | "ipc-serve"
+        | "inspect"
+        | "events"
+        | "replay"
+        | "trace"
+        | "retry"
+        | "resume"
+        | "bench-run"
+        | "doctor"
+        | "answer"
+        | "graph"
+        | "diff"
+        | "incident"
+        | "simulate"
+        | "submit"
+        | "cancel"
+        | "inspect-pending-ask"
             if has_subcommand_help(args) =>
         {
             Ok(super::types::Command::Help {

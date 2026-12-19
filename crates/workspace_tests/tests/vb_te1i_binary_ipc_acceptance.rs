@@ -332,7 +332,8 @@ fn ipc_returns_queue_full_when_backpressure_limit_is_hit() -> Result<(), Box<dyn
 }
 
 #[test]
-fn ipc_original_commands_and_ask_query_have_typed_responses() -> Result<(), Box<dyn std::error::Error>> {
+fn ipc_original_commands_and_ask_query_have_typed_responses()
+-> Result<(), Box<dyn std::error::Error>> {
     let path = temp_socket_path("bdd005_all_commands");
     let _cleanup = CleanupPath(path.clone());
 
@@ -389,9 +390,11 @@ fn ipc_original_commands_and_ask_query_have_typed_responses() -> Result<(), Box<
                 answer: postcard::to_allocvec(&vb_core::SlotValue::I64(7))?,
                 taint: None,
             })?,
-            IpcCommand::InspectPendingAsk => postcard::to_allocvec(&IpcPayload::InspectPendingAsk {
-                run_id: RunId::new(1),
-            })?,
+            IpcCommand::InspectPendingAsk => {
+                postcard::to_allocvec(&IpcPayload::InspectPendingAsk {
+                    run_id: RunId::new(1),
+                })?
+            }
             IpcCommand::CompleteAction => postcard::to_allocvec(&IpcPayload::CompleteAction {
                 run_id: RunId::new(1),
                 ticket: 0,
@@ -428,8 +431,14 @@ fn ipc_original_commands_and_ask_query_have_typed_responses() -> Result<(), Box<
         let payload_len = usize::try_from(response_header.payload_len)?;
         if command == IpcCommand::InspectPendingAsk {
             let bytes = read_exact_timeout(&mut client, payload_len)?;
-            try_assert_eq!(postcard::from_bytes::<IpcResponse>(&bytes)?, IpcResponse::NoPendingAsk)?;
-        } else if matches!(command, IpcCommand::AnswerAsk | IpcCommand::CompleteAction | IpcCommand::FailAction) {
+            try_assert_eq!(
+                postcard::from_bytes::<IpcResponse>(&bytes)?,
+                IpcResponse::NoPendingAsk
+            )?;
+        } else if matches!(
+            command,
+            IpcCommand::AnswerAsk | IpcCommand::CompleteAction | IpcCommand::FailAction
+        ) {
             let bytes = read_exact_timeout(&mut client, payload_len)?;
             try_assert_eq!(
                 postcard::from_bytes::<IpcResponse>(&bytes)?,

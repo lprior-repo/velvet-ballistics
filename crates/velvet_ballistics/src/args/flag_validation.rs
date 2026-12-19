@@ -7,9 +7,26 @@ use super::flag_spec::{FlagSpec, known_flag_spec};
 
 fn max_positionals(command: &str) -> Option<usize> {
     match command {
-        "validate" | "verify" | "explain" | "compile" | "bench-run" | "graph" | "simulate"
-        | "run" | "run-compiled" | "submit" | "inspect" | "events" | "replay" | "resume"
-        | "incident" | "retry" | "trace" | "cancel" | "answer" | "ai-context"
+        "validate"
+        | "verify"
+        | "explain"
+        | "compile"
+        | "bench-run"
+        | "graph"
+        | "simulate"
+        | "run"
+        | "run-compiled"
+        | "submit"
+        | "inspect"
+        | "events"
+        | "replay"
+        | "resume"
+        | "incident"
+        | "retry"
+        | "trace"
+        | "cancel"
+        | "answer"
+        | "ai-context"
         | "inspect-pending-ask" => Some(1),
         "diff" => Some(2),
         "ipc-serve" | "doctor" => Some(0),

@@ -100,12 +100,33 @@ fn parse_answer_rejects_slot_overflow_and_duplicate_selector() {
 
 #[test]
 fn parse_answer_requires_one_valid_boundary_sequence() {
-    let base = ["velvet-ballistics", "answer", "41", "--slot", "2", "--value", "slot.bin", "--db", "run.db"];
-    assert_eq!(parse_args(&args(&base)), Err(ParseError::MissingArgument("--boundary-seq")));
+    let base = [
+        "velvet-ballistics",
+        "answer",
+        "41",
+        "--slot",
+        "2",
+        "--value",
+        "slot.bin",
+        "--db",
+        "run.db",
+    ];
+    assert_eq!(
+        parse_args(&args(&base)),
+        Err(ParseError::MissingArgument("--boundary-seq"))
+    );
     for raw in ["bad", "18446744073709551616", "-1"] {
         let tokens: Vec<_> = base.into_iter().chain(["--boundary-seq", raw]).collect();
         assert!(parse_args(&args(&tokens)).is_err());
     }
-    let tokens: Vec<_> = base.into_iter().chain(["--boundary-seq", "0", "--boundary-seq", "1"]).collect();
-    assert_eq!(parse_args(&args(&tokens)), Err(ParseError::InvalidArgument("duplicate flag: --boundary-seq".into())));
+    let tokens: Vec<_> = base
+        .into_iter()
+        .chain(["--boundary-seq", "0", "--boundary-seq", "1"])
+        .collect();
+    assert_eq!(
+        parse_args(&args(&tokens)),
+        Err(ParseError::InvalidArgument(
+            "duplicate flag: --boundary-seq".into()
+        ))
+    );
 }
