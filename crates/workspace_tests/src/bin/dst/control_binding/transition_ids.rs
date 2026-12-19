@@ -15,15 +15,17 @@ struct Entry {
     verification: String,
 }
 
-fn stable_id(source_id: &str) -> String {
+fn stable_id(source_id: &str, action: &str) -> String {
     let mut hash = blake3::Hasher::new();
-    hash.update(b"velvet-ballistics/dst-transition/v1\0");
+    hash.update(b"velvet-ballistics/dst-transition-action/v2\0");
     hash.update(source_id.as_bytes());
+    hash.update(&[0]);
+    hash.update(action.as_bytes());
     format!("VB-DST-{}", hash.finalize().to_hex())
 }
 
-fn parse_action_bindings(text: &str) -> Result<BTreeMap<String, String>, String> {
-    let mut actions = BTreeMap::new();
+fn parse_action_bindings(text: &str) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+    let mut actions = BTreeMap::<String, BTreeSet<String>>::new();
     for (line_number, line) in text.lines().enumerate() {
         let fields: Vec<_> = line.split('\t').collect();
         if fields.len() != 2 || fields.iter().any(|field| field.is_empty()) {
@@ -46,11 +48,12 @@ fn parse_action_bindings(text: &str) -> Result<BTreeMap<String, String>, String>
         {
             return Err(format!("invalid TLA action name {action:?}"));
         }
-        if actions
-            .insert(model.to_owned(), action.to_owned())
-            .is_some()
+        if !actions
+            .entry(model.to_owned())
+            .or_default()
+            .insert(action.to_owned())
         {
-            return Err(format!("duplicate TLA action binding for model {model}"));
+            return Err(format!("duplicate TLA action binding for {model}.{action}"));
         }
     }
     Ok(actions)
@@ -77,11 +80,32 @@ fn operator_name(header: &str) -> Option<&str> {
         .then_some(name)
 }
 
+fn code_before_comment(line: &str) -> &str {
+    let mut quoted = false;
+    let mut chars = line.char_indices().peekable();
+    while let Some((index, character)) = chars.next() {
+        if character == '"' {
+            if quoted && chars.peek().is_some_and(|(_, next)| *next == '"') {
+                chars.next();
+                continue;
+            }
+            quoted = !quoted;
+        }
+        if !quoted
+            && character == '\\'
+            && chars.peek().is_some_and(|(_, next)| *next == '*')
+        {
+            return &line[..index];
+        }
+    }
+    line
+}
+
 fn definitions(source: &str) -> BTreeMap<String, String> {
     let mut definitions = BTreeMap::<String, String>::new();
     let mut current: Option<String> = None;
     for line in source.lines() {
-        let line = line.split_once("\\*").map_or(line, |(code, _)| code);
+        let line = code_before_comment(line);
         if line.trim() == "====" {
             break;
         }
@@ -145,31 +169,79 @@ fn identifiers(expression: &str) -> BTreeSet<String> {
     found
 }
 
-fn action_in_next(source: &str, action: &str) -> bool {
+fn has_primed_assignment(expression: &str) -> bool {
+    let mut chars = expression.char_indices().peekable();
+    let mut quoted = false;
+    while let Some((_, character)) = chars.next() {
+        if character == '"' {
+            quoted = !quoted;
+            continue;
+        }
+        if quoted {
+            continue;
+        }
+        if character == '\\' && chars.peek().is_some_and(|(_, next)| *next == '*') {
+            break;
+        }
+        if character == '\'' {
+            return true;
+        }
+    }
+    false
+}
+
+fn next_actions(source: &str) -> BTreeSet<String> {
     fn reaches(
         definitions: &BTreeMap<String, String>,
         current: &str,
-        action: &str,
-        seen: &mut BTreeSet<String>,
-    ) -> bool {
-        if current == action {
-            return true;
+        active: &mut BTreeSet<String>,
+        memo: &mut BTreeMap<String, BTreeSet<String>>,
+    ) -> BTreeSet<String> {
+        if let Some(actions) = memo.get(current) {
+            return actions.clone();
         }
-        if !seen.insert(current.to_owned()) {
-            return false;
+        if !active.insert(current.to_owned()) {
+            return BTreeSet::new();
         }
-        definitions
-            .get(current)
-            .into_iter()
-            .flat_map(|body| identifiers(body))
-            .any(|name| {
-                definitions.contains_key(&name) && reaches(definitions, &name, action, seen)
-            })
+        let Some(body) = definitions.get(current) else {
+            active.remove(current);
+            return BTreeSet::new();
+        };
+        if current != "Next" && has_primed_assignment(body) {
+            let found = BTreeSet::from([current.to_owned()]);
+            active.remove(current);
+            memo.insert(current.to_owned(), found.clone());
+            return found;
+        }
+        let mut found = BTreeSet::new();
+        for name in identifiers(body) {
+            if definitions.contains_key(&name) {
+                found.extend(reaches(definitions, &name, active, memo));
+            }
+        }
+        if current != "Next" && found.is_empty() && identifiers(body).contains("UNCHANGED") {
+            found.insert(current.to_owned());
+        }
+        active.remove(current);
+        memo.insert(current.to_owned(), found.clone());
+        found
     }
 
     let definitions = definitions(source);
-    definitions.contains_key("Next")
-        && reaches(&definitions, "Next", action, &mut BTreeSet::new())
+    if definitions.contains_key("Next") {
+        reaches(
+            &definitions,
+            "Next",
+            &mut BTreeSet::new(),
+            &mut BTreeMap::new(),
+        )
+    } else {
+        BTreeSet::new()
+    }
+}
+
+fn action_in_next(source: &str, action: &str) -> bool {
+    next_actions(source).contains(action)
 }
 
 fn require_next_action(root: &Path, model: &str, action: &str) -> Result<(), String> {
@@ -184,33 +256,55 @@ fn require_next_action(root: &Path, model: &str, action: &str) -> Result<(), Str
         Ok(())
     } else {
         Err(format!(
-            "TLA action binding {model}.{action} is not reachable from Next in {path}"
+            "TLA action binding {model}.{action} is not a Next-reachable transition in {path}"
         ))
     }
+}
+
+fn require_complete_actions(
+    root: &Path,
+    model: &str,
+    configured: &BTreeSet<String>,
+) -> Result<(), String> {
+    let (path, source) = action_source(root, model)?;
+    let discovered = next_actions(&source);
+    if discovered != *configured {
+        return Err(format!(
+            "TLA transition bindings for {model} do not match Next-reachable actions in {path}; missing: {:?}; extra: {:?}",
+            discovered.difference(configured).collect::<Vec<_>>(),
+            configured.difference(&discovered).collect::<Vec<_>>()
+        ));
+    }
+    Ok(())
 }
 
 fn registry(
     root: &Path,
     production: &[Binding],
-    actions: &BTreeMap<String, String>,
+    actions: &BTreeMap<String, BTreeSet<String>>,
 ) -> Result<Vec<Entry>, String> {
-    let mut entries = Vec::with_capacity(production.len());
+    let mut entries = Vec::new();
+    let mut checked_models = BTreeSet::new();
     for binding in production {
-        let action = actions.get(&binding.model).ok_or_else(|| {
+        let model_actions = actions.get(&binding.model).ok_or_else(|| {
             format!(
-                "production transition {} has no TLA action binding for model {}",
+                "production transition {} has no TLA action bindings for model {}",
                 binding.source_id, binding.model
             )
         })?;
-        require_next_action(root, &binding.model, action)?;
-        entries.push(Entry {
-            id: stable_id(&binding.source_id),
-            source_id: binding.source_id.clone(),
-            census_key: binding.census_key.clone(),
-            model: binding.model.clone(),
-            action: action.clone(),
-            verification: binding.verification.clone(),
-        });
+        if checked_models.insert(binding.model.as_str()) {
+            require_complete_actions(root, &binding.model, model_actions)?;
+        }
+        for action in model_actions {
+            entries.push(Entry {
+                id: stable_id(&binding.source_id, action),
+                source_id: binding.source_id.clone(),
+                census_key: binding.census_key.clone(),
+                model: binding.model.clone(),
+                action: action.clone(),
+                verification: binding.verification.clone(),
+            });
+        }
     }
     Ok(entries)
 }
@@ -220,7 +314,7 @@ fn validate(
     root: &Path,
     production: &[Binding],
     entries: &[Entry],
-    actions: &BTreeMap<String, String>,
+    actions: &BTreeMap<String, BTreeSet<String>>,
     required: &str,
 ) -> Result<(), String> {
     let mut expected = BTreeMap::new();
@@ -244,7 +338,21 @@ fn validate(
             ));
         }
     }
-    let mut found = BTreeSet::new();
+    for model in &expected_models {
+        let model_actions = actions.get(*model).ok_or_else(|| {
+            format!("census model {model} has no TLA action bindings")
+        })?;
+        require_complete_actions(root, model, model_actions)?;
+    }
+    let model_verifications: BTreeMap<_, _> = production
+        .iter()
+        .map(|binding| (binding.model.as_str(), binding.verification.as_str()))
+        .collect();
+    if model_verifications.len() != expected_models.len() {
+        return Err("census assigns inconsistent executable verifications to a TLA model".to_owned());
+    }
+    let mut found_sources = BTreeSet::new();
+    let mut found_pairs = BTreeSet::new();
     let mut stable_ids = BTreeSet::new();
     for entry in entries {
         let Some(binding) = expected.get(entry.source_id.as_str()) else {
@@ -253,16 +361,17 @@ fn validate(
                 entry.source_id
             ));
         };
-        if !found.insert(entry.source_id.as_str()) {
+        found_sources.insert(entry.source_id.as_str());
+        if !found_pairs.insert((entry.source_id.as_str(), entry.action.as_str())) {
             return Err(format!(
-                "production transition {} has duplicate source bindings",
-                entry.source_id
+                "production transition {} has duplicate action bindings for {}",
+                entry.source_id, entry.action
             ));
         }
         if !stable_ids.insert(entry.id.as_str()) {
             return Err(format!("stable transition id {} is duplicated", entry.id));
         }
-        if entry.id != stable_id(&entry.source_id) {
+        if entry.id != stable_id(&entry.source_id, &entry.action) {
             return Err(format!(
                 "production transition {} has an invalid stable id {}",
                 entry.source_id, entry.id
@@ -280,14 +389,17 @@ fn validate(
                 entry.id, entry.census_key, binding.census_key
             ));
         }
-        if actions.get(&entry.model) != Some(&entry.action) {
+        if !actions
+            .get(&entry.model)
+            .is_some_and(|model_actions| model_actions.contains(&entry.action))
+        {
             return Err(format!(
                 "transition {} binds missing TLA+ action {}.{}",
                 entry.id, entry.model, entry.action
             ));
         }
-        require_next_action(root, &entry.model, &entry.action)?;
         if entry.verification != binding.verification
+            || model_verifications.get(entry.model.as_str()) != Some(&entry.verification.as_str())
             || !required.lines().any(|name| name == entry.verification)
         {
             return Err(format!(
@@ -296,16 +408,48 @@ fn validate(
             ));
         }
     }
-    if found.len() != expected.len() {
-        let missing = expected
-            .keys()
-            .filter(|source_id| !found.contains(**source_id))
+    let expected_sources: BTreeSet<_> = expected.keys().copied().collect();
+    if found_sources != expected_sources {
+        let missing = expected_sources
+            .difference(&found_sources)
             .take(8)
             .copied()
             .collect::<Vec<_>>();
         return Err(format!(
-            "{} discovered production transitions have no stable-id/TLA-action/executable-verification binding; first: {missing:?}",
-            expected.len() - found.len()
+            "{} discovered production transitions have no action binding; first: {missing:?}",
+            expected_sources.len() - found_sources.len()
+        ));
+    }
+    let expected_entries: BTreeSet<_> = production
+        .iter()
+        .flat_map(|binding| {
+            actions
+                .get(&binding.model)
+                .into_iter()
+                .flat_map(move |model_actions| {
+                    model_actions
+                        .iter()
+                        .map(move |action| (binding.source_id.as_str(), action.as_str()))
+                })
+        })
+        .collect();
+    let actual_entries: BTreeSet<_> = entries
+        .iter()
+        .map(|entry| (entry.source_id.as_str(), entry.action.as_str()))
+        .collect();
+    if actual_entries != expected_entries {
+        let missing = expected_entries
+            .difference(&actual_entries)
+            .take(8)
+            .copied()
+            .collect::<Vec<_>>();
+        let extra = actual_entries
+            .difference(&expected_entries)
+            .take(8)
+            .copied()
+            .collect::<Vec<_>>();
+        return Err(format!(
+            "transition registry does not cover every required source/action pair; missing: {missing:?}; extra: {extra:?}"
         ));
     }
     Ok(())
@@ -331,6 +475,13 @@ mod tests {
         }
     }
 
+    fn actions(names: &[&str]) -> BTreeMap<String, BTreeSet<String>> {
+        BTreeMap::from([(
+            "Sample".to_owned(),
+            names.iter().map(|name| (*name).to_owned()).collect(),
+        )])
+    }
+
     fn root() -> tempfile::TempDir {
         let root = tempfile::tempdir().expect("temporary root");
         let spec = root.path().join("specs/tla/Sample.tla");
@@ -339,12 +490,12 @@ mod tests {
             spec,
             r#"---- MODULE Sample ----
 Init == TRUE
-Step == TRUE
-Progress == /\ Step
-    \/ TRUE
+Accept == /\ x' = 1
+Refuse == /\ UNCHANGED x
+Progress == Accept \/ Refuse
 Dormant == TRUE
 Ghost == TRUE
-Decoy == "Ghost" \* Step
+Decoy == "Ghost" \* Accept
 Next == Progress
 Spec == Init /\ [][Next]_vars
 ====
@@ -355,121 +506,142 @@ Spec == Init /\ [][Next]_vars
     }
 
     #[test]
-    fn bound_action_must_be_reachable_from_next() {
+    fn next_reachability_finds_named_action_and_refusal_leaves_not_aliases() {
         let root = root();
-        require_next_action(root.path(), "Sample", "Step").expect("transitively bound action");
-        let error = require_next_action(root.path(), "Sample", "Dormant")
-            .expect_err("declared but unreachable operator");
-        assert!(error.contains("not reachable from Next"), "{error}");
-        let ghost = require_next_action(root.path(), "Sample", "Ghost")
-            .expect_err("string and comment references are not action edges");
-        assert!(ghost.contains("not reachable from Next"), "{ghost}");
+        let complete = BTreeSet::from(["Accept".to_owned(), "Refuse".to_owned()]);
+        require_complete_actions(root.path(), "Sample", &complete).expect("all Next leaves");
+        for alias in ["Progress", "Dormant", "Ghost", "Decoy"] {
+            let error = require_next_action(root.path(), "Sample", alias)
+                .expect_err("wrapper, unreachable operator, string and comment are not actions");
+            assert!(error.contains("not a Next-reachable transition"), "{error}");
+        }
+        let removed_refusal = BTreeSet::from(["Accept".to_owned()]);
+        let error = require_complete_actions(root.path(), "Sample", &removed_refusal)
+            .expect_err("omitted refusal is checked against TLA Next");
+        assert!(error.contains("Refuse"), "{error}");
     }
 
     #[test]
-    fn stable_ids_are_deterministic_and_source_specific() {
-        let first = stable_id("crates/vb_runtime/src/sample.rs::first");
-        let second = stable_id("crates/vb_runtime/src/sample.rs::second");
-        assert_eq!(first, stable_id("crates/vb_runtime/src/sample.rs::first"));
-        assert_ne!(first, second);
+    fn parser_allows_multiple_actions_and_rejects_duplicate_pairs() {
+        let parsed = parse_action_bindings("Sample\tAccept\nSample\tRefuse\n")
+            .expect("distinct action rows");
+        assert_eq!(
+            parsed.get("Sample"),
+            Some(&BTreeSet::from(["Accept".to_owned(), "Refuse".to_owned()]))
+        );
+        assert!(parse_action_bindings("Sample\tAccept\nSample\tAccept\n")
+            .expect_err("duplicate action identity")
+            .contains("duplicate TLA action binding for Sample.Accept"));
     }
 
     #[test]
-    fn removing_a_production_transition_binding_fails_closed() {
+    fn stable_ids_are_deterministic_and_action_specific() {
+        let source = "crates/vb_runtime/src/sample.rs::first";
+        let accept = stable_id(source, "Accept");
+        let refuse = stable_id(source, "Refuse");
+        assert_eq!(accept, stable_id(source, "Accept"));
+        assert_ne!(accept, refuse);
+    }
+
+    #[test]
+    fn every_source_action_pair_is_required() {
         let root = root();
         let production = vec![
             binding("crates/vb_runtime/src/sample.rs::first"),
             binding("crates/vb_runtime/src/sample.rs::second"),
         ];
-        let actions = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
-        let complete = registry(root.path(), &production, &actions).expect("registry");
+        let configured = actions(&["Accept", "Refuse"]);
+        let complete = registry(root.path(), &production, &configured).expect("complete registry");
         validate(
             root.path(),
             &production,
             &complete,
-            &actions,
+            &configured,
             "sample::replays_tlc_edges\n",
         )
-        .expect("complete binding");
-        let removed = &complete[..1];
+        .expect("every source/action pair");
+        let removed: Vec<_> = complete
+            .iter()
+            .filter(|entry| {
+                entry.source_id != production[1].source_id || entry.action != "Refuse"
+            })
+            .cloned()
+            .collect();
         let error = validate(
             root.path(),
             &production,
-            removed,
-            &actions,
+            &removed,
+            &configured,
             "sample::replays_tlc_edges\n",
         )
-            .expect_err("removed binding must fail");
-        assert!(error.contains("no stable-id/TLA-action/executable-verification binding"), "{error}");
+        .expect_err("removing one source's refusal must fail");
+        assert!(error.contains("missing"), "{error}");
     }
 
     #[test]
-    fn every_census_model_has_one_and_only_one_action_binding() {
+    fn missing_sources_and_stale_or_unbound_models_fail() {
         let root = root();
         let production = vec![binding("crates/vb_runtime/src/sample.rs::transition")];
-        let complete = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
-        let extra = BTreeMap::from([
-            ("Sample".to_owned(), "Progress".to_owned()),
-            ("Stale".to_owned(), "Progress".to_owned()),
-        ]);
-        let entries = registry(root.path(), &production, &complete).expect("registry");
-        validate(
+        let configured = actions(&["Accept", "Refuse"]);
+        let complete = registry(root.path(), &production, &configured).expect("complete registry");
+        let missing = validate(
             root.path(),
             &production,
-            &entries,
+            &[],
+            &configured,
+            "sample::replays_tlc_edges\n",
+        )
+        .expect_err("missing source entries");
+        assert!(missing.contains("no action binding"), "{missing}");
+
+        let extra = BTreeMap::from([
+            ("Sample".to_owned(), BTreeSet::from(["Accept".to_owned(), "Refuse".to_owned()])),
+            ("Stale".to_owned(), BTreeSet::from(["Step".to_owned()])),
+        ]);
+        assert!(validate(
+            root.path(),
+            &production,
+            &complete,
             &extra,
             "sample::replays_tlc_edges\n",
         )
-        .expect_err("stale model bindings must fail");
-        let missing = BTreeMap::new();
-        assert!(registry(root.path(), &production, &missing)
-            .expect_err("missing model action binding must fail")
-            .contains("no TLA action binding"));
+        .expect_err("stale model")
+        .contains("unused"));
+        assert!(registry(root.path(), &production, &BTreeMap::new())
+            .expect_err("missing model")
+            .contains("no TLA action bindings"));
     }
 
     #[test]
-    fn census_row_binding_is_part_of_the_transition_identity() {
+    fn census_row_and_required_executable_are_enforced() {
         let root = root();
         let production = vec![binding("crates/vb_runtime/src/sample.rs::transition")];
-        let actions = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
-        let mut entries = registry(root.path(), &production, &actions).expect("registry");
+        let configured = actions(&["Accept", "Refuse"]);
+        let mut entries = registry(root.path(), &production, &configured).expect("registry");
         entries[0].census_key = "other".to_owned();
         assert!(validate(
             root.path(),
             &production,
             &entries,
-            &actions,
+            &configured,
             "sample::replays_tlc_edges\n",
         )
-        .expect_err("wrong census row must fail")
+        .expect_err("wrong census row")
         .contains("source belongs to sample"));
+
+        entries = registry(root.path(), &production, &configured).expect("registry");
+        assert!(validate(root.path(), &production, &entries, &configured, "other::test\n")
+            .expect_err("not a required executable")
+            .contains("no required executable verification"));
     }
 
     #[test]
-    fn action_and_executable_verification_must_exist() {
+    fn missing_manifest_action_is_rejected_against_next_not_itself() {
         let root = root();
         let production = vec![binding("crates/vb_runtime/src/sample.rs::transition")];
-        let actions = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
-        let mut entries = registry(root.path(), &production, &actions).expect("registry");
-        entries[0].action = "Missing".to_owned();
-        assert!(validate(
-            root.path(),
-            &production,
-            &entries,
-            &actions,
-            "sample::replays_tlc_edges\n",
-        )
-        .expect_err("missing action")
-        .contains("missing TLA+ action"));
-        entries = registry(root.path(), &production, &actions).expect("registry");
-        assert!(validate(
-            root.path(),
-            &production,
-            &entries,
-            &actions,
-            "other::test\n",
-        )
-        .expect_err("missing executable verification")
-        .contains("no required executable verification"));
+        let omitted_refusal = actions(&["Accept"]);
+        let error = registry(root.path(), &production, &omitted_refusal)
+            .expect_err("manifest omits the Next-reachable refusal");
+        assert!(error.contains("Refuse"), "{error}");
     }
 }
