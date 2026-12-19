@@ -21,13 +21,38 @@ pub(super) enum Event {
     Release,
     BlockReply,
     HealReply,
-    Send(u8),
-    Receive(u8),
-    Apply(String, Vec<JournalEvent>),
-    Reply(String),
-    Ack(Vec<u8>),
-    Timeout,
-    WriteRefused(JournalEvent, Vec<JournalEvent>),
+    Send {
+        payload: Vec<u8>,
+        completed: usize,
+    },
+    Receive {
+        payload: Vec<u8>,
+        completed: usize,
+    },
+    Apply {
+        request: u8,
+        outcome: String,
+        attempted: Option<JournalEvent>,
+        append_io: Option<String>,
+        durable: Vec<JournalEvent>,
+        ordered_effects: Vec<String>,
+    },
+    Reply {
+        payload: Vec<u8>,
+        completed: usize,
+    },
+    Ack {
+        payload: Vec<u8>,
+        completed: usize,
+    },
+    Timeout {
+        started_at: Duration,
+        elapsed: Duration,
+    },
+    Reopen {
+        at: Duration,
+        durable: Vec<JournalEvent>,
+    },
 }
 
 impl Event {
@@ -39,13 +64,13 @@ impl Event {
             Self::Release => ("Release", "None"),
             Self::BlockReply => ("BlockReply", "None"),
             Self::HealReply => ("HealReply", "None"),
-            Self::Timeout => ("Timeout", "None"),
-            Self::Send(r) => ("Send", name(*r)?),
-            Self::Receive(r) => ("Receive", name(*r)?),
-            Self::Apply(outcome, _) => ("Apply", outcome),
-            Self::WriteRefused(..) => ("Apply", "WriteFailure"),
-            Self::Reply(outcome) => ("Reply", outcome),
-            Self::Ack(payload) => ("Ack", std::str::from_utf8(payload)?),
+            Self::Timeout { .. } => ("Timeout", "None"),
+            Self::Reopen { .. } => ("Reopen", "None"),
+            Self::Send { payload, .. } => ("Send", name(request(payload)?)?),
+            Self::Receive { payload, .. } => ("Receive", name(request(payload)?)?),
+            Self::Apply { outcome, .. } => ("Apply", outcome),
+            Self::Reply { payload, .. } => ("Reply", std::str::from_utf8(payload)?),
+            Self::Ack { payload, .. } => ("Ack", std::str::from_utf8(payload)?),
         })
     }
 
@@ -57,15 +82,23 @@ impl Event {
             Self::Release => "network.release",
             Self::BlockReply => "network.block_reply",
             Self::HealReply => "network.heal_reply",
-            Self::Timeout => "network.timeout",
-            Self::Send(_) => "network.send",
-            Self::Receive(_) => "network.receive",
-            Self::Apply(..) => "network.apply",
-            Self::WriteRefused(..) => "network.apply",
-            Self::Reply(_) => "network.reply",
-            Self::Ack(_) => "network.ack",
+            Self::Timeout { .. } => "network.timeout",
+            Self::Reopen { .. } => "network.reopen",
+            Self::Send { .. } => "network.send",
+            Self::Receive { .. } => "network.receive",
+            Self::Apply { .. } => "network.apply",
+            Self::Reply { .. } => "network.reply",
+            Self::Ack { .. } => "network.ack",
         }
     }
+}
+
+fn request(payload: &[u8]) -> Result<u8> {
+    let [request] = payload else {
+        return Err("invalid lifecycle request payload".into());
+    };
+    name(*request)?;
+    Ok(*request)
 }
 
 fn model_action_id(op: &str) -> Result<&'static str> {
@@ -87,42 +120,52 @@ fn model_action_id(op: &str) -> Result<&'static str> {
     })
 }
 
-fn model_effects(op: &str, detail: &str) -> Result<Vec<String>> {
-    let effect = match op {
-        "Partition" => "network.partition".to_owned(),
-        "Repair" => "network.repair".to_owned(),
-        "Hold" => "network.hold".to_owned(),
-        "Release" => "network.release".to_owned(),
-        "BlockReply" => "network.block_reply".to_owned(),
-        "HealReply" => "network.heal_reply".to_owned(),
-        "Timeout" => "timer.timeout".to_owned(),
-        "Send" => format!("network.send:{detail}"),
-        "Receive" => format!("network.receive:{detail}"),
-        "Apply" => format!("journal.apply:{detail}"),
-        "Reply" => format!("network.reply:{detail}"),
-        "Ack" => format!("network.ack:{detail}"),
-        "Reopen" => "journal.reopen".to_owned(),
-        _ => return Err("unknown lifecycle model effect".into()),
-    };
-    Ok(vec![effect])
+fn effects(values: &str) -> Result<Vec<String>> {
+    if values.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(values.split('|').map(str::to_owned).collect())
 }
 
-fn observed_effects(event: &Event, detail: &str) -> Vec<String> {
-    let effect = match event {
-        Event::Partition => "network.partition".to_owned(),
-        Event::Repair => "network.repair".to_owned(),
-        Event::Hold => "network.hold".to_owned(),
-        Event::Release => "network.release".to_owned(),
-        Event::BlockReply => "network.block_reply".to_owned(),
-        Event::HealReply => "network.heal_reply".to_owned(),
-        Event::Timeout => "timer.timeout".to_owned(),
-        Event::Send(_) => format!("network.send:{detail}"),
-        Event::Receive(_) => format!("network.receive:{detail}"),
-        Event::Apply(..) | Event::WriteRefused(..) => format!("journal.apply:{detail}"),
-        Event::Reply(_) => format!("network.reply:{detail}"),
-        Event::Ack(_) => format!("network.ack:{detail}"),
+fn observed_effects(event: &Event) -> Result<Vec<String>> {
+    let effects = match event {
+        Event::Partition => vec!["network.partition".into()],
+        Event::Repair => vec!["network.repair".into()],
+        Event::Hold => vec!["network.hold".into()],
+        Event::Release => vec!["network.release".into()],
+        Event::BlockReply => vec!["network.block_reply".into()],
+        Event::HealReply => vec!["network.heal_reply".into()],
+        Event::Timeout { .. } => vec!["timer.timeout".into()],
+        Event::Send { payload, .. } => {
+            vec![format!("network.send:{}", name(request(payload)?)?)]
+        }
+        Event::Receive { payload, .. } => {
+            vec![format!("network.receive:{}", name(request(payload)?)?)]
+        }
+        Event::Apply { ordered_effects, .. } => {
+            if ordered_effects.is_empty() {
+                return Err("journal transition has no observed effects".into());
+            }
+            ordered_effects.clone()
+        }
+        Event::Reply { payload, completed } => {
+            if *completed != payload.len() {
+                return Err("partial UDP reply send".into());
+            }
+            vec![format!("network.reply:{}", std::str::from_utf8(payload)?)]
+        }
+        Event::Ack { payload, completed } => {
+            if *completed != payload.len() {
+                return Err("UDP reply length differs from receive completion".into());
+            }
+            vec![format!("network.ack:{}", std::str::from_utf8(payload)?)]
+        }
+        Event::Reopen { .. } => vec!["journal.reopen".into()],
     };
-    vec![effect]
+    if effects.is_empty() {
+        return Err("empty observed effect sequence".into());
+    }
+    Ok(effects)
 }
 
 fn model_io_completions(op: &str, detail: &str) -> Vec<String> {
@@ -141,18 +184,31 @@ fn model_io_completions(op: &str, detail: &str) -> Vec<String> {
     }
 }
 
-fn observed_io_completions(event: &Event, detail: &str) -> Vec<String> {
-    match event {
-        Event::Send(_) | Event::Reply(_) => vec!["udp.send_to.completed".into()],
-        Event::Receive(_) | Event::Ack(_) => vec!["udp.recv_from.completed".into()],
-        Event::Apply(outcome, _) if outcome.starts_with("AppendRun") => {
-            vec!["journal.append_strict.completed".into()]
+fn observed_io_completions(event: &Event) -> Result<Vec<String>> {
+    let completions = match event {
+        Event::Send { payload, completed } | Event::Reply { payload, completed } => {
+            if *completed != payload.len() {
+                return Err("UDP send completion differs from payload length".into());
+            }
+            vec!["udp.send_to.completed".into()]
         }
-                    Event::WriteRefused(..) => vec!["journal.append_strict.refused".into()],
-        Event::Timeout => vec!["timer.timeout.elapsed".into()],
-        _ if detail.starts_with("AppendRun") => vec!["journal.append_strict.completed".into()],
+        Event::Receive { payload, completed } | Event::Ack { payload, completed } => {
+            if *completed != payload.len() {
+                return Err("UDP receive completion differs from observed payload".into());
+            }
+            vec!["udp.recv_from.completed".into()]
+        }
+        Event::Apply { append_io, .. } => match append_io.as_deref() {
+            Some("completed") => vec!["journal.append_strict.completed".into()],
+            Some("refused") => vec!["journal.append_strict.refused".into()],
+            None => Vec::new(),
+            Some(other) => return Err(format!("invalid append I/O observation: {other}").into()),
+        },
+        Event::Timeout { .. } => vec!["timer.timeout.elapsed".into()],
+        Event::Reopen { .. } => vec!["fjall.reopen.completed".into()],
         _ => Vec::new(),
-    }
+    };
+    Ok(completions)
 }
 
 fn durable_outcome<'a>(op: &str, detail: &'a str) -> &'a str {
@@ -164,6 +220,7 @@ struct ModelRow<'a> {
     detail: &'a str,
     before: &'a str,
     after: &'a str,
+    effects: &'a str,
 }
 
 fn model_row(scenario: &str, ordinal: u64) -> Result<ModelRow<'_>> {
@@ -173,11 +230,19 @@ fn model_row(scenario: &str, ordinal: u64) -> Result<ModelRow<'_>> {
             let mut fields = line.split('\t');
             (fields.next() == Some(scenario) && fields.next() == Some(event.as_str()))
                 .then(|| {
+                    let op = fields.next()?;
+                    let detail = fields.next()?;
+                    let before = fields.next()?;
+                    let after_effects = fields.next()?;
+                    let (after, effects) = after_effects
+                        .split_once('#')
+                        .map_or((after_effects, ""), |(after, effects)| (after, effects));
                     Some(ModelRow {
-                        op: fields.next()?,
-                        detail: fields.next()?,
-                        before: fields.next()?,
-                        after: fields.next()?,
+                        op,
+                        detail,
+                        before,
+                        after,
+                        effects,
                     })
                 })
                 .flatten()
@@ -251,33 +316,37 @@ impl NetworkState {
             Event::Repair | Event::Release | Event::HealReply => self.link = "Up".into(),
             Event::Hold => self.link = "Held".into(),
             Event::BlockReply => self.link = "NoReply".into(),
-            Event::Send(_) => {
-                self.sent = (self.link != "Down").then(|| detail.to_owned());
+            Event::Send { payload, .. } => {
+                let sent = name(request(payload)?)?;
+                self.sent = (self.link != "Down").then(|| sent.to_owned());
             }
-            Event::Receive(_) => {
-                if self.sent.as_deref() != Some(detail) {
+            Event::Receive { payload, .. } => {
+                let received = name(request(payload)?)?;
+                if self.sent.as_deref() != Some(received) || received != detail {
                     return Err("observed receive differs from pending send".into());
                 }
                 self.request = self.sent.take();
             }
-            Event::Apply(..) | Event::WriteRefused(..) => {
+            Event::Apply { outcome, .. } => {
                 self.request = None;
-                self.result = Some(detail.to_owned());
+                self.result = Some(outcome.clone());
             }
-            Event::Reply(_) => {
-                if self.result.as_deref() != Some(detail) {
+            Event::Reply { payload, .. } => {
+                let reply = std::str::from_utf8(payload)?;
+                if self.result.as_deref() != Some(reply) || reply != detail {
                     return Err("observed reply differs from planned result".into());
                 }
-                self.ack = (self.link != "NoReply").then(|| detail.to_owned());
+                self.ack = (self.link != "NoReply").then(|| reply.to_owned());
                 self.result = None;
             }
-            Event::Ack(_) => {
-                if self.ack.as_deref() != Some(detail) {
+            Event::Ack { payload, .. } => {
+                let ack = std::str::from_utf8(payload)?;
+                if self.ack.as_deref() != Some(ack) || ack != detail {
                     return Err("observed acknowledgement differs from reply".into());
                 }
                 self.ack = None;
             }
-            Event::Timeout => {}
+            Event::Timeout { .. } | Event::Reopen { .. } => {}
         }
         Ok(())
     }
@@ -346,7 +415,6 @@ pub(super) struct Archive {
     winner: u8,
     pub(super) initial: Vec<JournalEvent>,
     timeline: Vec<(Duration, Event)>,
-    pub(super) reopened: Vec<JournalEvent>,
     steps: Vec<StepRecord>,
 }
 
@@ -356,20 +424,23 @@ impl Archive {
             seed: SEED,
             winner,
             initial: authority::history(RUN, artifact),
-            timeline: Vec::with_capacity(24),
-            reopened: Vec::new(),
+            timeline: Vec::with_capacity(25),
             steps: Vec::with_capacity(25),
         }
     }
 
-    pub(super) fn record(&mut self, event: Event) -> Duration {
-        let at = turmoil::elapsed();
+    pub(super) fn record(&mut self, event: Event) -> Result<Duration> {
+        let at = turmoil::sim_elapsed().ok_or("network event has no virtual time")?;
         self.timeline.push((at, event));
-        at
+        Ok(at)
+    }
+
+    pub(super) fn record_reopen(&mut self, at: Duration, durable: Vec<JournalEvent>) {
+        self.timeline.push((at, Event::Reopen { at, durable }));
     }
 
     pub(super) fn write_refused(&self) -> bool {
-        matches!(self.timeline.get(10), Some((_, Event::WriteRefused(..))))
+        matches!(self.timeline.get(10), Some((_, Event::Apply { append_io: Some(result), .. })) if result == "refused")
     }
 
     pub(super) fn record_steps(&mut self) -> Result {
@@ -409,6 +480,7 @@ impl Archive {
         let mut request = None;
         let mut pending_reply = None;
         let mut pending_ack = None;
+        let mut event_log = Vec::new();
         let mut model_net = NetworkState::default();
         let mut observed_net = NetworkState::default();
         let mut expected_steps = Vec::with_capacity(25);
@@ -431,20 +503,36 @@ impl Archive {
             }
             let observed_pre =
                 state_bytes(first, order, &before_label, &observed_net, refuse_first)?;
+            let mut observed_ordered_effects = None;
             match event {
-                Event::Send(_) => {
-                    waiting = *at;
-                    pending_ack = None;
+            Event::Send { payload, completed } => {
+                if *completed != payload.len() {
+                    return Err("partial UDP request send".into());
                 }
-                Event::BlockReply => waiting = *at,
-                Event::Timeout if at.saturating_sub(waiting) < DELAY => {
+                event_log.push("network.send".into());
+                waiting = *at;
+                pending_ack = None;
+            }
+            Event::BlockReply => {
+                event_log.push("network.block_reply".into());
+                waiting = *at;
+            }
+            Event::Timeout(elapsed) => {
+                if elapsed.is_zero() || at.saturating_sub(waiting) < *elapsed {
                     return Err(format!("premature timeout at E{ordinal}").into());
                 }
-                Event::Ack(_) if at.saturating_sub(waiting) >= DELAY => {
-                    return Err(format!("late ack at E{ordinal}").into());
+                event_log.push("timer.timeout".into());
+            }
+            Event::Ack { .. } if at.saturating_sub(waiting) >= DELAY => {
+                return Err(format!("late ack at E{ordinal}").into());
+            }
+            Event::Receive { payload, .. } => request = Some((request(payload)?, *at)),
+            Event::Reopen { durable, .. } => {
+                if *durable != history || order != 25 {
+                    return Err(format!("reopen observation differs at E{ordinal}").into());
                 }
-                Event::Receive(r) => request = Some((*r, *at)),
-                Event::Apply(_, durable) | Event::WriteRefused(_, durable) => {
+            }
+            Event::Apply { durable, .. } => {
                     let (r, received) = request.take().ok_or("apply without receive")?;
                     if pending_reply.is_some() {
                         return Err(format!("second effect before reply at E{ordinal}").into());
@@ -484,13 +572,13 @@ impl Archive {
                                 );
                             }
                             match (event, result) {
-                                (Event::Apply(..), Ok(committed)) if row == committed => {
+                                (Event::Apply { .. }, Ok(committed)) if row == committed => {
                                     let kind = effect(&row)?;
                                     history.push(row);
                                     kind
                                 }
                                 (
-                                    Event::WriteRefused(observed, _),
+                                    Event::Apply { attempted: Some(observed), .. },
                                     Err(CoreError::JournalWriteFailure {
                                         bead_id: Some(RUN),
                                         timestamp,
