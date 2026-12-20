@@ -67,6 +67,7 @@ pub(crate) fn controls() -> Result<(), String> {
         "wait-recovery-model",
         "runtime-models",
         "control-inventory-model",
+        "action-queue-model",
         "veil-frame",
         "kani-frame",
         "flux-guards",
