@@ -23,6 +23,10 @@ const RUNTIME_ARGS: &[&str] = &[
     "--test",
     "aggregate_admission_dst",
 ];
+const REPLAY_CONTROLS: &[&str] = &[
+    "replay_rejects_a_dropped_tla_action_mapping",
+    "replay_rejects_effect_reordering_with_the_same_final_state",
+];
 pub(super) fn root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
@@ -190,6 +194,21 @@ pub(crate) fn run_group(
         ));
     }
     Ok(log)
+}
+
+pub(super) fn replay_controls() -> Result<(), String> {
+    let log = run_group(WORKSPACE, &["--test=replay_exact_controls"], &[], &[])?;
+    let mut passed = Passed::default();
+    passed.record(&log);
+    for name in REPLAY_CONTROLS {
+        passed.require_exact(name)?;
+    }
+    write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())?;
+    writeln!(
+        std::io::stdout().lock(),
+        "Verified unmapped-action rejection and reordered-effect rejection with unchanged final state"
+    )
+    .map_err(|e| e.to_string())
 }
 
 pub(super) fn inventory() -> Result<(), String> {
@@ -412,6 +431,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         ],
         &[],
     )?;
+    run.test(WORKSPACE, &["--test=replay_exact_controls"], &[])?;
     run.test(
         "velvet-ballistics",
         &["--test", "lifecycle_integration"],
@@ -437,6 +457,11 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         ],
     )?;
     run.test("vb_runtime", RUNTIME_ARGS, &[])?;
+    run.test(
+        "vb_runtime",
+        &["--lib"],
+        &["action_queue::unit_tests::action_queue_replays_tlc_edges", "--exact"],
+    )?;
     run.test(
         "vb_runtime",
         &["--lib"],

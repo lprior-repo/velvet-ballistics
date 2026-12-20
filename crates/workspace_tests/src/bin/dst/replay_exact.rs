@@ -245,10 +245,7 @@ pub(crate) fn digest(bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(bytes).as_bytes()
 }
 
-pub(crate) fn check_bindings(
-    tla_model: &str,
-    bindings: &[ActionBinding],
-) -> Result<(), String> {
+pub(crate) fn check_bindings(tla_model: &str, bindings: &[ActionBinding]) -> Result<(), String> {
     checked_bindings(tla_model, bindings).map(|_| ())
 }
 
@@ -280,10 +277,16 @@ pub(crate) fn compare(
             return Err(format!("noncontiguous trace order at step {}", index + 1));
         }
         if previous_time.is_some_and(|time| expected.virtual_time_ns < time) {
-            return Err(format!("expected virtual time moved backwards at step {}", index + 1));
+            return Err(format!(
+                "expected virtual time moved backwards at step {}",
+                index + 1
+            ));
         }
         if previous_time.is_some_and(|time| actual.virtual_time_ns < time) {
-            return Err(format!("actual virtual time moved backwards at step {}", index + 1));
+            return Err(format!(
+                "actual virtual time moved backwards at step {}",
+                index + 1
+            ));
         }
         if expected_post.is_some_and(|state| expected.pre_state != state) {
             return Err(format!("expected state chain breaks at step {}", index + 1));
@@ -318,7 +321,10 @@ fn checked_bindings<'a>(
             .insert(binding.action_id, binding.tla_action)
             .is_some()
         {
-            return Err(format!("duplicate replay action binding: {}", binding.action_id));
+            return Err(format!(
+                "duplicate replay action binding: {}",
+                binding.action_id
+            ));
         }
         tla_actions.insert(binding.tla_action, ());
     }
@@ -342,9 +348,13 @@ fn validate_step_binding(
     if step.action_id.is_empty() || step.tla_action.is_empty() {
         return Err(format!("empty transition identity at step {}", index + 1));
     }
-    let mapped = bindings
-        .get(step.action_id.as_str())
-        .ok_or_else(|| format!("unmapped production action at step {}: {}", index + 1, step.action_id))?;
+    let mapped = bindings.get(step.action_id.as_str()).ok_or_else(|| {
+        format!(
+            "unmapped production action at step {}: {}",
+            index + 1,
+            step.action_id
+        )
+    })?;
     if *mapped != step.tla_action {
         return Err(format!(
             "TLA+ action mapping differs at step {} for {}: mapped {}, recorded {}",
