@@ -104,7 +104,7 @@ pub(crate) const NETWORK_ACTION_BINDINGS: &[ActionBinding] = &[
     },
     ActionBinding {
         action_id: "network.reopen",
-        tla_action: "Advance",
+        tla_action: "Reopen",
     },
 ];
 

@@ -73,10 +73,14 @@ async fn serve(
         if n != 1 {
             return Err("invalid delivery length".into());
         }
-        let now = clock(log.borrow_mut().record(Event::Receive(request)))?;
+        let completed = n;
+        let payload = packet[..n].to_vec();
+        let now = clock(log.borrow_mut().record(Event::Receive { payload, completed }))?;
         let history = journal.lifecycle_events(RUN)?;
         let mut refused = None;
+        let mut append_attempted = None;
         let result = command(request, &artifact)?.execute(RUN, &history, now, |event| {
+            append_attempted = Some(event.clone());
             if refuse_first && delivery == 0 {
                 refused = Some(event.clone());
                 return Err(JournalError::WriteLockPoisoned);
@@ -84,9 +88,12 @@ async fn serve(
             journal.append_strict(event)
         });
         let durable = journal.lifecycle_events(RUN)?;
+        let mut ordered_effects = vec![format!("journal.execute:{}", name(request)?)];
         let outcome = match (result, refused) {
             (Err(CoreError::JournalWriteFailure { .. }), Some(event)) => {
-                log.borrow_mut().record(Event::WriteRefused(event, durable));
+                ordered_effects.push(format!("journal.append:{}", effect(&event)?));
+                ordered_effects.push(format!("journal.refuse:{}", effect(&event)?));
+                log.borrow_mut().record(Event::Apply { request, outcome: "WriteFailure".into(), attempted: Some(event), append_io: Some("refused".into()), durable, ordered_effects });
                 "WriteFailure"
             }
             (result, None) => {
@@ -94,27 +101,40 @@ async fn serve(
                     Ok(event) => effect(&event)?,
                     Err(error) => refusal(error)?,
                 };
-                log.borrow_mut().record(Event::Apply(label.into(), durable));
+                if let Some(event) = append_attempted {
+                    ordered_effects.push(format!("journal.append:{}", effect(&event)?));
+                    ordered_effects.push(format!("journal.commit:{}", effect(&event)?));
+                    if !ordered_effects.is_empty() && label.starts_with("AppendRun") {
+                        ordered_effects.push("journal.durable_state.changed".into());
+                    }
+                    log.borrow_mut().record(Event::Apply { request, outcome: label.into(), attempted: Some(event), append_io: Some("completed".into()), durable, ordered_effects });
+                } else {
+                    ordered_effects.push(format!("journal.decision:{label}"));
+                    log.borrow_mut().record(Event::Apply { request, outcome: label.into(), attempted: None, append_io: None, durable, ordered_effects });
+                }
                 label
             }
             _ => return Err("write refusal acknowledged as success".into()),
         };
-        socket.send_to(outcome.as_bytes(), peer).await?;
-        log.borrow_mut().record(Event::Reply(outcome.into()));
+        let payload = outcome.as_bytes().to_vec();
+        let completed = socket.send_to(&payload, peer).await?;
+        log.borrow_mut().record(Event::Reply { payload, completed });
     }
     Ok(())
 }
 
 async fn no_ack(socket: &UdpSocket, log: &Log) -> Result {
+    let started_at = turmoil::sim_elapsed().ok_or("timeout has no virtual start time")?;
     let mut reply = [0; 32];
     if let Ok(received) = timeout(DELAY, socket.recv_from(&mut reply)).await {
         let (n, _) = received?;
-        log.borrow_mut().record(Event::Ack(
-            reply.get(..n).ok_or("invalid ack length")?.to_vec(),
-        ));
+        let payload = reply.get(..n).ok_or("invalid ack length")?.to_vec();
+        log.borrow_mut().record(Event::Ack { payload, completed: n });
         return Err("unexpected delivery through blocked link".into());
     }
-    log.borrow_mut().record(Event::Timeout);
+    let completed_at = turmoil::sim_elapsed().ok_or("timeout has no virtual completion time")?;
+    let elapsed = completed_at.saturating_sub(started_at);
+    log.borrow_mut().record(Event::Timeout { started_at, elapsed });
     Ok(())
 }
 
@@ -124,15 +144,17 @@ async fn schedule(first: u8, second: u8, log: Log) -> Result {
     let owner = ("owner", 9400);
     turmoil::partition("caller", "owner");
     log.borrow_mut().record(Event::Partition);
-    socket.send_to(&[second], owner).await?;
-    log.borrow_mut().record(Event::Send(second));
+    let payload = vec![second];
+    let completed = socket.send_to(&payload, owner).await?;
+    log.borrow_mut().record(Event::Send { payload, completed });
     no_ack(&socket, &log).await?;
     turmoil::repair("caller", "owner");
     log.borrow_mut().record(Event::Repair);
     turmoil::hold("caller", "owner");
     log.borrow_mut().record(Event::Hold);
-    socket.send_to(&[first], owner).await?;
-    log.borrow_mut().record(Event::Send(first));
+    let payload = vec![first];
+    let completed = socket.send_to(&payload, owner).await?;
+    log.borrow_mut().record(Event::Send { payload, completed });
     no_ack(&socket, &log).await?;
     turmoil::release("caller", "owner");
     log.borrow_mut().record(Event::Release);
@@ -142,13 +164,13 @@ async fn schedule(first: u8, second: u8, log: Log) -> Result {
     turmoil::repair_oneway("owner", "caller");
     log.borrow_mut().record(Event::HealReply);
     for request in [first, second] {
-        socket.send_to(&[request], owner).await?;
-        log.borrow_mut().record(Event::Send(request));
+        let payload = vec![request];
+        let completed = socket.send_to(&payload, owner).await?;
+        log.borrow_mut().record(Event::Send { payload, completed });
         let mut reply = [0; 32];
         let (n, _) = timeout(DELAY, socket.recv_from(&mut reply)).await??;
-        log.borrow_mut().record(Event::Ack(
-            reply.get(..n).ok_or("invalid ack length")?.to_vec(),
-        ));
+        let payload = reply.get(..n).ok_or("invalid ack length")?.to_vec();
+        log.borrow_mut().record(Event::Ack { payload, completed: n });
     }
     Ok(())
 }
