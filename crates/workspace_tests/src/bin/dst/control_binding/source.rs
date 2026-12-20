@@ -8,6 +8,7 @@ pub(super) fn excluded(attrs: &[syn::Attribute]) -> bool {
         attr.path().is_ident("cfg")
             && (attr.meta == syn::parse_quote!(cfg(test))
                 || attr.meta == syn::parse_quote!(cfg(kani))
+                || attr.meta == syn::parse_quote!(cfg(loom))
                 || attr.meta == syn::parse_quote!(cfg(any(test, feature = "test-util")))
                 || attr.meta == syn::parse_quote!(cfg(any(test, kani)))
                 || attr.meta == syn::parse_quote!(cfg(any(kani, test)))
