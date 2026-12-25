@@ -38,6 +38,10 @@ fn copy_assertion_scripts(root: &Path) -> Result<(), std::io::Error> {
         scripts.join("check_workspace_assertions_driver.rs"),
     )?;
     fs::copy(
+        source_root.join("scripts/cargo_manifest.rs"),
+        scripts.join("cargo_manifest.rs"),
+    )?;
+    fs::copy(
         source_root.join("scripts/check-workspace-assertions.sh"),
         scripts.join("check-workspace-assertions.sh"),
     )?;
