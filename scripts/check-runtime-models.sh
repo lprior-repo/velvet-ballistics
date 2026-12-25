@@ -498,10 +498,10 @@ INVARIANT RunFailsOnlyUnhandled
 PROPERTY Progress
 CFG
 
-check_model ResumeWhileSuspended 30 24 vb_runtime/tests/fixtures/resume_while_suspended.txt <<'CFG'
+check_model ResumeWhileSuspended 35 28 vb_runtime/tests/fixtures/resume_while_suspended.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    Scenarios = {"wait-live", "wait-due-no-successor", "ask-validated", "ask-unvalidated", "unarmed", "gate-open"}
+    Scenarios = {"wait-live", "wait-due-no-successor", "ask-validated", "ask-unvalidated", "action-live", "unarmed", "gate-open"}
 INVARIANTS
     TypeOK
     AtMostOneLiveStep

@@ -209,7 +209,7 @@ fn submit_with_inputs_rejects_duplicate() -> proptest::test_runner::TestCaseResu
 }
 
 #[test]
-fn resume_on_suspended_run_keeps_its_boundary() -> proptest::test_runner::TestCaseResult {
+fn resume_on_suspended_run_re_drives() -> proptest::test_runner::TestCaseResult {
     let mut shard = Shard::new(small_config())?;
     let Some(wf) = suspended_workflow() else {
         return Err(proptest::test_runner::TestCaseError::fail(
@@ -230,13 +230,9 @@ fn resume_on_suspended_run_keeps_its_boundary() -> proptest::test_runner::TestCa
         Ok(())
     );
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
-    let action_before = shard.pending_action_get(run);
-    proptest::prop_assert!(action_before.is_some());
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(shard.active_run_count(), 1);
-    proptest::prop_assert_eq!(shard.pending_action_get(run), action_before);
-    proptest::prop_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Resumable));
     Ok(())
 }
 

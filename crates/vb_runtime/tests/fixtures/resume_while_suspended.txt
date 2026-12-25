@@ -1,3 +1,4 @@
+action-live|Resumed|Action|0|1|none|0|0
 ask-unvalidated|AlreadySuspended|Ask|0|0|none|0|0
 ask-validated|AlreadySuspended|None|0|0|acked|1|0
 gate-open|GateOpen|None|0|0|none|0|0

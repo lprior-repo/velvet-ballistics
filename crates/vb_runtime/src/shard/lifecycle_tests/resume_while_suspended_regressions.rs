@@ -205,6 +205,9 @@ fn resume_suspended_boundary_label(shard: &Shard, run: RunId) -> &'static str {
     if shard.current_pending_ask_ticket(run).is_some() {
         return "Ask";
     }
+    if shard.pending_action_get(run).is_some() {
+        return "Action";
+    }
     match shard.pending_timer_get(run) {
         Some(timer) if timer.kind == PendingTimerKind::Wait => "Wait",
         _ => "None",
@@ -247,6 +250,34 @@ fn resume_suspended_replay_wait_live(
     let (result, added) = resume_suspended_resume(&mut shard, &journal, run)?;
     Ok(resume_suspended_line(
         "wait-live",
+        &result,
+        &shard,
+        run,
+        &added,
+        ("none", false, false),
+    ))
+}
+
+fn resume_suspended_replay_action_live(
+    run: RunId,
+) -> Result<String, proptest::test_runner::TestCaseError> {
+    let (mut shard, journal) = resume_suspended_journaled_shard()?;
+    let workflow = suspended_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("action fixture"))?;
+    shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
+        run,
+        workflow,
+        caps: crate::shard::tests::test_fixtures::contract_capability_for(ActionId::new(0)),
+        action_contracts: crate::shard::tests::test_fixtures::contracts_through(ActionId::new(0)),
+        inputs: Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]),
+    })?;
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    let ticket = shard.pending_action_get(run);
+    proptest::prop_assert!(ticket.is_some());
+    let (result, added) = resume_suspended_resume(&mut shard, &journal, run)?;
+    proptest::prop_assert_eq!(shard.pending_action_get(run), ticket);
+    Ok(resume_suspended_line(
+        "action-live",
         &result,
         &shard,
         run,
@@ -387,6 +418,7 @@ fn resume_while_suspended_replays_tlc_rows() -> proptest::test_runner::TestCaseR
                     "wait-due-no-successor" => resume_suspended_replay_due_no_successor(run)?,
                     "ask-validated" => resume_suspended_replay_ask(run, true)?,
                     "ask-unvalidated" => resume_suspended_replay_ask(run, false)?,
+                    "action-live" => resume_suspended_replay_action_live(run)?,
                     other => {
                         return Err(proptest::test_runner::TestCaseError::fail(
                             other.to_string(),
@@ -396,7 +428,7 @@ fn resume_while_suspended_replays_tlc_rows() -> proptest::test_runner::TestCaseR
                 proptest::prop_assert_eq!(line.as_str(), row);
                 scenarios.insert(scenario);
             }
-            proptest::prop_assert_eq!(scenarios.len(), 6);
+            proptest::prop_assert_eq!(scenarios.len(), 7);
             Ok(())
         },
     )
