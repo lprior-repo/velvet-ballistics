@@ -5,8 +5,33 @@ For current bounds and commands, use the [replay matrix](deterministic-simulatio
 ## Reading the evidence
 
 - `proof/01–22`: `8fbdb0ad`. The rebase to `91094e5a` changed only `scripts/timer-oracle.rs` among those inputs; see log 42 for its rerun. Logs 30–32, 40–43 and `proof-lead/` used `91094e5a`.
-- Verus `0.2026.05.05.d03e906` could not compile queue, reservation and timer proofs. `0.2026.12.13.c2ee748` verified 38 targets on `91094e5a`. Passing a target with `assume_specification` does not verify the production body. Check the [registry](../contracts/proof_obligations.yaml) and the separate binding audit.
+- Verus `0.2026.05.05.d03e906` could not compile queue, reservation and timer proofs. `0.2026.12.13.c2ee748` verified 38 targets on `91094e5a`. Those targets included 25 proofs about hand-written copies with assumed contracts. They have been removed; see the next section. The [registry](../contracts/proof_obligations.yaml) now lists only proofs that compile the production file.
 - TLC covers the configured graph. Fixture replay checks only exported observations. A Rust regression is not a refinement proof. Record the exact toolchain and revision with new evidence.
+
+## What Verus does and does not prove
+
+`scripts/check-production-inner-drift.sh` refuses copies and assumed contracts. `scripts/check-verus-production-binding.sh` runs every proof. For a kernel in its own file it also compares each production function that uses the kernel with `verification/verus/callers/<proof>.rs`, and refuses any other use. When a caller changes on purpose, review the change and copy the new function into that file. `scripts/check-queue-verus-mutants.sh` shows that a wrong kernel body and a wrong use are both refused.
+
+A pin fixes the text of the caller. It does not prove that the caller computes the inputs correctly. Counting, map lookups, digest comparison and reading journal rows stay outside the proofs.
+
+These claims were registered as proved and rested on copies or on contracts that contradicted the code. Nothing proves them now:
+
+| Former claim | What remains |
+| --- | --- |
+| Workflow budget composition, bounds and recomputation | Tests. Single additions are proved in `shard_reservations.rs`. |
+| `CompiledWorkflow::try_from_parts` validation | Tests and Kani harnesses that no gate runs. |
+| Collect and v1 primitive lowering | Tests in `vb_compile`. |
+| Run frame dimensions, reset and snapshots | Tests. Step marks are proved in `frame_marks.rs`. |
+| Accepted-artifact envelope, decision table and atomic admission | Tests. Digest, certificate and capability decisions are proved in `capability_artifact_model.rs`. |
+| `append_strict` after a failed commit | Crash replays. The assumed contract inserted a key that the copied body did not insert. |
+| Digest checks at recovery and the recovery summary | Tests. The refusal order is proved in `recovery_verification.rs`. |
+| `execute_do` outcome kinds, CLI exit codes | Tests. |
+
+## What the census says
+
+`census.tsv` has three classes. `bound` names a model and a replay. `uncovered` changes state and has no replay of a model that describes it. `excluded` changes no run state. Inside a bound row, only the functions in `census_executed.tsv` count as covered. That ledger was measured at `68f2b6d63`. `cargo dst census-counts` prints the totals. On 25 December 2026 they were 354 covered, 1048 uncovered and 507 excluded. `scripts/measure-census-coverage.sh` measures again and fails on an entry that its replay does not run.
+
+The ledger shows that a function ran. It does not show that the model describes that function: every function of a model still shares one action from `transition_actions.tsv`. The scanner finds `&mut`, locks, atomics, commits, sends and writes to a field of `&self`. A wrapper that only calls such a function is not listed.
 
 ## Assumptions that matter
 
