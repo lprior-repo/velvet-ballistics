@@ -350,9 +350,9 @@ fn storage_journal_returns_empty_events_for_unknown_run() -> proptest::test_runn
 }
 
 #[test]
-fn trim_events_for_run_requires_durable_snapshot() {
+fn trim_events_for_run_requires_durable_snapshot() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(300);
@@ -377,6 +377,7 @@ fn trim_events_for_run_requires_durable_snapshot() {
         matches!(result, Err(vb_storage::TrimError::NoDurableSnapshot { .. })),
         "expected NoDurableSnapshot, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
@@ -468,14 +469,15 @@ fn check_empty_trim_diagnostic() -> proptest::test_runner::TestCaseResult {
 }
 
 #[test]
-fn persist_strict_commits_to_fjall() {
+fn persist_strict_commits_to_fjall() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(
         journal.persist_strict().map_err(|error| error.to_string()),
         Ok(())
     );
+    Ok(())
 }
 
 #[test]
@@ -526,9 +528,9 @@ fn persist_strict_after_journaled_append_does_not_error() -> proptest::test_runn
 }
 
 #[test]
-fn verify_digests_detects_compiled_ir_mismatch() {
+fn verify_digests_detects_compiled_ir_mismatch() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = vb_core::ids::RunId::new(400);
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([40; 32]);
@@ -558,12 +560,13 @@ fn verify_digests_detects_compiled_ir_mismatch() {
         ),
         "expected CompiledIrDigestMismatch, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_workflow_source_digest_detects_mismatch() {
+fn check_workflow_source_digest_detects_mismatch() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = vb_core::ids::RunId::new(401);
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([43; 32]);
@@ -586,6 +589,7 @@ fn check_workflow_source_digest_detects_mismatch() {
         ),
         "expected WorkflowSourceDigestMismatch error, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
@@ -676,12 +680,12 @@ fn journal_sequences_are_contiguous_after_sequential_appends()
 }
 
 #[test]
-fn queued_journal_rejects_writes_when_queue_is_full() {
+fn queued_journal_rejects_writes_when_queue_is_full() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let Some(queue) = require_ok(journal_queue(1, 1), "journal queue opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = super::QueuedStorageRuntimeJournal::journaled(journal.clone(), queue);
     let run = vb_core::ids::RunId::new(600);
@@ -707,6 +711,7 @@ fn queued_journal_rejects_writes_when_queue_is_full() {
             if matches!(source.as_ref(), vb_storage::JournalError::QueueFull)
     );
     assert!(is_queue_full, "expected QueueFull, got {result:?}");
+    Ok(())
 }
 
 #[test]
@@ -869,9 +874,9 @@ fn recover_runtime_summary_yields_summary_for_known_run() -> proptest::test_runn
 }
 
 #[test]
-fn recover_runtime_summary_rejects_unknown_run() {
+fn recover_runtime_summary_rejects_unknown_run() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = vb_core::ids::RunId::new(701);
     let result = vb_storage::recovery::recover_runtime_summary(&journal, run);
@@ -882,6 +887,7 @@ fn recover_runtime_summary_rejects_unknown_run() {
         ),
         "expected NoRecoveryData, got {result:?}"
     );
+    Ok(())
 }
 
 #[test]
@@ -926,9 +932,9 @@ fn recover_runtime_frame_seed_recovers_from_durable_events() -> proptest::test_r
 }
 
 #[test]
-fn check_workflow_source_digest_passes_when_digests_match() {
+fn check_workflow_source_digest_passes_when_digests_match() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = vb_core::ids::RunId::new(703);
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([73; 32]);
@@ -948,6 +954,7 @@ fn check_workflow_source_digest_passes_when_digests_match() {
         Ok(()),
         "matching digests must pass verification"
     );
+    Ok(())
 }
 
 #[test]

@@ -72,13 +72,13 @@ mod tests {
     }
 
     #[test]
-    fn decode_payload_rejects_trailing_bytes() {
+    fn decode_payload_rejects_trailing_bytes() -> Result<(), String> {
         let encoded = postcard::to_allocvec(&crate::IpcPayload::CancelRun {
             run_id: RunId::new(1),
         });
         assert!(encoded.is_ok(), "encoding CancelRun should succeed");
         let Ok(mut bytes) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         bytes.push(0xAA);
         let result = decode_payload::<crate::IpcPayload>(&bytes);
@@ -86,6 +86,7 @@ mod tests {
             result,
             Err(ipc_error_response(crate::IpcError::PayloadDecodeFailed))
         );
+        Ok(())
     }
 
     #[test]
@@ -108,16 +109,16 @@ mod tests {
     }
 
     #[test]
-    fn handle_answer_ask_rejects_trailing_bytes_in_slot_value() {
+    fn handle_answer_ask_rejects_trailing_bytes_in_slot_value() -> Result<(), String> {
         let runtime = make_runtime();
         assert!(runtime.is_some(), "runtime construction should succeed");
         let Some(mut runtime) = runtime else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let encoded_answer = postcard::to_allocvec(&SlotValue::I64(7));
         assert!(encoded_answer.is_ok());
         let Ok(mut answer_bytes) = encoded_answer else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         answer_bytes.push(0xFF);
         let payload = postcard::to_allocvec(&crate::IpcPayload::AnswerAskBound {
@@ -129,7 +130,7 @@ mod tests {
         });
         assert!(payload.is_ok());
         let Ok(payload_bytes) = payload else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let response = handle_answer_ask(&payload_bytes, &mut runtime);
         assert_eq!(
@@ -138,6 +139,7 @@ mod tests {
                 message: String::from("answer bytes are not valid postcard-encoded SlotValue"),
             }
         );
+        Ok(())
     }
 
     fn absent_dispatch() -> vb_core::ActionTicket {
@@ -155,11 +157,12 @@ mod tests {
     }
 
     #[test]
-    fn handle_complete_action_rejects_oversized_output_before_ticket_lookup() {
+    fn handle_complete_action_rejects_oversized_output_before_ticket_lookup() -> Result<(), String>
+    {
         let runtime = make_runtime();
         assert!(runtime.is_some(), "runtime construction should succeed");
         let Some(mut runtime) = runtime else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let oversized = vec![0u8; MAX_ACTION_OUTPUT_LEN.saturating_add(1)];
         let payload = postcard::to_allocvec(&crate::IpcPayload::CompleteActionTicket {
@@ -168,7 +171,7 @@ mod tests {
         });
         assert!(payload.is_ok());
         let Ok(payload_bytes) = payload else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let response = handle_complete_action(&payload_bytes, &mut runtime);
         assert_eq!(
@@ -180,14 +183,15 @@ mod tests {
                 message: String::from("action output exceeds maximum allowed size"),
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn handle_fail_action_rejects_oversized_error_before_ticket_lookup() {
+    fn handle_fail_action_rejects_oversized_error_before_ticket_lookup() -> Result<(), String> {
         let runtime = make_runtime();
         assert!(runtime.is_some(), "runtime construction should succeed");
         let Some(mut runtime) = runtime else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let oversized = vec![0u8; MAX_ACTION_ERROR_LEN.saturating_add(1)];
         let payload = postcard::to_allocvec(&crate::IpcPayload::FailActionTicket {
@@ -196,7 +200,7 @@ mod tests {
         });
         assert!(payload.is_ok());
         let Ok(payload_bytes) = payload else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let response = handle_fail_action(&payload_bytes, &mut runtime);
         assert_eq!(
@@ -208,5 +212,6 @@ mod tests {
                 message: String::from("action error payload exceeds maximum allowed size"),
             }
         );
+        Ok(())
     }
 }

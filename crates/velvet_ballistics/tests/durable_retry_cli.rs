@@ -255,10 +255,22 @@ fn cli_retry_reexecutes_the_failed_step() -> Result<(), String> {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let after = events_count(&path, run)?;
+    let journal = FjallJournal::open(&path, None).map_err(|e| e.to_string())?;
+    let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
+    let appended = events.get(before..).unwrap_or_default();
     check_condition!(
-        after > before,
-        "retry must append re-execution evidence (before={before}, after={after})"
+        matches!(
+            appended,
+            [
+                JournalEvent::StepStarted {
+                    step: StepIdx::ZERO,
+                    attempt: 2,
+                    ..
+                },
+                JournalEvent::ActionScheduledTicket { ticket, .. },
+            ] if ticket.step == StepIdx::ZERO && ticket.run_attempt == 2
+        ),
+        "retry must start step 0 again in attempt 2 and dispatch its action: {appended:?}"
     );
     Ok(())
 }

@@ -276,23 +276,25 @@ fn resolve_value_composite_all_clean_stays_clean() {
 }
 
 #[test]
-fn write_slot_writes_to_valid_index() {
+fn write_slot_writes_to_valid_index() -> Result<(), String> {
     let mut slots = vec![None, None];
     write_slot(&mut slots, 0, ValueFact::clean(ValueType::Boolean));
     let Some(fact) = slots.first() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(*fact, Some(ValueFact::clean(ValueType::Boolean)));
+    Ok(())
 }
 
 #[test]
-fn write_slot_out_of_bounds_is_noop() {
+fn write_slot_out_of_bounds_is_noop() -> Result<(), String> {
     let mut slots = vec![None];
     write_slot(&mut slots, 5, ValueFact::clean(ValueType::Number));
     let Some(fact) = slots.first() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(*fact, None);
+    Ok(())
 }
 
 #[test]

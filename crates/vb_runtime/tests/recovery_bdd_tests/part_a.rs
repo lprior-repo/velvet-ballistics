@@ -576,13 +576,12 @@ fn resolved_action_not_reexecuted_on_restart() -> proptest::test_runner::TestCas
     tracker2.mark_completed(action_id, StepIdx::ZERO);
     let result2 = recover_full_journal(&journal, run, &mut tracker2, &[], &[]);
     proptest::prop_assert!(
-        result2.is_ok()
-            || matches!(
-                result2,
-                Err(RecoveryError::NonIdempotentActionBlocked { action, step })
-                    if action == action_id && step == StepIdx::ZERO
-            ),
-        "replay should not re-execute an already resolved action: {result2:?}"
+        matches!(
+            result2,
+            Err(RecoveryError::NonIdempotentActionBlocked { action, step })
+                if action == action_id && step == StepIdx::ZERO
+        ),
+        "a second dispatch of the completed action must be blocked: {result2:?}"
     );
     Ok(())
 }

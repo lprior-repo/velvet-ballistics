@@ -1141,11 +1141,11 @@ proptest::proptest! {
         let mut store = ValueStore::new();
         let id = match store.insert_symbol(s.clone().into_boxed_str()) {
             Ok(id) => id,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         let retrieved = match store.symbol(id) {
             Ok(r) => r,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         prop_assert_eq!(retrieved, s.as_str());
     }
@@ -1159,11 +1159,11 @@ proptest::proptest! {
         let bytes = Bytes::from(data.clone());
         let id = match store.insert_blob(bytes) {
             Ok(id) => id,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         let retrieved = match store.blob(id) {
             Ok(r) => r,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         prop_assert_eq!(retrieved.len(), data.len());
         prop_assert!(retrieved == data.as_slice());
@@ -1179,11 +1179,11 @@ proptest::proptest! {
         let boxed_values: Box<[SlotValue]> = values.clone().into_boxed_slice();
         let id = match store.insert_list(boxed_values) {
             Ok(id) => id,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         let retrieved = match store.list(id) {
             Ok(r) => r,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         prop_assert_eq!(retrieved.len(), values.len());
         for (i, expected) in values.iter().enumerate() {

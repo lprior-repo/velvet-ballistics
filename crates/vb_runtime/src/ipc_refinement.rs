@@ -182,10 +182,12 @@ mod tests {
     }
 
     #[test]
-    fn queue_capacity_refinement_binds_production_queue_accessors() {
+    fn queue_capacity_refinement_binds_production_queue_accessors() -> Result<(), String> {
         let capacity = NonZeroUsize::new(2).map_or(1, NonZeroUsize::get);
         let queue = ShardCommandQueue::new(capacity);
-        let Ok(queue) = queue else { return };
+        let Ok(queue) = queue else {
+            return Err("the test could not be set up".to_owned());
+        };
 
         let refined = queue_capacity_refinement(&queue);
 
@@ -195,6 +197,7 @@ mod tests {
         );
         assert_eq!(refined.len, 0);
         assert_eq!(refined.remaining_capacity, 2);
+        Ok(())
     }
 
     #[test]
