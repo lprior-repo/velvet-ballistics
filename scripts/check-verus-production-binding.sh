@@ -162,6 +162,14 @@ verify_kernel parallel_ledger vb_runtime/src/recovery/full/frame_counters.rs \
     vb_runtime/src/recovery/full/parallel_ledger.rs parallel_ledger::after recover
 verify_kernel gate_authorization vb_core/src/manual_gate.rs vb_core/src/manual_gate/authorization.rs \
     authorization::authorize authorization::separation_applies no_self_approval break_glass_waives_role_only
+verify_kernel lane_rearm vb_core/src/engine/signals.rs vb_core/src/engine/signals/lane_rearm.rs \
+    lane_rearm::lane_rearm rearm
+verify_kernel resume_decision vb_runtime/src/shard/mod.rs vb_runtime/src/shard/resume_decision.rs \
+    resume_decision::resume_decision decide live_suspension_is_never_driven
+verify_kernel startup_discovery_decision vb_storage/src/journal/startup_discovery.rs \
+    vb_storage/src/journal/startup_discovery/decision.rs decision::charges_live charged_total charges_live_budget
+verify_kernel step_edge vb_core/src/workflow/mod.rs vb_core/src/workflow/step_edge.rs \
+    step_edge::step_edge_allowed replay
 
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT

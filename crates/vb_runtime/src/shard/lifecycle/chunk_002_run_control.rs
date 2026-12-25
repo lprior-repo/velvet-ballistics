@@ -11,7 +11,12 @@ impl Shard {
         deadline: std::time::Instant,
         kind: PendingTimerKind,
     ) -> RuntimeResult<()> {
-        let current_timer = self.validate_timer_authority(run, generation, deadline, kind)?;
+        let current_timer = match self.validate_timer_authority(run, generation, deadline, kind)? {
+            TimerFireDisposition::Fire(timer) => timer,
+            TimerFireDisposition::FailWithoutSuccessor => {
+                return self.fail_wait_without_successor(run);
+            }
+        };
         if kind == PendingTimerKind::Ask {
             return self.handle_ask_timeout(run, current_timer.step);
         }

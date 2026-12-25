@@ -7,6 +7,9 @@ use crate::doctor_helpers::cmd_doctor_without_db;
 
 use trim_check::{print_trim_summary_text, run_trim_eligibility_check};
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) fn open_doctor_journal(
     db: &std::path::Path,
 ) -> Result<vb_storage::FjallJournal, vb_storage::JournalError> {
@@ -72,38 +75,25 @@ pub(crate) fn cmd_doctor(db: Option<&std::path::Path>, output: OutputFormat) -> 
         "message": "strict persist succeeded"
     }));
 
-    let test_run = vb_core::RunId::new(unique_doctor_run_id());
-    let test_event = vb_storage::JournalEvent::RunAccepted {
-        run: test_run,
-        seq: vb_storage::EventSeq::new(0),
-        workflow: vb_core::WorkflowDigest::from_bytes([0xAB; 32]),
-    };
-
-    if let Err(e) = journal.append_journaled(&test_event) {
-        return report_doctor_failure(
-            serde_json::json!({
-                "check": "append_event",
-                "status": "fail",
-                "message": format!("cannot append test event: {e}")
-            }),
-            format!("FAIL: cannot append test event: {e}"),
-            checks,
-            output,
-        );
+    // The probe is a blob, not a run row: startup discovery never reads the blob keyspace, so
+    // nothing doctor writes can make `ipc-serve` refuse to start, even if doctor dies midway.
+    let probe = doctor_probe_blob();
+    if let Err(failure) = probe_blob_write(&journal, &probe) {
+        return report_doctor_failure(failure.entry, failure.text_line, checks, output);
     }
     checks.push(serde_json::json!({
         "check": "append_event",
         "status": "pass",
-        "message": "journal append succeeded"
+        "message": "journal write probe succeeded"
     }));
 
-    if let Err(failure) = check_events_for_run(&journal, test_run) {
+    if let Err(failure) = probe_blob_read_back_and_remove(&journal, &probe) {
         return report_doctor_failure(failure.entry, failure.text_line, checks, output);
     }
     checks.push(serde_json::json!({
         "check": "read_back_event",
         "status": "pass",
-        "message": "journal read-back succeeded"
+        "message": "journal read-back and removal succeeded"
     }));
 
     match run_trim_eligibility_check(&journal) {
@@ -160,32 +150,60 @@ fn report_doctor_failure(
     CliExitCode::StorageError.into()
 }
 
-fn check_events_for_run(
-    journal: &vb_storage::FjallJournal,
-    test_run: vb_core::RunId,
-) -> Result<(), DoctorFailure> {
-    match journal.events_for_run(test_run) {
-        Ok(events) => {
-            if events.is_empty() {
-                Err(DoctorFailure {
-                    entry: serde_json::json!({
-                        "check": "read_back_event",
-                        "status": "fail",
-                        "message": "test event not found after append"
-                    }),
-                    text_line: "FAIL: test event not found after append".to_owned(),
-                })
-            } else {
-                Ok(())
-            }
-        }
-        Err(e) => Err(DoctorFailure {
-            entry: serde_json::json!({
-                "check": "read_back_event",
-                "status": "fail",
-                "message": format!("cannot read test run events: {e}")
-            }),
-            text_line: format!("FAIL: cannot read test run events: {e}"),
-        }),
+fn doctor_probe_blob() -> vb_storage::BlobRecord {
+    let bytes = unique_doctor_run_id().to_le_bytes().to_vec();
+    vb_storage::BlobRecord {
+        digest: *blake3::hash(&bytes).as_bytes(),
+        bytes,
     }
+}
+
+fn probe_failure(check: &str, reason: String) -> DoctorFailure {
+    DoctorFailure {
+        entry: serde_json::json!({
+            "check": check,
+            "status": "fail",
+            "message": reason.clone()
+        }),
+        text_line: format!("FAIL: {reason}"),
+    }
+}
+
+fn probe_blob_write(
+    journal: &vb_storage::FjallJournal,
+    probe: &vb_storage::BlobRecord,
+) -> Result<(), DoctorFailure> {
+    journal
+        .put_blob(probe)
+        .map_err(|e| probe_failure("append_event", format!("cannot write probe blob: {e}")))
+}
+
+fn probe_blob_read_back_and_remove(
+    journal: &vb_storage::FjallJournal,
+    probe: &vb_storage::BlobRecord,
+) -> Result<(), DoctorFailure> {
+    match journal.blob(probe.digest) {
+        Ok(Some(record)) if record.bytes == probe.bytes => {}
+        Ok(_) => {
+            return Err(probe_failure(
+                "read_back_event",
+                "probe blob not found after write".to_owned(),
+            ));
+        }
+        Err(e) => {
+            return Err(probe_failure(
+                "read_back_event",
+                format!("cannot read probe blob: {e}"),
+            ));
+        }
+    }
+    journal
+        .trim_blob(probe.digest)
+        .map_err(|e| probe_failure("read_back_event", format!("cannot remove probe blob: {e}")))?;
+    journal.persist_strict().map_err(|e| {
+        probe_failure(
+            "read_back_event",
+            format!("cannot persist probe removal: {e}"),
+        )
+    })
 }
