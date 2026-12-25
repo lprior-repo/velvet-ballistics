@@ -6,6 +6,7 @@ struct Finding {
     kind: &'static str,
     path: String,
     detail: String,
+    notes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,32 +64,41 @@ use check_test_integrity_cases_rename::{
     run_relocate_modified_retained_case, run_relocate_spaces_case, run_relocate_weakened_case,
     run_unrelated_binary_pass_case,
 };
+use check_test_integrity_compare::compare_files;
 use check_test_integrity_diff::{changed_files, rename_pairs};
 use check_test_integrity_justification_tests::run_justification_tests;
 use check_test_integrity_roots::{
-    default_base, resolve_base_hash, root_dir, validate_base_revision,
+    chosen_base, resolve_base_hash, root_dir, validate_base_revision,
 };
 use check_test_integrity_scan::{scan_changed_entry, scan_rename_pair};
 
 mod check_test_integrity_apply;
+mod check_test_integrity_assertions;
+mod check_test_integrity_base_cases;
 mod check_test_integrity_binary;
 mod check_test_integrity_bypass_tests;
 mod check_test_integrity_cases;
 mod check_test_integrity_cases_rename;
 mod check_test_integrity_commands;
+mod check_test_integrity_compare;
+mod check_test_integrity_compare_cases;
 mod check_test_integrity_diff;
 mod check_test_integrity_fixture;
 mod check_test_integrity_justification_tests;
 mod check_test_integrity_justifications;
 mod check_test_integrity_paths;
+mod check_test_integrity_propose;
 mod check_test_integrity_roots;
 mod check_test_integrity_scan;
 mod check_test_integrity_signal_cases;
 mod check_test_ownership;
 
-fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<Vec<Finding>, String> {
+fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<(usize, Vec<Finding>), String> {
     validate_base_revision(root, base, vcs)?;
     let entries = changed_files(root, base, vcs)?;
+    if entries.is_empty() {
+        return Err(format!("no file differs from {base}, so nothing was compared"));
+    }
     let renames = rename_pairs(root, base, vcs)?;
     let rename_old: BTreeSet<String> = renames.iter().map(|pair| pair.old_path.clone()).collect();
     let rename_new: BTreeSet<String> = renames.iter().map(|pair| pair.new_path.clone()).collect();
@@ -108,13 +118,27 @@ fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<Vec<Finding>, S
         }
         findings.extend(scan_changed_entry(root, base, entry, vcs)?);
     }
-    Ok(findings)
+    for finding in compare_files(root, base, &entries, &renames, vcs) {
+        add(&mut findings, finding);
+    }
+    Ok((entries.len(), findings))
 }
 
 
+/// A file already reported for its exact assertions is not reported again for the same loss.
+fn add(findings: &mut Vec<Finding>, finding: Finding) {
+    let known = findings.iter_mut().find(|known| {
+        known.kind == "WeakenedAssertion" && known.path == finding.path
+    });
+    match known {
+        Some(known) if finding.kind != "ConditionalTest" => known.notes.extend(finding.notes),
+        _ => findings.push(finding),
+    }
+}
+
 fn check(root: &Path, base: &str, vcs: Vcs) -> Result<i32, String> {
     let resolved = resolve_base_hash(root, base, vcs)?;
-    let findings = collect_findings(root, base, vcs)?;
+    let (compared, findings) = collect_findings(root, base, vcs)?;
     let (justified, remaining) = apply_justifications(root, &resolved, &findings)?;
     for (finding, bead_id) in &justified {
         println!(
@@ -123,12 +147,13 @@ fn check(root: &Path, base: &str, vcs: Vcs) -> Result<i32, String> {
         );
     }
     if remaining.is_empty() {
-        println!("test integrity: PASS base={base}");
+        println!("test integrity: PASS base={base} compared_files={compared}");
         Ok(0)
     } else {
         eprintln!("test integrity: FAIL");
         for finding in &remaining {
             eprintln!("{}|{}|{}", finding.kind, finding.path, finding.detail);
+            finding.notes.iter().for_each(|note| eprintln!("    {note}"));
         }
         eprintln!("Add equal-or-stronger replacement coverage or bead-linked justification.");
         Ok(1)
@@ -167,6 +192,8 @@ fn self_test() -> i32 {
     all &= run_justification_bypass_tests();
     all &= run_justification_lifecycle_tests();
     all &= check_test_integrity_signal_cases::run_signal_cases();
+    all &= check_test_integrity_compare_cases::run_compare_cases();
+    all &= check_test_integrity_base_cases::run_base_cases();
     let ownership_ok = check_test_ownership::self_test();
     println!(
         "SelfTest:ownership-lexer: {}",
@@ -186,6 +213,21 @@ fn argument_value(args: &[String], flag: &str) -> Option<String> {
     })
 }
 
+/// `--propose REVIEW BEAD` prints rows for the justification table and changes nothing.
+fn propose(root: &RootInfo, base: &str, args: &[String]) -> Result<i32, String> {
+    let at = args.iter().position(|arg| arg == "--propose").unwrap_or(args.len());
+    let [review, bead] = args.get(at.saturating_add(1)..).unwrap_or_default() else {
+        return Err("usage: --propose REVIEW BEAD, after every other argument".to_owned());
+    };
+    let resolved = resolve_base_hash(&root.path, base, root.vcs)?;
+    let (_, findings) = collect_findings(&root.path, base, root.vcs)?;
+    let (_, open) = apply_justifications(&root.path, &resolved, &findings)?;
+    let renames = rename_pairs(&root.path, base, root.vcs)?;
+    let rows = check_test_integrity_propose::rows(&root.path, &resolved, &open, &renames, review, bead)?;
+    rows.iter().for_each(|row| println!("{row}"));
+    Ok(0)
+}
+
 fn run() -> i32 {
     let args = std::env::args().collect::<Vec<_>>();
     if args.iter().any(|arg| arg == "--self-test") {
@@ -198,9 +240,15 @@ fn run() -> i32 {
             return 64;
         }
     };
-    let base =
-        argument_value(&args, "--base").unwrap_or_else(|| default_base(&root.path, root.vcs));
-    match check(&root.path, &base, root.vcs) {
+    let checked = chosen_base(&root.path, argument_value(&args, "--base"), root.vcs)
+        .and_then(|base| {
+            if args.iter().any(|arg| arg == "--propose") {
+                propose(&root, &base, &args)
+            } else {
+                check(&root.path, &base, root.vcs)
+            }
+        });
+    match checked {
         Ok(code) => code,
         Err(error) => {
             eprintln!("test integrity: ERROR {error}");

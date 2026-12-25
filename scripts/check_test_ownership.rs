@@ -5,7 +5,8 @@ mod check_test_ownership_scope;
 #[path = "check_test_ownership_lexer.rs"]
 mod lexer;
 use check_test_ownership_scope::{closing_brace, leading_file_cfg_test};
-use lexer::{Token, tokens};
+pub(crate) use lexer::Token;
+use lexer::tokens;
 
 pub(crate) fn lexer_tokens(source: &str) -> Vec<Token> {
     tokens(source)

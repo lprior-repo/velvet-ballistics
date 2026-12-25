@@ -1,7 +1,6 @@
-use super::check_test_integrity_commands::{git_allow_fail, git_output, jj_output};
+use super::check_test_integrity_commands::{git_output, jj_output};
 use super::{RootInfo, Vcs};
 use std::path::{Path, PathBuf};
-
 
 pub(crate) fn root_dir() -> Result<RootInfo, String> {
     if let Ok(text) = git_output(&["rev-parse", "--show-toplevel"], Path::new(".")) {
@@ -16,25 +15,39 @@ pub(crate) fn root_dir() -> Result<RootInfo, String> {
     })
 }
 
-pub(crate) fn default_base(root: &Path, vcs: Vcs) -> String {
-    if let Ok(value) = std::env::var("TEST_INTEGRITY_BASE") {
-        if !value.trim().is_empty() {
-            return value;
-        }
+/// The revision to compare with. There is no fallback: a base that cannot be found,
+/// or that is the checked-out commit itself, would hide committed changes.
+pub(crate) fn chosen_base(
+    root: &Path,
+    argument: Option<String>,
+    vcs: Vcs,
+) -> Result<String, String> {
+    let environment = std::env::var("TEST_INTEGRITY_BASE").ok();
+    if let Some(base) = argument
+        .or(environment)
+        .filter(|base| !base.trim().is_empty())
+    {
+        return Ok(base);
     }
     if vcs == Vcs::Jj {
-        return "@-".to_owned();
+        return Err(no_base("a jj workspace has no default base"));
     }
-    let dirty = git_output(&["status", "--porcelain", "--untracked-files=no"], root)
-        .map(|text| !text.trim().is_empty())
-        .unwrap_or(true);
-    if dirty {
-        return "HEAD".to_owned();
-    }
-    git_allow_fail(&["merge-base", "origin/main", "HEAD"], root)
+    merge_base(root)
+}
+
+pub(crate) fn merge_base(root: &Path) -> Result<String, String> {
+    let base = git_output(&["merge-base", "origin/main", "HEAD"], root)
         .map(|text| text.trim().to_owned())
-        .filter(|text| !text.is_empty())
-        .unwrap_or_else(|| "HEAD".to_owned())
+        .map_err(|error| no_base(&format!("no merge base with origin/main ({error})")))?;
+    let head = resolve_base_hash(root, "HEAD", Vcs::Git)?;
+    if base == head {
+        return Err(no_base("HEAD is already part of origin/main"));
+    }
+    Ok(base)
+}
+
+fn no_base(reason: &str) -> String {
+    format!("{reason}; name the base with --base or TEST_INTEGRITY_BASE")
 }
 
 pub(crate) fn validate_base_revision(root: &Path, base: &str, vcs: Vcs) -> Result<(), String> {
