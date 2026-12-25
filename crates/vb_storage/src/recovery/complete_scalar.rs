@@ -16,7 +16,7 @@ pub(crate) mod driver;
 mod retained;
 mod steps;
 
-pub use driver::OwnedCollectReplaySnapshot;
+pub use driver::{OwnedCollectReplaySnapshot, RetryRewindPoint};
 pub use retained::replay_scalar_success_with_inputs;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +28,8 @@ pub(crate) enum TraceReplayMode {
 pub(crate) struct TraceReplayInput<'a> {
     pub(crate) initial_inputs: &'a [(SlotIdx, SlotValue, Taint)],
     pub(crate) store_checkpoint: Option<&'a vb_core::value_store::ValueStoreCheckpointV1>,
+    /// One for each retry checkpoint that a later attempt starts from.
+    pub(crate) rewind_points: &'a [RetryRewindPoint],
     pub(crate) mode: TraceReplayMode,
 }
 

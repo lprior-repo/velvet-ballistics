@@ -16,7 +16,9 @@ use vb_storage::{
 };
 
 mod cut_journal;
+mod write_limit;
 use cut_journal::CutJournal;
+use write_limit::WriteLimit;
 
 pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 pub(super) const RUN: RunId = RunId::new(8_117);
@@ -136,6 +138,13 @@ impl Case {
         let journal = Arc::new(FjallJournal::open(self.directory.path(), None)?);
         let handler = handler_step(&self.workflow)?;
         let adapter: SharedRuntimeJournal = Arc::new(CutJournal::new(journal.clone(), handler));
+        self.open_with_journal(journal, adapter)
+    }
+
+    /// Opens the run with a journal that dies after `writes` more writes.
+    pub(super) fn open_write_limited(&self, writes: usize) -> TestResult<(Arc<FjallJournal>, Runtime)> {
+        let journal = Arc::new(FjallJournal::open(self.directory.path(), None)?);
+        let adapter: SharedRuntimeJournal = Arc::new(WriteLimit::new(journal.clone(), writes));
         self.open_with_journal(journal, adapter)
     }
 

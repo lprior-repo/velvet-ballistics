@@ -9,6 +9,7 @@ use vb_core::{
 use super::owned_for_each_summary::{pending_actions, summary};
 use crate::JournalEvent;
 use crate::recovery::complete_scalar::driver;
+use crate::recovery::complete_scalar::RetryRewindPoint;
 use crate::recovery::complete_scalar::driver::OwnedCollectReplaySnapshot;
 use crate::recovery::complete_scalar::{TraceReplayInput, TraceReplayMode};
 use crate::recovery::types::{
@@ -69,7 +70,7 @@ pub fn replay_owned_for_each_with_collect_snapshots(
         return Ok(None);
     }
     let (frame, store, collect_snapshots) =
-        replay_owned_trace(events, plan, initial_inputs, store_checkpoint)?;
+        replay_owned_trace(events, plan, initial_inputs, store_checkpoint, &[])?;
     let product = seed_from_frame(events, plan, &frame)?;
     Ok(Some(replay_evidence(
         product,
@@ -77,6 +78,26 @@ pub fn replay_owned_for_each_with_collect_snapshots(
         store,
         collect_snapshots,
     )))
+}
+
+/// Replays a run that an operator retried. Each retry checkpoint that a later
+/// attempt starts from needs its rewind point, in journal order.
+pub fn replay_retried_run(
+    events: &[JournalEvent],
+    plan: &CompiledWorkflow,
+    initial_inputs: &[(SlotIdx, SlotValue, Taint)],
+    store_checkpoint: Option<&ValueStoreCheckpointV1>,
+    rewind_points: &[RetryRewindPoint],
+) -> RecoveryResult<OwnedForEachReplayWithCollectSnapshots> {
+    let (frame, store, collect_snapshots) = replay_owned_trace(
+        events,
+        plan,
+        initial_inputs,
+        store_checkpoint,
+        rewind_points,
+    )?;
+    let product = seed_from_frame(events, plan, &frame)?;
+    Ok(replay_evidence(product, frame, store, collect_snapshots))
 }
 
 fn can_replay_owned_trace(
@@ -100,6 +121,7 @@ fn replay_owned_trace(
     plan: &CompiledWorkflow,
     initial_inputs: &[(SlotIdx, SlotValue, Taint)],
     store_checkpoint: Option<&ValueStoreCheckpointV1>,
+    rewind_points: &[RetryRewindPoint],
 ) -> RecoveryResult<(
     RunFrame,
     vb_core::ValueStore,
@@ -111,6 +133,7 @@ fn replay_owned_trace(
         &TraceReplayInput {
             initial_inputs,
             store_checkpoint,
+            rewind_points,
             mode: TraceReplayMode::OwnedArena,
         },
     )

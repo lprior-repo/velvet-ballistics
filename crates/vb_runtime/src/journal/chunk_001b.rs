@@ -122,6 +122,24 @@ pub trait RuntimeJournal: Send + Sync {
         self.append_sequenced(event.clone(), start_seq)
     }
 
+    /// Appends rows written by a run attempt after the first.
+    ///
+    /// # Errors
+    /// Refuses when a durable journal cannot record the attempt with its rows.
+    fn append_attempt_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        start_seq: EventSeq,
+        attempt: NonZeroU16,
+    ) -> RuntimeResult<()> {
+        if attempt == NonZeroU16::MIN || self.storage_journal().is_none() {
+            return self.append_sequenced_batch(events, start_seq);
+        }
+        Err(RuntimeError::UnsupportedOperation {
+            operation: "runtime_journal_attempt_append",
+        })
+    }
+
     fn append_admission_batch(
         &self,
         events: &[RuntimeJournalEvent],

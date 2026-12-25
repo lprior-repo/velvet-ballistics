@@ -4,12 +4,38 @@ use crate::run_checkpoint::RunCheckpointV1;
 use vb_storage::{JournalEvent, retry_timer::RetryTimerV1};
 #[path = "retry_recovery/validation.rs"]
 mod validation;
-use validation::{retry_action_boundary, validate_checkpoint_binding, validate_failed_prefix};
+use validation::{
+    retry_action_boundary, validate_checkpoint_admission, validate_checkpoint_binding,
+    validate_failed_prefix,
+};
 
 fn invalid(reason: &str) -> RuntimeError {
     RuntimeError::Recovery {
         error: format!("retry timer: {reason}"),
     }
+}
+
+/// Binds an operator retry checkpoint to the plan and the admission of its run.
+pub(super) fn validate_operator_checkpoint(
+    run: RunId,
+    checkpoint: &RunCheckpointV1,
+    prefix: &RecoveryPrefixEvidence,
+    recovered: &RecoveryArtifactWorkflow,
+) -> RuntimeResult<()> {
+    checkpoint
+        .validate_against(
+            &recovered.workflow,
+            prefix.admission.artifact_digest(),
+            &recovered.artifact.action_contracts,
+        )
+        .map_err(|error| RuntimeError::Recovery {
+            error: format!("retry checkpoint: {error}"),
+        })?;
+    let admission = checkpoint
+        .admission
+        .as_ref()
+        .ok_or_else(|| invalid("admission missing"))?;
+    validate_checkpoint_admission(run, prefix, recovered, admission)
 }
 
 pub(super) enum TimerRecovery {
@@ -295,6 +321,8 @@ fn build_retry_timer_parts(
         next_seq: context.prefix.next_seq,
         collect_states: context.restored.collect_states,
         boundary: context.boundary,
+        run_attempt: context.restored.checkpoint.run_attempt,
+        fencing_token: crate::recovery::recover_fencing_token(&context.prefix.events),
         retry_checkpoint: Some(context.restored.checkpoint),
         restored_store: None,
         open_gates: context.restored.open_gates,
@@ -311,6 +339,10 @@ fn retry_checkpoint_summary(
     events: &[JournalEvent],
     workflow: &CompiledWorkflow,
 ) -> RuntimeResult<vb_storage::recovery::RecoveryRuntimeSummary> {
+    // Replay has already checked the actions of a run that was retried.
+    if retried_run::was_retried(events) {
+        return Ok(vb_storage::recovery::summarize_replayed_events(events));
+    }
     vb_storage::recovery::replay::summary::derive::recover_checkpoint_prefix_summary(
         events, workflow,
     )
@@ -334,8 +366,13 @@ fn latest_retry_timer_index(prefix: &RecoveryPrefixEvidence) -> Option<usize> {
     if crate::recovery::run_is_currently_terminal(&prefix.events) {
         return None;
     }
+    // An operator retry retires the timers of the attempt before it.
     prefix
         .events
         .iter()
-        .rposition(|event| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
+        .enumerate()
+        .rev()
+        .take_while(|(_, event)| !matches!(event, JournalEvent::RetryCheckpoint { .. }))
+        .find(|(_, event)| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
+        .map(|(index, _)| index)
 }

@@ -1,3 +1,4 @@
+use core::num::NonZeroU16;
 use indexmap::IndexMap;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ActionId, RunId, SlotIdx, WorkflowDigest};

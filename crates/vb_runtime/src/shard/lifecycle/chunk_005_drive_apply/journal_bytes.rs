@@ -3,8 +3,14 @@ impl Shard {
         let Some(first) = events.first() else {
             return Ok(0);
         };
-        let seq = self.journal_sequence_for(first.run_id());
-        crate::journal::charged_batch_bytes(self.journal.as_ref(), events, seq)
+        let run = first.run_id();
+        let seq = self.journal_sequence_for(run);
+        crate::journal::charged_attempt_bytes(
+            self.journal.as_ref(),
+            events,
+            seq,
+            self.journal_attempt_for(run),
+        )
     }
 
     pub(crate) fn journal_event_bytes(&self, event: &RuntimeJournalEvent) -> RuntimeResult<u64> {

@@ -72,6 +72,7 @@ impl Shard {
             runs: IndexMap::new(),
             run_aggregate: aggregate,
             journal_sequences: IndexMap::new(),
+            journal_attempts: IndexMap::new(),
             pending_ask_authorities: IndexMap::new(),
             open_gates: IndexMap::new(),
             bound_open_gates: IndexMap::new(),

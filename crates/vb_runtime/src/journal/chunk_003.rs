@@ -41,6 +41,19 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
             .map_err(RuntimeError::from)
     }
 
+    fn append_attempt_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        start_seq: EventSeq,
+        attempt: NonZeroU16,
+    ) -> RuntimeResult<()> {
+        if self.profile == DurabilityProfile::Strict {
+            return Err(RuntimeError::UnsupportedAsyncStrictAck);
+        }
+        let rows = StorageRuntimeJournal::attempt_storage_events(events, start_seq, attempt)?;
+        Ok(self.queue.enqueue_journaled_batch(rows)?)
+    }
+
     fn append_admission_batch(
         &self,
         events: &[RuntimeJournalEvent],

@@ -169,3 +169,19 @@ fn recovery_wall_clock() -> RuntimeResult<u64> {
         },
     )
 }
+
+/// The fencing token of the last ticket this run attempt issued, or zero. The
+/// next ticket has to carry a larger one, whichever process issues it.
+#[must_use]
+pub(crate) fn recover_fencing_token(events: &[vb_storage::JournalEvent]) -> u64 {
+    use vb_storage::JournalEvent as E;
+    events
+        .iter()
+        .rev()
+        .take_while(|event| !matches!(event, E::RetryCheckpoint { .. }))
+        .find_map(|event| match event {
+            E::ActionScheduledTicket { ticket, .. } => Some(ticket.fencing_token),
+            _ => None,
+        })
+        .unwrap_or(0)
+}

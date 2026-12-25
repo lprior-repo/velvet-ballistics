@@ -2,6 +2,7 @@ use super::action_wait::ScheduledAction;
 use super::{TraceReplayInput, TraceReplayMode, invalid};
 use crate::JournalEvent as E;
 use crate::recovery::RecoveryResult;
+use crate::recovery::run_attempt_kernel::{Attempt, Phase};
 use std::collections::HashSet;
 use vb_core::replay::ReplayAction;
 use vb_core::replay::step::{ReplayCollectStateSnapshot, ReplayCollectStates};
@@ -27,7 +28,8 @@ pub(super) struct Driver<'a> {
     pub(super) retry_ticket: Option<vb_core::ActionTicket>,
     pub(super) settled_retry_fence: Option<u64>,
     pub(super) issued_action_attempts: Box<[u16]>,
-    pub(super) active_run_attempt: u16,
+    attempt: Attempt,
+    rewind_points: &'a [RetryRewindPoint],
     pub(super) waiting: Option<(StepIdx, u16)>,
     pub(super) mode: TraceReplayMode,
     pub(super) run_id: vb_core::RunId,
@@ -46,6 +48,9 @@ pub(super) struct Driver<'a> {
 
 #[path = "driver/events.rs"]
 mod events;
+#[path = "driver/rewind.rs"]
+mod rewind;
+pub use rewind::RetryRewindPoint;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OwnedCollectReplaySnapshot {
@@ -68,6 +73,7 @@ pub(super) fn replay(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<Ru
         &TraceReplayInput {
             initial_inputs: &[],
             store_checkpoint: None,
+            rewind_points: &[],
             mode: TraceReplayMode::Scalar,
         },
     )
@@ -116,7 +122,7 @@ fn first_run_id(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<vb_core
 
 fn replay_driver<'a>(
     plan: &'a CompiledWorkflow,
-    input: &TraceReplayInput<'_>,
+    input: &TraceReplayInput<'a>,
     run_id: vb_core::RunId,
 ) -> RecoveryResult<Driver<'a>> {
     let store = initial_store(plan, input)?;
@@ -140,7 +146,11 @@ fn replay_driver<'a>(
         retry_ticket: None,
         settled_retry_fence: None,
         issued_action_attempts: vec![0; usize::from(plan.node_count())].into_boxed_slice(),
-        active_run_attempt: 1,
+        attempt: Attempt {
+            current: 1,
+            phase: Phase::Open,
+        },
+        rewind_points: input.rewind_points,
         waiting: None,
         mode: input.mode,
         run_id,

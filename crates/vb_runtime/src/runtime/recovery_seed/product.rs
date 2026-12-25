@@ -157,6 +157,8 @@ pub(super) fn resumable_parts(
         bound_open_gates: components.bound_open_gates,
         admission: payload.authority.admission,
         run_started_millis: payload.authority.run_started_millis,
+        run_attempt: context.run_attempt,
+        fencing_token: crate::recovery::recover_fencing_token(&context.prefix.events),
         recovered_action_attempts: Some(payload.accounting.action_attempts),
         recovered_journal_bytes_written: Some(payload.accounting.journal_bytes_written),
         recovered_tenant: payload.accounting.tenant,

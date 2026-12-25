@@ -202,6 +202,23 @@ impl RuntimeJournal for StorageRuntimeJournal {
         Self::append_runtime_event_batch(self.journal.as_ref(), self.profile, events, start_seq)
     }
 
+    fn append_attempt_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        start_seq: EventSeq,
+        attempt: NonZeroU16,
+    ) -> RuntimeResult<()> {
+        let rows = Self::attempt_storage_events(events, start_seq, attempt)?;
+        if self.profile == DurabilityProfile::Strict {
+            return Ok(self.journal.append_strict_batch(&rows)?);
+        }
+        let mut batch = self.journal.batch();
+        for row in &rows {
+            batch.append_event(row)?;
+        }
+        Ok(batch.commit()?)
+    }
+
     fn append_admission_batch(
         &self,
         events: &[RuntimeJournalEvent],

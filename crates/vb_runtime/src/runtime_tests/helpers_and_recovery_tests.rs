@@ -483,6 +483,7 @@ fn runtime_product_without_ask_schedule(
             seed,
             complete_frame: None,
             summary_counters: None,
+            run_attempt: std::num::NonZeroU16::MIN,
             recovered_store: None,
         },
         boundary,
