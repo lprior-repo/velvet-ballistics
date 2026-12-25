@@ -144,6 +144,21 @@ verify_production_body payload "$proof" "$ipc/bounded/limits.rs" \
     limits::check admission increasing_limit
 strong_files+=("verification/verus/ipc_capacity_bounds.rs")
 
+verify_kernel() {
+    local proof="$VERIFICATION_DIR/$1.rs" caller="$REPO_ROOT/crates/$2" body="$REPO_ROOT/crates/$3"
+    shift 3
+    check_binding source kernel "$caller" "$proof" "$body" || return 1
+    verify_production_body kernel "$proof" "$body" "$@" || return 1
+    strong_files+=("${proof#"$REPO_ROOT"/}")
+}
+
+verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
+    delivery::settle drain torn_refusal_stops
+verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \
+    listener_policy::next accept_turn
+verify_kernel startup_policy velvet_ballistics/src/ipc_serve/startup.rs \
+    velvet_ballistics/src/ipc_serve/startup_policy.rs startup_policy::next start expiry_happens_once
+
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT
 find "$VERIFICATION_DIR" -type f -name '*.rs' -print0 > "$manifest"

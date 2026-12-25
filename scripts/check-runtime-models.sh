@@ -481,6 +481,26 @@ PROPERTIES
     ShutdownProgress
 CFG
 
+check_model DeliverySettlement 71 30 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK DropWroteNothing OnlyFaultStops FinishedRunsHaveARow
+PROPERTY QueueDrains
+CFG
+
+check_model StartupIsolation 3923 2359 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Runs = {r1, r2, r3}
+INVARIANTS TypeOK StopHasACause Isolation ExpiryHappensOnce
+PROPERTY Progress
+CFG
+
+check_model ListenerAccept 1017 288 vb_ipc/tests/fixtures/listener_accept.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS Clients = 3 Faults = 2
+INVARIANTS TypeOK NothingForgotten
+PROPERTY Served
+CFG
+
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
 fi

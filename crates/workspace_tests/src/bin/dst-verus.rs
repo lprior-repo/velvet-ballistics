@@ -2,6 +2,8 @@
 
 #[path = "dst-verus/identity.rs"]
 mod identity;
+#[path = "dst-verus/kernel.rs"]
+mod kernel;
 #[path = "dst-verus/replay_tracker.rs"]
 mod replay_tracker;
 #[path = "dst-verus/retry.rs"]
@@ -487,6 +489,7 @@ fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
         "signal_mark" => signal_mark(Path::new(caller), &source),
         "step_budget" => step_budget(Path::new(caller), &source),
         "identity" => identity::check(Path::new(caller), &source),
+        "kernel" => kernel::check(Path::new(caller), Path::new(proof), Path::new(body)),
         "taint" | "recovery" => direct(label, Path::new(caller), &source),
         _ => Err("unknown source label".into()),
     }
