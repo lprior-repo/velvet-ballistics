@@ -3,7 +3,7 @@
 \* `repeat` with one body step (the graph of plan_repeat.yaml):
 \*   0 -> 1, 1 -> {2, 5}, 2 -> 3, 3 -> 4, 4 -> {2, 5}, 5 -> 6, 6 terminal.
 \* Node 4 -> 2 is the one back edge. A history is producible by the plan when
-\* every consecutive pair is a control edge, or repeats the same step (retry
+\* it starts at the entry and every consecutive pair is a control edge, or repeats the same step (retry
 \* and resumed boundaries re-enter the same step; attempts judge those).
 EXTENDS Naturals, Sequences, TLC
 
@@ -23,13 +23,15 @@ VARIABLES hist
 vars == <<hist>>
 
 \* Replay as implemented: fold over the pairs, judged by plan successors.
-RECURSIVE Accepts(_)
-Accepts(h) == IF Len(h) < 2 THEN TRUE
-              ELSE /\ (h[2] = h[1] \/ h[2] \in Succ(h[1]))
-                   /\ Accepts(Tail(h))
+Entry == 0
+RECURSIVE Edges(_)
+Edges(h) == IF Len(h) < 2 THEN TRUE
+            ELSE /\ (h[2] = h[1] \/ h[2] \in Succ(h[1]))
+                 /\ Edges(Tail(h))
+Accepts(h) == Edges(h) /\ (Len(h) > 0 => Head(h) = Entry)
 
 \* The plan's own definition of a producible history, stated per position.
-IsWalk(h) == \A i \in 1..(Len(h) - 1):
+IsWalk(h) == (h # <<>> => h[1] = Entry) /\ \A i \in 1..(Len(h) - 1):
                  \/ h[i + 1] = h[i]
                  \/ h[i + 1] \in Succ(h[i])
 

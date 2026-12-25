@@ -527,6 +527,11 @@ INVARIANT OverRunsAreFree
 PROPERTY Progress
 CFG
 
+check_model ReplayOrder 5202 2801 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT Agree
+CFG
+
 check_model DeliverySettlement 71 30 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK DropWroteNothing OnlyFaultStops FinishedRunsHaveARow

@@ -220,7 +220,8 @@ fn replay_step_started_event(
     order: StepOrder<'_>,
 ) -> RecoveryResult<Option<StepIdx>> {
     let diverges = match (order, last_step) {
-        (_, None) => false,
+        (StepOrder::Monotonic, None) => false,
+        (StepOrder::Plan(plan), None) => step != plan.entry(),
         (StepOrder::Monotonic, Some(_)) => replay_step_order_diverges(last_step, step),
         (StepOrder::Plan(plan), Some(previous)) => {
             !plan_step_transition_allowed(plan, previous, step)

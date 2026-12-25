@@ -168,6 +168,8 @@ verify_kernel resume_decision vb_runtime/src/shard/mod.rs vb_runtime/src/shard/r
     resume_decision::resume_decision decide live_suspension_is_never_driven
 verify_kernel startup_discovery_decision vb_storage/src/journal/startup_discovery.rs \
     vb_storage/src/journal/startup_discovery/decision.rs decision::charges_live charged_total charges_live_budget
+verify_kernel step_edge vb_core/src/workflow/mod.rs vb_core/src/workflow/step_edge.rs \
+    step_edge::step_edge_allowed replay
 
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT
