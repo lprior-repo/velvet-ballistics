@@ -21,6 +21,9 @@ mod historical_schema3;
 #[cfg(test)]
 #[path = "verification/historical_schema3_tests.rs"]
 mod historical_schema3_tests;
+#[cfg(test)]
+#[path = "verification/verifier_rules_tests.rs"]
+mod verifier_rules_tests;
 
 pub fn prepare_compiled_artifact(
     workflow: &CompiledWorkflow,
@@ -231,15 +234,16 @@ fn digest(bytes: &[u8]) -> WorkflowDigest {
     WorkflowDigest::from_bytes(blake3::hash(bytes).into())
 }
 
+/// Names the rules this binary verifies with. Every accepted artifact stores it, and
+/// an artifact with an unknown name is refused, so a change here strands the runs of
+/// older binaries. It changes only when a rule changes, and the old value then moves to
+/// `HISTORICAL_VERIFIERS`. `verifier_rules_tests` fails when the source changes, so that
+/// the decision is made each time.
+const VERIFIER_RULES: [u8; 32] = [
+    0xce, 0x80, 0x9c, 0x2c, 0x9b, 0x4f, 0xbb, 0x97, 0xea, 0x06, 0x4e, 0x31, 0x47, 0x50, 0x1c, 0x2b,
+    0x96, 0x4f, 0x73, 0x8e, 0x6f, 0x9d, 0xf5, 0x6d, 0x1a, 0x29, 0xc8, 0xa1, 0x47, 0xf5, 0x63, 0x05,
+];
+
 fn verifier_digest() -> WorkflowDigest {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(include_bytes!("verification.rs"));
-    hasher.update(include_bytes!("verification/ledger.rs"));
-    for part in vb_core::VERIFIER_SOURCE_FINGERPRINT_PARTS {
-        hasher.update(part);
-    }
-    for part in vb_validate::VERIFIER_SOURCE_FINGERPRINT_PARTS {
-        hasher.update(part);
-    }
-    WorkflowDigest::from_bytes(hasher.finalize().into())
+    WorkflowDigest::from_bytes(VERIFIER_RULES)
 }
