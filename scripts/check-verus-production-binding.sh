@@ -158,6 +158,8 @@ verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listene
     listener_policy::next accept_turn
 verify_kernel startup_policy velvet_ballistics/src/ipc_serve/startup.rs \
     velvet_ballistics/src/ipc_serve/startup_policy.rs startup_policy::next start expiry_happens_once
+verify_kernel parallel_ledger vb_runtime/src/recovery/full/frame_counters.rs \
+    vb_runtime/src/recovery/full/parallel_ledger.rs parallel_ledger::after recover
 
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT

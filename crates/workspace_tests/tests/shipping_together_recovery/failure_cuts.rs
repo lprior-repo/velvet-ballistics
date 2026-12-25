@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+#[path = "failure_cuts/delayed_retry.rs"]
+mod delayed_retry;
 #[path = "failure_cuts/retry.rs"]
 mod retry;
 #[path = "failure_cuts/routing.rs"]

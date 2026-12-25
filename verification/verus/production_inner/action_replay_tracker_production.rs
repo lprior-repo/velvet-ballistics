@@ -77,24 +77,7 @@ impl ActionReplayTracker {
         event: &crate::JournalEvent,
         plan: Option<&vb_core::CompiledWorkflow>,
     ) {
-        let Some(plan) = plan else { return };
-        let previous = prefix.last();
-        let (
-            Some(crate::JournalEvent::StepStarted {
-                run,
-                step,
-                attempt,
-                seq: start,
-            }),
-            crate::JournalEvent::ActionScheduledTicket {
-                run: scheduled_run,
-                seq,
-                ticket,
-                input,
-                output,
-                action_abi_digest,
-            },
-        ) = (previous, event)
+        let (Some(plan), crate::JournalEvent::ActionScheduledTicket { ticket, .. }) = (plan, event)
         else {
             return;
         };
@@ -102,21 +85,27 @@ impl ActionReplayTracker {
         let Some(old) = self.scheduled_tickets.get(&key) else {
             return;
         };
-        if self.completed_envelopes.get(&key).is_some_and(|end| end.ticket == old.ticket)
-            && !self.failed.contains(&key)
-            && *scheduled_run == *run && ticket.run == *run && ticket.step == *step
-            && start.get().checked_add(1) == Some(seq.get())
-            && ticket.run_attempt == *attempt && ticket.run_attempt == old.ticket.run_attempt
-            && ticket.run == old.ticket.run && ticket.attempt == 1
-            && ticket.capacity == old.ticket.capacity && ticket.seq > old.ticket.seq
-            && old.input == *input && old.output == *output && old.action_abi_digest == *action_abi_digest
-            && vb_core::action::action_ticket_has_valid_key(*ticket)
-            && plan.node(*step).is_some_and(|node| node.output.slot() == Some(*output) && matches!(node.kind, vb_core::CompiledNodeKind::Do { action, input: slot } if action == ticket.action && slot == *input))
-            && crossed_repeat(prefix, plan, old.ticket)
+        if self.is_settled(key, old.ticket)
+            && continues_schedule(old, prefix.last(), event)
+            && dispatches(plan, *ticket, old)
+            && crossed_loop(prefix, plan, old.ticket)
         {
             self.completed.remove(&key);
+            self.failed.remove(&key);
             self.completed_envelopes.remove(&key);
             self.scheduled_tickets.remove(&key);
+        }
+    }
+
+    /// The last invocation of this step is over: it completed, or it failed with
+    /// no retry outstanding.
+    fn is_settled(&self, key: (ActionId, StepIdx), old: ActionTicket) -> bool {
+        if self.failed.contains(&key) {
+            !self.completed.contains(&key) && !self.retry_attempts.contains_key(&key)
+        } else {
+            self.completed_envelopes
+                .get(&key)
+                .is_some_and(|end| end.ticket == old)
         }
     }
 
@@ -303,7 +292,63 @@ impl Default for ActionReplayTracker {
     }
 }
 
-fn crossed_repeat(
+/// The next pass of a loop schedules the same step again with a later sequence
+/// number, starting from the attempt the step had already reached.
+fn continues_schedule(
+    old: &ActionScheduleEvidence,
+    previous: Option<&crate::JournalEvent>,
+    event: &crate::JournalEvent,
+) -> bool {
+    let (
+        Some(crate::JournalEvent::StepStarted {
+            run,
+            step,
+            attempt,
+            seq: start,
+        }),
+        crate::JournalEvent::ActionScheduledTicket {
+            run: scheduled_run,
+            seq,
+            ticket,
+            input,
+            output,
+            action_abi_digest,
+        },
+    ) = (previous, event)
+    else {
+        return false;
+    };
+    *scheduled_run == *run
+        && ticket.run == *run
+        && ticket.step == *step
+        && start.get().checked_add(1) == Some(seq.get())
+        && ticket.run_attempt == *attempt
+        && ticket.run_attempt == old.ticket.run_attempt
+        && ticket.run == old.ticket.run
+        && ticket.attempt == old.ticket.attempt.max(1)
+        && ticket.capacity == old.ticket.capacity
+        && ticket.seq > old.ticket.seq
+        && old.input == *input
+        && old.output == *output
+        && old.action_abi_digest == *action_abi_digest
+}
+
+fn dispatches(
+    plan: &vb_core::CompiledWorkflow,
+    ticket: ActionTicket,
+    old: &ActionScheduleEvidence,
+) -> bool {
+    vb_core::action::action_ticket_has_valid_key(ticket)
+        && plan.node(ticket.step).is_some_and(|node| {
+            node.output.slot() == Some(old.output)
+                && matches!(node.kind, vb_core::CompiledNodeKind::Do { action, input }
+                    if action == ticket.action && input == old.input)
+        })
+}
+
+/// Whether a loop around the step went back to its body since the step's last
+/// invocation ended.
+fn crossed_loop(
     history: &[crate::JournalEvent],
     plan: &vb_core::CompiledWorkflow,
     previous: ActionTicket,
@@ -316,16 +361,15 @@ fn crossed_repeat(
             E::ActionCompletedEnvelope { ticket, .. } if ticket.step == previous.step => {
                 return crossed && *ticket == previous;
             }
+            E::ActionFailedEvent { step, attempt, .. } if *step == previous.step => {
+                return crossed && *attempt == previous.attempt;
+            }
             E::StepStarted { step, attempt, .. } => next_start = Some((*step, *attempt)),
             E::StepSucceeded { step, .. } => {
                 if let Some(region) = plan.loop_region(*step) {
                     crossed |= next_start == Some((region.body(), previous.run_attempt))
                         && region.body() <= previous.step
-                        && previous.step < region.control()
-                        && matches!(
-                            plan.node(*step).map(|n| &n.kind),
-                            Some(vb_core::CompiledNodeKind::RepeatCheck { .. })
-                        );
+                        && previous.step < region.control();
                 }
             }
             _ => {}
