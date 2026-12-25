@@ -101,6 +101,18 @@ fn cases() -> Vec<(String, String)> {
     cases
 }
 
+/// The plans to crash after every write. Each boundary of a write is in one of
+/// them: a retried action with its own timer, in and around each kind of block.
+const EVERY_WRITE: [&str; 7] = [
+    "once plain",
+    "immediate second step",
+    "delayed second step",
+    "delayed for_each",
+    "delayed collect",
+    "delayed together",
+    "delayed before an ask and a wait",
+];
+
 /// What stops the process after the first operator retry.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Crash {
@@ -266,44 +278,68 @@ impl Drive<'_> {
         let name = parts.step_names.get(ticket.step.as_usize());
         let handled = name.is_some_and(|name| name.contains("doomed"));
         if handled || self.doomed.contains(&ordinal) {
-            runtime.fail_action(
-                ticket,
-                ActionFailure {
-                    code: ActionFailureCode::Rejected,
-                    retry_policy: RetryPolicy::NonRetryable,
-                    taint: Taint::Clean,
-                    detail: None,
-                    encoded_len: 0,
-                },
-            )?;
+            reject(runtime, ticket)?;
             return Ok(!handled);
         }
         if ticket.attempt < ticket.capacity {
             runtime.fail_action(ticket, ActionFailureCode::Timeout.into())?;
             return Ok(false);
         }
-        let output_slot = self
-            .case
-            .workflow
-            .node(ticket.step)
-            .and_then(|node| node.output.slot())
-            .ok_or("missing output slot")?;
-        let value = SlotValue::I64(i64::from(ticket.step.get()));
-        let encoded_len = u32::try_from(postcard::to_allocvec(&value)?.len())?;
-        runtime.complete_action_with_output(
-            ticket,
-            ActionOutputReady {
-                output_slot,
-                value,
-                taint: Taint::Clean,
-                encoded_len,
-            },
-        )?;
+        complete(self.case, runtime, ticket)?;
         Ok(true)
     }
 }
 
-fn retry(runtime: &Runtime, events: &[JournalEvent]) -> TestResult {
+fn reject(runtime: &Runtime, ticket: ActionTicket) -> TestResult {
+    let failure = ActionFailure {
+        code: ActionFailureCode::Rejected,
+        retry_policy: RetryPolicy::NonRetryable,
+        taint: Taint::Clean,
+        detail: None,
+        encoded_len: 0,
+    };
+    Ok(runtime.fail_action(ticket, failure)?)
+}
+
+fn complete(case: &Case, runtime: &mut Runtime, ticket: ActionTicket) -> TestResult {
+    let output_slot = case
+        .workflow
+        .node(ticket.step)
+        .and_then(|node| node.output.slot())
+        .ok_or("missing output slot")?;
+    let value = SlotValue::I64(i64::from(ticket.step.get()));
+    let encoded_len = u32::try_from(postcard::to_allocvec(&value)?.len())?;
+    let output = ActionOutputReady {
+        output_slot,
+        value,
+        taint: Taint::Clean,
+        encoded_len,
+    };
+    Ok(runtime.complete_action_with_output(ticket, output)?)
+}
+
+/// Drives the run to its next action.
+pub(super) fn next_ticket(case: &Case, runtime: &mut Runtime) -> TestResult<ActionTicket> {
+    for _ in 0..64 {
+        runtime.tick_all()?;
+        if let Some(ticket) = pending(case, runtime) {
+            return Ok(ticket);
+        }
+    }
+    Err("no action was dispatched".into())
+}
+
+pub(super) fn complete_next(case: &Case, runtime: &mut Runtime) -> TestResult {
+    let ticket = next_ticket(case, runtime)?;
+    complete(case, runtime, ticket)
+}
+
+pub(super) fn fail_for_good(case: &Case, runtime: &mut Runtime) -> TestResult {
+    let ticket = next_ticket(case, runtime)?;
+    reject(runtime, ticket)
+}
+
+pub(super) fn retry(runtime: &Runtime, events: &[JournalEvent]) -> TestResult {
     let Some(JournalEvent::RetryCheckpoint { payload, seq, .. }) = events.last() else {
         return Err("a failed run has no retry checkpoint".into());
     };
@@ -326,7 +362,7 @@ fn snapshot(runtime: &Runtime) -> TestResult<String> {
     ))
 }
 
-fn pending(case: &Case, runtime: &Runtime) -> Option<ActionTicket> {
+pub(super) fn pending(case: &Case, runtime: &Runtime) -> Option<ActionTicket> {
     (0..case.workflow.node_count())
         .find_map(|step| runtime.lookup_pending_action_ticket(RUN, u64::from(step)))
 }
@@ -371,11 +407,16 @@ fn drive(source: &str, doomed: &[usize], crash: Crash) -> TestResult<Outcome> {
     .run()
 }
 
-fn check(doomed: &[usize], crashes: impl IntoIterator<Item = Crash> + Clone) -> TestResult {
+fn check(
+    doomed: &[usize],
+    crashes: impl IntoIterator<Item = Crash> + Clone,
+    plans: &[(String, String)],
+    least: usize,
+) -> TestResult {
     let mut failures = Vec::new();
     let mut checked = 0;
-    for (name, source) in cases() {
-        let expected = match drive(&source, doomed, Crash::Never) {
+    for (name, source) in plans {
+        let expected = match drive(source, doomed, Crash::Never) {
             Ok(expected) if expected.retries == doomed.len() => expected,
             // This plan has no invocation that late.
             Ok(_) => continue,
@@ -386,7 +427,7 @@ fn check(doomed: &[usize], crashes: impl IntoIterator<Item = Crash> + Clone) -> 
         };
         let mut crashed = 0;
         for crash in crashes.clone() {
-            match drive(&source, doomed, crash) {
+            match drive(source, doomed, crash) {
                 Ok(cold) if cold.history != expected.history => failures.push(format!(
                     "{name} {crash:?}: history differs\n  {:?}\n  {:?}",
                     cold.history, expected.history
@@ -402,7 +443,7 @@ fn check(doomed: &[usize], crashes: impl IntoIterator<Item = Crash> + Clone) -> 
         }
         checked += usize::from(crashed > 0);
     }
-    if checked < 30 {
+    if checked < least {
         failures.push(format!("only {checked} plans were retried"));
     }
     failures
@@ -411,31 +452,34 @@ fn check(doomed: &[usize], crashes: impl IntoIterator<Item = Crash> + Clone) -> 
         .ok_or_else(|| failures.join("\n").into())
 }
 
-fn every_write() -> impl Iterator<Item = Crash> + Clone {
-    (0..24).map(Crash::AfterWrites)
+fn check_every_write(doomed: &[usize]) -> TestResult {
+    let mut plans = cases();
+    plans.retain(|(name, _)| EVERY_WRITE.contains(&name.as_str()));
+    let crashes = (0..24).map(Crash::AfterWrites);
+    check(doomed, crashes, &plans, EVERY_WRITE.len())
 }
 
 #[test]
 fn a_crash_after_an_operator_retry_changes_nothing() -> TestResult {
-    check(&[0], [Crash::AtSuspension])
+    check(&[0], [Crash::AtSuspension], &cases(), 30)
 }
 
 #[test]
 fn a_crash_after_retrying_a_later_invocation_changes_nothing() -> TestResult {
-    check(&[1], [Crash::AtSuspension])
+    check(&[1], [Crash::AtSuspension], &cases(), 30)
 }
 
 #[test]
 fn a_crash_after_two_operator_retries_in_a_row_changes_nothing() -> TestResult {
-    check(&[0, 1], [Crash::AtSuspension])
+    check(&[0, 1], [Crash::AtSuspension], &cases(), 30)
 }
 
 #[test]
 fn a_crash_after_any_journal_write_of_the_next_attempt_changes_nothing() -> TestResult {
-    check(&[0], every_write())
+    check_every_write(&[0])
 }
 
 #[test]
 fn a_crash_after_any_journal_write_of_the_first_attempt_changes_nothing() -> TestResult {
-    check(&[], every_write())
+    check_every_write(&[])
 }

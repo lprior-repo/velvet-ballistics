@@ -6,6 +6,8 @@ mod delayed_retry;
 mod operator_retry;
 #[path = "failure_cuts/retry.rs"]
 mod retry;
+#[path = "failure_cuts/retry_damage.rs"]
+mod retry_damage;
 #[path = "failure_cuts/routing.rs"]
 mod routing;
 #[path = "failure_cuts/support.rs"]

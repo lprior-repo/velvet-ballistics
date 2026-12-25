@@ -198,6 +198,26 @@ impl Case {
         ).into())
     }
 
+    /// Overwrites one durable row, as a damaged or foreign journal would hold it.
+    pub(super) fn replace_event(&self, event: &JournalEvent) -> TestResult {
+        use vb_storage::constants;
+        let bytes = vb_storage::encode_record(
+            constants::MAGIC_JOURNAL_EVENT,
+            event.record_kind(),
+            event.seq().get(),
+            event,
+            constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+        )?;
+        let db = fjall::Database::builder(self.directory.path()).open()?;
+        let rows = db.keyspace(
+            constants::KEYSPACE_RUN_EVENT,
+            fjall::KeyspaceCreateOptions::default,
+        )?;
+        rows.insert(vb_storage::keys::run_event_key(RUN, event.seq())?, bytes)?;
+        db.persist(fjall::PersistMode::SyncAll)?;
+        Ok(())
+    }
+
     pub(super) fn events(&self, journal: &FjallJournal) -> TestResult<Vec<JournalEvent>> {
         Ok(journal.events_for_run_full(RUN)?)
     }
