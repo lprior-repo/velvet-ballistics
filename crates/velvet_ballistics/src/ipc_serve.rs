@@ -59,7 +59,10 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
     let persistence = IpcJournalService { journal, queue };
     let available_names =
         match recover_startup(&persistence, &mut runtime, STARTUP_HEADER_SCAN_LIMIT) {
-            Ok(names) => names,
+            Ok(report) => {
+                report_startup(&report);
+                report.available_names
+            }
             Err(error) => {
                 errln!("error recovering startup runs: {error}");
                 return CliExitCode::IpcError.into();
@@ -104,6 +107,22 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
     }
 
     ExitCode::SUCCESS
+}
+
+fn report_startup(report: &startup::StartupReport) {
+    for run in &report.expired {
+        errln!(
+            "run {} passed its lifetime while the server was down and was failed",
+            run.get()
+        );
+    }
+    for skipped in &report.set_aside {
+        errln!(
+            "run {} was not resumed and stays as it is in the journal: {}",
+            skipped.run.get(),
+            skipped.reason
+        );
+    }
 }
 
 struct IpcJournalService {

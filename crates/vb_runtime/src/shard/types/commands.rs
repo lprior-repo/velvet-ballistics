@@ -131,6 +131,9 @@ pub enum ShardCommand {
         run: RunId,
         reason: Option<String>,
     },
+    IpcCancel {
+        run: RunId,
+    },
     Kill {
         run: RunId,
         reason: Option<String>,

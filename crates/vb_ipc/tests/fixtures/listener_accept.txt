@@ -1,0 +1,5 @@
+Accepted|Admit
+Broken|Stop
+Failed|Defer
+Interrupted|Again
+WouldBlock|Idle

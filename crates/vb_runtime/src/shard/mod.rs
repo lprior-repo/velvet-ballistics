@@ -3,12 +3,14 @@
 mod ask_authority;
 pub mod completion_watermark;
 pub mod contract_validation;
+mod delivery;
 pub mod directive;
 mod fencing;
 mod fixed_timers;
 pub mod helpers;
 pub mod impl_;
 pub mod lifecycle;
+mod resume_decision;
 mod secrets;
 pub mod snapshot;
 pub mod tests;

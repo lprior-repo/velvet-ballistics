@@ -5332,7 +5332,7 @@ Manual gates are safety controls only when they carry authority, evidence, and a
 
 Required gate fields: gate id, risk class, required approver role, separation-of-duties rule, evidence bundle digest, prompt digest, structured decision options, timeout, escalation policy digest, break-glass allowed, approval reason required, approval receipt digest, and replay semantics.
 
-Structured decision options are: approve, deny, request_more_evidence, delegate, and break_glass. High-risk non-compensatable actions require evidence display before approval. Approval cannot broaden artifact capabilities unless a separate grant is issued and journaled.
+Structured decision options are: approve, deny, request_more_evidence, delegate, and break_glass. Break_glass follows the same separation-of-duties rule as approval, so a requester cannot break glass their own gate where separation applies. High-risk non-compensatable actions require evidence display before approval. Approval cannot broaden artifact capabilities unless a separate grant is issued and journaled.
 
 ### 77.16 Composition Semantics `[DEFERRED]`
 

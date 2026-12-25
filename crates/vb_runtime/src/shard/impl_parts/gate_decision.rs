@@ -12,6 +12,7 @@ impl Shard {
         record: vb_core::manual_gate::GateOutcomeRecord,
     ) -> crate::RuntimeResult<()> {
         let run = record.run;
+        let gate = record.gate;
 
         if !record.is_structurally_valid() {
             return Err(crate::RuntimeError::InvalidGateDecisionRecord);
@@ -29,6 +30,12 @@ impl Shard {
             .ok_or(crate::RuntimeError::RunNotFound)?
             .checked_add(event_bytes)
             .ok_or(crate::RuntimeError::EncodeFailed)?;
+        let state = self
+            .run_state_get(run)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
+        if Self::journal_bytes_exceeds_budget(state, projected) {
+            return Err(crate::RuntimeError::GateJournalBudgetExceeded { gate });
+        }
 
         self.journal.append_gate_decision_strict(record, seq)?;
 

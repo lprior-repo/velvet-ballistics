@@ -41,7 +41,15 @@ impl Shard {
         run: RunId,
         input: GateDecisionInput,
     ) -> RuntimeResult<GateOutcomeRecord> {
+        let clock_ms = crate::shard::helpers::submission_time()?;
+        Self::check_timestamp_not_future(input.decided_at_ms, clock_ms)?;
         let open = self.open_legacy_gate_for(run, input.gate)?;
+        crate::manual_gate::check_live_processing_window(
+            &open.gate,
+            open.opened_at_ms,
+            clock_ms,
+        )
+        .map_err(|source| RuntimeError::GateEvaluationFailed { source })?;
         Self::check_gate_delegate(open.delegated_to.as_ref(), input.gate, &input.approver)?;
         let record = evaluate_decision(&open.gate, open.opened_at_ms, &open.requester, &input)
             .map_err(|source| RuntimeError::GateEvaluationFailed { source })?;

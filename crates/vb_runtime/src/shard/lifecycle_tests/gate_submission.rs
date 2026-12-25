@@ -731,6 +731,7 @@ fn resume_blocked_while_gate_open() -> proptest::test_runner::TestCaseResult {
 
 #[test]
 fn submit_approve_resumes_run() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(92006);
     let (mut shard, journal) = make_running_shard(run)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
@@ -771,6 +772,7 @@ fn submit_approve_resumes_run() -> proptest::test_runner::TestCaseResult {
 
 #[test]
 fn submit_more_evidence_keeps_gate_open() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(92008);
     let (mut shard, journal) = make_running_shard(run)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
@@ -801,6 +803,7 @@ fn submit_more_evidence_keeps_gate_open() -> proptest::test_runner::TestCaseResu
 
 #[test]
 fn submit_delegate_restricts_next_approver() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(92009);
     let (mut shard, _journal) = make_running_shard(run)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
@@ -893,6 +896,7 @@ fn submit_unknown_gate_rejected() -> proptest::test_runner::TestCaseResult {
 
 #[test]
 fn submit_wrong_role_rejected_gate_stays_open() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(92011);
     let (mut shard, journal) = make_running_shard(run)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
@@ -1023,6 +1027,7 @@ fn escalate_before_deadline_rejected() -> proptest::test_runner::TestCaseResult 
 
 #[test]
 fn journal_failure_leaves_gate_open() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(92015);
     let (mut shard, journal) = make_running_shard(run)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
@@ -1078,6 +1083,7 @@ fn journal_failure_leaves_gate_open() -> proptest::test_runner::TestCaseResult {
 
 #[test]
 fn submit_break_glass_approves_without_role() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(92016);
     let (mut shard, _journal) = make_running_shard(run)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
@@ -1111,6 +1117,7 @@ fn submit_break_glass_approves_without_role() -> proptest::test_runner::TestCase
 
 #[test]
 fn command_queue_flow_opens_and_decides_gate() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(92017);
     let (mut shard, journal) = make_running_shard(run)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
@@ -1422,5 +1429,82 @@ fn terminal_finish_and_fail_retire_open_manual_gates() -> proptest::test_runner:
         proptest::prop_assert_eq!(shard.open_gate_for(run), None);
         proptest::prop_assert_eq!(shard.open_gate_count(run), 0);
     }
+    Ok(())
+}
+
+#[test]
+fn legacy_decision_over_journal_budget_is_refused_and_gate_stays_open()
+-> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
+    let run = RunId::new(92090);
+    let (mut shard, journal) = make_running_shard(run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    open_test_gate(&mut shard, run, 7)?;
+    let written = shard
+        .run_state_get(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state"))?
+        .journal_bytes_written;
+    let state = shard
+        .run_state_get_mut(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state"))?;
+    let admission = state
+        .admission
+        .take()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run admission"))?;
+    state.admission = Some(admission.with_attached_budget(super::journal_bytes_budget(written)));
+    let input = test_input(7, GateDecision::Approve)?;
+    proptest::prop_assert_eq!(
+        shard.submit_gate_decision(run, input).err(),
+        Some(RuntimeError::GateJournalBudgetExceeded {
+            gate: GateId::new(7)
+        })
+    );
+    proptest::prop_assert_eq!(shard.open_gate_for(run), Some(GateId::new(7)));
+    proptest::prop_assert!(journal.strict_calls()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn legacy_decision_timestamp_after_clock_is_refused_and_gate_stays_open()
+-> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
+    let run = RunId::new(92091);
+    let (mut shard, _journal) = make_running_shard(run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    open_test_gate(&mut shard, run, 7)?;
+    let mut future = test_input(7, GateDecision::Approve)?;
+    future.decided_at_ms = 700;
+    proptest::prop_assert_eq!(
+        shard.submit_gate_decision(run, future).err(),
+        Some(RuntimeError::GateEvaluationFailed {
+            source: crate::manual_gate::GateError::TimestampFromFuture {
+                timestamp_ms: 700,
+                clock_ms: 500,
+            },
+        })
+    );
+    proptest::prop_assert_eq!(shard.open_gate_for(run), Some(GateId::new(7)));
+    Ok(())
+}
+
+#[test]
+fn legacy_decision_processed_after_deadline_is_refused_even_when_decided_in_window()
+-> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(2_000);
+    let run = RunId::new(92092);
+    let (mut shard, _journal) = make_running_shard(run)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    open_test_gate(&mut shard, run, 7)?;
+    let input = test_input(7, GateDecision::Approve)?;
+    proptest::prop_assert_eq!(
+        shard.submit_gate_decision(run, input).err(),
+        Some(RuntimeError::GateEvaluationFailed {
+            source: crate::manual_gate::GateError::DecisionAfterTimeout {
+                deadline_ms: 1_000,
+                decided_at_ms: 2_000,
+            },
+        })
+    );
+    proptest::prop_assert_eq!(shard.open_gate_for(run), Some(GateId::new(7)));
     Ok(())
 }

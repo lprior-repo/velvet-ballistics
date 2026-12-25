@@ -5,9 +5,14 @@ use vb_storage::JournalEvent as E;
 
 use crate::{RuntimeError, RuntimeResult};
 
+#[path = "parallel_ledger.rs"]
+mod parallel_ledger;
+use parallel_ledger::Lanes;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RecoveredFrameCounters {
     executed: u64,
+    parallel_in_flight: u16,
     max_parallel_in_flight: u16,
 }
 
@@ -31,7 +36,8 @@ impl RecoveredFrameCounters {
         workflow: &CompiledWorkflow,
         scope: AccountingScope,
     ) -> RuntimeResult<Option<Self>> {
-        let Some(executed) = serial_executed(events, workflow, scope) else {
+        let Some((executed, parallel_in_flight)) = journaled_counters(events, workflow, scope)
+        else {
             return Ok(None);
         };
         let max_parallel_in_flight = crate::engine::drive::actions::compute_max_parallel_in_flight(
@@ -42,13 +48,14 @@ impl RecoveredFrameCounters {
         })?;
         Ok(Some(Self {
             executed,
+            parallel_in_flight,
             max_parallel_in_flight,
         }))
     }
 
     pub(crate) fn matches_checkpoint(self, frame: &vb_core::frame::RunFrameCheckpointV1) -> bool {
         frame.executed == self.executed
-            && frame.parallel_in_flight == 0
+            && frame.parallel_in_flight == self.parallel_in_flight
             && frame.max_parallel_in_flight == self.max_parallel_in_flight
     }
 
@@ -69,7 +76,7 @@ enum Phase {
     Answered(StepIdx),
     Waiting(StepIdx),
     OpenWaitStart(StepIdx),
-    RoutedWaitFailure(StepIdx),
+    RoutedFailure(StepIdx),
 }
 
 #[derive(Clone, Copy)]
@@ -78,7 +85,12 @@ enum AccountingScope {
     RetryTimerCheckpoint,
 }
 
-fn serial_executed(events: &[E], plan: &CompiledWorkflow, scope: AccountingScope) -> Option<u64> {
+/// The steps charged and the branches in flight that this history accounts for.
+fn journaled_counters(
+    events: &[E],
+    plan: &CompiledWorkflow,
+    scope: AccountingScope,
+) -> Option<(u64, u16)> {
     let (
         E::RunAccepted {
             seq: vb_storage::EventSeq::ZERO,
@@ -95,11 +107,31 @@ fn serial_executed(events: &[E], plan: &CompiledWorkflow, scope: AccountingScope
         epoch: 1,
         failed: false,
         scope,
+        parallel: 0,
+        groups: Vec::new(),
+        failed_action: None,
     };
     for event in tail {
         ledger.observe(event, plan)?;
     }
-    ledger.at_cut(events, plan)
+    Some((ledger.at_cut(events, plan)?, ledger.parallel))
+}
+
+/// A Together block that has started and not joined.
+#[derive(Clone, Copy)]
+struct OpenGroup {
+    start: StepIdx,
+    join: StepIdx,
+    branches: u16,
+}
+
+impl OpenGroup {
+    /// Mirrors the engine: a failure inside the group leaves it when its handler
+    /// lies outside.
+    fn is_abandoned_by(&self, failed: StepIdx, handler: StepIdx) -> bool {
+        let contains = |step: StepIdx| self.start < step && step <= self.join;
+        contains(failed) && !contains(handler)
+    }
 }
 
 struct Ledger {
@@ -108,6 +140,9 @@ struct Ledger {
     epoch: u16,
     failed: bool,
     scope: AccountingScope,
+    parallel: u16,
+    groups: Vec<OpenGroup>,
+    failed_action: Option<StepIdx>,
 }
 
 impl Ledger {
@@ -134,7 +169,62 @@ impl Ledger {
                 .transition(event, plan, self.executed, self.scope)?;
             self.executed = self.executed.checked_add(u64::from(charge))?;
             self.state = state;
+            self.observe_lanes(event, plan)?;
         }
+        Some(())
+    }
+
+    fn observe_lanes(&mut self, event: &E, plan: &CompiledWorkflow) -> Option<()> {
+        match event {
+            E::StepSucceeded { step, .. } => self.observe_group(*step, plan)?,
+            E::StepFailed { step, .. } => {
+                if let Phase::RoutedFailure(handler) = self.state {
+                    self.abandon_groups(*step, handler)?;
+                }
+            }
+            E::StepStarted { step, .. } => {
+                if let Some(failed) = self.failed_action.take()
+                    && failed != *step
+                {
+                    self.abandon_groups(failed, *step)?;
+                }
+            }
+            E::ActionFailedEvent { step, .. } => self.failed_action = Some(*step),
+            _ => {}
+        }
+        Some(())
+    }
+
+    fn observe_group(&mut self, step: StepIdx, plan: &CompiledWorkflow) -> Option<()> {
+        let lanes = match &plan.node(step)?.kind {
+            K::TogetherStart { branches, join } => {
+                let branches = u16::try_from(branches.len()).ok()?;
+                self.groups.push(OpenGroup {
+                    start: step,
+                    join: *join,
+                    branches,
+                });
+                Lanes::Open(branches)
+            }
+            K::TogetherJoin { .. } => {
+                let group = self.groups.pop().filter(|group| group.join == step)?;
+                Lanes::Close(group.branches)
+            }
+            _ => Lanes::Keep,
+        };
+        self.parallel = parallel_ledger::after(self.parallel, lanes)?;
+        Some(())
+    }
+
+    fn abandon_groups(&mut self, failed: StepIdx, handler: StepIdx) -> Option<()> {
+        for group in &self.groups {
+            if group.is_abandoned_by(failed, handler) {
+                self.parallel =
+                    parallel_ledger::after(self.parallel, Lanes::Close(group.branches))?;
+            }
+        }
+        self.groups
+            .retain(|group| !group.is_abandoned_by(failed, handler));
         Some(())
     }
 
@@ -143,7 +233,7 @@ impl Ledger {
         match self.state {
             Phase::OpenWaitStart(_) => executed.checked_add(1),
             Phase::Started(step) if !is_routed_handler_start(events, plan, step) => None,
-            Phase::Answered(_) | Phase::RoutedWaitFailure(_) => None,
+            Phase::Answered(_) | Phase::RoutedFailure(_) => None,
             _ => Some(executed),
         }
     }
@@ -173,7 +263,7 @@ impl Phase {
     ) -> Option<(Self, bool)> {
         match event {
             E::StepStarted { step, .. }
-                if self == Self::Ready || self == Self::RoutedWaitFailure(*step) =>
+                if self == Self::Ready || self == Self::RoutedFailure(*step) =>
             {
                 Self::start(*step, plan, scope)
             }
@@ -183,6 +273,10 @@ impl Phase {
             | E::ActionFailedEvent { .. } => self.action(event, plan, executed, scope),
             E::RetryTimerScheduled { .. } if self == Self::Ready => Some((self, false)),
             event if accounting_neutral(event) => Some((self, false)),
+            E::StepFailed { step, .. } if scope.routes_step_failure(self, *step, plan) => {
+                let route = super::handler_route_for_failure(plan, *step)?;
+                Some((Self::RoutedFailure(route.handler), true))
+            }
             _ => self.suspension(event, plan),
         }
     }
@@ -251,7 +345,7 @@ impl Phase {
                     ) =>
             {
                 Some((
-                    Self::RoutedWaitFailure(plan.node(*step)?.routing.error.handler()?),
+                    Self::RoutedFailure(plan.node(*step)?.routing.error.handler()?),
                     true,
                 ))
             }
@@ -312,6 +406,17 @@ impl AccountingScope {
         ticket.seq.get() == executed || (matches!(self, Self::Summary) && ticket.attempt != 1)
     }
 
+    /// A step that fails by itself and whose handler continues the run.
+    fn routes_step_failure(self, phase: Phase, step: StepIdx, plan: &CompiledWorkflow) -> bool {
+        matches!(self, Self::RetryTimerCheckpoint)
+            && phase == Phase::Started(step)
+            && plan
+                .node(step)
+                .is_some_and(|node| self.unit_success(&node.kind))
+    }
+
+    /// Steps that charge one unit when they succeed and never suspend. The
+    /// summary cannot rebuild a loop, so there loops stay unproven.
     fn unit_success(self, kind: &K) -> bool {
         match kind {
             K::Nop
@@ -327,10 +432,8 @@ impl AccountingScope {
             | K::AskResume { .. }
             | K::ErrorHandler { .. }
             | K::RetryCheck { .. } => true,
-            K::RepeatStart { .. } | K::RepeatCheck { .. } | K::RepeatFinish { .. } => {
-                matches!(self, Self::RetryTimerCheckpoint)
-            }
-            _ => false,
+            K::Do { .. } | K::Ask { .. } | K::WaitUntil { .. } | K::WaitEvent { .. } => false,
+            _ => matches!(self, Self::RetryTimerCheckpoint),
         }
     }
 }

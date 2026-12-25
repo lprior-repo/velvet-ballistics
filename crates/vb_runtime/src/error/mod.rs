@@ -233,6 +233,53 @@ impl RuntimeError {
                 | Self::RunNotFound
         )
     }
+
+    /// Recovery refusals that concern one run and leave the engine and the
+    /// journal usable for every other run.
+    #[must_use]
+    pub fn is_run_recovery_refusal(&self) -> bool {
+        matches!(
+            self,
+            Self::RecoveryCannotResume { .. }
+                | Self::Recovery { .. }
+                | Self::InvalidRecoveryHydration
+                | Self::UnsupportedFullRecoveryHydration
+                | Self::AdmissionArtifactNotFound { .. }
+                | Self::AdmissionArtifactInvalid { .. }
+                | Self::AdmissionArtifactStale { .. }
+                | Self::AdmissionArtifactDigestMismatch { .. }
+                | Self::AdmissionDigestMismatch { .. }
+                | Self::AdmissionCapabilityDenied { .. }
+                | Self::AdmissionCapabilityCountMismatch { .. }
+                | Self::AdmissionActionRegistryMismatch { .. }
+                | Self::AdmissionActionAbiDigestMismatch { .. }
+                | Self::CompatGateBlocked { .. }
+                | Self::SecretUnavailable
+                | Self::ContractValidationError { .. }
+                | Self::ResourceQuotaExceeded { .. }
+                | Self::ActiveRunCapacityExceeded { .. }
+                | Self::InvalidActionCompletion
+                | Self::StaleAttempt { .. }
+                | Self::StaleFencingToken { .. }
+        )
+    }
+
+    /// Refusals that say the request was wrong for this run, not that the engine
+    /// is broken. Whether one may be dropped also depends on the journal.
+    #[must_use]
+    pub fn is_delivery_refusal(&self) -> bool {
+        matches!(
+            self,
+            Self::RunNotFound
+                | Self::GateNotOpen { .. }
+                | Self::GateEvaluationFailed { .. }
+                | Self::GateWrongDelegate { .. }
+                | Self::GateRunMismatch { .. }
+                | Self::GateRunNotSuspendable { .. }
+                | Self::GateJournalBudgetExceeded { .. }
+                | Self::InvalidGateDecisionRecord
+        )
+    }
 }
 
 impl From<std::io::Error> for RuntimeError {

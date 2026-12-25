@@ -221,7 +221,8 @@ fn lost_submit_ack_retry_after_reopen_distinguishes_terminal_identity_from_capac
             &session.service,
             &mut session.runtime,
             STARTUP_HEADER_SCAN_LIMIT,
-        )?;
+        )?
+        .available_names;
         check_assert_eq!(admission(&session.service.journal, a)?, terminal);
         let b_bytes = submit_bytes(command, b, &workflow, -56)?;
         assert_accepted(&mut session, command, b, &b_bytes)?;

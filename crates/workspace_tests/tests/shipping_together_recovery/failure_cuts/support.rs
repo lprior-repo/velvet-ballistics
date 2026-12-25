@@ -59,7 +59,22 @@ impl Case {
         Self::from_source(ask_source)
     }
 
+    /// A workflow whose payload is a list of two numbers.
+    pub(super) fn with_list(source: String) -> TestResult<Self> {
+        Self::with_payload(source, |store| {
+            let items = Box::from([SlotValue::I64(3), SlotValue::I64(8)]);
+            Ok(SlotValue::List(store.insert_list(items)?))
+        })
+    }
+
     fn from_source(source: String) -> TestResult<Self> {
+        Self::with_payload(source, |_| Ok(SlotValue::I64(19)))
+    }
+
+    fn with_payload(
+        source: String,
+        payload_value: impl FnOnce(&mut ValueStore) -> TestResult<SlotValue>,
+    ) -> TestResult<Self> {
         let workflow = vb_compile::compile_workflow(source.as_bytes())?;
         vb_validate::shared::validate(&workflow.to_parts())?;
         let payload = workflow
@@ -67,9 +82,10 @@ impl Case {
             .first()
             .map(|input| input.slot)
             .ok_or("payload input missing")?;
-        let store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
+        let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
+        let value = payload_value(&mut store)?;
         let bundle = OwnedRootBundle::new(
-            Box::from([(payload, SlotValue::I64(19), Taint::Clean)]),
+            Box::from([(payload, value, Taint::Clean)]),
             store.checkpoint_v1(),
             &workflow,
         )?;

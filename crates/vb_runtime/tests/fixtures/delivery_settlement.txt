@@ -1,0 +1,11 @@
+Deliver|Live|Fault|Stop|Live|0
+Deliver|Live|Sound|Applied|Retained|1
+Deliver|Live|Torn|Stop|Retained|1
+Deliver|Retained|Sound|Applied|Retained|0
+Deliver|Unknown|Sound|Refused|Unknown|0
+Request|Live|0|Accepted|1
+Request|Live|1|Accepted|2
+Request|Retained|0|Accepted|1
+Request|Retained|1|Accepted|2
+Request|Unknown|0|RunNotFound|0
+Request|Unknown|1|Accepted|2

@@ -1,5 +1,5 @@
 use super::bound::BoundGateReplay;
-use super::bound_open::{check_admitted_decision, check_bound_open};
+use super::bound_open::{check_admitted_decision, check_bound_open, check_recorded_separation};
 use super::bound_receipt::verify_bound_receipt;
 use super::errors::GateError;
 use crate::shard::types::BoundOpenGate;
@@ -206,6 +206,12 @@ fn validate_bound_replay(
     opening_seq: u64,
 ) -> Result<(), GateError> {
     check_admitted_decision(record, gate, requester, opened_at_ms, opening_seq)?;
+    check_recorded_separation(
+        &gate.gate,
+        requester,
+        record.record.outcome,
+        record.record.approver.as_ref(),
+    )?;
     if let Some(receipt) = &record.bound_receipt
         && !verify_bound_receipt(receipt, gate)?
     {

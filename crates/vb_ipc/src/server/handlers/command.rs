@@ -115,11 +115,20 @@ pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcRespo
         Ok(()) => IpcResponse::AcceptedRun {
             run_id: ticket.run.get(),
         },
-        Err(e) if e.is_action_ownership_refusal() => IpcResponse::BadRequest,
+        Err(e) if complete_refusal_is_ownership(&e) => IpcResponse::BadRequest,
         Err(e) => IpcResponse::RuntimeError {
             message: sanitize_runtime_error(&e),
         },
     }
+}
+
+/// The ticket was checked as pending before the runtime call, so only the
+/// fence, attempt, run and gate checks can still refuse ownership. A
+/// `InvalidActionCompletion` here comes from the output preflight (wrong
+/// output slot, taint downgrade, action mismatch) and is a payload error.
+fn complete_refusal_is_ownership(error: &vb_runtime::RuntimeError) -> bool {
+    error.is_action_ownership_refusal()
+        && !matches!(error, vb_runtime::RuntimeError::InvalidActionCompletion)
 }
 
 pub fn handle_submit_bound_gate_decision(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {

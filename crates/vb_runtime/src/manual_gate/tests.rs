@@ -141,3 +141,8 @@ mod negative_windows {
     include!("tests_bound_windows.rs");
     include!("tests_bound_windows_replay.rs");
 }
+
+mod authorization_replay {
+    use super::*;
+    include!("tests_authorization_replay.rs");
+}
