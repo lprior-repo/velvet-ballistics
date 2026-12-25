@@ -50,6 +50,10 @@ pub(crate) fn test_scopes(source: &str) -> Vec<Range<usize>> {
     ranges
 }
 
+pub(crate) fn starts_with(lexed: &[Token], wanted: &[&str]) -> bool {
+    starts(lexed, wanted)
+}
+
 /// Where the body that opens at token `open` ends in the source.
 pub(crate) fn body_end(lexed: &[Token], open: usize) -> Option<usize> {
     lexed
