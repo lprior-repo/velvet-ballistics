@@ -88,20 +88,22 @@ fn brace_step(depth: u32, (offset, ch): (usize, char)) -> ControlFlow<Result<usi
     }
 }
 
+/// The names of all variants, read by the Rust parser: text that is not an enum body is an error.
 pub(crate) fn extract_enum_variants(body: &str) -> Result<Vec<String>, String> {
-    let variant_re = Regex::new(r"^([A-Z][A-Za-z0-9_]*)\b(?:\s*[({,]|$)")
-        .map_err(|e| format!("variant regex: {}", e))?;
-    let variants = body
-        .split([
-            '\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}',
+    let body = body.replace(
+        [
+            '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{1f}', '\u{85}', '\u{2028}',
             '\u{2029}',
-        ])
-        .map(|line| line.trim_matches(crate::source_text::legacy_whitespace))
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .filter_map(|line| variant_re.captures(line))
-        .filter_map(|cap| cap.get(1).map(|name| name.as_str().to_owned()))
-        .fold(Vec::new(), append_unique);
-    Ok(variants)
+        ],
+        "\n",
+    );
+    let item = syn::parse_str::<syn::ItemEnum>(&format!("enum Parsed {{ {body} }}"))
+        .map_err(|error| format!("enum body does not parse: {error}"))?;
+    let names = item
+        .variants
+        .iter()
+        .map(|variant| variant.ident.to_string());
+    Ok(names.fold(Vec::new(), append_unique))
 }
 
 pub(crate) fn find_mentioned_variants(body: &str, type_name: &str) -> Result<Vec<String>, String> {
@@ -122,22 +124,28 @@ fn append_unique(mut names: Vec<String>, name: String) -> Vec<String> {
     names
 }
 
+/// Whether an arm that matches every variant lets the error pass instead of refusing it.
 pub(crate) fn has_graceful_wildcard(body: &str) -> Result<bool, String> {
-    let patterns = [
-        r"_\s*=>\s*\{\s*\}",
-        r"_\s*=>\s*Ok\s*\(\s*\(\s*\)\s*\)",
-        r"_\s*=>\s*\(\s*\)",
+    const REFUSALS: [&str; 7] = [
+        "panic!",
+        "unreachable!",
+        "abort(",
+        "Err(",
+        "fail",
+        "false",
+        "prop_assert!(false",
     ];
-
-    patterns.iter().try_fold(false, |matched, pattern| {
-        if matched {
-            Ok(true)
-        } else {
-            Regex::new(pattern)
-                .map(|re| re.is_match(body))
-                .map_err(|e| format!("wildcard regex: {}", e))
-        }
-    })
+    let regex = |pattern| Regex::new(pattern).map_err(|error| format!("wildcard regex: {error}"));
+    let arm = regex(
+        r"(?s)(?:^|[,{}|])\s*(?:_|[a-z][a-z0-9_]*)\s*(?:\bif\b[^=]*(?:==[^=]*)?)?=>\s*(\{\s*\}|\([^)]*\)|[^,}]*)",
+    )?;
+    let alternative = regex(r"\|\s*_\s*\)")?;
+    let passes = |text: &str| !REFUSALS.iter().any(|refusal| text.contains(refusal));
+    let graceful = arm
+        .captures_iter(body)
+        .filter_map(|found| found.get(1))
+        .any(|action| passes(action.as_str()));
+    Ok(graceful || alternative.is_match(body))
 }
 
 #[cfg(test)]

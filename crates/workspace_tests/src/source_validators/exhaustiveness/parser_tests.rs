@@ -332,3 +332,42 @@ fn find_mentioned_variants_deduplicates_repeated_mentions() -> Result<(), String
     velvet_ballistics_workspace_tests::ensure!(mentioned.contains(&"VarThree".to_owned()))?;
     Ok(())
 }
+
+#[test]
+fn variants_with_discriminants_and_several_on_a_line_are_all_read() -> Result<(), String> {
+    let variants =
+        extract_enum_variants("Full = 3, Empty,\n#[error(\"x, Y\")] Late(u8), Torn { at: u8 }")?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(variants, ["Full", "Empty", "Late", "Torn"])?;
+    Ok(())
+}
+
+#[test]
+fn text_that_is_not_an_enum_body_is_an_error() {
+    assert!(extract_enum_variants("Full, => Empty").is_err());
+}
+
+#[test]
+fn every_wildcard_that_lets_an_error_pass_is_graceful() -> Result<(), String> {
+    for arm in [
+        "_ => true",
+        "_ => return,",
+        "_ => { log(); }",
+        "other => drop(other)",
+        "_ if ready() => {}",
+    ] {
+        let body = format!("match error {{ E::A => check(), {arm} }}");
+        velvet_ballistics_workspace_tests::ensure!(has_graceful_wildcard(&body)?, "{arm}")?;
+    }
+    velvet_ballistics_workspace_tests::ensure!(has_graceful_wildcard(
+        "matches!(error, E::A | _)"
+    )?)?;
+    for arm in [
+        "_ => std::process::abort(),",
+        "_ => false",
+        "_ => Err(TestCaseError::fail(\"x\"))",
+    ] {
+        let body = format!("match error {{ E::A => check(), {arm} }}");
+        velvet_ballistics_workspace_tests::ensure!(!has_graceful_wildcard(&body)?, "{arm}")?;
+    }
+    Ok(())
+}
