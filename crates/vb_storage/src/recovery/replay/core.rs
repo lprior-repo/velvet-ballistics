@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use super::attempt::compute_max_attempt;
+use super::attempt::run_attempt;
 pub use super::attempt::{
     replay_attempt_is_current, replay_attempt_is_stale, replay_attempt_or_default,
     replay_event_has_state_effect, replay_event_is_stale_state_effect, replay_step_order_diverges,
@@ -161,7 +161,7 @@ fn replay_events_in_order(
     expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
 ) -> RecoveryResult<Vec<JournalEvent>> {
     validate_contiguous_sequences(events)?;
-    let max_attempt = compute_max_attempt(events);
+    let max_attempt = run_attempt(events);
     let mut replayed = Vec::new();
     let mut last_step: Option<StepIdx> = None;
     for event in events {
