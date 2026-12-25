@@ -28,7 +28,7 @@ EventRows(k) == IF k = "H" THEN 0
 Rows(k) == Header(k) + EventRows(k)
 Admitted(k) == k \in {"L", "F", "E"}
 Terminal(k) == k = "F"
-Decision(k) == IF ~Admitted(k) THEN "Skip" ELSE IF Terminal(k) THEN "Finished" ELSE "Live"
+Decision(k) == IF ~Admitted(k) THEN "Free" ELSE IF Terminal(k) THEN "Free" ELSE "Live"
 
 RECURSIVE SumRows(_)
 SumRows(S) == IF S = {} THEN 0
@@ -41,7 +41,7 @@ RowRuns == {r \in Runs : Rows(kinds[r]) > 0}
 
 \* The rows the rule charges against its budget, and the runs it visits.
 Charged == IF Rule = "new" THEN LiveRuns ELSE RowRuns
-Visits == IF Rule = "new" THEN {r \in Runs : Decision(kinds[r]) # "Skip"} ELSE RowRuns
+Visits == Runs
 Refuse == SumRows(Charged) > MaxRows
 
 Outcome == IF Refuse THEN {} ELSE Visits
@@ -78,11 +78,8 @@ TypeOK == /\ kinds \in [Runs -> Kinds]
 RefusalImpliesLiveOverflow == (phase = "done" /\ refused) =>
                                 SumRows(LiveRuns) > MaxRows
 
-\* Only admitted runs are visited.
-VisitedAreAdmitted == phase = "done" => visited \subseteq AdmittedRuns
-
-\* Without a refusal, every admitted run is visited, finished ones included.
-CompleteWhenAccepted == (phase = "done" /\ ~refused) => visited = AdmittedRuns
+\* Every run with a row is visited, never-admitted and finished runs included, unless the scan refused.
+CompleteWhenAccepted == (phase = "done" /\ ~refused) => visited = Runs
 
 Progress == <>(phase = "done")
 ====
