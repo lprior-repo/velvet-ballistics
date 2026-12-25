@@ -523,7 +523,11 @@ fn second_attempt(case: &Case) -> TestResult<Runtime> {
 fn a_retried_run_that_was_stopped_or_failed_again_is_over() -> TestResult {
     type End = fn(&Case, &mut Runtime) -> TestResult;
     let ends: [(&str, &str, End); 5] = [
-        ("cancelled", PLAIN, |_, runtime| Ok(runtime.cancel_run(RUN)?)),
+        (
+            "cancelled",
+            PLAIN,
+            |_, runtime| Ok(runtime.cancel_run(RUN)?),
+        ),
         ("killed", PLAIN, |_, runtime| Ok(runtime.kill_run(RUN)?)),
         ("cancelled in a delay", DELAYED, |case, runtime| {
             let ticket = next_ticket(case, runtime)?;

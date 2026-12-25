@@ -76,7 +76,8 @@ impl RetriedRun {
         })
     }
 
-    /// The rows before a stop or a pending retry timer, which no step replays.
+    /// The rows before a pending retry timer or before what ended the run: a
+    /// stop, or a step that failed by itself. No step replays those.
     pub(super) fn replay_settled(
         &self,
         events: &[JournalEvent],
@@ -104,6 +105,17 @@ fn settled_rows(events: &[JournalEvent]) -> &[JournalEvent] {
     }
     match rows {
         [rest @ .., JournalEvent::ActionAbandoned { .. }]
+        | [
+            rest @ ..,
+            JournalEvent::StepStarted { .. },
+            JournalEvent::RunFailedEvent { .. },
+        ]
+        | [
+            rest @ ..,
+            JournalEvent::StepStarted { .. },
+            JournalEvent::StepFailed { .. },
+            JournalEvent::RunFailedEvent { .. },
+        ]
         | [
             rest @ ..,
             JournalEvent::ActionFailedEvent { .. },
