@@ -2,10 +2,10 @@
 
 use vb_core::{CompiledNode, CompiledNodeKind as K, CompiledWorkflow, SlotValue, StepIdx};
 
+/// A handler is part of the plan, not of this history: the replay takes the error
+/// route itself and refuses any step whose outcome differs from the journal.
 pub(super) fn supports(node: &CompiledNode) -> bool {
-    let handler = node.routing.error.handler().is_some();
-    let error_slot = node.routing.error.error_slot().is_some();
-    (!handler && !error_slot) || (handler && matches!(node.kind, K::Do { .. } | K::EvalExpr { .. }))
+    node.routing.error.handler().is_some() || node.routing.error.error_slot().is_none()
 }
 
 pub(super) fn has_computed_composites(plan: &CompiledWorkflow) -> bool {

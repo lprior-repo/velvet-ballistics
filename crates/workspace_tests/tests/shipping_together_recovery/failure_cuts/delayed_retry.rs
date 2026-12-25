@@ -114,9 +114,16 @@ fn cases() -> Vec<(&'static str, String)> {
     cases
 }
 
-/// Runs to completion, failing the first try of every invocation. With `crash`,
-/// the runtime is dropped and reopened at every pending timer.
-fn drive(case: &Case, crash: bool) -> TestResult<(Vec<String>, usize)> {
+#[derive(Clone, Copy, PartialEq)]
+enum Crash {
+    Never,
+    AtTimers,
+    AtActions,
+}
+
+/// Runs to completion, failing the first try of every invocation that may be
+/// retried, and dropping and reopening the runtime at each boundary `crash` names.
+fn drive(case: &Case, crash: Crash) -> TestResult<(Vec<String>, usize)> {
     let (mut journal, mut runtime) = case.open()?;
     runtime.activate_owned_submission(RUN, case.source_digest)?;
     let mut crashes = 0;
@@ -128,22 +135,27 @@ fn drive(case: &Case, crash: bool) -> TestResult<(Vec<String>, usize)> {
         if runtime.counters_snapshot().runs_failed > 0 {
             return Err(format!("run failed: {:?}", runtime.list_events(RUN)?).into());
         }
-        if let Some(ticket) = pending(case, &runtime) {
+        let ticket = pending(case, &runtime);
+        let here = if ticket.is_some() {
+            Crash::AtActions
+        } else {
+            Crash::AtTimers
+        };
+        if crash == here && (ticket.is_some() || runtime.capture_timer_entry(RUN).is_ok()) {
+            let live = snapshot(&runtime)?;
+            drop(runtime);
+            drop(journal);
+            (journal, runtime) = case.open()?;
+            runtime.recover_and_resume(RUN)?;
+            runtime.tick_all()?;
+            if snapshot(&runtime)? != live || pending(case, &runtime) != ticket {
+                return Err("reopened run differs from the live run".into());
+            }
+            crashes += 1;
+        }
+        if let Some(ticket) = ticket {
             settle(case, &mut runtime, ticket)?;
         } else if let Ok(timer) = runtime.capture_timer_entry(RUN) {
-            if crash {
-                let live = snapshot(&runtime)?;
-                drop(runtime);
-                drop(journal);
-                (journal, runtime) = case.open()?;
-                runtime.recover_and_resume(RUN)?;
-                runtime.tick_all()?;
-                if snapshot(&runtime)? != live {
-                    return Err("reopened run differs from the live run".into());
-                }
-                crashes += 1;
-            }
-            let timer = runtime.capture_timer_entry(RUN).unwrap_or(timer);
             std::thread::sleep(
                 timer
                     .deadline
@@ -172,7 +184,9 @@ fn settle(case: &Case, runtime: &mut Runtime, ticket: ActionTicket) -> TestResul
         .step_names
         .get(ticket.step.as_usize())
         .cloned();
-    if ticket.attempt == 1 || name.is_some_and(|name| name.contains("doomed")) {
+    if (ticket.attempt == 1 && ticket.capacity > 1)
+        || name.is_some_and(|name| name.contains("doomed"))
+    {
         return Ok(runtime.fail_action(ticket, ActionFailureCode::Timeout.into())?);
     }
     let output_slot = case
@@ -219,22 +233,64 @@ fn shape(events: &[JournalEvent]) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn a_crash_during_any_delayed_retry_changes_nothing() -> TestResult {
+/// The same loops without retries, each naming a handler for its own failure.
+/// The last one fails in its second pass and leaves for the handler.
+fn handled_composites() -> Vec<(&'static str, String)> {
+    let once = |id: &str, indent: usize| {
+        let pad = " ".repeat(indent);
+        format!("{pad}- id: {id}\n{pad}  do: {{action: '0', input: '$input.payload'}}\n")
+    };
+    let guarded = |head: &str, body: String| {
+        format!(
+            "{HEAD}  - id: first\n    on_error: {{handler: group}}\n    {head}      steps:\n{body}{}{TAIL}",
+            once("group", 2)
+        )
+    };
+    let mut cases: Vec<_> = LOOPS
+        .map(|(name, head)| (name, guarded(head, once("work", 8))))
+        .into();
+    let fault = "        - id: fault\n          set: {output: fault, value: '1 / (count($input.payload) - 2)'}\n";
+    cases.extend(LOOPS.map(|(name, head)| (name, guarded(head, once("work", 8) + fault))));
+    // A wait that times out in every pass and is handled in the loop.
+    let wait = "        - id: until\n          set: {output: until, value: '1'}\n        - id: late\n          on_error: {handler: work}\n          wait: {event: '$step.until', timeout: '$step.until'}\n";
+    cases.extend(
+        LOOPS.map(|(name, head)| (name, guarded(head, wait.to_owned() + &once("work", 8)))),
+    );
+    cases
+}
+
+fn check(cases: Vec<(&'static str, String)>, crash: Crash) -> TestResult {
     let mut failures = Vec::new();
-    for (name, source) in cases() {
+    for (index, (name, source)) in cases.into_iter().enumerate() {
         let run = |crash| Case::with_list(source.clone()).and_then(|case| drive(&case, crash));
-        match (run(false), run(true)) {
+        match (run(Crash::Never), run(crash)) {
             (Ok((expected, _)), Ok((events, crashes))) if crashes > 0 && events == expected => {}
             (Ok(_), Ok((_, crashes))) => {
-                failures.push(format!("{name}: history differs, {crashes} crashes"));
+                failures.push(format!(
+                    "{index} {name}: history differs, {crashes} crashes"
+                ));
             }
-            (Err(error), _) => failures.push(format!("{name} without a crash: {error}")),
-            (_, Err(error)) => failures.push(format!("{name}: {error}")),
+            (Err(error), _) => failures.push(format!("{index} {name} without a crash: {error}")),
+            (_, Err(error)) => failures.push(format!("{index} {name}: {error}")),
         }
     }
     failures
         .is_empty()
         .then_some(())
         .ok_or_else(|| failures.join("\n").into())
+}
+
+#[test]
+fn a_crash_during_any_delayed_retry_changes_nothing() -> TestResult {
+    check(cases(), Crash::AtTimers)
+}
+
+#[test]
+fn a_crash_during_any_action_of_a_retried_composite_changes_nothing() -> TestResult {
+    check(cases(), Crash::AtActions)
+}
+
+#[test]
+fn a_crash_inside_a_composite_with_a_handler_changes_nothing() -> TestResult {
+    check(handled_composites(), Crash::AtActions)
 }
