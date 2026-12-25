@@ -182,7 +182,7 @@ INVARIANTS Prefix SubmitAck CancelAck AtomicStop Recovery Restored
 PROPERTY Progress
 CFG
 
-check_model IpcDispatch 256 192 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
+check_model IpcDispatch 264 198 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT RefusalNoOp
