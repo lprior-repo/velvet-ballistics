@@ -139,13 +139,14 @@ impl Process {
             RuntimePolicy::Strict,
             &contracts,
         )?;
-        self.runtime.submit_direct_with_inputs_grants_and_contracts(
-            RUN,
-            workflow,
-            Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]),
-            CapabilitySet::empty(),
-            contracts,
-        )?;
+        self.runtime
+            .submit_direct_with_inputs_grants_and_contracts(
+                RUN,
+                workflow,
+                Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]),
+                CapabilitySet::empty(),
+                contracts,
+            )?;
         Ok(())
     }
 
@@ -388,7 +389,11 @@ impl Replayed {
         process.runtime.tick_all()?;
         let state = process.runtime.inspect_run_state(RUN)?;
         let sign = if pending.is_some() { '+' } else { '-' };
-        let found = format!("V{}@{}{sign}", state.frame.pc().get() + 1, state.run_attempt);
+        let found = format!(
+            "V{}@{}{sign}",
+            state.frame.pc().get() + 1,
+            state.run_attempt
+        );
         if found != letter {
             return Err(format!("recovered {found}, expected {letter}").into());
         }

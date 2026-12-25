@@ -46,7 +46,9 @@ pub(crate) enum Rewound {
 pub(crate) const fn start(state: Attempt, attempt: u16) -> Option<Attempt> {
     match state.phase {
         Phase::Open if attempt == state.current => Some(state),
-        Phase::Granted if state.current < u16::MAX && attempt == state.current.saturating_add(1) => {
+        Phase::Granted
+            if state.current < u16::MAX && attempt == state.current.saturating_add(1) =>
+        {
             Some(Attempt {
                 current: attempt,
                 phase: Phase::Open,

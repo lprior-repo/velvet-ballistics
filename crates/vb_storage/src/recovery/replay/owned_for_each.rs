@@ -8,8 +8,8 @@ use vb_core::{
 
 use super::owned_for_each_summary::{pending_actions, summary};
 use crate::JournalEvent;
-use crate::recovery::complete_scalar::driver;
 use crate::recovery::complete_scalar::RetryRewindPoint;
+use crate::recovery::complete_scalar::driver;
 use crate::recovery::complete_scalar::driver::OwnedCollectReplaySnapshot;
 use crate::recovery::complete_scalar::{TraceReplayInput, TraceReplayMode};
 use crate::recovery::types::{

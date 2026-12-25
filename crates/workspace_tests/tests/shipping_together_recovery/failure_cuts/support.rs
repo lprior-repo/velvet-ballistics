@@ -142,7 +142,10 @@ impl Case {
     }
 
     /// Opens the run with a journal that dies after `writes` more writes.
-    pub(super) fn open_write_limited(&self, writes: usize) -> TestResult<(Arc<FjallJournal>, Runtime)> {
+    pub(super) fn open_write_limited(
+        &self,
+        writes: usize,
+    ) -> TestResult<(Arc<FjallJournal>, Runtime)> {
         let journal = Arc::new(FjallJournal::open(self.directory.path(), None)?);
         let adapter: SharedRuntimeJournal = Arc::new(WriteLimit::new(journal.clone(), writes));
         self.open_with_journal(journal, adapter)

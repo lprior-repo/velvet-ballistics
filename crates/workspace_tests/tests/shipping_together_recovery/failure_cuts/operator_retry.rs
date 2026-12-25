@@ -49,7 +49,13 @@ const LOOPS: [(&str, &str); 4] = [
 
 fn cases() -> Vec<(String, String)> {
     let mut cases = Vec::new();
-    for (policy, work) in [("once", PLAIN), ("delayed", DELAYED), ("immediate", IMMEDIATE)] {
+    for (policy, work) in [
+        ("once", PLAIN),
+        ("delayed", DELAYED),
+        ("immediate", IMMEDIATE),
+        ("spent delayed", DELAYED),
+        ("spent immediate", IMMEDIATE),
+    ] {
         let mut add = |name: &str, steps: String| {
             cases.push((format!("{policy} {name}"), format!("{HEAD}{steps}{TAIL}")));
         };
@@ -61,7 +67,10 @@ fn cases() -> Vec<(String, String)> {
         for (name, head) in LOOPS {
             add(
                 name,
-                format!("  - id: group\n    {head}      steps:\n{}", step("work", 8, work)),
+                format!(
+                    "  - id: group\n    {head}      steps:\n{}",
+                    step("work", 8, work)
+                ),
             );
         }
         add(
@@ -94,8 +103,11 @@ fn cases() -> Vec<(String, String)> {
         }
         add(
             "handled failure first",
-            step("doomed", 2, "on_error: {handler: group}\n@do: {action: '0', input: '$input.payload'}\n")
-                + &step("group", 2, work),
+            step(
+                "doomed",
+                2,
+                "on_error: {handler: group}\n@do: {action: '0', input: '$input.payload'}\n",
+            ) + &step("group", 2, work),
         );
     }
     cases
@@ -133,6 +145,8 @@ struct Drive<'a> {
     /// The invocations, counted over the whole history, that fail for good.
     doomed: &'a [usize],
     crash: Crash,
+    /// A doomed invocation times out until no try is left.
+    spend: bool,
     settled: usize,
     retries: usize,
     crashes: usize,
@@ -188,7 +202,11 @@ impl Drive<'_> {
                 return Err(error);
             }
         }
-        Err(format!("run did not finish: {:?}", shape(&self.case.events(&journal)?)).into())
+        Err(format!(
+            "run did not finish: {:?}",
+            shape(&self.case.events(&journal)?)
+        )
+        .into())
     }
 
     fn open_for_retry(&mut self) -> TestResult<(Arc<FjallJournal>, Runtime)> {
@@ -236,7 +254,8 @@ impl Drive<'_> {
         if reopened != live {
             return Err(format!("reopened {reopened}\nlive     {live}").into());
         }
-        if pending(self.case, &runtime) != ticket || runtime.current_pending_ask_ticket(RUN) != ask {
+        if pending(self.case, &runtime) != ticket || runtime.current_pending_ask_ticket(RUN) != ask
+        {
             return Err("reopened run holds another ticket".into());
         }
         self.crashes += 1;
@@ -278,6 +297,10 @@ impl Drive<'_> {
         let name = parts.step_names.get(ticket.step.as_usize());
         let handled = name.is_some_and(|name| name.contains("doomed"));
         if handled || self.doomed.contains(&ordinal) {
+            if self.spend && ticket.capacity > 1 {
+                runtime.fail_action(ticket, ActionFailureCode::Timeout.into())?;
+                return Ok(!handled && ticket.attempt == ticket.capacity);
+            }
             reject(runtime, ticket)?;
             return Ok(!handled);
         }
@@ -394,12 +417,13 @@ fn shape(events: &[JournalEvent]) -> Vec<String> {
         .collect()
 }
 
-fn drive(source: &str, doomed: &[usize], crash: Crash) -> TestResult<Outcome> {
+fn drive(name: &str, source: &str, doomed: &[usize], crash: Crash) -> TestResult<Outcome> {
     let case = Case::with_list(source.to_owned())?;
     Drive {
         case: &case,
         doomed,
         crash,
+        spend: name.starts_with("spent"),
         settled: 0,
         retries: 0,
         crashes: 0,
@@ -416,7 +440,7 @@ fn check(
     let mut failures = Vec::new();
     let mut checked = 0;
     for (name, source) in plans {
-        let expected = match drive(source, doomed, Crash::Never) {
+        let expected = match drive(name, source, doomed, Crash::Never) {
             Ok(expected) if expected.retries == doomed.len() => expected,
             // This plan has no invocation that late.
             Ok(_) => continue,
@@ -427,7 +451,7 @@ fn check(
         };
         let mut crashed = 0;
         for crash in crashes.clone() {
-            match drive(source, doomed, crash) {
+            match drive(name, source, doomed, crash) {
                 Ok(cold) if cold.history != expected.history => failures.push(format!(
                     "{name} {crash:?}: history differs\n  {:?}\n  {:?}",
                     cold.history, expected.history
@@ -482,4 +506,56 @@ fn a_crash_after_any_journal_write_of_the_next_attempt_changes_nothing() -> Test
 #[test]
 fn a_crash_after_any_journal_write_of_the_first_attempt_changes_nothing() -> TestResult {
     check_every_write(&[])
+}
+
+/// Starts a second attempt and leaves it waiting for its action or its timer.
+fn second_attempt(case: &Case) -> TestResult<Runtime> {
+    let (_, mut runtime) = case.activate()?;
+    fail_for_good(case, &mut runtime)?;
+    runtime.tick_all()?;
+    drop(runtime);
+    let (journal, runtime) = case.open()?;
+    retry(&runtime, &case.events(&journal)?)?;
+    Ok(runtime)
+}
+
+#[test]
+fn a_retried_run_that_was_stopped_or_failed_again_is_over() -> TestResult {
+    type End = fn(&Case, &mut Runtime) -> TestResult;
+    let ends: [(&str, &str, End); 5] = [
+        ("cancelled", PLAIN, |_, runtime| Ok(runtime.cancel_run(RUN)?)),
+        ("killed", PLAIN, |_, runtime| Ok(runtime.kill_run(RUN)?)),
+        ("cancelled in a delay", DELAYED, |case, runtime| {
+            let ticket = next_ticket(case, runtime)?;
+            runtime.fail_action(ticket, ActionFailureCode::Timeout.into())?;
+            runtime.tick_all()?;
+            Ok(runtime.cancel_run(RUN)?)
+        }),
+        ("rejected", DELAYED, fail_for_good),
+        ("failed in a later step", PLAIN, complete_next),
+    ];
+    for (name, work, end) in ends {
+        let fault = if name == "failed in a later step" {
+            "  - id: fault\n    set: {output: fault, value: '1 / (count($input.payload) - 2)'}\n"
+        } else {
+            ""
+        };
+        let case = Case::with_list(format!("{HEAD}{}{fault}{TAIL}", step("group", 2, work)))?;
+        let mut runtime = second_attempt(&case)?;
+        next_ticket(&case, &mut runtime)?;
+        end(&case, &mut runtime)?;
+        for _ in 0..4 {
+            runtime.tick_all()?;
+        }
+        drop(runtime);
+        let (journal, runtime) = case.open()?;
+        let product = runtime
+            .recover_product(RUN)
+            .map_err(|error| format!("{name}: {error}"))?;
+        if product.cannot_resume_reason() != Some("terminal_state") {
+            let rows = shape(&case.events(&journal)?);
+            return Err(format!("{name}: {product:?} after {rows:?}").into());
+        }
+    }
+    Ok(())
 }

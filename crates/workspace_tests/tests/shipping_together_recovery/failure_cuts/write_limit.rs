@@ -23,7 +23,9 @@ impl WriteLimit {
 
     fn take(&self) -> vb_runtime::RuntimeResult<()> {
         self.left
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| left.checked_sub(1))
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
             .map(|_| ())
             .map_err(|_| vb_runtime::RuntimeError::JournalPoisoned)
     }
