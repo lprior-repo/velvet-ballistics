@@ -24,15 +24,6 @@ impl Shard {
         Ok(true)
     }
 
-    pub(crate) fn record_drive_journal_bytes(
-        &self,
-        state: &mut RunState,
-        events: &[RuntimeJournalEvent],
-    ) -> RuntimeResult<()> {
-        state.journal_bytes_written = self.journal_bytes_after_append(state, events)?;
-        Ok(())
-    }
-
     pub(crate) fn journal_bytes_after_append(
         &self,
         state: &RunState,
@@ -120,20 +111,22 @@ impl Shard {
     fn fail_run_on_journal_budget(
         &mut self,
         run: RunId,
-        mut state: RunState,
+        state: RunState,
         trace_events: Vec<TraceEvent>,
     ) -> Result<(), DriveApplyFailure> {
-        let fallback = [RuntimeJournalEvent::RunFailed {
-            run,
-            attempt: state.run_attempt.get(),
-        }];
-        self.record_drive_journal_bytes(&mut state, &fallback)
-            .map_err(DriveApplyFailure::BeforeCommit)?;
-        self.append_journal_event_batch(&fallback)
-            .map_err(DriveApplyFailure::BeforeCommit)?;
-        self.push_trace_events(trace_events);
         let retry_step = state.frame.pc();
-        self.fail_run_state_with_retry_checkpoint(run, retry_step, state)
+        let committed = self
+            .commit_run_failure(run, Vec::new(), retry_step, state, BudgetGate::Waived)
+            .map_err(|(_state, error)| DriveApplyFailure::BeforeCommit(error))?;
+        let RunFailureCommit::Committed(state) = committed else {
+            return Err(DriveApplyFailure::BeforeCommit(
+                RuntimeError::UnsupportedOperation {
+                    operation: "fallback_budget_gate",
+                },
+            ));
+        };
+        self.push_trace_events(trace_events);
+        self.fail_run_state_after_journaled(run, *state)
             .map_err(DriveApplyFailure::AfterCommit)?;
         self.apply(run, RuntimeEvent::Fail)
             .map_err(DriveApplyFailure::AfterCommit)

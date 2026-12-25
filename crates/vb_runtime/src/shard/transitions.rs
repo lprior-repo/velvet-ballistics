@@ -7,6 +7,7 @@ use crate::journal::RuntimeJournalEvent;
 use crate::trace::TraceEvent;
 use crate::{RuntimeError, RuntimeResult};
 
+use crate::shard::transitions_cleanup::{BudgetGate, RunFailureCommit};
 use crate::shard::types::{PendingTimer, PendingTimerKind, RunState, RuntimeEvent, Shard};
 
 include!("transitions/timer_registration.rs");
@@ -140,25 +141,21 @@ impl Shard {
     pub(crate) fn fail_run_state(
         &mut self,
         run: RunId,
-        mut state: RunState,
+        state: RunState,
     ) -> RuntimeResult<TransitionOutcome> {
-        let event = RuntimeJournalEvent::RunFailed {
-            run,
-            attempt: state.run_attempt.get(),
-        };
-        let projected = self.journal_bytes_after_append(&state, core::slice::from_ref(&event))?;
-        if Self::journal_bytes_exceeds_budget(&state, projected) {
-            return Ok(TransitionOutcome::journal_budget_exceeded(state));
-        }
-        if let Err(error) = self.append_journal_event(event) {
-            return self
-                .rollback_run_state_preserving_error("fail_run_state", run, state, error)
-                .map(|()| TransitionOutcome::Applied);
-        }
-        state.journal_bytes_written = projected;
         let retry_step = state.frame.pc();
-        self.fail_run_state_with_retry_checkpoint(run, retry_step, state)?;
-        Ok(TransitionOutcome::Applied)
+        match self.commit_run_failure(run, Vec::new(), retry_step, state, BudgetGate::Enforced) {
+            Ok(RunFailureCommit::Committed(state)) => {
+                self.fail_run_state_after_journaled(run, *state)?;
+                Ok(TransitionOutcome::Applied)
+            }
+            Ok(RunFailureCommit::BudgetExceeded(state)) => {
+                Ok(TransitionOutcome::journal_budget_exceeded(*state))
+            }
+            Err((state, error)) => self
+                .rollback_run_state_preserving_error("fail_run_state", run, *state, error)
+                .map(|()| TransitionOutcome::Applied),
+        }
     }
 }
 fn normalize_action_ticket(state: &RunState, ticket: ActionTicket) -> RuntimeResult<ActionTicket> {

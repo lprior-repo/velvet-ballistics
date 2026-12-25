@@ -59,15 +59,26 @@ impl Shard {
                 self.control.last_lifetime_expiry = Some((run, limit));
                 Ok(())
             }
-            crate::shard::transitions::TransitionOutcome::JournalBudgetExceeded(state) => self
-                .fail_run_on_journal_budget(run, *state, Vec::new())
-                .map_err(|failure| match failure {
-                    crate::shard::lifecycle::DriveApplyFailure::BeforeCommit(error)
-                    | crate::shard::lifecycle::DriveApplyFailure::AfterCommit(error) => error,
-                })
-                .map(|()| {
-                    self.control.last_lifetime_expiry = Some((run, limit));
-                }),
+            crate::shard::transitions::TransitionOutcome::JournalBudgetExceeded(state) => {
+                let rollback = state.as_ref().clone();
+                match self.fail_run_on_journal_budget(run, *state, Vec::new()) {
+                    Ok(()) => {
+                        self.control.last_lifetime_expiry = Some((run, limit));
+                        Ok(())
+                    }
+                    Err(crate::shard::lifecycle::DriveApplyFailure::BeforeCommit(error)) => {
+                        self.rollback_run_state_preserving_error(
+                            "lifetime_expiry",
+                            run,
+                            rollback,
+                            error,
+                        )
+                    }
+                    Err(crate::shard::lifecycle::DriveApplyFailure::AfterCommit(error)) => {
+                        Err(error)
+                    }
+                }
+            }
         }
     }
 

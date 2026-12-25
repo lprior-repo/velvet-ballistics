@@ -68,6 +68,9 @@ impl Shard {
         if self.commit_immediate_retry(run, &preflight, code)? {
             return Ok(());
         }
+        if preflight.outcome == ActionFailureOutcome::FailRun {
+            return self.commit_terminal_action_failure(run, &preflight, code);
+        }
         let retry_timer = self.prepare_retry_timer(run, &preflight)?;
         let budget_exceeded =
             self.append_action_failure_events(run, &preflight, retry_timer.as_ref())?;
@@ -85,9 +88,6 @@ impl Shard {
         preflight: &ActionFailurePreflight,
         retry_timer: Option<&RetryTimerPlan>,
     ) -> RuntimeResult<bool> {
-        if preflight.outcome == ActionFailureOutcome::FailRun {
-            return self.append_terminal_action_failure(run, preflight);
-        }
         self.append_retryable_action_failure(run, preflight, retry_timer)
     }
 
@@ -129,10 +129,9 @@ impl Shard {
             ActionFailureOutcome::RetryNow | ActionFailureOutcome::DriveHandler => {
                 self.drive_run(run)
             }
-            ActionFailureOutcome::FailRun => {
-                let state = self.take_run_state(run)?;
-                self.fail_run_state_with_retry_checkpoint(run, preflight.ticket.step, state)
-            }
+            ActionFailureOutcome::FailRun => Err(RuntimeError::UnsupportedOperation {
+                operation: "terminal_failure_routed_elsewhere",
+            }),
         }
     }
 
