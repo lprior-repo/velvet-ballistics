@@ -82,54 +82,62 @@ fn durable_failure_cleanup_completes_when_terminal_membership_refuses()
 #[test]
 fn failed_run_and_its_checkpoint_commit_together_or_not_at_all()
 -> proptest::test_runner::TestCaseResult {
-    let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
-    let shared: SharedRuntimeJournal = journal.clone();
-    let mut shard = Shard::new_with_journal(small_config(), shared)?;
-    let run = RunId::new(80_104);
-    let workflow = two_slot_workflow()
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("two-slot workflow"))?;
-    let digest = workflow.digest();
-    shard.append_journal_event(RuntimeJournalEvent::RunSubmitted {
-        run,
-        workflow: digest,
-    })?;
-    let mut state = crate::shard::helpers::make_run_state(workflow, run)
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state"))?;
-    state.store = vb_core::value_store::ValueStore::with_max_slots(
-        state.workflow.resource_contract().max_slots,
-    );
-    state.admission = Some(RunAdmission::new(
-        digest,
-        run,
-        CapabilitySet::empty(),
-        vb_core::policy::RuntimePolicy::Relaxed,
-    ));
-    state.frame.mark_running(StepIdx::ZERO).map_err(|error| {
-        proptest::test_runner::TestCaseError::fail(format!("mark running failed: {error:?}"))
-    })?;
-    shard.checked_out_run_insert(run)?;
-    shard.seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX - 1))?;
-    let outcome = shard.fail_run_state(run, state.clone());
-    proptest::prop_assert!(outcome.is_err(), "the journal has room for one event only");
-    proptest::prop_assert_eq!(shard.run_state_get(run), Some(&state));
-    let failure = |events: Vec<RuntimeJournalEvent>| {
-        events
+    // RunSubmitted takes one place. Two places leave room for RunFailed but not
+    // for its checkpoint, and three leave room for both.
+    for (places, durable) in [
+        (2, vec!["RunSubmitted"]),
+        (3, vec!["RunSubmitted", "RunFailed", "RetryCheckpoint"]),
+    ] {
+        let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::with_capacity(
+            std::num::NonZeroUsize::MIN.saturating_add(places - 1),
+        ));
+        let shared: SharedRuntimeJournal = journal.clone();
+        let mut shard = Shard::new_with_journal(small_config(), shared)?;
+        let run = RunId::new(80_104);
+        let workflow = two_slot_workflow()
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("two-slot workflow"))?;
+        let digest = workflow.digest();
+        shard.append_journal_event(RuntimeJournalEvent::RunSubmitted {
+            run,
+            workflow: digest,
+        })?;
+        let mut state = crate::shard::helpers::make_run_state(workflow, run)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state"))?;
+        state.store = vb_core::value_store::ValueStore::with_max_slots(
+            state.workflow.resource_contract().max_slots,
+        );
+        state.admission = Some(RunAdmission::new(
+            digest,
+            run,
+            CapabilitySet::empty(),
+            vb_core::policy::RuntimePolicy::Relaxed,
+        ));
+        state.frame.mark_running(StepIdx::ZERO).map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!("mark running failed: {error:?}"))
+        })?;
+        shard.checked_out_run_insert(run)?;
+        let outcome = shard.fail_run_state(run, state.clone());
+        let kinds: Vec<_> = journal
+            .snapshot()?
             .iter()
-            .skip(1)
             .map(RuntimeJournalEvent::kind)
-            .collect::<Vec<_>>()
-    };
-    proptest::prop_assert!(
-        failure(journal.snapshot()?).is_empty(),
-        "RunFailed must not be durable without its checkpoint"
-    );
-    shard.seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX - 2))?;
-    let state = shard.take_run_state(run)?;
-    shard.fail_run_state(run, state)?;
-    proptest::prop_assert_eq!(
-        failure(journal.snapshot()?),
-        vec!["RunFailed", "RetryCheckpoint"]
-    );
+            .collect();
+        proptest::prop_assert_eq!(
+            &kinds,
+            &durable,
+            "RunFailed must not be durable without its checkpoint"
+        );
+        if places == 2 {
+            proptest::prop_assert_eq!(
+                outcome.err(),
+                Some(RuntimeError::JournalFull { capacity: 2 })
+            );
+            proptest::prop_assert_eq!(shard.run_state_get(run), Some(&state));
+        } else {
+            proptest::prop_assert!(outcome.is_ok());
+            proptest::prop_assert!(shard.terminal_runs_contains(run));
+        }
+    }
     Ok(())
 }
 
