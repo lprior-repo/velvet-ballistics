@@ -9,8 +9,9 @@ mod recovery_replay_model;
 pub mod summary;
 
 pub use core::{
-    extract_terminal, is_terminal_event, load_snapshot, recover_full_journal,
-    recover_snapshot_plus_tail, replay_events,
+    StepOrder, action_abi_digests, extract_terminal, is_terminal_event, load_run_plan,
+    load_snapshot, recover_full_journal, recover_run_for_plan, recover_snapshot_plus_tail,
+    replay_events, replay_events_for_plan,
 };
 pub use owned_for_each::{
     OwnedForEachReplay, OwnedForEachReplayWithCollectSnapshots, is_owned_for_each_contract,

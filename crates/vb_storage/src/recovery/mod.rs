@@ -36,12 +36,12 @@ pub use types::{
 
 pub use replay::{
     OwnedForEachReplay, OwnedForEachReplayWithCollectSnapshots, RecoveryFrameSeedBuilder,
-    extract_terminal, is_owned_for_each_contract, is_owned_input_replay_contract,
-    is_terminal_event, load_snapshot, recover_full_journal,
-    recover_raw_runtime_frame_seed_from_events,
-    recover_raw_runtime_frame_seed_from_events_with_workflow,
+    StepOrder, action_abi_digests, extract_terminal, is_owned_for_each_contract,
+    is_owned_input_replay_contract, is_terminal_event, load_run_plan, load_snapshot,
+    recover_full_journal, recover_raw_runtime_frame_seed_from_events,
+    recover_raw_runtime_frame_seed_from_events_with_workflow, recover_run_for_plan,
     recover_runtime_frame_seed_from_events, recover_runtime_frame_seed_from_events_with_workflow,
-    recover_snapshot_plus_tail, replay_events, replay_owned_for_each,
+    recover_snapshot_plus_tail, replay_events, replay_events_for_plan, replay_owned_for_each,
     replay_owned_for_each_with_collect_snapshots, summarize_recovery_events,
 };
 
