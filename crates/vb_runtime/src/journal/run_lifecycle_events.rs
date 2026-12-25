@@ -1,22 +1,41 @@
-fn legacy_gate_failure_batch(
+/// The gate decision takes `seq`; the run failure events follow it in order.
+fn gate_failure_batch(
+    decision: JournalEvent,
+    seq: EventSeq,
+    failure: &[RuntimeJournalEvent],
+) -> RuntimeResult<Vec<JournalEvent>> {
+    let mut batch = vec![decision];
+    for (offset, event) in failure.iter().enumerate() {
+        let event_seq =
+            StorageRuntimeJournal::sequence_at_offset(seq, offset.saturating_add(1))?;
+        batch.push(StorageRuntimeJournal::storage_event(
+            event.clone(),
+            event_seq,
+        )?);
+    }
+    Ok(batch)
+}
+
+fn legacy_gate_decision_event(
     record: vb_core::manual_gate::GateOutcomeRecord,
     seq: EventSeq,
-    attempt: u16,
-) -> RuntimeResult<[JournalEvent; 2]> {
-    let run = record.run;
-    let run_failed_seq = StorageRuntimeJournal::sequence_at_offset(seq, 1)?;
-    Ok([
-        JournalEvent::GateDecisionEvent {
-            run,
-            seq,
-            record: Box::new(record),
-        },
-        JournalEvent::RunFailedEvent {
-            run,
-            seq: run_failed_seq,
-            attempt,
-        },
-    ])
+) -> JournalEvent {
+    JournalEvent::GateDecisionEvent {
+        run: record.run,
+        seq,
+        record: Box::new(record),
+    }
+}
+
+fn bound_gate_decision_event(
+    record: vb_core::manual_gate::BoundGateOutcomeRecord,
+    seq: EventSeq,
+) -> JournalEvent {
+    JournalEvent::GateDecisionBoundEvent {
+        run: record.record.run,
+        seq,
+        record: Box::new(record),
+    }
 }
 
 impl StorageRuntimeJournal {

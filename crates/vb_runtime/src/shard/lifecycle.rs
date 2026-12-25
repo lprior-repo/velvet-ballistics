@@ -15,7 +15,6 @@ mod registered_completion_context;
 #[path = "lifecycle/registered_context_helpers.rs"]
 mod registered_context_helpers;
 mod terminal;
-use crate::shard::transitions_cleanup::{BudgetGate, RunFailureCommit};
 pub(crate) use registered_completion::RegisteredActionContext;
 
 include!("lifecycle/chunk_003.rs");
@@ -92,6 +91,10 @@ mod tests {
     include!("lifecycle_tests/legacy_completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/cancel_kill_refusal_tests.rs");
+    #[cfg(not(kani))]
+    mod terminal_commit_model {
+        include!("lifecycle_tests/terminal_commit_model.rs");
+    }
     #[cfg(not(kani))]
     mod terminal_model {
         include!("lifecycle_tests/terminal_model.rs");

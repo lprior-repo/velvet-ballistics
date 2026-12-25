@@ -49,41 +49,25 @@ impl Shard {
     }
 
     fn apply_lifetime_expiry(&mut self, run: RunId, limit: u64) -> RuntimeResult<()> {
-        if !self.run_state_contains(run) {
-            return Err(RuntimeError::RunNotFound);
-        }
+        let state = self
+            .run_state_get(run)
+            .cloned()
+            .ok_or(RuntimeError::RunNotFound)?;
         self.reserve_terminal_run_slot(run)?;
-        let state = self.take_run_state(run)?;
-        match self.fail_run_state(run, state)? {
-            crate::shard::transitions::TransitionOutcome::Applied => {
-                self.control.last_lifetime_expiry = Some((run, limit));
-                Ok(())
-            }
-            crate::shard::transitions::TransitionOutcome::JournalBudgetExceeded(state) => {
-                let rollback = state.as_ref().clone();
-                match self.fail_run_on_journal_budget(run, *state, Vec::new()) {
-                    Ok(()) => {
-                        self.control.last_lifetime_expiry = Some((run, limit));
-                        Ok(())
-                    }
-                    Err(crate::shard::lifecycle::DriveApplyFailure::BeforeCommit(error)) => {
-                        self.rollback_run_state_preserving_error(
-                            "lifetime_expiry",
-                            run,
-                            rollback,
-                            error,
-                        )
-                    }
-                    Err(crate::shard::lifecycle::DriveApplyFailure::AfterCommit(error)) => {
-                        Err(error)
-                    }
-                }
-            }
+        self.reserve_checked_out_run_slot(run)?;
+        let (failed, within_budget) =
+            self.commit_run_failure_within_budget(run, &[], state.frame.pc(), &state)?;
+        self.retire_failed_run(run, failed)?;
+        if !within_budget {
+            self.apply(run, RuntimeEvent::Fail)?;
         }
+        self.control.last_lifetime_expiry = Some((run, limit));
+        Ok(())
     }
 
     #[cfg(test)]
-    pub(crate) fn last_lifetime_expiry(&self) -> Option<(RunId, u64)> {
+    pub(crate) fn last_lifetime_expiry
+(&self) -> Option<(RunId, u64)> {
         self.control.last_lifetime_expiry
     }
 

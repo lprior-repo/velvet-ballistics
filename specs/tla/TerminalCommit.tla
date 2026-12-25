@@ -1,97 +1,123 @@
 ---- MODULE TerminalCommit ----
-(* A run failure is committed as one batch: RunFailed and its RetryCheckpoint.
-   A refusing journal refuses the whole batch. Cleanup releases the checkout,
-   the quota and the frame after a durable terminal event. Recovery restores
-   the fence counter from the highest journaled fence. *)
-EXTENDS Naturals, TLC, Sequences
+(* Every path that ends a run in failure appends one batch: the events the
+   path adds (P), RunFailed (F) and the retry checkpoint (K). A budget without
+   room for P drops P, never F or K. A run that no retry could accept gets F
+   alone and a reason in memory. A refused batch changes nothing, and the same
+   failure can be tried again. Cleanup runs only after the batch is durable.
+   A crash loses memory; recovery restores the fence counter from the highest
+   journaled fence, and an operator retry restarts a failed run from K. *)
+EXTENDS Naturals, Sequences, TLC
 
 CONSTANTS MaxFence, MaxCrashes
 
-VARIABLES cfg, phase, durableFail, durableCp, checkedOut, quota, runsMap,
-          fence, counter, crashes
+VARIABLES path, budget, checkpoint, journal, phase, failed, durableK, home,
+          quota, armed, reason, fence, counter, crashes
 
-vars == <<cfg, phase, durableFail, durableCp, checkedOut, quota, runsMap,
-          fence, counter, crashes>>
+config == <<path, budget, checkpoint>>
+durable == <<failed, durableK, fence>>
+memory == <<home, quota, armed, reason, counter>>
+vars == <<config, journal, phase, durable, memory, crashes>>
 
-Phases == {"live", "committed", "refused", "cleaned", "crashed", "recovered"}
+Paths == {"expiry", "drive", "action", "retry", "ask", "gate", "command"}
+Withheld == {"no_admission", "exhausted", "unencodable"}
 
-TypeOK == /\ cfg \in {"accept", "refuse"}
-          /\ phase \in Phases
-          /\ durableFail \in BOOLEAN /\ durableCp \in BOOLEAN
-          /\ checkedOut \in BOOLEAN /\ quota \in BOOLEAN /\ runsMap \in BOOLEAN
-          /\ fence \in 0..MaxFence /\ counter \in 0..MaxFence
-          /\ crashes \in 0..MaxCrashes
+(* The events a path journals before RunFailed. *)
+Prefix(p) == CASE p = "drive" -> "E" [] p \in {"action", "retry"} -> "A"
+               [] p = "ask" -> "T" [] p = "gate" -> "D" [] OTHER -> ""
 
-Init == /\ cfg \in {"accept", "refuse"}
-        /\ phase = "live"
-        /\ durableFail = FALSE /\ durableCp = FALSE
-        /\ checkedOut = TRUE /\ quota = TRUE /\ runsMap = FALSE
+(* The journal budget lives in the admission. The command path is taken only
+   when the command itself did not fit. *)
+Possible(p, b, c) == /\ (p = "command" => b = "over")
+                     /\ (c = "no_admission" =>
+                           b = "fits" /\ p \notin {"expiry", "retry", "command"})
+
+Init == /\ path \in Paths /\ budget \in {"fits", "over"}
+        /\ checkpoint \in {"ready"} \cup Withheld
+        /\ Possible(path, budget, checkpoint)
+        /\ journal \in {"accept", "refuse"}
+        /\ phase = "live" /\ failed = FALSE /\ durableK = FALSE
+        /\ home = "map" /\ quota = TRUE /\ armed = TRUE /\ reason = "none"
         /\ fence = 0 /\ counter = 0 /\ crashes = 0
 
-(* A fresh fence after the counter; the production kernel refuses exhaustion. *)
-Mint == /\ phase = "live" /\ checkedOut /\ fence < MaxFence
-        /\ fence' = fence + 1 /\ counter' = fence + 1
-        /\ UNCHANGED <<cfg, phase, durableFail, durableCp, checkedOut, quota,
-                       runsMap, crashes>>
+(* The next ticket takes the fence after the counter, not after the journal. *)
+Mint == /\ phase \in {"live", "retried"} /\ fence < MaxFence /\ counter < MaxFence
+        /\ fence' = counter + 1 /\ counter' = counter + 1
+        /\ UNCHANGED <<config, journal, phase, failed, durableK, home, quota,
+                       armed, reason, crashes>>
+        /\ PrintT("VBROW:mint|" \o ToString(fence) \o "|" \o ToString(fence'))
 
-(* The whole batch is appended or refused. A refused batch hands the state back. *)
-Commit == /\ phase = "live" /\ checkedOut
-          /\ IF cfg = "accept"
-             THEN /\ durableFail' = TRUE /\ durableCp' = TRUE
-                  /\ phase' = "committed"
-                  /\ UNCHANGED <<checkedOut, runsMap>>
-             ELSE /\ durableFail' = durableFail /\ durableCp' = durableCp
-                  /\ phase' = "refused"
-                  /\ checkedOut' = FALSE /\ runsMap' = TRUE
-          /\ UNCHANGED <<cfg, quota, fence, counter, crashes>>
-          /\ PrintT("VBROW:commit|" \o cfg \o "|" \o phase' \o "|" \o ToString(durableFail') \o "|"
-                     \o ToString(durableCp') \o "|" \o ToString(checkedOut') \o "|"
-                     \o ToString(runsMap') \o "|" \o ToString(fence))
+Batch == (IF budget = "fits" THEN Prefix(path) ELSE "")
+         \o (IF checkpoint = "ready" THEN "FK" ELSE "F")
 
-(* Cleanup after a durable terminal event always completes. *)
-Cleanup == /\ phase = "committed"
-           /\ phase' = "cleaned" /\ checkedOut' = FALSE /\ quota' = FALSE
-           /\ runsMap' = FALSE
-           /\ UNCHANGED <<cfg, durableFail, durableCp, fence, counter, crashes>>
-           /\ PrintT("VBROW:cleanup|" \o cfg \o "|" \o phase' \o "|" \o ToString(checkedOut') \o "|"
-                     \o ToString(quota') \o "|" \o ToString(runsMap'))
+Row(result, writes, why) ==
+    PrintT("VBROW:commit|" \o path \o "|" \o budget \o "|" \o checkpoint \o "|"
+           \o journal \o "|" \o result \o "|" \o Batch \o "|" \o writes \o "|" \o why)
 
-(* A crash loses memory: checkout, quota and the run map. *)
+Commit == /\ phase = "live" /\ journal = "accept"
+          /\ phase' = "committed" /\ failed' = TRUE
+          /\ durableK' = (checkpoint = "ready")
+          /\ reason' = IF checkpoint = "ready" THEN "none" ELSE checkpoint
+          /\ UNCHANGED <<config, journal, home, quota, armed, fence, counter, crashes>>
+          /\ Row("Ok", Batch, reason')
+
+Refuse == /\ phase = "live" /\ journal = "refuse"
+          /\ phase' = "refused"
+          /\ UNCHANGED <<config, journal, durable, memory, crashes>>
+          /\ Row("Full", "", "none")
+
+(* The journal accepts writes again and the failure is offered once more. *)
+Heal == /\ phase = "refused" /\ journal' = "accept" /\ phase' = "live"
+        /\ UNCHANGED <<config, durable, memory, crashes>>
+
+Cleanup == /\ phase = "committed" /\ phase' = "cleaned"
+           /\ home' = "gone" /\ quota' = FALSE /\ armed' = FALSE
+           /\ UNCHANGED <<config, journal, durable, reason, counter, crashes>>
+
 Crash == /\ crashes < MaxCrashes /\ phase # "crashed"
          /\ phase' = "crashed" /\ crashes' = crashes + 1
-         /\ checkedOut' = FALSE /\ quota' = FALSE /\ runsMap' = FALSE
-         /\ UNCHANGED <<cfg, durableFail, durableCp, fence, counter>>
+         /\ home' = "gone" /\ quota' = FALSE /\ armed' = FALSE
+         /\ reason' = "none" /\ counter' = 0
+         /\ UNCHANGED <<config, journal, durable>>
 
-(* Recovery restores the counter from the highest journaled fence. *)
 Recover == /\ phase = "crashed"
-           /\ phase' = IF durableFail THEN "recovered" ELSE "live"
+           /\ phase' = IF failed THEN "ended" ELSE "live"
+           /\ home' = (IF failed THEN "gone" ELSE "map")
+           /\ quota' = ~failed /\ armed' = ~failed
            /\ counter' = fence
-           /\ checkedOut' = ~durableFail /\ quota' = ~durableFail
-           /\ UNCHANGED <<cfg, durableFail, durableCp, fence, runsMap, crashes>>
+           /\ UNCHANGED <<config, journal, durable, reason, crashes>>
 
-(* Terminal phases stutter once the crash budget is spent. *)
-Done == /\ phase \in {"cleaned", "refused", "recovered"} /\ crashes = MaxCrashes
-        /\ UNCHANGED vars
+(* An operator retry. It needs the durable checkpoint. *)
+Retry == /\ phase = "ended" /\ durableK
+         /\ phase' = "retried" /\ home' = "map" /\ quota' = TRUE
+         /\ UNCHANGED <<config, journal, durable, armed, reason, counter, crashes>>
 
-Next == Mint \/ Commit \/ Cleanup \/ Crash \/ Recover \/ Done
-Spec == Init /\ [][Next]_vars /\ WF_vars(Commit) /\ WF_vars(Cleanup) /\ WF_vars(Recover)
+Next == Mint \/ Commit \/ Refuse \/ Heal \/ Cleanup \/ Crash \/ Recover \/ Retry
+        \/ (phase \in {"cleaned", "ended", "retried"} /\ UNCHANGED vars)
+Spec == Init /\ [][Next]_vars
+        /\ WF_vars(Commit \/ Refuse) /\ WF_vars(Heal) /\ WF_vars(Cleanup) /\ WF_vars(Recover)
 
-(* A durable failure always carries its checkpoint. *)
-FailedImpliesCheckpoint == durableFail => durableCp
+TypeOK == /\ Possible(path, budget, checkpoint) /\ journal \in {"accept", "refuse"}
+          /\ phase \in {"live", "refused", "committed", "cleaned", "crashed", "ended", "retried"}
+          /\ failed \in BOOLEAN /\ durableK \in BOOLEAN
+          /\ home \in {"map", "gone"} /\ quota \in BOOLEAN /\ armed \in BOOLEAN
+          /\ reason \in {"none"} \cup Withheld
+          /\ fence \in 0..MaxFence /\ counter \in 0..MaxFence /\ crashes \in 0..MaxCrashes
 
-(* A run that is neither checked out nor in the run map holds no quota. *)
-NoAbsentQuota == (~checkedOut /\ ~runsMap) => ~quota
+(* A durable failure can be retried unless no retry could ever accept it. *)
+FailedIsRetryable == failed => (durableK <=> checkpoint = "ready")
 
-(* A checkout is held only while the commit is in flight or durable and awaiting cleanup. *)
-NoStrandedCheckout == checkedOut => phase \in {"live", "committed"}
+(* The shard that failed the run knows why there is no checkpoint. *)
+WithheldHasReason == phase \in {"committed", "cleaned"} =>
+                       (reason = "none" <=> durableK)
 
-(* The counter never trails the highest journaled fence. *)
-CounterCoversFence == counter >= fence
+NoAbsentQuota == home = "gone" => ~quota
 
-(* Fences only grow. *)
-FenceMonotone == [][fence' >= fence]_vars
+(* A run without a durable failure is whole, whatever the journal refused. *)
+RefusalKeepsRun == phase \in {"live", "refused"} =>
+                     ~failed /\ home = "map" /\ quota /\ armed
 
-(* Terminal work is eventually cleaned up. *)
-Progress == <>(phase \in {"cleaned", "refused", "recovered"})
+(* Each journaled fence exceeds every earlier one. *)
+FencesGrow == [][fence' # fence => fence' > fence]_vars
 
+FailureEnds == <>(phase \in {"cleaned", "ended", "retried"})
 ====

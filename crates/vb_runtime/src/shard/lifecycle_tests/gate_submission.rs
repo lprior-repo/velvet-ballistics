@@ -10,7 +10,7 @@ use vb_core::manual_gate::{
 use vb_core::policy::RuntimePolicy;
 use vb_core::value::{ConstValue, SlotValue};
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts};
-use vb_storage::{EventSeq, JournalEvent};
+use vb_storage::EventSeq;
 
 use crate::RuntimeError;
 use crate::admission::RunAdmission;
@@ -24,8 +24,8 @@ use super::{ask_workflow, require_workflow, small_config, suspended_workflow, su
 #[derive(Debug, Default)]
 struct RecordingJournal {
     strict_calls: Mutex<Vec<(GateOutcomeRecord, vb_storage::EventSeq)>>,
-    failure_pairs: Mutex<Vec<[JournalEvent; 2]>>,
-    budget_failures: Mutex<Vec<(RuntimeJournalEvent, EventSeq)>>,
+    gate_failures: Mutex<Vec<(GateOutcomeRecord, EventSeq, Vec<RuntimeJournalEvent>)>>,
+    budget_failures: Mutex<Vec<(EventSeq, Vec<RuntimeJournalEvent>)>>,
     opened_calls: Mutex<Vec<(ManualGate, u64, ApproverId, vb_storage::EventSeq)>>,
     strict_error: Mutex<Option<RuntimeError>>,
     failure_error: Mutex<Option<RuntimeError>>,
@@ -44,14 +44,16 @@ impl RecordingJournal {
         Ok(calls.clone())
     }
 
-    fn failure_pairs(&self) -> RuntimeResult<Vec<[JournalEvent; 2]>> {
-        self.failure_pairs
+    fn gate_failures(
+        &self,
+    ) -> RuntimeResult<Vec<(GateOutcomeRecord, EventSeq, Vec<RuntimeJournalEvent>)>> {
+        self.gate_failures
             .lock()
             .map(|pairs| pairs.clone())
             .map_err(|_| RuntimeError::JournalPoisoned)
     }
 
-    fn budget_failures(&self) -> RuntimeResult<Vec<(RuntimeJournalEvent, EventSeq)>> {
+    fn budget_failures(&self) -> RuntimeResult<Vec<(EventSeq, Vec<RuntimeJournalEvent>)>> {
         self.budget_failures
             .lock()
             .map(|events| events.clone())
@@ -104,15 +106,7 @@ impl RuntimeJournal for RecordingJournal {
     }
 
     fn append_sequenced(&self, event: RuntimeJournalEvent, seq: EventSeq) -> RuntimeResult<()> {
-        if matches!(event, RuntimeJournalEvent::RunFailed { .. }) {
-            self.accept_failure_write()?;
-            self.budget_failures
-                .lock()
-                .map_err(|_| RuntimeError::JournalPoisoned)?
-                .push((event, seq));
-            return Ok(());
-        }
-        self.append(event)
+        self.append_sequenced_batch(&[event], seq)
     }
 
     fn append_sequenced_batch(
@@ -120,8 +114,13 @@ impl RuntimeJournal for RecordingJournal {
         events: &[RuntimeJournalEvent],
         start_seq: EventSeq,
     ) -> RuntimeResult<()> {
-        if let [event] = events {
-            return self.append_sequenced(event.clone(), start_seq);
+        if matches!(events, [RuntimeJournalEvent::RunFailed { .. }, ..]) {
+            self.accept_failure_write()?;
+            self.budget_failures
+                .lock()
+                .map_err(|_| RuntimeError::JournalPoisoned)?
+                .push((start_seq, events.to_vec()));
+            return Ok(());
         }
         for event in events {
             self.append(event.clone())?;
@@ -157,29 +156,13 @@ impl RuntimeJournal for RecordingJournal {
         &self,
         record: GateOutcomeRecord,
         seq: EventSeq,
-        attempt: u16,
+        failure: &[RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
         self.accept_failure_write()?;
-        let run = record.run;
-        let failed_seq = seq
-            .get()
-            .checked_add(1)
-            .ok_or(vb_storage::JournalError::SequenceOverflow)?;
-        self.failure_pairs
+        self.gate_failures
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?
-            .push([
-                JournalEvent::GateDecisionEvent {
-                    run,
-                    seq,
-                    record: Box::new(record),
-                },
-                JournalEvent::RunFailedEvent {
-                    run,
-                    seq: EventSeq::new(failed_seq),
-                    attempt,
-                },
-            ]);
+            .push((record, seq, failure.to_vec()));
         Ok(())
     }
 
@@ -1422,5 +1405,37 @@ fn terminal_finish_and_fail_retire_open_manual_gates() -> proptest::test_runner:
         proptest::prop_assert_eq!(shard.open_gate_for(run), None);
         proptest::prop_assert_eq!(shard.open_gate_count(run), 0);
     }
+    Ok(())
+}
+
+/// The tail of every failed gate run: RunFailed at `failed_seq`, then the
+/// checkpoint that names it as the event before.
+fn assert_failure_tail(
+    events: &[RuntimeJournalEvent],
+    run: RunId,
+    attempt: u16,
+    failed_seq: u64,
+) -> proptest::test_runner::TestCaseResult {
+    let [
+        failed,
+        RuntimeJournalEvent::RetryCheckpoint {
+            run: owner,
+            attempt: next,
+            payload_digest,
+            payload,
+            ..
+        },
+    ] = events
+    else {
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected RunFailed and its checkpoint, got {events:?}"
+        )));
+    };
+    proptest::prop_assert_eq!(failed, &RuntimeJournalEvent::RunFailed { run, attempt });
+    proptest::prop_assert_eq!((*owner, *next), (run, attempt + 1));
+    proptest::prop_assert_eq!(*payload_digest, *blake3::hash(payload).as_bytes());
+    let checkpoint = crate::run_checkpoint::decode_checkpoint_payload(payload)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    proptest::prop_assert_eq!(checkpoint.prior_seq, failed_seq);
     Ok(())
 }

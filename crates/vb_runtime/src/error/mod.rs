@@ -159,9 +159,6 @@ pub enum RuntimeError {
         envelope: vb_core::ids::WorkflowDigest,
     },
     EncodeFailed,
-    RetryCheckpointUnencodable {
-        run: RunId,
-    },
     UnsupportedRuntimeJournalEventMapping {
         event_kind: &'static str,
     },

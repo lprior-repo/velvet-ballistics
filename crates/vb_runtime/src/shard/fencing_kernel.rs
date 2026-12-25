@@ -11,3 +11,15 @@ use vstd::prelude::*;
 pub(crate) const fn next_fence(highest: u64) -> Option<u64> {
     highest.checked_add(1)
 }
+
+/// Counter after a journaled fence is restored: never below either input.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (if journaled > counter { journaled } else { counter }),
+))]
+pub(crate) const fn restored_counter(counter: u64, journaled: u64) -> u64 {
+    if journaled > counter {
+        journaled
+    } else {
+        counter
+    }
+}

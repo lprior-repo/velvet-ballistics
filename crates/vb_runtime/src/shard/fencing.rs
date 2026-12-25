@@ -48,7 +48,7 @@ impl FencingTokens {
         if token == 0 {
             return;
         }
-        self.next = self.next.max(token);
+        self.next = super::fencing_kernel::restored_counter(self.next, token);
         self.current.insert(run, token);
     }
 

@@ -1199,11 +1199,12 @@ fn retry_checkpoint_counter_case(base: u64, run: RunId) -> TestCaseResult {
     state.frame.mark_running(StepIdx::ZERO).map_err(|error| {
         proptest::test_runner::TestCaseError::fail(format!("mark running failed: {error:?}"))
     })?;
-    shard
-        .capture_retry_checkpoint(run, StepIdx::ZERO, &mut state)
+    let failed_len = shard.journal_event_bytes(&RuntimeJournalEvent::RunFailed { run, attempt: 1 })?;
+    let failed = shard
+        .commit_budget_failure(run, StepIdx::ZERO, &state)
         .map_err(|error| {
             proptest::test_runner::TestCaseError::fail(format!(
-                "capture retry checkpoint failed: {error:?}"
+                "run failure commit failed: {error:?}"
             ))
         })?;
     let events = require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
@@ -1225,7 +1226,8 @@ fn retry_checkpoint_counter_case(base: u64, run: RunId) -> TestCaseResult {
         .map_err(|_| "event length overflow".to_string())
         .map_err(proptest::test_runner::TestCaseError::fail)?;
     let expected = base
-        .checked_add(event_len)
+        .checked_add(failed_len)
+        .and_then(|bytes| bytes.checked_add(event_len))
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected counter overflow"))?;
     let RuntimeJournalEvent::RetryCheckpoint {
         payload,
@@ -1249,6 +1251,7 @@ fn retry_checkpoint_counter_case(base: u64, run: RunId) -> TestCaseResult {
             proptest::test_runner::TestCaseError::fail(format!("checkpoint decode failed: {error}"))
         })?;
     proptest::prop_assert_eq!(checkpoint.journal_bytes_written, expected);
+    proptest::prop_assert_eq!(failed.journal_bytes_written, expected);
     let rebuilt = RuntimeJournalEvent::RetryCheckpoint {
         run,
         attempt: *attempt,

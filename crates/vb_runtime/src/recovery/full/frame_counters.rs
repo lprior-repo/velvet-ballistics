@@ -122,9 +122,12 @@ impl Ledger {
         }
         if self.failed
             || (event.attempt().is_some_and(|attempt| attempt != self.epoch)
-                && !matches!(event, E::ActionFailedEvent { .. }))
+                && !attempt_is_not_the_run_attempt(event))
         {
             return None;
+        }
+        if let E::AskTimedOutEvent { step, .. } = event {
+            return self.ask_timed_out(*step);
         }
         if matches!(event, E::RunFailedEvent { .. }) && self.state == Phase::Ready {
             self.failed = true;
@@ -138,6 +141,16 @@ impl Ledger {
         Some(())
     }
 
+    /// A timed-out ask is not charged, like a failed action: a retry asks again.
+    fn ask_timed_out(&mut self, step: StepIdx) -> Option<()> {
+        if self.state != Phase::Asking(step) {
+            return None;
+        }
+        self.executed = self.executed.checked_sub(1)?;
+        self.state = Phase::Ready;
+        Some(())
+    }
+
     fn at_cut(&self, events: &[E], plan: &CompiledWorkflow) -> Option<u64> {
         let executed = self.executed;
         match self.state {
@@ -147,6 +160,21 @@ impl Ledger {
             _ => Some(executed),
         }
     }
+}
+
+/// Action failures carry the action attempt, and the runtime writes wait and
+/// ask events with attempt 1 in every run attempt. The StepStarted before them
+/// carries the run attempt.
+fn attempt_is_not_the_run_attempt(event: &E) -> bool {
+    matches!(
+        event,
+        E::ActionFailedEvent { .. }
+            | E::WaitScheduledEvent { .. }
+            | E::WaitResolvedEvent { .. }
+            | E::AskScheduledEvent { .. }
+            | E::AskAnsweredEvent { .. }
+            | E::AskTimedOutEvent { .. }
+    )
 }
 
 fn is_routed_handler_start(events: &[E], plan: &CompiledWorkflow, started: StepIdx) -> bool {

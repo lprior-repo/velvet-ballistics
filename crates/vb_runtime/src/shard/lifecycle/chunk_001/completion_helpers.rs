@@ -70,6 +70,9 @@ impl Shard {
         Ok((output_slot, ticket.step, encoded_value))
     }
 
+    /// Fails the run for an action failure that no retry or handler takes over.
+    /// The checkpoint keeps the failed attempt, so a run retry issues it again.
+    /// The run stays in the run map until the batch is durable.
     fn commit_terminal_action_failure(
         &mut self,
         run: RunId,
@@ -78,25 +81,18 @@ impl Shard {
     ) -> RuntimeResult<()> {
         self.reserve_terminal_run_slot(run)?;
         self.reserve_checked_out_run_slot(run)?;
-        let state = self.take_run_state(run)?;
-        let mut candidate = state.clone();
-        if let Err(error) = apply_action_failure_preflight(&mut candidate, preflight) {
-            return self.rollback_run_state_preserving_error("terminal_action_failure", run, state, error);
-        }
-        let prefix = vec![action_failed_event(run, preflight)];
-        match self.commit_run_failure(run, prefix, preflight.ticket.step, candidate, BudgetGate::Enforced) {
-            Ok(RunFailureCommit::Committed(committed)) => {
-                self.record_action_failure(run, preflight, code);
-                self.fail_run_state_after_journaled(run, *committed)
-            }
-            Ok(RunFailureCommit::BudgetExceeded(_candidate)) => {
-                self.run_state_insert(run, state)?;
-                self.fail_command_run_on_journal_budget(run)
-            }
-            Err((_candidate, error)) => {
-                self.rollback_run_state_preserving_error("terminal_action_failure", run, state, error)
-            }
-        }
+        let state = self
+            .run_state_get(run)
+            .cloned()
+            .ok_or(RuntimeError::RunNotFound)?;
+        let (failed, _within_budget) = self.commit_run_failure_within_budget(
+            run,
+            &[action_failed_event(run, preflight)],
+            preflight.ticket.step,
+            &state,
+        )?;
+        self.record_action_failure(run, preflight, code);
+        self.retire_failed_run(run, failed)
     }
 
     fn append_retryable_action_failure(

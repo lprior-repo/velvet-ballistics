@@ -44,7 +44,7 @@ fn assert_legacy_gate_failure_retry(
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
     proptest::prop_assert!(!shard.checked_out_run_contains(run));
     proptest::prop_assert!(!shard.terminal_runs_contains(run));
-    proptest::prop_assert!(journal.failure_pairs()?.is_empty());
+    proptest::prop_assert!(journal.gate_failures()?.is_empty());
 
     let record = decide(&mut shard, run)?;
     proptest::prop_assert_eq!(record.outcome, outcome);
@@ -66,22 +66,14 @@ fn assert_legacy_gate_failure_retry(
     proptest::prop_assert!(!shard.charged_quotas.contains_key(&run));
     proptest::prop_assert!(journal.strict_calls()?.is_empty());
     proptest::prop_assert!(journal.budget_failures()?.is_empty());
-    proptest::prop_assert_eq!(
-        journal.failure_pairs()?,
-        vec![[
-            JournalEvent::GateDecisionEvent {
-                run,
-                seq,
-                record: Box::new(record),
-            },
-            JournalEvent::RunFailedEvent {
-                run,
-                seq: EventSeq::new(seq.get() + 1),
-                attempt: before.run_attempt.get(),
-            },
-        ]]
-    );
-    Ok(())
+    let failures = journal.gate_failures()?;
+    let [(decision, decision_seq, tail)] = failures.as_slice() else {
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected one gate failure batch, got {failures:?}"
+        )));
+    };
+    proptest::prop_assert_eq!((decision, *decision_seq), (&record, seq));
+    assert_failure_tail(tail, run, before.run_attempt.get(), seq.get() + 1)
 }
 
 #[test]
@@ -126,9 +118,16 @@ fn legacy_deny_budget_fallback_retries_after_journal_refusal()
         shard.submit_gate_decision(run, input),
         Err(RuntimeError::GateJournalBudgetExceeded { gate })
     );
-    proptest::prop_assert_eq!(journal.budget_failures()?, vec![(failed, seq)]);
+    let failures = journal.budget_failures()?;
+    let [(failed_seq, tail)] = failures.as_slice() else {
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected one budget failure batch, got {failures:?}"
+        )));
+    };
+    proptest::prop_assert_eq!(*failed_seq, seq);
+    assert_failure_tail(tail, run, before.run_attempt.get(), seq.get())?;
     proptest::prop_assert!(journal.strict_calls()?.is_empty());
-    proptest::prop_assert!(journal.failure_pairs()?.is_empty());
+    proptest::prop_assert!(journal.gate_failures()?.is_empty());
     proptest::prop_assert_eq!(shard.open_gate_for(run), None);
     proptest::prop_assert!(shard.terminal_runs_contains(run));
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);

@@ -93,9 +93,6 @@ fn static_runtime_message_recovery(error: &RuntimeError) -> Option<&'static str>
         RuntimeError::InvalidRecoveryHydration => Some("invalid recovery frame hydration"),
         RuntimeError::ActiveRunCapacityZero => Some("active run capacity cannot be zero"),
         RuntimeError::EncodeFailed => Some("slot value encoding failed"),
-        RuntimeError::RetryCheckpointUnencodable { .. } => {
-            Some("retry checkpoint could not be encoded; the run failure was refused")
-        }
         RuntimeError::SecretResultNotAllowed => {
             Some("secret-tainted answer payload is not allowed by resource contract")
         }

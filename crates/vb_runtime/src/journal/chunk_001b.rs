@@ -158,15 +158,16 @@ pub trait RuntimeJournal: Send + Sync {
         })
     }
 
-    /// Commit a legacy gate decision and its ensuing run failure as one strict batch.
+    /// Commit a legacy gate decision and the run failure events that follow it
+    /// as one strict batch.
     ///
     /// # Errors
-    /// Returns a journal error if the pair cannot be committed atomically.
+    /// Returns a journal error if the batch cannot be committed atomically.
     fn append_gate_decision_failing_run_strict(
         &self,
         _record: vb_core::manual_gate::GateOutcomeRecord,
         _seq: EventSeq,
-        _attempt: u16,
+        _failure: &[RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
         Err(RuntimeError::UnsupportedOperation {
             operation: "append_gate_decision_failing_run_strict",
@@ -199,7 +200,7 @@ pub trait RuntimeJournal: Send + Sync {
         &self,
         _record: vb_core::manual_gate::BoundGateOutcomeRecord,
         _seq: EventSeq,
-        _run_failed: RuntimeJournalEvent,
+        _failure: &[RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
         Err(RuntimeError::UnsupportedOperation {
             operation: "append_gate_decision_bound_failing_run_strict",
