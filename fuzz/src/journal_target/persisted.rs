@@ -144,12 +144,19 @@ pub fn fuzz_binary_payload_boundary(data: &[u8]) {
 }
 
 pub fn fuzz_accepted_artifact_envelope_qi37_4_2(data: &[u8]) {
-    let Ok(artifact) = postcard::from_bytes::<vb_storage::AcceptedArtifact>(data) else {
-        return;
-    };
-    assert!(artifact.verification.gate_count > 0);
-    assert!(artifact.accepted_at_seq.get() >= 1);
-    let _ = artifact.verification.durable;
-    let _ = artifact.digest;
-    assert!(artifact.required_capabilities.len() <= 256);
+    if let Ok(artifact) = postcard::from_bytes::<vb_storage::AcceptedArtifact>(data) {
+        assert_artifact_round_trips(&artifact);
+    }
+}
+
+/// Decoding promises no more than the shape; what a gate accepts is decided at admission.
+pub(super) fn assert_artifact_round_trips(artifact: &vb_storage::AcceptedArtifact) {
+    let encoded = postcard::to_allocvec(artifact);
+    assert!(encoded.is_ok(), "a decoded artifact must encode");
+    let Ok(encoded) = encoded else { return };
+    let again = postcard::from_bytes::<vb_storage::AcceptedArtifact>(&encoded);
+    assert!(
+        again.is_ok_and(|again| again == *artifact),
+        "encoding changed the artifact"
+    );
 }

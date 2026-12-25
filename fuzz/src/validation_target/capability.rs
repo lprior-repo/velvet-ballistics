@@ -94,7 +94,14 @@ fn fuzz_parts_with_actions(actions: &[u16]) -> WorkflowParts {
         entry: StepIdx::new(0),
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
-        input_slots: Box::from([]),
+        input_slots: Box::from([vb_core::workflow::CompiledInputSlot {
+            slot: SlotIdx::new(0),
+            kind: vb_core::workflow::InputSlotKind::Any,
+            constraint: vb_core::workflow::CompiledInputConstraint {
+                presence: vb_core::workflow::Presence::Required,
+                ..vb_core::workflow::CompiledInputConstraint::unconstrained()
+            },
+        }]),
     }
 }
 
@@ -112,15 +119,15 @@ pub fn fuzz_capability_name_schema(data: &[u8]) {
     };
     let result = vb_validate::shared::validate_with_contracts(&parts, &[contract]);
     if bounded_name.is_empty() {
-        assert!(matches!(
-            result,
-            Err(ValidationError::CapabilityNameEmpty { .. })
-        ));
+        assert!(
+            matches!(result, Err(ValidationError::CapabilityNameEmpty { .. })),
+            "{name:?}: {result:?}"
+        );
     } else if !capability_name_is_valid(bounded_name) {
-        assert!(matches!(
-            result,
-            Err(ValidationError::CapabilityNameInvalid { .. })
-        ));
+        assert!(
+            matches!(result, Err(ValidationError::CapabilityNameInvalid { .. })),
+            "{name:?}: {result:?}"
+        );
     } else {
         assert!(result.is_ok());
     }
@@ -146,24 +153,24 @@ pub fn fuzz_capability_contract_schema(data: &[u8]) {
     };
     let result = vb_validate::shared::validate_with_contracts(&parts, &[contract]);
     if name.is_empty() {
-        assert!(matches!(
-            result,
-            Err(ValidationError::CapabilityNameEmpty { .. })
-        ));
+        assert!(
+            matches!(result, Err(ValidationError::CapabilityNameEmpty { .. })),
+            "{name:?}: {result:?}"
+        );
     } else if !capability_name_is_valid(name) {
-        assert!(matches!(
-            result,
-            Err(ValidationError::CapabilityNameInvalid { .. })
-        ));
+        assert!(
+            matches!(result, Err(ValidationError::CapabilityNameInvalid { .. })),
+            "{name:?}: {result:?}"
+        );
     } else if first != second {
-        assert!(matches!(
-            result,
-            Err(ValidationError::CapabilityActionMismatch { .. })
-        ));
+        assert!(
+            matches!(result, Err(ValidationError::CapabilityActionMismatch { .. })),
+            "{name:?}: {result:?}"
+        );
     } else {
-        assert!(matches!(
-            result,
-            Err(ValidationError::CapabilityDuplicate { .. })
-        ));
+        assert!(
+            matches!(result, Err(ValidationError::CapabilityDuplicate { .. })),
+            "{name:?}: {result:?}"
+        );
     }
 }

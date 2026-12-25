@@ -9,6 +9,7 @@ use crate::lexer::{BinaryOp, UnaryOp, lex_expr};
 use crate::parser::{ExprHelper, parse_expr};
 use crate::{ExprError, ExprResult};
 use vb_core::limits::MAX_EXPRESSION_STACK;
+use vb_core::value::Taint;
 use vb_core::value_store::ValueStore;
 use vb_core::{ConstIdx, ConstValue, ExprOp, ExprProgram, SlotIdx, SlotValue};
 

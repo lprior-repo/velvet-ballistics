@@ -55,11 +55,30 @@ fn orphans(root: &Path) -> Result<Vec<String>, String> {
         }
     }
     let lost = files.difference(&reached).filter_map(|file| file.to_str());
+    let never = never_compiled(root, &files)?;
     let is_data = |file: &&str| DATA.iter().any(|part| file.contains(part));
     Ok(lost
         .filter(|file| !is_data(file))
         .map(str::to_owned)
+        .chain(never)
         .collect())
+}
+
+/// Files with `cfg(any())`, a condition that holds in no build.
+fn never_compiled(root: &Path, files: &BTreeSet<PathBuf>) -> Result<Vec<String>, String> {
+    let mut found = Vec::new();
+    for file in files.iter().filter(|file| !file.starts_with("scripts")) {
+        let text = fs::read_to_string(root.join(file))
+            .map_err(|error| format!("{}: {error}", file.display()))?;
+        let tokens = check_test_ownership::lexer_tokens(&text);
+        let never = ["cfg", "(", "any", "(", ")", ")"];
+        if (0..tokens.len()).any(|at| {
+            check_test_ownership::starts_with(tokens.get(at..).unwrap_or_default(), &never)
+        }) {
+            found.push(format!("{}: cfg(any()) holds in no build", file.display()));
+        }
+    }
+    Ok(found)
 }
 
 fn collect(root: &Path, directory: &Path, files: &mut BTreeSet<PathBuf>) -> Result<(), String> {

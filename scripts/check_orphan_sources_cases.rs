@@ -20,6 +20,18 @@ const fn case(
 
 const CASES: &[Case] = &[
     case(
+        "condition-that-never-holds",
+        &[
+            MANIFEST,
+            ("crates/a/src/lib.rs", ""),
+            (
+                "crates/a/tests/red.rs",
+                "#![cfg(any())]\n#[test]\nfn never_runs() {}",
+            ),
+        ],
+        &["crates/a/tests/red.rs: cfg(any()) holds in no build"],
+    ),
+    case(
         "reached",
         &[
             MANIFEST,

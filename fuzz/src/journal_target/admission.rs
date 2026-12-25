@@ -153,11 +153,13 @@ pub fn fuzz_admission_fuzz(data: &[u8]) {
 
 pub fn fuzz_strict_artifact_decoder(data: &[u8]) {
     if let Ok(artifact) = postcard::from_bytes::<vb_storage::admission::AcceptedArtifact>(data) {
-        assert!(artifact.verification.gate_count > 0);
-        assert!(artifact.accepted_at_seq.get() >= 1);
+        super::persisted::assert_artifact_round_trips(&artifact);
     }
     if let Ok(parts) = postcard::from_bytes::<vb_core::WorkflowParts>(data) {
-        assert!(parts.nodes.len() <= usize::from(u16::MAX));
+        let nodes = parts.nodes.len();
+        if let Ok(workflow) = vb_core::CompiledWorkflow::try_from_parts(parts) {
+            assert_eq!(workflow.to_parts().nodes.len(), nodes);
+        }
     }
 }
 

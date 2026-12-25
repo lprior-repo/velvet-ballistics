@@ -13,7 +13,6 @@ fileGroups:
     - 'tests/**/*'
     - 'fuzz/Cargo.toml'
     - 'fuzz/Cargo.lock'
-    - 'fuzz/fuzz_targets.rs'
     - 'fuzz/fuzz_targets/**/*'
     - 'fuzz/src/**/*'
   configs:
@@ -262,18 +261,29 @@ tasks:
     options:
       runInCI: true
 
-  test-determinism:
-    command: 'bash scripts/check-test-determinism.sh'
+  orphan-sources:
+    command: 'bash scripts/check-orphan-sources.sh'
+    toolchains:
+      - rust
     inputs:
-      - 'scripts/check-test-determinism.py'
-      - 'scripts/check-test-determinism.sh'
-      - '.moon/tasks/all.yml'
-      - 'README.md'
-      - 'crates/*/tests/**/*.rs'
-      - 'crates/workspace_tests/src/**/*.rs'
+      - '@globs(sources)'
+      - '@globs(tests)'
+      - '@globs(configs)'
+      - 'fuzz/**/*.rs'
     options:
-      cache: false
-      runInCI: false
+      runInCI: true
+
+  error-exhaustiveness:
+    command: 'bash scripts/check-error-exhaustiveness.sh'
+    toolchains:
+      - rust
+    inputs:
+      - '@globs(sources)'
+      - '@globs(tests)'
+      - 'fuzz/tests/**/*'
+      - 'scripts/check-error-exhaustiveness.sh'
+    options:
+      runInCI: true
 
   banned-token-gates:
     deps:
@@ -858,7 +868,7 @@ tasks:
         echo "cargo fuzz list returned no targets" >&2
         exit 1
       fi
-      required_targets=(yaml_events ipc_frame_fuzz journal_event_fuzz compiled_ir_fuzz)
+      required_targets=(yaml_events ipc_frame_fuzz ipc_connection ipc_reactor journal_event_fuzz compiled_ir_fuzz)
       for required_target in "${required_targets[@]}"; do
         if ! printf '%s\n' "${fuzz_targets[@]}" | grep -qx "${required_target}"; then
           echo "fuzz-smoke: required target ${required_target} not listed by cargo fuzz list" >&2
@@ -901,7 +911,6 @@ tasks:
       - 'rust-toolchain.toml'
       - 'fuzz/Cargo.toml'
       - 'fuzz/Cargo.lock'
-      - 'fuzz/fuzz_targets.rs'
       - 'fuzz/fuzz_targets/**/*'
       - 'fuzz/corpus/**/*'
       - 'fuzz/src/**/*'
@@ -969,10 +978,16 @@ tasks:
         cat target/fuzz-regress/build.err
         exit 1
       fi
-      if [[ ! -e fuzz/artifacts && ! -L fuzz/artifacts ]]; then
-        exit 0
-      fi
-      [[ -d fuzz/artifacts ]]
+      # The saved crashes are not tied to one target: each target replays all of them.
+      cargo fuzz list >target/fuzz-regress/targets
+      [[ -s target/fuzz-regress/targets ]]
+      saved=(fuzz/regressions/crash-*)
+      [[ -f "${saved[0]}" ]]
+      while IFS= read -r tgt; do
+        timeout 60s "target/fuzz-asan/build/x86_64-unknown-linux-gnu/release/${tgt}" "${saved[@]}" >"target/fuzz-regress/${tgt}.log" 2>&1 \
+          || { cat "target/fuzz-regress/${tgt}.log"; echo "REGRESSION: ${tgt} fails on a saved crash"; exit 1; }
+      done <target/fuzz-regress/targets
+      mkdir -p fuzz/artifacts
       find -H fuzz/artifacts -type f \( -name 'crash-*' -o -name 'oom-*' -o -name 'leak-*' -o -name 'timeout-*' \) -print0 >target/fuzz-regress/inputs
       rc=0
       while IFS= read -r -d '' artifact; do
@@ -1001,6 +1016,7 @@ tasks:
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - 'fuzz/artifacts/**/*'
+      - 'fuzz/regressions/*'
       - 'fuzz/Cargo.toml'
       - 'fuzz/Cargo.lock'
       - 'fuzz/src/**/*'
@@ -1015,6 +1031,7 @@ tasks:
       mkdir -p target/moon-locks
       flock --shared target/moon-locks/source-mutation.lock \
         rustup run nightly-2026-04-28 cargo test --manifest-path fuzz/Cargo.toml --all-features \
+          --test known_inputs \
           --test proptest_digest_coherence \
           --test proptest_ipc_error_exhaustiveness \
           --test proptest_journal_error_exhaustiveness \
@@ -1065,6 +1082,7 @@ tasks:
       set -euo pipefail
       bash scripts/check-verus-production-binding.sh
     options:
+      cache: false
       runInCI: true
     inputs:
       - 'verification/verus/**/*.rs'
@@ -1365,9 +1383,13 @@ tasks:
     deps:
       - 'fmt'
       - 'banned-token-gates'
+      - 'test-integrity'
+      - 'orphan-sources'
+      - 'audit-spec-citations'
       - 'source-length'
       - 'check'
       - 'lint-src'
+      - 'error-exhaustiveness'
       - 'test'
       - 'verify-dst'
       - 'verify-dst-mutants'
@@ -1381,7 +1403,9 @@ tasks:
       - 'mutants-smoke'
       - 'bench-build'
       - 'benchmark-regression-policy'
+      - 'fuzz-proptest'
       - 'fuzz-smoke'
+      - 'fuzz-regress'
       - 'kani-baseline'
       - 'kani-baseline-heavy'
     options:
