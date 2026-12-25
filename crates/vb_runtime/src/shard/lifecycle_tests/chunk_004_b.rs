@@ -480,6 +480,8 @@ fn fail_run_action_failure_queue_full_keeps_state_and_allows_retry()
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
 
+    drive_to_pending_action(&mut shard, &queue, &journal, run)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let target_pending = QUEUE_CAPACITY.checked_sub(1).ok_or_else(|| {
         proptest::test_runner::TestCaseError::fail("queue capacity must leave one slot")
     })?;

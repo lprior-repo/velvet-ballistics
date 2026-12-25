@@ -47,6 +47,8 @@ fn assert_terminal_append_failure_preserves_action_suspension(
             .map_err(proptest::test_runner::TestCaseError::fail)?,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
+    drive_to_pending_action(&mut shard, &queue, &_journal, run)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
     let timer = guard_test_timer(PendingTimerKind::Wait);
     proptest::prop_assert_eq!(shard.pending_timer_insert(run, timer), Ok(None));
     let filled = fill_queue_to_one_free_slot(&queue, QUEUE_CAPACITY, kind.first_filler_run())

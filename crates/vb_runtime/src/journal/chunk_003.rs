@@ -3,6 +3,17 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
         Some(self.profile)
     }
 
+    fn batch_room(&self) -> RuntimeResult<Option<usize>> {
+        self.queue
+            .free_event_room()
+            .map(Some)
+            .map_err(RuntimeError::from)
+    }
+
+    fn batch_capacity(&self) -> Option<usize> {
+        Some(self.queue.event_capacity())
+    }
+
     fn append(&self, _event: RuntimeJournalEvent) -> RuntimeResult<()> {
         Err(RuntimeError::UnsupportedOperation {
             operation: "unsequenced_storage_journal_append",
