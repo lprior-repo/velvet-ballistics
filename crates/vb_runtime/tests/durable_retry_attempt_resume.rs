@@ -1,8 +1,12 @@
 #![forbid(unsafe_code)]
 
-use std::num::NonZeroUsize;
+//! Drives a two-action run through every history of the TLA+ module
+//! RetryAttemptRecovery: operator retries and a crash between any two writes.
+
+use std::num::{NonZeroU16, NonZeroUsize};
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use vb_core::action::{
     ActionContract, ActionFailure, ActionFailureCode, ActionName, ActionOutputReady, ActionTicket,
@@ -15,73 +19,218 @@ use vb_core::value::{SlotValue, Taint};
 use vb_core::workflow::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
 };
-use vb_runtime::journal::StorageRuntimeJournal;
+use vb_runtime::RuntimeResult;
+use vb_runtime::journal::{RuntimeJournal, RuntimeJournalEvent, StorageRuntimeJournal};
+use vb_runtime::recovery::RuntimeRecoveryProduct;
 use vb_runtime::run_checkpoint::RunCheckpointV1;
 use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::ShardConfig;
-use vb_storage::{EventSeq, FjallJournal, JournalEvent};
+use vb_storage::{EventSeq, FjallJournal, JournalEvent, RunInputsRecord};
 
-type TestResult = Result<(), String>;
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-fn shard_count() -> Result<NonZeroUsize, String> {
-    NonZeroUsize::new(1).ok_or_else(|| "shard count must be non-zero".to_string())
+const RUN: RunId = RunId::new(91_001);
+
+/// Accepts a number of writes and refuses the rest, like a process that died.
+struct WriteLimit {
+    inner: StorageRuntimeJournal,
+    left: Arc<AtomicUsize>,
 }
 
-fn canonical_workflow_digest(parts: &WorkflowParts) -> Result<WorkflowDigest, String> {
-    let mut canonical = parts.clone();
-    canonical.digest = WorkflowDigest::from_bytes([0u8; 32]);
-    let bytes =
-        postcard::to_allocvec(&canonical).map_err(|e| format!("workflow encode failed: {e}"))?;
-    Ok(WorkflowDigest::from_bytes(*blake3::hash(&bytes).as_bytes()))
+impl WriteLimit {
+    fn take(&self) -> RuntimeResult<()> {
+        self.left
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .map(|_| ())
+            .map_err(|_| vb_runtime::RuntimeError::JournalPoisoned)
+    }
 }
 
-fn single_action_workflow() -> Result<CompiledWorkflow, String> {
-    let do_node = node(
-        StepIdx::ZERO,
-        CompiledNodeKind::Do {
-            action: ActionId::new(0),
-            input: SlotIdx::ZERO,
-        },
-        Some(SlotIdx::new(1)),
-        Some(StepIdx::new(1)),
-    );
-    let finish = node(
-        StepIdx::new(1),
-        CompiledNodeKind::Finish {
-            result: SlotIdx::new(1),
-        },
-        None,
-        None,
-    );
+impl RuntimeJournal for WriteLimit {
+    fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
+        self.inner.durability_profile()
+    }
+
+    fn append(&self, event: RuntimeJournalEvent) -> RuntimeResult<()> {
+        self.inner.append(event)
+    }
+
+    fn storage_journal(&self) -> Option<Arc<FjallJournal>> {
+        self.inner.storage_journal()
+    }
+
+    fn append_sequenced(&self, event: RuntimeJournalEvent, seq: EventSeq) -> RuntimeResult<()> {
+        self.take()?;
+        self.inner.append_sequenced(event, seq)
+    }
+
+    fn convert_to_storage_event(
+        &self,
+        event: RuntimeJournalEvent,
+        seq: EventSeq,
+    ) -> RuntimeResult<JournalEvent> {
+        self.inner.convert_to_storage_event(event, seq)
+    }
+
+    fn append_sequenced_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        start_seq: EventSeq,
+    ) -> RuntimeResult<()> {
+        self.take()?;
+        self.inner.append_sequenced_batch(events, start_seq)
+    }
+
+    fn append_attempt_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        start_seq: EventSeq,
+        attempt: NonZeroU16,
+    ) -> RuntimeResult<()> {
+        self.take()?;
+        self.inner.append_attempt_batch(events, start_seq, attempt)
+    }
+
+    /// The model starts after admission.
+    fn append_admission_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        start_seq: EventSeq,
+        inputs: RunInputsRecord,
+    ) -> RuntimeResult<()> {
+        self.inner.append_admission_batch(events, start_seq, inputs)
+    }
+
+    fn probe(&self) -> RuntimeResult<()> {
+        self.inner.probe()
+    }
+}
+
+struct Process {
+    journal: Arc<FjallJournal>,
+    runtime: Runtime,
+    writes: Arc<AtomicUsize>,
+}
+
+impl Process {
+    fn open(path: &Path) -> TestResult<Self> {
+        let journal = Arc::new(FjallJournal::open(path, None)?);
+        let writes = Arc::new(AtomicUsize::new(usize::MAX));
+        let adapter = Arc::new(WriteLimit {
+            inner: StorageRuntimeJournal::journaled(journal.clone()),
+            left: writes.clone(),
+        });
+        let runtime = Runtime::new(NonZeroUsize::MIN, ShardConfig::default(), adapter)?;
+        Ok(Self {
+            journal,
+            runtime,
+            writes,
+        })
+    }
+
+    fn submit(&mut self) -> TestResult {
+        let workflow = two_actions()?;
+        let contracts: Box<[ActionContract]> = Box::from([action_contract()?]);
+        vb_storage::submit_artifact_with_contracts(
+            &self.journal,
+            &workflow,
+            RuntimePolicy::Strict,
+            &contracts,
+        )?;
+        self.runtime.submit_direct_with_inputs_grants_and_contracts(
+            RUN,
+            workflow,
+            Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]),
+            CapabilitySet::empty(),
+            contracts,
+        )?;
+        Ok(())
+    }
+
+    fn events(&self) -> TestResult<Vec<JournalEvent>> {
+        Ok(self.journal.events_for_run_full(RUN)?)
+    }
+
+    fn pending(&self) -> Option<ActionTicket> {
+        (0..2).find_map(|step| self.runtime.lookup_pending_action_ticket(RUN, step))
+    }
+
+    fn retry(&self) -> TestResult {
+        let events = self.events()?;
+        let Some(JournalEvent::RetryCheckpoint { payload, seq, .. }) = events.last() else {
+            return Err("no retry checkpoint at the journal head".into());
+        };
+        let checkpoint: RunCheckpointV1 = postcard::from_bytes(payload)?;
+        let next = seq.get().checked_add(1).ok_or("sequence overflow")?;
+        Ok(self
+            .runtime
+            .recover_retry(RUN, checkpoint, EventSeq::new(next))?)
+    }
+
+    fn snapshot(&self) -> TestResult<String> {
+        let state = self.runtime.inspect_run_state(RUN)?;
+        Ok(format!(
+            "attempt {} frame {:?} store {:?} tries {:?} bytes {} ticket {:?}",
+            state.run_attempt,
+            state.frame.checkpoint_v1(),
+            state.store.checkpoint_v1(),
+            state.action_attempts,
+            state.journal_bytes_written,
+            self.pending()
+        ))
+    }
+}
+
+fn two_actions() -> TestResult<CompiledWorkflow> {
+    let action = |step: u16| {
+        node(
+            StepIdx::new(step),
+            CompiledNodeKind::Do {
+                action: ActionId::new(0),
+                input: SlotIdx::new(step),
+            },
+            Some(SlotIdx::new(step + 1)),
+            Some(StepIdx::new(step + 1)),
+        )
+    };
+    let finish = CompiledNodeKind::Finish {
+        result: SlotIdx::new(2),
+    };
     let mut parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        name: Box::from("retry-action-resume"),
-        digest: WorkflowDigest::from_bytes([0u8; 32]),
-        nodes: Box::from([do_node, finish]),
+        name: Box::from("retry-attempt-resume"),
+        digest: WorkflowDigest::from_bytes([0; 32]),
+        nodes: Box::from([
+            action(0),
+            action(1),
+            node(StepIdx::new(2), finish, None, None),
+        ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
-        slot_count: 2,
+        slot_count: 3,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
         resource_contract: ResourceContract::DEFAULT,
         input_slots: Box::from([vb_core::CompiledInputSlot {
-            slot: vb_core::SlotIdx::new(0),
+            slot: SlotIdx::ZERO,
             kind: vb_core::InputSlotKind::Any,
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
     };
-    parts.digest = canonical_workflow_digest(&parts)?;
-    CompiledWorkflow::try_from_parts(parts)
-        .map_err(|e| format!("retry-action workflow invalid: {e:?}"))
+    let bytes = postcard::to_allocvec(&parts)?;
+    parts.digest = WorkflowDigest::from_bytes(*blake3::hash(&bytes).as_bytes());
+    Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
 
-fn action_contract() -> Result<ActionContract, String> {
+fn action_contract() -> TestResult<ActionContract> {
     Ok(ActionContract {
         id: ActionId::new(0),
-        name: ActionName::new("test-action").map_err(|e| e.to_string())?,
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -94,149 +243,223 @@ fn action_contract() -> Result<ActionContract, String> {
     })
 }
 
-fn non_retryable_failure() -> ActionFailure {
-    ActionFailure {
-        code: ActionFailureCode::Rejected,
-        retry_policy: RetryPolicy::NonRetryable,
-        taint: Taint::Clean,
-        detail: None,
-        encoded_len: 0,
+/// The writes of a history in the letters of the model.
+fn letters(events: &[JournalEvent]) -> Vec<String> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            JournalEvent::ActionScheduledTicket { ticket, .. } => {
+                Some(format!("D{}@{}", ticket.step.get() + 1, ticket.run_attempt))
+            }
+            JournalEvent::ActionCompletedEnvelope { .. } => Some("C".into()),
+            JournalEvent::RunFailedEvent { .. } => Some("F".into()),
+            JournalEvent::RetryCheckpoint { .. } => Some("K".into()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn is_write(letter: &str) -> bool {
+    letter.starts_with(['D', 'C', 'F', 'K'])
+}
+
+/// Writes this process commits before it dies, or no limit if it lives on.
+fn writes_before_crash(rest: &[&str]) -> usize {
+    let end = rest.iter().position(|letter| ["X", "R"].contains(letter));
+    match end {
+        Some(end) if rest[end] == "X" => rest[..end].iter().filter(|l| is_write(l)).count(),
+        _ => usize::MAX,
     }
 }
 
-fn action_output(value: SlotValue) -> Result<ActionOutputReady, String> {
-    let encoded =
-        postcard::to_allocvec(&value).map_err(|e| format!("slot encoding failed: {e}"))?;
-    let encoded_len =
-        u32::try_from(encoded.len()).map_err(|e| format!("slot length overflowed u32: {e}"))?;
-    Ok(ActionOutputReady {
-        output_slot: SlotIdx::new(1),
-        value,
-        taint: Taint::Clean,
-        encoded_len,
-    })
+struct Replayed {
+    directory: tempfile::TempDir,
+    process: Option<Process>,
+    live: String,
 }
 
-fn pending_ticket(runtime: &Runtime, run: RunId) -> Result<ActionTicket, String> {
-    runtime
-        .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
-        .ok_or_else(|| format!("run {run:?} has no pending action ticket"))
+impl Replayed {
+    fn process(&mut self) -> TestResult<&mut Process> {
+        self.process.as_mut().ok_or_else(|| "no process".into())
+    }
+
+    fn reopen(&mut self) -> TestResult<&mut Process> {
+        self.process = None;
+        self.process = Some(Process::open(self.directory.path())?);
+        self.process()
+    }
+
+    /// Runs until the engine waits. Only a process that is due to die may fail.
+    fn tick(&mut self, limited: bool) -> TestResult {
+        match self.process()?.runtime.tick_all() {
+            Err(error) if !limited => Err(error.into()),
+            _ => Ok(()),
+        }
+    }
+
+    fn apply(&mut self, path: &[&str], index: usize) -> TestResult {
+        let rest = path.get(index..).ok_or("index")?;
+        let letter = *path.get(index).ok_or("index")?;
+        let limited = writes_before_crash(rest) != usize::MAX;
+        match letter {
+            "C" | "F" => {
+                self.settle(letter == "C")?;
+                self.tick(limited)
+            }
+            // The engine writes these by itself.
+            "K" => Ok(()),
+            "X" => self.crash(path.get(..index).ok_or("index")?),
+            "R" => {
+                let after = path.get(index + 1..).ok_or("index")?;
+                let process = self.reopen()?;
+                refuse_terminal(process)?;
+                process.retry()?;
+                process
+                    .writes
+                    .store(writes_before_crash(after), Ordering::SeqCst);
+                if after.first() == Some(&"X") {
+                    return Ok(());
+                }
+                self.tick(writes_before_crash(after) != usize::MAX)
+            }
+            _ if letter.starts_with('V') => self.recover(letter),
+            _ => self.dispatched(letter),
+        }
+    }
+
+    fn settle(&mut self, complete: bool) -> TestResult {
+        let process = self.process()?;
+        let ticket = process.pending().ok_or("no pending action")?;
+        if complete {
+            let value = SlotValue::I64(42);
+            let encoded_len = u32::try_from(postcard::to_allocvec(&value)?.len())?;
+            let output = ActionOutputReady {
+                output_slot: SlotIdx::new(ticket.step.get() + 1),
+                value,
+                taint: Taint::Clean,
+                encoded_len,
+            };
+            Ok(process
+                .runtime
+                .complete_action_with_output(ticket, output)?)
+        } else {
+            let failure = ActionFailure {
+                code: ActionFailureCode::Rejected,
+                retry_policy: RetryPolicy::NonRetryable,
+                taint: Taint::Clean,
+                detail: None,
+                encoded_len: 0,
+            };
+            Ok(process.runtime.fail_action(ticket, failure)?)
+        }
+    }
+
+    fn dispatched(&mut self, letter: &str) -> TestResult {
+        let process = self.process()?;
+        let ticket = process.pending().ok_or("nothing was dispatched")?;
+        let state = process.runtime.inspect_run_state(RUN)?;
+        let found = format!("D{}@{}", state.frame.pc().get() + 1, state.run_attempt);
+        if found != letter || ticket.run_attempt != state.run_attempt.get() {
+            return Err(format!("dispatched {found}, expected {letter}").into());
+        }
+        self.live = self.process()?.snapshot()?;
+        Ok(())
+    }
+
+    fn crash(&mut self, done: &[&str]) -> TestResult {
+        let events = self.reopen()?.events()?;
+        let expected: Vec<_> = done.iter().filter(|l| is_write(l)).collect();
+        if letters(&events).iter().ne(expected.iter().copied()) {
+            return Err(format!("the disk holds {:?}", letters(&events)).into());
+        }
+        Ok(())
+    }
+
+    /// `V2@3+` recovers step 2 of attempt 3 with its action pending.
+    fn recover(&mut self, letter: &str) -> TestResult {
+        let live = self.live.clone();
+        let process = self.process()?;
+        let RuntimeRecoveryProduct::Resumable(product) = process.runtime.recover_product(RUN)?
+        else {
+            return Err("the run is not resumable".into());
+        };
+        let pending = product.pending_action_ticket();
+        process.runtime.recover_and_resume(RUN)?;
+        process.runtime.tick_all()?;
+        let state = process.runtime.inspect_run_state(RUN)?;
+        let sign = if pending.is_some() { '+' } else { '-' };
+        let found = format!("V{}@{}{sign}", state.frame.pc().get() + 1, state.run_attempt);
+        if found != letter {
+            return Err(format!("recovered {found}, expected {letter}").into());
+        }
+        let recovered = process.snapshot()?;
+        if pending.is_some() && recovered != live {
+            return Err(format!("recovered {recovered}\nlive      {live}").into());
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self, path: &[&str], phase: &str) -> TestResult {
+        let process = self.reopen()?;
+        refuse_terminal(process)?;
+        let events = process.events()?;
+        let found = match events.last() {
+            Some(JournalEvent::RunFinished { .. }) => "Finished",
+            Some(JournalEvent::RunFailedEvent { .. }) => "Failed",
+            Some(JournalEvent::RetryCheckpoint { .. }) => "Granted",
+            _ => "Open",
+        };
+        let expected: Vec<_> = path.iter().filter(|l| is_write(l)).collect();
+        if found != phase || letters(&events).iter().ne(expected.iter().copied()) {
+            return Err(format!("ended {found} with {:?}", letters(&events)).into());
+        }
+        Ok(())
+    }
 }
 
-fn latest_retry_checkpoint(events: &[JournalEvent]) -> Result<RunCheckpointV1, String> {
-    let JournalEvent::RetryCheckpoint { payload, .. } = events
-        .iter()
-        .rev()
-        .find(|e| matches!(e, JournalEvent::RetryCheckpoint { .. }))
-        .ok_or_else(|| "no durable retry checkpoint in journal".to_string())?
-    else {
-        return Err("no durable retry checkpoint in journal".to_string());
+/// A run that ended resumes only through an operator, never by itself.
+fn refuse_terminal(process: &Process) -> TestResult {
+    match process.runtime.recover_and_resume(RUN) {
+        Err(vb_runtime::RuntimeError::RecoveryCannotResume { reason })
+            if reason == "terminal_state" =>
+        {
+            Ok(())
+        }
+        other => Err(format!("an ended run was not refused as terminal: {other:?}").into()),
+    }
+}
+
+fn replay(row: &str) -> TestResult {
+    let (trace, phase) = row.split_once('|').ok_or("malformed row")?;
+    let path: Vec<_> = trace.split_whitespace().collect();
+    let mut replayed = Replayed {
+        directory: tempfile::tempdir()?,
+        process: None,
+        live: String::new(),
     };
-    postcard::from_bytes::<RunCheckpointV1>(payload)
-        .map_err(|e| format!("checkpoint decode failed: {e}"))
-}
-
-fn next_seq_after(events: &[JournalEvent]) -> Result<EventSeq, String> {
-    let last = events
-        .last()
-        .map(JournalEvent::seq)
-        .unwrap_or(EventSeq::ZERO)
-        .get();
-    last.checked_add(1)
-        .map(EventSeq::new)
-        .ok_or_else(|| "journal sequence overflow".to_string())
-}
-
-fn open_runtime(path: &Path) -> Result<(Arc<FjallJournal>, Runtime), String> {
-    let journal = Arc::new(FjallJournal::open(path, None).map_err(|e| format!("open: {e}"))?);
-    let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
-    let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .map_err(|e| format!("valid test configuration: {e}"))?;
-    Ok((journal, runtime))
-}
-
-/// Drives attempt 1 to a durable RunFailed plus RetryCheckpoint, then returns
-/// the checkpoint and the next sequence number. Everything is dropped on return.
-fn fail_first_attempt(path: &Path, run: RunId) -> Result<(RunCheckpointV1, EventSeq), String> {
-    let workflow = single_action_workflow()?;
-    let contracts: Box<[ActionContract]> = Box::from([action_contract()?]);
-    let (journal, mut runtime) = open_runtime(path)?;
-    vb_storage::submit_artifact_with_contracts(
-        &journal,
-        &workflow,
-        RuntimePolicy::Strict,
-        &contracts,
-    )
-    .map_err(|e| format!("artifact submit failed: {e}"))?;
-    runtime
-        .submit_direct_with_inputs_grants_and_contracts(
-            run,
-            workflow.clone(),
-            Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]),
-            CapabilitySet::empty(),
-            contracts.clone(),
-        )
-        .map_err(|e| format!("submit failed: {e}"))?;
-    runtime.tick_all().map_err(|e| format!("tick failed: {e}"))?;
-    let ticket = pending_ticket(&runtime, run)?;
-    runtime
-        .fail_action(ticket, non_retryable_failure())
-        .map_err(|e| format!("fail_action failed: {e}"))?;
-    runtime.tick_all().map_err(|e| format!("tick failed: {e}"))?;
-    let events = journal
-        .events_for_run(run)
-        .map_err(|e| format!("events: {e}"))?;
-    let checkpoint = latest_retry_checkpoint(&events)?;
-    Ok((checkpoint, next_seq_after(&events)?))
-}
-
-/// Attempt 2 is started with recover_retry and driven one tick, so its action
-/// is pending. Then the process is dropped without any further work.
-fn start_retry_attempt(path: &Path, run: RunId) -> Result<ActionTicket, String> {
-    let (checkpoint, next_seq) = fail_first_attempt(path, run)?;
-    let (_journal, mut runtime) = open_runtime(path)?;
-    runtime
-        .recover_retry(run, checkpoint, next_seq)
-        .map_err(|e| format!("recover_retry failed: {e}"))?;
-    runtime.tick_all().map_err(|e| format!("tick failed: {e}"))?;
-    pending_ticket(&runtime, run)
+    let process = replayed.reopen()?;
+    process.submit()?;
+    process
+        .writes
+        .store(writes_before_crash(&path), Ordering::SeqCst);
+    replayed.tick(writes_before_crash(&path) != usize::MAX)?;
+    for index in 0..path.len() {
+        replayed
+            .apply(&path, index)
+            .map_err(|error| format!("letter {}: {error}", index + 1))?;
+    }
+    replayed.finish(&path, phase)
 }
 
 #[test]
-fn retry_attempt_pending_action_survives_process_restart() -> TestResult {
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let path = dir.path().to_path_buf();
-    let run = RunId::new(91_001);
-
-    let live_ticket = start_retry_attempt(&path, run)?;
-    if live_ticket.run_attempt != 2 {
-        return Err(format!("expected run attempt 2, got {}", live_ticket.run_attempt));
-    }
-
-    let (_journal, mut runtime) = open_runtime(&path)?;
-    runtime
-        .recover_and_resume(run)
-        .map_err(|e| format!("recover_and_resume failed: {e}"))?;
-    runtime.tick_all().map_err(|e| format!("tick failed: {e}"))?;
-    let resumed_ticket = pending_ticket(&runtime, run)?;
-    if resumed_ticket != live_ticket {
-        return Err(format!(
-            "resumed ticket {resumed_ticket:?} differs from live ticket {live_ticket:?}"
-        ));
-    }
-    runtime
-        .complete_action_with_output(
-            resumed_ticket,
-            action_output(SlotValue::I64(42)).map_err(|e| e.to_string())?,
-        )
-        .map_err(|e| format!("complete_action failed: {e}"))?;
-    runtime.tick_all().map_err(|e| format!("tick failed: {e}"))?;
-    let counters = runtime.counters_snapshot();
-    if counters.runs_completed != 1 || counters.runs_failed != 0 {
-        return Err(format!(
-            "expected completed run, got completed={} failed={}",
-            counters.runs_completed, counters.runs_failed
-        ));
+fn every_modelled_history_recovers_the_state_the_live_run_held() -> TestResult {
+    let fixture = include_str!("fixtures/retry_attempt_recovery.txt");
+    let failures: Vec<_> = fixture
+        .lines()
+        .filter_map(|row| replay(row).err().map(|error| format!("{row}: {error}")))
+        .collect();
+    if fixture.lines().count() != 79 || !failures.is_empty() {
+        return Err(failures.join("\n").into());
     }
     Ok(())
 }
