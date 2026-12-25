@@ -99,6 +99,25 @@ pub(crate) fn check_recorded_window(
     }
 }
 
+/// Recovery refuses an approving record that the requester made on their own gate.
+pub(crate) fn check_recorded_separation(
+    gate: &ManualGate,
+    requester: &ApproverId,
+    outcome: GateOutcome,
+    approver: Option<&ApproverId>,
+) -> Result<(), GateError> {
+    let approving = matches!(
+        outcome,
+        GateOutcome::Approved | GateOutcome::BreakGlassApproved
+    );
+    if approving && gate.separation_applies() && approver == Some(requester) {
+        return Err(GateError::ReplaySeparationViolation {
+            gate: gate.id.get(),
+        });
+    }
+    Ok(())
+}
+
 pub(crate) fn check_admitted_decision(
     record: &BoundGateOutcomeRecord,
     gate: &BoundManualGate,

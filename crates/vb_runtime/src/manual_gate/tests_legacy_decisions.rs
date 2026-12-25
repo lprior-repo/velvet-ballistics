@@ -308,3 +308,34 @@ fn receipt_verification_fails_on_tampered_digest() -> proptest::test_runner::Tes
     proptest::prop_assert!(!verify_receipt(&receipt, &gate)?);
     Ok(())
 }
+
+#[test]
+fn requester_cannot_break_glass_own_low_or_medium_gate_when_separation_applies()
+-> proptest::test_runner::TestCaseResult {
+    for risk in [RiskClass::Low, RiskClass::Medium] {
+        let mut gate = gate()?;
+        gate.risk = risk;
+        let mut own = input(GateDecision::BreakGlass)?;
+        own.break_glass_justification = Some("prod is down".to_string());
+        own.approver = person("bob")?;
+        let err = evaluate_decision(&gate, 0, &person("bob")?, &own)
+            .err()
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected error"))?;
+        proptest::prop_assert_eq!(err, GateError::SeparationOfDutiesViolation);
+    }
+    Ok(())
+}
+
+#[test]
+fn requester_may_break_glass_own_low_risk_gate_when_separation_is_disabled()
+-> proptest::test_runner::TestCaseResult {
+    let mut gate = gate()?;
+    gate.risk = RiskClass::Low;
+    gate.separation_of_duties = SeparationOfDuties::Disabled;
+    let mut own = input(GateDecision::BreakGlass)?;
+    own.break_glass_justification = Some("prod is down".to_string());
+    own.approver = person("bob")?;
+    let record = evaluate_decision(&gate, 0, &person("bob")?, &own)?;
+    proptest::prop_assert_eq!(record.outcome, GateOutcome::BreakGlassApproved);
+    Ok(())
+}

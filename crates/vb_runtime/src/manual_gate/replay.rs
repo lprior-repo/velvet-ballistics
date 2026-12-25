@@ -1,3 +1,4 @@
+use super::bound_open::check_recorded_separation;
 use super::errors::GateError;
 use crate::shard::types::OpenGate;
 use indexmap::IndexMap;
@@ -159,6 +160,14 @@ fn apply_recovery_decision(
 ) -> Result<(), GateError> {
     if !record.is_structurally_valid() {
         return Err(GateError::InvalidRecord);
+    }
+    if let Some(existing) = open.get(&record.gate) {
+        check_recorded_separation(
+            &existing.gate,
+            &existing.requester,
+            record.outcome,
+            record.approver.as_ref(),
+        )?;
     }
     match record.outcome {
         GateOutcome::Approved

@@ -76,4 +76,8 @@ pub enum GateError {
     ReplayDuplicateOpen { gate: u64 },
     #[error("replay gate-opened event carries a structurally invalid gate")]
     ReplayInvalidGate,
+    #[error(
+        "replay found a self break-glass or self approval on gate {gate} where separation of duties applies"
+    )]
+    ReplaySeparationViolation { gate: u64 },
 }
