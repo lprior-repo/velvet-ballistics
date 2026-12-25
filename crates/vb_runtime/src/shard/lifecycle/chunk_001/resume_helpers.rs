@@ -44,6 +44,49 @@ impl Shard {
         self.runtime_state_get(run).unwrap_or(RuntimeState::Running)
     }
 
+    /// A live wait, timer, ask authority or authoritative pending action already
+    /// owns the suspension. Resuming it must keep that authority and journal
+    /// nothing. A stale or over-budget action is not live, so the drive still
+    /// refuses it as before.
+    fn has_live_suspension(&self, run: RunId) -> bool {
+        self.pending_timer_get(run).is_some()
+            || self.current_pending_ask_ticket(run).is_some()
+            || self.has_authoritative_pending_action(run)
+    }
+
+    /// Mirrors the drive's fast path for a live action: same ticket, fence and
+    /// budgets. The budget checks run on a clone, so nothing here mutates the run.
+    fn has_authoritative_pending_action(&self, run: RunId) -> bool {
+        let (Some(ticket), Some(state)) = (self.pending_action_get(run), self.run_state_get(run))
+        else {
+            return false;
+        };
+        if state.frame.pc() != ticket.step || ticket.run != state.frame.run_id() {
+            return false;
+        }
+        if crate::shard::helpers::validate_action_completion(state, ticket).is_err()
+            || self.require_current_fencing_token(ticket).is_err()
+        {
+            return false;
+        }
+        let mut probe = state.clone();
+        let signal = RuntimeSignal::AwaitingAction(ticket);
+        Self::transition_tick_budget(&probe, self.step_budget_per_tick).is_ok()
+            && Self::check_drive_signal_budgets(&mut probe, self.open_gate_count(run), &signal)
+                .is_ok()
+    }
+
+    /// Read-only compat check that a resume of a live suspension must pass,
+    /// since the drive that would have applied it is skipped.
+    fn gate_compat_for_resume(&self, run: RunId) -> RuntimeResult<()> {
+        let Some(journal) = self.journal.storage_journal() else {
+            return Ok(());
+        };
+        vb_storage::compat::gate_run_start(&journal, run)
+            .map(|_| ())
+            .map_err(|error| RuntimeError::compat_gate_blocked(run, error))
+    }
+
     fn append_resumed_event(&mut self, run: RunId) -> Result<u64, ResumeError> {
         if !self.is_run_tracked(run) {
             return Err(ResumeError::IncompleteHydration { run_id: run });
