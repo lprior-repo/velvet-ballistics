@@ -1,56 +1,12 @@
-use super::check_test_integrity_assertions::scopes;
 use super::check_test_integrity_commands::git_output_bytes;
+use super::check_test_integrity_deletion::deletion_findings;
 use super::check_test_integrity_diff::{base_file_bytes, current_file_bytes, path_diff_bytes};
 use super::check_test_integrity_paths::{
-    has_compile_only, has_exact_assertion, has_ignore_or_skip, has_test_decl, has_weak_assertion,
-    is_behavior_test_path, is_test_path,
+    has_compile_only, has_exact_assertion, has_test_decl, has_weak_assertion, is_test_path,
 };
+use super::check_test_integrity_skip::{SkipRule, hunk_start};
 use super::{ChangedEntry, Finding, RenamePair, Vcs};
 use std::path::Path;
-
-/// Answers whether the added line with this number switches a test off.
-struct SkipRule {
-    whole_file: bool,
-    attribute_only: bool,
-    test_lines: Vec<std::ops::RangeInclusive<usize>>,
-}
-
-impl SkipRule {
-    fn new(path: &str, text: &str) -> Self {
-        let line = |offset: usize| {
-            text.get(..offset)
-                .map_or(1, |head| head.matches('\n').count().saturating_add(1))
-        };
-        let test_lines = scopes(path, text)
-            .into_iter()
-            .map(|scope| line(scope.start)..=line(scope.end))
-            .collect();
-        let whole_file = is_behavior_test_path(path);
-        Self {
-            whole_file,
-            attribute_only: !whole_file && is_test_path(path),
-            test_lines,
-        }
-    }
-
-    fn covers(&self, line: usize) -> bool {
-        self.whole_file || self.test_lines.iter().any(|lines| lines.contains(&line))
-    }
-
-    fn skips(&self, line: usize, text: &str) -> bool {
-        if self.attribute_only {
-            return text.contains("#[ignore");
-        }
-        self.covers(line) && has_ignore_or_skip(text)
-    }
-}
-
-fn hunk_start(header: &str) -> Option<usize> {
-    let added = header
-        .split_whitespace()
-        .find_map(|word| word.strip_prefix('+'))?;
-    added.split(',').next()?.parse().ok()
-}
 
 fn scan_diff(diff: &str, removed_path: &str, added_path: &str, rule: &SkipRule) -> Vec<Finding> {
     let mut removed_test_decl = 0usize;
@@ -229,51 +185,6 @@ fn content_has_tests(bytes: &[u8]) -> bool {
     std::str::from_utf8(bytes).map_or(false, |text| {
         has_test_decl(text) || has_exact_assertion(text)
     })
-}
-
-fn count_signals(text: &str) -> (usize, usize) {
-    let mut decls = 0usize;
-    let mut exact = 0usize;
-    for line in text.lines() {
-        if has_test_decl(line) {
-            decls += 1;
-        }
-        if has_exact_assertion(line) {
-            exact += 1;
-        }
-    }
-    (decls, exact)
-}
-
-fn deletion_findings(path: &str, base_bytes: Option<&[u8]>) -> Vec<Finding> {
-    let mut findings = vec![Finding {
-        kind: "DeletedTestFile",
-        path: path.to_owned(),
-        detail: "deleted file contained tests or test assertions".to_owned(),
-        notes: Vec::new(),
-    }];
-    if let Some(bytes) = base_bytes {
-        if let Ok(text) = std::str::from_utf8(bytes) {
-            let (decls, exact) = count_signals(text);
-            if decls > 0 {
-                findings.push(Finding {
-                    kind: "DeletedTestDeclaration",
-                    path: path.to_owned(),
-                    detail: format!("removed_declarations={decls} added_declarations=0"),
-                    notes: Vec::new(),
-                });
-            }
-            if exact > 0 {
-                findings.push(Finding {
-                    kind: "WeakenedAssertion",
-                    path: path.to_owned(),
-                    detail: format!("removed_exact={exact} added_exact=0 added_weak=0"),
-                    notes: Vec::new(),
-                });
-            }
-        }
-    }
-    findings
 }
 
 fn rename_pair_diff_bytes(

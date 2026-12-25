@@ -8,6 +8,6 @@ if [[ ! -f "$ROOT/Cargo.toml" || ! -d "$ROOT/crates" ]]; then
 fi
 
 mkdir -p target/gate-tools
-rustup run nightly-2026-04-28 rustc --edition=2024 scripts/check_panic_surface.rs \
+rustup run nightly-2026-04-28 rustc --edition=2024 -Adead_code scripts/check_panic_surface.rs \
   -o target/gate-tools/check-panic-surface
 exec target/gate-tools/check-panic-surface

@@ -60,6 +60,7 @@ build_fixture() {
   rm -rf "$root"
   mkdir -p "$root/.config"
   mkdir -p "$root/crates/vb_x/src/foo"
+  printf 'pub fn hot() {}\n' > "$root/crates/vb_x/src/engine.rs"
 
   if [[ "$bad_ledger" == "1" ]]; then
     printf 'malformed-row-without-pipes\n' > "$root/.config/source-length-exceptions.txt"
@@ -173,6 +174,7 @@ printf 'crates/vb_x/src/oversize.rs|lewis|vb-fixture|split-after-landing|fixture
 {
   printf '// line %d\n' {1..350}
 } > "$fx4/crates/vb_x/src/oversize.rs"
+printf 'pub fn hot() {}\n' > "$fx4/crates/vb_x/src/engine.rs"
 out=$(run_gate "$fx4" -q; echo "_EXIT_$?")
 exit_code=$(printf '%s' "$out" | sed -n 's/.*_EXIT_\([0-9]*\).*/\1/p')
 out_only=$(printf '%s' "$out" | sed 's/_EXIT_[0-9]*$//')

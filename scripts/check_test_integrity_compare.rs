@@ -1,7 +1,6 @@
 //! Compares every changed test file with its base version as a whole.
-use super::check_test_integrity_assertions::{
-    Change, Counts, assertions, compare, conditions, count, surplus,
-};
+use super::check_test_integrity_assertions::{Change, Counts, assertions, compare, count, surplus};
+use super::check_test_integrity_conditions::conditions;
 use super::check_test_integrity_diff::{base_file_bytes, current_file_bytes};
 use super::{ChangedEntry, Finding, RenamePair, Vcs};
 use std::collections::BTreeSet;

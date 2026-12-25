@@ -82,6 +82,8 @@ mod check_test_integrity_cases_rename;
 mod check_test_integrity_commands;
 mod check_test_integrity_compare;
 mod check_test_integrity_compare_cases;
+mod check_test_integrity_conditions;
+mod check_test_integrity_deletion;
 mod check_test_integrity_diff;
 mod check_test_integrity_fixture;
 mod check_test_integrity_justification_tests;
@@ -91,6 +93,7 @@ mod check_test_integrity_propose;
 mod check_test_integrity_roots;
 mod check_test_integrity_scan;
 mod check_test_integrity_signal_cases;
+mod check_test_integrity_skip;
 mod check_test_ownership;
 
 fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<(usize, Vec<Finding>), String> {

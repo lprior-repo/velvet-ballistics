@@ -1,105 +1,164 @@
-use std::collections::BTreeSet;
-use std::fs;
-use std::io;
 use std::path::Path;
 
+use super::gate_fixture::{self, Case};
 use super::{HOT_CRATES, scan};
 
-fn write_fixture(path: &Path, text: &str) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+const EMPTY: &str = "fn f() {}";
+const CORE: (&str, &str) = ("crates/vb_core/src/lib.rs", EMPTY);
+const STORAGE: (&str, &str) = ("crates/vb_storage/src/lib.rs", EMPTY);
+const IPC: (&str, &str) = ("crates/vb_ipc/src/lib.rs", EMPTY);
+const ENGINE: &str = "crates/vb_runtime/src/engine.rs";
+
+const fn case(
+    label: &'static str,
+    files: &'static [(&'static str, &'static str)],
+    findings: &'static [&'static str],
+) -> Case {
+    Case {
+        label,
+        files,
+        findings,
     }
-    fs::write(path, text)
+}
+
+const CASES: &[Case] = &[
+    case(
+        "one-line",
+        &[
+            CORE,
+            STORAGE,
+            IPC,
+            (
+                ENGINE,
+                "pub fn bad() { println!(\"x\"); let _m: HashMap<String, u8> = HashMap::new(); let _c = std::sync::mpsc::channel(); }\n",
+            ),
+        ],
+        &[
+            "CHANNEL-UNBOUNDED-001:1",
+            "FORMAT-PRINT-001:1",
+            "MAP-STRING-001:1",
+        ],
+    ),
+    case(
+        "after-test-module-declaration",
+        &[
+            CORE,
+            STORAGE,
+            IPC,
+            (
+                ENGINE,
+                "#[cfg(test)]\nmod tests;\nfn bad() {\n println!();\n}",
+            ),
+            (
+                "crates/vb_runtime/src/engine/tests.rs",
+                "fn f() { println!(); }",
+            ),
+        ],
+        &["FORMAT-PRINT-001:4"],
+    ),
+    case(
+        "typed-channel",
+        &[
+            CORE,
+            STORAGE,
+            IPC,
+            (
+                ENGINE,
+                "fn bad() {\n let _c = std::sync::mpsc::channel::<u8>();\n}",
+            ),
+        ],
+        &["CHANNEL-UNBOUNDED-001:2"],
+    ),
+    case(
+        "imported-channel",
+        &[
+            CORE,
+            STORAGE,
+            IPC,
+            (
+                ENGINE,
+                "use std::sync::mpsc::{\n Sender, channel,\n};\nfn bad() { let _c = channel(); }",
+            ),
+        ],
+        &["CHANNEL-UNBOUNDED-001:2"],
+    ),
+    case(
+        "map-over-two-lines",
+        &[
+            CORE,
+            STORAGE,
+            IPC,
+            (
+                ENGINE,
+                "struct M<'a> {\n m: HashMap<\n  &'a str,\n  u8>,\n}",
+            ),
+        ],
+        &["MAP-STRING-001:2"],
+    ),
+    case(
+        "bounded-and-cold",
+        &[
+            CORE,
+            STORAGE,
+            IPC,
+            (
+                ENGINE,
+                "// println!()\nfn ok() { let _c = std::sync::mpsc::sync_channel::<u8>(1); let _m: HashMap<u64, String> = HashMap::new(); }",
+            ),
+            (
+                "crates/vb_runtime/src/diagnostic.rs",
+                "pub fn ok() { println!(\"diagnostic only\"); }\n",
+            ),
+        ],
+        &[],
+    ),
+];
+
+fn classes(root: &Path) -> Result<Vec<String>, String> {
+    let found = scan(root)?.violations.into_iter();
+    Ok(found
+        .map(|finding| format!("{}:{}", finding.class_id, finding.line_no))
+        .collect())
 }
 
 fn self_test() -> i32 {
-    let root = std::env::temp_dir().join(format!(
-        "hot-cold-scan-{}",
-        std::process::id()
-    ));
-    let cleanup_result = fs::remove_dir_all(&root);
-    match cleanup_result {
-        Ok(()) => {}
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(error) => {
-            eprintln!("FixtureFailure: cleanup failed: {error}");
-            return 1;
-        }
+    if gate_fixture::run("hot-cold", CASES, classes) {
+        println!("FixturePass: hot/cold forbidden API scanner");
+        return 0;
     }
-    let hot = root.join("crates/vb_runtime/src/engine.rs");
-    let cold = root.join("crates/vb_runtime/src/diagnostic.rs");
-    let writes = write_fixture(
-        &hot,
-        "pub fn bad() { println!(\"x\"); let _m: HashMap<String, u8> = HashMap::new(); let _c = std::sync::mpsc::channel(); }\n",
-    )
-    .and_then(|()| write_fixture(&cold, "pub fn ok() { println!(\"diagnostic only\"); }\n"));
-    if let Err(error) = writes {
-        eprintln!("FixtureFailure: write failed: {error}");
-        return 1;
-    }
-    let result = scan(&root);
-    let classes = match result {
-        Ok((_classified, violations, _justified)) => violations
-            .into_iter()
-            .map(|finding| finding.class_id)
-            .collect::<BTreeSet<_>>(),
-        Err(error) => {
-            eprintln!("FixtureFailure: scan failed: {error}");
-            return 1;
-        }
-    };
-    let required = ["FORMAT-PRINT-001", "MAP-STRING-001", "CHANNEL-UNBOUNDED-001"];
-    let missing = required
-        .iter()
-        .filter(|class_id| !classes.contains(**class_id))
-        .copied()
-        .collect::<Vec<_>>();
-    if !missing.is_empty() {
-        eprintln!("FixtureFailure: missing classes {missing:?}");
-        return 1;
-    }
-    println!("FixturePass: hot/cold forbidden API scanner");
-    0
+    1
 }
 
 pub(crate) fn run() -> i32 {
     if std::env::args().any(|arg| arg == "--self-test") {
         return self_test();
     }
-    let root = match std::env::current_dir() {
-        Ok(path) => path,
-        Err(error) => {
-            eprintln!("InvalidInvocation: cannot read current directory: {error}");
-            return 64;
-        }
-    };
-    match scan(&root) {
-        Ok((classified, violations, justified)) => {
-            classified.iter().for_each(|line| println!("{line}"));
-            justified.iter().for_each(|finding| {
-                println!(
-                    "JustifiedException|{}|{}|line={}",
-                    finding.class_id, finding.rel_path, finding.line_no
-                );
-            });
-            violations.iter().for_each(|finding| {
-                println!(
-                    "ViolationFound|{}|{}|line={}|{}",
-                    finding.class_id, finding.rel_path, finding.line_no, finding.text
-                );
-            });
-            println!(
-                "ScanSummary|hot_crates={}|classified={}|violations={}|justified={}",
-                HOT_CRATES.join(","),
-                classified.len(),
-                violations.len(),
-                justified.len()
-            );
-            if violations.is_empty() { 0 } else { 2 }
-        }
+    let scan = match scan(Path::new(".")) {
+        Ok(scan) => scan,
         Err(error) => {
             eprintln!("{error}");
-            3
+            return 3;
         }
+    };
+    scan.classified.iter().for_each(|line| println!("{line}"));
+    for finding in &scan.justified {
+        println!(
+            "JustifiedException|{}|{}|line={}",
+            finding.class_id, finding.rel_path, finding.line_no
+        );
     }
+    for finding in &scan.violations {
+        println!(
+            "ViolationFound|{}|{}|line={}|{}",
+            finding.class_id, finding.rel_path, finding.line_no, finding.text
+        );
+    }
+    println!(
+        "ScanSummary|hot_crates={}|classified={}|violations={}|justified={}",
+        HOT_CRATES.join(","),
+        scan.classified.len(),
+        scan.violations.len(),
+        scan.justified.len()
+    );
+    if scan.violations.is_empty() { 0 } else { 2 }
 }

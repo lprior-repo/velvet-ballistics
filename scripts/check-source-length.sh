@@ -58,6 +58,7 @@ gate_summary() {
 declare -A tracked_rust_lines=()
 declare -A source_length_exceptions=()
 declare -A exception_categories=()
+declare -A test_only_files=()
 
 hot_files() {
   local rg_status=0
@@ -81,7 +82,7 @@ hot_files() {
     -g '!target/**' \
     -g '!vb-*/**' \
     -g '!arch-drift-*/**' || rg_status=$?
-  [[ "$rg_status" -eq 0 || "$rg_status" -eq 1 ]]
+  [[ "$rg_status" -eq 0 ]]
 }
 
 check_mutants_residue() {
@@ -108,9 +109,23 @@ check_mutants_residue() {
 
 check_hot_functions() {
   mkdir -p target/gate-tools
-  rustup run nightly-2026-04-28 rustc --edition=2024 "$SCRIPT_DIR/source_length_hot_functions.rs" \
+  rustup run nightly-2026-04-28 rustc --edition=2024 -Adead_code "$SCRIPT_DIR/source_length_hot_functions.rs" \
     -o target/gate-tools/source-length-hot-functions || { status=1; return; }
   hot_files | target/gate-tools/source-length-hot-functions || status=1
+  local file
+  while IFS= read -r file; do
+    test_only_files["$file"]=1
+  done < <(target/gate-tools/source-length-hot-functions --test-only-files)
+}
+
+# A file that only test builds contain has the limit of a test file, whatever its name.
+category_of() {
+  local category
+  category=$(sl_categorize "$1")
+  if [[ "$category" == production && -n "${test_only_files[$1]:-}" ]]; then
+    category=test_in_src
+  fi
+  printf '%s\n' "$category"
 }
 
 is_excluded_source_path() {
@@ -301,7 +316,7 @@ check_source_line_limit() {
 
   while IFS= read -r file; do
     [[ -z "$file" ]] && continue
-    category=$(sl_categorize "$file")
+    category=$(category_of "$file")
     lines="${tracked_rust_lines[$file]}"
     limit=$(sl_limit "$category")
     warn_at=$(sl_warn_at "$category")
