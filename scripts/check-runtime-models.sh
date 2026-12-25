@@ -552,6 +552,72 @@ INVARIANTS TypeOK NothingForgotten
 PROPERTY Served
 CFG
 
+# Planted bugs. Each line puts one known mistake into a copy of a model; the named
+# property has to report it. A property that stays green proves nothing.
+check_mutant() (
+    local name=$1 property=$2 bug=$3 edit=$4 source=${5:-$specs} dir status=0
+    dir=$(mktemp -d "$work/mutant-$name-XXXX")
+    cp "$source/$name.cfg" "$dir/"
+    sed "$edit" "$source/$name.tla" > "$dir/$name.tla"
+    cd "$dir"
+    if cmp -s "$source/$name.tla" "$name.tla"; then
+        echo "$name: the planted bug no longer applies: $bug" >&2
+        exit 1
+    fi
+    java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC \
+        -workers 1 -seed 0 -fp 0 -config "$name.cfg" "$name" > tlc.log 2>&1 || status=$?
+    if [[ $status -ne 12 && $status -ne 13 ]] ||
+        ! grep -Eq "^Error: (Invariant|Action property|Temporal property) $property (is|was) violated" tlc.log; then
+        grep -v VBROW tlc.log | tail -40 >&2
+        echo "$name: $property did not report: $bug (exit $status)" >&2
+        exit 1
+    fi
+    echo "$name: $property reports: $bug"
+)
+
+check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
+    's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
+check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
+    's/ELSE IF EvidenceRequired \/\\ ~evidenceShown THEN "EvidenceNotShown"//'
+check_mutant GateLifecycle EndingIsJournaled 'a denied gate never journals RunFailed' \
+    '/CurrentOp = "Deny" ->/,/CurrentOp = "MoreEvidence" ->/s/writes \\o "DF"/writes \\o "D"/'
+check_mutant GateLifecycle ApprovalMatchesTheGate 'approve ignores the binding' \
+    's/^\( *\/\\ IF \)(kind = "Bound" \/\\ ~bindingOk)$/\1(FALSE)/'
+check_mutant GateLifecycle LateDecisionRefused 'a late decision reports success' \
+    's/\[\] op = "ExpiredApprove" -> "DecisionAfterTimeout"/[] op = "ExpiredApprove" -> "Ok"/'
+check_mutant HandlerRearm RearmOnlyASettledLoop 'a handler outside the loop counts' \
+    's/handler <= failed \\\/ handler > Control/handler <= failed/'
+check_mutant HandlerRearm RearmOnlyASettledLoop 'the program counter is not checked' \
+    's/^    \/\\ pcValue = Body$/    \/\\ TRUE/'
+check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer ends the run' \
+    's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
+check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
+    's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
+check_mutant RecoveryFrameHydration UnknownTaintIsSecret 'an unknown taint is restored as Clean' \
+    's/\(IF old.present THEN old.taint\|IF previous_slot.present THEN previous_slot.taint\) ELSE "Secret"/\1 ELSE "Clean"/'
+check_mutant ReplayOrder SchedulesReplay 'the plan loses its back edge' \
+    's/\[\] s = 4 -> {2, 5}/[] s = 4 -> {5}/'
+check_mutant RecoveryInventory BoundarySafe 'a missing ask boundary is not reported' \
+    's/+ 2 \* Bit((ask .*$/+ 0/'
+check_mutant IpcDispatch AcceptedNamesARun 'a cancel of an unknown run is accepted' \
+    's/scenario = "unknown" -> "RuntimeErrorRunNotFound"/scenario = "unknown" -> "AcceptedRun:41"/'
+check_mutant StepState OpenStepCanFinish 'a waiting step can never run again' \
+    's/\[\] source = "Waiting"  -> {"Running"}/[] source = "Waiting"  -> {}/'
+check_mutant AskLifecycle OneOutcome 'an answer queued before the timeout is applied after it' \
+    '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF TRUE/'
+check_mutant AskLifecycle DueAskSettles 'a due ask is never served' \
+    's/(ServeAnswer \\\/ ServeTimer)/ServeAnswer/'
+check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
+    "/^RefusedTick/,/^\$/s/UNCHANGED <<budget, clock, place, /place' = \"Absent\" \\/\\\\ UNCHANGED <<budget, clock, /"
+check_mutant RunLifetime OnlyAfterTheDeadline 'a run ends at its deadline, not after it' \
+    's/^Overdue == .*/Overdue == place = "Live" \/\\ clock >= 1/'
+check_mutant ShutdownDrain CustodyOutlivesTheJournal 'a stop goes on after a failed flush' \
+    's/THEN UNCHANGED custody \/\\ End("Journal", "Up")/THEN UNCHANGED custody \/\\ Go("Quota0")/'
+check_mutant ShutdownDrain AcceptedCancelRan 'closing a shard drops its queued cancel' \
+    's/^            \/\\ IF queued\[s\] = 1$/            \/\\ IF FALSE/'
+check_mutant RunIsolation OthersDoNotMatter 'a cancel stops every run of the shard' \
+    's/THEN \[state EXCEPT !\[command.run\] = Outcome(command.kind)\]/THEN [r \\in Runs |-> IF r = command.run \\\/ command.kind = "cancel" THEN Outcome(command.kind) ELSE state[r]]/'
+
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
 fi
