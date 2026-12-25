@@ -4,6 +4,9 @@ use crate::errors::EngineError;
 use crate::limits::MAX_STEP_BUDGET;
 
 mod budget;
+mod lane_rearm;
+
+pub use lane_rearm::{LaneRearm, lane_rearm};
 
 #[derive(Debug, Clone)]
 pub struct StepBudget {
@@ -55,6 +58,10 @@ include!("signals/outcome.rs");
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "signals/lane_rearm_replay.rs"]
+mod lane_rearm_replay;
 
 #[cfg(kani)]
 #[kani::proof]

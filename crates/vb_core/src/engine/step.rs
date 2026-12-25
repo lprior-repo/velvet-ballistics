@@ -43,10 +43,21 @@ pub fn step_once(
             }
         }
     };
-    if let Some(state) = super::signals::requested_mark(&signal) {
-        run.write_step_state(pc, state)?;
-    }
+    record_requested_mark(run, pc, &signal)?;
     Ok(signal)
+}
+
+/// Applies the state that `signal` requests for `step`, using the proved mapping in
+/// `signals::outcome`. Shared by the serial stepper and the runtime's drive loop.
+pub fn record_requested_mark(
+    run: &mut RunFrame,
+    step: crate::ids::StepIdx,
+    signal: &EngineSignal,
+) -> Result<(), EngineError> {
+    match super::signals::requested_mark(signal) {
+        Some(state) => run.write_step_state(step, state),
+        None => Ok(()),
+    }
 }
 
 #[inline]
