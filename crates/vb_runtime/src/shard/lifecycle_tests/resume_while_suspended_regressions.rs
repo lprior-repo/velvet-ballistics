@@ -126,7 +126,10 @@ fn due_wait_without_successor_fails_once_and_releases_timer()
     })?;
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     let timer = timer_due_regression_set_deadline(&mut shard, run, std::time::Instant::now())?;
-    let _first_fire = shard.handle_timer(run, timer.generation, timer.deadline, timer.kind);
+    proptest::prop_assert_eq!(
+        shard.handle_timer(run, timer.generation, timer.deadline, timer.kind),
+        Ok(())
+    );
     proptest::prop_assert_eq!(shard.pending_timer_get(run), None);
     proptest::prop_assert!(shard.terminal_runs_contains(run));
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
@@ -437,4 +440,152 @@ impl crate::journal::RuntimeJournal for ResumeSuspendedGateJournal {
     fn probe(&self) -> crate::RuntimeResult<()> {
         self.accepted.probe()
     }
+}
+
+fn resume_suspended_finish_only_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+    let set_result = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::ZERO),
+        Some(StepIdx::new(1)),
+    );
+    let finish_node = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
+        None,
+    );
+    let parts = WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        name: Box::from("finish_only"),
+        digest: WorkflowDigest::from_bytes([7; 32]),
+        nodes: Box::from([set_result, finish_node]),
+        expressions: Box::from([]),
+        accessors: Box::from([]),
+        constants: Box::from([ConstValue::I64(1)]),
+        slot_count: 1,
+        symbols_count: 0,
+        entry: StepIdx::ZERO,
+        step_names: Box::from([]),
+        resource_contract: ResourceContract::DEFAULT,
+        input_slots: Box::from([]),
+    };
+    vb_core::workflow::CompiledWorkflow::try_from_parts(parts).ok()
+}
+
+/// Accepts every write except a RunFailed row, which it refuses.
+struct RefuseRunFailedJournal {
+    accepted: crate::journal::VolatileRuntimeJournal,
+}
+
+impl crate::journal::RuntimeJournal for RefuseRunFailedJournal {
+    fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
+        self.accepted.durability_profile()
+    }
+    fn append(&self, event: RuntimeJournalEvent) -> crate::RuntimeResult<()> {
+        self.append_sequenced_batch(&[event], vb_storage::EventSeq::ZERO)
+    }
+    fn append_sequenced(
+        &self,
+        event: RuntimeJournalEvent,
+        seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<()> {
+        self.append_sequenced_batch(&[event], seq)
+    }
+    fn append_sequenced_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<()> {
+        if events
+            .iter()
+            .any(|event| matches!(event, RuntimeJournalEvent::RunFailed { .. }))
+        {
+            return Err(crate::RuntimeError::EncodeFailed);
+        }
+        self.accepted.append_sequenced_batch(events, seq)
+    }
+    fn append_gate_opened_strict(
+        &self,
+        _gate: vb_core::manual_gate::ManualGate,
+        _opened_at_ms: u64,
+        _requester: vb_core::manual_gate::ApproverId,
+        _seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<()> {
+        Ok(())
+    }
+    fn probe(&self) -> crate::RuntimeResult<()> {
+        self.accepted.probe()
+    }
+}
+
+#[test]
+fn due_wait_without_successor_does_not_stall_the_shard_tick()
+-> proptest::test_runner::TestCaseResult {
+    let stalled = RunId::new(84_064);
+    let healthy = RunId::new(84_065);
+    let (mut shard, _journal) = resume_suspended_journaled_shard()?;
+    let wait = resume_suspended_wait_no_successor_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("wait fixture"))?;
+    resume_suspended_submit_and_tick(&mut shard, stalled, wait)?;
+    timer_due_regression_set_deadline(
+        &mut shard,
+        stalled,
+        crate::shard::helpers::timer::monotonic_now(),
+    )?;
+    let finish = resume_suspended_finish_only_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("finish fixture"))?;
+    shard.enqueue(ShardCommand::SubmitWithContracts {
+        run: healthy,
+        workflow: finish,
+        caps: crate::shard::tests::test_fixtures::contract_capability_for(ActionId::new(0)),
+        action_contracts: crate::shard::tests::test_fixtures::contracts_through(ActionId::new(0)),
+    })?;
+    for _ in 0..4 {
+        proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    }
+    proptest::prop_assert!(shard.terminal_runs_contains(stalled));
+    proptest::prop_assert_eq!(shard.pending_timer_get(stalled), None);
+    proptest::prop_assert!(shard.terminal_runs_contains(healthy));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
+    Ok(())
+}
+
+#[test]
+fn due_wait_without_successor_refused_failure_changes_nothing()
+-> proptest::test_runner::TestCaseResult {
+    let run = RunId::new(84_066);
+    let journal = std::sync::Arc::new(RefuseRunFailedJournal {
+        accepted: crate::journal::VolatileRuntimeJournal::new(),
+    });
+    let shared: SharedRuntimeJournal = journal.clone();
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
+    let wait = resume_suspended_wait_no_successor_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("wait fixture"))?;
+    resume_suspended_submit_and_tick(&mut shard, run, wait)?;
+    let timer = timer_due_regression_set_deadline(
+        &mut shard,
+        run,
+        crate::shard::helpers::timer::monotonic_now(),
+    )?;
+    let state = shard.run_state_get(run).cloned();
+    let seq = shard.journal_seq_get(run);
+    let events = journal.accepted.snapshot()?;
+    proptest::prop_assert!(
+        shard
+            .handle_timer(run, timer.generation, timer.deadline, timer.kind)
+            .is_err()
+    );
+    proptest::prop_assert_eq!(shard.pending_timer_get(run), Some(timer));
+    proptest::prop_assert_eq!(shard.run_state_get(run).cloned(), state);
+    proptest::prop_assert_eq!(shard.journal_seq_get(run), seq);
+    proptest::prop_assert_eq!(journal.accepted.snapshot()?, events);
+    proptest::prop_assert!(!shard.terminal_runs_contains(run));
+    Ok(())
 }

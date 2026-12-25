@@ -1,11 +1,17 @@
+/// What a due timer resolves to once its authority is proven.
+enum TimerFireDisposition {
+    Fire(PendingTimer),
+    FailWithoutSuccessor,
+}
+
 impl Shard {
     fn validate_timer_authority(
-        &mut self,
+        &self,
         run: RunId,
         generation: u64,
         deadline: std::time::Instant,
         kind: PendingTimerKind,
-    ) -> RuntimeResult<PendingTimer> {
+    ) -> RuntimeResult<TimerFireDisposition> {
         let Some(current_timer) = self.pending_timer_get(run) else {
             return Err(RuntimeError::InvalidTimerFire);
         };
@@ -19,11 +25,10 @@ impl Shard {
         if crate::shard::helpers::timer::wait_fire_without_successor(state_ref, current_timer) {
             // Replay refuses a step with no successor, so the due wait must
             // end the run once, durably, instead of staying the shard's head.
-            self.fail_wait_without_successor(run)?;
-            return Err(RuntimeError::InvalidTimerFire);
+            return Ok(TimerFireDisposition::FailWithoutSuccessor);
         }
         crate::shard::helpers::validate_timer_fire(state_ref, current_timer)?;
-        Ok(current_timer)
+        Ok(TimerFireDisposition::Fire(current_timer))
     }
 
     fn fail_wait_without_successor(&mut self, run: RunId) -> RuntimeResult<()> {
