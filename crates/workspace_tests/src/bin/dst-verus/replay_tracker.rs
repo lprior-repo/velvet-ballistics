@@ -49,18 +49,24 @@ fn free_function<'a>(
     Ok(function)
 }
 
+/// Every function that decides whether a repeated action is a new invocation.
+const INVOCATION_METHODS: [&str; 2] = ["observe_new_invocation", "is_settled"];
+const INVOCATION_FUNCTIONS: [&str; 3] = ["continues_schedule", "dispatches", "crossed_loop"];
+
 fn ast_parity(production: &str, mirror: &str) -> Check {
     let production = syn::parse_file(production)?;
     let mirror = syn::parse_file(mirror)?;
-    if tracker_method(&production, "observe_new_invocation")?
-        != tracker_method(&mirror, "observe_new_invocation")?
-    {
-        return Err(
-            "ERROR: AST parity mismatch for ActionReplayTracker::observe_new_invocation".into(),
-        );
+    for name in INVOCATION_METHODS {
+        if tracker_method(&production, name)? != tracker_method(&mirror, name)? {
+            return Err(
+                format!("ERROR: AST parity mismatch for ActionReplayTracker::{name}").into(),
+            );
+        }
     }
-    if free_function(&production, "crossed_repeat")? != free_function(&mirror, "crossed_repeat")? {
-        return Err("ERROR: AST parity mismatch for crossed_repeat".into());
+    for name in INVOCATION_FUNCTIONS {
+        if free_function(&production, name)? != free_function(&mirror, name)? {
+            return Err(format!("ERROR: AST parity mismatch for {name}").into());
+        }
     }
     Ok(())
 }
@@ -237,18 +243,36 @@ mod tests {
     }
 
     #[test]
-    fn scratch_checker_rejects_repeat_body_divergence() {
-        let binding = scratch_binding(|mirror| {
-            let original = "crossed |= next_start == Some((region.body(), previous.run_attempt))";
-            assert_eq!(mirror.matches(original).count(), 1);
-            mirror.replacen(
-                original,
+    fn scratch_checker_rejects_divergence_in_every_invocation_rule() {
+        for (original, changed, name) in [
+            (
+                "crossed |= next_start == Some((region.body(), previous.run_attempt))",
                 "crossed = next_start == Some((region.body(), previous.run_attempt))",
-                1,
-            )
-        });
-        let error = check(&binding.caller, &binding.proof, &binding.body)
-            .expect_err("divergence must fail");
-        assert!(error.to_string().contains("crossed_repeat"));
+                "crossed_loop",
+            ),
+            (
+                "ticket.seq > old.ticket.seq",
+                "ticket.seq >= old.ticket.seq",
+                "continues_schedule",
+            ),
+            (
+                "action == ticket.action && input == old.input",
+                "action == ticket.action || input == old.input",
+                "dispatches",
+            ),
+            (
+                "end.ticket == old)",
+                "end.ticket != old)",
+                "ActionReplayTracker::is_settled",
+            ),
+        ] {
+            let binding = scratch_binding(|mirror| {
+                assert_eq!(mirror.matches(original).count(), 1, "{name}");
+                mirror.replacen(original, changed, 1)
+            });
+            let error = check(&binding.caller, &binding.proof, &binding.body)
+                .expect_err("divergence must fail");
+            assert!(error.to_string().ends_with(name), "{error}");
+        }
     }
 }
