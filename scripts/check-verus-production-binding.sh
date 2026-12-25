@@ -162,6 +162,8 @@ verify_kernel parallel_ledger vb_runtime/src/recovery/full/frame_counters.rs \
     vb_runtime/src/recovery/full/parallel_ledger.rs parallel_ledger::after recover
 verify_kernel gate_authorization vb_core/src/manual_gate.rs vb_core/src/manual_gate/authorization.rs \
     authorization::authorize authorization::separation_applies no_self_approval break_glass_waives_role_only
+verify_kernel lane_rearm vb_core/src/engine/signals.rs vb_core/src/engine/signals/lane_rearm.rs \
+    lane_rearm::lane_rearm rearm
 
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT

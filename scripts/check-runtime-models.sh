@@ -488,6 +488,15 @@ INVARIANT NoSelfApproval
 INVARIANT OutcomeMatchesKernel
 CFG
 
+check_model LaneRearm 549 468 vb_core/tests/fixtures/lane_rearm.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Items = 3
+INVARIANT TypeOK
+INVARIANT RearmedLaneClean
+INVARIANT RunFailsOnlyUnhandled
+PROPERTY Progress
+CFG
+
 check_model DeliverySettlement 71 30 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK DropWroteNothing OnlyFaultStops FinishedRunsHaveARow
