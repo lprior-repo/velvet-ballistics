@@ -43,12 +43,22 @@ pub struct ExActionScheduleEvidence(pub production::prod_src::ActionScheduleEvid
 pub struct ExActionCompletionEvidence(pub production::prod_src::ActionCompletionEvidence);
 
 #[verifier::external_type_specification]
+#[verifier::external_body]
 pub struct ExWorkflowDigest(pub production::prod_src::WorkflowDigest);
+
+#[verifier::external_type_specification]
+#[verifier::external_body]
+pub struct ExRunId(vb_core::RunId);
+
+#[verifier::external_type_specification]
+#[verifier::external_body]
+pub struct ExSeqNo(vb_core::SeqNo);
 
 #[verifier::external_type_specification]
 pub struct ExActionTicket(pub production::prod_src::ActionTicket);
 
 #[verifier::external_type_specification]
+#[verifier::external_body]
 pub struct ExSlotIdx(pub production::prod_src::SlotIdx);
 
 #[verifier::external_type_specification]
@@ -56,11 +66,19 @@ pub struct ExTaint(pub production::prod_src::Taint);
 
 // `ActionId` `crates/vb_core/src/ids/mod.rs:52`.
 #[verifier::external_type_specification]
+#[verifier::external_body]
 pub struct ExActionId(SpecActionId);
 
 // `StepIdx` `crates/vb_core/src/ids/mod.rs:49`.
 #[verifier::external_type_specification]
+#[verifier::external_body]
 pub struct ExStepIdx(SpecStepIdx);
+
+// The production newtypes keep their field private, so the proof names the
+// value that `ActionId::get` and `StepIdx::get` return instead of reading it.
+pub uninterp spec fn action_index(action: SpecActionId) -> int;
+
+pub uninterp spec fn step_index(step: SpecStepIdx) -> int;
 
 pub enum ReplayActionOutcome {
     Continue,
@@ -227,8 +245,8 @@ pub open spec fn spec_has_completed(
 {
     exists|key: (SpecActionId, SpecStepIdx)|
         {
-            &&& key.0.0 as int == action
-            &&& key.1.0 as int == step
+            &&& action_index(key.0) == action
+            &&& step_index(key.1) == step
             &&& tracker.completed@.contains(key)
         }
 }
@@ -244,8 +262,8 @@ pub open spec fn spec_has_failed(
 {
     exists|key: (SpecActionId, SpecStepIdx)|
         {
-            &&& key.0.0 as int == action
-            &&& key.1.0 as int == step
+            &&& action_index(key.0) == action
+            &&& step_index(key.1) == step
             &&& tracker.failed@.contains(key)
         }
 }
@@ -273,11 +291,11 @@ pub assume_specification[ production::ActionReplayTracker::mark_completed ](
     step: SpecStepIdx,
 )
     requires
-        spec_action_step_in_range(action.0 as int, step.0 as int),
+        spec_action_step_in_range(action_index(action), step_index(step)),
     ensures
-        spec_has_completed(*final(tracker), action.0 as int, step.0 as int),
+        spec_has_completed(*final(tracker), action_index(action), step_index(step)),
         forall|a: int, s: int|
-            spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+            spec_action_step_in_range(a, s) && (a != action_index(action) || s != step_index(step))
                 ==> spec_has_completed(*old(tracker), a, s) == spec_has_completed(
                 *final(tracker),
                 a,
@@ -295,11 +313,11 @@ pub assume_specification[ production::ActionReplayTracker::mark_failed ](
     step: SpecStepIdx,
 )
     requires
-        spec_action_step_in_range(action.0 as int, step.0 as int),
+        spec_action_step_in_range(action_index(action), step_index(step)),
     ensures
-        spec_has_failed(*final(tracker), action.0 as int, step.0 as int),
+        spec_has_failed(*final(tracker), action_index(action), step_index(step)),
         forall|a: int, s: int|
-            spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
+            spec_action_step_in_range(a, s) && (a != action_index(action) || s != step_index(step))
                 ==> spec_has_failed(*old(tracker), a, s) == spec_has_failed(*final(tracker), a, s),
         forall|a: int, s: int|
             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
@@ -313,9 +331,9 @@ pub assume_specification[ production::ActionReplayTracker::is_resolved ](
     step: SpecStepIdx,
 ) -> (result: bool)
     requires
-        spec_action_step_in_range(action.0 as int, step.0 as int),
+        spec_action_step_in_range(action_index(action), step_index(step)),
     ensures
-        result == spec_tracker_is_resolved(*tracker, action.0 as int, step.0 as int),
+        result == spec_tracker_is_resolved(*tracker, action_index(action), step_index(step)),
 ;
 
 // `crates/vb_storage/src/recovery/types/replay.rs:212-214`
@@ -325,9 +343,9 @@ pub assume_specification[ production::ActionReplayTracker::has_completed ](
     step: SpecStepIdx,
 ) -> (result: bool)
     requires
-        spec_action_step_in_range(action.0 as int, step.0 as int),
+        spec_action_step_in_range(action_index(action), step_index(step)),
     ensures
-        result == spec_has_completed(*tracker, action.0 as int, step.0 as int),
+        result == spec_has_completed(*tracker, action_index(action), step_index(step)),
 ;
 
 // `crates/vb_storage/src/recovery/types/replay.rs:217-219`
@@ -337,9 +355,9 @@ pub assume_specification[ production::ActionReplayTracker::has_failed ](
     step: SpecStepIdx,
 ) -> (result: bool)
     requires
-        spec_action_step_in_range(action.0 as int, step.0 as int),
+        spec_action_step_in_range(action_index(action), step_index(step)),
     ensures
-        result == spec_has_failed(*tracker, action.0 as int, step.0 as int),
+        result == spec_has_failed(*tracker, action_index(action), step_index(step)),
 ;
 
 pub exec fn wrapper_mark_completed_makes_resolved(
@@ -348,10 +366,10 @@ pub exec fn wrapper_mark_completed_makes_resolved(
     step: SpecStepIdx,
 )
     requires
-        spec_action_step_in_range(action.0 as int, step.0 as int),
+        spec_action_step_in_range(action_index(action), step_index(step)),
     ensures
-        spec_has_completed(*final(tracker), action.0 as int, step.0 as int),
-        spec_tracker_is_resolved(*final(tracker), action.0 as int, step.0 as int),
+        spec_has_completed(*final(tracker), action_index(action), step_index(step)),
+        spec_tracker_is_resolved(*final(tracker), action_index(action), step_index(step)),
         forall|a: int, s: int|
             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
                 == spec_has_failed(*final(tracker), a, s),
@@ -365,10 +383,10 @@ pub exec fn wrapper_mark_failed_makes_resolved(
     step: SpecStepIdx,
 )
     requires
-        spec_action_step_in_range(action.0 as int, step.0 as int),
+        spec_action_step_in_range(action_index(action), step_index(step)),
     ensures
-        spec_has_failed(*final(tracker), action.0 as int, step.0 as int),
-        spec_tracker_is_resolved(*final(tracker), action.0 as int, step.0 as int),
+        spec_has_failed(*final(tracker), action_index(action), step_index(step)),
+        spec_tracker_is_resolved(*final(tracker), action_index(action), step_index(step)),
         forall|a: int, s: int|
             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
                 == spec_has_completed(*final(tracker), a, s),
@@ -384,12 +402,12 @@ pub exec fn wrapper_resolution_monotone_under_completed(
     new_s: SpecStepIdx,
 )
     requires
-        spec_action_step_in_range(old_a.0 as int, old_s.0 as int),
-        spec_action_step_in_range(new_a.0 as int, new_s.0 as int),
-        spec_tracker_is_resolved(*old(tracker), old_a.0 as int, old_s.0 as int),
+        spec_action_step_in_range(action_index(old_a), step_index(old_s)),
+        spec_action_step_in_range(action_index(new_a), step_index(new_s)),
+        spec_tracker_is_resolved(*old(tracker), action_index(old_a), step_index(old_s)),
     ensures
-        spec_tracker_is_resolved(*final(tracker), old_a.0 as int, old_s.0 as int),
-        spec_tracker_is_resolved(*final(tracker), new_a.0 as int, new_s.0 as int),
+        spec_tracker_is_resolved(*final(tracker), action_index(old_a), step_index(old_s)),
+        spec_tracker_is_resolved(*final(tracker), action_index(new_a), step_index(new_s)),
         forall|a: int, s: int|
             spec_action_step_in_range(a, s) ==> spec_has_failed(*old(tracker), a, s)
                 == spec_has_failed(*final(tracker), a, s),
@@ -405,12 +423,12 @@ pub exec fn wrapper_resolution_monotone_under_failed(
     new_s: SpecStepIdx,
 )
     requires
-        spec_action_step_in_range(old_a.0 as int, old_s.0 as int),
-        spec_action_step_in_range(new_a.0 as int, new_s.0 as int),
-        spec_tracker_is_resolved(*old(tracker), old_a.0 as int, old_s.0 as int),
+        spec_action_step_in_range(action_index(old_a), step_index(old_s)),
+        spec_action_step_in_range(action_index(new_a), step_index(new_s)),
+        spec_tracker_is_resolved(*old(tracker), action_index(old_a), step_index(old_s)),
     ensures
-        spec_tracker_is_resolved(*final(tracker), old_a.0 as int, old_s.0 as int),
-        spec_tracker_is_resolved(*final(tracker), new_a.0 as int, new_s.0 as int),
+        spec_tracker_is_resolved(*final(tracker), action_index(old_a), step_index(old_s)),
+        spec_tracker_is_resolved(*final(tracker), action_index(new_a), step_index(new_s)),
         forall|a: int, s: int|
             spec_action_step_in_range(a, s) ==> spec_has_completed(*old(tracker), a, s)
                 == spec_has_completed(*final(tracker), a, s),
@@ -445,9 +463,9 @@ pub proof fn proof_legacy_guard_matches_replay(
     step: int,
 )
     ensures
-        spec_legacy_schedule_allowed(completed, failed, action, step)
-            == (spec_replay_action_scheduled(completed, failed, action, step)
-                == ReplayActionOutcome::Continue),
+        spec_legacy_schedule_allowed(completed, failed, action, step) == (
+        spec_replay_action_scheduled(completed, failed, action, step)
+            == ReplayActionOutcome::Continue),
 {
 }
 

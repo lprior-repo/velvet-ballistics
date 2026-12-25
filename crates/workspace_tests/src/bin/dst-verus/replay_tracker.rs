@@ -112,6 +112,7 @@ pub(super) fn check(caller: &Path, proof: &Path, body: &Path) -> Check {
     }
     let wrapped = syn::parse2::<syn::File>(verus.mac.tokens.clone())?;
     let mirror_module: syn::Item = syn::parse_quote! {
+        #[verifier::external]
         #[path = "production_inner/action_replay_tracker_production.rs"]
         pub mod prod_src;
     };
