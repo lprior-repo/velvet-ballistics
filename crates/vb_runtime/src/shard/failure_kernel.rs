@@ -53,11 +53,7 @@ pub(crate) enum RetryOffer {
         == (admitted && run_attempt != 0xFFFFu16 && !step_failed),
     (out == RetryOffer::Offered) == (admitted && run_attempt != 0xFFFFu16 && step_failed),
 ))]
-pub(crate) const fn retry_offer(
-    admitted: bool,
-    run_attempt: u16,
-    step_failed: bool,
-) -> RetryOffer {
+pub(crate) const fn retry_offer(admitted: bool, run_attempt: u16, step_failed: bool) -> RetryOffer {
     if !admitted {
         RetryOffer::NoAdmission
     } else if run_attempt == u16::MAX {
@@ -92,7 +88,6 @@ mod tests {
         assert_eq!(retry_executed(3, false), 3);
         assert_eq!(retry_executed(0, true), 0);
     }
-
 
     #[test]
     fn failure_batch_covers_every_input() {

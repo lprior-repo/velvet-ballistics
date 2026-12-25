@@ -114,7 +114,6 @@ impl RuntimeJournal for Journal {
         let mut buffer = [0_u8; 4];
         self.offer(code.encode_utf8(&mut buffer), events, seq)
     }
-
 }
 
 impl Journal {

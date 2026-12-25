@@ -29,11 +29,7 @@ impl crate::shard::Shard {
 
     /// Retires a run whose durable failure was committed while it stayed in
     /// the run map, so that a refused append had nothing to undo.
-    pub(crate) fn retire_failed_run(
-        &mut self,
-        run: RunId,
-        failed: RunState,
-    ) -> RuntimeResult<()> {
+    pub(crate) fn retire_failed_run(&mut self, run: RunId, failed: RunState) -> RuntimeResult<()> {
         let checkout = self.checked_out_run_insert(run);
         let _live = self.run_state_remove(run);
         checkout.and(self.fail_run_state_after_journaled(run, failed))

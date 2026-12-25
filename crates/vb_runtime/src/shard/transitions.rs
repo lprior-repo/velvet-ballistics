@@ -102,8 +102,7 @@ impl Shard {
         Ok(Some(bytes))
     }
 
-    pub(crate) fn await_action
-(
+    pub(crate) fn await_action(
         &mut self,
         run: RunId,
         state: RunState,

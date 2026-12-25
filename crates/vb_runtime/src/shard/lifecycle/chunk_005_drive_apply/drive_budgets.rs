@@ -66,8 +66,7 @@ impl Shard {
     }
 
     #[cfg(test)]
-    pub(crate) fn last_lifetime_expiry
-(&self) -> Option<(RunId, u64)> {
+    pub(crate) fn last_lifetime_expiry(&self) -> Option<(RunId, u64)> {
         self.control.last_lifetime_expiry
     }
 

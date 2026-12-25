@@ -109,17 +109,26 @@ fn failed_run_and_its_checkpoint_commit_together_or_not_at_all()
     })?;
     shard.checked_out_run_insert(run)?;
     shard.seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX - 1))?;
-    let outcome = shard.fail_run_state(run, state);
-    let checkpoint_path = outcome.is_err();
-    let durable = require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
-    proptest::prop_assert_eq!(
-        durable
+    let outcome = shard.fail_run_state(run, state.clone());
+    proptest::prop_assert!(outcome.is_err(), "the journal has room for one event only");
+    proptest::prop_assert_eq!(shard.run_state_get(run), Some(&state));
+    let failure = |events: Vec<RuntimeJournalEvent>| {
+        events
             .iter()
-            .filter(|event| matches!(event, RuntimeJournalEvent::RunFailed { run: r, .. } if *r == run))
-            .count(),
-        0,
-        "RunFailed must not be durable without its checkpoint (outcome error: {})",
-        checkpoint_path
+            .skip(1)
+            .map(RuntimeJournalEvent::kind)
+            .collect::<Vec<_>>()
+    };
+    proptest::prop_assert!(
+        failure(journal.snapshot()?).is_empty(),
+        "RunFailed must not be durable without its checkpoint"
+    );
+    shard.seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX - 2))?;
+    let state = shard.take_run_state(run)?;
+    shard.fail_run_state(run, state)?;
+    proptest::prop_assert_eq!(
+        failure(journal.snapshot()?),
+        vec!["RunFailed", "RetryCheckpoint"]
     );
     Ok(())
 }
@@ -156,3 +165,127 @@ fn assert_attempted_failure_batch(
     Ok(())
 }
 
+/// A checked-out run whose journal sequence has no next value, so that every
+/// append is refused before it reaches the journal.
+#[cfg(not(kani))]
+fn checked_out_run_without_sequence(
+    run: RunId,
+    workflow: Option<CompiledWorkflow>,
+) -> Result<(Shard, crate::shard::types::RunState), proptest::test_runner::TestCaseError> {
+    let mut shard = Shard::new(small_config())?;
+    let workflow =
+        workflow.ok_or_else(|| proptest::test_runner::TestCaseError::fail("workflow"))?;
+    let mut state = crate::shard::helpers::make_run_state(workflow, run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state"))?;
+    state.action_contracts =
+        crate::shard::tests::test_fixtures::contracts_through(ActionId::new(0));
+    state.frame.increment_executed()?;
+    shard.checked_out_run_insert(run)?;
+    shard.seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX))?;
+    Ok((shard, state))
+}
+
+#[cfg(not(kani))]
+#[test]
+fn refused_finish_gives_the_run_back() -> proptest::test_runner::TestCaseResult {
+    let run = RunId::new(80_105);
+    let (mut shard, state) = checked_out_run_without_sequence(run, two_slot_workflow())?;
+    let counters = shard.counters().snapshot();
+    proptest::prop_assert!(shard.finish_run(run, state.clone()).is_err());
+    proptest::prop_assert_eq!(shard.run_state_get(run), Some(&state));
+    proptest::prop_assert!(!shard.checked_out_run_contains(run));
+    proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
+    Ok(())
+}
+
+#[cfg(not(kani))]
+#[test]
+fn refused_action_schedule_gives_the_run_back() -> proptest::test_runner::TestCaseResult {
+    let run = RunId::new(80_106);
+    let (mut shard, state) = checked_out_run_without_sequence(run, suspended_workflow())?;
+    let ticket = ActionTicket {
+        run,
+        step: StepIdx::ZERO,
+        seq: SeqNo::new(0),
+        action: ActionId::new(0),
+        run_attempt: 1,
+        attempt: 1,
+        idempotency_key: 0,
+        capacity: 1,
+        fencing_token: 1,
+    };
+    proptest::prop_assert!(shard.await_action(run, state.clone(), ticket).is_err());
+    proptest::prop_assert_eq!(shard.run_state_get(run), Some(&state));
+    proptest::prop_assert!(!shard.checked_out_run_contains(run));
+    proptest::prop_assert_eq!(shard.pending_action_get(run), None);
+    Ok(())
+}
+
+#[cfg(not(kani))]
+#[test]
+fn refused_ask_schedule_leaves_the_step_counter() -> proptest::test_runner::TestCaseResult {
+    let run = RunId::new(80_107);
+    let (mut shard, state) = checked_out_run_without_sequence(run, ask_workflow())?;
+    let counters = shard.counters().snapshot();
+    proptest::prop_assert!(
+        shard
+            .await_timer(run, state.clone(), PendingTimerKind::Ask)
+            .is_err()
+    );
+    proptest::prop_assert_eq!(shard.run_state_get(run), Some(&state));
+    proptest::prop_assert_eq!(shard.pending_timer_get(run), None);
+    proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
+    Ok(())
+}
+
+#[cfg(not(kani))]
+#[test]
+fn durable_finish_cleanup_completes_when_terminal_membership_refuses()
+-> proptest::test_runner::TestCaseResult {
+    let run = RunId::new(80_108);
+    let (mut shard, state) = checked_out_run_without_sequence(run, two_slot_workflow())?;
+    shard.charge_admission_quota(run, None, 7)?;
+    shard.max_active_runs = 0;
+    proptest::prop_assert!(shard.finish_run_after_journaled(run, state).is_err());
+    proptest::prop_assert!(!shard.checked_out_run_contains(run));
+    proptest::prop_assert_eq!(shard.global_cost_usage(), 0);
+    proptest::prop_assert_eq!(shard.runtime_state_get(run), None);
+    proptest::prop_assert_eq!(shard.journal_seq_get(run), None);
+    Ok(())
+}
+
+/// A finished step must not run again, so its run fails without a checkpoint
+/// and the shard says why.
+#[cfg(not(kani))]
+#[test]
+fn failure_on_a_succeeded_step_names_the_missing_retry() -> proptest::test_runner::TestCaseResult {
+    let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
+    let shared: SharedRuntimeJournal = journal.clone();
+    let mut shard = Shard::new_with_journal(small_config(), shared)?;
+    let run = RunId::new(80_109);
+    let workflow = two_slot_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("two-slot workflow"))?;
+    let digest = workflow.digest();
+    let mut state = crate::shard::helpers::make_run_state(workflow, run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state"))?;
+    state.admission = Some(RunAdmission::new(
+        digest,
+        run,
+        CapabilitySet::empty(),
+        vb_core::policy::RuntimePolicy::Relaxed,
+    ));
+    state.frame.mark_succeeded(StepIdx::ZERO)?;
+    shard.checked_out_run_insert(run)?;
+    shard.fail_run_state(run, state)?;
+    proptest::prop_assert_eq!(
+        journal.snapshot()?,
+        vec![RuntimeJournalEvent::RunFailed { run, attempt: 1 }]
+    );
+    proptest::prop_assert_eq!(
+        shard.retry_withheld(run),
+        Some(crate::shard::RetryWithheld::StepNotRetryable)
+    );
+    shard.terminal_runs_remove(run);
+    proptest::prop_assert_eq!(shard.retry_withheld(run), None, "a new run starts clean");
+    Ok(())
+}

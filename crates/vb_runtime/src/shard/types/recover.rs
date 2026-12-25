@@ -110,7 +110,7 @@ impl RecoverRunCommand {
         self
     }
 
-        #[must_use]
+    #[must_use]
     pub(crate) fn with_recovered_accounting(
         mut self,
         run_started_millis: Option<u64>,

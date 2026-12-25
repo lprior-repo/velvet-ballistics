@@ -6,8 +6,7 @@ fn gate_failure_batch(
 ) -> RuntimeResult<Vec<JournalEvent>> {
     let mut batch = vec![decision];
     for (offset, event) in failure.iter().enumerate() {
-        let event_seq =
-            StorageRuntimeJournal::sequence_at_offset(seq, offset.saturating_add(1))?;
+        let event_seq = StorageRuntimeJournal::sequence_at_offset(seq, offset.saturating_add(1))?;
         batch.push(StorageRuntimeJournal::storage_event(
             event.clone(),
             event_seq,

@@ -435,9 +435,13 @@ impl Replay {
     }
 
     fn take_offered(&self) -> Case<Vec<String>> {
-        Ok(std::mem::take(&mut *self.journal.offered.lock().map_err(
-            |_| TestCaseError::fail("offered batches"),
-        )?))
+        Ok(std::mem::take(
+            &mut *self
+                .journal
+                .offered
+                .lock()
+                .map_err(|_| TestCaseError::fail("offered batches"))?,
+        ))
     }
 }
 
@@ -467,8 +471,7 @@ fn gate(run: RunId) -> Case<ManualGate> {
     })
 }
 
-fn denial
-() -> Case<GateDecisionInput> {
+fn denial() -> Case<GateDecisionInput> {
     Ok(GateDecisionInput {
         gate: GATE,
         decision: GateDecision::Deny,
@@ -619,12 +622,20 @@ fn replay_commit(db: &Arc<FjallJournal>, run: RunId, fields: &[&str]) -> TestCas
             replay.journal.refuse.store(true, Ordering::SeqCst);
             prop_assert_eq!(replay.fail(), Err(FULL));
             prop_assert_eq!(replay.take_offered()?, vec![offered.to_owned()]);
-            prop_assert_eq!(live(&replay.shard, run), before, "a refusal changes nothing");
+            prop_assert_eq!(
+                live(&replay.shard, run),
+                before,
+                "a refusal changes nothing"
+            );
             prop_assert_eq!(replay.durable()?, prior);
             // Heal, then the same failure commits.
             replay.journal.refuse.store(false, Ordering::SeqCst);
             let before = live(&replay.shard, run);
-            let reason = if checkpoint == "ready" { "none" } else { checkpoint };
+            let reason = if checkpoint == "ready" {
+                "none"
+            } else {
+                checkpoint
+            };
             check_accepted(&mut replay, &before, offered, reason, over_gate)
         }
         _ => Err(TestCaseError::fail(format!("outcome {fields:?}"))),
@@ -665,24 +676,28 @@ fn terminal_commit_replays_tlc_commits() -> TestCaseResult {
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
     let mut commits = 0_u64;
     let mut mints = 0_u64;
-    with_test_time(std::time::Instant::now(), Some(1_000), || -> TestCaseResult {
-        for row in include_str!("../../../tests/fixtures/terminal_commit.txt").lines() {
-            let fields: Vec<&str> = row.split('|').collect();
-            match fields.as_slice() {
-                ["commit", rest @ ..] => {
-                    commits += 1;
-                    replay_commit(&db, RunId::new(80_200 + commits), rest)
+    with_test_time(
+        std::time::Instant::now(),
+        Some(1_000),
+        || -> TestCaseResult {
+            for row in include_str!("../../../tests/fixtures/terminal_commit.txt").lines() {
+                let fields: Vec<&str> = row.split('|').collect();
+                match fields.as_slice() {
+                    ["commit", rest @ ..] => {
+                        commits += 1;
+                        replay_commit(&db, RunId::new(80_200 + commits), rest)
+                    }
+                    ["mint", highest, next] => {
+                        mints += 1;
+                        replay_mint(highest, next)
+                    }
+                    _ => Err(TestCaseError::fail("unknown row")),
                 }
-                ["mint", highest, next] => {
-                    mints += 1;
-                    replay_mint(highest, next)
-                }
-                _ => Err(TestCaseError::fail("unknown row")),
+                .map_err(|error| TestCaseError::fail(format!("{row}: {error}")))?;
             }
-            .map_err(|error| TestCaseError::fail(format!("{row}: {error}")))?;
-        }
-        Ok(())
-    })?;
+            Ok(())
+        },
+    )?;
     prop_assert_eq!((commits, mints), (86, 3));
     Ok(())
 }

@@ -186,7 +186,10 @@ fn fences_grow_across_two_recoveries_of_a_waiting_run() -> TestCaseResult {
         let (first_db, mut first) = open(dir.path())?;
         first.recover_and_resume(TRACE_RUN)?;
         first.tick_all()?;
-        prop_assert!(first.capture_timer_entry(TRACE_RUN).is_ok(), "still waiting");
+        prop_assert!(
+            first.capture_timer_entry(TRACE_RUN).is_ok(),
+            "still waiting"
+        );
         drop(first);
         drop(first_db);
 

@@ -208,7 +208,9 @@ impl RuntimeJournal for GateDecisionTestJournal {
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?
             .push(record);
-        failure.iter().try_for_each(|event| self.append(event.clone()))
+        failure
+            .iter()
+            .try_for_each(|event| self.append(event.clone()))
     }
 
     fn probe(&self) -> crate::RuntimeResult<()> {

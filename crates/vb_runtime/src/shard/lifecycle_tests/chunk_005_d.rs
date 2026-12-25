@@ -1199,7 +1199,8 @@ fn retry_checkpoint_counter_case(base: u64, run: RunId) -> TestCaseResult {
     state.frame.mark_running(StepIdx::ZERO).map_err(|error| {
         proptest::test_runner::TestCaseError::fail(format!("mark running failed: {error:?}"))
     })?;
-    let failed_len = shard.journal_event_bytes(&RuntimeJournalEvent::RunFailed { run, attempt: 1 })?;
+    let failed_len =
+        shard.journal_event_bytes(&RuntimeJournalEvent::RunFailed { run, attempt: 1 })?;
     let failed = shard
         .commit_budget_failure(run, StepIdx::ZERO, &state)
         .map_err(|error| {

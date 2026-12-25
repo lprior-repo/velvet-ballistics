@@ -9,7 +9,9 @@ use vb_storage::EventSeq;
 
 use crate::journal::RuntimeJournalEvent;
 use crate::run_checkpoint::RunCheckpointV1;
-use crate::shard::failure_kernel::{FailureBatch, RetryOffer, failure_batch, retry_executed, retry_offer};
+use crate::shard::failure_kernel::{
+    FailureBatch, RetryOffer, failure_batch, retry_executed, retry_offer,
+};
 use crate::shard::types::{RunState, Shard};
 use crate::{RuntimeError, RuntimeResult};
 
@@ -127,7 +129,8 @@ impl Shard {
             run,
             attempt: state.run_attempt.get(),
         };
-        let failed_seq = Self::journal_sequence_after(self.journal_sequence_for(run), before.events)?;
+        let failed_seq =
+            Self::journal_sequence_after(self.journal_sequence_for(run), before.events)?;
         let failed_bytes = self.failure_event_bytes(&failed, failed_seq)?;
         let projected = state
             .journal_bytes_written
@@ -138,7 +141,11 @@ impl Shard {
         let mut next = state.clone();
         next.journal_bytes_written = projected;
         let checkpoint = self.failed_run_checkpoint(run, retry_step, failed_seq, &mut next)?;
-        let batch = failure_batch(gate == BudgetGate::Enforced, over_budget, checkpoint.is_ok());
+        let batch = failure_batch(
+            gate == BudgetGate::Enforced,
+            over_budget,
+            checkpoint.is_ok(),
+        );
         if batch == FailureBatch::OverBudget {
             return Ok(None);
         }
