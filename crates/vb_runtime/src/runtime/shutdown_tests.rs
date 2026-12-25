@@ -323,3 +323,6 @@ fn report_bounds_details_without_losing_actual_totals() -> proptest::test_runner
 
 #[path = "shutdown_failure_tests.rs"]
 mod failure_tests;
+
+#[path = "shutdown_model_tests.rs"]
+mod shutdown_model;

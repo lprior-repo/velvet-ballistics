@@ -606,7 +606,7 @@ check_mutant StepState OpenStepCanFinish 'a waiting step can never run again' \
 check_mutant AskLifecycle OneOutcome 'an answer queued before the timeout is applied after it' \
     '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF TRUE/'
 check_mutant AskLifecycle DueAskSettles 'a due ask is never served' \
-    's/(ServeAnswer \\\/ ServeTimer)/ServeAnswer/'
+    's/ServeAnswer \\\/ ServeTimer \\\/ ServeNothing/ServeAnswer \\\/ (queued = 0 \/\\ UNCHANGED <<run, queued, due, rows>>)/'
 check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
     "/^RefusedTick/,/^\$/s/UNCHANGED <<budget, clock, place, /place' = \"Absent\" \\/\\\\ UNCHANGED <<budget, clock, /"
 check_mutant RunLifetime OnlyAfterTheDeadline 'a run ends at its deadline, not after it' \
