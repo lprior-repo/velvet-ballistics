@@ -199,7 +199,7 @@ impl RunGroup {
         if let Some(event) = row.event {
             self.has_admission |= event.is_admission;
             // Rows of one run arrive in sequence order, so the last event is the newest.
-            self.is_terminal = event.is_terminal;
+            self.is_terminal = event.terminal.unwrap_or(self.is_terminal);
         }
         Ok(())
     }
@@ -215,7 +215,8 @@ struct Row {
 #[derive(Debug, Clone, Copy)]
 struct EventFacts {
     is_admission: bool,
-    is_terminal: bool,
+    /// Whether the run is over after this event; nothing when it does not say.
+    terminal: Option<bool>,
 }
 
 fn lowest_run(header: Option<Row>, event: Option<Row>) -> Option<RunId> {
@@ -279,14 +280,10 @@ fn event_facts(event: &JournalEvent) -> EventFacts {
             event,
             JournalEvent::RunAdmission { .. } | JournalEvent::RunAdmissionBudget { .. }
         ),
-        // Mirrors `is_terminal_event` in recovery::replay::core::full::terminal.
-        is_terminal: matches!(
-            event,
-            JournalEvent::RunFinished { .. }
-                | JournalEvent::RunCancelled { .. }
-                | JournalEvent::RunKilled { .. }
-                | JournalEvent::RunFailedEvent { .. }
-        ),
+        // A failed run keeps a checkpoint for an operator retry after its last row. It is
+        // still over until a step of the next attempt starts.
+        terminal: (!matches!(event, JournalEvent::RetryCheckpoint { .. }))
+            .then(|| crate::recovery::is_terminal_event(event)),
     }
 }
 

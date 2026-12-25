@@ -233,14 +233,15 @@ INVARIANT SequencePreconditions
 PROPERTY FiniteProgress
 CFG
 
-check_model ResumeBoundary 21 14 vb_runtime/tests/fixtures/resume_model.txt <<'CFG'
+check_model ResumeBoundary 24 16 vb_runtime/tests/fixtures/resume_model.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    Cases = {"success", "append-refusal", "drive-refusal", "already-running", "missing", "not-resumable", "gate-open"}
+    Cases = {"live-wait", "unarmed", "unarmed-append-refusal", "unarmed-drive-refusal", "already-running", "missing", "not-resumable", "gate-open"}
 INVARIANTS
     TypeOK
     AcceptedWasAttempted
     ResumeGuardsPreserveState
+    LiveSuspensionWritesNothing
     AppendRefusalRollsBackToResumable
     DriveFailureRollsBackToResumable
     RefusalPreservesAcceptedWrites
@@ -494,6 +495,35 @@ CONSTANT Items = 3
 INVARIANT TypeOK
 INVARIANT RearmedLaneClean
 INVARIANT RunFailsOnlyUnhandled
+PROPERTY Progress
+CFG
+
+check_model ResumeWhileSuspended 30 24 vb_runtime/tests/fixtures/resume_while_suspended.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Scenarios = {"wait-live", "wait-due-no-successor", "ask-validated", "ask-unvalidated", "unarmed", "gate-open"}
+INVARIANTS
+    TypeOK
+    AtMostOneLiveStep
+    AcknowledgedAnswerAuthoritative
+    LiveResumeJournalsNothing
+PROPERTIES
+    DueWaitConsumed
+    AcknowledgedAnswerApplies
+    Progress
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model StartupDiscovery 1029 686 vb_storage/tests/fixtures/startup_discovery.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Runs = {1, 2, 3}
+    MaxRows = 6
+    Rule = "new"
+INVARIANT TypeOK
+INVARIANT RefusalImpliesLiveOverflow
+INVARIANT CompleteWhenAccepted
+INVARIANT OverRunsAreFree
 PROPERTY Progress
 CFG
 

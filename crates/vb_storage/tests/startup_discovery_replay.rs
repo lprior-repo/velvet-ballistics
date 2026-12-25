@@ -1,10 +1,11 @@
 //! Replays the TLC rows of specs/tla/StartupDiscovery.tla through the production
 //! `try_for_each_startup_run_bounded`. Each row names one run per character: H header only,
-//! A accept only, L live, F finished, E event rows without a header.
+//! A accept only, L live, F finished, E event rows without a header,
+//! R failed with its retry checkpoint, N the same run once the next attempt has started.
 
 use std::num::NonZeroUsize;
 
-use vb_core::{CapabilitySet, RunId, RuntimePolicy, SlotIdx, WorkflowDigest, WorkflowId};
+use vb_core::{CapabilitySet, RunId, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 use vb_storage::journal::startup_discovery::StartupDiscoveryError;
 use vb_storage::{
     EventSeq, FjallJournal, JournalError, JournalEvent, RunHeaderRecord, RunInputBinding,
@@ -59,6 +60,26 @@ fn finished(id: u64) -> JournalEvent {
     }
 }
 
+fn failed_with_checkpoint(id: u64) -> [JournalEvent; 2] {
+    let run = RunId::new(id);
+    let payload = vec![1, 2, 3];
+    [
+        JournalEvent::RunFailedEvent {
+            run,
+            seq: EventSeq::new(2),
+            attempt: 1,
+        },
+        JournalEvent::RetryCheckpoint {
+            run,
+            seq: EventSeq::new(3),
+            attempt: 2,
+            step: StepIdx::ZERO,
+            payload_digest: blake3::hash(&payload).into(),
+            payload,
+        },
+    ]
+}
+
 fn build_run(journal: &FjallJournal, id: u64, kind: char) -> TestResult {
     match kind {
         'H' => journal.put_run_header(&header(id))?,
@@ -73,6 +94,20 @@ fn build_run(journal: &FjallJournal, id: u64, kind: char) -> TestResult {
             journal.append_strict(&accepted(id))?;
             journal.append_strict(&admission(id))?;
             journal.append_strict(&finished(id))?;
+        }
+        'R' | 'N' => {
+            build_run(journal, id, 'L')?;
+            for event in failed_with_checkpoint(id) {
+                journal.append_strict(&event)?;
+            }
+            if kind == 'N' {
+                journal.append_strict(&JournalEvent::StepStarted {
+                    run: RunId::new(id),
+                    seq: EventSeq::new(4),
+                    step: StepIdx::ZERO,
+                    attempt: 2,
+                })?;
+            }
         }
         'E' => {
             journal.append_strict(&accepted(id))?;
@@ -131,8 +166,8 @@ fn startup_discovery_matches_every_tlc_row() -> TestResult {
         replay_row(kinds, max_rows.parse()?, visited, outcome)?;
         rows = rows.checked_add(1).ok_or("row count overflow")?;
     }
-    if rows != 125 {
-        return Err(format!("fixture must hold all 125 TLC rows, found {rows}").into());
+    if rows != 343 {
+        return Err(format!("fixture must hold all 343 TLC rows, found {rows}").into());
     }
     Ok(())
 }

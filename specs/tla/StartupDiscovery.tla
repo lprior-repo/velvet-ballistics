@@ -2,9 +2,11 @@
 \* Startup discovery over one snapshot. Each run is one of five row shapes:
 \*   "H" header only (never admitted), "A" accept event only (never admitted),
 \*   "L" live: header plus accept and admission, "F" finished: live plus a terminal event,
-\*   "E" live without a header (event rows only).
+\*   "E" live without a header (event rows only),
+\*   "R" failed, keeping its retry checkpoint: over, although the last row is no terminal event,
+\*   "N" the same run after an operator retry has started its next attempt: live again.
 \* Rule "old" charges every row of every run and visits every run with a row.
-\* Rule "new" charges only live rows, visits admitted runs, and refuses only when live rows
+\* Rule "new" charges only live rows, visits every run, and refuses only when live rows
 \* exceed MaxRows.
 EXTENDS Naturals, FiniteSets, Sequences, TLC
 
@@ -18,16 +20,18 @@ VARIABLES kinds, phase, visited, refused, liveRows
 
 vars == <<kinds, phase, visited, refused, liveRows>>
 
-Kinds == {"H", "A", "L", "F", "E"}
+Kinds == {"H", "A", "L", "F", "E", "R", "N"}
 
-Header(k) == IF k \in {"H", "L", "F"} THEN 1 ELSE 0
+Header(k) == IF k \in {"H", "L", "F", "R", "N"} THEN 1 ELSE 0
 EventRows(k) == IF k = "H" THEN 0
                 ELSE IF k = "A" THEN 1
                 ELSE IF k = "F" THEN 3
+                ELSE IF k = "R" THEN 4
+                ELSE IF k = "N" THEN 5
                 ELSE 2
 Rows(k) == Header(k) + EventRows(k)
-Admitted(k) == k \in {"L", "F", "E"}
-Terminal(k) == k = "F"
+Admitted(k) == k \in {"L", "F", "E", "R", "N"}
+Terminal(k) == k \in {"F", "R"}
 Decision(k) == IF ~Admitted(k) THEN "Free" ELSE IF Terminal(k) THEN "Free" ELSE "Live"
 
 RECURSIVE SumRows(_)
@@ -80,6 +84,9 @@ RefusalImpliesLiveOverflow == (phase = "done" /\ refused) =>
 
 \* Every run with a row is visited, never-admitted and finished runs included, unless the scan refused.
 CompleteWhenAccepted == (phase = "done" /\ ~refused) => visited = Runs
+
+\* A finished or failed run never costs a live run its place.
+OverRunsAreFree == (phase = "done" /\ \A r \in Runs : Terminal(kinds[r]) \/ ~Admitted(kinds[r])) => ~refused
 
 Progress == <>(phase = "done")
 ====

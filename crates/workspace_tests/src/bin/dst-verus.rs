@@ -365,7 +365,7 @@ fn step_budget(caller: &Path, proof: &str) -> Check {
         || !writer::external_module(&signals, "budget")
         || !syn::parse_file(proof)?.items.contains(&binding)
         || !exports.items.contains(&syn::parse_quote!(
-            pub use signals::{EngineSignal, StepBudget};
+            pub use signals::{EngineSignal, LaneRearm, StepBudget, lane_rearm};
         ))
     {
         return Err("ERROR: step budget module mismatch".into());
