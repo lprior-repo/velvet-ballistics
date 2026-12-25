@@ -9,28 +9,21 @@ use crate::{
     keys::decode_storage_key,
     types::StorageKey,
 };
-use decision::classify_startup_run;
+use decision::{Charge, charge_for};
 use fjall::Readable;
 use std::num::NonZeroUsize;
 use vb_core::RunId;
 
 mod decision;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum StartupRunDecision {
-    Skip,
-    Recover { live: bool },
-}
-
 /// Startup discovery bound, stated exactly.
 ///
-/// Every row of every run is read and fully validated before the first visit. Only rows of
-/// live runs are charged against the budget: a run is live when it was admitted and its newest
-/// event is not terminal. A run that was never admitted (header-only, accept-only, or a leftover
-/// probe) is skipped and never charged. A finished run is visited but not charged. Refusal
-/// `RowLimitExceeded` means live rows exceed `max_rows`; `ByteLimitExceeded` means the encoded
-/// bytes of live rows exceed `max_encoded_bytes`. Memory is O(1) in the number of runs: one run
-/// group is held at a time, and no run list is retained.
+/// Every row of every run is read and fully validated before the first visit, and every run that
+/// has a header or event row is visited, in run order. Only live rows are charged: the header and
+/// event rows of a run that was admitted and whose newest event is not terminal. Never-admitted
+/// runs and finished runs are visited but not charged. `RowLimitExceeded` means live rows exceed
+/// `max_rows`; `ByteLimitExceeded` means the encoded bytes of live rows exceed
+/// `max_encoded_bytes`. Memory is O(1) in the number of runs: one run group is held at a time.
 #[derive(Debug, thiserror::Error)]
 pub enum StartupDiscoveryError<E: std::error::Error + 'static> {
     #[error("invalid startup discovery limit")]
@@ -45,8 +38,6 @@ pub enum StartupDiscoveryError<E: std::error::Error + 'static> {
     Storage(#[source] JournalError),
     #[error("startup discovery visitor failure: {0}")]
     Visitor(#[source] E),
-    #[error("startup discovery found admission without event rows for run {run:?}")]
-    AdmissionWithoutEvents { run: RunId },
 }
 
 impl FjallJournal {
@@ -87,11 +78,8 @@ impl FjallJournal {
         let mut live = LiveBudget::new(max_rows, max_encoded_bytes);
         self.for_each_run_group(&snapshot, |group| live.charge(group))?;
         after_scan().map_err(StartupDiscoveryError::Storage)?;
-        self.for_each_run_group(&snapshot, |group| match decide(group)? {
-            StartupRunDecision::Skip => Ok(()),
-            StartupRunDecision::Recover { .. } => {
-                visit(group.run).map_err(StartupDiscoveryError::Visitor)
-            }
+        self.for_each_run_group(&snapshot, |group| {
+            visit(group.run).map_err(StartupDiscoveryError::Visitor)
         })
     }
 
@@ -130,7 +118,7 @@ impl FjallJournal {
     }
 }
 
-/// Live-budget accounting. Only groups classified as live reach `charge`.
+/// Live-budget accounting. Only the rows of live groups are counted.
 struct LiveBudget {
     max_rows: usize,
     max_bytes: usize,
@@ -152,7 +140,7 @@ impl LiveBudget {
         &mut self,
         group: RunGroup,
     ) -> Result<(), StartupDiscoveryError<E>> {
-        if !matches!(decide(group)?, StartupRunDecision::Recover { live: true }) {
+        if charge_for(group.has_admission, group.is_terminal) == Charge::Free {
             return Ok(());
         }
         self.rows = self
@@ -181,7 +169,6 @@ struct RunGroup {
     run: RunId,
     rows: usize,
     bytes: usize,
-    has_events: bool,
     has_admission: bool,
     is_terminal: bool,
 }
@@ -192,7 +179,6 @@ impl RunGroup {
             run,
             rows: 0,
             bytes: 0,
-            has_events: false,
             has_admission: false,
             is_terminal: false,
         }
@@ -211,27 +197,12 @@ impl RunGroup {
             .checked_add(row.bytes)
             .ok_or(StartupDiscoveryError::InvalidLimit)?;
         if let Some(event) = row.event {
-            self.has_events = true;
             self.has_admission |= event.is_admission;
             // Rows of one run arrive in sequence order, so the last event is the newest.
             self.is_terminal = event.is_terminal;
         }
         Ok(())
     }
-}
-
-fn decide<E: std::error::Error + 'static>(
-    group: RunGroup,
-) -> Result<StartupRunDecision, StartupDiscoveryError<E>> {
-    match classify_startup_run(group.has_events, group.has_admission, group.is_terminal) {
-        Ok(None) => Ok(StartupRunDecision::Skip),
-        Ok(Some(live)) => Ok(StartupRunDecision::Recover { live }),
-        Err(()) => Err(refuse(group)),
-    }
-}
-
-fn refuse<E: std::error::Error + 'static>(group: RunGroup) -> StartupDiscoveryError<E> {
-    StartupDiscoveryError::AdmissionWithoutEvents { run: group.run }
 }
 
 #[derive(Debug, Clone, Copy)]

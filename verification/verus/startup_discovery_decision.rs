@@ -5,27 +5,61 @@ use vstd::prelude::*;
 
 verus! {
 
-use decision::classify_startup_run;
+use decision::charges_live;
 
-pub fn startup_run_decision(has_events: bool, has_admission: bool, is_terminal: bool)
-    -> (out: Result<Option<bool>, ()>)
-    ensures
-        !has_admission ==> out == Ok::<Option<bool>, ()>(None::<bool>),
-        has_admission && !has_events ==> out is Err,
-        has_admission && has_events ==> out == Ok::<Option<bool>, ()>(Some(!is_terminal)),
+/// Rows of the runs that are admitted and unfinished, over the first `n` runs.
+pub open spec fn spec_charged(
+    rows: Seq<u64>,
+    admitted: Seq<bool>,
+    terminal: Seq<bool>,
+    n: int,
+) -> int
+    decreases n,
 {
-    classify_startup_run(has_events, has_admission, is_terminal)
+    if n <= 0 {
+        0
+    } else {
+        spec_charged(rows, admitted, terminal, n - 1)
+            + if admitted[n - 1] && !terminal[n - 1] { rows[n - 1] as int } else { 0int }
+    }
 }
 
-pub fn charges_live_budget(has_events: bool, is_terminal: bool)
-    -> (out: bool)
+/// Folds a list of runs into the live-budget charge.
+pub fn charged_total(rows: &[u64], admitted: &[bool], terminal: &[bool]) -> (total: u64)
+    requires
+        rows.len() == admitted.len(),
+        rows.len() == terminal.len(),
+        rows.len() <= 1000,
+        forall|j: int| 0 <= j < rows.len() ==> rows[j] <= 1000,
     ensures
-        out == (has_events && !is_terminal),
+        total as int == spec_charged(rows@, admitted@, terminal@, rows.len() as int),
 {
-    match classify_startup_run(has_events, true, is_terminal) {
-        Ok(Some(live)) => live,
-        _ => false,
+    let mut total: u64 = 0;
+    let mut i: usize = 0;
+    while i < rows.len()
+        invariant
+            rows.len() == admitted.len(),
+            rows.len() == terminal.len(),
+            rows.len() <= 1000,
+            forall|j: int| 0 <= j < rows.len() ==> rows[j] <= 1000,
+            0 <= i <= rows.len(),
+            total as int == spec_charged(rows@, admitted@, terminal@, i as int),
+            total as int <= 1000 * (i as int),
+        decreases rows.len() - i,
+    {
+        if charges_live(admitted[i], terminal[i]) {
+            total = total + rows[i];
+        }
+        i = i + 1;
     }
+    total
+}
+
+pub fn charges_live_budget(admitted: bool, terminal: bool) -> (out: bool)
+    ensures
+        out == (admitted && !terminal),
+{
+    charges_live(admitted, terminal)
 }
 
 } // verus!

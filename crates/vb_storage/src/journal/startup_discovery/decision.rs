@@ -3,24 +3,27 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-/// Startup classification of one run from its group facts.
-///
-/// `Ok(None)`: never admitted; skipped, not visited, not charged.
-/// `Ok(Some(live))`: admitted and visited; charged against the live budget only when `live`.
-/// `Err(())`: admission reported without any event rows; startup refuses.
+/// Whether a run's rows count against the live startup budget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Charge {
+    /// Admitted and unfinished: its rows count against the live budget.
+    Live,
+    /// Never admitted, or finished: visited, but its rows do not count.
+    Free,
+}
+
+/// Charged exactly when the run was admitted and its newest event is not terminal.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    !has_admission ==> out == Ok::<Option<bool>, ()>(None::<bool>),
-    has_admission && !has_events ==> out is Err,
-    has_admission && has_events ==> out == Ok::<Option<bool>, ()>(Some(!is_terminal)),
+    out == (admitted && !terminal),
 ))]
-pub(crate) const fn classify_startup_run(
-    has_events: bool,
-    has_admission: bool,
-    is_terminal: bool,
-) -> Result<Option<bool>, ()> {
-    match (has_admission, has_events) {
-        (false, _) => Ok(None),
-        (true, false) => Err(()),
-        (true, true) => Ok(Some(!is_terminal)),
+pub(crate) const fn charges_live(admitted: bool, terminal: bool) -> bool {
+    admitted && !terminal
+}
+
+pub(crate) const fn charge_for(admitted: bool, terminal: bool) -> Charge {
+    if charges_live(admitted, terminal) {
+        Charge::Live
+    } else {
+        Charge::Free
     }
 }

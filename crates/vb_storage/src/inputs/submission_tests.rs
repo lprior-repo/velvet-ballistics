@@ -373,8 +373,8 @@ fn relaxed_submission_is_never_admitted_and_startup_discovery_skips_it() -> Test
         },
     )?;
     require(
-        visited.is_empty(),
-        "startup discovery visited a relaxed, never-admitted run",
+        visited == [RunId::new(7)],
+        "startup discovery must visit the relaxed run without charging it",
     )?;
     Ok(())
 }
