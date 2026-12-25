@@ -1,0 +1,7 @@
+AlreadyTerminal|Unchanged|Next
+Broken|Unchanged|Stop
+Expired|Changed|Stop
+Expired|Unchanged|FailRun
+Refused|Changed|Stop
+Refused|Unchanged|SetAside
+Resumed|Unchanged|Next

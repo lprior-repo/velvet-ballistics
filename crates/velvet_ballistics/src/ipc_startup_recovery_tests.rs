@@ -295,6 +295,17 @@ fn startup_processes_enqueued_recover_before_returning_pending_ticket() -> TestR
     Ok(())
 }
 
+fn check_set_aside(report: &startup::StartupReport, run: RunId, expected: &str) -> TestResult {
+    check_assert_eq!(report.expired.len(), 0);
+    check_assert_eq!(report.set_aside.len(), 1);
+    let skipped = report.set_aside.first().ok_or("run must be set aside")?;
+    check_assert_eq!(skipped.run, run);
+    check_condition!(matches!(&skipped.reason,
+        vb_runtime::RuntimeError::RecoveryCannotResume { reason } if reason == expected
+    ));
+    Ok(())
+}
+
 #[test]
 fn startup_preserves_admission_refusal_and_leaves_history_unchanged() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -313,12 +324,8 @@ fn startup_preserves_admission_refusal_and_leaves_history_unchanged() -> TestRes
         })?;
     let before = service.journal.events_for_run_full(run)?;
     let mut runtime = startup_runtime(&service)?;
-    let result = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT);
-    check_condition!(matches!(result,
-        Err(vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(
-            vb_runtime::RuntimeError::RecoveryCannotResume { reason }
-        )) if reason == "admission_missing"
-    ));
+    let report = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
+    check_set_aside(&report, run, "admission_missing")?;
     check_assert_eq!(service.journal.events_for_run_full(run)?, before);
     check_condition!(!matches!(
         runtime.snapshot_run(run, 1)?,
@@ -342,12 +349,8 @@ fn startup_discovers_acceptance_only_without_header_and_preserves_refusal() -> T
     check_condition!(service.journal.run_header(run)?.is_none());
     let before = service.journal.events_for_run_full(run)?;
     let mut runtime = startup_runtime(&service)?;
-    let result = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT);
-    check_condition!(matches!(result,
-        Err(vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(
-            vb_runtime::RuntimeError::RecoveryCannotResume { reason }
-        )) if reason == "admission_missing"
-    ));
+    let report = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
+    check_set_aside(&report, run, "admission_missing")?;
     check_assert_eq!(service.journal.events_for_run_full(run)?, before);
     check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
     check_condition!(!matches!(
@@ -388,9 +391,9 @@ fn startup_recovers_journaled_admission_by_deriving_runtime_policy() -> TestResu
 
     // A Strict runtime still rejects the journaled artifact (pin mismatch).
     let mut strict_runtime = startup_runtime_with_policy(&service, RuntimePolicy::Strict)?;
-    check_condition!(
-        recover_startup(&service, &mut strict_runtime, STARTUP_HEADER_SCAN_LIMIT).is_err()
-    );
+    let report = recover_startup(&service, &mut strict_runtime, STARTUP_HEADER_SCAN_LIMIT)?;
+    check_assert_eq!(report.set_aside.len(), 1);
+    check_assert_eq!(strict_runtime.list_active_runs(3, None).len(), 0);
 
     // The derived-policy runtime recovers the same run end to end.
     let mut derived = startup_runtime_with_policy(&service, RuntimePolicy::Journaled)?;
@@ -407,5 +410,94 @@ fn startup_detect_fails_loudly_on_mixed_admission_policies() -> TestResult {
 
     let result = detect_admission_policy(&service.journal);
     check_condition!(matches!(result, Err(IpcServiceError::MixedPolicies { .. })));
+    Ok(())
+}
+
+/// Rewrites a pending run's start time so that its lifetime ended long ago.
+fn seed_expired_pending_run(service: &IpcJournalService, run: RunId) -> TestResult {
+    let source_dir = tempfile::tempdir()?;
+    let source = startup_service(source_dir.path())?;
+    seed_startup_run(&source, run, true)?.ok_or("missing pending ticket")?;
+    let mut history = source.journal.events_for_run_full(run)?;
+    let origin = history
+        .iter_mut()
+        .enumerate()
+        .find_map(|(index, event)| match event {
+            vb_storage::JournalEvent::RunBudgetOriginEvent { started_millis, .. } => {
+                *started_millis = 1;
+                Some(index)
+            }
+            _ => None,
+        })
+        .ok_or("pending run must have a budget origin")?;
+    let (admission, tail) = history.split_at(origin + 1);
+    let inputs = source.journal.run_inputs(run)?.ok_or("missing inputs")?;
+    let header = source.journal.run_header(run)?.ok_or("missing header")?;
+    service
+        .queue
+        .enqueue_journaled_admission_batch(admission.to_vec(), inputs)?;
+    service.flush_startup_journal()?;
+    service.journal.append_strict_batch(tail)?;
+    service.journal.put_run_header(&header)?;
+    Ok(())
+}
+
+#[test]
+fn startup_fails_an_expired_run_once_and_still_recovers_the_others() -> TestResult {
+    let (expired, pending) = (RunId::new(45), RunId::new(46));
+    let dir = tempfile::tempdir()?;
+    let service = startup_service(dir.path())?;
+    let ticket = seed_startup_run(&service, pending, true)?.ok_or("missing pending ticket")?;
+    seed_expired_pending_run(&service, expired)?;
+    let before = service.journal.events_for_run_full(expired)?;
+
+    let mut runtime = startup_runtime(&service)?;
+    let report = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
+    check_assert_eq!(report.expired, vec![expired]);
+    check_assert_eq!(report.set_aside.len(), 0);
+    check_assert_eq!(
+        runtime.lookup_pending_action_ticket(pending, 0),
+        Some(ticket)
+    );
+    let after = service.journal.events_for_run_full(expired)?;
+    let (last, prefix) = after.split_last().ok_or("missing history")?;
+    check_assert_eq!(prefix, before.as_slice());
+    check_condition!(matches!(
+        last,
+        vb_storage::JournalEvent::RunFailedEvent { run, attempt: 1, .. } if *run == expired
+    ));
+
+    let mut restarted = startup_runtime(&service)?;
+    let report = recover_startup(&service, &mut restarted, STARTUP_HEADER_SCAN_LIMIT)?;
+    check_assert_eq!(report.expired.len(), 0);
+    check_assert_eq!(report.set_aside.len(), 0);
+    check_assert_eq!(service.journal.events_for_run_full(expired)?, after);
+    Ok(())
+}
+
+#[test]
+fn startup_sets_one_unrecoverable_run_aside_and_recovers_the_others() -> TestResult {
+    for refused in [RunId::new(47), RunId::new(49)] {
+        let pending = RunId::new(48);
+        let dir = tempfile::tempdir()?;
+        let service = startup_service(dir.path())?;
+        let ticket = seed_startup_run(&service, pending, true)?.ok_or("missing pending ticket")?;
+        service
+            .journal
+            .append_strict(&vb_storage::JournalEvent::RunAccepted {
+                run: refused,
+                seq: vb_storage::EventSeq::ZERO,
+                workflow: WorkflowDigest::from_bytes([8; 32]),
+            })?;
+        let before = service.journal.events_for_run_full(refused)?;
+        let mut runtime = startup_runtime(&service)?;
+        let report = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
+        check_set_aside(&report, refused, "admission_missing")?;
+        check_assert_eq!(
+            runtime.lookup_pending_action_ticket(pending, 0),
+            Some(ticket)
+        );
+        check_assert_eq!(service.journal.events_for_run_full(refused)?, before);
+    }
     Ok(())
 }
