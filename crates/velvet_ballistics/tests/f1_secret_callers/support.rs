@@ -210,7 +210,12 @@ impl Server {
         stream.set_write_timeout(Some(Duration::from_secs(5)))?;
         Ok(stream)
     }
-    pub(super) fn stop(mut self) -> TestResult {
+    pub(super) fn stop(self) -> TestResult {
+        self.stop_after_printing("")
+    }
+
+    /// Stops the server, which must have written exactly this to its standard error.
+    pub(super) fn stop_after_printing(mut self, expected: &str) -> TestResult {
         let mut stream = self.connect()?;
         check_assert_eq!(
             request(&mut stream, IpcCommand::Shutdown, IpcPayload::Shutdown)?,
@@ -237,7 +242,7 @@ impl Server {
         }
         no_value(&stdout);
         no_value(&stderr);
-        check_assert_eq!(stderr, b"");
+        check_assert_eq!(String::from_utf8(stderr)?, expected);
         Ok(())
     }
 }

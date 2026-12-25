@@ -1,0 +1,3 @@
+# A test that hangs is stopped and named instead of using up the time of the whole run.
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 5 }
