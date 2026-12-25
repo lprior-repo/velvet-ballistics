@@ -239,3 +239,56 @@ fn non_matching_success_does_not_clear_failure() {
     assert_eq!(a.failed_at_step, Some(5));
     assert_eq!(a.last_successful_step, Some(3));
 }
+
+fn run_failed(attempt: u16) -> JournalEvent {
+    JournalEvent::RunFailedEvent {
+        run: RunId::new(1),
+        seq: EventSeq::new(9),
+        attempt,
+    }
+}
+
+fn started_in(step: u16, attempt: u16) -> JournalEvent {
+    JournalEvent::StepStarted {
+        run: RunId::new(1),
+        seq: EventSeq::new(5),
+        step: StepIdx::new(step),
+        attempt,
+    }
+}
+
+#[test]
+fn action_tries_are_not_run_attempts() {
+    let mut second_try = failed_action(4);
+    if let JournalEvent::ActionFailedEvent { attempt, .. } = &mut second_try {
+        *attempt = 2;
+    }
+    let a = analyze_retry(&[started(4), failed_action(4), second_try, failed_run()]);
+    assert!(a.can_retry, "{}", a.reason);
+    assert_eq!(a.failed_at_step, Some(4));
+}
+
+#[test]
+fn a_step_that_succeeded_in_a_later_attempt_did_not_fail_it() {
+    let a = analyze_retry(&[
+        started(0),
+        failed_action(0),
+        run_failed(1),
+        started_in(0, 2),
+        succeeded(0),
+        started_in(1, 2),
+        failed_action(1),
+        run_failed(2),
+    ]);
+    assert!(a.can_retry);
+    assert_eq!(a.failed_at_step, Some(1));
+    assert_eq!(a.last_successful_step, Some(0));
+    let ended = analyze_retry(&[
+        started(0),
+        run_failed(1),
+        started_in(0, 2),
+        succeeded(0),
+        run_failed(2),
+    ]);
+    assert_eq!(ended.failed_at_step, None);
+}
