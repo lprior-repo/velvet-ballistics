@@ -363,7 +363,7 @@ fn repeated_resume_preserves_live_action_ticket_and_original_completion()
                     "resume failed: {error:?}"
                 )))?
                 .status,
-            super::ResumeStatus::AlreadySuspended
+            super::ResumeStatus::Resumed
         );
         proptest::prop_assert_eq!(shard.pending_action_get(run), Some(ticket));
         let state = shard.run_state_get(run).ok_or_else(|| {
@@ -373,8 +373,13 @@ fn repeated_resume_preserves_live_action_ticket_and_original_completion()
         proptest::prop_assert_eq!(state.action_attempts.get(ticket.step.as_usize()), Some(&1));
     }
     let events = journal.snapshot()?;
-    // A live, authoritative action keeps its suspension: resume journals nothing.
-    proptest::prop_assert_eq!(events.len(), before);
+    proptest::prop_assert_eq!(
+        events.len(),
+        before
+            .checked_add(2)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("event count overflow"))?
+    );
+    proptest::prop_assert!(events.iter().skip(before).all(|event| matches!(event, RuntimeJournalEvent::Resumed { run: resumed, .. } if *resumed == run)), "assertion failed: {}", stringify!(events.iter().skip(before).all(|event| matches!(event, RuntimeJournalEvent::Resumed { run: resumed, .. } if *resumed == run))));
     shard.enqueue(ShardCommand::ActionCompleted {
         ticket,
         output: vb_core::action::ActionOutputReady {

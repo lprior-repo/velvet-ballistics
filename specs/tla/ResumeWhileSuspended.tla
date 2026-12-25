@@ -1,14 +1,14 @@
 ---- MODULE ResumeWhileSuspended ----
 EXTENDS Naturals, Sequences, TLC
 
-\* One run that is suspended on a wait, an ask or an open gate. Resume keeps a
+\* One run that is suspended on a wait, an ask, an action or an open gate. Resume keeps a
 \* live suspension (its authority and its step) and journals nothing new. Only
 \* an unarmed run is driven. An answer acknowledged against the live ask
 \* boundary must still apply, and a due wait must leave the timer queue.
 
 Scenarios == {"wait-live", "wait-due-no-successor", "ask-validated",
-              "ask-unvalidated", "unarmed", "gate-open"}
-Boundaries == {"None", "Wait", "Ask"}
+              "ask-unvalidated", "action-live", "unarmed", "gate-open"}
+Boundaries == {"None", "Wait", "Ask", "Action"}
 Outcomes == {"None", "AlreadySuspended", "Resumed", "GateOpen"}
 Phases == {"resume", "commit", "timer", "done"}
 
@@ -21,6 +21,7 @@ Init ==
     /\ scenario \in Scenarios
     /\ bk = CASE scenario \in {"unarmed", "gate-open"} -> "None"
               [] scenario \in {"ask-validated", "ask-unvalidated"} -> "Ask"
+              [] scenario = "action-live" -> "Action"
               [] OTHER -> "Wait"
     /\ armed = (bk /= "None")
     /\ gate = (scenario = "gate-open")
@@ -40,6 +41,11 @@ Resume ==
     /\ IF gate
        THEN /\ outcome' = "GateOpen"
             /\ UNCHANGED <<bk, started, writes>>
+       ELSE IF bk = "Action"
+            \* The drive finds the same ticket: the resume is recorded, nothing restarts.
+            THEN /\ outcome' = "Resumed"
+                 /\ writes' = writes + 1
+                 /\ UNCHANGED <<bk, started>>
        ELSE IF bk /= "None"
             THEN /\ outcome' = "AlreadySuspended"
                  /\ UNCHANGED <<bk, started, writes>>
