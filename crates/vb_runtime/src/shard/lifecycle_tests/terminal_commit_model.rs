@@ -137,7 +137,7 @@ struct Live {
     gate: Option<GateId>,
     quota: u64,
     seq: EventSeq,
-    counters: crate::counters::CountersSnapshot,
+    counters: crate::counters::CounterSnapshot,
     trace: Vec<TraceEvent>,
     withheld: Option<RetryWithheld>,
 }
@@ -161,8 +161,7 @@ fn live(shard: &Shard, run: RunId) -> Live {
     }
 }
 
-/// Step 0 writes slot 1, step 1 is the node under test, and step 2 finishes
-/// with slot `result`.
+/// Step 0 writes the integer 0 to slot 1 and step 1 is the node under test.
 fn workflow(path: &str) -> Case<CompiledWorkflow> {
     let node = |index: u16, kind, output: Option<u16>, next: Option<u16>| {
         vb_core::workflow::node(
@@ -179,11 +178,16 @@ fn workflow(path: &str) -> Case<CompiledWorkflow> {
     let mut tested = match path {
         "drive" => node(
             1,
-            CompiledNodeKind::Copy {
-                source: SlotIdx::new(2),
+            // The integer input is no condition, so the drive fails after its evidence.
+            CompiledNodeKind::ChooseSlot {
+                branches: Box::from([vb_core::workflow::SlotBranch {
+                    condition: SlotIdx::ZERO,
+                    target: StepIdx::new(2),
+                }]),
+                otherwise: vb_core::workflow::BranchContinuation::Target(StepIdx::new(2)),
             },
-            Some(3),
-            Some(2),
+            None,
+            None,
         ),
         "ask" => node(
             1,
@@ -203,10 +207,22 @@ fn workflow(path: &str) -> Case<CompiledWorkflow> {
     let mut parts = suspended_workflow()
         .ok_or_else(|| TestCaseError::fail("workflow template"))?
         .to_parts();
-    parts.input_slots = Box::from([]);
+    if path != "drive" {
+        parts.input_slots = Box::from([]);
+    }
     parts.constants = Box::from([ConstValue::I64(0)]);
-    parts.slot_count = 4;
-    parts.nodes = Box::from([
+    parts.slot_count = 3;
+    let finish = |index: u16, result: u16| {
+        node(
+            index,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(result),
+            },
+            None,
+            None,
+        )
+    };
+    let mut nodes = vec![
         node(
             0,
             CompiledNodeKind::SetConst {
@@ -216,15 +232,23 @@ fn workflow(path: &str) -> Case<CompiledWorkflow> {
             Some(1),
         ),
         tested,
-        node(
-            2,
-            CompiledNodeKind::Finish {
-                result: SlotIdx::new(2),
-            },
-            None,
-            None,
-        ),
-    ]);
+    ];
+    match path {
+        "drive" => nodes.push(finish(2, 1)),
+        "ask" => nodes.extend([
+            node(
+                2,
+                CompiledNodeKind::AskResume {
+                    answer: SlotIdx::new(2),
+                },
+                None,
+                Some(3),
+            ),
+            finish(3, 2),
+        ]),
+        _ => nodes.push(finish(2, 2)),
+    }
+    parts.nodes = nodes.into_boxed_slice();
     Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
 
@@ -251,6 +275,12 @@ impl Replay {
         state.store = vb_core::value_store::ValueStore::with_max_slots(
             state.workflow.resource_contract().max_slots,
         );
+        if path == "drive" {
+            state
+                .frame
+                .write_slot(SlotIdx::ZERO, SlotValue::I64(0))
+                .map_err(TestCaseError::from)?;
+        }
         state.action_contracts = crate::shard::tests::test_fixtures::contracts_through(ACTION);
         if checkpoint != "no_admission" {
             state.admission = Some(crate::admission::RunAdmission::with_budget(
@@ -267,7 +297,8 @@ impl Replay {
         if checkpoint == "unencodable" {
             let limit = usize::try_from(vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
                 .map_err(|_| TestCaseError::fail("limit"))?;
-            state.store.insert_symbol("x".repeat(limit))?;
+            // One legal blob: the contract allows 16 MiB, a journal record 1 MiB.
+            state.store.insert_blob(vec![1_u8; limit])?;
         }
         shard.append_journal_event(RuntimeJournalEvent::RunSubmitted {
             run,
@@ -379,7 +410,7 @@ impl Replay {
                     output_slot: SlotIdx::new(2),
                     value,
                     taint: Taint::Clean,
-                    encoded_len: crate::shard::tests::encoded_len(&value),
+                    encoded_len: 2, // postcard: one tag byte, one zigzag byte
                 };
                 self.shard.apply_action_completion(ticket, output)
             }
@@ -422,21 +453,22 @@ fn gate(run: RunId) -> Case<ManualGate> {
     Ok(ManualGate {
         id: GATE,
         run,
-        step: StepIdx::ZERO,
-        reason: "production deploy".to_owned(),
-        risk: RiskClass::HighRiskWrite,
-        approver_roles: vec![role()?],
-        separation_of_duties: SeparationOfDuties {
-            self_approval_forbidden: true,
-            forbidden_principals: Vec::new(),
-        },
-        evidence_digest: GateDigest::from_bytes([1; 32]),
+        action: ActionId::new(9),
+        risk: RiskClass::High,
+        compensatable: false,
+        required_role: role()?,
+        separation_of_duties: SeparationOfDuties::DistinctFromRequester,
+        evidence_bundle_digest: GateDigest::from_bytes([1; 32]),
+        prompt_digest: GateDigest::from_bytes([2; 32]),
         timeout_ms: 1_000,
-        reason_required: true,
+        escalation_policy_digest: GateDigest::from_bytes([3; 32]),
+        break_glass_allowed: true,
+        approval_reason_required: true,
     })
 }
 
-fn denial() -> Case<GateDecisionInput> {
+fn denial
+() -> Case<GateDecisionInput> {
     Ok(GateDecisionInput {
         gate: GATE,
         decision: GateDecision::Deny,
