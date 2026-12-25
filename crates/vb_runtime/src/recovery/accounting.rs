@@ -88,21 +88,13 @@ fn missing_accounting(reason: &'static str) -> RuntimeError {
     }
 }
 
-pub(crate) fn validate_budget_origin(started: u64, now: u64) -> RuntimeResult<()> {
-    if started > now {
-        return Err(RuntimeError::RecoveryCannotResume {
-            reason: String::from("budget_origin_future"),
-        });
-    }
-    Ok(())
-}
-
+/// A start later than the clock means that the clock went back. The run has then
+/// used no time that this clock can see, and it keeps its deadline.
 pub(crate) fn validate_lifetime_budget(
     budget: Option<&vb_core::AggregateResourceBudget>,
     started: u64,
     now: u64,
 ) -> RuntimeResult<()> {
-    validate_budget_origin(started, now)?;
     let Some(budget) = budget else {
         return Ok(());
     };
@@ -128,11 +120,8 @@ pub(crate) fn validate_terminal_budget_origin(
     admission: &crate::admission::RunAdmission,
     origin: Option<u64>,
 ) -> RuntimeResult<()> {
-    if let Some(started) = origin {
-        validate_budget_origin(started, recovery_wall_clock()?)?;
-        if let Some(budget) = admission.budget() {
-            let _lifetime = recovery_lifetime(started, &budget)?;
-        }
+    if let (Some(started), Some(budget)) = (origin, admission.budget()) {
+        let _lifetime = recovery_lifetime(started, &budget)?;
     }
     Ok(())
 }

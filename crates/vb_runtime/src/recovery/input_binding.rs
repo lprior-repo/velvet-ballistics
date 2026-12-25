@@ -127,7 +127,8 @@ pub(crate) fn load_retained_inputs_for_recovery(
 ) -> RuntimeResult<RecoveredRetainedInputs> {
     let admission_event = current_admission_for_run(events, run)?;
     let retained = journal
-        .admitted_run_inputs(run, artifact.digest, workflow, admission_event)?
+        .admitted_run_inputs(run, artifact.digest, workflow, admission_event)
+        .map_err(RuntimeError::from_recovery_read)?
         .ok_or(RuntimeError::Recovery {
             error: format!("recovery: retained input record missing for new-bound run {run:?}"),
         })?;
@@ -185,8 +186,11 @@ fn owned_retained_inputs(
             ),
         });
     }
-    record.validate_admission(admission_event)?;
-    let bundle = record.restore(workflow)?;
+    let refused = |error: vb_storage::JournalError| RuntimeError::from_recovery_read(error);
+    record
+        .validate_admission(admission_event)
+        .map_err(refused)?;
+    let bundle = record.restore(workflow).map_err(refused)?;
     let store = ValueStore::from_checkpoint_v1(bundle.checkpoint().clone())?;
     Ok(RecoveredRetainedInputs {
         initial_inputs: record.roots().to_vec(),

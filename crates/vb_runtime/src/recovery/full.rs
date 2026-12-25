@@ -140,23 +140,30 @@ pub(crate) fn classify_full_recovery_resume(
     state
 }
 
+/// The attempt of the run that its newest rows belong to. The tries of an action and
+/// the attempt that a checkpoint would start are counted on their own.
+#[must_use]
+pub fn current_run_attempt(events: &[vb_storage::JournalEvent]) -> u16 {
+    use vb_storage::JournalEvent as E;
+    events
+        .iter()
+        .filter(|event| {
+            !matches!(
+                event,
+                E::RetryCheckpoint { .. }
+                    | E::ActionScheduled { .. }
+                    | E::ActionCompletedEvent { .. }
+                    | E::ActionFailedEvent { .. }
+                    | E::RetryScheduledEvent { .. }
+            )
+        })
+        .filter_map(E::attempt)
+        .fold(1, u16::max)
+}
+
 #[must_use]
 pub(crate) fn run_is_currently_terminal(events: &[vb_storage::JournalEvent]) -> bool {
-    let mut current_attempt = 1u16;
-    for event in events {
-        if matches!(
-            event,
-            vb_storage::JournalEvent::RetryCheckpoint { .. }
-                | vb_storage::JournalEvent::ActionFailedEvent { .. }
-        ) {
-            continue;
-        }
-        if let Some(attempt) = event.attempt()
-            && attempt > current_attempt
-        {
-            current_attempt = attempt;
-        }
-    }
+    let current_attempt = current_run_attempt(events);
     // Legacy journals could commit the Ask expiry without the RunFailed row.
     if matches!(events.last(), Some(vb_storage::JournalEvent::AskTimedOutEvent { attempt, .. }) if *attempt == current_attempt)
     {

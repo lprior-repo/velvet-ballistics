@@ -101,7 +101,7 @@ pub mod yaml_e2e_admission_matrix;
 
 mod verification;
 
-pub use error::{RuntimeError, RuntimeResult};
+pub use error::{RecoveryFault, RuntimeError, RuntimeResult};
 pub use shard::{AskAnswer, AskTicket, ResumeError, ResumeResult, ResumeStatus};
 pub use trace::{TraceEvent, TraceRing};
 

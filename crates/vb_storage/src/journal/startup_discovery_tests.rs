@@ -1,8 +1,8 @@
-use super::decision::{Charge, charge_for};
+use super::decision::{RowsVerdict, judge};
 use super::*;
 use crate::constants::{MAGIC_INDEX_RECORD, MAX_RUN_HEADER_BYTES, RUN_ONLY_KEY_BYTES};
 use crate::keys::{run_event_key, run_header_key};
-use crate::{EventSeq, JournalEvent, RecordKind, RunHeaderRecord, encode_record};
+use crate::{EventSeq, RecordKind, RunHeaderRecord, encode_record};
 use vb_core::{CapabilitySet, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -49,13 +49,31 @@ fn event_bytes(item: &JournalEvent, kind: RecordKind, sequence: u64) -> TestResu
     )?)
 }
 
-fn collect(journal: &FjallJournal, rows: usize, bytes: usize) -> TestResult<Vec<u64>> {
+fn visit(journal: &FjallJournal, rows: usize, bytes: usize) -> TestResult<Vec<StartupRun>> {
     let mut seen = Vec::new();
-    journal.try_for_each_startup_run_bounded(nonzero(rows)?, nonzero(bytes)?, |run| {
-        seen.push(run.get());
+    journal.try_for_each_startup_run_bounded(nonzero(rows)?, nonzero(bytes)?, |found| {
+        seen.push(found);
         Ok::<(), JournalError>(())
     })?;
     Ok(seen)
+}
+
+fn collect(journal: &FjallJournal, rows: usize, bytes: usize) -> TestResult<Vec<u64>> {
+    Ok(visit(journal, rows, bytes)?
+        .iter()
+        .map(|found| found.run.get())
+        .collect())
+}
+
+fn states(journal: &FjallJournal, rows: usize, bytes: usize) -> TestResult<Vec<(u64, String)>> {
+    Ok(visit(journal, rows, bytes)?
+        .iter()
+        .map(|found| (found.run.get(), format!("{:?}", found.state)))
+        .collect())
+}
+
+fn all(ids: std::ops::RangeInclusive<u64>, state: &str) -> Vec<(u64, String)> {
+    ids.map(|id| (id, state.to_owned())).collect()
 }
 
 #[test]
@@ -77,54 +95,22 @@ fn startup_union_includes_header_only_event_only_and_overlap_once_in_order() -> 
 }
 
 #[test]
-fn combined_row_and_byte_limits_count_duplicate_ids_before_visiting() -> TestResult {
+fn row_and_byte_limits_count_the_rows_of_one_run_in_both_keyspaces() -> TestResult {
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
-    let h = header_bytes(&header(1), RecordKind::RunHeader, 1)?;
-    let e = event_bytes(&accepted(1), RecordKind::RunAccepted, 0)?;
-    journal
-        .run_header
-        .insert(run_header_key(RunId::new(1))?.to_vec(), h)?;
-    journal
-        .events
-        .insert(run_event_key(RunId::new(1), EventSeq::ZERO)?.to_vec(), e)?;
-    journal.append_strict(&admission(1))?;
+    journal.put_run_header(&header(1))?;
+    append_admitted(&journal, 1)?;
     let total = total_encoded_bytes(&journal)?;
-    check_assert_eq!(collect(&journal, 3, total)?, [1]);
-    for row_limited in [true, false] {
-        let mut called = 0usize;
-        let rows = if row_limited { 2 } else { 3 };
-        let bytes = if row_limited {
-            total
-        } else {
-            total
-                .checked_sub(1)
-                .ok_or("fixture byte total must be positive")?
-        };
-        let result =
-            journal.try_for_each_startup_run_bounded(nonzero(rows)?, nonzero(bytes)?, |_run| {
-                called = called
-                    .checked_add(1)
-                    .ok_or(JournalError::SequenceOverflow)?;
-                Ok::<(), JournalError>(())
-            });
-        if row_limited {
-            check_condition!(matches!(
-                result,
-                Err(StartupDiscoveryError::RowLimitExceeded { limit: 2 })
-            ));
-        } else {
-            check_condition!(
-                matches!(result, Err(StartupDiscoveryError::ByteLimitExceeded { limit }) if limit == bytes)
-            );
-        }
-        check_assert_eq!(called, 0);
-    }
+    let below = total.checked_sub(1).ok_or("fixture bytes")?;
+    let large = format!("TooLarge {{ rows: 3, encoded_bytes: {total} }}");
+    check_assert_eq!(states(&journal, 3, total)?, all(1..=1, "Live"));
+    check_assert_eq!(states(&journal, 2, total)?, all(1..=1, &large));
+    check_assert_eq!(states(&journal, 3, below)?, all(1..=1, &large));
     Ok(())
 }
 
 #[test]
-fn corrupt_header_or_event_prevents_all_callbacks_after_valid_candidates() -> TestResult {
+fn a_damaged_row_damages_its_own_run_and_only_a_key_without_a_run_ends_the_scan() -> TestResult {
     for case in 0u8..=10 {
         let dir = tempfile::tempdir()?;
         let journal = FjallJournal::open(dir.path(), None)?;
@@ -164,42 +150,55 @@ fn corrupt_header_or_event_prevents_all_callbacks_after_valid_candidates() -> Te
                 .events
                 .insert(key, event_bytes(&item, kind, sequence)?)?;
         }
-        let mut called = 0usize;
+        let mut seen = Vec::new();
         let result =
-            journal.try_for_each_startup_run_bounded(nonzero(3)?, nonzero(4096)?, |_run| {
-                called = called
-                    .checked_add(1)
-                    .ok_or(JournalError::SequenceOverflow)?;
+            journal.try_for_each_startup_run_bounded(nonzero(3)?, nonzero(4096)?, |found| {
+                seen.push(found);
                 Ok::<(), JournalError>(())
             });
-        match case {
-            0 | 1 | 5 | 6 => check_condition!(matches!(
-                result,
-                Err(StartupDiscoveryError::Storage(
-                    JournalError::MalformedKeyspaceRow { .. }
-                ))
-            )),
-            2 | 7 => check_condition!(
-                matches!(result, Err(StartupDiscoveryError::Storage(JournalError::WrongRun { expected, actual })) if expected == RunId::new(2) && actual == RunId::new(3))
-            ),
-            3 => check_condition!(
-                matches!(result, Err(StartupDiscoveryError::Storage(JournalError::ReplayEnvelopeSequenceMismatch { run, envelope_seq: 9, payload_seq: 2 })) if run == RunId::new(2))
-            ),
-            4 => check_condition!(
-                matches!(result, Err(StartupDiscoveryError::Storage(JournalError::RecordKindPayloadMismatch { envelope_kind, payload_kind })) if envelope_kind == RecordKind::RunInputs.id() && payload_kind == RecordKind::RunHeader.id())
-            ),
-            8 => check_condition!(
-                matches!(result, Err(StartupDiscoveryError::Storage(JournalError::ReplayKeyMismatch { run, .. })) if run == RunId::new(2))
-            ),
-            9 => check_condition!(
-                matches!(result, Err(StartupDiscoveryError::Storage(JournalError::ReplayEnvelopeSequenceMismatch { run, envelope_seq: 9, payload_seq: 0 })) if run == RunId::new(2))
-            ),
-            10 => check_condition!(
-                matches!(result, Err(StartupDiscoveryError::Storage(JournalError::RecordKindPayloadMismatch { envelope_kind, payload_kind })) if envelope_kind == RecordKind::RunFinished.id() && payload_kind == RecordKind::RunAccepted.id())
-            ),
-            _ => return Err("unexpected corruption case".into()),
+        if !matches!(case, 0 | 1 | 5 | 6) {
+            result?;
+            let [first, second] = <[StartupRun; 2]>::try_from(seen).map_err(|_| "two runs")?;
+            check_assert_eq!((first.run.get(), second.run.get()), (1, 2));
+            check_condition!(matches!(first.state, StartupRunState::NeverAdmitted));
+            check_damage(case, second.state)?;
+            continue;
         }
-        check_assert_eq!(called, 0);
+        check_condition!(matches!(
+            result,
+            Err(StartupDiscoveryError::Storage(
+                JournalError::MalformedKeyspaceRow { .. }
+            ))
+        ));
+        check_assert_eq!(seen.len(), 0);
+    }
+    Ok(())
+}
+
+fn check_damage(case: u8, state: StartupRunState) -> TestResult {
+    let StartupRunState::Damaged(error) = state else {
+        return Err(format!("case {case}: {state:?}").into());
+    };
+    match case {
+        2 | 7 => check_condition!(
+            matches!(error, JournalError::WrongRun { expected, actual } if expected == RunId::new(2) && actual == RunId::new(3))
+        ),
+        3 => check_condition!(
+            matches!(error, JournalError::ReplayEnvelopeSequenceMismatch { run, envelope_seq: 9, payload_seq: 2 } if run == RunId::new(2))
+        ),
+        4 => check_condition!(
+            matches!(error, JournalError::RecordKindPayloadMismatch { envelope_kind, payload_kind } if envelope_kind == RecordKind::RunInputs.id() && payload_kind == RecordKind::RunHeader.id())
+        ),
+        8 => check_condition!(
+            matches!(error, JournalError::ReplayKeyMismatch { run, .. } if run == RunId::new(2))
+        ),
+        9 => check_condition!(
+            matches!(error, JournalError::ReplayEnvelopeSequenceMismatch { run, envelope_seq: 9, payload_seq: 0 } if run == RunId::new(2))
+        ),
+        10 => check_condition!(
+            matches!(error, JournalError::RecordKindPayloadMismatch { envelope_kind, payload_kind } if envelope_kind == RecordKind::RunFinished.id() && payload_kind == RecordKind::RunAccepted.id())
+        ),
+        _ => return Err("unexpected corruption case".into()),
     }
     Ok(())
 }
@@ -211,12 +210,12 @@ fn visitors_observe_complete_pinned_union_despite_callback_writes() -> TestResul
     journal.put_run_header(&header(1))?;
     journal.append_strict(&accepted(2))?;
     let mut seen = Vec::new();
-    journal.try_for_each_startup_run_bounded(nonzero(2)?, nonzero(4096)?, |run| {
-        if run == RunId::new(1) {
+    journal.try_for_each_startup_run_bounded(nonzero(2)?, nonzero(4096)?, |found| {
+        if found.run == RunId::new(1) {
             journal.put_run_header(&header(3))?;
             journal.append_strict(&accepted(4))?;
         }
-        seen.push(run.get());
+        seen.push(found.run.get());
         Ok::<(), JournalError>(())
     })?;
     check_assert_eq!(seen, [1, 2]);
@@ -230,30 +229,15 @@ fn header_and_event_scans_share_one_snapshot_acquisition() -> TestResult {
     let journal = FjallJournal::open(dir.path(), None)?;
     journal.put_run_header(&header(1))?;
     journal.append_strict(&accepted(2))?;
-    let snapshot_calls = std::cell::Cell::new(0usize);
-    let observer_calls = std::cell::Cell::new(0usize);
+    let mut scan = RunScan::new(&journal)?;
+    let mut batch = journal.batch();
+    batch.put_run_header(&header(3))?;
+    batch.append_event(&accepted(4))?;
+    batch.strict().commit()?;
     let mut seen = Vec::new();
-    journal.try_for_each_startup_run_with_snapshot(
-        nonzero(4)?,
-        nonzero(4096)?,
-        |run| {
-            seen.push(run.get());
-            Ok::<(), JournalError>(())
-        },
-        || {
-            snapshot_calls.set(snapshot_calls.get().saturating_add(1));
-            journal.database.snapshot()
-        },
-        || {
-            observer_calls.set(observer_calls.get().saturating_add(1));
-            let mut batch = journal.batch();
-            batch.put_run_header(&header(3))?;
-            batch.append_event(&accepted(4))?;
-            batch.strict().commit()
-        },
-    )?;
-    check_assert_eq!(snapshot_calls.get(), 1);
-    check_assert_eq!(observer_calls.get(), 1);
+    while let Some(rows) = scan.next_run()? {
+        seen.push(rows.run.get());
+    }
     check_assert_eq!(seen, [1, 2]);
     check_assert_eq!(collect(&journal, 4, 4096)?, [1, 2, 3, 4]);
     Ok(())
@@ -266,8 +250,8 @@ fn visitor_refusal_is_returned_without_visiting_later_runs() -> TestResult {
     journal.put_run_header(&header(1))?;
     journal.append_strict(&accepted(2))?;
     let mut seen = Vec::new();
-    let result = journal.try_for_each_startup_run_bounded(nonzero(2)?, nonzero(4096)?, |run| {
-        seen.push(run.get());
+    let result = journal.try_for_each_startup_run_bounded(nonzero(2)?, nonzero(4096)?, |found| {
+        seen.push(found.run.get());
         Err::<(), JournalError>(JournalError::SequenceOverflow)
     });
     check_condition!(matches!(
@@ -330,7 +314,7 @@ fn total_encoded_bytes(journal: &FjallJournal) -> TestResult<usize> {
 }
 
 #[test]
-fn never_admitted_runs_are_visited_but_not_charged() -> TestResult {
+fn never_admitted_runs_are_reported_as_such() -> TestResult {
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
     for id in 1..=5 {
@@ -339,12 +323,12 @@ fn never_admitted_runs_are_visited_but_not_charged() -> TestResult {
     for id in 6..=8 {
         journal.append_strict(&accepted(id))?;
     }
-    check_assert_eq!(collect(&journal, 1, 1)?, [1, 2, 3, 4, 5, 6, 7, 8]);
+    check_assert_eq!(states(&journal, 1, 4096)?, all(1..=8, "NeverAdmitted"));
     Ok(())
 }
 
 #[test]
-fn finished_history_is_visited_but_does_not_consume_the_live_budget() -> TestResult {
+fn a_finished_run_is_over_however_large_it_is() -> TestResult {
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
     for id in 1..=5 {
@@ -353,44 +337,40 @@ fn finished_history_is_visited_but_does_not_consume_the_live_budget() -> TestRes
     }
     journal.put_run_header(&header(6))?;
     append_admitted(&journal, 6)?;
-    check_assert_eq!(collect(&journal, 3, 1 << 20)?, [1, 2, 3, 4, 5, 6]);
+    let mut expected = all(1..=5, "Over");
+    expected.extend(all(6..=6, "Live"));
+    check_assert_eq!(states(&journal, 3, 1 << 20)?, expected);
     Ok(())
 }
 
 #[test]
-fn live_rows_above_the_row_bound_are_refused_before_any_visit() -> TestResult {
+fn healthy_runs_never_share_a_limit() -> TestResult {
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
-    for id in 1..=2 {
+    for id in 1..=1_024 {
         journal.put_run_header(&header(id))?;
         append_admitted(&journal, id)?;
     }
-    let mut called = 0usize;
-    let result = journal.try_for_each_startup_run_bounded(nonzero(5)?, nonzero(4096)?, |_run| {
-        called = called
-            .checked_add(1)
-            .ok_or(JournalError::SequenceOverflow)?;
-        Ok::<(), JournalError>(())
-    });
-    check_condition!(matches!(
-        result,
-        Err(StartupDiscoveryError::RowLimitExceeded { limit: 5 })
-    ));
-    check_assert_eq!(called, 0);
+    check_assert_eq!(states(&journal, 3, 1024)?, all(1..=1_024, "Live"));
     Ok(())
 }
 
 #[test]
-fn charge_is_live_exactly_for_admitted_unfinished_runs() -> TestResult {
-    for admitted in [false, true] {
-        for terminal in [false, true] {
-            let expected = if admitted && !terminal {
-                Charge::Live
-            } else {
-                Charge::Free
-            };
-            check_assert_eq!(charge_for(admitted, terminal), expected);
-        }
+fn a_run_is_judged_by_its_own_rows_alone() {
+    let all = [false, true];
+    for (damaged, over, fits, admitted) in all.into_iter().flat_map(|damaged| {
+        all.into_iter().flat_map(move |over| {
+            all.into_iter()
+                .flat_map(move |fits| all.map(|admitted| (damaged, over, fits, admitted)))
+        })
+    }) {
+        let expected = match (damaged, over, fits, admitted) {
+            (true, _, _, _) => RowsVerdict::Damaged,
+            (false, true, _, _) => RowsVerdict::Over,
+            (false, false, false, _) => RowsVerdict::TooLarge,
+            (false, false, true, false) => RowsVerdict::NeverAdmitted,
+            (false, false, true, true) => RowsVerdict::Live,
+        };
+        assert_eq!(judge(damaged, over, fits, admitted), expected);
     }
-    Ok(())
 }

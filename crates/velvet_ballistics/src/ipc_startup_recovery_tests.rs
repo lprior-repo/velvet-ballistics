@@ -5,6 +5,8 @@ use vb_core::{
     SlotValue, StepIdx, WorkflowDigest, WorkflowId, WorkflowParts,
 };
 
+use vb_storage::journal::startup_discovery::StartupRunState;
+
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 fn startup_service(path: &std::path::Path) -> TestResult<IpcJournalService> {
@@ -163,8 +165,25 @@ fn seed_startup_run_with_policy(
     Ok(ticket)
 }
 
+fn stored_bytes(service: &IpcJournalService, run: RunId) -> TestResult<usize> {
+    let mut bytes = None;
+    service.journal.try_for_each_startup_run_bounded(
+        NonZeroUsize::MIN,
+        NonZeroUsize::MIN,
+        |found| {
+            if let (true, StartupRunState::TooLarge { encoded_bytes, .. }) =
+                (found.run == run, found.state)
+            {
+                bytes = Some(encoded_bytes);
+            }
+            Ok::<(), vb_storage::JournalError>(())
+        },
+    )?;
+    Ok(bytes.ok_or("the run has rows")?)
+}
+
 #[test]
-fn startup_header_overflow_preflights_before_recovery_or_journal_changes() -> TestResult {
+fn startup_sets_each_run_over_the_row_limit_aside_without_journal_changes() -> TestResult {
     let dir = tempfile::tempdir()?;
     let service = startup_service(dir.path())?;
     let digest = WorkflowDigest::from_bytes([7; 32]);
@@ -194,15 +213,20 @@ fn startup_header_overflow_preflights_before_recovery_or_journal_changes() -> Te
     }
     let before = service.journal.events_for_run_full(RunId::new(1))?;
     let mut runtime = startup_runtime(&service)?;
-    let result = recover_startup(&service, &mut runtime, 2);
-    check_condition!(matches!(
-        result,
-        Err(
-            vb_storage::journal::startup_discovery::StartupDiscoveryError::RowLimitExceeded {
-                limit: 2
-            }
-        )
-    ));
+    let report = recover_startup(&service, &mut runtime, 2)?;
+    let reasons: Vec<_> = report
+        .set_aside
+        .iter()
+        .map(|left| (left.run.get(), left.reason.to_string()))
+        .collect();
+    let bytes = stored_bytes(&service, RunId::new(1))?;
+    let reason = format!(
+        "durable recovery failed: 3 rows with {bytes} bytes are more than one run may have"
+    );
+    check_assert_eq!(
+        reasons,
+        [(1, reason.clone()), (2, reason.clone()), (3, reason)]
+    );
     check_assert_eq!(service.journal.events_for_run_full(RunId::new(1))?, before);
     check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
     check_assert_eq!(STARTUP_HEADER_SCAN_LIMIT, 65_536);
@@ -390,37 +414,54 @@ fn startup_runtime_with_policy(
 }
 
 #[test]
-fn startup_recovers_journaled_admission_by_deriving_runtime_policy() -> TestResult {
+fn a_stored_run_keeps_its_admission_policy_whatever_the_server_serves() -> TestResult {
     let dir = tempfile::tempdir()?;
     let service = startup_service(dir.path())?;
     let run = RunId::new(61);
-    seed_startup_run_with_policy(&service, run, false, RuntimePolicy::Journaled)?;
-
-    // Detection adopts the persisted admission's policy rather than the Strict default.
-    let detected = detect_admission_policy(&service.journal)?;
-    check_assert_eq!(detected, RuntimePolicy::Journaled);
-
-    // A Strict runtime still rejects the journaled artifact (pin mismatch).
-    let mut strict_runtime = startup_runtime_with_policy(&service, RuntimePolicy::Strict)?;
-    let report = recover_startup(&service, &mut strict_runtime, STARTUP_HEADER_SCAN_LIMIT)?;
-    check_assert_eq!(report.set_aside.len(), 1);
-    check_assert_eq!(strict_runtime.list_active_runs(3, None).len(), 0);
-
-    // The derived-policy runtime recovers the same run end to end.
-    let mut derived = startup_runtime_with_policy(&service, RuntimePolicy::Journaled)?;
-    recover_startup(&service, &mut derived, STARTUP_HEADER_SCAN_LIMIT)?;
+    let ticket = seed_startup_run_with_policy(&service, run, true, RuntimePolicy::Journaled)?;
+    check_assert_eq!(
+        detect_admission_policy(&service.journal)?,
+        RuntimePolicy::Journaled
+    );
+    for policy in [RuntimePolicy::Strict, RuntimePolicy::Journaled] {
+        let mut runtime = startup_runtime_with_policy(&service, policy)?;
+        let report = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
+        check_assert_eq!(report.set_aside.len(), 0);
+        check_assert_eq!(runtime.lookup_pending_action_ticket(run, 0), ticket);
+    }
     Ok(())
 }
 
 #[test]
-fn startup_detect_fails_loudly_on_mixed_admission_policies() -> TestResult {
+fn new_submissions_follow_the_live_runs_and_are_strict_when_those_differ() -> TestResult {
     let dir = tempfile::tempdir()?;
     let service = startup_service(dir.path())?;
-    seed_startup_run_with_policy(&service, RunId::new(71), false, RuntimePolicy::Strict)?;
-    seed_startup_run_with_policy(&service, RunId::new(72), true, RuntimePolicy::Journaled)?;
-
-    let result = detect_admission_policy(&service.journal);
-    check_condition!(matches!(result, Err(IpcServiceError::MixedPolicies { .. })));
+    let seed =
+        |run, live, policy| seed_startup_run_with_policy(&service, RunId::new(run), live, policy);
+    check_assert_eq!(
+        detect_admission_policy(&service.journal)?,
+        RuntimePolicy::Strict
+    );
+    seed(71, false, RuntimePolicy::Journaled)?;
+    check_assert_eq!(
+        detect_admission_policy(&service.journal)?,
+        RuntimePolicy::Journaled
+    );
+    seed(72, false, RuntimePolicy::Strict)?;
+    check_assert_eq!(
+        detect_admission_policy(&service.journal)?,
+        RuntimePolicy::Strict
+    );
+    seed(73, true, RuntimePolicy::Journaled)?;
+    check_assert_eq!(
+        detect_admission_policy(&service.journal)?,
+        RuntimePolicy::Journaled
+    );
+    seed(74, true, RuntimePolicy::Strict)?;
+    check_assert_eq!(
+        detect_admission_policy(&service.journal)?,
+        RuntimePolicy::Strict
+    );
     Ok(())
 }
 
@@ -512,3 +553,6 @@ fn startup_sets_one_unrecoverable_run_aside_and_recovers_the_others() -> TestRes
     }
     Ok(())
 }
+
+#[path = "ipc_startup_recovery_tests/isolation.rs"]
+mod isolation;

@@ -16,6 +16,8 @@ pub struct RecoverRunCommand {
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,
     pub(crate) recovered_journal_bytes_written: Option<u64>,
     pub(crate) recovered_tenant: Option<vb_core::ids::TenantId>,
+    /// The policy this run is held to. Nothing means the policy of the shard.
+    pub(crate) policy: Option<vb_core::RuntimePolicy>,
 }
 
 impl RecoverRunCommand {
@@ -58,6 +60,7 @@ impl RecoverRunCommand {
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
             recovered_tenant: None,
+            policy: None,
         }
     }
 
@@ -119,6 +122,14 @@ impl RecoverRunCommand {
     pub(crate) fn with_recovered_tenant(mut self, tenant: Option<vb_core::ids::TenantId>) -> Self {
         self.recovered_tenant = tenant;
         self
+    }
+
+    #[must_use]
+    pub(crate) fn admitted_policy(&self) -> Option<vb_core::RuntimePolicy> {
+        match &self.admission {
+            RecoveredAdmissionKind::Historical(admission) => Some(admission.policy()),
+            RecoveredAdmissionKind::Unverified { .. } => None,
+        }
     }
 
     #[must_use]
@@ -190,6 +201,7 @@ impl RecoverRunCommand {
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
             recovered_tenant: None,
+            policy: None,
         })
     }
 }

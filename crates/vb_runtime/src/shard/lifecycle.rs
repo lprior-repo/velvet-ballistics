@@ -28,6 +28,7 @@ include!("lifecycle/chunk_001/resume.rs");
 include!("lifecycle/chunk_001/recover.rs");
 include!("lifecycle/chunk_001/recover_artifact.rs");
 include!("lifecycle/chunk_001/recover_quota.rs");
+include!("lifecycle/chunk_001/recover_forget.rs");
 include!("lifecycle/chunk_001/open_wait_restore.rs");
 include!("lifecycle/chunk_001/resume_helpers.rs");
 include!("lifecycle/chunk_001/completion.rs");
