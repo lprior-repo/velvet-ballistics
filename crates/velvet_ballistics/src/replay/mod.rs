@@ -6,6 +6,8 @@ mod event_to_json_tests;
 mod pristine_resume;
 #[cfg(test)]
 mod pristine_resume_tests;
+#[cfg(test)]
+mod replay_order_tests;
 
 use crate::app_impl::prelude::*;
 use crate::events::print_event;
@@ -55,7 +57,7 @@ fn replay_journal(
     output: OutputFormat,
 ) -> ExitCode {
     let mut tracker = vb_storage::recovery::ActionReplayTracker::new();
-    match vb_storage::recovery::recover_full_journal(journal, rid, &mut tracker, &[], &[]) {
+    match vb_storage::recovery::recover_run_for_plan(journal, rid, &mut tracker) {
         Ok(events) => write_replay_success(run_id, &events, output),
         Err(error) => write_replay_error(run_id, &error, output),
     }
@@ -119,7 +121,8 @@ fn write_replay_error(
 
 fn replay_error_exit_code(error: &vb_storage::recovery::RecoveryError) -> CliExitCode {
     match error {
-        vb_storage::recovery::RecoveryError::ReplayDivergence { .. } => {
+        vb_storage::recovery::RecoveryError::ReplayDivergence { .. }
+        | vb_storage::recovery::RecoveryError::ActionAbiMismatch { .. } => {
             CliExitCode::ReplayDivergence
         }
         _ => CliExitCode::StorageError,
