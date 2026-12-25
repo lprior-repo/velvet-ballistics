@@ -41,16 +41,13 @@ impl IpcServer {
         runtime: &mut Runtime,
         resolver: Option<&mut dyn WorkflowResolver>,
     ) -> Result<bool, IpcServerError> {
-        let registry = clone_registry(&self.poll)?;
         match self.read_client_request(token) {
             Ok(ReadProgress::Closed) => Ok(true),
             Ok(ReadProgress::Incomplete) => Ok(false),
             Ok(ReadProgress::Request(header)) => {
-                self.dispatch_request(ReadyRequest { token, header }, runtime, resolver, &registry)
+                self.dispatch_request(ReadyRequest { token, header }, runtime, resolver)
             }
-            Err(IpcServerError::FrameInvalid { source }) => {
-                self.reject_frame(token, source, &registry)
-            }
+            Err(IpcServerError::FrameInvalid { source }) => self.reject_frame(token, source),
             Err(error) => Err(error),
         }
     }
@@ -70,7 +67,6 @@ impl IpcServer {
         request: ReadyRequest,
         runtime: &mut Runtime,
         resolver: Option<&mut dyn WorkflowResolver>,
-        registry: &mio::Registry,
     ) -> Result<bool, IpcServerError> {
         let Some(client) = self.clients.get_mut(&request.token) else {
             return Ok(true);
@@ -80,17 +76,18 @@ impl IpcServer {
             super::frame_total_len(&request.header)?,
         )?;
         let response = dispatch_external_command(&request.header, &payload, runtime, resolver)?;
-        let close = queue_response(client, registry, request.token, &request.header, &response)?;
+        let close = queue_response(
+            client,
+            self.poll.registry(),
+            request.token,
+            &request.header,
+            &response,
+        )?;
         self.shutdown_requested |= matches!(response, IpcResponse::ShuttingDown);
         Ok(close)
     }
 
-    fn reject_frame(
-        &mut self,
-        token: usize,
-        source: IpcError,
-        registry: &mio::Registry,
-    ) -> Result<bool, IpcServerError> {
+    fn reject_frame(&mut self, token: usize, source: IpcError) -> Result<bool, IpcServerError> {
         if matches!(source, IpcError::InvalidMagic { .. }) {
             return Ok(true);
         }
@@ -101,7 +98,7 @@ impl IpcServer {
         let header = IpcFrameHeader::new(crate::IpcCommand::Health, 0, 0, 0);
         queue_response(
             client,
-            registry,
+            self.poll.registry(),
             token,
             &header,
             &super::frame_error_response(source),
@@ -122,12 +119,6 @@ impl IpcServer {
         client.write_ready = true;
         Ok(false)
     }
-}
-
-fn clone_registry(poll: &mio::Poll) -> Result<mio::Registry, IpcServerError> {
-    poll.registry()
-        .try_clone()
-        .map_err(|source| IpcServerError::PollFailed { source })
 }
 
 pub(super) fn writable_step(

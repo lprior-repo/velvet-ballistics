@@ -6,6 +6,8 @@ CancelRun|handle_cancel_run|active|direct|AcceptedRun:41|0|1|1|1|Alive|0|0|NA
 CancelRun|handle_cancel_run|active|socket|AcceptedRun:41|0|1|1|1|Alive|0|0|Continue
 CancelRun|handle_cancel_run|empty|direct|BadRequest|0|0|0|0|Alive|0|0|NA
 CancelRun|handle_cancel_run|empty|socket|BadRequest|0|0|0|0|Alive|0|0|Continue
+CancelRun|handle_cancel_run|unknown|direct|RuntimeErrorRunNotFound|0|0|0|0|Alive|0|0|NA
+CancelRun|handle_cancel_run|unknown|socket|RuntimeErrorRunNotFound|0|0|0|0|Alive|0|0|Continue
 CompleteAction|handle_complete_action|empty|direct|BadRequest|0|0|0|0|Alive|0|0|NA
 CompleteAction|handle_complete_action|empty|socket|BadRequest|0|0|0|0|Alive|0|0|Continue
 CompleteAction|handle_complete_action|valid|direct|BadRequest|0|0|0|0|Alive|0|0|NA

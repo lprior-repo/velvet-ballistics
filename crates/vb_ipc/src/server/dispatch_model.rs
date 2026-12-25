@@ -310,6 +310,6 @@ fn ipc_dispatch_replays_tlc_inputs() -> Check {
         );
         assert_eq!(snapshot(&runtime), (q2.parse()?, a2.parse()?), "{row}");
     }
-    assert_eq!(seen.len(), 64);
+    assert_eq!(seen.len(), 66);
     Ok(())
 }

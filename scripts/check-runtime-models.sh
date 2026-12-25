@@ -182,7 +182,7 @@ INVARIANTS Prefix SubmitAck CancelAck AtomicStop Recovery Restored
 PROPERTY Progress
 CFG
 
-check_model IpcDispatch 256 192 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
+check_model IpcDispatch 264 198 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT RefusalNoOp
@@ -479,6 +479,26 @@ PROPERTIES
     StopSafety
     TickAllProgress
     ShutdownProgress
+CFG
+
+check_model DeliverySettlement 71 30 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK DropWroteNothing OnlyFaultStops FinishedRunsHaveARow
+PROPERTY QueueDrains
+CFG
+
+check_model StartupIsolation 3923 2359 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Runs = {r1, r2, r3}
+INVARIANTS TypeOK StopHasACause Isolation ExpiryHappensOnce
+PROPERTY Progress
+CFG
+
+check_model ListenerAccept 1017 288 vb_ipc/tests/fixtures/listener_accept.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS Clients = 3 Faults = 2
+INVARIANTS TypeOK NothingForgotten
+PROPERTY Served
 CFG
 
 if [[ $mode == --update-fixture ]]; then

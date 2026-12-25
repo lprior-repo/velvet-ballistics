@@ -3,6 +3,7 @@
 mod ask_authority;
 pub mod completion_watermark;
 pub mod contract_validation;
+mod delivery;
 pub mod directive;
 mod fencing;
 mod fixed_timers;

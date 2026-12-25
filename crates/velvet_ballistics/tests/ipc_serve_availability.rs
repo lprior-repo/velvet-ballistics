@@ -1,0 +1,216 @@
+//! `ipc-serve` must refuse one bad request or one bad row, never stop serving.
+#![forbid(unsafe_code)]
+
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+use vb_ipc::client::IpcClient;
+use vb_ipc::{IpcCommand, IpcPayload, MaxPayloadBytes};
+
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+const START_LIMIT: Duration = Duration::from_secs(10);
+const POLL: Duration = Duration::from_millis(20);
+
+struct Server {
+    child: Child,
+    socket: PathBuf,
+}
+
+impl Server {
+    fn start(dir: &Path, name: &str) -> TestResult<Self> {
+        Self::start_limited(dir, name, None)
+    }
+
+    fn start_limited(dir: &Path, name: &str, descriptors: Option<u32>) -> TestResult<Self> {
+        let socket = dir.join(name);
+        let limit = descriptors.map_or_else(String::new, |count| format!("ulimit -n {count}; "));
+        let child = Command::new("sh")
+            .arg("-c")
+            .arg(format!("{limit}exec \"$0\" \"$@\""))
+            .arg(env!("CARGO_BIN_EXE_velvet-ballistics"))
+            .args(["ipc-serve", "--socket"])
+            .arg(&socket)
+            .arg("--db")
+            .arg(dir.join("db"))
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let mut server = Self { child, socket };
+        let started = Instant::now();
+        while started.elapsed() < START_LIMIT {
+            server.require_running("startup")?;
+            if server.health().is_ok() {
+                return Ok(server);
+            }
+            std::thread::sleep(POLL);
+        }
+        Err("server did not become healthy".into())
+    }
+
+    fn client(&self) -> TestResult<IpcClient> {
+        let client = IpcClient::connect(&self.socket)?;
+        client.set_read_timeout(Some(Duration::from_secs(5)))?;
+        Ok(client)
+    }
+
+    fn health(&self) -> TestResult {
+        let mut client = self.client()?;
+        client.health(1)?;
+        client.recv_response(MaxPayloadBytes::DEFAULT)?;
+        Ok(())
+    }
+
+    fn require_running(&mut self, stage: &str) -> TestResult {
+        let Some(status) = self.child.try_wait()? else {
+            return Ok(());
+        };
+        let mut message = String::new();
+        if let Some(mut stderr) = self.child.stderr.take() {
+            std::io::Read::read_to_string(&mut stderr, &mut message)?;
+        }
+        Err(format!(
+            "server stopped during {stage}: {status}: {}",
+            message.trim()
+        )
+        .into())
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        if self.child.kill().is_ok() {
+            drop(self.child.wait());
+        }
+    }
+}
+
+fn vb(args: &[&str], paths: &[(&str, &Path)]) -> TestResult {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"));
+    command.args(args);
+    for (flag, path) in paths {
+        command.arg(flag).arg(path);
+    }
+    let output = command.output()?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(format!("{args:?}: {}", String::from_utf8_lossy(&output.stderr)).into())
+}
+
+fn submit(dir: &Path, workflow: &str, durability: &str) -> TestResult {
+    let source = dir.join("workflow.yaml");
+    let input = dir.join("input.bin");
+    std::fs::write(&source, workflow)?;
+    std::fs::write(&input, [])?;
+    let source = source.to_str().ok_or("workflow path")?;
+    vb(
+        &["submit", source, "--durability", durability],
+        &[("--input-bin", &input), ("--db", &dir.join("db"))],
+    )
+}
+
+fn chain(steps: usize) -> String {
+    let mut text =
+        String::from("version: velvet-ballistics/v1\nname: chain\nwhen:\n  manual: {}\nsteps:\n");
+    for step in 0..steps {
+        text.push_str(&format!(
+            "  - id: s{step}\n    set:\n      output: v{step}\n      value: \"1\"\n"
+        ));
+    }
+    text.push_str("  - id: done\n    finish:\n      result: v0\n");
+    text
+}
+
+#[test]
+fn cancelling_an_unknown_run_leaves_the_server_running() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let mut server = Server::start(dir.path(), "s")?;
+    let mut client = server.client()?;
+    let payload = IpcPayload::CancelRun {
+        run_id: vb_core::RunId::new(987_654),
+    };
+    client.send_command(IpcCommand::CancelRun, 2, &payload)?;
+    let (_, response) = client.recv_response(MaxPayloadBytes::DEFAULT)?;
+    std::thread::sleep(Duration::from_millis(500));
+    server.require_running(&format!("cancel (reply {response:?})"))?;
+    server.health()
+}
+
+#[test]
+fn doctor_leaves_a_healthy_database_servable() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    drop(Server::start(dir.path(), "a")?);
+    vb(&["doctor"], &[("--db", &dir.path().join("db"))])?;
+    drop(Server::start(dir.path(), "b")?);
+    Ok(())
+}
+
+#[test]
+fn a_submission_without_durability_leaves_the_database_servable() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    submit(dir.path(), &chain(1), "none")?;
+    drop(Server::start(dir.path(), "a")?);
+    Ok(())
+}
+
+#[test]
+fn a_long_run_without_suspension_leaves_the_server_running() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    submit(dir.path(), &chain(400), "strict")?;
+    let mut server = Server::start(dir.path(), "a")?;
+    std::thread::sleep(Duration::from_secs(2));
+    server.require_running("a 400-step run")
+}
+
+#[test]
+fn a_short_strict_run_leaves_the_server_running() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    submit(dir.path(), &chain(20), "strict")?;
+    let mut server = Server::start(dir.path(), "a")?;
+    std::thread::sleep(Duration::from_secs(1));
+    server.require_running("a 20-step run")
+}
+
+fn signal(server: &Server, name: &str) -> TestResult {
+    let status = Command::new("kill")
+        .arg(name)
+        .arg(server.child.id().to_string())
+        .status()?;
+    status
+        .success()
+        .then_some(())
+        .ok_or_else(|| "kill failed".into())
+}
+
+#[test]
+fn suspending_and_continuing_the_server_leaves_it_running() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let mut server = Server::start(dir.path(), "s")?;
+    for _ in 0..10 {
+        signal(&server, "-STOP")?;
+        std::thread::sleep(Duration::from_millis(30));
+        signal(&server, "-CONT")?;
+        std::thread::sleep(Duration::from_millis(30));
+        server.require_running("suspend and continue")?;
+    }
+    server.health()
+}
+
+#[test]
+fn exhausting_file_descriptors_refuses_clients_and_then_recovers() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let mut server = Server::start_limited(dir.path(), "s", Some(64))?;
+    let mut held = Vec::new();
+    for _ in 0..100 {
+        if let Ok(stream) = std::os::unix::net::UnixStream::connect(&server.socket) {
+            held.push(stream);
+        }
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    server.require_running("descriptor exhaustion")?;
+    drop(held);
+    std::thread::sleep(Duration::from_millis(500));
+    server.require_running("recovery from descriptor exhaustion")?;
+    server.health()
+}

@@ -16,6 +16,7 @@ include!("impl_parts/chunk_001/dispatch.rs");
 include!("impl_parts/chunk_001/dispatch_submit.rs");
 include!("impl_parts/chunk_001/dispatch_gates.rs");
 include!("impl_parts/chunk_001/dispatch_control.rs");
+include!("impl_parts/chunk_001/dispatch_delivery.rs");
 include!("impl_parts/chunk_001/inspect_evidence.rs");
 include!("impl_parts/chunk_002.rs");
 include!("impl_parts/chunk_003.rs");
