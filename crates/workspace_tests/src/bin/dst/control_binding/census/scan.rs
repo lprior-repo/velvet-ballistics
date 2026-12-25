@@ -1,4 +1,5 @@
 use super::super::source::{excluded, scan_lenient};
+use super::effect::writes_shared_state;
 use std::collections::BTreeSet;
 use std::path::Path;
 use syn::{FnArg, ImplItem, Item, Pat, Type};
@@ -38,6 +39,7 @@ fn record(
     owner: &str,
     attrs: &[syn::Attribute],
     sig: &syn::Signature,
+    body: &syn::Block,
 ) {
     if excluded(attrs) || attrs.iter().any(|attr| attr.path().is_ident("test")) {
         return;
@@ -46,7 +48,7 @@ fn record(
     functions.push(Function {
         id: format!("{prefix}::{owner}{name}"),
         name,
-        mutator: mutating(sig),
+        mutator: mutating(sig) || writes_shared_state(sig, body),
     });
 }
 
@@ -79,7 +81,14 @@ fn items(
 ) -> Result<(), String> {
     for item in list {
         match item {
-            Item::Fn(item) => record(functions, prefix, scope, &item.attrs, &item.sig),
+            Item::Fn(item) => record(
+                functions,
+                prefix,
+                scope,
+                &item.attrs,
+                &item.sig,
+                &item.block,
+            ),
             Item::Impl(item) if !excluded(&item.attrs) => {
                 let owner = format!(
                     "{scope}{}::",
@@ -88,7 +97,14 @@ fn items(
                 for member in &item.items {
                     match member {
                         ImplItem::Fn(method) => {
-                            record(functions, prefix, &owner, &method.attrs, &method.sig);
+                            record(
+                                functions,
+                                prefix,
+                                &owner,
+                                &method.attrs,
+                                &method.sig,
+                                &method.block,
+                            );
                         }
                         ImplItem::Macro(mac) => refuse_macro(prefix, &mac.attrs, &mac.mac)?,
                         _ => {}
@@ -99,8 +115,10 @@ fn items(
                 let owner = format!("{scope}{}::", item.ident);
                 for member in &item.items {
                     match member {
-                        syn::TraitItem::Fn(method) if method.default.is_some() => {
-                            record(functions, prefix, &owner, &method.attrs, &method.sig);
+                        syn::TraitItem::Fn(method) => {
+                            if let Some(body) = &method.default {
+                                record(functions, prefix, &owner, &method.attrs, &method.sig, body);
+                            }
                         }
                         syn::TraitItem::Macro(mac) => refuse_macro(prefix, &mac.attrs, &mac.mac)?,
                         _ => {}

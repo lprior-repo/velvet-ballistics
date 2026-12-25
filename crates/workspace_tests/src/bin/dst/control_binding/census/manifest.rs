@@ -2,14 +2,34 @@ use super::scan::functions;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Class {
+    /// A model describes these functions and a replay runs some of them.
+    Bound,
+    /// No state of a run changes here; the reason says why.
+    Excluded,
+    /// State changes here and nothing checks it against a model.
+    Uncovered,
+}
+
 pub(super) struct Row {
     pub(super) key: String,
-    pub(super) bound: bool,
+    pub(super) class: Class,
     pub(super) tla: String,
     pub(super) test: String,
     pub(super) reason: String,
     pub(super) count: usize,
     pub(super) digest: String,
+}
+
+impl Row {
+    pub(super) fn bound(&self) -> bool {
+        self.class == Class::Bound
+    }
+
+    pub(super) fn is_excluded(&self) -> bool {
+        self.class == Class::Excluded
+    }
 }
 
 pub(super) fn parse(text: &str) -> Result<Vec<Row>, String> {
@@ -23,9 +43,10 @@ pub(super) fn parse(text: &str) -> Result<Vec<Row>, String> {
                 number.saturating_add(1)
             ));
         };
-        let bound = match class {
-            "bound" => true,
-            "excluded" => false,
+        let class = match class {
+            "bound" => Class::Bound,
+            "excluded" => Class::Excluded,
+            "uncovered" => Class::Uncovered,
             other => return Err(format!("census row {key} has unknown class {other}")),
         };
         if !keys.insert(key.to_owned()) {
@@ -33,7 +54,7 @@ pub(super) fn parse(text: &str) -> Result<Vec<Row>, String> {
         }
         rows.push(Row {
             key: key.to_owned(),
-            bound,
+            class,
             tla: tla.to_owned(),
             test: test.to_owned(),
             reason: reason.to_owned(),
@@ -48,7 +69,7 @@ pub(super) fn parse(text: &str) -> Result<Vec<Row>, String> {
 
 pub(super) fn validate(root: &Path, rows: &[Row], required: &str) -> Result<(), String> {
     for row in rows {
-        if row.bound {
+        if row.bound() {
             let known = ["specs/tla", "specs"]
                 .iter()
                 .any(|dir| root.join(dir).join(format!("{}.tla", row.tla)).is_file());
@@ -65,7 +86,10 @@ pub(super) fn validate(root: &Path, rows: &[Row], required: &str) -> Result<(), 
                 ));
             }
         } else if row.reason == "-" || row.reason.is_empty() || row.tla != "-" || row.test != "-" {
-            return Err(format!("census exclusion {} needs only a reason", row.key));
+            return Err(format!(
+                "census row {} without a model needs only a reason",
+                row.key
+            ));
         }
     }
     Ok(())
@@ -169,10 +193,19 @@ pub(super) fn mutators(root: &Path) -> Result<Vec<(String, String)>, String> {
 pub(super) fn render(rows: &[Row], assigned: &[Vec<&str>]) -> String {
     let mut text = String::new();
     for (row, ids) in rows.iter().zip(assigned) {
-        let (class, tla, test, reason) = if row.bound {
+        let (class, tla, test, reason) = if row.bound() {
             ("bound", row.tla.as_str(), row.test.as_str(), "-")
         } else {
-            ("excluded", "-", "-", row.reason.as_str())
+            (
+                if row.is_excluded() {
+                    "excluded"
+                } else {
+                    "uncovered"
+                },
+                "-",
+                "-",
+                row.reason.as_str(),
+            )
         };
         text.push_str(&format!(
             "{}\t{class}\t{tla}\t{test}\t{reason}\t{}\t{}\n",

@@ -1,4 +1,6 @@
-use super::manifest::{Row, assign, fingerprint, parse, validate, verify};
+use super::effect::writes_shared_state;
+use super::executed::Executed;
+use super::manifest::{Row, assign, fingerprint, mutators, parse, validate, verify};
 use super::scan::{mutating, refuse_macro};
 
 #[test]
@@ -138,4 +140,145 @@ fn mutating_signatures_include_receivers_and_named_mutable_borrows() {
     assert!(mutating(&method.sig));
     let shared: syn::ImplItemFn = syn::parse_str("fn f(&self) {}").expect("method");
     assert!(!mutating(&shared.sig));
+}
+
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+#[test]
+fn a_bound_row_needs_a_function_that_its_replay_was_seen_to_run() {
+    let rows = rows("a/\tbound\tDriveBudget\treplay\t-\t2\t-\nb/\tuncovered\t-\t-\twhy\t1\t-\n");
+    let ids = ids(&[("a/x.rs::f", "f"), ("a/x.rs::g", "g"), ("b/y.rs::h", "h")]);
+    let assigned = assign(&rows, &ids).expect("assigned");
+    for (ledger, accepted) in [
+        ("replay\ta/x.rs::f\n", true),
+        ("", false),
+        ("other\ta/x.rs::f\n", false),
+        ("replay\ta/x.rs::f\nreplay\tb/y.rs::h\n", false),
+        ("replay\ta/x.rs::f\nreplay\ta/x.rs::gone\n", false),
+    ] {
+        let text = format!("measured\t{COMMIT}\n{ledger}");
+        let executed = Executed::parse(&text).expect("ledger");
+        assert_eq!(
+            executed.verify(&rows, &assigned).is_ok(),
+            accepted,
+            "{ledger}"
+        );
+    }
+    let text = format!("measured\t{COMMIT}\nreplay\ta/x.rs::f\n");
+    let executed = Executed::parse(&text).expect("ledger");
+    assert!(executed.ran("replay", "a/x.rs::f"));
+    assert!(!executed.ran("replay", "a/x.rs::g"));
+}
+
+#[test]
+fn a_ledger_names_its_commit_and_repeats_nothing() {
+    assert!(Executed::parse("replay\ta/x.rs::f\n").is_err());
+    assert!(Executed::parse("measured\tmain\n").is_err());
+    let twice = format!("measured\t{COMMIT}\nreplay\tf\nreplay\tf\n");
+    assert!(Executed::parse(&twice).is_err());
+}
+
+#[test]
+fn an_uncovered_row_needs_a_reason_and_names_no_model() {
+    let root = crate::runner::root();
+    let honest = rows("a/\tuncovered\t-\t-\tno model of leases\t1\t-\n");
+    validate(root, &honest, "").expect("reason");
+    for text in [
+        "a/\tuncovered\t-\t-\t-\t1\t-\n",
+        "a/\tuncovered\tDriveBudget\t-\twhy\t1\t-\n",
+        "a/\tuncovered\t-\treplay\twhy\t1\t-\n",
+    ] {
+        assert!(validate(root, &rows(text), "replay\n").is_err(), "{text}");
+    }
+}
+
+#[test]
+fn writes_through_a_shared_borrow_are_seen() {
+    let shared = |source: &str| -> bool {
+        let method: syn::ImplItemFn = syn::parse_str(source).expect("method");
+        writes_shared_state(&method.sig, &method.block)
+    };
+    for source in [
+        "fn delete_events(&self, run: RunId) { self.events.remove(run); }",
+        "fn put(&self, key: Key) { self.headers.insert(key, 1)?; }",
+        "fn commit(self) { self.batch.commit() }",
+        "fn close(&self) { let mut state = self.state.lock()?; state.shutdown = true; }",
+        "fn count(&self) { self.total.fetch_add(1, Relaxed); }",
+        "fn stage(batch: WriteBatch) { helper(batch) }",
+        "fn submit(&self) { self.sender.try_send(command) }",
+    ] {
+        assert!(shared(source), "{source}");
+    }
+    for source in [
+        "fn read(&self) -> u64 { self.total.load(Relaxed) }",
+        "fn names(&self) -> Vec<u8> { let mut out = Map::new(); out.insert(1, 2); out }",
+        "fn take(self) { self.items.insert(1); }",
+    ] {
+        assert!(!shared(source), "{source}");
+    }
+}
+
+/// Each of these writes durable or shared state without `&mut` in its signature.
+/// A wrapper that only calls one of them is not listed: the write is here.
+#[test]
+fn known_shared_writers_are_in_the_census() {
+    let found = mutators(crate::runner::root()).expect("mutators");
+    for (file, name) in [
+        ("vb_storage/batch/commit.rs", "commit"),
+        ("vb_storage/batch/commit.rs", "commit_locked"),
+        ("vb_storage/journal/append/ops.rs", "append_strict"),
+        ("vb_storage/journal/append/ops.rs", "append_strict_batch"),
+        (
+            "vb_storage/journal/append/ops.rs",
+            "append_runtime_admission_batch",
+        ),
+        ("vb_storage/journal/internal.rs", "append_unfsynced"),
+        ("vb_storage/journal/append.rs", "persist_strict"),
+        (
+            "vb_storage/journal/emergency_deny.rs",
+            "activate_emergency_deny",
+        ),
+        ("vb_storage/journal/artifact_acceptance.rs", "commit_batch"),
+        ("vb_storage/queue/writer.rs", "enqueue"),
+        (
+            "vb_storage/queue/writer/flush.rs",
+            "flush_batch_with_durability",
+        ),
+        ("vb_storage/queue/writer/flush.rs", "commit_prepared"),
+        (
+            "vb_storage/queue/writer/group.rs",
+            "enqueue_batch_with_inputs",
+        ),
+        ("vb_storage/queue/writer/shutdown.rs", "close_admission"),
+        (
+            "vb_storage/inputs/submission.rs",
+            "commit_run_submission_validated",
+        ),
+        ("vb_storage/snapshots.rs", "put_snapshot"),
+        ("vb_storage/headers.rs", "put_run_header"),
+        ("vb_storage/indexes.rs", "put_status_index"),
+        ("vb_storage/indexes.rs", "delete_action_index"),
+        ("vb_storage/artifacts.rs", "remove_artifact"),
+        ("vb_storage/blobs.rs", "trim_blob"),
+        ("vb_runtime/quota.rs", "reserve"),
+        ("vb_runtime/quota.rs", "release"),
+        ("vb_runtime/quota.rs", "set_limits"),
+        (
+            "vb_runtime/action_queue/queue.rs",
+            "enqueue_with_backpressure_warning_outcome",
+        ),
+        ("vb_runtime/action_queue/queue.rs", "dequeue"),
+        (
+            "vb_runtime/journal/chunk_002.rs",
+            "append_runtime_event_batch",
+        ),
+        ("vb_ipc/ingress.rs", "submit_to_sender"),
+    ] {
+        assert!(
+            found
+                .iter()
+                .any(|(id, function)| function == name && id.starts_with(&format!("{file}::"))),
+            "{file} {name}"
+        );
+    }
 }

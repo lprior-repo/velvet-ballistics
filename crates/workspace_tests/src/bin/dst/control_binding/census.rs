@@ -1,6 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::path::Path;
 
+mod effect;
+mod executed;
 mod manifest;
 mod scan;
 #[cfg(test)]
@@ -13,44 +15,83 @@ pub(super) struct Binding {
     pub(super) verification: String,
 }
 
+use executed::Executed;
 use manifest::{assign, mutators, parse, render, validate, verify};
 
+const CENSUS: &str = include_str!("../census.tsv");
+const REQUIRED: &str = include_str!("../required.txt");
+const EXECUTED: &str = include_str!("../census_executed.tsv");
+
+/// The functions that a model row and a replay really speak for: the row names
+/// both, and the replay was measured to run the function. The rest of a bound
+/// row is uncovered, and `counts` says how much that is.
 pub(super) fn bindings(root: &Path) -> Result<Vec<Binding>, String> {
-    let rows = parse(include_str!("../census.tsv"))?;
-    validate(root, &rows, include_str!("../required.txt"))?;
+    let rows = parse(CENSUS)?;
+    validate(root, &rows, REQUIRED)?;
     let ids = mutators(root)?;
     let assigned = assign(&rows, &ids)?;
     verify(&rows, &assigned)?;
-    let names: BTreeMap<&str, &str> = ids
+    let executed = Executed::parse(EXECUTED)?;
+    executed.verify(&rows, &assigned)?;
+    let bindings = rows
         .iter()
-        .map(|(id, name)| (id.as_str(), name.as_str()))
+        .zip(assigned)
+        .filter(|(row, _)| row.bound())
+        .flat_map(|(row, functions)| {
+            functions
+                .into_iter()
+                .filter(|function| executed.ran(&row.test, function))
+                .map(|function| Binding {
+                    source_id: function.to_owned(),
+                    census_key: row.key.clone(),
+                    model: row.tla.clone(),
+                    verification: row.test.clone(),
+                })
+        })
         .collect();
-    let mut bindings = Vec::new();
-    for (row, row_ids) in rows.iter().zip(assigned) {
-        if !row.bound {
-            continue;
-        }
-        for source_id in row_ids {
-            if !names.contains_key(source_id) {
-                return Err(format!(
-                    "census row {} assigned unknown mutator {source_id}",
-                    row.key
-                ));
-            }
-            bindings.push(Binding {
-                source_id: source_id.to_owned(),
-                census_key: row.key.clone(),
-                model: row.tla.clone(),
-                verification: row.test.clone(),
-            });
-        }
-    }
     Ok(bindings)
 }
 
+/// How many state-changing functions have a replay that runs them, how many
+/// have none, and how many are excluded with a reason.
+pub(super) fn counts(root: &Path) -> Result<String, String> {
+    let bound = bindings(root)?;
+    let covered: BTreeSet<&str> = bound.iter().map(|b| b.source_id.as_str()).collect();
+    let rows = parse(CENSUS)?;
+    let ids = mutators(root)?;
+    let excluded: usize = rows
+        .iter()
+        .zip(assign(&rows, &ids)?)
+        .filter(|(row, _)| row.is_excluded())
+        .map(|(_, functions)| functions.len())
+        .sum();
+    let uncovered = ids
+        .len()
+        .saturating_sub(covered.len())
+        .saturating_sub(excluded);
+    Ok(format!(
+        "covered\t{}\nuncovered\t{uncovered}\nexcluded\t{excluded}\n",
+        covered.len()
+    ))
+}
+
+/// The functions that a measurement must look for: replay, then function.
+pub(super) fn claims(root: &Path) -> Result<String, String> {
+    let rows = parse(CENSUS)?;
+    validate(root, &rows, REQUIRED)?;
+    let ids = mutators(root)?;
+    let mut text = String::new();
+    for (row, functions) in rows.iter().zip(assign(&rows, &ids)?) {
+        for function in functions.into_iter().filter(|_| row.bound()) {
+            text.push_str(&format!("{}\t{function}\n", row.test));
+        }
+    }
+    Ok(text)
+}
+
 pub(super) fn sync(root: &Path) -> Result<String, String> {
-    let rows = parse(include_str!("../census.tsv"))?;
-    validate(root, &rows, include_str!("../required.txt"))?;
+    let rows = parse(CENSUS)?;
+    validate(root, &rows, REQUIRED)?;
     let ids = mutators(root)?;
     let assigned = assign(&rows, &ids)?;
     Ok(render(&rows, &assigned))
