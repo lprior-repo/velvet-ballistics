@@ -39,6 +39,22 @@ impl RuntimeJournal for Journal {
 
     fn append_sequenced_batch(&self, events: &[E], seq: EventSeq) -> RuntimeResult<()> {
         assert!(events.iter().all(|event| event.run_id() == RUN));
+        let failure_with_checkpoint = match events {
+            [
+                E::ActionFailed { .. },
+                E::RunFailed { .. },
+                E::RetryCheckpoint {
+                    attempt: 2,
+                    payload,
+                    payload_digest,
+                    ..
+                },
+            ] => blake3::hash(payload).as_bytes() == payload_digest,
+            _ => false,
+        };
+        if failure_with_checkpoint {
+            return self.offer("FK", events, seq);
+        }
         let code = match events {
             [
                 E::RunSubmitted { .. },
@@ -95,16 +111,24 @@ impl RuntimeJournal for Journal {
                 });
             }
         };
+        let mut buffer = [0_u8; 4];
+        self.offer(code.encode_utf8(&mut buffer), events, seq)
+    }
+
+}
+
+impl Journal {
+    fn offer(&self, codes: &str, events: &[E], seq: EventSeq) -> RuntimeResult<()> {
         let mut history = self
             .history
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?;
-        history.offered.push(code);
-        if matches!(code, 'S' | 'C' | 'F') && std::mem::take(&mut history.refuse) {
+        history.offered.push_str(codes);
+        if codes.starts_with(['S', 'C', 'F']) && std::mem::take(&mut history.refuse) {
             return Err(FULL);
         }
         self.inner.append_sequenced_batch(events, seq)?;
-        history.accepted.push(code);
+        history.accepted.push_str(codes);
         Ok(())
     }
 }
