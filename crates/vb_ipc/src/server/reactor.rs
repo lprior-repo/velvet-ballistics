@@ -123,7 +123,7 @@ impl IpcServer {
         }
         self.accept_deferred = false;
         for _ in 0..MAX_CLIENTS {
-            let accepted = self.listener.accept();
+            let accepted = accept_stream(&self.listener);
             if !self.accept_step(accepted)? {
                 break;
             }
@@ -133,11 +133,11 @@ impl IpcServer {
 
     fn accept_step(
         &mut self,
-        accepted: std::io::Result<(mio::net::UnixStream, std::os::unix::net::SocketAddr)>,
+        accepted: std::io::Result<mio::net::UnixStream>,
     ) -> Result<bool, IpcServerError> {
         let step = listener_policy::next(accept_outcome(&accepted));
         match (step, accepted) {
-            (AcceptStep::Admit, Ok((stream, _))) => {
+            (AcceptStep::Admit, Ok(stream)) => {
                 self.admit_client(stream);
                 Ok(true)
             }
@@ -173,9 +173,7 @@ impl IpcServer {
         if self.clients.len() >= MAX_CLIENTS {
             return Err(IpcServerError::TooManyClients);
         }
-        let (stream, _) = self
-            .listener
-            .accept()
+        let stream = accept_stream(&self.listener)
             .map_err(|source| IpcServerError::AcceptFailed { source })?;
         self.register_client(stream)
     }
@@ -267,6 +265,16 @@ impl IpcServer {
             self.last_client_error = Some(IpcServerError::PollFailed { source });
         }
     }
+}
+
+/// The accept call of mio 1.2 decodes the address of the peer and panics when a
+/// path fills all 108 bytes of it. The standard library only stores the address.
+fn accept_stream(
+    listener: &std::os::unix::net::UnixListener,
+) -> std::io::Result<mio::net::UnixStream> {
+    let (stream, _) = listener.accept()?;
+    stream.set_nonblocking(true)?;
+    Ok(mio::net::UnixStream::from_std(stream))
 }
 
 fn accept_outcome<T>(accepted: &std::io::Result<T>) -> AcceptOutcome {

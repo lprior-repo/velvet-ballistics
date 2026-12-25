@@ -57,7 +57,7 @@ pub struct IpcServer {
     socket_path: std::path::PathBuf,
     socket_identity: (u64, u64),
     poll: mio::Poll,
-    listener: mio::net::UnixListener,
+    listener: std::os::unix::net::UnixListener,
     events: mio::Events,
     clients: std::collections::HashMap<usize, ClientConnection>,
     next_token: usize,
