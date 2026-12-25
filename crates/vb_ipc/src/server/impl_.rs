@@ -184,6 +184,7 @@ impl IpcServer {
             shutdown_requested: false,
             idle_timeout: Self::DEFAULT_IDLE_TIMEOUT,
             rejected_clients: 0,
+            displaced_clients: 0,
             last_client_error: None,
             #[cfg(test)]
             test_poll_result: None,
