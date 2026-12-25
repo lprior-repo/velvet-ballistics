@@ -1,11 +1,11 @@
 #![forbid(unsafe_code)]
 
+#[path = "dst-verus/callers.rs"]
+mod callers;
 #[path = "dst-verus/identity.rs"]
 mod identity;
 #[path = "dst-verus/kernel.rs"]
 mod kernel;
-#[path = "dst-verus/replay_tracker.rs"]
-mod replay_tracker;
 #[path = "dst-verus/retry.rs"]
 mod retry;
 #[path = "dst-verus/terminal.rs"]
@@ -521,9 +521,6 @@ fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
         "runtime" => runtime(Path::new(caller), &source),
         "retry" => retry::check(Path::new(caller), &source),
         "retry_identity" => retry::identity(Path::new(caller), &source),
-        "replay_tracker" => {
-            replay_tracker::check(Path::new(caller), Path::new(proof), Path::new(body))
-        }
         "signal_mark" => signal_mark(Path::new(caller), &source),
         "step_budget" => step_budget(Path::new(caller), &source),
         "identity" => identity::check(Path::new(caller), &source),
@@ -658,6 +655,9 @@ fn run(args: &[String]) -> Check {
             writer::check(queue.as_ref(), parent.as_ref(), flush.as_ref())
         }
         [cmd, label, caller, proof, body] if cmd == "source" => source(label, caller, proof, body),
+        [cmd, root, pins, kernel] if cmd == "callers" => {
+            callers::check(root.as_ref(), pins.as_ref(), kernel.as_ref())
+        }
         [cmd, label, proof, names @ ..] if cmd == "report" => report(label, proof, names),
         [cmd, body] if cmd == "failure" => failure(body),
         _ => Err("invalid dst-verus arguments".into()),

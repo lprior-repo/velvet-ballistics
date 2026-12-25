@@ -17,8 +17,6 @@ if [[ ! -d "${VERIFICATION_DIR}" ]]; then
     exit 2
 fi
 
-vacuum_files=()
-weak_files=()
 strong_files=()
 
 verify_queue_selection() {
@@ -117,9 +115,6 @@ kernel="$storage/recovery/retry_identity_kernel.rs"
 check_binding source retry_identity "$storage/recovery/retry_authority.rs" "$proof" "$kernel"
 verify_production_body retry_identity "$proof" "$kernel" production::accepts retry_identity_contract
 strong_files+=("verification/verus/retry_identity.rs")
-proof="$VERIFICATION_DIR/idempotency_replay_tracker.rs"
-mirror="$VERIFICATION_DIR/production_inner/action_replay_tracker_production.rs"
-check_binding source replay_tracker "$storage/recovery/retry_authority.rs" "$proof" "$mirror"
 core="$REPO_ROOT/crates/vb_core/src"
 proof="$VERIFICATION_DIR/step_state_machine.rs"
 check_binding source signal_mark "$core/engine/step.rs" "$proof" "$core/engine/signals/outcome.rs"
@@ -144,14 +139,20 @@ verify_production_body payload "$proof" "$ipc/bounded/limits.rs" \
     limits::check admission increasing_limit
 strong_files+=("verification/verus/ipc_capacity_bounds.rs")
 
+# A proof whose kernel is a file of its own. The pins in callers/<proof>.rs hold
+# every production function that uses the kernel.
 verify_kernel() {
-    local proof="$VERIFICATION_DIR/$1.rs" caller="$REPO_ROOT/crates/$2" body="$REPO_ROOT/crates/$3"
+    local proof="$VERIFICATION_DIR/$1.rs" pins="$VERIFICATION_DIR/callers/$1.rs"
+    local caller="$REPO_ROOT/crates/$2" body="$REPO_ROOT/crates/$3"
     shift 3
     check_binding source kernel "$caller" "$proof" "$body" || return 1
+    check_binding callers "$REPO_ROOT" "$pins" "$body" || return 1
     verify_production_body kernel "$proof" "$body" "$@" || return 1
     strong_files+=("${proof#"$REPO_ROOT"/}")
+    pinned+=("${pins#"$REPO_ROOT"/}")
 }
 
+pinned=()
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle drain torn_refusal_stops
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \
@@ -167,61 +168,38 @@ verify_kernel lane_rearm vb_core/src/engine/signals.rs vb_core/src/engine/signal
 verify_kernel resume_decision vb_runtime/src/shard/mod.rs vb_runtime/src/shard/resume_decision.rs \
     resume_decision::resume_decision decide live_suspension_is_never_driven
 verify_kernel startup_discovery_decision vb_storage/src/journal/startup_discovery.rs \
-    vb_storage/src/journal/startup_discovery/decision.rs decision::charges_live charged_total charges_live_budget
+    vb_storage/src/journal/startup_discovery/decision.rs decision::charge_for charged_total
 verify_kernel step_edge vb_core/src/workflow/mod.rs vb_core/src/workflow/step_edge.rs \
     step_edge::step_edge_allowed replay
+verify_kernel value_store_invariant vb_core/src/value_store.rs vb_core/src/value_store/arena_cap.rs \
+    arena_cap::has_room insert_each
+verify_kernel step_offset vb_core/src/ids/mod.rs vb_core/src/ids/offset.rs offset::forward walk
+verify_kernel replay_sequence vb_storage/src/codec/mod.rs vb_storage/src/codec/sequence.rs \
+    sequence::judge sequence::successor replay
+verify_kernel idempotency_decision vb_storage/src/admission.rs vb_storage/src/admission/repeat_safety.rs \
+    repeat_safety::admits admit_artifact
+verify_kernel recovery_verification vb_storage/src/recovery/types/mod.rs \
+    vb_storage/src/recovery/types/cannot_resume_reason.rs \
+    unsupported::RecoveryCannotResumeState::priority_class resume_verdict
+verify_kernel capability_artifact_model vb_runtime/src/admission.rs vb_runtime/src/admission/decision.rs \
+    decision::digests decision::certificate_is_current decision::grants_nothing_extra admit_run
+verify_kernel idempotency_replay_tracker vb_storage/src/recovery/retry_authority.rs \
+    vb_storage/src/recovery/invocation_kernel.rs invocation::may_issue_again invocation::settled \
+    invocation::continues invocation::dispatches invocation::look_back crossed_loop issued_again
+verify_kernel error_parity vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
+    vb_compile/src/mod_compile_lowering/generic_body_values.rs \
+    production::keep_last production::strip_type production::checked_sum
 
-manifest=$(mktemp)
-trap 'rm -f -- "$manifest"' EXIT
-find "$VERIFICATION_DIR" -type f -name '*.rs' -print0 > "$manifest"
-while IFS= read -r -d '' file; do
-    rel="${file#${REPO_ROOT}/}"
+# Every other Rust file here is a claim about production that nothing checks.
+listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
+unbound=()
+while IFS= read -r file; do
+    [[ " ${strong_files[*]} ${pinned[*]} " == *" $file "* ]] || unbound+=("$file")
+done <<<"$listing"
 
-    for direct in "${strong_files[@]}"; do
-        if [[ $rel == "$direct" ]]; then
-            continue 2
-        fi
-    done
-
-
-    grep -zEq '(^|[[:space:]{;])(pub([[:space:]]*\([^)]*\))?[[:space:]]+)?proof[[:space:]]+fn[[:space:]]' "$file" || {
-        status=$?
-        if (( status != 1 )); then exit "$status"; fi
-        continue
-    }
-
-    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${file}" \
-       && grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
-        weak_files+=("${rel}")
-        continue
-    fi
-
-    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*production_inner/' "${file}" \
-       && grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
-        weak_files+=("${rel}")
-        continue
-    fi
-
-    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"extern_[^"]*\.rs"' "${file}"; then
-        extern_file="$(grep -oE 'extern_[a-zA-Z0-9_]+\.rs' "${file}" | head -1 || true)"
-        if [[ -n "${extern_file}" && -f "${VERIFICATION_DIR}/${extern_file}" ]]; then
-            if grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
-                if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${VERIFICATION_DIR}/${extern_file}" \
-                   || grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*production_inner/' "${VERIFICATION_DIR}/${extern_file}"; then
-                    weak_files+=("${rel}")
-                    continue
-                fi
-            fi
-        fi
-    fi
-
-    vacuum_files+=("${rel}")
-done < "$manifest"
-
-printf "  STRONG (verified production bodies): %d\n" "${#strong_files[@]}"
-printf "  WEAK (assumed contracts or mirrors): %d\n" "${#weak_files[@]}"
-printf "  VACUUM (no production binding): %d\n" "${#vacuum_files[@]}"
-if (( ${#vacuum_files[@]} > 0 )); then
-    printf 'Unbound proof: %s\n' "${vacuum_files[@]}" >&2
+printf '  Proofs that compile the production body: %d\n' "${#strong_files[@]}"
+printf '  Of these, with every production use pinned here: %d\n' "${#pinned[@]}"
+if (( ${#unbound[@]} > 0 )); then
+    printf 'Unbound proof: %s\n' "${unbound[@]}" >&2
     exit 1
 fi

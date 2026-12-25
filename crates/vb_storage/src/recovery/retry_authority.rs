@@ -1,5 +1,7 @@
 use super::{ActionReplayTracker, ActionScheduleEvidence, RecoveryError, RecoveryResult};
 use crate::retry_timer::RetryTimerV1;
+#[path = "invocation_kernel.rs"]
+mod invocation_kernel;
 #[path = "retry_identity_kernel.rs"]
 mod retry_identity_kernel;
 
@@ -36,11 +38,12 @@ impl ActionReplayTracker {
         let Some(old) = self.scheduled_tickets.get(&key) else {
             return;
         };
-        if self.is_settled(key, old.ticket)
-            && continues_schedule(old, prefix.last(), event)
-            && dispatches(plan, *ticket, old)
-            && crossed_loop(prefix, plan, old.ticket)
-        {
+        if invocation_kernel::may_issue_again(
+            self.is_settled(key, old.ticket),
+            continues_schedule(old, prefix.last(), event),
+            dispatches(plan, *ticket, old),
+            crossed_loop(prefix, plan, old.ticket),
+        ) {
             self.completed.remove(&key);
             self.failed.remove(&key);
             self.completed_envelopes.remove(&key);
@@ -51,13 +54,14 @@ impl ActionReplayTracker {
     /// The last invocation of this step is over: it completed, or it failed with
     /// no retry outstanding.
     fn is_settled(&self, key: (ActionId, StepIdx), old: ActionTicket) -> bool {
-        if self.failed.contains(&key) {
-            !self.completed.contains(&key) && !self.retry_attempts.contains_key(&key)
-        } else {
+        invocation_kernel::settled(
+            self.failed.contains(&key),
+            self.completed.contains(&key),
+            self.retry_attempts.contains_key(&key),
             self.completed_envelopes
                 .get(&key)
-                .is_some_and(|end| end.ticket == old)
-        }
+                .is_some_and(|end| end.ticket == old),
+        )
     }
 
     pub(crate) fn authorize_retry(&mut self, timer: &RetryTimerV1) -> RecoveryResult<()> {
@@ -141,19 +145,32 @@ fn continues_schedule(
     else {
         return false;
     };
-    *scheduled_run == *run
-        && ticket.run == *run
-        && ticket.step == *step
-        && start.get().checked_add(1) == Some(seq.get())
-        && ticket.run_attempt == *attempt
-        && ticket.run_attempt == old.ticket.run_attempt
-        && ticket.run == old.ticket.run
-        && ticket.attempt == old.ticket.attempt.max(1)
-        && ticket.capacity == old.ticket.capacity
-        && ticket.seq > old.ticket.seq
-        && old.input == *input
-        && old.output == *output
-        && old.action_abi_digest == *action_abi_digest
+    invocation_kernel::continues(
+        invocation_kernel::Start {
+            run: run.get(),
+            step: step.get(),
+            run_attempt: *attempt,
+            row: start.get(),
+        },
+        seq.get(),
+        schedule(*ticket),
+        schedule(old.ticket),
+        *scheduled_run == *run
+            && old.input == *input
+            && old.output == *output
+            && old.action_abi_digest == *action_abi_digest,
+    )
+}
+
+fn schedule(ticket: ActionTicket) -> invocation_kernel::Schedule {
+    invocation_kernel::Schedule {
+        run: ticket.run.get(),
+        step: ticket.step.get(),
+        run_attempt: ticket.run_attempt,
+        attempt: ticket.attempt,
+        capacity: ticket.capacity,
+        sequence: ticket.seq.get(),
+    }
 }
 
 fn dispatches(
@@ -161,12 +178,18 @@ fn dispatches(
     ticket: ActionTicket,
     old: &ActionScheduleEvidence,
 ) -> bool {
-    vb_core::action::action_ticket_has_valid_key(ticket)
-        && plan.node(ticket.step).is_some_and(|node| {
-            node.output.slot() == Some(old.output)
-                && matches!(node.kind, vb_core::CompiledNodeKind::Do { action, input }
-                    if action == ticket.action && input == old.input)
-        })
+    let Some(node) = plan.node(ticket.step) else {
+        return false;
+    };
+    let vb_core::CompiledNodeKind::Do { action, input } = node.kind else {
+        return false;
+    };
+    invocation_kernel::dispatches(
+        vb_core::action::action_ticket_has_valid_key(ticket),
+        action == ticket.action,
+        input == old.input,
+        node.output.slot() == Some(old.output),
+    )
 }
 
 /// Whether a loop around the step went back to its body since the step's last
@@ -176,29 +199,51 @@ fn crossed_loop(
     plan: &vb_core::CompiledWorkflow,
     previous: ActionTicket,
 ) -> bool {
-    use crate::JournalEvent as E;
-    let mut crossed = false;
-    let mut next_start = None;
+    let mut search = invocation_kernel::Search {
+        crossed: false,
+        next_start: None,
+    };
     for event in history.iter().rev() {
-        match event {
-            E::ActionCompletedEnvelope { ticket, .. } if ticket.step == previous.step => {
-                return crossed && *ticket == previous;
-            }
-            E::ActionFailedEvent { step, attempt, .. } if *step == previous.step => {
-                return crossed && *attempt == previous.attempt;
-            }
-            E::StepStarted { step, attempt, .. } => next_start = Some((*step, *attempt)),
-            E::StepSucceeded { step, .. } => {
-                if let Some(region) = plan.loop_region(*step) {
-                    crossed |= next_start == Some((region.body(), previous.run_attempt))
-                        && region.body() <= previous.step
-                        && previous.step < region.control();
-                }
-            }
-            _ => {}
+        match invocation_kernel::look_back(
+            search,
+            row(event, plan, previous),
+            previous.step.get(),
+            previous.run_attempt,
+        ) {
+            invocation_kernel::Look::Further(next) => search = next,
+            invocation_kernel::Look::Decided(crossed) => return crossed,
         }
     }
     false
+}
+
+fn row(
+    event: &crate::JournalEvent,
+    plan: &vb_core::CompiledWorkflow,
+    previous: ActionTicket,
+) -> invocation_kernel::Row {
+    use crate::JournalEvent as E;
+    use invocation_kernel::Row;
+    match event {
+        E::ActionCompletedEnvelope { ticket, .. } if ticket.step == previous.step => Row::Ended {
+            same_ticket: *ticket == previous,
+        },
+        E::ActionFailedEvent { step, attempt, .. } if *step == previous.step => Row::Ended {
+            same_ticket: *attempt == previous.attempt,
+        },
+        E::StepStarted { step, attempt, .. } => Row::Started {
+            step: step.get(),
+            run_attempt: *attempt,
+        },
+        E::StepSucceeded { step, .. } => {
+            plan.loop_region(*step)
+                .map_or(Row::Other, |region| Row::LoopControl {
+                    body: region.body().get(),
+                    control: region.control().get(),
+                })
+        }
+        _ => Row::Other,
+    }
 }
 
 fn invalid(ticket: ActionTicket) -> RecoveryError {

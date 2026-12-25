@@ -49,15 +49,20 @@ pub(crate) const fn separation_applies(high_risk: bool, separation_distinct: boo
 /// The one rule for deciding a gate. Each refusal names the first check that
 /// failed, in the order written here.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    input.kind == AuthorizationKind::RoleOnly ==> out.is_ok() == input.role_matches,
-    input.kind == AuthorizationKind::Approve ==> out.is_ok() == (input.role_matches
-        && (!input.reason_required || input.has_reason)
-        && (!input.evidence_required || input.evidence_shown)
-        && !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
-    input.kind == AuthorizationKind::BreakGlass ==> out.is_ok() == (input.break_glass_allowed
-        && input.has_justification
-        && (!input.evidence_required || input.evidence_shown)
-        && !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
+    input.kind == AuthorizationKind::RoleOnly ==> out == (if input.role_matches {
+        Ok::<(), AuthorizationRefusal>(()) } else { Err(AuthorizationRefusal::WrongRole) }),
+    input.kind == AuthorizationKind::Approve ==> out == (if !input.role_matches { Err(AuthorizationRefusal::WrongRole) }
+        else if input.reason_required && !input.has_reason { Err(AuthorizationRefusal::ReasonRequired) }
+        else if input.evidence_required && !input.evidence_shown { Err(AuthorizationRefusal::EvidenceNotShown) }
+        else if (input.high_risk || input.separation_distinct) && input.requester_is_approver {
+            Err(AuthorizationRefusal::SeparationOfDutiesViolation) }
+        else { Ok::<(), AuthorizationRefusal>(()) }),
+    input.kind == AuthorizationKind::BreakGlass ==> out == (if !input.break_glass_allowed { Err(AuthorizationRefusal::BreakGlassNotAllowed) }
+        else if !input.has_justification { Err(AuthorizationRefusal::BreakGlassJustificationRequired) }
+        else if (input.high_risk || input.separation_distinct) && input.requester_is_approver {
+            Err(AuthorizationRefusal::SeparationOfDutiesViolation) }
+        else if input.evidence_required && !input.evidence_shown { Err(AuthorizationRefusal::EvidenceNotShown) }
+        else { Ok::<(), AuthorizationRefusal>(()) }),
 ))]
 pub const fn authorize(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
     match input.kind {
@@ -82,10 +87,12 @@ const fn is_separated(input: AuthorizationInput) -> bool {
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out.is_ok() == (input.role_matches
-        && (!input.reason_required || input.has_reason)
-        && (!input.evidence_required || input.evidence_shown)
-        && !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
+    out == (if !input.role_matches { Err(AuthorizationRefusal::WrongRole) }
+        else if input.reason_required && !input.has_reason { Err(AuthorizationRefusal::ReasonRequired) }
+        else if input.evidence_required && !input.evidence_shown { Err(AuthorizationRefusal::EvidenceNotShown) }
+        else if (input.high_risk || input.separation_distinct) && input.requester_is_approver {
+            Err(AuthorizationRefusal::SeparationOfDutiesViolation) }
+        else { Ok::<(), AuthorizationRefusal>(()) }),
 ))]
 const fn authorize_approve(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
     if !input.role_matches {
@@ -103,10 +110,12 @@ const fn authorize_approve(input: AuthorizationInput) -> Result<(), Authorizatio
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out.is_ok() == (input.break_glass_allowed
-        && input.has_justification
-        && (!input.evidence_required || input.evidence_shown)
-        && !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
+    out == (if !input.break_glass_allowed { Err(AuthorizationRefusal::BreakGlassNotAllowed) }
+        else if !input.has_justification { Err(AuthorizationRefusal::BreakGlassJustificationRequired) }
+        else if (input.high_risk || input.separation_distinct) && input.requester_is_approver {
+            Err(AuthorizationRefusal::SeparationOfDutiesViolation) }
+        else if input.evidence_required && !input.evidence_shown { Err(AuthorizationRefusal::EvidenceNotShown) }
+        else { Ok::<(), AuthorizationRefusal>(()) }),
 ))]
 const fn authorize_break_glass(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
     if !input.break_glass_allowed {

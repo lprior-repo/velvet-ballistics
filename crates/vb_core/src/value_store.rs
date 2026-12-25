@@ -16,6 +16,7 @@ pub use transport::{
 
 mod checkpoint;
 pub use checkpoint::ValueStoreCheckpointV1;
+mod arena_cap;
 mod blobs;
 mod deep_size;
 mod insert;
@@ -116,17 +117,13 @@ impl ValueStore {
     }
 
     fn check_arena_cap(&self) -> CoreResult<()> {
-        if self.max_arena_entries == 0 {
+        if arena_cap::has_room(self.total_arena_count(), self.max_arena_entries) {
             return Ok(());
         }
-        let current = self.total_arena_count();
-        if current >= self.max_arena_entries {
-            return Err(CoreError::BudgetExceeded {
-                budget: "max_slots",
-                limit: self.max_arena_entries,
-            });
-        }
-        Ok(())
+        Err(CoreError::BudgetExceeded {
+            budget: "max_slots",
+            limit: self.max_arena_entries,
+        })
     }
 }
 

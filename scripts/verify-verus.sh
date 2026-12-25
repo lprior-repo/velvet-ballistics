@@ -56,9 +56,6 @@ summary_file="$EVIDENCE_DIR/summary.txt"
   fi
 } >"$summary_file"
 
-source "$SCRIPT_DIR/verus-native-bindings.sh"
-native_ready=0
-
 for target in "${targets[@]}"; do
   if [ ! -s "$target" ]; then
     printf 'Required Verus target is missing or empty: %s\n' "$target" >&2
@@ -66,26 +63,7 @@ for target in "${targets[@]}"; do
   fi
 
   evidence_file="$EVIDENCE_DIR/$(basename "${target%.rs}").txt"
-  declare -A VERUS_FILE_FLAGS=(
-    [budget_bounded]="--no-lifetime"
-  )
-  stem="$(basename "${target%.rs}")"
-  extra_flags="${VERUS_FILE_FLAGS[$stem]:-}"
-  if [ -n "$extra_flags" ]; then
-    read -r -a verus_args <<< "$extra_flags"
-    verus_args+=(--crate-type=lib)
-  else
-    verus_args=(--crate-type=lib)
-  fi
-  case "$stem" in
-    try_from_parts|idempotency_replay_tracker)
-      if [ "$native_ready" -eq 0 ]; then
-        verus_native_build "$ROOT" "$EVIDENCE_DIR/native" >> "$summary_file"
-        native_ready=1
-      fi
-      verus_args+=("${VERUS_NATIVE_ARGS[@]}")
-      ;;
-  esac
+  verus_args=(--no-cheating --crate-type=lib)
   verus_args+=(--out-dir "$EVIDENCE_DIR")
   printf '[verus] verus %s %s\n' "${verus_args[*]}" "$target" | tee "$evidence_file"
   set +e

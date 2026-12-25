@@ -9,6 +9,8 @@ use crate::{
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+mod sequence;
+
 pub(crate) mod envelope;
 pub(crate) mod header;
 pub(crate) mod payload;
@@ -143,8 +145,7 @@ pub fn decode_journal_event(
 }
 
 pub(crate) fn next_seq(seq: EventSeq) -> Result<EventSeq, JournalError> {
-    seq.get()
-        .checked_add(1)
+    sequence::successor(seq.get())
         .map(EventSeq::new)
         .ok_or(JournalError::SequenceOverflow)
 }
@@ -154,19 +155,17 @@ pub(crate) fn validate_replayed_event(
     expected: EventSeq,
     event: &JournalEvent,
 ) -> Result<(), JournalError> {
-    if event.run_id() != run {
-        return Err(JournalError::WrongRun {
+    match sequence::judge(event.run_id() == run, expected.get(), event.seq().get()) {
+        sequence::RowOrder::InOrder => Ok(()),
+        sequence::RowOrder::WrongRun => Err(JournalError::WrongRun {
             expected: run,
             actual: event.run_id(),
-        });
-    }
-    if event.seq() != expected {
-        return Err(JournalError::SequenceGap {
+        }),
+        sequence::RowOrder::Gap => Err(JournalError::SequenceGap {
             expected,
             actual: event.seq(),
-        });
+        }),
     }
-    Ok(())
 }
 
 #[cfg(test)]
