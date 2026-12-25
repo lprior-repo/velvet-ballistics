@@ -37,9 +37,14 @@ fn is_test_only(attributes: &[Attribute]) -> bool {
             return false;
         }
         let condition = attribute.meta.to_token_stream().to_string();
-        ["cfg (test)", "cfg (kani)", "cfg (all (test", "cfg (all (kani"]
-            .iter()
-            .any(|prefix| condition.starts_with(prefix))
+        [
+            "cfg (test)",
+            "cfg (kani)",
+            "cfg (all (test",
+            "cfg (all (kani",
+        ]
+        .iter()
+        .any(|prefix| condition.starts_with(prefix))
     })
 }
 
@@ -63,9 +68,7 @@ fn shipped(items: Vec<Item>) -> Vec<Item> {
         .filter(|item| !is_test_only(attributes(item)))
         .map(|item| match item {
             Item::Mod(mut module) => {
-                module.content = module
-                    .content
-                    .map(|(brace, items)| (brace, shipped(items)));
+                module.content = module.content.map(|(brace, items)| (brace, shipped(items)));
                 Item::Mod(module)
             }
             Item::Impl(mut block) => {
@@ -89,9 +92,13 @@ fn functions(items: &[Item]) -> Vec<Function> {
                 body: (*function.block).clone(),
             }),
             Item::Impl(block) => {
-                let owner = block.trait_.as_ref().map_or_else(String::new, |(_, path, _)| {
-                    format!("{} for ", path.to_token_stream())
-                }) + &block.self_ty.to_token_stream().to_string();
+                let owner = block
+                    .trait_
+                    .as_ref()
+                    .map_or_else(String::new, |(_, path, _)| {
+                        format!("{} for ", path.to_token_stream())
+                    })
+                    + &block.self_ty.to_token_stream().to_string();
                 found.extend(block.items.iter().filter_map(|item| match item {
                     ImplItem::Fn(method) => Some(Function {
                         owner: owner.clone(),
@@ -272,8 +279,7 @@ fn check_pinned(root: &Path, path: &str, expected: &[Function]) -> Check {
             .iter()
             .filter(|f| f.owner == pin.owner && f.signature.ident == *name);
         match (same.next(), same.next()) {
-            (Some(found), None)
-                if found.signature == pin.signature && found.body == pin.body => {}
+            (Some(found), None) if found.signature == pin.signature && found.body == pin.body => {}
             _ => return Err(format!("ERROR: {name} in {path} differs from its pinned use").into()),
         }
     }
@@ -294,9 +300,8 @@ fn expected_calls(pins: &Pinned) -> BTreeMap<&str, usize> {
 
 /// Checks the pins, then that no unpinned production code calls the kernel.
 pub(super) fn check(root: &Path, pins: &Path, kernel: &Path) -> Check {
-    let pins = pinned(
-        &fs::read_to_string(pins).map_err(|e| format!("ERROR: {}: {e}", pins.display()))?,
-    )?;
+    let pins =
+        pinned(&fs::read_to_string(pins).map_err(|e| format!("ERROR: {}: {e}", pins.display()))?)?;
     for (path, functions) in &pins.files {
         check_pinned(root, path, functions)?;
     }
@@ -335,7 +340,8 @@ mod tests {
         #[path = "crates/a/src/user.rs"]
         mod user { impl Shard { fn deliver(&self) -> bool { settle(self.failed, self.before) } } }
     "#;
-    const USER: &str = "impl Shard { /// Kept.\n fn deliver(&self) -> bool { settle(self.failed, self.before) } }";
+    const USER: &str =
+        "impl Shard { /// Kept.\n fn deliver(&self) -> bool { settle(self.failed, self.before) } }";
 
     fn tree(user: &str, other: &str) -> std::io::Result<tempfile::TempDir> {
         let dir = tempfile::tempdir()?;
@@ -343,7 +349,10 @@ mod tests {
         fs::create_dir_all(&source)?;
         fs::write(source.join("user.rs"), user)?;
         fs::write(source.join("other.rs"), other)?;
-        fs::write(source.join("kernel.rs"), "fn settle(a: bool, b: u64) -> bool { a }")?;
+        fs::write(
+            source.join("kernel.rs"),
+            "fn settle(a: bool, b: u64) -> bool { a }",
+        )?;
         fs::write(dir.path().join("pins.rs"), PIN)?;
         Ok(dir)
     }
@@ -351,7 +360,12 @@ mod tests {
     fn accepts(user: &str, other: &str) -> Result<bool, Box<dyn std::error::Error>> {
         let dir = tree(user, other)?;
         let root: &Path = dir.path();
-        Ok(check(root, &root.join("pins.rs"), &root.join("crates/a/src/kernel.rs")).is_ok())
+        Ok(check(
+            root,
+            &root.join("pins.rs"),
+            &root.join("crates/a/src/kernel.rs"),
+        )
+        .is_ok())
     }
 
     #[test]
@@ -359,15 +373,39 @@ mod tests {
         for (user, other, expected) in [
             (USER.to_owned(), "", true),
             (USER.replace("self.failed", "true"), "", false),
-            (USER.replace("self.before)", "self.before);\n true"), "", false),
+            (
+                USER.replace("self.before)", "self.before);\n true"),
+                "",
+                false,
+            ),
             (USER.replace("fn deliver", "fn renamed"), "", false),
             (USER.to_owned(), "fn stray() { settle(true, 0); }", false),
-            (USER.to_owned(), "use kernel::settle as s; fn f() { s(true, 0); }", false),
-            (USER.to_owned(), "#[cfg(test)] mod tests { fn t() { settle(true, 0); } }", true),
-            (USER.to_owned(), "fn f(x: Option<bool>) { x.map(settle); }", false),
-            (USER.to_owned(), "/// Calls `settle`.\nfn f() { log(\"settle\"); }", true),
+            (
+                USER.to_owned(),
+                "use kernel::settle as s; fn f() { s(true, 0); }",
+                false,
+            ),
+            (
+                USER.to_owned(),
+                "#[cfg(test)] mod tests { fn t() { settle(true, 0); } }",
+                true,
+            ),
+            (
+                USER.to_owned(),
+                "fn f(x: Option<bool>) { x.map(settle); }",
+                false,
+            ),
+            (
+                USER.to_owned(),
+                "/// Calls `settle`.\nfn f() { log(\"settle\"); }",
+                true,
+            ),
             (USER.to_owned(), "fn f(x: X) { x.settle(1); }", true),
-            (format!("{USER} fn second() {{ settle(false, 1); }}"), "", false),
+            (
+                format!("{USER} fn second() {{ settle(false, 1); }}"),
+                "",
+                false,
+            ),
         ] {
             if accepts(&user, other)? != expected {
                 return Err(format!("{user} with {other:?} should be {expected}").into());

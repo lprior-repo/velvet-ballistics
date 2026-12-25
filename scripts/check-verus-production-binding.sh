@@ -11,6 +11,9 @@ check_binding() {
 
 REPO_ROOT="${1:-$(git rev-parse --show-toplevel)}"
 VERIFICATION_DIR="${REPO_ROOT}/verification/verus"
+# "wiring" checks only how production uses the proved functions and runs no
+# proof. The mutation gate uses it for mutants that change a caller.
+MODE="${2:-all}"
 
 if [[ ! -d "${VERIFICATION_DIR}" ]]; then
     echo "ERROR: ${VERIFICATION_DIR} does not exist"
@@ -61,6 +64,7 @@ verify_production_body() {
         echo "ERROR: unsupported $label proof assumption" >&2
         return 1
     fi
+    [[ $MODE != wiring ]] || return 0
     result=$(verus --no-cheating --crate-type=lib --output-json "$proof") || {
         echo "ERROR: $label Verus invocation failed" >&2
         return 1
@@ -197,9 +201,13 @@ while IFS= read -r file; do
     [[ " ${strong_files[*]} ${pinned[*]} " == *" $file "* ]] || unbound+=("$file")
 done <<<"$listing"
 
-printf '  Proofs that compile the production body: %d\n' "${#strong_files[@]}"
-printf '  Of these, with every production use pinned here: %d\n' "${#pinned[@]}"
 if (( ${#unbound[@]} > 0 )); then
     printf 'Unbound proof: %s\n' "${unbound[@]}" >&2
     exit 1
 fi
+if [[ $MODE == wiring ]]; then
+    echo 'Wiring only: no proof was run'
+    exit 0
+fi
+printf '  Proofs that compile the production body: %d\n' "${#strong_files[@]}"
+printf '  Of these, with every production use pinned here: %d\n' "${#pinned[@]}"

@@ -47,39 +47,15 @@ preflight="$shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs"
 product=crates/vb_runtime/src/runtime/recovery_product
 schedule="$shard/lifecycle/timer_resolution.rs"
 restore="$shard/lifecycle/chunk_001/resume_helpers.rs"
-mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
-mkdir -p "$work/$frame/parts"
-for file in "$ipc/lib.rs" "$ipc/bounded.rs" "$ipc/bounded/limits.rs" "$payload" \
-    "$identity" "$admission.rs" "$admission/identity.rs" "$refinement" "${admission%/*}.rs" \
-    "$recovery" "$storage/lib.rs" "$storage/recovery/mod.rs" "$storage/recovery/types/mod.rs" "$unsupported" \
-    "$retry_id" "$kernel" "$storage/recovery/retry_authority.rs" "$storage/recovery/types/replay.rs" \
-    verification/verus/step_state_machine.rs "$core/engine/step.rs" "$core/engine/signals/outcome.rs" \
-    "$step_budget" "$core/engine.rs" "$core/engine/signals.rs" "$core/engine/signals/budget.rs" \
-    "$taint" "$core/lib.rs" "$core/value.rs" "$core/value/taint.rs" \
-    "$retry" "$action.rs" "$action/retry.rs" "$preflight" "$shard/lifecycle/chunk_003.rs" \
-    "$shard/helpers/mod.rs" "$shard/helpers/retry.rs" "$product.rs" "$product/immediate_retry.rs"; do
-    mkdir -p "$work/$(dirname "$file")"
-    cp "$file" "$work/$file"
-done
-for file in "$frame.rs" "$frame/transition.rs" "$frame/handled_failure_rearm.rs" "$frame/rearm_bounds.rs" "$state_machine" "$marks"; do
-    cp "$file" "$work/$file"
-done
-mkdir -p "$work/$shard/impl_parts/chunk_001" "$work/$shard/types" "$work/$shard/lifecycle/chunk_001"
-for file in "$timer" "$shard/mod.rs" "$shard/timer_authority.rs" "$generation" "$pending" \
-    "$lifecycle" "$schedule" "$restore" "$stop" "$control" "$batch" "$lattice" \
-    "$runtime" "$event" "$shard/types.rs" "$shard/transitions.rs"; do
-    cp "$file" "$work/$file"
-done
-cp "$budget.rs" "$work/$budget.rs"
-cp "$budget/dimension.rs" "$work/$budget/dimension.rs"
-cp "$reservations" "$work/$reservations"
-cp "$queue/mod.rs" "$work/$queue/mod.rs"
-cp "$queue/writer.rs" "$work/$queue/writer.rs"
-cp "$queue/writer/flush.rs" "$work/$queue/writer/flush.rs"
-cp "$group.rs" "$work/$group.rs"
-cp "$group/selection.rs" "$work/$group/selection.rs"
-cp "$proof" "$work/$proof"
+mkdir -p "$work/verification"
+cp -R crates "$work/crates"
+cp -R verification/verus "$work/verification/verus"
 cd "$work"
+
+gate() {
+    cargo run --quiet --locked --manifest-path "$manifest" \
+        -p velvet-ballistics-workspace-tests --bin dst-verus -- "$@"
+}
 
 replace_once() {
     ./replace-once "$1" "$1" "$2" "$3"
@@ -91,14 +67,14 @@ echo 'Baseline passed'
 unbound=verification/verus/unbound.rs
 printf 'use vstd::prelude::*;\nverus! {\npub(crate) proof fn orphan(n: nat) ensures n + 1 > n {}\n}\n' > "$unbound"
 verus --no-cheating --crate-type=lib "$unbound"
-if bash "$audit" "$PWD" >audit.log 2>&1 || ! grep -Fxq "Unbound proof: $unbound" audit.log; then
+if bash "$audit" "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq "Unbound proof: $unbound" audit.log; then
     cat audit.log >&2
     exit 1
 fi
 echo 'Killed: unbound restricted proof'
 mkdir -p verification/verus/production_inner
 mv "$unbound" "verification/verus/production_inner/unbound.rs"
-if bash "$audit" "$PWD" >audit.log 2>&1 || ! grep -Fxq 'Unbound proof: verification/verus/production_inner/unbound.rs' audit.log; then
+if bash "$audit" "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq 'Unbound proof: verification/verus/production_inner/unbound.rs' audit.log; then
     cat audit.log >&2
     exit 1
 fi
@@ -107,8 +83,9 @@ rm verification/verus/production_inner/unbound.rs
 
 postcondition_mutant() {
     local module=$1 body=$2 before=$3 after=$4 name=$5
-    local diagnostic=${6:-$after}
+    local diagnostic=${6:-$after} whole
     cp "$body" original.rs
+    whole=$(gate proofs < <(verus --no-cheating --crate-type=lib --output-json "$module" 2>/dev/null))
     replace_once "$body" "$before" "$after"
     if verus --no-cheating --crate-type=lib --output-json "$module" > report.json 2> failure.log; then
         echo "Survived: $name" >&2
@@ -119,8 +96,7 @@ postcondition_mutant() {
         echo "Expected a postcondition failure in the mutated timer function" >&2
         exit 1
     fi
-    cargo run --quiet --locked --manifest-path "$manifest" \
-        -p velvet-ballistics-workspace-tests --bin dst-verus -- failure "$body" < report.json
+    gate failure "$body" "$whole" < report.json
     echo "Killed: $name"
     mv original.rs "$body"
 }
@@ -164,8 +140,87 @@ postcondition_mutant "$timer" "$shard/timer_authority.rs" \
     'cursor.checked_add(offset)' 'cursor.checked_add(0)' 'timer ignores preceding events' \
     'out == (if cursor + offset < u64::MAX'
 
+kernel_mutant() {
+    local module="verification/verus/$1.rs" body="crates/$2"
+    postcondition_mutant "$module" "$body" "$3" "$4" "$1: $5"
+}
+
+# One wrong production body for each proof with a kernel of its own.
+kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
+    'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
+kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
+    'AcceptOutcome::Failed => AcceptStep::Defer' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
+kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
+    'RunOutcome::Refused if history_unchanged' 'RunOutcome::Refused' 'a changed history is set aside'
+kernel_mutant parallel_ledger vb_runtime/src/recovery/full/parallel_ledger.rs \
+    'current.checked_sub(count)' 'Some(current.saturating_sub(count))' 'a history that closes too much passes'
+kernel_mutant gate_authorization vb_core/src/manual_gate/authorization.rs \
+    '    high_risk || separation_distinct
+}' '    high_risk
+}' 'the separation flag is ignored'
+kernel_mutant gate_authorization vb_core/src/manual_gate/authorization.rs \
+    'Err(AuthorizationRefusal::BreakGlassNotAllowed)
+    } else if !input.has_justification' 'Err(AuthorizationRefusal::WrongRole)
+    } else if !input.has_justification' 'a refusal gives the wrong reason'
+kernel_mutant lane_rearm vb_core/src/engine/signals/lane_rearm.rs \
+    'StepState::Failed => LaneRearm::Refuse' 'StepState::Failed => LaneRearm::Pending' 'an unhandled failure is re-armed'
+kernel_mutant resume_decision vb_runtime/src/shard/resume_decision.rs \
+    '    } else if !resumable || retry_owned {
+        ResumeDecision::NotResumable
+    } else if live_boundary {
+        ResumeDecision::AlreadySuspended
+    } else {
+        ResumeDecision::Drive
+    }
+}' '    } else if !resumable {
+        ResumeDecision::NotResumable
+    } else if live_boundary {
+        ResumeDecision::AlreadySuspended
+    } else {
+        ResumeDecision::Drive
+    }
+}' 'a run that owes a retry is driven'
+kernel_mutant startup_discovery_decision vb_storage/src/journal/startup_discovery/decision.rs \
+    'if charges_live(admitted, terminal) {' 'if !charges_live(admitted, terminal) {' 'finished runs are the ones charged'
+kernel_mutant step_edge vb_core/src/workflow/step_edge.rs \
+    '    next == previous || successor_found' '    next >= previous || successor_found' 'a forward jump is allowed'
+kernel_mutant value_store_invariant vb_core/src/value_store/arena_cap.rs \
+    '    cap == 0 || total < cap' '    cap == 0 || total <= cap' 'one entry over the cap'
+kernel_mutant step_offset vb_core/src/ids/offset.rs \
+    'index.checked_add(by)' 'index.checked_add(0)' 'an offset is lost'
+kernel_mutant replay_sequence vb_storage/src/codec/sequence.rs \
+    '} else if actual != expected {' '} else if actual < expected {' 'a missing row is not seen'
+kernel_mutant replay_sequence vb_storage/src/codec/sequence.rs \
+    'seq.checked_add(1)' 'Some(seq.saturating_add(1))' 'the last sequence number repeats'
+kernel_mutant idempotency_decision vb_storage/src/admission/repeat_safety.rs \
+    '    !has_effect || (retry_allowed && repeat_is_harmless)' '    !has_effect || repeat_is_harmless' 'an action that forbids retry is admitted'
+kernel_mutant recovery_verification vb_storage/src/recovery/types/cannot_resume_reason.rs \
+    '            return Some(CannotResumeClass::PendingAsks);' '            return Some(CannotResumeClass::PendingTimers);' 'a pending ask is called a timer'
+kernel_mutant capability_artifact_model vb_runtime/src/admission/decision.rs \
+    '    } else if !proof_names_artifact {' '    } else if false {' 'the proof of another artifact is accepted'
+kernel_mutant capability_artifact_model vb_runtime/src/admission/decision.rs \
+    '    required == granted
+}' '    required <= granted
+}' 'an extra capability is granted'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        !completed && !retry_owed' '        !completed' 'a retry that is owed is overtaken'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && offered.sequence > old.sequence
+}' '        && offered.sequence >= old.sequence
+}' 'a sequence number is used twice'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    'crossed: search.crossed || (restarted && body <= step && step < control)' 'crossed: search.crossed || restarted' 'a loop beside the step counts'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '    settled && continues && dispatches && crossed
+}' '    settled && continues && dispatches
+}' 'no loop is needed'
+kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_values.rs \
+    'None => previous,
+    }' 'None => None,
+    }' 'the last body value is lost'
+
 expect_rejected_binding() {
-    if bash "$audit" "$PWD" > audit.log 2>&1; then
+    if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
         echo "Survived: $1" >&2
         exit 1
     fi
@@ -176,13 +231,63 @@ expect_rejected_binding() {
     echo "Killed: $1"
 }
 
+caller_mutant() {
+    local file="crates/$1"
+    cp "$file" original.rs
+    replace_once "$file" "$2" "$3"
+    expect_rejected_binding "$5" "$4 in $file differs from its pinned use"
+    mv original.rs "$file"
+}
+
+# One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
+    'settle(result.is_err(), refusal, before, after)' 'settle(result.is_err(), true, before, before)' \
+    settle_delivery 'every torn refusal is called clean'
+caller_mutant vb_ipc/src/server/reactor.rs '(AcceptStep::Again, _) => Ok(true)' \
+    '(AcceptStep::Again, _) => Err(IpcServerError::TooManyClients)' accept_step 'an interrupted accept stops the server'
+caller_mutant velvet_ballistics/src/ipc_serve/startup.rs 'startup_policy::next(outcome, unchanged)' \
+    'startup_policy::next(outcome, true)' recover_one 'startup ignores a changed history'
+caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'parallel_ledger::after(self.parallel, lanes)?' \
+    'parallel_ledger::after(0, lanes)?' observe_group 'recovery forgets the open lanes'
+caller_mutant vb_runtime/src/manual_gate/evaluate.rs 'authorize(authorization_input(gate, requester, input))' \
+    'authorize(authorization_input(gate, requester, input)).or(Ok(()))' authorize_decision 'a gate refusal is discarded'
+caller_mutant vb_runtime/src/engine/drive/transitions.rs 'match lane_rearm(state, handled) {' \
+    'match lane_rearm(state, true) {' lane_decision 'every failure counts as handled'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/resume.rs 'self.has_live_suspension(run),' 'false,' \
+    handle_resume 'a live suspension is driven again'
+caller_mutant vb_storage/src/journal/startup_discovery.rs '== Charge::Free' '== Charge::Live' \
+    charge 'live runs are the free ones'
+caller_mutant vb_core/src/workflow/plan_successors.rs 'next.get(), successor_found)' 'next.get(), true)' \
+    plan_step_transition_allowed 'replay accepts any jump'
+caller_mutant vb_core/src/value_store.rs 'arena_cap::has_room(self.total_arena_count(), self.max_arena_entries)' \
+    'arena_cap::has_room(0, self.max_arena_entries)' check_arena_cap 'the store counts no entry'
+caller_mutant vb_storage/src/journal/replay.rs 'Some(crate::codec::next_seq(expected_seq)?)' 'Some(event.seq())' \
+    validate_replay_sequence 'replay expects the same number twice'
+caller_mutant vb_storage/src/admission.rs 'contract.idempotency == Idempotency::IdempotentExternal' \
+    'contract.idempotency != Idempotency::DeterministicPure' is_contract_idempotency_accepted 'at-least-once actions are called harmless'
+caller_mutant vb_storage/src/recovery/types/cannot_resume.rs 'Some(class) => priority_reason(class)' \
+    'Some(_) => "resumable"' unsupported_reason 'a refused run is called resumable'
+caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'artifact.verification.digest == artifact.digest,' \
+    'true,' verify_admission_digest 'the stored proof is not compared'
+caller_mutant vb_storage/src/recovery/retry_authority.rs 'same_ticket: *ticket == previous,' 'same_ticket: true,' \
+    row 'any completion ends the invocation'
+caller_mutant vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
+    'result = body_values::keep_last(result, candidate);' 'result = body_values::keep_last(None, candidate);' \
+    emit_typed_body_inner 'a body forgets its earlier value'
+
+stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
+printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
+expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"
+rm "$stray"
+
+
 cp "$ipc/bounded.rs" original.rs
 replace_once "$ipc/bounded.rs" 'limits::check(payload.len(), max.get())' 'limits::check(payload.len(), usize::MAX)'
 expect_rejected_binding 'payload bypasses configured limit' 'payload limit wiring mismatch'
 mv original.rs "$ipc/bounded.rs"
 
 cp "$core/engine/step.rs" original.rs
-replace_once "$core/engine/step.rs" 'run.write_step_state(pc, state)?;' 'run.mark_succeeded(pc)?;'
+replace_once "$core/engine/step.rs" 'Some(state) => run.write_step_state(step, state),' 'Some(_) => run.mark_succeeded(step),'
 expect_rejected_binding 'signal mark bypass' 'signal mark wiring mismatch'
 mv original.rs "$core/engine/step.rs"
 cp "$core/engine/signals.rs" original.rs

@@ -605,48 +605,41 @@ fn postcondition_at(diagnostic: &str, body: &str) -> bool {
     }
     false
 }
-fn failure(body: &str) -> Check {
+/// One postcondition of the changed body fails and every other proof stands, so
+/// the mutant was killed for the reason it was made. `whole` is the number of
+/// proofs in the unchanged file.
+fn failure(body: &str, whole: &str) -> Check {
     let diagnostic = fs::read_to_string("failure.log")?;
     if !postcondition_at(&diagnostic, body) {
         return Err(diagnostic.into());
     }
     let report: Report = serde_json::from_reader(io::stdin().lock())?;
     let status = report.verification_results;
-    let expected = if body.ends_with("/recovery/retry_identity_kernel.rs") {
-        1
-    } else if body.ends_with("/admission/identity.rs") || body.ends_with("/bounded/limits.rs") {
-        2
-    } else if body.ends_with("/lifecycle/terminal.rs") {
-        3
-    } else if body.ends_with("/dimension.rs")
-        || body.ends_with("/action/retry.rs")
-        || body.ends_with("/signals/budget.rs")
-    {
-        4
-    } else if body.ends_with("/shard/timer_authority.rs") {
-        5
-    } else if body.ends_with("/types/runtime_state.rs") {
-        7
-    } else if body.ends_with("/types/unsupported.rs") {
-        19
-    } else if body.ends_with("/value/taint.rs") {
-        13
-    } else {
-        6
-    };
+    let total = status.verified.checked_add(status.errors);
     if !status.success
         && !status.encountered_vir_error
         && status.errors == 1
         && status.is_verifying_entire_crate
-        && status.verified == expected
+        && total == Some(whole.parse()?)
     {
         Ok(())
     } else {
         Err(format!(
-            "Expected one failed postcondition and {expected} verified in {body}, got {} errors and {} verified",
+            "Expected one failed postcondition of {whole} proofs in {body}, got {} errors and {} verified",
             status.errors, status.verified
         ).into())
     }
+}
+
+/// The number of proofs in a file that verifies.
+fn proofs() -> Check {
+    let report: Report = serde_json::from_reader(io::stdin().lock())?;
+    let status = report.verification_results;
+    if !status.success || status.errors != 0 || status.verified == 0 {
+        return Err("the unchanged proof does not verify".into());
+    }
+    writeln!(io::stdout().lock(), "{}", status.verified)?;
+    Ok(())
 }
 
 fn run(args: &[String]) -> Check {
@@ -659,7 +652,8 @@ fn run(args: &[String]) -> Check {
             callers::check(root.as_ref(), pins.as_ref(), kernel.as_ref())
         }
         [cmd, label, proof, names @ ..] if cmd == "report" => report(label, proof, names),
-        [cmd, body] if cmd == "failure" => failure(body),
+        [cmd, body, whole] if cmd == "failure" => failure(body, whole),
+        [cmd] if cmd == "proofs" => proofs(),
         _ => Err("invalid dst-verus arguments".into()),
     }
 }
