@@ -91,6 +91,7 @@ fn can_replay_owned_trace(
         && !events
             .iter()
             .any(super::owned_for_each_summary::unsupported_replay_event)
+        && supported_route::replays_every_failure(events, plan)
         && !(store_checkpoint.is_none()
             && supported_route::retained_roots_need_checkpoint(plan, initial_inputs))
 }

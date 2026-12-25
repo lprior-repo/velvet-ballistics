@@ -2,10 +2,31 @@
 
 use vb_core::{CompiledNode, CompiledNodeKind as K, CompiledWorkflow, SlotValue, StepIdx};
 
-/// A handler is part of the plan, not of this history: the replay takes the error
-/// route itself and refuses any step whose outcome differs from the journal.
+/// A handler alone does not decide anything: what matters is whether this history
+/// took a failure route that the replay cannot take by itself.
 pub(super) fn supports(node: &CompiledNode) -> bool {
     node.routing.error.handler().is_some() || node.routing.error.error_slot().is_none()
+}
+
+/// The replay reproduces the failure of an expression, an action or a suspension.
+/// Any other step that failed leaves the history to the summary.
+pub(super) fn replays_every_failure(
+    events: &[crate::JournalEvent],
+    plan: &CompiledWorkflow,
+) -> bool {
+    events.iter().all(|event| match event {
+        crate::JournalEvent::StepFailed { step, .. } => plan.node(*step).is_some_and(|node| {
+            matches!(
+                node.kind,
+                K::EvalExpr { .. }
+                    | K::Do { .. }
+                    | K::Ask { .. }
+                    | K::WaitUntil { .. }
+                    | K::WaitEvent { .. }
+            )
+        }),
+        _ => true,
+    })
 }
 
 pub(super) fn has_computed_composites(plan: &CompiledWorkflow) -> bool {
