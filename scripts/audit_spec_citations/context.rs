@@ -8,11 +8,22 @@ pub fn get_context(lines: &[String], line_num: usize) -> Result<String, String> 
         return Err(format!("line {} outside range 1-{}", line_num, lines.len()));
     }
     let start = i.saturating_sub(3);
-    let end = lines.len().min(i.saturating_add(6));
+    let end = lines
+        .len()
+        .min(i.saturating_add(6).max(after_comment(lines, i)));
     let window = lines
         .get(start..end)
         .ok_or_else(|| format!("context window [{}..{}] invalid", start, end))?;
     Ok(window.join(" "))
+}
+
+/// A comment speaks of the item below it: the window reaches three lines past the comment.
+fn after_comment(lines: &[String], line: usize) -> usize {
+    let rest = lines.iter().skip(line).take(12);
+    let comment = rest
+        .take_while(|text| text.trim_start().starts_with("//"))
+        .count();
+    line.saturating_add(comment).saturating_add(3)
 }
 
 pub fn get_span(flines: &[String], a: u64, b: u64) -> Result<String, String> {
@@ -37,6 +48,10 @@ pub fn get_span(flines: &[String], a: u64, b: u64) -> Result<String, String> {
     Ok(span.join("\n"))
 }
 
+pub fn line_number(val: u64) -> Result<usize, String> {
+    u64_to_usize(val)
+}
+
 fn u64_to_usize(val: u64) -> Result<usize, String> {
     usize::try_from(val).map_err(|_| "range value too large".to_string())
 }
@@ -54,51 +69,26 @@ fn extract_identifiers(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn expand_context(ctx_ids: Vec<String>, stop: &[&str]) -> BTreeSet<String> {
-    let base: BTreeSet<String> = ctx_ids
+/// Whether the context names one of `names`: by the whole name, or by every word of it.
+pub fn names_one_of(names: &[String], context: &str, stop: &[&str]) -> bool {
+    let strip = |word: String| {
+        word.strip_prefix("Mirror")
+            .map(|rest| rest.trim_start_matches('_').to_owned())
+            .filter(|rest| !rest.is_empty())
+            .unwrap_or(word)
+    };
+    let words = extract_identifiers(context)
         .into_iter()
-        .filter(|id| id.len() > 2 && !stop.contains(&id.as_str()))
-        .collect();
-
-    let mirrored: BTreeSet<String> = base
+        .map(|word| strip(word).to_lowercase())
+        .collect::<BTreeSet<_>>();
+    names
         .iter()
-        .filter_map(|id| id.strip_prefix("Mirror"))
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_string())
-        .collect();
-    let expanded: BTreeSet<String> = base.union(&mirrored).cloned().collect();
-
-    let components: BTreeSet<String> = expanded
-        .iter()
-        .flat_map(|id| id.split('_'))
-        .filter(|part| part.len() > 2 && !stop.contains(part))
-        .map(|part| part.to_string())
-        .collect();
-    let expanded: BTreeSet<String> = expanded.union(&components).cloned().collect();
-
-    let lower: BTreeSet<String> = expanded.iter().map(|id| id.to_lowercase()).collect();
-    expanded.iter().chain(lower.iter()).cloned().collect()
-}
-
-fn span_components(span_ids: &[String], stop: &[&str]) -> BTreeSet<String> {
-    let full: BTreeSet<String> = span_ids.iter().cloned().collect();
-    let parts: BTreeSet<String> = span_ids
-        .iter()
-        .flat_map(|t| t.split('_'))
-        .filter(|part| part.len() > 2 && !stop.contains(part))
-        .map(|part| part.to_string())
-        .collect();
-    full.union(&parts).cloned().collect()
-}
-
-pub fn match_identifiers(span: &str, ctx: &str, stop: &[&str]) -> bool {
-    let ctx_ids = extract_identifiers(ctx);
-    let span_ids = extract_identifiers(span);
-    let ctx_set = expand_context(ctx_ids, stop);
-    let span_comps = span_components(&span_ids, stop);
-    span_comps
-        .iter()
-        .any(|c| ctx_set.contains(c) || ctx_set.contains(&c.to_lowercase()))
+        .map(|name| name.to_lowercase())
+        .filter(|name| name.len() > 2 && !stop.contains(&name.as_str()))
+        .any(|name| {
+            words.contains(&name)
+                || name.contains('_') && name.split('_').all(|part| words.contains(part))
+        })
 }
 
 #[cfg(test)]

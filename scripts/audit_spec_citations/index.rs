@@ -59,9 +59,14 @@ fn excluded_directory(name: &std::ffi::OsStr) -> bool {
 pub fn discover_specs(root: &Path) -> Result<Vec<PathBuf>, String> {
     let directory = root.join("verification/verus");
     let mut files = Vec::new();
-    for (path, _) in read_entries(&directory)? {
-        if is_rust_match(&path) {
-            files.push(path);
+    let mut pending = vec![directory];
+    while let Some(directory) = pending.pop() {
+        for (path, file_type) in read_entries(&directory)? {
+            if file_type.is_dir() {
+                pending.push(path);
+            } else if is_rust_match(&path) {
+                files.push(path);
+            }
         }
     }
     files.sort();

@@ -46,7 +46,7 @@ pub fn resolve_path(
         if verus_path.exists() {
             return Ok(Some(verus_path));
         }
-        return Ok(candidates.into_iter().next());
+        return Ok(None);
     }
     let basename_matches: Vec<PathBuf> = index
         .iter()

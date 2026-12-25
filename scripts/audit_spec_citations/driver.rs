@@ -1,11 +1,13 @@
+use self::report::{FileReport, report_error, update_report, write_report};
 use self::resolve::Identity;
 use super::{REGISTRY_PREFIX, STOP};
 use std::collections::BTreeSet;
-use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 #[path = "context.rs"]
 mod context;
+#[path = "defined.rs"]
+mod defined;
 #[path = "extract.rs"]
 mod extract;
 #[path = "index.rs"]
@@ -14,14 +16,12 @@ mod index;
 mod ranges;
 #[path = "registry.rs"]
 mod registry;
+#[path = "report.rs"]
+mod report;
 #[path = "resolve.rs"]
 mod resolve;
-
-struct FileReport {
-    name: String,
-    checks: usize,
-    failures: Vec<String>,
-}
+#[path = "stale.rs"]
+mod stale;
 
 struct CitationScan<'a> {
     root: &'a Path,
@@ -67,7 +67,16 @@ fn run_inner(args: &[String]) -> Result<i32, String> {
         all_failures.extend(failures.iter().map(|failure| format!("{name}: {failure}")));
         update_report(&mut reports, name, checks, failures);
     }
+    let known = if args.len() == 1 {
+        stale::read(&root)?
+    } else {
+        BTreeSet::new()
+    };
+    let all_failures = stale::unexpected(all_failures, &known);
     write_report(&reports, total_checks, &all_failures)?;
+    if !known.is_empty() {
+        println!("known wrong citations still to correct: {}", known.len());
+    }
     Ok(if all_failures.is_empty() { 0 } else { 1 })
 }
 
@@ -195,6 +204,7 @@ impl CitationScan<'_> {
             }
         };
         let context = context::get_context(self.citing_lines, line_number)
+            .map(|window| extract::without_citations(&window))
             .map_err(|error| format!("citation context failed: {error}"))?;
         let identity = resolve::citation_identity(raw_path, &resolved);
         let mut checks = 0usize;
@@ -229,10 +239,13 @@ impl CitationScan<'_> {
                     continue;
                 }
             };
-            if !context::match_identifiers(&span, &context, STOP) {
+            let first = context::line_number(start_line)?;
+            let defined = defined::names(&target_lines, first, context::line_number(end_line)?);
+            if !context::names_one_of(&defined, &context, STOP) {
                 let excerpt = span.lines().next().map_or("unknown", str::trim);
-                let error =
-                    format!("span contains none of context idents; span starts: {excerpt:?}");
+                let error = format!(
+                    "span contains none of context idents: it defines {defined:?} and starts {excerpt:?}"
+                );
                 failures.push(failure(&error));
             }
         }
@@ -246,55 +259,4 @@ fn display_path(root: &Path, raw_path: &str, resolved: &Path) -> String {
         resolved.strip_prefix(root).map_or(resolved, |path| path)
     };
     path.display().to_string()
-}
-
-fn update_report(
-    reports: &mut Vec<FileReport>,
-    name: String,
-    checks: usize,
-    failures: Vec<String>,
-) {
-    if let Some(report) = reports.iter_mut().find(|report| report.name == name) {
-        report.checks = checks;
-        report.failures = failures;
-    } else {
-        reports.push(FileReport {
-            name,
-            checks,
-            failures,
-        });
-    }
-}
-
-fn write_report(reports: &[FileReport], checks: usize, failures: &[String]) -> Result<(), String> {
-    let mut stdout = io::stdout().lock();
-    for report in reports {
-        writeln!(
-            stdout,
-            "{}: {} checks, {} failures",
-            report.name,
-            report.checks,
-            report.failures.len()
-        )
-        .map_err(|error| format!("cannot write report: {error}"))?;
-    }
-    writeln!(
-        stdout,
-        "TOTAL: {checks} checks, {} failures",
-        failures.len()
-    )
-    .map_err(|error| format!("cannot write report: {error}"))?;
-    for failure in failures {
-        writeln!(stdout, "FAIL {failure}")
-            .map_err(|error| format!("cannot write report: {error}"))?;
-    }
-    Ok(())
-}
-
-fn report_error(code: i32, message: &str) -> i32 {
-    let mut stderr = io::stderr().lock();
-    match writeln!(stderr, "{message}") {
-        Ok(()) => code,
-        Err(_) => 3,
-    }
 }
