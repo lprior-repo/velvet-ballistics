@@ -155,3 +155,105 @@ fn assert_attempted_failure_batch(
     );
     Ok(())
 }
+
+/// Builds a checked-out run at its first step, ready to fail.
+#[cfg(not(kani))]
+fn terminal_replay_state(
+    run: RunId,
+    refuse: bool,
+) -> Result<(Shard, crate::shard::types::RunState, std::sync::Arc<crate::journal::VolatileRuntimeJournal>), String> {
+    let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
+    let shared: SharedRuntimeJournal = journal.clone();
+    let mut shard = Shard::new_with_journal(small_config(), shared).map_err(|e| format!("{e:?}"))?;
+    let workflow = two_slot_workflow().ok_or("two-slot workflow")?;
+    let digest = workflow.digest();
+    shard
+        .append_journal_event(RuntimeJournalEvent::RunSubmitted {
+            run,
+            workflow: digest,
+        })
+        .map_err(|e| format!("{e:?}"))?;
+    let mut state = crate::shard::helpers::make_run_state(workflow.clone(), run)
+        .ok_or("run state")?;
+    state.store = vb_core::value_store::ValueStore::with_max_slots(
+        state.workflow.resource_contract().max_slots,
+    );
+    state.admission = Some(RunAdmission::new(
+        digest,
+        run,
+        CapabilitySet::empty(),
+        vb_core::policy::RuntimePolicy::Relaxed,
+    ));
+    state
+        .frame
+        .mark_running(StepIdx::ZERO)
+        .map_err(|e| format!("{e:?}"))?;
+    if refuse {
+        shard
+            .seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX - 1))
+            .map_err(|e| format!("{e:?}"))?;
+    }
+    shard.checked_out_run_insert(run).map_err(|e| format!("{e:?}"))?;
+    Ok((shard, state, journal))
+}
+
+#[cfg(not(kani))]
+#[test]
+fn terminal_commit_replays_tlc_commits() -> proptest::test_runner::TestCaseResult {
+    let rows = include_str!("../../../tests/fixtures/terminal_commit.txt");
+    let mut accepted = 0_usize;
+    let mut refused = 0_usize;
+    for row in rows.lines() {
+        let fields: Vec<&str> = row.split('|').collect();
+        let (outcome, fence) = match fields.as_slice() {
+            ["commit", "accept", "committed", "TRUE", "TRUE", "TRUE", "FALSE", fence] => {
+                ("accept", fence)
+            }
+            ["commit", "refuse", "refused", "FALSE", "FALSE", "FALSE", "TRUE", fence] => {
+                ("refuse", fence)
+            }
+            ["cleanup", "accept", "cleaned", "FALSE", "FALSE", "FALSE"] => continue,
+            _ => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "unrecognised replay row: {row}"
+                )));
+            }
+        };
+        let fence: u64 = fence
+            .parse()
+            .map_err(|_| proptest::test_runner::TestCaseError::fail("fence is not a number"))?;
+        let run = RunId::new(80_200 + u64::try_from(accepted + refused).unwrap_or(0));
+        let (mut shard, state, journal) =
+            terminal_replay_state(run, outcome == "refuse").map_err(proptest::test_runner::TestCaseError::fail)?;
+        shard.fencing_tokens.restore(run, fence);
+        let result = shard.fail_run_state(run, state);
+        let durable =
+            require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
+        let failed = durable.iter().any(|event| {
+            matches!(event, RuntimeJournalEvent::RunFailed { run: r, .. } if *r == run)
+        });
+        let checkpoint = durable.iter().any(|event| {
+            matches!(event, RuntimeJournalEvent::RetryCheckpoint { run: r, .. } if *r == run)
+        });
+        let minted = shard
+            .fencing_tokens
+            .prepare_mint(run)
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
+        proptest::prop_assert_eq!(minted, fence + 1, "a failure must not mint a fence");
+        if outcome == "accept" {
+            accepted += 1;
+            proptest::prop_assert!(result.is_ok(), "accepted batch must succeed");
+            proptest::prop_assert!(failed && checkpoint, "accepted batch is RunFailed plus checkpoint");
+            proptest::prop_assert!(!shard.checked_out_run_contains(run), "cleanup releases checkout");
+            proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
+        } else {
+            refused += 1;
+            proptest::prop_assert!(result.is_err(), "refused batch must fail");
+            proptest::prop_assert!(!failed && !checkpoint, "refused batch writes nothing");
+            proptest::prop_assert!(shard.run_state_contains(run), "refusal hands the state back");
+            proptest::prop_assert!(!shard.checked_out_run_contains(run), "refusal releases checkout");
+        }
+    }
+    proptest::prop_assert!(accepted > 0 && refused > 0, "fixture covers both outcomes");
+    Ok(())
+}

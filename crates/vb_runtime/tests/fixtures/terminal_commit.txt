@@ -1,0 +1,9 @@
+cleanup|accept|cleaned|FALSE|FALSE|FALSE
+commit|accept|committed|TRUE|TRUE|TRUE|FALSE|0
+commit|accept|committed|TRUE|TRUE|TRUE|FALSE|1
+commit|accept|committed|TRUE|TRUE|TRUE|FALSE|2
+commit|accept|committed|TRUE|TRUE|TRUE|FALSE|3
+commit|refuse|refused|FALSE|FALSE|FALSE|TRUE|0
+commit|refuse|refused|FALSE|FALSE|FALSE|TRUE|1
+commit|refuse|refused|FALSE|FALSE|FALSE|TRUE|2
+commit|refuse|refused|FALSE|FALSE|FALSE|TRUE|3
