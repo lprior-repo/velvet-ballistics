@@ -56,6 +56,16 @@ pub(crate) fn workspace_packages(manifest: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The `path` of every `[lib]`, `[[bin]]`, `[[test]]`, `[[bench]]` and `[[example]]`.
+pub(crate) fn target_paths(manifest: &str) -> Vec<String> {
+    let targets = ["lib", "bin", "test", "bench", "example"];
+    lines(manifest)
+        .into_iter()
+        .filter(|(table, _)| matches!(table.as_slice(), [name] if targets.contains(&name.as_str())))
+        .filter_map(|(_, line)| field_value(&line, "path"))
+        .collect()
+}
+
 /// `[dependencies]`, `[target.'cfg(unix)'.dev-dependencies]` or `[dependencies.name]`.
 fn dependency_table(table: &[String]) -> Option<(Kind, Option<String>)> {
     let rest = match table {
