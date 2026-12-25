@@ -16,6 +16,7 @@ pub struct RecoverRunCommand {
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,
     pub(crate) recovered_journal_bytes_written: Option<u64>,
     pub(crate) recovered_tenant: Option<vb_core::ids::TenantId>,
+    pub(crate) recovered_fencing_token: Option<u64>,
 }
 
 impl RecoverRunCommand {
@@ -58,6 +59,7 @@ impl RecoverRunCommand {
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
             recovered_tenant: None,
+            recovered_fencing_token: None,
         }
     }
 
@@ -103,6 +105,12 @@ impl RecoverRunCommand {
     }
 
     #[must_use]
+    pub(crate) fn with_recovered_fencing_token(mut self, token: Option<u64>) -> Self {
+        self.recovered_fencing_token = token;
+        self
+    }
+
+        #[must_use]
     pub(crate) fn with_recovered_accounting(
         mut self,
         run_started_millis: Option<u64>,
@@ -190,6 +198,7 @@ impl RecoverRunCommand {
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
             recovered_tenant: None,
+            recovered_fencing_token: None,
         })
     }
 }

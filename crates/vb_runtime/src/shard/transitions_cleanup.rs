@@ -7,6 +7,7 @@ use crate::run_checkpoint::RunCheckpointV1;
 use crate::trace::TraceEvent;
 use crate::{RuntimeError, RuntimeResult};
 
+use crate::shard::failure_kernel;
 use crate::shard::types::RunState;
 
 /// Result of appending a run failure together with its retry checkpoint.
@@ -113,27 +114,24 @@ impl crate::shard::Shard {
             Ok(projected) => projected,
             Err(error) => return Err((Box::new(state), error)),
         };
-        if gate == BudgetGate::Enforced && Self::journal_bytes_exceeds_budget(&state, pending) {
+        let budget_refused = failure_kernel::budget_refuses(
+            gate == BudgetGate::Enforced,
+            Self::journal_bytes_exceeds_budget(&state, pending),
+        );
+        let built = self.checkpointed_failure_batch(run, retry_step, &state, pending, events);
+        let commits = failure_kernel::checkpoint_commits(budget_refused, built.is_ok());
+        if budget_refused {
             return Ok(RunFailureCommit::BudgetExceeded(Box::new(state)));
         }
-        self.append_failure_batch(run, retry_step, state, pending, events)
-    }
-
-    fn append_failure_batch(
-        &mut self,
-        run: RunId,
-        retry_step: StepIdx,
-        state: RunState,
-        pending: u64,
-        events: Vec<RuntimeJournalEvent>,
-    ) -> Result<RunFailureCommit, (Box<RunState>, RuntimeError)> {
-        let (batch, prepared) =
-            match self.checkpointed_failure_batch(run, retry_step, &state, pending, events) {
-                Ok(value) => value,
-                Err(error) => return Err((Box::new(state), error)),
-            };
-        match self.append_journal_event_batch(&batch) {
-            Ok(()) => Ok(RunFailureCommit::Committed(Box::new(prepared))),
+        match built {
+            Ok((batch, prepared)) if commits => match self.append_journal_event_batch(&batch) {
+                Ok(()) => Ok(RunFailureCommit::Committed(Box::new(prepared))),
+                Err(error) => Err((Box::new(state), error)),
+            },
+            Ok(_) => Err((
+                Box::new(state),
+                RuntimeError::RetryCheckpointUnencodable { run },
+            )),
             Err(error) => Err((Box::new(state), error)),
         }
     }
