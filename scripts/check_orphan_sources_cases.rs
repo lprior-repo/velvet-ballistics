@@ -1,5 +1,5 @@
 use super::gate_fixture::{self, Case};
-use super::orphans;
+use super::{orphans, unexplained};
 
 const MANIFEST: (&str, &str) = (
     "crates/a/Cargo.toml",
@@ -59,11 +59,26 @@ const CASES: &[Case] = &[
             ("crates/a/src/c/d.rs", ""),
         ],
         &[
-            "crates/a/src/c/d.rs", "crates/a/src/c.rs", "crates/a/tests/props/one.rs",
+            "crates/a/src/c/d.rs",
+            "crates/a/src/c.rs",
+            "crates/a/tests/props/one.rs",
         ],
     ),
 ];
 
 pub(crate) fn run() -> bool {
-    gate_fixture::run("orphan-sources", CASES, orphans)
+    let list = |found: &[&str]| {
+        found
+            .iter()
+            .map(|path| (*path).to_owned())
+            .collect::<Vec<_>>()
+    };
+    let row = "a.rs|a reason";
+    let explained = unexplained(list(&["a.rs", "b.rs"]), row) == Ok(list(&["b.rs"]))
+        && unexplained(Vec::new(), row).is_ok_and(|unused| unused.len() == 1)
+        && unexplained(Vec::new(), "a.rs|").is_err();
+    if !explained {
+        eprintln!("SelfTest: FAIL the list of known orphans is not applied as it should be");
+    }
+    gate_fixture::run("orphan-sources", CASES, orphans) && explained
 }

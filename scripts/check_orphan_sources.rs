@@ -10,6 +10,7 @@ use std::path::{Component, Path, PathBuf};
 
 /// Files that tests or tools read as data, or that a proof tool is handed by name.
 const DATA: &[&str] = &["/fixtures/", "/ui/", "/ui_snapshots/"];
+const ALLOW: &str = "scripts/orphan-sources.allow";
 const PACKAGES: &str = "crates";
 const OUTSIDE: &[&str] = &[
     "fuzz",
@@ -159,16 +160,43 @@ fn normal(path: &Path) -> PathBuf {
     })
 }
 
+/// Orphans without a row, and rows without an orphan. A row is `path|reason`.
+fn unexplained(orphans: Vec<String>, allowed: &str) -> Result<Vec<String>, String> {
+    let mut reasons = BTreeSet::new();
+    for row in allowed
+        .lines()
+        .filter(|row| !row.is_empty() && !row.starts_with('#'))
+    {
+        match row.split_once('|') {
+            Some((path, reason)) if !reason.trim().is_empty() => reasons.insert(path.to_owned()),
+            _ => return Err(format!("{ALLOW}: a row needs a path and a reason: {row}")),
+        };
+    }
+    let found = orphans.iter().cloned().collect::<BTreeSet<_>>();
+    let unused = reasons
+        .difference(&found)
+        .map(|path| format!("{path} is not an orphan any more"));
+    let unused = unused.collect::<Vec<_>>();
+    Ok(orphans
+        .into_iter()
+        .filter(|path| !reasons.contains(path))
+        .chain(unused)
+        .collect())
+}
+
 fn main() -> Result<(), String> {
     if !check_orphan_sources_cases::run() {
         return Err("self-test failed".to_owned());
     }
     println!("OrphanSourcesSelfTest: PASS");
-    let found = orphans(Path::new("."))?;
+    let allowed = fs::read_to_string(ALLOW).map_err(|error| format!("{ALLOW}: {error}"))?;
+    let all = orphans(Path::new("."))?;
+    let total = all.len();
+    let found = unexplained(all, &allowed)?;
     found
         .iter()
         .for_each(|file| println!("OrphanSource|{file}"));
-    println!("ScanSummary|orphans={}", found.len());
+    println!("ScanSummary|orphans={total}|unexplained={}", found.len());
     if found.is_empty() {
         return Ok(());
     }
