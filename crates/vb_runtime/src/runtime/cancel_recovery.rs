@@ -4,6 +4,21 @@ impl Runtime {
         shard.enqueue(ShardCommand::Cancel { run, reason: None })
     }
 
+    #[cfg(test)]
+    pub(crate) fn shard_for_test(&mut self, run: RunId) -> RuntimeResult<&mut Shard> {
+        self.shard_for_mut(run)
+    }
+
+    /// Cancels a run for a socket client, refusing a run the engine does not hold
+    /// while the client can still be told.
+    pub fn cancel_run_from_ipc(&self, run: RunId) -> RuntimeResult<()> {
+        let shard = self.shard_for(run)?;
+        if !shard.knows_run(run) {
+            return Err(RuntimeError::RunNotFound);
+        }
+        shard.enqueue(ShardCommand::IpcCancel { run })
+    }
+
     pub fn kill_run(&self, run: RunId) -> RuntimeResult<()> {
         let shard = self.shard_for(run)?;
         shard.enqueue(ShardCommand::Kill { run, reason: None })

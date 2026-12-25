@@ -21,6 +21,7 @@ impl ShardCommand {
             | Self::ActionCompletedLegacy { run, .. }
             | Self::TimerFired { run, .. }
             | Self::Cancel { run, .. }
+            | Self::IpcCancel { run }
             | Self::Kill { run, .. }
             | Self::Inspect { run, .. } => Some(*run),
             _ => None,
