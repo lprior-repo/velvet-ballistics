@@ -33,9 +33,10 @@ pub use object_list::build_list as build_list_impl;
 pub use object_list::build_object;
 pub use object_list::build_object as build_object_impl;
 pub use run_loop::{drive_deterministic, run_until_blocked};
-pub use signals::{EngineSignal, StepBudget};
+pub use signals::{EngineSignal, LaneRearm, StepBudget, lane_rearm};
 pub use step::{
-    journal_action_suspended, resume_action_completion, resume_action_failure, step_once,
+    journal_action_suspended, record_requested_mark, resume_action_completion,
+    resume_action_failure, step_once,
 };
 pub use validate::{
     validate_compiled_workflow, validate_no_nested_together, validate_node_bounds,
