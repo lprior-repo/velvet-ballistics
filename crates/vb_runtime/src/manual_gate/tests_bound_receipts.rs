@@ -322,3 +322,89 @@ fn verify_bound_receipt_rejects_disallowed_break_glass_and_self_approval()
     proptest::prop_assert!(!verify_bound_receipt(&self_approved, &gate)?);
     Ok(())
 }
+
+#[test]
+fn low_risk_self_break_glass_is_refused_and_forged_receipt_does_not_verify()
+-> proptest::test_runner::TestCaseResult {
+    let mut gate = bound_gate()?;
+    gate.gate.risk = RiskClass::Low;
+    let mut own = input(GateDecision::BreakGlass)?;
+    own.break_glass_justification = Some(String::from("prod is down"));
+    own.evidence_shown = true;
+    let mut self_own = own.clone();
+    self_own.requester = person("alice")?;
+    let refused = evaluate_bound_decision(
+        &gate,
+        OPENED_AT_MS,
+        OPENING_SEQ,
+        &person("alice")?,
+        OperatorTrust::InProcessCaller,
+        &self_own,
+    );
+    proptest::prop_assert_eq!(
+        refused.err(),
+        Some(GateError::SeparationOfDutiesViolation)
+    );
+
+    let record = evaluate_bound_decision(
+        &gate,
+        OPENED_AT_MS,
+        OPENING_SEQ,
+        &person("bob")?,
+        OperatorTrust::InProcessCaller,
+        &own,
+    )?;
+    let mut forged = record
+        .bound_receipt
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("break-glass receipt missing"))?;
+    proptest::prop_assert!(verify_bound_receipt(&forged, &gate)?);
+    forged.requester = person("alice")?;
+    forged.digest = compute_bound_receipt_digest(&forged)?;
+    proptest::prop_assert!(!verify_bound_receipt(&forged, &gate)?);
+    Ok(())
+}
+
+#[test]
+fn recovery_refuses_journaled_self_break_glass_on_low_risk_gate()
+-> proptest::test_runner::TestCaseResult {
+    let mut strict = bound_gate()?;
+    strict.gate.risk = RiskClass::Low;
+    let mut lax = strict.clone();
+    lax.gate.separation_of_duties = SeparationOfDuties::Disabled;
+    let mut own = input(GateDecision::BreakGlass)?;
+    own.break_glass_justification = Some(String::from("prod is down"));
+    let mut record = evaluate_bound_decision(
+        &lax,
+        OPENED_AT_MS,
+        OPENING_SEQ,
+        &person("bob")?,
+        OperatorTrust::InProcessCaller,
+        &own,
+    )?;
+    // Older code let the requester break glass their own gate: rewrite the
+    // durable decision to the self-approval it would have recorded under the
+    // strict gate.
+    record.record.requester = person("alice")?;
+    let mut own_bound = record
+        .bound_receipt
+        .take()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("break-glass receipt missing"))?;
+    own_bound.requester = person("alice")?;
+    own_bound.separation = SeparationOfDuties::DistinctFromRequester;
+    own_bound.digest = compute_bound_receipt_digest(&own_bound)?;
+    record.bound_receipt = Some(own_bound);
+    let journal = vec![
+        bound_gate_opened_event(
+            strict.clone(),
+            OPENED_AT_MS,
+            person("alice")?,
+            vb_storage::EventSeq::new(1),
+        ),
+        bound_gate_decision_event(strict.gate.run, vb_storage::EventSeq::new(2), record),
+    ];
+    proptest::prop_assert_eq!(
+        reconstruct_bound_open_gates(&journal).err(),
+        Some(GateError::ReplaySeparationViolation { gate: 7 })
+    );
+    Ok(())
+}

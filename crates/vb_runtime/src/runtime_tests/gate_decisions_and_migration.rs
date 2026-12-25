@@ -330,6 +330,7 @@ fn running_runtime_with_open_gate(
 
 #[test]
 fn runtime_submit_gate_decision_approves_open_gate() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(93001);
     let (mut runtime, journal) = running_runtime_with_open_gate(run, 7)?;
     proptest::prop_assert_eq!(

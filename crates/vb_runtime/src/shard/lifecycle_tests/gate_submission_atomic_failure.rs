@@ -1,5 +1,6 @@
 #[test]
 fn legacy_deny_retries_after_paired_journal_refusal() -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let input = test_input(7, GateDecision::Deny)?;
     assert_legacy_gate_failure_retry(RunId::new(92007), GateOutcome::Denied, |shard, run| {
         shard.submit_gate_decision(run, input.clone())
@@ -87,6 +88,7 @@ fn assert_legacy_gate_failure_retry(
 #[test]
 fn legacy_deny_budget_fallback_retries_after_journal_refusal()
 -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let run = RunId::new(92070);
     let (mut shard, journal) = make_running_shard(run)?;
     let gate = GateId::new(7);
