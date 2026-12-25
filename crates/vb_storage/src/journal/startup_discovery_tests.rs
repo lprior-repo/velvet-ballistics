@@ -1,8 +1,9 @@
+use super::decision::{Charge, charge_for};
 use super::*;
 use crate::constants::{MAGIC_INDEX_RECORD, MAX_RUN_HEADER_BYTES, RUN_ONLY_KEY_BYTES};
 use crate::keys::{run_event_key, run_header_key};
 use crate::{EventSeq, JournalEvent, RecordKind, RunHeaderRecord, encode_record};
-use vb_core::{StepIdx, WorkflowDigest, WorkflowId};
+use vb_core::{CapabilitySet, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -81,20 +82,18 @@ fn combined_row_and_byte_limits_count_duplicate_ids_before_visiting() -> TestRes
     let journal = FjallJournal::open(dir.path(), None)?;
     let h = header_bytes(&header(1), RecordKind::RunHeader, 1)?;
     let e = event_bytes(&accepted(1), RecordKind::RunAccepted, 0)?;
-    let total = h
-        .len()
-        .checked_add(e.len())
-        .ok_or("fixture byte total overflow")?;
     journal
         .run_header
         .insert(run_header_key(RunId::new(1))?.to_vec(), h)?;
     journal
         .events
         .insert(run_event_key(RunId::new(1), EventSeq::ZERO)?.to_vec(), e)?;
-    check_assert_eq!(collect(&journal, 2, total)?, [1]);
+    journal.append_strict(&admission(1))?;
+    let total = total_encoded_bytes(&journal)?;
+    check_assert_eq!(collect(&journal, 3, total)?, [1]);
     for row_limited in [true, false] {
         let mut called = 0usize;
-        let rows = if row_limited { 1 } else { 2 };
+        let rows = if row_limited { 2 } else { 3 };
         let bytes = if row_limited {
             total
         } else {
@@ -112,7 +111,7 @@ fn combined_row_and_byte_limits_count_duplicate_ids_before_visiting() -> TestRes
         if row_limited {
             check_condition!(matches!(
                 result,
-                Err(StartupDiscoveryError::RowLimitExceeded { limit: 1 })
+                Err(StartupDiscoveryError::RowLimitExceeded { limit: 2 })
             ));
         } else {
             check_condition!(
@@ -278,5 +277,120 @@ fn visitor_refusal_is_returned_without_visiting_later_runs() -> TestResult {
         ))
     ));
     check_assert_eq!(seen, [1]);
+    Ok(())
+}
+
+fn admission(id: u64) -> JournalEvent {
+    JournalEvent::RunAdmission {
+        run: RunId::new(id),
+        seq: EventSeq::new(1),
+        artifact_digest: WorkflowDigest::from_bytes([9; 32]),
+        input_digest: crate::RunInputBinding::Digest(WorkflowDigest::from_bytes([10; 32])),
+        policy_pin: crate::RunPolicyPin::Pinned(WorkflowDigest::from_bytes([9; 32])),
+        granted_capabilities: CapabilitySet::empty(),
+        policy: RuntimePolicy::Strict,
+    }
+}
+
+fn finished(id: u64) -> JournalEvent {
+    JournalEvent::RunFinished {
+        run: RunId::new(id),
+        seq: EventSeq::new(2),
+        result: SlotIdx::new(0),
+        attempt: 1,
+    }
+}
+
+/// Appends accept + admission: an admitted, unfinished run with two event rows.
+fn append_admitted(journal: &FjallJournal, id: u64) -> TestResult {
+    journal.append_strict(&accepted(id))?;
+    journal.append_strict(&admission(id))?;
+    Ok(())
+}
+
+/// Appends accept + admission + finished: an admitted run whose newest event is terminal.
+fn append_finished(journal: &FjallJournal, id: u64) -> TestResult {
+    append_admitted(journal, id)?;
+    journal.append_strict(&finished(id))?;
+    Ok(())
+}
+
+fn total_encoded_bytes(journal: &FjallJournal) -> TestResult<usize> {
+    let snapshot = journal.database.snapshot();
+    let mut total = 0usize;
+    for keyspace in [&journal.run_header, &journal.events] {
+        for item in snapshot.iter(keyspace) {
+            let (_key, value) = item.into_inner()?;
+            total = total
+                .checked_add(value.len())
+                .ok_or("fixture byte total overflow")?;
+        }
+    }
+    Ok(total)
+}
+
+#[test]
+fn never_admitted_runs_are_visited_but_not_charged() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    for id in 1..=5 {
+        journal.put_run_header(&header(id))?;
+    }
+    for id in 6..=8 {
+        journal.append_strict(&accepted(id))?;
+    }
+    check_assert_eq!(collect(&journal, 1, 1)?, [1, 2, 3, 4, 5, 6, 7, 8]);
+    Ok(())
+}
+
+#[test]
+fn finished_history_is_visited_but_does_not_consume_the_live_budget() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    for id in 1..=5 {
+        journal.put_run_header(&header(id))?;
+        append_finished(&journal, id)?;
+    }
+    journal.put_run_header(&header(6))?;
+    append_admitted(&journal, 6)?;
+    check_assert_eq!(collect(&journal, 3, 1 << 20)?, [1, 2, 3, 4, 5, 6]);
+    Ok(())
+}
+
+#[test]
+fn live_rows_above_the_row_bound_are_refused_before_any_visit() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    for id in 1..=2 {
+        journal.put_run_header(&header(id))?;
+        append_admitted(&journal, id)?;
+    }
+    let mut called = 0usize;
+    let result = journal.try_for_each_startup_run_bounded(nonzero(5)?, nonzero(4096)?, |_run| {
+        called = called
+            .checked_add(1)
+            .ok_or(JournalError::SequenceOverflow)?;
+        Ok::<(), JournalError>(())
+    });
+    check_condition!(matches!(
+        result,
+        Err(StartupDiscoveryError::RowLimitExceeded { limit: 5 })
+    ));
+    check_assert_eq!(called, 0);
+    Ok(())
+}
+
+#[test]
+fn charge_is_live_exactly_for_admitted_unfinished_runs() -> TestResult {
+    for admitted in [false, true] {
+        for terminal in [false, true] {
+            let expected = if admitted && !terminal {
+                Charge::Live
+            } else {
+                Charge::Free
+            };
+            check_assert_eq!(charge_for(admitted, terminal), expected);
+        }
+    }
     Ok(())
 }

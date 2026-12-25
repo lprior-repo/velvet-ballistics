@@ -180,6 +180,17 @@ fn startup_header_overflow_preflights_before_recovery_or_journal_changes() -> Te
                 seq: vb_storage::EventSeq::ZERO,
                 workflow: digest,
             })?;
+        service
+            .journal
+            .append_strict(&vb_storage::JournalEvent::RunAdmission {
+                run,
+                seq: vb_storage::EventSeq::new(1),
+                artifact_digest: digest,
+                input_digest: vb_storage::RunInputBinding::Digest(digest),
+                policy_pin: vb_storage::RunPolicyPin::Pinned(digest),
+                granted_capabilities: CapabilitySet::empty(),
+                policy: RuntimePolicy::Strict,
+            })?;
     }
     let before = service.journal.events_for_run_full(RunId::new(1))?;
     let mut runtime = startup_runtime(&service)?;
