@@ -427,20 +427,58 @@ fn signal_mark(caller: &Path, proof: &str) -> Check {
     {
         return Err("ERROR: signal source mismatch".into());
     }
-    let expected: syn::Stmt = syn::parse_quote! {     if let Some(state) = super::signals::requested_mark(&signal) {
-        run.write_step_state(pc, state)?;
-    } };
-    let end: syn::Expr = syn::parse_quote!(Ok(signal));
-    let mut entries = step.items.iter().filter_map(|item| match item {
-        syn::Item::Fn(f) if f.sig.ident == "step_once" => Some(f),
-        _ => None,
-    });
-    if !matches!(entries.next(), Some(f) if f.attrs.is_empty() && matches!(f.block.stmts.as_slice(), [.., mark, syn::Stmt::Expr(result, None)] if mark == &expected && result == &end))
-        || entries.next().is_some()
+    let runtime = syn::parse_file(&fs::read_to_string(
+        engine.join("../../../vb_runtime/src/engine/helpers.rs"),
+    )?)?;
+    if !records_requested_mark(&step)
+        || !step_once_records_its_mark(&step)
+        || !runtime_records_requested_mark(&runtime)
     {
         return Err("ERROR: signal mark wiring mismatch".into());
     }
     Ok(())
+}
+
+fn only_function<'a>(file: &'a syn::File, name: &str) -> Option<&'a syn::ItemFn> {
+    let mut found = file.items.iter().filter_map(|item| match item {
+        syn::Item::Fn(f)
+            if f.sig.ident == name && !f.attrs.iter().any(|a| a.path().is_ident("cfg")) =>
+        {
+            Some(f)
+        }
+        _ => None,
+    });
+    let function = found.next()?;
+    found.next().is_none().then_some(function)
+}
+
+/// The one place a frame takes the state that the proved function requests.
+fn records_requested_mark(step: &syn::File) -> bool {
+    let body: syn::Block = syn::parse_quote!({
+        match super::signals::requested_mark(signal) {
+            Some(state) => run.write_step_state(step, state),
+            None => Ok(()),
+        }
+    });
+    only_function(step, "record_requested_mark").is_some_and(|f| *f.block == body)
+}
+
+fn step_once_records_its_mark(step: &syn::File) -> bool {
+    let mark: syn::Stmt = syn::parse_quote!(record_requested_mark(run, pc, &signal)?;);
+    let end: syn::Expr = syn::parse_quote!(Ok(signal));
+    only_function(step, "step_once").is_some_and(|f| {
+        matches!(f.block.stmts.as_slice(),
+            [.., found, syn::Stmt::Expr(result, None)] if *found == mark && *result == end)
+    })
+}
+
+/// The runtime's drive loop goes through the same function.
+fn runtime_records_requested_mark(helpers: &syn::File) -> bool {
+    let body: syn::Block = syn::parse_quote!({
+        let engine = engine_signal(signal)?;
+        record_requested_mark(run, step, &engine).map_err(RuntimeEngineError::Core)
+    });
+    only_function(helpers, "mark_step_after_signal").is_some_and(|f| *f.block == body)
 }
 
 fn payload_limit(caller: &Path, proof: &str) -> Check {
