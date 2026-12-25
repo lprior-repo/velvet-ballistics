@@ -281,8 +281,8 @@ fn replay_accepts_exactly_the_histories_the_repeat_plan_produces() -> TestResult
         }
         rows = rows.saturating_add(1);
     }
-    if rows != 2801 {
-        return Err(format!("expected 2801 TLC rows, read {rows}").into());
+    if rows != 4180 {
+        return Err(format!("expected 4180 TLC rows, read {rows}").into());
     }
     Ok(())
 }
@@ -312,6 +312,9 @@ fn fixture_distinguishes_the_monotone_rule_from_the_plan() -> TestResult {
     }
     if disagreements == 0 {
         return Err("monotone rule agrees on every fixture row".into());
+    }
+    if !fixture.lines().any(|row| row == "01234234|1") {
+        return Err("no fixture row runs the repeat body twice".into());
     }
     Ok(())
 }

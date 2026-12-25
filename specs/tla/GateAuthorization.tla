@@ -75,6 +75,24 @@ Spec == Init /\ [][Next]_vars
 NoSelfApproval == (outcome = "Accept" /\ Kind \in {"Approve", "BreakGlass"} /\ SeparationApplies)
                   => ~SelfDecision
 
-(* The refusal chosen is the first failing check in the kernel's fixed order. *)
-OutcomeMatchesKernel == outcome = Authorize
+(* What an accepted decision must have, listed per condition instead of in the
+   order the kernel asks. *)
+AcceptIsEarned ==
+    outcome = "Accept" =>
+        /\ decision # "BreakGlass" => roleMatches
+        /\ decision = "BreakGlass" => breakGlassAllowed /\ hasJustification
+        /\ (decision \in {"Approve", "BreakGlass"} /\ risk = "High" /\ ~compensatable)
+              => evidenceShown
+        /\ (decision = "Approve" /\ reasonRequired) => hasReason
+
+(* A refusal names something that is really missing. *)
+RefusalHasItsCause ==
+    CASE outcome = "WrongRole" -> ~roleMatches /\ decision # "BreakGlass"
+      [] outcome = "ReasonRequired" -> ~hasReason /\ decision = "Approve"
+      [] outcome = "EvidenceNotShown" -> ~evidenceShown /\ risk = "High" /\ ~compensatable
+      [] outcome = "SeparationOfDutiesViolation" ->
+            requesterIsApprover /\ (risk = "High" \/ separation = "Distinct")
+      [] outcome = "BreakGlassNotAllowed" -> ~breakGlassAllowed /\ decision = "BreakGlass"
+      [] outcome = "BreakGlassJustificationRequired" -> ~hasJustification /\ decision = "BreakGlass"
+      [] OTHER -> outcome = "Accept"
 ====

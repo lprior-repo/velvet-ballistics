@@ -7,7 +7,7 @@ TerminalVariants == {"RunFinished", "RunCancelled", "RunKilled", "RunFailedEvent
 DispatchStep == {"StepStarted"}
 DispatchAction == {"ActionScheduled", "ActionScheduledTicket", "ActionCompletedEvent", "ActionFailedEvent"}
 DispatchEnvelope == {"ActionCompletedEnvelope"}
-AttemptVariants == TerminalVariants \cup DispatchStep \cup DispatchAction \cup DispatchEnvelope
+AttemptVariants == {"RunFinished", "RunCancelled", "RunKilled", "RunFailedEvent"} \cup DispatchStep \cup DispatchAction \cup DispatchEnvelope
     \cup {"RetryTimerScheduled", "RetryCheckpoint", "StepFailed", "ActionAbandoned", "SlotWrittenEvent",
           "WaitScheduledEvent", "AskScheduledEvent", "AskAnsweredEvent", "WaitResolvedEvent",
           "RetryScheduledEvent", "AskTimedOutEvent", "RunContinuation"}
@@ -62,5 +62,11 @@ ProjectionPrefix == /\ (phase # "Projected" => latest = "Previous" /\ terminal =
                     /\ (terminal = "Yes" => latest = "Current" /\ route = "Ignore"
                          /\ Lifecycle(event) \in {"Completed","Failed","Cancelled"})
                     /\ (event = "ActionAbandoned" => terminal = "No")
+(* A row that gives the whole run an outcome ends it. Only these rows report an
+   outcome of something smaller than the run, or of an answer to it. *)
+PartialOutcome == {"StepFailed", "ActionFailedEvent", "ActionAbandoned", "RunAnswered"}
+RunOutcomeEndsTheRun ==
+    phase = "Projected" /\ Lifecycle(event) \in {"Failed", "Cancelled", "Completed"} =>
+        (terminal = "Yes" <=> event \notin PartialOutcome)
 Progress == <>(phase = "Projected")
 ====
