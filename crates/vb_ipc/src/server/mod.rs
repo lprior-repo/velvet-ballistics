@@ -15,6 +15,7 @@ pub mod error;
 pub mod handlers;
 pub mod helpers;
 pub mod impl_;
+mod listener_policy;
 mod reactor;
 mod response_io;
 pub mod ticket;
@@ -61,6 +62,7 @@ pub struct IpcServer {
     clients: std::collections::HashMap<usize, ClientConnection>,
     next_token: usize,
     accept_ready: bool,
+    accept_deferred: bool,
     shutdown_requested: bool,
     idle_timeout: std::time::Duration,
     rejected_clients: u64,

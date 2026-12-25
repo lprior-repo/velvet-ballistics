@@ -175,6 +175,7 @@ impl IpcServer {
             clients: HashMap::new(),
             next_token: 1,
             accept_ready: false,
+            accept_deferred: false,
             shutdown_requested: false,
             idle_timeout: Self::DEFAULT_IDLE_TIMEOUT,
             rejected_clients: 0,
