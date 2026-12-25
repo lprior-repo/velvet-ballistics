@@ -180,6 +180,17 @@ fn startup_header_overflow_preflights_before_recovery_or_journal_changes() -> Te
                 seq: vb_storage::EventSeq::ZERO,
                 workflow: digest,
             })?;
+        service
+            .journal
+            .append_strict(&vb_storage::JournalEvent::RunAdmission {
+                run,
+                seq: vb_storage::EventSeq::new(1),
+                artifact_digest: digest,
+                input_digest: vb_storage::RunInputBinding::Digest(digest),
+                policy_pin: vb_storage::RunPolicyPin::Pinned(digest),
+                granted_capabilities: vb_core::CapabilitySet::empty(),
+                policy: RuntimePolicy::Strict,
+            })?;
     }
     let before = service.journal.events_for_run_full(RunId::new(1))?;
     let mut runtime = startup_runtime(&service)?;
@@ -296,7 +307,7 @@ fn startup_processes_enqueued_recover_before_returning_pending_ticket() -> TestR
 }
 
 #[test]
-fn startup_preserves_admission_refusal_and_leaves_history_unchanged() -> TestResult {
+fn startup_skips_never_admitted_run_header_and_leaves_history_unchanged() -> TestResult {
     let dir = tempfile::tempdir()?;
     let service = startup_service(dir.path())?;
     let run = RunId::new(43);
@@ -314,11 +325,7 @@ fn startup_preserves_admission_refusal_and_leaves_history_unchanged() -> TestRes
     let before = service.journal.events_for_run_full(run)?;
     let mut runtime = startup_runtime(&service)?;
     let result = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT);
-    check_condition!(matches!(result,
-        Err(vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(
-            vb_runtime::RuntimeError::RecoveryCannotResume { reason }
-        )) if reason == "admission_missing"
-    ));
+    check_condition!(result.is_ok());
     check_assert_eq!(service.journal.events_for_run_full(run)?, before);
     check_condition!(!matches!(
         runtime.snapshot_run(run, 1)?,
@@ -328,7 +335,7 @@ fn startup_preserves_admission_refusal_and_leaves_history_unchanged() -> TestRes
 }
 
 #[test]
-fn startup_discovers_acceptance_only_without_header_and_preserves_refusal() -> TestResult {
+fn startup_skips_acceptance_only_leftover_without_header() -> TestResult {
     let dir = tempfile::tempdir()?;
     let service = startup_service(dir.path())?;
     let run = RunId::new(44);
@@ -343,11 +350,7 @@ fn startup_discovers_acceptance_only_without_header_and_preserves_refusal() -> T
     let before = service.journal.events_for_run_full(run)?;
     let mut runtime = startup_runtime(&service)?;
     let result = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT);
-    check_condition!(matches!(result,
-        Err(vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(
-            vb_runtime::RuntimeError::RecoveryCannotResume { reason }
-        )) if reason == "admission_missing"
-    ));
+    check_condition!(result.is_ok());
     check_assert_eq!(service.journal.events_for_run_full(run)?, before);
     check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
     check_condition!(!matches!(

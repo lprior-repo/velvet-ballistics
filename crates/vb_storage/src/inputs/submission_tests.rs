@@ -352,3 +352,29 @@ fn submission_new_rejects_zero_run_id_from_deserialized_inputs() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn relaxed_submission_is_never_admitted_and_startup_discovery_skips_it() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    let relaxed = submission(RuntimePolicy::Relaxed, 73)?;
+    journal.commit_run_submission(&relaxed, RuntimePolicy::Relaxed)?;
+    require(
+        journal.run_header(RunId::new(7))?.is_some(),
+        "relaxed submission keeps its run header",
+    )?;
+    let mut visited = Vec::new();
+    journal.try_for_each_startup_run_bounded(
+        std::num::NonZeroUsize::new(64).ok_or("row limit")?,
+        std::num::NonZeroUsize::new(1 << 20).ok_or("byte limit")?,
+        |run| {
+            visited.push(run);
+            Ok::<(), JournalError>(())
+        },
+    )?;
+    require(
+        visited.is_empty(),
+        "startup discovery visited a relaxed, never-admitted run",
+    )?;
+    Ok(())
+}
