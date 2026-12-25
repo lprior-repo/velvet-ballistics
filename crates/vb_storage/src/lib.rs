@@ -211,15 +211,18 @@ mod snapshot_tests;
 pub mod queue;
 pub mod records;
 pub mod recovery;
-pub mod security_tests;
+#[cfg(test)]
+mod security_tests;
 pub mod slot_extra;
 pub mod snapshots;
 #[cfg(test)]
 mod test_checks;
-pub mod tests;
+#[cfg(test)]
+mod tests;
 pub mod trimming;
 pub mod types;
-pub mod vb_2bok_durability_gate_tests;
+#[cfg(test)]
+mod vb_2bok_durability_gate_tests;
 
 pub use public_api::*;
 

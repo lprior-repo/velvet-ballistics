@@ -13,7 +13,8 @@ pub mod lifecycle;
 mod resume_decision;
 mod secrets;
 pub mod snapshot;
-pub mod tests;
+#[cfg(test)]
+mod tests;
 mod timer_authority;
 pub mod timer_wheel;
 pub mod transitions;
