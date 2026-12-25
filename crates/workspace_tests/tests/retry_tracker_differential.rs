@@ -83,8 +83,8 @@ impl Request {
     fn mirrored(self) -> mirror::ActionTicket {
         let t = self.ticket;
         mirror::ActionTicket {
-            run: t.run.get(),
-            seq: t.seq.get(),
+            run: t.run,
+            seq: t.seq,
             run_attempt: t.run_attempt,
             attempt: t.attempt,
             capacity: t.capacity,
@@ -174,7 +174,7 @@ impl Pair {
             r.mirrored(),
             mirror::SlotIdx::new(r.input),
             mirror::SlotIdx::new(r.output),
-            mirror::WorkflowDigest(r.abi),
+            mirror::WorkflowDigest::from_bytes(r.abi),
         );
         assert_eq!(actual_outcome(a), expected, "production {r:?}");
         assert_eq!(mirror_outcome(b), expected, "mirror {r:?}");
@@ -250,7 +250,7 @@ impl Pair {
         let abi = WorkflowDigest::from_bytes(r.abi);
         let mirrored = r.mirrored();
         let slot = mirror::SlotIdx::new(r.output);
-        let hash = mirror::WorkflowDigest(r.abi);
+        let hash = mirror::WorkflowDigest::from_bytes(r.abi);
         let a = self
             .rust
             .require_scheduled_ticket(r.ticket, output, abi)
@@ -304,7 +304,7 @@ impl Pair {
             self.model.require_scheduled_ticket(
                 m,
                 mirror::SlotIdx::new(r.output),
-                mirror::WorkflowDigest(r.abi)
+                mirror::WorkflowDigest::from_bytes(r.abi)
             ),
             Ok(())
         );
@@ -482,7 +482,7 @@ fn schedule_guard_rejects_individual_completion_changes() {
         let b = pair.model.require_scheduled_ticket(
             altered.mirrored(),
             mirror::SlotIdx::new(altered.output),
-            mirror::WorkflowDigest(altered.abi),
+            mirror::WorkflowDigest::from_bytes(altered.abi),
         );
         assert_eq!(
             actual_outcome(a.map(|()| actual::ActionReplayEffect::Apply)),
