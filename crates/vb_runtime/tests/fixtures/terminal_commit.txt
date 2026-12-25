@@ -84,6 +84,10 @@ commit|retry|over|ready|accept|Ok|FK|FK|none
 commit|retry|over|ready|refuse|Full|FK||none
 commit|retry|over|unencodable|accept|Ok|F|F|unencodable
 commit|retry|over|unencodable|refuse|Full|F||none
+commit|wait|fits|step|accept|Ok|F|F|step
+commit|wait|fits|step|refuse|Full|F||none
+commit|wait|over|step|accept|Ok|F|F|step
+commit|wait|over|step|refuse|Full|F||none
 mint|0|1
 mint|1|2
 mint|2|3

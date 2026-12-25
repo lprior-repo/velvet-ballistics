@@ -18,16 +18,18 @@ durable == <<failed, durableK, fence>>
 memory == <<home, quota, armed, reason, counter>>
 vars == <<config, journal, phase, durable, memory, crashes>>
 
-Paths == {"expiry", "drive", "action", "retry", "ask", "gate", "command"}
-Withheld == {"no_admission", "exhausted", "unencodable"}
+Paths == {"expiry", "drive", "action", "retry", "ask", "gate", "command", "wait"}
+Withheld == {"no_admission", "exhausted", "unencodable", "step"}
 
 (* The events a path journals before RunFailed. *)
 Prefix(p) == CASE p = "drive" -> "E" [] p \in {"action", "retry"} -> "A"
                [] p = "ask" -> "T" [] p = "gate" -> "D" [] OTHER -> ""
 
 (* The journal budget lives in the admission. The command path is taken only
-   when the command itself did not fit. *)
+   when the command itself did not fit. A due wait without a successor step
+   fails again on every retry, so it is the path whose step refuses one. *)
 Possible(p, b, c) == /\ (p = "command" => b = "over")
+                     /\ (p = "wait" <=> c = "step")
                      /\ (c = "no_admission" =>
                            b = "fits" /\ p \notin {"expiry", "retry", "command"})
 
