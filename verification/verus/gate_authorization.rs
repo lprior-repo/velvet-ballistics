@@ -1,39 +1,33 @@
 #[path = "../../crates/vb_core/src/manual_gate/authorization.rs"]
 mod authorization;
 
+use authorization::{AuthorizationInput, AuthorizationKind};
 use vstd::prelude::*;
 
 verus! {
 
-#[verifier::external_type_specification]
-pub struct ExAuthorizationKind(pub authorization::AuthorizationKind);
-
-#[verifier::external_type_specification]
-pub struct ExAuthorizationRefusal(pub authorization::AuthorizationRefusal);
-
-#[verifier::external_type_specification]
-pub struct ExAuthorizationInput(pub authorization::AuthorizationInput);
-
-pub fn approve_refused_on_self_separation(
-    input: authorization::AuthorizationInput,
-) -> (out: Result<(), authorization::AuthorizationRefusal>)
-    requires
-        input.kind == authorization::AuthorizationKind::Approve,
-    ensures
-        out is Ok ==> !((input.high_risk || input.separation_distinct) && input.requester_is_approver),
-{
-    authorization::authorize(input)
+spec fn self_decision(input: AuthorizationInput) -> bool {
+    input.requester_is_approver && (input.high_risk || input.separation_distinct)
 }
 
-pub fn break_glass_refused_on_self_separation(
-    input: authorization::AuthorizationInput,
-) -> (out: Result<(), authorization::AuthorizationRefusal>)
-    requires
-        input.kind == authorization::AuthorizationKind::BreakGlass,
-    ensures
-        out is Ok ==> !((input.high_risk || input.separation_distinct) && input.requester_is_approver),
+/// Nobody approves their own separated request, by any route, whatever else
+/// the decision claims.
+fn no_self_approval(input: AuthorizationInput)
+    requires self_decision(input), input.kind != AuthorizationKind::RoleOnly,
 {
-    authorization::authorize(input)
+    let out = authorization::authorize(input);
+    assert(out.is_err());
+}
+
+/// Break-glass waives the role and the reason, never the separation.
+fn break_glass_waives_role_only(input: AuthorizationInput)
+    requires
+        input.kind == AuthorizationKind::BreakGlass,
+        input.break_glass_allowed, input.has_justification, input.evidence_shown,
+        !self_decision(input),
+{
+    let out = authorization::authorize(input);
+    assert(out.is_ok());
 }
 
 }

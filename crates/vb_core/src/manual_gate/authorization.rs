@@ -4,6 +4,7 @@
 use vstd::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub enum AuthorizationKind {
     Approve,
     BreakGlass,
@@ -11,6 +12,7 @@ pub enum AuthorizationKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub enum AuthorizationRefusal {
     WrongRole,
     ReasonRequired,
@@ -21,6 +23,7 @@ pub enum AuthorizationRefusal {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub struct AuthorizationInput {
     pub kind: AuthorizationKind,
     pub high_risk: bool,
@@ -43,78 +46,79 @@ pub(crate) const fn separation_applies(high_risk: bool, separation_distinct: boo
     high_risk || separation_distinct
 }
 
+/// The one rule for deciding a gate. Each refusal names the first check that
+/// failed, in the order written here.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out.is_ok() ==> (input.kind == AuthorizationKind::RoleOnly
-        || !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
+    input.kind == AuthorizationKind::RoleOnly ==> out.is_ok() == input.role_matches,
+    input.kind == AuthorizationKind::Approve ==> out.is_ok() == (input.role_matches
+        && (!input.reason_required || input.has_reason)
+        && (!input.evidence_required || input.evidence_shown)
+        && !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
+    input.kind == AuthorizationKind::BreakGlass ==> out.is_ok() == (input.break_glass_allowed
+        && input.has_justification
+        && (!input.evidence_required || input.evidence_shown)
+        && !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
 ))]
-pub fn authorize(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
+pub const fn authorize(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
     match input.kind {
-        AuthorizationKind::RoleOnly => require_role(input),
+        AuthorizationKind::RoleOnly => require(input.role_matches, AuthorizationRefusal::WrongRole),
         AuthorizationKind::Approve => authorize_approve(input),
         AuthorizationKind::BreakGlass => authorize_break_glass(input),
     }
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out.is_ok() == input.role_matches,
+    out == if holds { Ok::<(), AuthorizationRefusal>(()) } else { Err(refusal) },
 ))]
-fn require_role(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
-    if input.role_matches {
-        Ok(())
-    } else {
-        Err(AuthorizationRefusal::WrongRole)
-    }
+const fn require(holds: bool, refusal: AuthorizationRefusal) -> Result<(), AuthorizationRefusal> {
+    if holds { Ok(()) } else { Err(refusal) }
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out.is_ok() ==> (input.role_matches
+    out == !((input.high_risk || input.separation_distinct) && input.requester_is_approver),
+))]
+const fn is_separated(input: AuthorizationInput) -> bool {
+    !(separation_applies(input.high_risk, input.separation_distinct) && input.requester_is_approver)
+}
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out.is_ok() == (input.role_matches
         && (!input.reason_required || input.has_reason)
         && (!input.evidence_required || input.evidence_shown)
         && !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
 ))]
-fn authorize_approve(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
+const fn authorize_approve(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
     if !input.role_matches {
-        return Err(AuthorizationRefusal::WrongRole);
+        Err(AuthorizationRefusal::WrongRole)
+    } else if input.reason_required && !input.has_reason {
+        Err(AuthorizationRefusal::ReasonRequired)
+    } else if input.evidence_required && !input.evidence_shown {
+        Err(AuthorizationRefusal::EvidenceNotShown)
+    } else {
+        require(
+            is_separated(input),
+            AuthorizationRefusal::SeparationOfDutiesViolation,
+        )
     }
-    if input.reason_required && !input.has_reason {
-        return Err(AuthorizationRefusal::ReasonRequired);
-    }
-    if input.evidence_required && !input.evidence_shown {
-        return Err(AuthorizationRefusal::EvidenceNotShown);
-    }
-    require_separation(input)
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out.is_ok() ==> (input.break_glass_allowed
+    out.is_ok() == (input.break_glass_allowed
         && input.has_justification
         && (!input.evidence_required || input.evidence_shown)
         && !((input.high_risk || input.separation_distinct) && input.requester_is_approver)),
 ))]
-fn authorize_break_glass(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
+const fn authorize_break_glass(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
     if !input.break_glass_allowed {
-        return Err(AuthorizationRefusal::BreakGlassNotAllowed);
+        Err(AuthorizationRefusal::BreakGlassNotAllowed)
+    } else if !input.has_justification {
+        Err(AuthorizationRefusal::BreakGlassJustificationRequired)
+    } else if !is_separated(input) {
+        Err(AuthorizationRefusal::SeparationOfDutiesViolation)
+    } else {
+        require(
+            !input.evidence_required || input.evidence_shown,
+            AuthorizationRefusal::EvidenceNotShown,
+        )
     }
-    if !input.has_justification {
-        return Err(AuthorizationRefusal::BreakGlassJustificationRequired);
-    }
-    match require_separation(input) {
-        Ok(()) => {}
-        Err(refusal) => return Err(refusal),
-    }
-    if input.evidence_required && !input.evidence_shown {
-        return Err(AuthorizationRefusal::EvidenceNotShown);
-    }
-    Ok(())
-}
-
-#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out.is_ok() ==> !((input.high_risk || input.separation_distinct) && input.requester_is_approver),
-))]
-fn require_separation(input: AuthorizationInput) -> Result<(), AuthorizationRefusal> {
-    if separation_applies(input.high_risk, input.separation_distinct) && input.requester_is_approver
-    {
-        return Err(AuthorizationRefusal::SeparationOfDutiesViolation);
-    }
-    Ok(())
 }

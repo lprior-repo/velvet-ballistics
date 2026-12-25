@@ -481,6 +481,13 @@ PROPERTIES
     ShutdownProgress
 CFG
 
+check_model GateAuthorization 15360 7680 vb_runtime/tests/fixtures/gate_authorization.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT NoSelfApproval
+INVARIANT OutcomeMatchesKernel
+CFG
+
 check_model DeliverySettlement 71 30 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK DropWroteNothing OnlyFaultStops FinishedRunsHaveARow
