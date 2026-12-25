@@ -33,17 +33,13 @@ fn parse_action_bindings(text: &str) -> Result<BTreeMap<String, String>, String>
             ));
         }
         let [model, action] = [fields[0], fields[1]];
-        if !action
-            .chars()
-            .enumerate()
-            .all(|(index, character)| {
-                if index == 0 {
-                    character.is_ascii_uppercase()
-                } else {
-                    character.is_ascii_alphanumeric() || character == '_'
-                }
-            })
-        {
+        if !action.chars().enumerate().all(|(index, character)| {
+            if index == 0 {
+                character.is_ascii_uppercase()
+            } else {
+                character.is_ascii_alphanumeric() || character == '_'
+            }
+        }) {
             return Err(format!("invalid TLA action name {action:?}"));
         }
         if actions
@@ -87,12 +83,10 @@ fn definitions(source: &str) -> BTreeMap<String, String> {
         }
         if line.trim_start() != line {
             if let Some(name) = &current {
-                definitions
-                    .entry(name.clone())
-                    .and_modify(|body| {
-                        body.push('\n');
-                        body.push_str(line);
-                    });
+                definitions.entry(name.clone()).and_modify(|body| {
+                    body.push('\n');
+                    body.push_str(line);
+                });
             }
             continue;
         }
@@ -102,12 +96,10 @@ fn definitions(source: &str) -> BTreeMap<String, String> {
             current = Some(name.to_owned());
             definitions.insert(name.to_owned(), body.to_owned());
         } else if let Some(name) = &current {
-            definitions
-                .entry(name.clone())
-                .and_modify(|body| {
-                    body.push('\n');
-                    body.push_str(line);
-                });
+            definitions.entry(name.clone()).and_modify(|body| {
+                body.push('\n');
+                body.push_str(line);
+            });
         }
     }
     definitions
@@ -125,9 +117,7 @@ fn identifiers(expression: &str) -> BTreeSet<String> {
         if quoted {
             continue;
         }
-        if character == '\\'
-            && chars.peek().is_some_and(|(_, next)| *next == '*')
-        {
+        if character == '\\' && chars.peek().is_some_and(|(_, next)| *next == '*') {
             break;
         }
         if character.is_ascii_alphabetic() {
@@ -168,8 +158,7 @@ fn action_in_next(source: &str, action: &str) -> bool {
     }
 
     let definitions = definitions(source);
-    definitions.contains_key("Next")
-        && reaches(&definitions, "Next", action, &mut BTreeSet::new())
+    definitions.contains_key("Next") && reaches(&definitions, "Next", action, &mut BTreeSet::new())
 }
 
 fn require_next_action(root: &Path, model: &str, action: &str) -> Result<(), String> {
@@ -215,7 +204,6 @@ fn registry(
     Ok(entries)
 }
 
-
 fn validate(
     root: &Path,
     production: &[Binding],
@@ -232,12 +220,21 @@ fn validate(
     if expected_models != configured_models {
         return Err(format!(
             "TLA action bindings do not match census models; missing: {:?}; unused: {:?}",
-            expected_models.difference(&configured_models).copied().collect::<Vec<_>>(),
-            configured_models.difference(&expected_models).copied().collect::<Vec<_>>()
+            expected_models
+                .difference(&configured_models)
+                .copied()
+                .collect::<Vec<_>>(),
+            configured_models
+                .difference(&expected_models)
+                .copied()
+                .collect::<Vec<_>>()
         ));
     }
     for binding in production {
-        if expected.insert(binding.source_id.as_str(), binding).is_some() {
+        if expected
+            .insert(binding.source_id.as_str(), binding)
+            .is_some()
+        {
             return Err(format!(
                 "production transition {} has more than one census binding",
                 binding.source_id
@@ -399,8 +396,11 @@ Spec == Init /\ [][Next]_vars
             &actions,
             "sample::replays_tlc_edges\n",
         )
-            .expect_err("removed binding must fail");
-        assert!(error.contains("no stable-id/TLA-action/executable-verification binding"), "{error}");
+        .expect_err("removed binding must fail");
+        assert!(
+            error.contains("no stable-id/TLA-action/executable-verification binding"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -422,9 +422,11 @@ Spec == Init /\ [][Next]_vars
         )
         .expect_err("stale model bindings must fail");
         let missing = BTreeMap::new();
-        assert!(registry(root.path(), &production, &missing)
-            .expect_err("missing model action binding must fail")
-            .contains("no TLA action binding"));
+        assert!(
+            registry(root.path(), &production, &missing)
+                .expect_err("missing model action binding must fail")
+                .contains("no TLA action binding")
+        );
     }
 
     #[test]
@@ -434,15 +436,17 @@ Spec == Init /\ [][Next]_vars
         let actions = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
         let mut entries = registry(root.path(), &production, &actions).expect("registry");
         entries[0].census_key = "other".to_owned();
-        assert!(validate(
-            root.path(),
-            &production,
-            &entries,
-            &actions,
-            "sample::replays_tlc_edges\n",
-        )
-        .expect_err("wrong census row must fail")
-        .contains("source belongs to sample"));
+        assert!(
+            validate(
+                root.path(),
+                &production,
+                &entries,
+                &actions,
+                "sample::replays_tlc_edges\n",
+            )
+            .expect_err("wrong census row must fail")
+            .contains("source belongs to sample")
+        );
     }
 
     #[test]
@@ -452,24 +456,28 @@ Spec == Init /\ [][Next]_vars
         let actions = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
         let mut entries = registry(root.path(), &production, &actions).expect("registry");
         entries[0].action = "Missing".to_owned();
-        assert!(validate(
-            root.path(),
-            &production,
-            &entries,
-            &actions,
-            "sample::replays_tlc_edges\n",
-        )
-        .expect_err("missing action")
-        .contains("missing TLA+ action"));
+        assert!(
+            validate(
+                root.path(),
+                &production,
+                &entries,
+                &actions,
+                "sample::replays_tlc_edges\n",
+            )
+            .expect_err("missing action")
+            .contains("missing TLA+ action")
+        );
         entries = registry(root.path(), &production, &actions).expect("registry");
-        assert!(validate(
-            root.path(),
-            &production,
-            &entries,
-            &actions,
-            "other::test\n",
-        )
-        .expect_err("missing executable verification")
-        .contains("no required executable verification"));
+        assert!(
+            validate(
+                root.path(),
+                &production,
+                &entries,
+                &actions,
+                "other::test\n",
+            )
+            .expect_err("missing executable verification")
+            .contains("no required executable verification")
+        );
     }
 }

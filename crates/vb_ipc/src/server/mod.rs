@@ -89,21 +89,39 @@ enum ClosePolicy {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum IpcResponse {
-    AcceptedRun { run_id: u64 },
+    AcceptedRun {
+        run_id: u64,
+    },
     Healthy,
     ShuttingDown,
-    TraceCount { count: u32 },
-    Events { events: Vec<IpcTraceEvent> },
-    Inspected { run_id: u64 },
+    TraceCount {
+        count: u32,
+    },
+    Events {
+        events: Vec<IpcTraceEvent>,
+    },
+    Inspected {
+        run_id: u64,
+    },
     BadRequest,
-    PayloadError { diagnostic: u16, message: String },
+    PayloadError {
+        diagnostic: u16,
+        message: String,
+    },
     CommandPayloadMismatch,
     WorkflowResolutionRequired,
     WorkflowResolutionUnsupported,
     WorkflowDigestMismatch,
-    CountOutOfRange { actual: usize, limit: u32 },
-    FrameError { message: String },
-    RuntimeError { message: String },
+    CountOutOfRange {
+        actual: usize,
+        limit: u32,
+    },
+    FrameError {
+        message: String,
+    },
+    RuntimeError {
+        message: String,
+    },
     PendingAsk {
         run_id: u64,
         ask_step: vb_core::StepIdx,

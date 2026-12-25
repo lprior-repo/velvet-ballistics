@@ -52,15 +52,16 @@ pub fn handle_inspect_pending_ask(payload: &[u8], runtime: &Runtime) -> IpcRespo
         return IpcResponse::BadRequest;
     };
 
-    runtime.current_pending_ask_ticket(run_id).map_or(
-        IpcResponse::NoPendingAsk,
-        |ticket| IpcResponse::PendingAsk {
-            run_id: ticket.run().get(),
-            ask_step: ticket.ask_step(),
-            answer_slot: ticket.answer_slot(),
-            boundary_seq: ticket.boundary_seq().get(),
-        },
-    )
+    runtime
+        .current_pending_ask_ticket(run_id)
+        .map_or(IpcResponse::NoPendingAsk, |ticket| {
+            IpcResponse::PendingAsk {
+                run_id: ticket.run().get(),
+                ask_step: ticket.ask_step(),
+                answer_slot: ticket.answer_slot(),
+                boundary_seq: ticket.boundary_seq().get(),
+            }
+        })
 }
 
 pub fn handle_list_events(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {

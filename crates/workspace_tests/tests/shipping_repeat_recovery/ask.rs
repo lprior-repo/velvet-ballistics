@@ -73,16 +73,31 @@ fn assert_distinct_schedule_authority(
     second: vb_runtime::shard::AskTicket,
 ) -> TestResult {
     let before = journal.events_for_run_full(RUN)?;
-    let scheduled: Vec<_> = before.iter().filter_map(|event| match event {
-        JournalEvent::AskScheduledEvent { run, step, seq, .. } => Some((*run, *step, *seq)),
-        _ => None,
-    }).collect();
+    let scheduled: Vec<_> = before
+        .iter()
+        .filter_map(|event| match event {
+            JournalEvent::AskScheduledEvent { run, step, seq, .. } => Some((*run, *step, *seq)),
+            _ => None,
+        })
+        .collect();
     try_assert_eq!(first.answer_slot(), second.answer_slot())?;
-    try_assert_eq!(scheduled, [(RUN, first.ask_step(), first.boundary_seq()),
-        (RUN, first.ask_step(), second.boundary_seq())])?;
+    try_assert_eq!(
+        scheduled,
+        [
+            (RUN, first.ask_step(), first.boundary_seq()),
+            (RUN, first.ask_step(), second.boundary_seq())
+        ]
+    )?;
     velvet_ballistics_workspace_tests::ensure!(first.boundary_seq() < second.boundary_seq())?;
-    try_assert_eq!(runtime.answer_ask(AskAnswer::new(first, first.answer_slot(),
-        SlotValue::I64(99), Taint::Clean)), Err(RuntimeError::InvalidActionCompletion))?;
+    try_assert_eq!(
+        runtime.answer_ask(AskAnswer::new(
+            first,
+            first.answer_slot(),
+            SlotValue::I64(99),
+            Taint::Clean
+        )),
+        Err(RuntimeError::InvalidActionCompletion)
+    )?;
     try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
     try_assert_eq!(runtime.current_pending_ask_ticket(RUN), Some(second))?;
     Ok(())

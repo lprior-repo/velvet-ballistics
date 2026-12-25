@@ -402,4 +402,3 @@ fn invalid(ticket: ActionTicket) -> RecoveryError {
         detail: "invalid durable retry authority".into(),
     }
 }
-

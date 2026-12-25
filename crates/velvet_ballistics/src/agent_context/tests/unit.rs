@@ -1024,7 +1024,11 @@ fn command_answer_describes_current_slot_selector_and_required_database()
         .and_then(Value::as_object)
         .ok_or("flags must be an object")?;
 
-    for (flag_name, kind) in [("--slot", "u16"), ("--boundary-seq", "u64"), ("--value", "path")] {
+    for (flag_name, kind) in [
+        ("--slot", "u16"),
+        ("--boundary-seq", "u64"),
+        ("--value", "path"),
+    ] {
         let expected = serde_json::json!({"type": kind, "required": true});
         check_assert_eq!(flags.get(flag_name), Some(&expected), "{flag_name}");
     }

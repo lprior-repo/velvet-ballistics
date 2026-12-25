@@ -148,7 +148,7 @@ fn observed_io_completions(event: &Event, detail: &str) -> Vec<String> {
         Event::Apply(outcome, _) if outcome.starts_with("AppendRun") => {
             vec!["journal.append_strict.completed".into()]
         }
-                    Event::WriteRefused(..) => vec!["journal.append_strict.refused".into()],
+        Event::WriteRefused(..) => vec!["journal.append_strict.refused".into()],
         Event::Timeout => vec!["timer.timeout.elapsed".into()],
         _ if detail.starts_with("AppendRun") => vec!["journal.append_strict.completed".into()],
         _ => Vec::new(),
@@ -168,7 +168,8 @@ struct ModelRow<'a> {
 
 fn model_row(scenario: &str, ordinal: u64) -> Result<ModelRow<'_>> {
     let event = format!("E{ordinal}");
-    MODEL.lines()
+    MODEL
+        .lines()
         .find_map(|line| {
             let mut fields = line.split('\t');
             (fields.next() == Some(scenario) && fields.next() == Some(event.as_str()))
@@ -534,9 +535,8 @@ impl Archive {
             observed_net.apply_observed(event, detail)?;
             let after = derive_lifecycle_state_from_events(&history);
             let after_label = format!("{after:?}");
-            let projected = format!(
-                "{scenario}\tE{ordinal}\t{op}\t{detail}\t{before_label}\t{after_label}"
-            );
+            let projected =
+                format!("{scenario}\tE{ordinal}\t{op}\t{detail}\t{before_label}\t{after_label}");
             if !MODEL.lines().any(|line| line == projected) {
                 return Err(format!("unexpected network transition: {projected}").into());
             }
@@ -580,9 +580,8 @@ impl Archive {
             .checked_add(1)
             .ok_or("network order overflow")?;
         let row = model_row(scenario, reopen_order)?;
-        let reopened = format!(
-            "{scenario}\tE{reopen_order}\tReopen\tNone\t{final_label}\t{final_label}"
-        );
+        let reopened =
+            format!("{scenario}\tE{reopen_order}\tReopen\tNone\t{final_label}\t{final_label}");
         if self.timeline.len() != 24
             || self.reopened != history
             || row.op != "Reopen"
@@ -597,8 +596,13 @@ impl Archive {
         if row.before != final_label {
             return Err("durable state differs before reopen".into());
         }
-        let observed_reopen_pre =
-            state_bytes(first, reopen_order, &final_label, &observed_net, refuse_first)?;
+        let observed_reopen_pre = state_bytes(
+            first,
+            reopen_order,
+            &final_label,
+            &observed_net,
+            refuse_first,
+        )?;
         model_net.apply_model(row.op, row.detail)?;
         let reopen_next = reopen_order
             .checked_add(1)
@@ -607,8 +611,13 @@ impl Archive {
         if row.after != final_label {
             return Err("durable state differs after reopen".into());
         }
-        let observed_reopen_post =
-            state_bytes(first, reopen_next, &final_label, &observed_net, refuse_first)?;
+        let observed_reopen_post = state_bytes(
+            first,
+            reopen_next,
+            &final_label,
+            &observed_net,
+            refuse_first,
+        )?;
         let input = step_input(row.op, row.detail);
         let reopen_at = previous;
         expected_steps.push(make_step(

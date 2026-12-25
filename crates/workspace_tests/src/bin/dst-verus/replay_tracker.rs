@@ -85,9 +85,10 @@ pub(super) fn check(caller: &Path, proof: &Path, body: &Path) -> Check {
         #[path = "extern_idempotency_replay_tracker.rs"]
         mod production;
     };
-    let journal_import: syn::Item = syn::parse_quote!(pub use vb_storage::JournalEvent;);
-    if !proof_file.items.contains(&production_module)
-        || !proof_file.items.contains(&journal_import)
+    let journal_import: syn::Item = syn::parse_quote!(
+        pub use vb_storage::JournalEvent;
+    );
+    if !proof_file.items.contains(&production_module) || !proof_file.items.contains(&journal_import)
     {
         return Err("ERROR: replay tracker proof binding mismatch".into());
     }
@@ -102,10 +103,12 @@ pub(super) fn check(caller: &Path, proof: &Path, body: &Path) -> Check {
         syn::parse_quote!(#![allow(dead_code)]),
         syn::parse_quote!(#![allow(non_snake_case)]),
     ];
-    let expected_import: syn::Item = syn::parse_quote!(use vstd::prelude::*;);
+    let expected_import: syn::Item = syn::parse_quote!(
+        use vstd::prelude::*;
+    );
     if wrapper.attrs != expected_attributes
         || imports != [expected_import]
-        || verus.attrs.len() != 0
+        || !verus.attrs.is_empty()
         || !verus.mac.path.is_ident("verus")
     {
         return Err("ERROR: replay tracker mirror wrapper mismatch".into());
@@ -133,7 +136,10 @@ pub(super) fn check(caller: &Path, proof: &Path, body: &Path) -> Check {
 #[cfg(test)]
 mod tests {
     use super::check;
-    use std::{fs, path::{Path, PathBuf}};
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+    };
 
     struct ScratchBinding {
         _directory: tempfile::TempDir,
@@ -149,9 +155,7 @@ mod tests {
             .expect("workspace root")
     }
 
-    fn scratch_binding(
-        mutation: impl FnOnce(String) -> String,
-    ) -> ScratchBinding {
+    fn scratch_binding(mutation: impl FnOnce(String) -> String) -> ScratchBinding {
         let root = workspace_root();
         let directory = tempfile::tempdir().expect("scratch directory");
         let caller = directory
@@ -166,9 +170,9 @@ mod tests {
         let wrapper = directory
             .path()
             .join("verification/verus/extern_idempotency_replay_tracker.rs");
-        let body = directory.path().join(
-            "verification/verus/production_inner/action_replay_tracker_production.rs",
-        );
+        let body = directory
+            .path()
+            .join("verification/verus/production_inner/action_replay_tracker_production.rs");
         for path in [&caller, &replay, &proof, &wrapper, &body] {
             fs::create_dir_all(path.parent().expect("scratch parent"))
                 .expect("create scratch tree");
@@ -211,7 +215,8 @@ mod tests {
         let root = workspace_root();
         let caller = root.join("crates/vb_storage/src/recovery/retry_authority.rs");
         let proof = root.join("verification/verus/idempotency_replay_tracker.rs");
-        let body = root.join("verification/verus/production_inner/action_replay_tracker_production.rs");
+        let body =
+            root.join("verification/verus/production_inner/action_replay_tracker_production.rs");
         check(&caller, &proof, &body).expect("retry-authority AST parity");
     }
 
@@ -224,7 +229,11 @@ mod tests {
         });
         let error = check(&binding.caller, &binding.proof, &binding.body)
             .expect_err("divergence must fail");
-        assert!(error.to_string().contains("ActionReplayTracker::observe_new_invocation"));
+        assert!(
+            error
+                .to_string()
+                .contains("ActionReplayTracker::observe_new_invocation")
+        );
     }
 
     #[test]

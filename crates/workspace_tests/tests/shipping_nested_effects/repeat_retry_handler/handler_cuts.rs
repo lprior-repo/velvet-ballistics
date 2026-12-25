@@ -53,11 +53,12 @@ pub(super) fn expected(
     let mut rows = oracle.handler_cases.iter().filter(|row| row.case == name);
     let row = rows.next().ok_or("missing handler decision")?;
     ensure!(rows.next().is_none())?;
-    let history_tickets: &[_] = if name == "abandoned" || name == "foreign_handler" || name == "foreign_backedge" {
-        &row.tickets[..2]
-    } else {
-        &row.tickets
-    };
+    let history_tickets: &[_] =
+        if name == "abandoned" || name == "foreign_handler" || name == "foreign_backedge" {
+            &row.tickets[..2]
+        } else {
+            &row.tickets
+        };
     super::super::case::check_retry_history(case, events, history_tickets, &oracle.batches)?;
     let start = events
         .iter()
@@ -253,7 +254,11 @@ fn unhandled_exhaustion_stays_terminal_after_reopen() -> TestResult {
     Ok(())
 }
 
-pub(super) fn owners(case: &OwnedCase, step: StepIdx, other: bool) -> TestResult<(StepIdx, StepIdx)> {
+pub(super) fn owners(
+    case: &OwnedCase,
+    step: StepIdx,
+    other: bool,
+) -> TestResult<(StepIdx, StepIdx)> {
     let nodes = (0..case.workflow.node_count()).map(StepIdx::new);
     let action = nodes
         .clone()
@@ -340,9 +345,10 @@ fn step_started_prefix(
 ) -> TestResult<Vec<JournalEvent>> {
     for _ in 0..bound {
         let events = journal.events_for_run_full(case.run)?;
-        if events.iter().any(
-            |event| matches!(event, JournalEvent::StepStarted { step, .. } if *step == target),
-        ) {
+        if events
+            .iter()
+            .any(|event| matches!(event, JournalEvent::StepStarted { step, .. } if *step == target))
+        {
             return Ok(events);
         }
         runtime.tick_all()?;
@@ -370,7 +376,11 @@ fn abandoned_retry_has_no_handler_authority_and_cold_recovery_is_read_only() -> 
     ensure!(events.iter().any(
         |event| matches!(event, JournalEvent::ActionAbandoned { ticket, .. } if *ticket == retry)
     ))?;
-    ensure!(events.iter().any(|event| matches!(event, JournalEvent::RunCancelled { .. })))?;
+    ensure!(
+        events
+            .iter()
+            .any(|event| matches!(event, JournalEvent::RunCancelled { .. }))
+    )?;
     let accepted = expected("abandoned", &case, retry, &events)?;
     try_assert_eq!(accepted, false)?;
     try_assert_eq!(ticket_count(&events), 2)?;
@@ -408,7 +418,11 @@ fn foreign_handler_or_repeat_backedge_prefix_cannot_grant_authority() -> TestRes
         let (journal, mut runtime) = case.activate()?;
         let retry = exhaust(&case, &journal, &mut runtime, step, bound)?;
         let (handler, control) = owners(&case, step, false)?;
-        let target = if name == "foreign_handler" { handler } else { control };
+        let target = if name == "foreign_handler" {
+            handler
+        } else {
+            control
+        };
         let events = step_started_prefix(&case, &journal, &mut runtime, target, bound)?;
         let (mut event, reason) = cut(&events, &case, retry, name)?;
         let last = events.last().ok_or("missing durable prefix")?.seq();
@@ -442,7 +456,10 @@ fn foreign_handler_or_repeat_backedge_prefix_cannot_grant_authority() -> TestRes
             let before = journal.events_for_run_full(case.run)?;
             try_assert_eq!(before, durable)?;
             let result = runtime.recover_product(case.run);
-            try_assert_eq!(result.as_ref().is_ok_and(|product| product.is_resumable()), false)?;
+            try_assert_eq!(
+                result.as_ref().is_ok_and(|product| product.is_resumable()),
+                false
+            )?;
             let Err(RuntimeError::Recovery { error }) = result else {
                 return Err(format!("{name}: unexpected recovery product: {result:?}").into());
             };
@@ -464,7 +481,8 @@ fn foreign_handler_or_repeat_backedge_prefix_cannot_grant_authority() -> TestRes
 }
 
 #[test]
-fn cold_handler_recovery_refuses_forged_ticket_history_after_abandon_and_foreign_ownership() -> TestResult {
+fn cold_handler_recovery_refuses_forged_ticket_history_after_abandon_and_foreign_ownership()
+-> TestResult {
     for name in ["abandoned", "foreign_handler", "foreign_backedge"] {
         let case =
             OwnedCase::new_from_source(RUN, &SOURCE.replace("  - id: done\n", SECOND_REPEAT))?;

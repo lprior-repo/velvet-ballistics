@@ -22,7 +22,9 @@ fn answer_metadata_matches_current_slot_route_and_rejects_legacy_flags() -> Test
         .ok_or("answer command")?;
     check_assert_eq!(
         answer.get("summary").and_then(Value::as_str),
-        Some("Answer a pending Ask using the slot and boundary sequence originally obtained from inspect-pending-ask.")
+        Some(
+            "Answer a pending Ask using the slot and boundary sequence originally obtained from inspect-pending-ask."
+        )
     );
     let flags = answer.get("flags").ok_or("answer flags")?;
     assert_answer_flags(flags)?;
@@ -43,7 +45,11 @@ fn answer_metadata_matches_current_slot_route_and_rejects_legacy_flags() -> Test
 }
 
 fn assert_answer_flags(flags: &Value) -> TestResult {
-    for (flag, kind) in [("--slot", "u16"), ("--boundary-seq", "u64"), ("--value", "path")] {
+    for (flag, kind) in [
+        ("--slot", "u16"),
+        ("--boundary-seq", "u64"),
+        ("--value", "path"),
+    ] {
         check_assert_eq!(flags.pointer(&format!("/{flag}/type")), Some(&json!(kind)));
         check_assert_eq!(
             flags.pointer(&format!("/{flag}/required")),
@@ -105,7 +111,10 @@ fn assert_slot_parser_route() -> TestResult {
         ]),
         Ok(Command::Answer {
             run_id: "17".into(),
-            selector: AnswerSelector { slot: vb_core::ids::SlotIdx::new(2), boundary_seq: 123 },
+            selector: AnswerSelector {
+                slot: vb_core::ids::SlotIdx::new(2),
+                boundary_seq: 123
+            },
             value_file: PathBuf::from("answer.bin"),
             db: PathBuf::from("state"),
             output: OutputFormat::Text,

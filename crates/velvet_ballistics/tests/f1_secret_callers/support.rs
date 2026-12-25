@@ -313,11 +313,17 @@ pub(super) fn answer(
         .find(|node| matches!(node.kind, vb_core::CompiledNodeKind::Ask { .. }))
         .ok_or("ask")?
         .id;
-    let IpcResponse::PendingAsk { run_id, ask_step, boundary_seq, .. } = request(
+    let IpcResponse::PendingAsk {
+        run_id,
+        ask_step,
+        boundary_seq,
+        ..
+    } = request(
         stream,
         IpcCommand::InspectPendingAsk,
         IpcPayload::InspectPendingAsk { run_id: run },
-    )? else {
+    )?
+    else {
         return Err("socket did not report pending Ask".into());
     };
     check_assert_eq!((run_id, ask_step), (run.get(), step));

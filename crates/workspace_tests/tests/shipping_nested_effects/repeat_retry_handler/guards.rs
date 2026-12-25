@@ -157,7 +157,11 @@ fn nested_retry_exhaustion_executes_local_handler_before_next_repeat_activation(
             .ok_or("pending action ticket missing from recovery product")?;
         try_assert_eq!(cold_ticket, third)?;
         try_assert_eq!(
-            (cold_ticket.seq, cold_ticket.fencing_token, cold_ticket.attempt),
+            (
+                cold_ticket.seq,
+                cold_ticket.fencing_token,
+                cold_ticket.attempt
+            ),
             (third.seq, third.fencing_token, third.attempt)
         )?;
         runtime.recover_and_resume(RUN)?;

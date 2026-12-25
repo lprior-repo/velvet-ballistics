@@ -254,11 +254,7 @@ pub(super) fn assign<'a>(
         Err(format!(
             "{} production state mutators have no census binding; first: {}",
             unbound.len(),
-            unbound
-                .iter()
-                .copied()
-                .collect::<Vec<_>>()
-                .join(", ")
+            unbound.iter().copied().collect::<Vec<_>>().join(", ")
         ))
     }
 }
@@ -346,7 +342,10 @@ pub(super) fn bindings(root: &Path) -> Result<Vec<Binding>, String> {
         }
         for source_id in row_ids {
             if !names.contains_key(source_id) {
-                return Err(format!("census row {} assigned unknown mutator {source_id}", row.key));
+                return Err(format!(
+                    "census row {} assigned unknown mutator {source_id}",
+                    row.key
+                ));
             }
             bindings.push(Binding {
                 source_id: source_id.to_owned(),

@@ -539,7 +539,14 @@ mod answer_command {
     fn cli_answer_without_boundary_sequence_fails_before_connecting()
     -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
-            "answer", "42", "--slot", "3", "--value", "value.bin", "--db", "journal-db",
+            "answer",
+            "42",
+            "--slot",
+            "3",
+            "--value",
+            "value.bin",
+            "--db",
+            "journal-db",
         ])?;
         try_assert_eq!(output.status.code(), Some(2))?;
         ensure!(output.stdout.is_empty())?;

@@ -271,7 +271,11 @@ impl Phase {
         }
     }
 
-    fn start(step: StepIdx, plan: &CompiledWorkflow, scope: AccountingScope) -> Option<(Self, bool)> {
+    fn start(
+        step: StepIdx,
+        plan: &CompiledWorkflow,
+        scope: AccountingScope,
+    ) -> Option<(Self, bool)> {
         match &plan.node(step)?.kind {
             K::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_none() => {
                 Some((Self::OpenWaitStart(step), false))
@@ -293,7 +297,9 @@ impl Phase {
         match self {
             Self::Answered(active) if active == step => Some((Self::Ready, false)),
             Self::Action(ticket) if ticket.step == step => Some((Self::Ready, true)),
-            Self::Started(active) if active == step && scope.unit_success(&plan.node(step)?.kind) => {
+            Self::Started(active)
+                if active == step && scope.unit_success(&plan.node(step)?.kind) =>
+            {
                 Some((Self::Ready, true))
             }
             _ => None,
