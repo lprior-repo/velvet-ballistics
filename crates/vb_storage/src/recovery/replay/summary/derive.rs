@@ -202,9 +202,10 @@ fn recover_frame_seed_accumulator(
     events.iter().enumerate().try_fold(
         FrameSeedAccumulator::new(run, first_seq, receipts.is_some()),
         |mut accumulator, (i, event)| {
+            let (prefix, _) = events.split_at(i);
             accumulator
                 .action_tracker
-                .observe_new_invocation(&events[..i], event, workflow);
+                .observe_new_invocation(prefix, event, workflow);
             accumulator.apply(event, receipts)
         },
     )

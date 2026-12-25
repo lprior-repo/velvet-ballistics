@@ -134,7 +134,8 @@ fn summarize(
             });
         }
         summary.last_seq = event.seq();
-        tracker.observe_new_invocation(&events[..i], event, workflow);
+        let (prefix, _) = events.split_at(i);
+        tracker.observe_new_invocation(prefix, event, workflow);
         apply_summary_event_checked(&mut summary, event, &mut tracker)?;
     }
 
