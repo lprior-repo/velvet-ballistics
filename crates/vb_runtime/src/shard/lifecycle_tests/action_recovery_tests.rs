@@ -1079,6 +1079,7 @@ fn recovery_gate_command(
 #[test]
 fn recover_restores_open_gate_suspends_run_and_approves_to_drive()
 -> proptest::test_runner::TestCaseResult {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(500);
     let (
         mut shard,
         journal,
