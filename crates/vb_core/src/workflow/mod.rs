@@ -44,7 +44,7 @@ pub(crate) use compiled::resolved_error_slot;
 pub use compiled::{
     CompiledWorkflow, ConcurrentRequirements, VersionedWorkflowParts, WorkflowIrV2,
 };
-pub use ir_profile::WorkflowIrProfile;
+pub use ir_profile::{WorkflowIrProfile, profile_for_parts, try_from_parts_detected};
 
 mod cursor_ownership;
 mod input_constraints;
