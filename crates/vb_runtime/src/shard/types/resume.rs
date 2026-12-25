@@ -3,6 +3,7 @@
 pub enum ResumeStatus {
     Resumed,
     AlreadyRunning,
+    AlreadySuspended,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

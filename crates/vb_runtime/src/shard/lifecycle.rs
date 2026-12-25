@@ -101,6 +101,7 @@ mod tests {
     include!("lifecycle_tests/timer_due_regressions.rs");
     include!("lifecycle_tests/timer_retry_regressions.rs");
     include!("lifecycle_tests/timer_answer_regressions.rs");
+    include!("lifecycle_tests/resume_while_suspended_regressions.rs");
     include!("lifecycle_tests/timer_cold_regressions.rs");
     include!("lifecycle_tests/timer_wheel_authority_regressions.rs");
     include!("lifecycle_tests/timer_wheel_capacity_regressions.rs");

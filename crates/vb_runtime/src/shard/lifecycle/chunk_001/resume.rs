@@ -5,20 +5,32 @@ impl Shard {
             return Err(ResumeError::GateOpen { run_id: run, gate });
         }
         let current_state = self.get_runtime_state_or_running(run);
-        if current_state == RuntimeState::Running {
-            return Ok(ResumeResult {
-                run_id: run,
-                status: ResumeStatus::AlreadyRunning,
-                timestamp: current_timestamp(),
-            });
+        let decision = crate::shard::resume_decision::resume_decision(
+            current_state == RuntimeState::Running,
+            current_state == RuntimeState::Resumable,
+            self.pending_retry_timer(run),
+            self.has_live_suspension(run),
+        );
+        match decision {
+            crate::shard::resume_decision::ResumeDecision::AlreadyRunning => {
+                Ok(self.resume_receipt(run, ResumeStatus::AlreadyRunning))
+            }
+            crate::shard::resume_decision::ResumeDecision::AlreadySuspended => {
+                self.gate_compat_for_resume(run)
+                    .map_err(ResumeError::journal_append_failed_with_source)?;
+                Ok(self.resume_receipt(run, ResumeStatus::AlreadySuspended))
+            }
+            crate::shard::resume_decision::ResumeDecision::NotResumable => {
+                Err(ResumeError::NotResumable {
+                    run_id: run,
+                    current_state,
+                })
+            }
+            crate::shard::resume_decision::ResumeDecision::Drive => self.resume_and_drive(run),
         }
-        // A retry suspension is owned by its timer even after the deadline.
-        if current_state != RuntimeState::Resumable || self.pending_retry_timer(run) {
-            return Err(ResumeError::NotResumable {
-                run_id: run,
-                current_state,
-            });
-        }
+    }
+
+    fn resume_and_drive(&mut self, run: RunId) -> Result<ResumeResult, ResumeError> {
         let timestamp = self.append_resumed_event(run)?;
         let drive_result = self.drive_run(run);
         self.observe_resume_drive_result(run, drive_result)?;
@@ -27,5 +39,13 @@ impl Shard {
             status: ResumeStatus::Resumed,
             timestamp,
         })
+    }
+
+    fn resume_receipt(&self, run: RunId, status: ResumeStatus) -> ResumeResult {
+        ResumeResult {
+            run_id: run,
+            status,
+            timestamp: current_timestamp(),
+        }
     }
 }

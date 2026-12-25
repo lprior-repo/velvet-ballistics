@@ -9,6 +9,7 @@ mod fixed_timers;
 pub mod helpers;
 pub mod impl_;
 pub mod lifecycle;
+mod resume_decision;
 mod secrets;
 pub mod snapshot;
 pub mod tests;
