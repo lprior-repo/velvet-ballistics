@@ -135,3 +135,76 @@ fn cancel_leaves_a_failed_run_with_a_retry_checkpoint_alone() -> TestResult {
     check_assert_eq!(after, history.to_vec());
     Ok(())
 }
+
+/// A cancelled run cannot be resumed: the CLI refuses and the journal does not change.
+#[test]
+fn resume_refuses_a_cancelled_run_and_writes_nothing() -> TestResult {
+    let dir = tempdir()?;
+    let db = dir.path().join("cancelled.db");
+    let run = RunId::new(9);
+    let journal = FjallJournal::open(&db, None)?;
+    let history = [
+        accepted(run),
+        JournalEvent::RunCancelled {
+            run,
+            seq: EventSeq::new(1),
+            attempt: 1,
+            reason: Some("operator".into()),
+        },
+    ];
+    for event in &history {
+        journal.append_journaled(event)?;
+    }
+    drop(journal);
+
+    let output = run_cli(&[
+        "resume".as_ref(),
+        "9".as_ref(),
+        "--db".as_ref(),
+        db.as_os_str(),
+    ])?;
+    check_condition!(!output.status.success(), "resume of a cancelled run must exit non-zero");
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    check_condition!(
+        format!("{stdout}{stderr}").contains("cancelled and cannot be resumed"),
+        "refusal must say why: {stdout} {stderr}"
+    );
+    let after = FjallJournal::open(&db, None)?.events_for_run_full(run)?;
+    check_assert_eq!(after, history.to_vec());
+    Ok(())
+}
+
+/// A submission with `--durability none` could never run, so it is refused and nothing is stored.
+#[test]
+fn submit_refuses_durability_none_and_stores_nothing() -> TestResult {
+    let dir = tempdir()?;
+    let workflow = dir.path().join("wf.yaml");
+    std::fs::write(
+        &workflow,
+        "version: velvet-ballistics/v1\nname: truth\nwhen:\n  manual: {}\nsteps:\n  - id: build_result\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: saved\n",
+    )?;
+    let input = dir.path().join("input.bin");
+    std::fs::write(&input, [])?;
+    let db = dir.path().join("none.db");
+
+    let output = run_cli(&[
+        "submit".as_ref(),
+        workflow.as_os_str(),
+        "--input-bin".as_ref(),
+        input.as_os_str(),
+        "--db".as_ref(),
+        db.as_os_str(),
+        "--durability".as_ref(),
+        "none".as_ref(),
+    ])?;
+    check_assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    check_condition!(
+        stderr.contains("durability none cannot be submitted"),
+        "refusal must say why: {stderr}"
+    );
+    let stored = FjallJournal::open(&db, None)?.events_for_run_full(RunId::new(1))?;
+    check_assert_eq!(stored, Vec::new());
+    Ok(())
+}
