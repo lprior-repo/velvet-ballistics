@@ -2,6 +2,8 @@
 
 #[path = "lifecycle/execution_binding.rs"]
 mod execution_binding;
+#[path = "lifecycle/next_step.rs"]
+mod next_step;
 #[path = "lifecycle/owned_activation.rs"]
 pub(crate) mod owned_activation;
 #[path = "lifecycle/recovered_admission.rs"]
@@ -117,6 +119,7 @@ mod tests {
     include!("lifecycle_tests/chunk_013.rs");
     include!("lifecycle_tests/chunk_014.rs");
     include!("lifecycle_tests/stale_run_attempt_tests.rs");
+    include!("lifecycle_tests/unstartable_step_tests.rs");
 
     mod strict_policy_sequence {
         include!("lifecycle_tests/strict_policy_sequence.rs");

@@ -13,20 +13,26 @@ impl Shard {
 
     fn next_pending_run(&self) -> Option<RunId> {
         self.active_runs_iter().find_map(|(&run, state)| {
-            let step = state.frame.pc();
-            let step_state = state.frame.step_state(step);
-            let pending = step_state == Ok(vb_core::StepState::Pending);
-            let rearmable_body = step_state == Ok(vb_core::StepState::Succeeded)
-                && crate::engine::drive::transitions::concurrent_foreach_body_owner(
-                    &state.workflow,
-                    step,
-                )
-                .is_some();
             (matches!(
                 self.runtime_state_get(run),
                 Some(RuntimeState::Initial | RuntimeState::Running)
-            ) && (pending || rearmable_body))
-                .then_some(run)
+            ) && Self::next_step_can_start(state))
+            .then_some(run)
+        })
+    }
+
+    fn next_step_can_start(state: &RunState) -> bool {
+        let step = state.frame.pc();
+        state.frame.step_state(step).is_ok_and(|step_state| {
+            next_step::can_start(
+                step_state,
+                step_state == vb_core::StepState::Succeeded
+                    && crate::engine::drive::transitions::concurrent_foreach_body_owner(
+                        &state.workflow,
+                        step,
+                    )
+                    .is_some(),
+            )
         })
     }
 

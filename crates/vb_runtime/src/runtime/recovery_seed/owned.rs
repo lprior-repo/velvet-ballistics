@@ -7,7 +7,9 @@ impl Runtime {
         retained_inputs: &crate::recovery::RecoveredRetainedInputs,
     ) -> RuntimeResult<Option<RecoveredSeedEvidence>> {
         let input_store = retained_inputs.store_checkpoint();
-        if !is_owned_replay_candidate(workflow, retained_inputs, input_store.as_ref()) {
+        if !routed_a_failure(events)
+            && !is_owned_replay_candidate(workflow, retained_inputs, input_store.as_ref())
+        {
             return Ok(None);
         }
         Self::replay_owned_seed_evidence(events, workflow, retained_inputs, input_store.as_ref())
@@ -39,6 +41,12 @@ impl Runtime {
             Some(replay.store),
         )))
     }
+}
+
+fn routed_a_failure(events: &[vb_storage::JournalEvent]) -> bool {
+    events
+        .iter()
+        .any(|event| matches!(event, vb_storage::JournalEvent::StepFailed { .. }))
 }
 
 fn is_owned_replay_candidate(

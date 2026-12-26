@@ -142,6 +142,10 @@ impl Shard {
         mut state: RunState,
         evidence: &mut EvidenceCollector,
     ) -> Result<(), DriveApplyFailure> {
+        // No tick would ever pick this run again.
+        if !Self::next_step_can_start(&state) {
+            return self.apply_terminal_failed(run, state, evidence);
+        }
         let (journal_events, trace_events) = self
             .prepare_evidence_events(run, state.run_attempt.get(), evidence)
             .map_err(DriveApplyFailure::BeforeCommit)?;

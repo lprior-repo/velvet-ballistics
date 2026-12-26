@@ -4,8 +4,10 @@ use crate::errors::EngineError;
 use crate::limits::MAX_STEP_BUDGET;
 
 mod budget;
+mod handler_chain;
 mod lane_rearm;
 
+pub use handler_chain::{ChainStep, chain_step};
 pub use lane_rearm::{LaneRearm, lane_rearm};
 
 #[derive(Debug, Clone)]

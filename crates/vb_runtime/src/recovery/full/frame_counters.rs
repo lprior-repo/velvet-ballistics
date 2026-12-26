@@ -273,10 +273,7 @@ impl Phase {
             | E::ActionFailedEvent { .. } => self.action(event, plan, executed, scope),
             E::RetryTimerScheduled { .. } if self == Self::Ready => Some((self, false)),
             event if accounting_neutral(event) => Some((self, false)),
-            E::StepFailed { step, .. } if scope.routes_step_failure(self, *step, plan) => {
-                let route = super::handler_route_for_failure(plan, *step)?;
-                Some((Self::RoutedFailure(route.handler), true))
-            }
+            E::StepFailed { step, .. } => Some((self.routed_failure(*step, plan)?, true)),
             _ => self.suspension(event, plan),
         }
     }
@@ -335,20 +332,17 @@ impl Phase {
         }
     }
 
+    /// A step that failed by itself and whose handler continues the run. The engine charges
+    /// the failed step when it routes to the handler.
+    fn routed_failure(self, step: StepIdx, plan: &CompiledWorkflow) -> Option<Self> {
+        let node = plan.node(step)?;
+        let active = self == Self::Started(step) || self == Self::OpenWaitStart(step);
+        (active && vb_core::engine::routes_step_failure(&node.kind)).then_some(())?;
+        node.routing.error.handler().map(Self::RoutedFailure)
+    }
+
     fn wait_outcome(self, event: &E, plan: &CompiledWorkflow) -> Option<(Self, bool)> {
         match event {
-            E::StepFailed { step, .. }
-                if matches!(self, Self::Started(active) | Self::OpenWaitStart(active) if active == *step)
-                    && matches!(
-                        plan.node(*step)?.kind,
-                        K::WaitEvent { .. } | K::WaitUntil { .. }
-                    ) =>
-            {
-                Some((
-                    Self::RoutedFailure(plan.node(*step)?.routing.error.handler()?),
-                    true,
-                ))
-            }
             E::WaitResolvedEvent { step, .. } if self == Self::OpenWaitStart(*step) => {
                 Some((Self::Ready, true))
             }
@@ -404,15 +398,6 @@ impl Phase {
 impl AccountingScope {
     fn matches_dispatch_charge(self, ticket: ActionTicket, executed: u64) -> bool {
         ticket.seq.get() == executed || (matches!(self, Self::Summary) && ticket.attempt != 1)
-    }
-
-    /// A step that fails by itself and whose handler continues the run.
-    fn routes_step_failure(self, phase: Phase, step: StepIdx, plan: &CompiledWorkflow) -> bool {
-        matches!(self, Self::RetryTimerCheckpoint)
-            && phase == Phase::Started(step)
-            && plan
-                .node(step)
-                .is_some_and(|node| self.unit_success(&node.kind))
     }
 
     /// Steps that charge one unit when they succeed and never suspend. The
