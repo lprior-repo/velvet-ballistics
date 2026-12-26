@@ -73,7 +73,8 @@ fn issued_under(
 ) -> Result<(u64, bool), proptest::test_runner::TestCaseError> {
     let mut shard = Shard::new(small_config())?;
     let run = RunId::new(5_304);
-    let workflow = action_loop_workflow(items)?;
+    let workflow =
+        action_loop_workflow(items).map_err(proptest::test_runner::TestCaseError::fail)?;
     let mut budget = vb_core::AggregateResourceBudget::from_workflow(&workflow)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     proptest::prop_assert_eq!(i64::from(budget.max_action_tickets), items);
@@ -87,7 +88,7 @@ fn issued_under(
     let steps = frame.step_count();
     shard.admit_run_state(
         run,
-        RunState {
+        crate::shard::RunState {
             registered_execution: crate::shard::types::RegisteredExecutionMode::Live,
             frame,
             run_attempt: core::num::NonZeroU16::MIN,
