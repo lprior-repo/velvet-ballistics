@@ -24,7 +24,7 @@ use super::{ask_workflow, require_workflow, small_config, suspended_workflow, su
 #[derive(Debug, Default)]
 struct RecordingJournal {
     strict_calls: Mutex<Vec<(GateOutcomeRecord, vb_storage::EventSeq)>>,
-    gate_failures: Mutex<Vec<(GateOutcomeRecord, EventSeq, Vec<RuntimeJournalEvent>)>>,
+    failure_pairs: Mutex<Vec<(GateOutcomeRecord, EventSeq, Vec<RuntimeJournalEvent>)>>,
     budget_failures: Mutex<Vec<(EventSeq, Vec<RuntimeJournalEvent>)>>,
     opened_calls: Mutex<Vec<(ManualGate, u64, ApproverId, vb_storage::EventSeq)>>,
     strict_error: Mutex<Option<RuntimeError>>,
@@ -44,10 +44,10 @@ impl RecordingJournal {
         Ok(calls.clone())
     }
 
-    fn gate_failures(
+    fn failure_pairs(
         &self,
     ) -> RuntimeResult<Vec<(GateOutcomeRecord, EventSeq, Vec<RuntimeJournalEvent>)>> {
-        self.gate_failures
+        self.failure_pairs
             .lock()
             .map(|pairs| pairs.clone())
             .map_err(|_| RuntimeError::JournalPoisoned)
@@ -159,7 +159,7 @@ impl RuntimeJournal for RecordingJournal {
         failure: &[RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
         self.accept_failure_write()?;
-        self.gate_failures
+        self.failure_pairs
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?
             .push((record, seq, failure.to_vec()));

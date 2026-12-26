@@ -45,7 +45,7 @@ fn assert_legacy_gate_failure_retry(
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
     proptest::prop_assert!(!shard.checked_out_run_contains(run));
     proptest::prop_assert!(!shard.terminal_runs_contains(run));
-    proptest::prop_assert!(journal.gate_failures()?.is_empty());
+    proptest::prop_assert!(journal.failure_pairs()?.is_empty());
 
     let record = decide(&mut shard, run)?;
     proptest::prop_assert_eq!(record.outcome, outcome);
@@ -67,7 +67,7 @@ fn assert_legacy_gate_failure_retry(
     proptest::prop_assert!(!shard.charged_quotas.contains_key(&run));
     proptest::prop_assert!(journal.strict_calls()?.is_empty());
     proptest::prop_assert!(journal.budget_failures()?.is_empty());
-    let mut failures = journal.gate_failures()?;
+    let mut failures = journal.failure_pairs()?;
     for (_, _, failure) in &mut failures {
         pop_checkpoint(failure, run, seq.get() + 1)?;
     }
@@ -128,7 +128,7 @@ fn legacy_deny_budget_fallback_retries_after_journal_refusal()
     }
     proptest::prop_assert_eq!(failures, vec![(seq, vec![failed])]);
     proptest::prop_assert!(journal.strict_calls()?.is_empty());
-    proptest::prop_assert!(journal.gate_failures()?.is_empty());
+    proptest::prop_assert!(journal.failure_pairs()?.is_empty());
     proptest::prop_assert_eq!(shard.open_gate_for(run), None);
     proptest::prop_assert!(shard.terminal_runs_contains(run));
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
