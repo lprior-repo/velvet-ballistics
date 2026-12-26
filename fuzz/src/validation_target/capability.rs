@@ -164,7 +164,10 @@ pub fn fuzz_capability_contract_schema(data: &[u8]) {
         );
     } else if first != second {
         assert!(
-            matches!(result, Err(ValidationError::CapabilityActionMismatch { .. })),
+            matches!(
+                result,
+                Err(ValidationError::CapabilityActionMismatch { .. })
+            ),
             "{name:?}: {result:?}"
         );
     } else {
