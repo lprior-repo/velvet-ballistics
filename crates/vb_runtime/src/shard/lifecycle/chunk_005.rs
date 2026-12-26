@@ -121,7 +121,7 @@ impl Shard {
             result,
             attempt: state.run_attempt.get(),
         };
-        self.apply_terminal_journaled(run, state, evidence, terminal_event, true)
+        self.commit_finished_run(run, state, evidence, terminal_event)
     }
 
     fn apply_terminal_failed(
@@ -133,11 +133,10 @@ impl Shard {
         if evidence.is_empty() {
             return self.apply_empty_terminal(run, state, false);
         }
-        let terminal_event = RuntimeJournalEvent::RunFailed {
-            run,
-            attempt: state.run_attempt.get(),
-        };
-        self.apply_terminal_journaled(run, state, evidence, terminal_event, false)
+        let (journal_events, trace_events) = self
+            .prepare_evidence_events(run, state.run_attempt.get(), evidence)
+            .map_err(DriveApplyFailure::BeforeCommit)?;
+        self.commit_failed_run(run, state, &journal_events, trace_events)
     }
 
     fn apply_empty_terminal(
@@ -166,77 +165,60 @@ impl Shard {
             .map_err(DriveApplyFailure::AfterCommit)
     }
 
-    fn apply_terminal_journaled(
+    /// Journals the drive's evidence, RunFailed and the retry checkpoint as one
+    /// batch. On `BeforeCommit` the caller restores its copy of the run.
+    fn commit_failed_run(
+        &mut self,
+        run: RunId,
+        state: RunState,
+        evidence: &[RuntimeJournalEvent],
+        trace_events: Vec<TraceEvent>,
+    ) -> Result<(), DriveApplyFailure> {
+        self.reserve_terminal_run_slot(run)
+            .map_err(DriveApplyFailure::BeforeCommit)?;
+        let (failed, _within_budget) = self
+            .commit_run_failure_within_budget(run, evidence, state.frame.pc(), &state)
+            .map_err(DriveApplyFailure::BeforeCommit)?;
+        self.publish_failed_run(run, failed, trace_events)
+    }
+
+    fn commit_finished_run(
         &mut self,
         run: RunId,
         mut state: RunState,
         evidence: &mut EvidenceCollector,
         terminal_event: RuntimeJournalEvent,
-        finished: bool,
     ) -> Result<(), DriveApplyFailure> {
-        let (journal_events, trace_events) =
-            self.prepare_terminal_journal(run, &mut state, evidence, terminal_event)?;
+        let (mut journal_events, trace_events) = self
+            .prepare_evidence_events(run, state.run_attempt.get(), evidence)
+            .map_err(DriveApplyFailure::BeforeCommit)?;
+        Self::push_drive_journal_event(&mut journal_events, terminal_event)
+            .map_err(DriveApplyFailure::BeforeCommit)?;
         if !self
             .charge_drive_journal_bytes(&mut state, &journal_events)
             .map_err(DriveApplyFailure::BeforeCommit)?
         {
             return self.fail_run_on_journal_budget(run, state, trace_events);
         }
-        self.commit_terminal_events(run, state, journal_events, trace_events, finished)
+        self.commit_finished_events(run, state, &journal_events, trace_events)
     }
 
-    fn commit_terminal_events(
+    fn commit_finished_events(
         &mut self,
         run: RunId,
         state: RunState,
-        journal_events: Vec<RuntimeJournalEvent>,
+        journal_events: &[RuntimeJournalEvent],
         trace_events: Vec<TraceEvent>,
-        finished: bool,
     ) -> Result<(), DriveApplyFailure> {
         self.reserve_terminal_run_slot(run)
             .map_err(DriveApplyFailure::BeforeCommit)?;
-        self.append_journal_event_batch(&journal_events)
+        self.append_journal_event_batch(journal_events)
             .map_err(DriveApplyFailure::BeforeCommit)?;
         self.push_trace_events(trace_events);
-        self.complete_terminal_batch_after_commit(run, state, finished)
-    }
-
-    fn complete_terminal_batch_after_commit(
-        &mut self,
-        run: RunId,
-        state: RunState,
-        finished: bool,
-    ) -> Result<(), DriveApplyFailure> {
-        if finished {
-            self.finish_run_after_journaled(run, state)
-                .map_err(DriveApplyFailure::AfterCommit)?;
-        } else {
-            let retry_step = state.frame.pc();
-            self.fail_run_state_with_retry_checkpoint(run, retry_step, state)
-                .map_err(DriveApplyFailure::AfterCommit)?;
-        }
-        let event = if finished {
-            RuntimeEvent::DriveFinished
-        } else {
-            RuntimeEvent::Fail
-        };
-        self.apply(run, event)
+        self.finish_run_after_journaled(run, state)
+            .map_err(DriveApplyFailure::AfterCommit)?;
+        self.apply(run, RuntimeEvent::DriveFinished)
             .map_err(DriveApplyFailure::AfterCommit)
-    }
-
-    fn prepare_terminal_journal(
-        &self,
-        run: RunId,
-        state: &mut RunState,
-        evidence: &mut EvidenceCollector,
-        terminal_event: RuntimeJournalEvent,
-    ) -> Result<(Vec<RuntimeJournalEvent>, Vec<TraceEvent>), DriveApplyFailure> {
-        let (mut journal_events, trace_events) = self
-            .prepare_evidence_events(run, state.run_attempt.get(), evidence)
-            .map_err(DriveApplyFailure::BeforeCommit)?;
-        Self::push_drive_journal_event(&mut journal_events, terminal_event)
-            .map_err(DriveApplyFailure::BeforeCommit)?;
-        Ok((journal_events, trace_events))
     }
 }
 

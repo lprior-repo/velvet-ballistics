@@ -53,13 +53,19 @@ pub fn wait_fire_without_successor(
     state: &crate::shard::types::RunState,
     timer: PendingTimer,
 ) -> bool {
-    timer.kind == PendingTimerKind::Wait
-        && state.workflow.node(timer.step).is_some_and(|node| {
-            matches!(
-                node.kind,
-                CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. }
-            ) && node.routing.next.step().is_none()
-        })
+    timer.kind == PendingTimerKind::Wait && wait_without_successor(state, timer.step)
+}
+
+pub(crate) fn wait_without_successor(
+    state: &crate::shard::types::RunState,
+    step: vb_core::ids::StepIdx,
+) -> bool {
+    state.workflow.node(step).is_some_and(|node| {
+        matches!(
+            node.kind,
+            CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. }
+        ) && node.routing.next.step().is_none()
+    })
 }
 
 pub fn validate_timer_fire(

@@ -279,13 +279,14 @@ fn fault_census(shape: Shape) -> TestCaseResult {
     let rows = &reference.rows;
     match shape {
         Shape::AskDeadline => {
-            prop_assert_eq!(reference.boundaries.as_slice(), &[4, 12, 14]);
+            prop_assert_eq!(reference.boundaries.as_slice(), &[4, 12, 15]);
             prop_assert!(
                 matches!(rows.as_slice(), [..,
                 JournalEvent::AskScheduledEvent { step, attempt: 1, .. },
                 JournalEvent::AskTimedOutEvent { step: expired, attempt: 1, .. },
-                JournalEvent::RunFailedEvent { attempt: 1, .. }
-            ] if *step == shape.ask_step() && step == expired),
+                JournalEvent::RunFailedEvent { attempt: 1, .. },
+                JournalEvent::RetryCheckpoint { step: retried, attempt: 2, .. }
+            ] if *step == shape.ask_step() && step == expired && step == retried),
                 "wrong timeout history: {rows:?}"
             );
         }

@@ -42,6 +42,7 @@ pub(crate) struct ShardControlState {
     pub(crate) completion_capture: crate::runtime::completion_observation::CompletionCapture,
     pub(super) last_lifetime_expiry: Option<(RunId, u64)>,
     pub(crate) passed: crate::shard::turn::Passed,
+    pub(crate) retry_withheld: IndexMap<RunId, crate::shard::RetryWithheld>,
 }
 
 impl ShardControlState {
@@ -55,6 +56,7 @@ impl ShardControlState {
             ),
             last_lifetime_expiry: None,
             passed: crate::shard::turn::Passed::default(),
+            retry_withheld: IndexMap::new(),
         }
     }
 }

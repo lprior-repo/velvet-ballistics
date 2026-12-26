@@ -354,3 +354,33 @@ fn a_shutdown_with_a_backlog_larger_than_the_journal_queue_runs_every_command()
     }
     Ok(())
 }
+
+#[test]
+fn a_failure_batch_leaves_out_a_checkpoint_that_would_not_fit_it()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::shard::run_failure::{BudgetGate, FailurePrefix};
+    let (_dir, journal, queue) = storage()?;
+    let mut runtime = runtime(&journal, &queue)?;
+    let workflow = waiting_workflow()?;
+    accept_workflow(&journal, &workflow, &[])?;
+    let run = RunId::new(780);
+    runtime.submit_direct(run, workflow)?;
+    runtime.tick_all()?;
+    let shard = &runtime.shards[0];
+    let state = shard.run_state_get(run).ok_or("state")?;
+    let limit = u64::from(vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
+    // A gate decision may take up to `limit - 4_096` bytes of the same batch.
+    for (bytes, rows) in [(0, 2), (limit - 4_096, 2), (limit - 1_100, 1), (limit, 1)] {
+        let plan = shard
+            .plan_run_failure(
+                run,
+                FailurePrefix { events: 1, bytes },
+                state.frame.pc(),
+                state,
+                BudgetGate::Waived,
+            )?
+            .ok_or("waived")?;
+        assert_eq!(plan.tail.len(), rows, "{bytes}");
+    }
+    Ok(())
+}
