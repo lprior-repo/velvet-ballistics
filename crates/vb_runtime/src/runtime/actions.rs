@@ -91,6 +91,13 @@ impl Runtime {
             .current_pending_ask_ticket(run)
     }
 
+    /// Why a run that failed here cannot be retried. `None` when its retry
+    /// checkpoint is in the journal or this runtime did not fail the run.
+    #[must_use]
+    pub fn retry_withheld(&self, run: RunId) -> Option<crate::shard::RetryWithheld> {
+        self.shard_for_run(run).ok()?.retry_withheld(run)
+    }
+
     pub fn list_events(&self, run: RunId) -> RuntimeResult<Vec<TraceEvent>> {
         let shard = self.shard_for_run(run)?;
         let limit = shard.trace_ring().capacity();

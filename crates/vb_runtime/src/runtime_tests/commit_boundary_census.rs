@@ -878,6 +878,11 @@ mod hard_budget {
     include!("commit_boundary_hard_budget.rs");
 }
 
+mod failure_retry {
+    use super::*;
+    include!("commit_boundary_failure_retry.rs");
+}
+
 mod receipts {
     use super::*;
     include!("commit_boundary_census_receipts.rs");

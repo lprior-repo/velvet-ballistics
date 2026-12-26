@@ -87,9 +87,14 @@ mod tests {
     }
     include!("lifecycle_tests/secret_recovery_tests.rs");
     include!("lifecycle_tests/lifetime_clock_regressions.rs");
+    include!("lifecycle_tests/fix_e_terminal_commit.rs");
     include!("lifecycle_tests/legacy_completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/cancel_kill_refusal_tests.rs");
+    #[cfg(not(kani))]
+    mod terminal_commit_model {
+        include!("lifecycle_tests/terminal_commit_model.rs");
+    }
     #[cfg(not(kani))]
     mod terminal_model {
         include!("lifecycle_tests/terminal_model.rs");
@@ -137,5 +142,9 @@ mod tests {
 
     mod gate_bound_submission {
         include!("lifecycle_tests/gate_bound_submission.rs");
+    }
+
+    mod tick_row_budget {
+        include!("lifecycle_tests/tick_row_budget.rs");
     }
 }

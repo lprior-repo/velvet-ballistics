@@ -38,14 +38,14 @@ Resolve(refuse) ==
     /\ phase \in {"Complete", "Fail"}
     /\ queued' = FALSE /\ pending' = refuse /\ UNCHANGED retries
     /\ LET success == phase = "Complete"
-           batch == IF success THEN "C" ELSE "F"
+           batch == IF success THEN "C" ELSE "FK"
        IN /\ ~refuse \/ (IF success THEN completeFaults ELSE failFaults) < 2
           /\ completeFaults' = IF refuse /\ success THEN completeFaults + 1 ELSE completeFaults
           /\ failFaults' = IF refuse /\ ~success THEN failFaults + 1 ELSE failFaults
           /\ phase' = IF refuse THEN "Pending" ELSE IF success THEN "Completed" ELSE "Failed"
           /\ IF refuse THEN Emit("x", "Full", batch, "", "")
              ELSE IF success THEN Emit("Y", "Ok", "CZ", "CZ", "OCBZ")
-             ELSE Emit("Y", "Ok", "FK", "FK", "AZ")
+             ELSE Emit("Y", "Ok", batch, batch, "AZ")
 Service == Idle \/ (\E b \in BOOLEAN : Schedule(b) \/ Request(b) \/ Resolve(b))
 Next == Service \/ (phase \in Terminal /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars /\ WF_vars(Service)
