@@ -126,6 +126,7 @@ impl Shard {
         state.journal_bytes_written = projected;
         crate::shard::helpers::record_scheduled_attempt(&mut state, ticket);
         self.fencing_tokens.restore(run, ticket.fencing_token);
+        self.fencing_tokens.count_issue(&ticket);
         self.add_executed_step_delta(run, state.frame.executed());
         self.trace_ring
             .push(TraceEvent::ActionScheduled { run, step });

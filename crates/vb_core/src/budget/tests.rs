@@ -41,3 +41,4 @@ include!("tests/lifetime.rs");
 
 include!("tests/whole_workflow.rs");
 include!("tests/signal_subscription_capacity.rs");
+include!("tests/action_passes.rs");

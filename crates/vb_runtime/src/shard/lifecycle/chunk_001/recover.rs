@@ -118,11 +118,13 @@ mod recover_phases {
             let next_seq = command.next_seq;
             let continuation = Continuation::take(&mut command, timer);
             let tenant = command.recovered_tenant;
+            let issued = command.recovered_issued;
             let state = verified.restore(self, command, origin, store)?;
             self.admit_recovered_continuation(&continuation, state, tenant)?;
             // Both restore paths reserve the sequence slot via prepare_run_slots.
             // Publish only after admission so failures preserve any prior cursor.
             let _previous = self.journal_sequences.insert(continuation.run, next_seq);
+            self.fencing_tokens.restore_issued(continuation.run, issued);
             continuation.resume(self)
         }
 

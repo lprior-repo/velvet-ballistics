@@ -9,6 +9,7 @@ mod fencing;
 mod fixed_timers;
 pub mod helpers;
 pub mod impl_;
+mod issued;
 pub mod lifecycle;
 mod resume_decision;
 mod secrets;
@@ -22,6 +23,8 @@ pub mod types;
 
 pub use completion_watermark::{CompletionDrain, CompletionWatermark, CompletionWatermarkError};
 pub use directive::ShardDirective;
+pub(crate) use fencing::issued_in;
+pub(crate) use issued::Issued;
 pub use snapshot::{
     PendingActionBoundarySnapshot, PendingAskBoundarySnapshot, PendingAskTimeoutBoundarySnapshot,
     PendingTimerBoundarySnapshot, ShardPendingBoundarySnapshot,

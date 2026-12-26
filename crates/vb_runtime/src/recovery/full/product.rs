@@ -130,6 +130,7 @@ pub struct ResumableRecoveryProduct {
     run_started_millis: Option<u64>,
     recovered_action_attempts: Option<Box<[u16]>>,
     recovered_journal_bytes_written: Option<u64>,
+    recovered_issued: crate::shard::Issued,
     recovered_tenant: Option<vb_core::ids::TenantId>,
 }
 
@@ -153,6 +154,7 @@ impl ResumableRecoveryProduct {
             run_started_millis: parts.run_started_millis,
             recovered_action_attempts: parts.recovered_action_attempts,
             recovered_journal_bytes_written: parts.recovered_journal_bytes_written,
+            recovered_issued: parts.recovered_issued,
             recovered_tenant: parts.recovered_tenant,
         }
     }
@@ -199,7 +201,8 @@ impl ResumableRecoveryProduct {
             self.recovered_action_attempts,
             self.recovered_journal_bytes_written,
         )
-        .with_recovered_tenant(self.recovered_tenant);
+        .with_recovered_tenant(self.recovered_tenant)
+        .with_recovered_issued(self.recovered_issued);
         match self.retry_checkpoint {
             Some(checkpoint) => command.with_retry_checkpoint(checkpoint),
             None => command,
@@ -224,5 +227,6 @@ pub(crate) struct ResumableRecoveryParts {
     pub(crate) run_started_millis: Option<u64>,
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,
     pub(crate) recovered_journal_bytes_written: Option<u64>,
+    pub(crate) recovered_issued: crate::shard::Issued,
     pub(crate) recovered_tenant: Option<vb_core::ids::TenantId>,
 }

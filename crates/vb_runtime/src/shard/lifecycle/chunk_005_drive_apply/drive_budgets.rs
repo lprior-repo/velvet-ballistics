@@ -171,6 +171,68 @@ impl Shard {
             "action_tickets",
         )
     }
+
+    /// Counts every dispatch. The checks above see one count per step, so a loop could
+    /// pass them with any number of tickets.
+    fn check_issued_actions(
+        &self,
+        state: &RunState,
+        signal: &RuntimeSignal,
+    ) -> RuntimeEngineResult<()> {
+        let (RuntimeSignal::AwaitingAction(ticket), Some(budget)) = (
+            signal,
+            state
+                .admission
+                .as_ref()
+                .and_then(|admission| admission.budget()),
+        ) else {
+            return Ok(());
+        };
+        let issued = self.fencing_tokens.issued_with(&ActionTicket {
+            attempt: ticket.attempt.max(recorded_attempt(state, ticket.step)),
+            ..*ticket
+        });
+        if issued.tickets <= u64::from(budget.max_action_tickets)
+            && issued.cost <= budget.max_cost_units
+        {
+            return Ok(());
+        }
+        let budget = with_loop_tickets(state, budget);
+        check_suspension_limit(
+            issued.tickets,
+            ticket_limit(state, &budget),
+            "action_tickets",
+        )?;
+        check_suspension_limit(issued.cost, budget.max_cost_units, "cost_units")
+    }
+}
+
+fn recorded_attempt(state: &RunState, step: vb_core::ids::StepIdx) -> u16 {
+    state
+        .action_attempts
+        .get(step.as_usize())
+        .copied()
+        .unwrap_or_default()
+}
+
+/// A `RetryCheck` runs its body again as a new call, which the plan counts as cost only.
+fn ticket_limit(state: &RunState, budget: &vb_core::AggregateResourceBudget) -> u64 {
+    let repeats = (0..state.workflow.node_count())
+        .filter_map(|step| state.workflow.node(vb_core::ids::StepIdx::new(step)))
+        .any(|node| matches!(node.kind, vb_core::CompiledNodeKind::RetryCheck { .. }));
+    if repeats {
+        budget.max_cost_units
+    } else {
+        u64::from(budget.max_action_tickets)
+    }
+}
+
+/// The limits a run admitted by an older release gets today.
+fn with_loop_tickets(
+    state: &RunState,
+    budget: vb_core::AggregateResourceBudget,
+) -> vb_core::AggregateResourceBudget {
+    budget.with_loop_tickets(&state.workflow).unwrap_or(budget)
 }
 
 fn suspension_counts(state: &RunState) -> (u64, u64) {

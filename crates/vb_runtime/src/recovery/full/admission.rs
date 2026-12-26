@@ -166,6 +166,9 @@ fn validate_recovered_budget(
     };
     let required = vb_core::AggregateResourceBudget::from_workflow(workflow)
         .map_err(|_| cannot_resume_error("admission_budget_invalid"))?;
+    let recorded = recorded
+        .with_loop_tickets(workflow)
+        .map_err(|_| cannot_resume_error("admission_budget_invalid"))?;
     validate_recorded_budget_limits(&recorded, &required)
 }
 

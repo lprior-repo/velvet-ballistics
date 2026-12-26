@@ -1,6 +1,10 @@
 use crate::ids::{ActionId, RunId, SeqNo, StepIdx};
 use serde::{Deserialize, Serialize};
 
+#[path = "key_round.rs"]
+mod key_round;
+use key_round::{STEP_MULTIPLIER, absorb};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ActionTicket {
     pub run: RunId,
@@ -40,6 +44,8 @@ impl ActionTicket {
     }
 }
 
+/// The key of tickets issued before the step was part of it. Journals still hold such
+/// tickets, and a retry of one keeps its key, so the form stays valid.
 #[must_use]
 pub fn compute_action_idempotency_key(
     run: RunId,
@@ -47,18 +53,45 @@ pub fn compute_action_idempotency_key(
     seq: SeqNo,
     action: ActionId,
 ) -> u128 {
-    use std::num::Wrapping;
-    let mut key = Wrapping(u128::from(run.get()));
-    key = key * Wrapping(0x6c62272e07bb0143) + Wrapping(u128::from(run_attempt));
-    key = key * Wrapping(0x3b4f1a5b6c2d8e7f) + Wrapping(u128::from(seq.get()));
-    key = key * Wrapping(0x5bd1e9956c7b4d3a) + Wrapping(u128::from(action.get()));
-    key.0
+    let key = absorb(
+        u128::from(run.get()),
+        0x6c62_272e_07bb_0143,
+        u128::from(run_attempt),
+    );
+    let key = absorb(key, 0x3b4f_1a5b_6c2d_8e7f, u128::from(seq.get()));
+    absorb(key, 0x5bd1_e995_6c7b_4d3a, u128::from(action.get()))
+}
+
+/// The key of a new ticket. An error handler runs under the sequence number of the call
+/// that failed, so without the step the two calls would look like one to a provider.
+#[must_use]
+pub fn compute_step_action_key(
+    run: RunId,
+    run_attempt: u16,
+    step: StepIdx,
+    seq: SeqNo,
+    action: ActionId,
+) -> u128 {
+    absorb(
+        compute_action_idempotency_key(run, run_attempt, seq, action),
+        STEP_MULTIPLIER,
+        u128::from(step.get()),
+    )
 }
 
 #[must_use]
 pub fn action_ticket_has_valid_key(ticket: ActionTicket) -> bool {
-    ticket.idempotency_key
-        == compute_action_idempotency_key(ticket.run, ticket.run_attempt, ticket.seq, ticket.action)
+    let ActionTicket {
+        run,
+        step,
+        seq,
+        action,
+        run_attempt,
+        idempotency_key: key,
+        ..
+    } = ticket;
+    key == compute_step_action_key(run, run_attempt, step, seq, action)
+        || key == compute_action_idempotency_key(run, run_attempt, seq, action)
 }
 
 pub fn issue_action_ticket(spec: NewActionTicket) -> ActionTicket {

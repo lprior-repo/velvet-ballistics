@@ -64,6 +64,7 @@ impl Shard {
         };
         if preflight.outcome == ActionFailureOutcome::RetryNow {
             self.can_retry(run)?;
+            self.fencing_tokens.remember_failed(preflight.ticket)?;
         }
         if self.commit_immediate_retry(run, &preflight, code)? {
             return Ok(());

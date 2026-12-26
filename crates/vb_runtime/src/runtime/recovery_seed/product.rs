@@ -12,6 +12,7 @@ pub(super) struct RecoveredResumableComponents {
 struct RecoveredAccounting {
     action_attempts: Box<[u16]>,
     journal_bytes_written: u64,
+    issued: crate::shard::Issued,
     tenant: Option<vb_core::ids::TenantId>,
 }
 
@@ -133,6 +134,7 @@ fn recovered_accounting(
         journal_bytes_written: crate::recovery::recover_journal_bytes_written(
             &context.prefix.events,
         )?,
+        issued: crate::shard::issued_in(&context.prefix.events),
         tenant: crate::recovery::hydrate_run_tenant(&context.prefix.events),
     })
 }
@@ -159,6 +161,7 @@ pub(super) fn resumable_parts(
         run_started_millis: payload.authority.run_started_millis,
         recovered_action_attempts: Some(payload.accounting.action_attempts),
         recovered_journal_bytes_written: Some(payload.accounting.journal_bytes_written),
+        recovered_issued: payload.accounting.issued,
         recovered_tenant: payload.accounting.tenant,
         restored_store: payload.restored_store,
     })

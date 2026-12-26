@@ -121,7 +121,10 @@ impl Shard {
         let Some(budget) = admission.budget() else {
             return Ok(());
         };
-        if state.frame.executed() > u64::from(budget.max_steps_executable) {
+        if state.frame.executed() > u64::from(budget.max_steps_executable)
+            && state.frame.executed()
+                > u64::from(with_loop_tickets(state, budget).max_steps_executable)
+        {
             return Err(crate::engine::types::RuntimeEngineError::Core(
                 vb_core::engine::EngineError::BudgetExceeded {
                     budget: "steps_executable",

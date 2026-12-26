@@ -4,7 +4,7 @@ use super::{
     AggregateBudgetError, AggregateResourceBudget, BoundednessPolicy, WholeWorkflowBudget,
     check_capacity, check_policy, validate_step_ceilings,
 };
-use crate::workflow::{CompiledWorkflow, ResourceContract, WorkflowError};
+use crate::workflow::{CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowError};
 
 impl AggregateResourceBudget {
     pub fn from_workflow(workflow: &CompiledWorkflow) -> Result<Self, AggregateBudgetError> {
@@ -17,6 +17,27 @@ impl AggregateResourceBudget {
         let aggregate = Self::from_whole_workflow_budget(budget, workflow.resource_contract())?;
         validate_step_ceilings(&aggregate)?;
         Ok(aggregate)
+    }
+
+    /// This record with today's limits where an older release wrote smaller ones: it counted
+    /// an action in a loop once, and gave every plan the same step cap. Any other record is
+    /// returned as it is, so a budget that never fitted the plan is still refused.
+    pub fn with_loop_tickets(
+        self,
+        workflow: &CompiledWorkflow,
+    ) -> Result<Self, AggregateBudgetError> {
+        let required = Self::from_workflow(workflow)?;
+        let mut raised = self;
+        if self.max_steps_executable == WholeWorkflowBudget::MAX_STEPS_EXECUTABLE {
+            raised.max_steps_executable = required.max_steps_executable;
+        }
+        if older_tickets(workflow) == Some((self.max_action_tickets, self.max_cost_units))
+            && self.max_action_tickets < required.max_action_tickets
+        {
+            raised.max_action_tickets = required.max_action_tickets;
+            raised.max_cost_units = required.max_cost_units;
+        }
+        Ok(raised)
     }
 
     pub fn from_whole_workflow_budget(
@@ -54,6 +75,18 @@ impl AggregateResourceBudget {
             max_cost_units: budget.max_cost_units,
         })
     }
+}
+
+/// Tickets and cost units as counted before loops multiplied them: one per action step.
+fn older_tickets(workflow: &CompiledWorkflow) -> Option<(u32, u64)> {
+    let actions = workflow
+        .nodes()
+        .iter()
+        .filter(|node| matches!(node.kind, CompiledNodeKind::Do { .. }))
+        .count();
+    let tickets = u32::try_from(actions).ok()?;
+    let attempts = u64::from(workflow.resource_contract().max_retry_attempts).checked_add(1)?;
+    Some((tickets, u64::from(tickets).checked_mul(attempts)?))
 }
 
 #[cfg(not(kani))]
