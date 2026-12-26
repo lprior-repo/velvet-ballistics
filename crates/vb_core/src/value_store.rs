@@ -17,6 +17,7 @@ pub use transport::{
 mod checkpoint;
 pub use checkpoint::ValueStoreCheckpointV1;
 mod blobs;
+mod charge;
 mod deep_size;
 mod insert;
 mod list_ops;
@@ -24,9 +25,12 @@ mod lists;
 mod objects;
 mod resolve;
 mod symbols;
+mod usage;
 pub(crate) use blobs::validate_blob_len;
 #[cfg(test)]
 pub(crate) use blobs::{blob_index, next_blob_id};
+pub(crate) use charge::height_over;
+pub use charge::within;
 pub(crate) use checkpoint::{validate_checkpoint, validate_value_reference};
 pub(crate) use lists::validate_list_len;
 #[cfg(test)]
@@ -38,6 +42,8 @@ pub(crate) use objects::{next_object_id, object_index};
 pub(crate) use symbols::validate_symbol_len;
 #[cfg(test)]
 pub(crate) use symbols::{next_symbol_id, symbol_index};
+pub(crate) use usage::checked_store_bytes;
+pub use usage::{list_bytes, object_bytes, text_bytes};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ValueStore {
@@ -49,6 +55,7 @@ pub struct ValueStore {
     object_taint_index: Vec<IndexMap<SymbolId, Taint>>,
     blobs: Vec<Bytes>,
     max_arena_entries: u64,
+    usage: usage::Usage,
 }
 
 impl ValueStore {
@@ -63,6 +70,7 @@ impl ValueStore {
             object_taint_index: Vec::new(),
             blobs: Vec::new(),
             max_arena_entries: 0,
+            usage: usage::Usage::new(),
         }
     }
 
@@ -77,6 +85,7 @@ impl ValueStore {
             object_taint_index: Vec::new(),
             blobs: Vec::new(),
             max_arena_entries: u64::from(max_slots),
+            usage: usage::Usage::new(),
         }
     }
 

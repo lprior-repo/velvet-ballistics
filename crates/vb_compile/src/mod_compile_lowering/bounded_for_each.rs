@@ -1,7 +1,7 @@
 #[path = "bounded_for_each/width.rs"]
 mod width;
 use super::super::part_01::ForEachInputs;
-use super::super::{SlotCompiler, list_input};
+use super::super::{SlotCompiler, arena_demand, list_input};
 use super::{CanonicalScope, resolve_slot_reference_scoped};
 use crate::{CompileError, CompileErrors};
 use vb_core::{SlotIdx, StepIdx};
@@ -76,7 +76,12 @@ fn resolve_input(
         },
         None => None,
     };
-    Ok((input, init, declared.map_or(bound, |max| max.min(bound))))
+    let limit = declared.map_or(bound, |max| max.min(bound));
+    Ok((
+        input,
+        init,
+        arena_demand::loop_items(limit, arena_demand::OPEN_FOR_EACH_ITEMS),
+    ))
 }
 
 fn validate(index: usize, config: &ForEachLowering<'_>) -> Result<(), CompileErrors> {

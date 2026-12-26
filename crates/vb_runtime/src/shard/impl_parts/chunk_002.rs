@@ -12,27 +12,14 @@ impl Shard {
         run: RunId,
         workflow: &CompiledWorkflow,
     ) -> RuntimeResult<RunFrame> {
-        let step_count = workflow.node_count();
-        let slot_count = workflow.slot_count();
-        let key = (step_count, slot_count);
-        if !self.frame_pools.contains_key(&key) {
-            let pool = FramePool::new(step_count, slot_count, self.max_active_runs)
-                .map_err(|_| RuntimeError::FramePoolUnavailable)?;
-            self.frame_pools.insert(key, pool);
-        }
-        let pool = self
-            .frame_pools
-            .get_mut(&key)
-            .ok_or(RuntimeError::FramePoolUnavailable)?;
-        pool.take(run, workflow.entry())
+        let shape = (workflow.node_count(), workflow.slot_count());
+        self.frame_pools
+            .take(run, workflow.entry(), shape, self.max_active_runs)
             .map_err(|_| RuntimeError::FramePoolUnavailable)
     }
 
     pub(crate) fn release_frame(&mut self, frame: RunFrame) {
-        let key = (frame.step_count(), frame.slot_count());
-        if let Some(pool) = self.frame_pools.get_mut(&key) {
-            pool.release(frame);
-        }
+        self.frame_pools.release(frame);
     }
 
     pub fn drain_for_shutdown(&mut self) -> RuntimeResult<()> {

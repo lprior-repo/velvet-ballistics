@@ -76,7 +76,7 @@ impl Shard {
             open_gates: IndexMap::new(),
             bound_open_gates: IndexMap::new(),
             accounted_executed_steps: IndexMap::new(),
-            frame_pools: IndexMap::new(),
+            frame_pools: crate::frame_pool::FramePools::default(),
             trace_ring: ports.trace_ring,
             counters: ShardCounters::new(),
             quota: ports.quota,

@@ -5,6 +5,7 @@ pub(crate) struct AdmissionLedger {
     pub(crate) active_usage: AggregateResourceUsage,
     pub(crate) aggregate_capacity: Option<AggregateResourceCapacity>,
     pub(crate) reservations: IndexMap<RunId, AggregateReservation>,
+    pub(crate) values: crate::shard::value_reservation::ValueReservations,
     pub(crate) pending_quota_reservation: Option<(RunId, PendingQuotaReservation)>,
 }
 
@@ -19,7 +20,7 @@ pub struct Shard {
     pub(crate) open_gates: IndexMap<GateId, OpenGate>,
     pub(crate) bound_open_gates: IndexMap<GateId, BoundOpenGate>,
     pub(crate) accounted_executed_steps: IndexMap<RunId, u64>,
-    pub(crate) frame_pools: IndexMap<FramePoolKey, FramePool>,
+    pub(crate) frame_pools: FramePools,
     pub(crate) trace_ring: TraceRing,
     pub(crate) counters: ShardCounters,
     pub(crate) quota: crate::quota::SharedQuotaLedger,

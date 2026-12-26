@@ -95,6 +95,11 @@ impl Shard {
     }
 
     fn check_value_store_budget(state: &RunState) -> RuntimeEngineResult<()> {
+        check_suspension_limit(
+            state.store.used_bytes(),
+            crate::shard::value_reservation::reserved_bytes(&state.workflow),
+            "value_store_bytes",
+        )?;
         let Some(budget) = state
             .admission
             .as_ref()

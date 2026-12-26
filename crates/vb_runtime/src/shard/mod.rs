@@ -24,6 +24,7 @@ pub mod transitions;
 pub mod transitions_cleanup;
 pub(crate) mod turn;
 pub mod types;
+pub mod value_reservation;
 
 pub use completion_watermark::{CompletionDrain, CompletionWatermark, CompletionWatermarkError};
 pub use directive::ShardDirective;

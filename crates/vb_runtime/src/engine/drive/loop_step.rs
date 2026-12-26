@@ -7,6 +7,7 @@ use vb_core::value_store::ValueStore;
 use vb_core::workflow::CompiledWorkflow;
 
 use crate::engine::drive::actions::compute_max_parallel_in_flight;
+use crate::engine::drive::list_work::list_steps;
 use crate::engine::drive::recovery::DriveState;
 use crate::engine::drive::transitions::{begin_drive_step, finish_drive_step};
 use crate::engine::execute::{NodeDispatchContext, execute_node_deferred};
@@ -99,7 +100,12 @@ fn run_drive_loop(drive: &mut DriveLoopContext<'_>) -> RuntimeEngineResult<Runti
         else {
             return Ok(RuntimeSignal::StepBudgetExhausted);
         };
-        match drive_one_step(drive, step)? {
+        let node = step.node;
+        let result = drive_one_step(drive, step)?;
+        drive
+            .budget
+            .charge(list_steps(drive.plan, node, drive.store));
+        match result {
             DriveStepResult::RecoveredFailure => continue,
             DriveStepResult::Signal(RuntimeSignal::Continue) => {}
             DriveStepResult::Signal(signal) => return Ok(signal),

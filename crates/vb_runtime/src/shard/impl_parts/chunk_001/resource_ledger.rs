@@ -154,6 +154,20 @@ impl crate::shard::Shard {
         Ok(next)
     }
 
+    pub(crate) fn reserve_run_budget(
+        &mut self,
+        run: vb_core::RunId,
+        admission: Option<&crate::admission::RunAdmission>,
+        workflow: &vb_core::workflow::CompiledWorkflow,
+    ) -> RuntimeResult<()> {
+        let bytes = crate::shard::value_reservation::reserved_bytes(workflow);
+        let total = self.ledger.values.admit(run, bytes)?;
+        self.ledger.values.reserve_slot()?;
+        self.reserve_aggregate_budget(run, admission)?;
+        self.ledger.values.charge(run, bytes, total);
+        Ok(())
+    }
+
     fn handle_missing_budget(&self) -> RuntimeResult<()> {
         if self.ledger.aggregate_capacity.is_some() {
             return Err(RuntimeError::UnsupportedOperation {
@@ -163,7 +177,7 @@ impl crate::shard::Shard {
         Ok(())
     }
 
-    pub(crate) fn reserve_run_budget(
+    fn reserve_aggregate_budget(
         &mut self,
         run: vb_core::RunId,
         admission: Option<&crate::admission::RunAdmission>,
@@ -226,6 +240,7 @@ impl crate::shard::Shard {
     }
 
     pub(crate) fn release_admission_quota(&mut self, run: vb_core::RunId) -> RuntimeResult<()> {
+        self.ledger.values.release(run)?;
         let Some(&(tenant, cost_units)) = self.charged_quotas.get(&run) else {
             if self.ledger.reservations.contains_key(&run) {
                 return Err(RuntimeError::ResourceAccountingUnderflow {
@@ -258,6 +273,7 @@ impl crate::shard::Shard {
         for run in runs {
             self.release_admission_quota(run)?;
         }
+        self.ledger.values.release_all();
         Ok(())
     }
 }
