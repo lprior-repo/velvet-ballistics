@@ -18,7 +18,9 @@ fn tempdir() -> std::io::Result<tempfile::TempDir> {
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/operator-truth-tmp");
     std::fs::create_dir_all(&root)?;
-    tempfile::Builder::new().prefix("vb-truth-").tempdir_in(root)
+    tempfile::Builder::new()
+        .prefix("vb-truth-")
+        .tempdir_in(root)
 }
 
 fn run_cli(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
@@ -48,7 +50,8 @@ fn cancel_status(db: &std::path::Path, run: &str) -> Result<String, Box<dyn std:
         "--emit".as_ref(),
         "yaml".as_ref(),
     ])?;
-    let reply = serde_saphyr::from_str::<serde_json::Value>(&String::from_utf8_lossy(&output.stdout))?;
+    let reply =
+        serde_saphyr::from_str::<serde_json::Value>(&String::from_utf8_lossy(&output.stdout))?;
     let status = reply
         .get("status")
         .and_then(serde_json::Value::as_str)
@@ -163,7 +166,10 @@ fn resume_refuses_a_cancelled_run_and_writes_nothing() -> TestResult {
         "--db".as_ref(),
         db.as_os_str(),
     ])?;
-    check_condition!(!output.status.success(), "resume of a cancelled run must exit non-zero");
+    check_condition!(
+        !output.status.success(),
+        "resume of a cancelled run must exit non-zero"
+    );
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     check_condition!(

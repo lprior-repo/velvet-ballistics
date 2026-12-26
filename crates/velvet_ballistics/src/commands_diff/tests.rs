@@ -672,3 +672,25 @@ fn compute_diff_correctly_reports_event_counts() {
     assert_eq!(result.events_a, 2);
     assert_eq!(result.events_b, 1);
 }
+
+#[test]
+fn collect_slot_values_hides_a_number_the_journal_marks_secret()
+-> Result<(), Box<dyn std::error::Error>> {
+    let bytes = postcard::to_allocvec(&mk_slot_value(471_100))?;
+    let secret = vb_storage::encode_slot_written_extra(vb_core::Taint::Secret, None)
+        .map_err(|error| format!("{error:?}"))?;
+    let clean = vb_storage::encode_slot_written_extra(vb_core::Taint::Clean, None)
+        .map_err(|error| format!("{error:?}"))?;
+    let event = |slot: u16, extra: Vec<u8>| JournalEvent::SlotWrittenEvent {
+        run: mk_run(1),
+        seq: mk_seq(1),
+        slot: mk_slot(slot),
+        value: Some(bytes.clone()),
+        extra: Some(extra),
+        attempt: 1,
+    };
+    let slots = collect_slot_values(&[event(0, secret), event(1, clean)]);
+    check_assert_eq!(slots.get(&0).map(String::as_str), Some("[REDACTED]"));
+    check_assert_eq!(slots.get(&1).map(String::as_str), Some("471100"));
+    Ok(())
+}
