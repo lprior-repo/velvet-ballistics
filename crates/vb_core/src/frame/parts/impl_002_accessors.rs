@@ -44,7 +44,7 @@ impl RunFrame {
                 reason: "parallel_in_flight overflow".into(),
             },
         )?;
-        if requested > self.max_parallel_in_flight {
+        if !parallel_capacity::within_limit(requested, self.max_parallel_in_flight) {
             return Err(CoreError::ParallelLimitExceeded {
                 limit: self.max_parallel_in_flight,
             });

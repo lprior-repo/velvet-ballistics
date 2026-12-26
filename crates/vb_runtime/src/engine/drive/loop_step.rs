@@ -20,6 +20,13 @@ use crate::primitives::collect::CollectStates;
 mod first_success_error;
 use first_success_error::{FirstSuccessErrorContext, route_resumed_first_success_error};
 
+#[cfg(test)]
+#[path = "loop_step/row_bounds.rs"]
+pub(crate) mod row_bounds;
+#[path = "tick_rows.rs"]
+pub(crate) mod tick_rows;
+use tick_rows::{ROWS_PER_UNIT, may_start_step};
+
 #[allow(clippy::too_many_arguments)]
 pub fn drive_deterministic_full(
     plan: &CompiledWorkflow,
@@ -82,6 +89,13 @@ fn drive_and_report_gaps(mut drive: DriveLoopContext<'_>) -> RuntimeEngineResult
 
 fn run_drive_loop(drive: &mut DriveLoopContext<'_>) -> RuntimeEngineResult<RuntimeSignal> {
     loop {
+        if !may_start_step(
+            drive.evidence.len(),
+            drive.evidence.tick_row_limit(),
+            ROWS_PER_UNIT,
+        ) {
+            return Ok(RuntimeSignal::StepBudgetExhausted);
+        }
         let Some(step) = begin_drive_step(drive.plan, drive.run, drive.budget, drive.evidence)?
         else {
             return Ok(RuntimeSignal::StepBudgetExhausted);

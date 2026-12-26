@@ -91,7 +91,7 @@ fn queued_storage_runtime_journal_rejects_unsequenced_append()
 fn runtime_shutdown_graceful_drains_owned_queued_journal() -> proptest::test_runner::TestCaseResult
 {
     let (_dir, journal) = temp_journal().map_err(proptest::test_runner::TestCaseError::fail)?;
-    let queue = journal_queue(8, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let queue = journal_queue(32, 1).map_err(proptest::test_runner::TestCaseError::fail)?;
     let runtime_journal = Arc::new(QueuedStorageRuntimeJournal::journaled(
         journal.clone(),
         queue.clone(),

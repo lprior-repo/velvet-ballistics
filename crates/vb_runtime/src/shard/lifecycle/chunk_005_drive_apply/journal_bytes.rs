@@ -24,15 +24,6 @@ impl Shard {
         Ok(true)
     }
 
-    pub(crate) fn record_drive_journal_bytes(
-        &self,
-        state: &mut RunState,
-        events: &[RuntimeJournalEvent],
-    ) -> RuntimeResult<()> {
-        state.journal_bytes_written = self.journal_bytes_after_append(state, events)?;
-        Ok(())
-    }
-
     pub(crate) fn journal_bytes_after_append(
         &self,
         state: &RunState,
@@ -98,42 +89,42 @@ impl Shard {
         Ok(false)
     }
 
+    /// Fails a run in the run map whose command does not fit the journal budget.
     fn fail_command_run_on_journal_budget(&mut self, run: RunId) -> RuntimeResult<()> {
-        let state = self.take_run_state(run)?;
-        let rollback = state.clone();
-        match self.fail_run_on_journal_budget(run, state, Vec::new()) {
-            Ok(()) => Ok(()),
-            Err(DriveApplyFailure::BeforeCommit(error)) => {
-                if let Err(rollback_error) = self.run_state_insert(run, rollback) {
-                    return Err(RuntimeError::rollback_failed(
-                        "command_journal_budget",
-                        error,
-                        rollback_error,
-                    ));
-                }
-                Err(error)
-            }
-            Err(DriveApplyFailure::AfterCommit(error)) => Err(error),
-        }
+        self.reserve_terminal_run_slot(run)?;
+        self.reserve_checked_out_run_slot(run)?;
+        let state = self
+            .run_state_get(run)
+            .cloned()
+            .ok_or(RuntimeError::RunNotFound)?;
+        let failed = self.commit_budget_failure(run, state.frame.pc(), &state)?;
+        self.retire_failed_run(run, failed)?;
+        self.apply(run, RuntimeEvent::Fail)
     }
 
+    /// Fails a checked-out run. On `BeforeCommit` the caller restores its copy.
     fn fail_run_on_journal_budget(
         &mut self,
         run: RunId,
-        mut state: RunState,
+        state: RunState,
         trace_events: Vec<TraceEvent>,
     ) -> Result<(), DriveApplyFailure> {
-        let fallback = [RuntimeJournalEvent::RunFailed {
-            run,
-            attempt: state.run_attempt.get(),
-        }];
-        self.record_drive_journal_bytes(&mut state, &fallback)
+        self.reserve_terminal_run_slot(run)
             .map_err(DriveApplyFailure::BeforeCommit)?;
-        self.append_journal_event_batch(&fallback)
+        let failed = self
+            .commit_budget_failure(run, state.frame.pc(), &state)
             .map_err(DriveApplyFailure::BeforeCommit)?;
+        self.publish_failed_run(run, failed, trace_events)
+    }
+
+    fn publish_failed_run(
+        &mut self,
+        run: RunId,
+        failed: RunState,
+        trace_events: Vec<TraceEvent>,
+    ) -> Result<(), DriveApplyFailure> {
         self.push_trace_events(trace_events);
-        let retry_step = state.frame.pc();
-        self.fail_run_state_with_retry_checkpoint(run, retry_step, state)
+        self.fail_run_state_after_journaled(run, failed)
             .map_err(DriveApplyFailure::AfterCommit)?;
         self.apply(run, RuntimeEvent::Fail)
             .map_err(DriveApplyFailure::AfterCommit)

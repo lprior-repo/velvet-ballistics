@@ -70,28 +70,29 @@ impl Shard {
         Ok((output_slot, ticket.step, encoded_value))
     }
 
-    fn append_terminal_action_failure(
+    /// Fails the run for an action failure that no retry or handler takes over.
+    /// The checkpoint keeps the failed attempt, so a run retry issues it again.
+    /// The run stays in the run map until the batch is durable.
+    fn commit_terminal_action_failure(
         &mut self,
         run: RunId,
         preflight: &ActionFailurePreflight,
-    ) -> RuntimeResult<bool> {
-        let attempt = self
-            .run_state_get(run)
-            .map(|state| state.run_attempt.get())
-            .ok_or(RuntimeError::RunNotFound)?;
+        code: vb_core::ActionFailureCode,
+    ) -> RuntimeResult<()> {
         self.reserve_terminal_run_slot(run)?;
         self.reserve_checked_out_run_slot(run)?;
-        let events = [
-            action_failed_event(run, preflight),
-            RuntimeJournalEvent::RunFailed { run, attempt },
-        ];
-        if self.append_command_journal_events(run, events)? {
-            self.record_command_journal_events(
-                run,
-                [RuntimeJournalEvent::RunFailed { run, attempt }],
-            )?;
-        }
-        Ok(false)
+        let state = self
+            .run_state_get(run)
+            .cloned()
+            .ok_or(RuntimeError::RunNotFound)?;
+        let (failed, _within_budget) = self.commit_run_failure_within_budget(
+            run,
+            &[action_failed_event(run, preflight)],
+            preflight.ticket.step,
+            &state,
+        )?;
+        self.record_action_failure(run, preflight, code);
+        self.retire_failed_run(run, failed)
     }
 
     fn append_retryable_action_failure(
