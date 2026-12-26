@@ -10,9 +10,7 @@ use crate::{EventSeq, JournalEvent as E};
 use super::{FrameSeedAccumulator, RecoveredSlotEntry, recoverable_slot_value};
 
 mod evidence;
-use evidence::{
-    answer_receipt, failure_handler, is_timed_ask, is_timed_wait, wait_failure_handler,
-};
+use evidence::{answer_receipt, failure_handler, is_timed_ask, is_timed_wait, routes_wait_failure};
 
 #[derive(Default)]
 pub(in crate::recovery::replay::summary) struct SuspensionReceipts {
@@ -33,7 +31,6 @@ enum Receipt {
     },
     WaitFailure {
         seq: EventSeq,
-        handler: StepIdx,
     },
 }
 
@@ -98,6 +95,20 @@ impl SuspensionReceipts {
         self.ask_timeouts.get(&step) == Some(&at)
     }
 
+    /// Drops captures of an error slot that are older than the failure that wrote it: replay
+    /// derives that write itself.
+    pub(super) fn discard_captures_before_wait_failures(
+        &self,
+        plan: &CompiledWorkflow,
+        accumulator: &mut FrameSeedAccumulator,
+    ) {
+        for (step, receipt) in &self.outcomes {
+            if let (Receipt::WaitFailure { seq }, Some(node)) = (receipt, plan.node(*step)) {
+                discard_stale_error_capture(accumulator, plan.resolved_error_slot(node), *seq);
+            }
+        }
+    }
+
     pub(super) fn take(
         &mut self,
         node: &CompiledNode,
@@ -111,10 +122,8 @@ impl SuspensionReceipts {
                 taint: entry.taint,
             },
             Receipt::WaitResolved { .. } => Outcome::WaitResolved,
-            Receipt::WaitFailure { seq, handler } => {
-                discard_stale_error_capture(accumulator, plan.resolved_error_slot(node), seq);
-                Outcome::WaitFailed { handler }
-            }
+            // Replay fails this wait by itself. If it suspends instead, the history is wrong.
+            Receipt::WaitFailure { .. } => return None,
             Receipt::Failure {
                 seq,
                 action,
@@ -243,11 +252,11 @@ impl Scan {
         // Wait resolution and a synchronous failure cannot both authorize this visit.
         if self.active.take() == Some((step, Visit::Started))
             && attempt == 1
-            && let Some(handler) = wait_failure_handler(plan, step, seq, next)
+            && routes_wait_failure(plan, step, seq, next)
         {
             self.receipts
                 .outcomes
-                .insert(step, Receipt::WaitFailure { seq, handler });
+                .insert(step, Receipt::WaitFailure { seq });
         } else if matches!(
             plan.node(step).map(|node| &node.kind),
             Some(K::WaitUntil { .. } | K::WaitEvent { .. })

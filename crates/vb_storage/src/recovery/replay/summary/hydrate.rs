@@ -96,6 +96,7 @@ fn recover_slots_through_step(
     initial: InitialReplayState<'_>,
 ) -> RecoveryResult<RecoveredSlots> {
     let mut store = summary_replay_store(plan, initial.store)?;
+    receipts.discard_captures_before_wait_failures(plan, accumulator);
     let frame = ReplayEngine::new(plan)
         .replay_frame_at_boundary_with_inputs(target, &mut store, initial.inputs, |node| {
             if let Some((value, taint)) = accumulator.take_action_result(node) {

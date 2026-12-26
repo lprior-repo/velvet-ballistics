@@ -228,7 +228,7 @@ fn computed_composite_route_rejects_missing_handle_checkpoint() -> TestResult {
 }
 
 #[test]
-fn a_failed_composite_step_stays_outside_owned_replay() -> TestResult {
+fn a_composite_failure_without_its_step_is_refused_by_owned_replay() -> TestResult {
     let source = b"version: velvet-ballistics/v1\nname: unsupported_composite_route\nwhen: {manual: {}}\nsteps:\n  - id: invoke\n    on_error: {handler: fallback}\n    do: {action: '0', with: {auth: 'ordinary', values: [3, 5]}}\n  - id: fallback\n    save: {output: alternate, value: '7'}\n  - id: fallback_done\n    finish: {result: '$alternate'}\n";
     let compiled = vb_compile::compile_workflow(source)?;
     let mut parts = compiled.to_parts();
@@ -253,7 +253,7 @@ fn a_failed_composite_step_stays_outside_owned_replay() -> TestResult {
     };
     let workflow = vb_core::CompiledWorkflow::try_from_parts(parts)?;
 
-    // Naming a handler is no reason to refuse; a failure the replay cannot route is.
+    // Naming a handler is no reason to refuse; a failure row that no started step explains is.
     ensure!(vb_storage::recovery::is_owned_for_each_contract(&workflow))?;
     let run = RunId::new(77_414);
     let accepted = vb_storage::JournalEvent::RunAccepted {
@@ -273,9 +273,11 @@ fn a_failed_composite_step_stays_outside_owned_replay() -> TestResult {
         "an unused composite handler must not block owned replay"
     )?;
     ensure!(
-        vb_storage::recovery::replay_owned_for_each(&[accepted, failed], &workflow, &[], None)?
-            .is_none(),
-        "a failed composite must stay outside deterministic owned replay"
+        matches!(
+            vb_storage::recovery::replay_owned_for_each(&[accepted, failed], &workflow, &[], None),
+            Err(vb_storage::recovery::RecoveryError::ReplayDivergence { .. })
+        ),
+        "a failure row without its step must be refused, not passed on"
     )?;
     Ok(())
 }

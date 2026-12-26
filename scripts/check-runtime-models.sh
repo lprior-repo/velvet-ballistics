@@ -489,12 +489,13 @@ INVARIANT NoSelfApproval
 INVARIANT OutcomeMatchesKernel
 CFG
 
-check_model LaneRearm 549 468 vb_core/tests/fixtures/lane_rearm.txt <<'CFG'
+check_model LaneRearm 1452 726 vb_core/tests/fixtures/lane_rearm.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Items = 3
 INVARIANT TypeOK
-INVARIANT RearmedLaneClean
-INVARIANT RunFailsOnlyUnhandled
+INVARIANT OnlyUnhandledFailuresEndTheRun
+INVARIANT NextItemStartsClean
+INVARIANT EveryItemEnds
 PROPERTY Progress
 CFG
 
@@ -550,6 +551,15 @@ SPECIFICATION Spec
 CONSTANTS Clients = 3 Faults = 2
 INVARIANTS TypeOK NothingForgotten
 PROPERTY Served
+CFG
+
+check_model FailureRouting 384 192 workspace_tests/tests/fixtures/failure_routing.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT OnlyUnhandledFailuresEndTheRun
+INVARIANT ChargedForItsHistory
+INVARIANT HandlerRunsOnFailureOnly
+PROPERTY Completes
 CFG
 
 check_model TerminalCommit 7358 4244 vb_runtime/tests/fixtures/terminal_commit.txt <<'CFG'

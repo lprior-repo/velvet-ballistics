@@ -122,6 +122,7 @@ mod tests {
     include!("lifecycle_tests/chunk_013.rs");
     include!("lifecycle_tests/chunk_014.rs");
     include!("lifecycle_tests/stale_run_attempt_tests.rs");
+    include!("lifecycle_tests/unstartable_step_tests.rs");
 
     mod strict_policy_sequence {
         include!("lifecycle_tests/strict_policy_sequence.rs");

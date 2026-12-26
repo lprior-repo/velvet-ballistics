@@ -94,6 +94,7 @@ fn replay_err_to_core(e: ReplayError) -> CoreError {
         ReplayError::Internal { reason } => CoreError::InternalInvariantViolation {
             reason: reason.into(),
         },
+        ReplayError::Engine(error) => error,
     }
 }
 

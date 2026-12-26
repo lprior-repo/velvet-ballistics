@@ -171,6 +171,8 @@ verify_kernel startup_discovery_decision vb_storage/src/journal/startup_discover
 verify_kernel tick_row_budget vb_runtime/src/engine/drive/loop_step.rs \
     vb_runtime/src/engine/drive/tick_rows.rs tick_rows::may_start_step tick_rows::tick_row_limit \
     tick_rows::units_within gate_admits_exactly_when_worst_case_fits trailer_rows_always_fit
+verify_kernel handler_chain vb_core/src/engine/signals.rs vb_core/src/engine/signals/handler_chain.rs \
+    handler_chain::chain_step step
 verify_kernel fencing_kernel vb_runtime/src/shard/mod.rs vb_runtime/src/shard/fencing_kernel.rs \
     fencing_kernel::next_fence fencing_kernel::restored_counter next_fence_is_exact recovered_fence_exceeds_both
 verify_kernel failure_kernel vb_runtime/src/shard/mod.rs vb_runtime/src/shard/failure_kernel.rs \
