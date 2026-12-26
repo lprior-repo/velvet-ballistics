@@ -44,7 +44,10 @@ pub enum YamlError {
     AmbiguousScalar { scalar: Box<str> },
 
     #[error("non-canonical scalar {scalar} rejected: write {accepted}")]
-    NonCanonicalScalar { scalar: Box<str>, accepted: Box<str> },
+    NonCanonicalScalar {
+        scalar: Box<str>,
+        accepted: Box<str>,
+    },
 
     #[error("source too large: {size} bytes, max {max}")]
     SourceTooLarge { size: usize, max: usize },

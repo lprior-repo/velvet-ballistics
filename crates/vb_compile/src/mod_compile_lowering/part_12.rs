@@ -1,7 +1,7 @@
+use super::*;
 use crate::mod_compile_errors::CompileError;
 use saphyr::Yaml;
 use vb_core::{SlotIdx, StepIdx};
-use super::*;
 
 pub(crate) fn required_slot(
     body: &Yaml<'_>,

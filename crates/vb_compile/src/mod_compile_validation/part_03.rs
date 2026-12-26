@@ -231,7 +231,9 @@ fn nested_step_lists<'a>(step: &'a Yaml<'a>) -> Vec<&'a [Yaml<'a>]> {
         if let Some(steps) = body.as_mapping_get("steps").and_then(|s| s.as_sequence()) {
             lists.push(steps.as_slice());
         }
-        let branches = body.as_mapping_get("branches").and_then(|b| b.as_sequence());
+        let branches = body
+            .as_mapping_get("branches")
+            .and_then(|b| b.as_sequence());
         for branch in branches.into_iter().flatten() {
             if let Some(steps) = branch.as_mapping_get("steps").and_then(|s| s.as_sequence()) {
                 lists.push(steps.as_slice());

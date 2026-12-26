@@ -818,6 +818,9 @@ fn canonical_and_quoted_spellings_stay_accepted() {
         "flag: 'True'\n",
         "code: '010'\n",
     ] {
-        assert!(validate_yaml_profile(yaml).is_ok(), "{yaml:?} must stay accepted");
+        assert!(
+            validate_yaml_profile(yaml).is_ok(),
+            "{yaml:?} must stay accepted"
+        );
     }
 }

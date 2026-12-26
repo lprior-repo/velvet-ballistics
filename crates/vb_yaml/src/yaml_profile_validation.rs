@@ -208,7 +208,11 @@ fn non_canonical_spelling(scalar: &str) -> Option<String> {
         return None;
     }
     let significant = digits.trim_start_matches('0');
-    let significant = if significant.is_empty() { "0" } else { significant };
+    let significant = if significant.is_empty() {
+        "0"
+    } else {
+        significant
+    };
     Some(format!("{sign}{significant}"))
 }
 
