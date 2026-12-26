@@ -141,36 +141,29 @@ fn failed_run_and_its_checkpoint_commit_together_or_not_at_all()
     Ok(())
 }
 
-/// A failed run's batch now carries its retry checkpoint as the last event.
-/// The events before it must match the expected failure events exactly.
+/// Takes the retry checkpoint off a failure batch, which must end with it. The
+/// caller compares the rest exactly.
 #[cfg(not(kani))]
-fn assert_attempted_failure_batch(
+fn take_checkpoint(
     attempted: Option<(Vec<RuntimeJournalEvent>, vb_storage::EventSeq)>,
-    expected: &[RuntimeJournalEvent],
-    seq: vb_storage::EventSeq,
     run: RunId,
-) -> proptest::test_runner::TestCaseResult {
-    let Some((events, attempted_seq)) = attempted else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "no failure batch was attempted",
-        ));
+) -> Result<
+    Option<(Vec<RuntimeJournalEvent>, vb_storage::EventSeq)>,
+    proptest::test_runner::TestCaseError,
+> {
+    let Some((mut events, seq)) = attempted else {
+        return Ok(None);
     };
-    proptest::prop_assert_eq!(attempted_seq, seq);
-    let Some((checkpoint, prefix)) = events.split_last() else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "failure batch is empty",
-        ));
-    };
-    proptest::prop_assert_eq!(prefix, expected);
+    let checkpoint = events.pop();
     proptest::prop_assert!(
         matches!(
             checkpoint,
-            RuntimeJournalEvent::RetryCheckpoint { run: event_run, attempt: 2, .. }
-                if *event_run == run
+            Some(RuntimeJournalEvent::RetryCheckpoint { run: owner, attempt: 2, .. })
+                if owner == run
         ),
         "the failure batch must end with the run's retry checkpoint"
     );
-    Ok(())
+    Ok(Some((events, seq)))
 }
 
 /// A checked-out run whose journal sequence has no next value, so that every

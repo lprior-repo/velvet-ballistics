@@ -805,7 +805,8 @@ fn terminal_action_failure_refusal_preserves_ticket_and_retained_identity()
             .map_err(|_| "attempt lock poisoned")
             .map_err(proptest::test_runner::TestCaseError::fail)?
             .clone();
-        assert_attempted_failure_batch(attempted, &expected_events, seq, run)?;
+        let attempted = take_checkpoint(attempted, run)?;
+        proptest::prop_assert_eq!(attempted.as_ref(), Some(&(expected_events, seq)));
         proptest::prop_assert_eq!(journal.accepted.snapshot()?, accepted);
         proptest::prop_assert_eq!(shard.run_state_get(run), Some(&before));
         proptest::prop_assert_eq!(shard.pending_action_clone(), pending);

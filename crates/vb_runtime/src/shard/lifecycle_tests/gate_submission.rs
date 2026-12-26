@@ -1415,33 +1415,28 @@ fn terminal_finish_and_fail_retire_open_manual_gates() -> proptest::test_runner:
     Ok(())
 }
 
-/// The tail of every failed gate run: RunFailed at `failed_seq`, then the
-/// checkpoint that names it as the event before.
-fn assert_failure_tail(
-    events: &[RuntimeJournalEvent],
+/// Takes the retry checkpoint off a gate failure batch, whose RunFailed sits at
+/// `failed_seq`. The caller compares the rest exactly.
+fn pop_checkpoint(
+    events: &mut Vec<RuntimeJournalEvent>,
     run: RunId,
-    attempt: u16,
     failed_seq: u64,
 ) -> proptest::test_runner::TestCaseResult {
-    let [
-        failed,
-        RuntimeJournalEvent::RetryCheckpoint {
-            run: owner,
-            attempt: next,
-            payload_digest,
-            payload,
-            ..
-        },
-    ] = events
+    let Some(RuntimeJournalEvent::RetryCheckpoint {
+        run: owner,
+        attempt,
+        payload_digest,
+        payload,
+        ..
+    }) = events.pop()
     else {
-        return Err(proptest::test_runner::TestCaseError::fail(format!(
-            "expected RunFailed and its checkpoint, got {events:?}"
-        )));
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "the gate failure batch must end with its checkpoint",
+        ));
     };
-    proptest::prop_assert_eq!(failed, &RuntimeJournalEvent::RunFailed { run, attempt });
-    proptest::prop_assert_eq!((*owner, *next), (run, attempt + 1));
-    proptest::prop_assert_eq!(*payload_digest, *blake3::hash(payload).as_bytes());
-    let checkpoint = crate::run_checkpoint::decode_checkpoint_payload(payload)
+    proptest::prop_assert_eq!((owner, attempt), (run, 2));
+    proptest::prop_assert_eq!(payload_digest, *blake3::hash(&payload).as_bytes());
+    let checkpoint = crate::run_checkpoint::decode_checkpoint_payload(&payload)
         .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     proptest::prop_assert_eq!(checkpoint.prior_seq, failed_seq);
     Ok(())

@@ -67,14 +67,16 @@ fn assert_legacy_gate_failure_retry(
     proptest::prop_assert!(!shard.charged_quotas.contains_key(&run));
     proptest::prop_assert!(journal.strict_calls()?.is_empty());
     proptest::prop_assert!(journal.budget_failures()?.is_empty());
-    let failures = journal.gate_failures()?;
-    let [(decision, decision_seq, tail)] = failures.as_slice() else {
-        return Err(proptest::test_runner::TestCaseError::fail(format!(
-            "expected one gate failure batch, got {failures:?}"
-        )));
+    let mut failures = journal.gate_failures()?;
+    for (_, _, failure) in &mut failures {
+        pop_checkpoint(failure, run, seq.get() + 1)?;
+    }
+    let failed = RuntimeJournalEvent::RunFailed {
+        run,
+        attempt: before.run_attempt.get(),
     };
-    proptest::prop_assert_eq!((decision, *decision_seq), (&record, seq));
-    assert_failure_tail(tail, run, before.run_attempt.get(), seq.get() + 1)
+    proptest::prop_assert_eq!(failures, vec![(record, seq, vec![failed])]);
+    Ok(())
 }
 
 #[test]
@@ -120,14 +122,11 @@ fn legacy_deny_budget_fallback_retries_after_journal_refusal()
         shard.submit_gate_decision(run, input),
         Err(RuntimeError::GateJournalBudgetExceeded { gate })
     );
-    let failures = journal.budget_failures()?;
-    let [(failed_seq, tail)] = failures.as_slice() else {
-        return Err(proptest::test_runner::TestCaseError::fail(format!(
-            "expected one budget failure batch, got {failures:?}"
-        )));
-    };
-    proptest::prop_assert_eq!(*failed_seq, seq);
-    assert_failure_tail(tail, run, before.run_attempt.get(), seq.get())?;
+    let mut failures = journal.budget_failures()?;
+    for (_, failure) in &mut failures {
+        pop_checkpoint(failure, run, seq.get())?;
+    }
+    proptest::prop_assert_eq!(failures, vec![(seq, vec![failed])]);
     proptest::prop_assert!(journal.strict_calls()?.is_empty());
     proptest::prop_assert!(journal.gate_failures()?.is_empty());
     proptest::prop_assert_eq!(shard.open_gate_for(run), None);
