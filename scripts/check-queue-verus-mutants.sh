@@ -47,38 +47,11 @@ preflight="$shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs"
 product=crates/vb_runtime/src/runtime/recovery_product
 schedule="$shard/lifecycle/timer_resolution.rs"
 restore="$shard/lifecycle/chunk_001/resume_helpers.rs"
-mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
-mkdir -p "$work/$frame/parts"
-for file in "$ipc/lib.rs" "$ipc/bounded.rs" "$ipc/bounded/limits.rs" "$payload" \
-    "$identity" "$admission.rs" "$admission/identity.rs" "$refinement" "${admission%/*}.rs" \
-    "$recovery" "$storage/lib.rs" "$storage/recovery/mod.rs" "$storage/recovery/types/mod.rs" "$unsupported" \
-    "$retry_id" "$kernel" "$storage/recovery/retry_authority.rs" "$storage/recovery/types/replay.rs" \
-    verification/verus/step_state_machine.rs "$core/engine/step.rs" "$core/engine/signals/outcome.rs" \
-    "$step_budget" "$core/engine.rs" "$core/engine/signals.rs" "$core/engine/signals/budget.rs" \
-    "$taint" "$core/lib.rs" "$core/value.rs" "$core/value/taint.rs" \
-    "$retry" "$action.rs" "$action/retry.rs" "$preflight" "$shard/lifecycle/chunk_003.rs" \
-    "$shard/helpers/mod.rs" "$shard/helpers/retry.rs" "$product.rs" "$product/immediate_retry.rs"; do
-    mkdir -p "$work/$(dirname "$file")"
-    cp "$file" "$work/$file"
+# The whole source trees: a list of the files that the binding check reads goes stale.
+for tree in crates/*/src verification/verus; do
+    mkdir -p "$work/$(dirname "$tree")"
+    cp -R "$tree" "$work/$tree"
 done
-for file in "$frame.rs" "$frame/transition.rs" "$frame/handled_failure_rearm.rs" "$frame/rearm_bounds.rs" "$state_machine" "$marks"; do
-    cp "$file" "$work/$file"
-done
-mkdir -p "$work/$shard/impl_parts/chunk_001" "$work/$shard/types" "$work/$shard/lifecycle/chunk_001"
-for file in "$timer" "$shard/mod.rs" "$shard/timer_authority.rs" "$generation" "$pending" \
-    "$lifecycle" "$schedule" "$restore" "$stop" "$control" "$batch" "$lattice" \
-    "$runtime" "$event" "$shard/types.rs" "$shard/transitions.rs"; do
-    cp "$file" "$work/$file"
-done
-cp "$budget.rs" "$work/$budget.rs"
-cp "$budget/dimension.rs" "$work/$budget/dimension.rs"
-cp "$reservations" "$work/$reservations"
-cp "$queue/mod.rs" "$work/$queue/mod.rs"
-cp "$queue/writer.rs" "$work/$queue/writer.rs"
-cp "$queue/writer/flush.rs" "$work/$queue/writer/flush.rs"
-cp "$group.rs" "$work/$group.rs"
-cp "$group/selection.rs" "$work/$group/selection.rs"
-cp "$proof" "$work/$proof"
 cd "$work"
 
 replace_once() {
@@ -182,8 +155,12 @@ expect_rejected_binding 'payload bypasses configured limit' 'payload limit wirin
 mv original.rs "$ipc/bounded.rs"
 
 cp "$core/engine/step.rs" original.rs
-replace_once "$core/engine/step.rs" 'run.write_step_state(pc, state)?;' 'run.mark_succeeded(pc)?;'
+replace_once "$core/engine/step.rs" 'record_requested_mark(run, pc, &signal)?;' 'run.mark_succeeded(pc)?;'
 expect_rejected_binding 'signal mark bypass' 'signal mark wiring mismatch'
+mv original.rs "$core/engine/step.rs"
+cp "$core/engine/step.rs" original.rs
+replace_once "$core/engine/step.rs" 'run.write_step_state(step, state)' 'run.mark_succeeded(step)'
+expect_rejected_binding 'signal mark ignores the requested state' 'signal mark wiring mismatch'
 mv original.rs "$core/engine/step.rs"
 cp "$core/engine/signals.rs" original.rs
 replace_once "$core/engine/signals.rs" 'budget::take(&mut self.remaining, MAX_STEP_BUDGET)' 'budget::take(&mut self.remaining, u64::MAX)'
