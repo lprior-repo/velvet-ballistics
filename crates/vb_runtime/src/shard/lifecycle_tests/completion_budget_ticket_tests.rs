@@ -116,6 +116,7 @@ fn completion_budget_fallback_preserves_ticket_until_commit()
                 .map_err(|_| "attempt lock poisoned")
                 .map_err(proptest::test_runner::TestCaseError::fail)?
                 .clone();
+            let attempted = take_checkpoint(attempted, run)?;
             proptest::prop_assert_eq!(attempted.as_ref(), Some(&(expected_events, seq)));
             continue;
         }
@@ -131,6 +132,7 @@ fn completion_budget_fallback_preserves_ticket_until_commit()
             .map_err(|_| "attempt lock poisoned")
             .map_err(proptest::test_runner::TestCaseError::fail)?
             .clone();
+        let attempted = take_checkpoint(attempted, run)?;
         proptest::prop_assert_eq!(attempted.as_ref(), Some(&(expected_events, seq)));
         proptest::prop_assert_eq!(journal.accepted.snapshot()?, accepted);
         proptest::prop_assert_eq!(shard.run_state_get(run), Some(&before));
