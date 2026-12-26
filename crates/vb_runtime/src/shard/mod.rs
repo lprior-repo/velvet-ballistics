@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+mod action_calls_model;
 mod ask_authority;
 pub mod completion_watermark;
 pub mod contract_validation;

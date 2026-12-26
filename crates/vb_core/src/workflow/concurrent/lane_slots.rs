@@ -29,10 +29,26 @@ pub(super) fn validate(parts: &WorkflowParts, owners: &[LaneOwner]) -> Result<()
                 .or_insert(node.id);
         }
     }
-    parts
-        .nodes
-        .iter()
-        .try_for_each(|node| check(node, owners, &writers))
+    parts.nodes.iter().try_for_each(|node| {
+        check(node, owners, &writers)?;
+        keeps_its_list(parts, node)
+    })
+}
+
+/// Every lane reads its item from the input, and the start clears the output of the join.
+fn keeps_its_list(parts: &WorkflowParts, node: &CompiledNode) -> Result<(), WorkflowError> {
+    let K::ForEachConcurrentStart { input, join, .. } = node.kind else {
+        return Ok(());
+    };
+    let output = super::concurrent_pair::at(parts, join)?.output.slot();
+    if output == Some(input) {
+        return Err(WorkflowError::LaneSlotForeignWrite {
+            assigned: join,
+            writer: node.id,
+            slot: input,
+        });
+    }
+    Ok(())
 }
 
 fn check(

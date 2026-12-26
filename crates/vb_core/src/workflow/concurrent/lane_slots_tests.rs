@@ -106,3 +106,42 @@ fn lanes_may_write_slots_of_their_own() -> Result<(), Box<dyn std::error::Error>
     CompiledWorkflow::try_from_concurrent_parts(plan(5, 4))?;
     Ok(())
 }
+
+#[test]
+fn a_parallel_loop_may_not_put_its_results_over_its_list() -> Result<(), Box<dyn std::error::Error>>
+{
+    let mut parts = plan(3, 4);
+    let start = parts.nodes.get_mut(1).ok_or("start")?;
+    start.kind = K::ForEachConcurrentStart {
+        input: SlotIdx::new(1),
+        item_slot: SlotIdx::new(0),
+        limit: 2.into(),
+        at_once: 2.into(),
+        body: StepIdx::new(2),
+        join: StepIdx::new(4),
+    };
+    let list = parts.nodes.get_mut(0).ok_or("list")?;
+    list.kind = K::BuildList {
+        items: Box::new([]),
+    };
+    let join = parts.nodes.get(6).ok_or("join")?.clone();
+    let lane_end = parts.nodes.get_mut(3).ok_or("lane end")?;
+    lane_end.routing.next = Some(StepIdx::new(4)).into();
+    for (id, output) in [(4_u16, 1_u16), (4, 2)] {
+        let mut parts = parts.clone();
+        let mut join = join.clone();
+        join.id = StepIdx::new(id);
+        join.output = Some(SlotIdx::new(output)).into();
+        join.routing.next = Some(StepIdx::new(5)).into();
+        *parts.nodes.get_mut(4).ok_or("join")? = join;
+        *parts.nodes.get_mut(5).ok_or("after")? = n(5, K::Nop, None, Some(6));
+        *parts.nodes.get_mut(6).ok_or("after")? = n(6, K::Nop, None, Some(7));
+        let expected = (output == 1).then_some((4, 1, 1));
+        check_assert_eq!(refused(parts.clone()), expected);
+        check_assert_eq!(
+            CompiledWorkflow::try_from_concurrent_parts(parts).is_ok(),
+            output == 2
+        );
+    }
+    Ok(())
+}
