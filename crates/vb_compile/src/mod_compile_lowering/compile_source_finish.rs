@@ -65,6 +65,7 @@ pub(super) fn finalize_compiled_workflow(
         step_names: step_names.into_boxed_slice(),
         input_slots: builder.input_slots.into_boxed_slice(),
     };
+    arena_demand::fit(&mut parts)?;
     let encoded_parts = postcard::to_allocvec(&parts)
         .map_err(|error| CompileErrors(vec![CompileError::CompiledIrEncode(error)]))?;
     parts.digest = WorkflowDigest::from_bytes(blake3::hash(&encoded_parts).into());

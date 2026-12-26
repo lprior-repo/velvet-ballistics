@@ -29,6 +29,11 @@ impl StepBudget {
         budget::take(&mut self.remaining, MAX_STEP_BUDGET).ok_or(EngineError::StepCounterOverflow)
     }
 
+    /// Spend up to `steps` more for work done inside the step already taken.
+    pub fn charge(&mut self, steps: u64) {
+        self.remaining = budget::after_work(self.remaining, steps);
+    }
+
     #[must_use]
     pub const fn remaining(&self) -> u64 {
         self.remaining
