@@ -241,6 +241,14 @@ impl AdmittedTimers {
         self.len = 0;
     }
 
+    pub(crate) fn next_deadline(&self) -> Option<Instant> {
+        self.entries
+            .first()
+            .copied()
+            .flatten()
+            .map(|entry| entry.deadline)
+    }
+
     pub(crate) fn due_peek(&self, now: Instant) -> Option<TimerEntry> {
         self.entries
             .first()

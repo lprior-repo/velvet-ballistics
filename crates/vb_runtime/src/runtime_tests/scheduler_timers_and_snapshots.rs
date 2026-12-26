@@ -653,3 +653,23 @@ fn wait_then_finish_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     assert_eq!(workflow.as_ref().map(|_| ()), Ok(()));
     workflow.ok()
 }
+
+#[test]
+fn the_engine_names_its_next_work() -> Result<(), Box<dyn std::error::Error>> {
+    let run = vb_core::ids::RunId::new(609);
+    let mut runtime =
+        Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, runtime_config())?;
+    let now = std::time::Instant::now();
+    assert_eq!(runtime.next_work(now), None);
+    let workflow = wait_then_finish_workflow().ok_or("workflow")?;
+    runtime.submit_compiled(run, workflow)?;
+    assert_eq!(runtime.next_work(now), Some(now), "a queued command");
+    runtime.tick_all()?;
+    let deadline = runtime.capture_timer_entry(run)?.deadline;
+    assert_eq!(runtime.next_work(now), Some(deadline), "a sleeping run");
+    std::thread::sleep(deadline.saturating_duration_since(std::time::Instant::now()));
+    runtime.tick_all()?;
+    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    assert_eq!(runtime.next_work(now), None);
+    Ok(())
+}

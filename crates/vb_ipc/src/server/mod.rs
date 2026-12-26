@@ -29,6 +29,9 @@ mod dispatch_model;
 mod impl_tests;
 
 #[cfg(test)]
+mod event_tests;
+
+#[cfg(test)]
 mod reactor_tests;
 
 #[cfg(test)]

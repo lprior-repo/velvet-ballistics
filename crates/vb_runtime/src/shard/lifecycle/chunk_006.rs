@@ -11,6 +11,14 @@ impl Shard {
         self.drive_run(run)
     }
 
+    pub(crate) fn next_work(&self, now: std::time::Instant) -> Option<std::time::Instant> {
+        if !self.command_queue.is_empty() || self.next_pending_run().is_some() {
+            Some(now)
+        } else {
+            self.run_aggregate.next_timer_deadline()
+        }
+    }
+
     fn next_pending_run(&self) -> Option<RunId> {
         self.active_runs_iter().find_map(|(&run, state)| {
             let step = state.frame.pc();
