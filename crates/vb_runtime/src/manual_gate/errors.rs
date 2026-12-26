@@ -80,4 +80,8 @@ pub enum GateError {
         "replay found a self break-glass or self approval on gate {gate} where separation of duties applies"
     )]
     ReplaySeparationViolation { gate: u64 },
+    #[error(
+        "decision on gate {gate} takes {bytes} bytes, more than the {max} one journal event holds"
+    )]
+    DecisionTooLarge { gate: u64, bytes: u64, max: u64 },
 }

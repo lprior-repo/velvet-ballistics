@@ -97,6 +97,10 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
         Ok(())
     }
 
+    fn write_out_queued(&self) -> RuntimeResult<JournalWriterFlushReport> {
+        self.drain_all()
+    }
+
     fn drain_for_shutdown(&self) -> RuntimeResult<JournalWriterFlushReport> {
         let report = self.queue.shutdown_durable(&self.journal)?;
         self.journal.persist_strict()?;

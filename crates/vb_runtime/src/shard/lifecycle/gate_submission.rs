@@ -72,7 +72,7 @@ impl Shard {
         match decision {
             GateDecision::Approve | GateDecision::BreakGlass => {
                 self.open_gates.swap_remove(&gate);
-                self.handle_resume(run).map_err(RuntimeError::from)?;
+                self.resume_when_no_gate_is_open(run)?;
             }
             GateDecision::Deny => {
                 return Err(RuntimeError::UnsupportedOperation {
@@ -88,6 +88,16 @@ impl Shard {
             }
         }
         Ok(())
+    }
+
+    /// An approval settles its own gate. The run resumes with its last open gate.
+    fn resume_when_no_gate_is_open(&mut self, run: RunId) -> RuntimeResult<()> {
+        if self.open_gate_for(run).is_some() {
+            return Ok(());
+        }
+        self.handle_resume(run)
+            .map(|_receipt| ())
+            .map_err(RuntimeError::from)
     }
 
     pub(crate) fn escalate_timed_out_gate(

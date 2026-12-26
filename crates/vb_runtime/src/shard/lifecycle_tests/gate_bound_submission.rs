@@ -203,6 +203,40 @@ fn make_shard(
     Ok((shard, journal))
 }
 
+/// Serves a socket denial of a run whose journal budget has room for its failure
+/// only. The tick must stay alive.
+fn denied_over_budget(
+    run: RunId,
+) -> Result<(Shard, Arc<BoundJournal>), proptest::test_runner::TestCaseError> {
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(1_000);
+    let (mut shard, journal) = make_shard(run)?;
+    let failed = shard.journal_event_bytes(&RuntimeJournalEvent::RunFailed { run, attempt: 1 })?;
+    let state = shard
+        .run_state_get_mut(run)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state"))?;
+    let budget = super::journal_bytes_budget(state.journal_bytes_written + failed);
+    state.admission = state
+        .admission
+        .take()
+        .map(|admission| admission.with_attached_budget(budget));
+    shard.enqueue(ShardCommand::SubmitBoundGateDecision {
+        run,
+        input: input(GateDecision::Deny)?,
+        operator_trust: OperatorTrust::LocalSocketClaim,
+    })?;
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    Ok((shard, journal))
+}
+
+/// The state after such a denial: is the run over, and how many failures it wrote.
+pub(super) fn settled_denial_over_budget(
+    run: RunId,
+) -> Result<(bool, usize), proptest::test_runner::TestCaseError> {
+    let (shard, journal) = denied_over_budget(run)?;
+    let rows = journal.run_failed_count(run)? + journal.decisions()?.len();
+    Ok((shard.terminal_runs_contains(run), rows))
+}
+
 mod cases {
     use super::*;
     include!("gate_bound_submission_cases.rs");

@@ -189,6 +189,7 @@ impl Runtime {
     ) -> RuntimeResult<()> {
         let shard = self.shard_for_run(run)?;
         shard.validate_open_bound_gate_decision(run, &input)?;
+        shard.check_bound_gate_decision_fits(run, &input, operator_trust)?;
         shard.enqueue(ShardCommand::SubmitBoundGateDecision {
             run,
             input,

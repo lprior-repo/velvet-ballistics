@@ -344,3 +344,15 @@ fn bound_failure_strict_budget_exceeded_writes_nothing_and_keeps_sequence()
     proptest::prop_assert!(shard.bound_open_gates.contains_key(&GateId::new(7)));
     Ok(())
 }
+
+#[test]
+fn bound_deny_from_the_socket_over_budget_is_settled_and_the_shard_serves_on()
+-> proptest::test_runner::TestCaseResult {
+    let run = RunId::new(94907);
+    let (mut shard, journal) = denied_over_budget(run)?;
+    proptest::prop_assert_eq!(journal.decisions()?.len(), 0);
+    proptest::prop_assert_eq!(journal.run_failed_count(run)?, 1);
+    proptest::prop_assert!(shard.terminal_runs_contains(run));
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    Ok(())
+}

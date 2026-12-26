@@ -1,5 +1,8 @@
 use crate::shard::run_failure::{BudgetGate, FailurePrefix};
 
+/// The record headers and the RunFailed row that share the batch of a denial.
+const GATE_DECISION_BATCH_ROOM: u64 = 4_096;
+
 type GateFailureAppend<R> = fn(
     &dyn crate::journal::RuntimeJournal,
     R,
@@ -26,6 +29,7 @@ impl Shard {
         self.reserve_journal_sequence_slot(run)?;
 
         let event_bytes = Self::gate_decision_event_bytes(&record, seq)?;
+        Self::check_gate_decision_size(gate, event_bytes)?;
         let projected = self
             .run_state_get(run)
             .map(|state| state.journal_bytes_written)
@@ -60,6 +64,7 @@ impl Shard {
         }
         self.append_gate_failure(
             record.run,
+            record.gate,
             record,
             Self::gate_decision_event_bytes,
             |journal, record, seq, failure| {
@@ -68,21 +73,40 @@ impl Shard {
         )
     }
 
+    /// Refuses a decision the journal cannot hold, before anything is written.
+    pub(crate) fn check_gate_decision_size(
+        gate: vb_core::manual_gate::GateId,
+        bytes: u64,
+    ) -> crate::RuntimeResult<()> {
+        let max = u64::from(vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+            .saturating_sub(GATE_DECISION_BATCH_ROOM);
+        if bytes > max {
+            return Err(crate::RuntimeError::GateEvaluationFailed {
+                source: crate::manual_gate::GateError::DecisionTooLarge {
+                    gate: gate.get(),
+                    bytes,
+                    max,
+                },
+            });
+        }
+        Ok(())
+    }
+
     /// Commits the decision, RunFailed and the retry checkpoint as one strict
     /// batch. Returns `None`, with nothing written, when the budget has no room.
     fn append_gate_failure<R>(
         &mut self,
         run: vb_core::ids::RunId,
+        gate: vb_core::manual_gate::GateId,
         record: R,
         decision_bytes: impl FnOnce(&R, vb_storage::EventSeq) -> crate::RuntimeResult<u64>,
         append: GateFailureAppend<R>,
     ) -> crate::RuntimeResult<Option<crate::shard::RunState>> {
         let seq = self.journal_sequence_for(run);
         self.reserve_journal_sequence_slot(run)?;
-        let before = FailurePrefix {
-            events: 1,
-            bytes: decision_bytes(&record, seq)?,
-        };
+        let bytes = decision_bytes(&record, seq)?;
+        Self::check_gate_decision_size(gate, bytes)?;
+        let before = FailurePrefix { events: 1, bytes };
         let state = self
             .run_state_get(run)
             .ok_or(crate::RuntimeError::RunNotFound)?;

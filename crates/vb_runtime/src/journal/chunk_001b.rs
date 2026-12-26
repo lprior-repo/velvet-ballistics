@@ -238,6 +238,14 @@ pub trait RuntimeJournal: Send + Sync {
         })
     }
 
+    /// Writes every queued event out, so the queue has room for the next command.
+    fn write_out_queued(&self) -> RuntimeResult<JournalWriterFlushReport> {
+        Ok(JournalWriterFlushReport {
+            drained: 0,
+            written: 0,
+        })
+    }
+
     fn pending_high_water_for_run(&self, _run: RunId) -> RuntimeResult<Option<EventSeq>> {
         Ok(None)
     }
