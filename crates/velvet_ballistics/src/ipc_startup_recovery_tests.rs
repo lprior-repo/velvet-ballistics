@@ -432,6 +432,42 @@ fn a_stored_run_keeps_its_admission_policy_whatever_the_server_serves() -> TestR
     Ok(())
 }
 
+/// Only the rows that say under which policy a run was admitted and whether it is over.
+fn admit_rows(
+    service: &IpcJournalService,
+    run: RunId,
+    live: bool,
+    policy: RuntimePolicy,
+) -> TestResult {
+    use vb_storage::{EventSeq, JournalEvent};
+    let digest = WorkflowDigest::from_bytes([7; 32]);
+    let mut rows = vec![
+        JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::ZERO,
+            workflow: digest,
+        },
+        JournalEvent::RunAdmission {
+            run,
+            seq: EventSeq::new(1),
+            artifact_digest: digest,
+            input_digest: vb_storage::RunInputBinding::Digest(digest),
+            policy_pin: vb_storage::RunPolicyPin::Pinned(digest),
+            granted_capabilities: CapabilitySet::empty(),
+            policy,
+        },
+    ];
+    if !live {
+        rows.push(JournalEvent::RunFinished {
+            run,
+            seq: EventSeq::new(2),
+            result: SlotIdx::ZERO,
+            attempt: 1,
+        });
+    }
+    Ok(service.journal.append_strict_batch(&rows)?)
+}
+
 #[test]
 fn new_submissions_follow_the_live_runs_and_are_strict_when_those_differ() -> TestResult {
     let dir = tempfile::tempdir()?;

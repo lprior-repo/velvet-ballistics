@@ -226,7 +226,7 @@ mod recovery_verifier_contract_tests {
         let result = runtime.load_recovery_artifact_and_workflow(
             Arc::clone(&journal),
             artifact.digest,
-            RuntimePolicy::Strict,
+            RuntimePolicy::Journaled,
         );
         let RecoveryArtifactWorkflow {
             artifact: loaded_artifact,
