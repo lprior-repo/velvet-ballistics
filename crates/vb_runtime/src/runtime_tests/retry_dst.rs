@@ -212,6 +212,7 @@ fn retry_recovery_obeys_both_clocks() -> ResultOf {
         (None, 101),
         (Some(1_020), 101),
         (Some(1_005), 116),
+        (Some(980), 141),
         (Some(1_100), 21),
         (Some(9_000), 21),
     ] {
@@ -236,16 +237,13 @@ fn retry_recovery_obeys_both_clocks() -> ResultOf {
             drop(runtime);
             drop(journal);
             (journal, runtime) = open(directory.path())?;
-            for (invalid, reason) in [
-                (Some(980), "budget_origin_future"),
-                (None, "wall_clock_unavailable"),
-            ] {
+            {
                 let refusal =
-                    with_test_time(at(origin, 20)?, invalid, || runtime.recover_and_resume(RUN));
+                    with_test_time(at(origin, 20)?, None, || runtime.recover_and_resume(RUN));
                 prop_assert_eq!(
                     refusal,
                     Err(RuntimeError::RecoveryCannotResume {
-                        reason: reason.into()
+                        reason: "wall_clock_unavailable".into()
                     })
                 );
                 prop_assert_eq!(

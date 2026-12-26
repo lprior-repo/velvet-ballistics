@@ -8,13 +8,23 @@ impl Runtime {
         &self,
         run: RunId,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
+        self.recover_product_under(run, PolicyAuthority::Runtime)
+    }
+
+    fn recover_product_under(
+        &self,
+        run: RunId,
+        authority: PolicyAuthority,
+    ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let fjall_journal = self.recovery_storage_journal()?;
         let prefix = Self::load_recovery_prefix_evidence(fjall_journal.as_ref(), run)?;
+        let policy = authority.policy(self.policy, prefix.admission.policy());
         let recovered = self.load_recovery_artifact_and_workflow(
             std::sync::Arc::clone(&fjall_journal),
             prefix.admission.artifact_digest(),
+            policy,
         )?;
-        Self::validate_recovery_admission(run, self.policy, &prefix, &recovered)?;
+        Self::validate_recovery_admission(run, policy, &prefix, &recovered)?;
         let origin =
             crate::recovery::recover_run_budget_origin(&prefix.events, run, &prefix.admission)?;
         if let Some(product) =
@@ -132,9 +142,7 @@ impl Runtime {
     ) -> RuntimeResult<Vec<vb_storage::JournalEvent>> {
         journal
             .events_for_run_full(run)
-            .map_err(|error| RuntimeError::Recovery {
-                error: error.to_string(),
-            })
+            .map_err(RuntimeError::from_recovery_read)
     }
 
     fn recover_frame_seed_from_events(

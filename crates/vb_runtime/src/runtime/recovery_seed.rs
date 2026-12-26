@@ -197,36 +197,50 @@ impl Runtime {
         product: crate::recovery::ResumableRecoveryProduct,
     ) -> RuntimeResult<()> {
         let run = product.run_id();
+        let command = self.recover_command(product, PolicyAuthority::Runtime)?;
+        self.shard_for(run)?.enqueue(ShardCommand::Recover {
+            command: Box::new(command),
+        })
+    }
+
+    fn recover_command(
+        &self,
+        product: crate::recovery::ResumableRecoveryProduct,
+        authority: PolicyAuthority,
+    ) -> RuntimeResult<crate::shard::types::RecoverRunCommand> {
         let mut command = product.into_recover_command();
-        let shard = self.shard_for(run)?;
+        let admitted = command.admitted_policy().unwrap_or(self.policy);
+        let policy = authority.policy(self.policy, admitted);
+        command.policy = Some(policy);
         if command.retry_checkpoint.is_none() {
             let recovered = self.load_recovery_artifact_and_workflow(
                 self.recovery_storage_journal()?,
                 command.artifact_digest,
+                policy,
             )?;
             if recovered.workflow.digest() != command.workflow_digest {
                 return Err(RuntimeError::Recovery {
                     error: String::from("recovery workflow identity mismatch"),
                 });
             }
-            shard.initialize_secret_frame(&recovered.workflow, &mut command.frame)?;
+            self.shard_for(command.run)?
+                .initialize_secret_frame(&recovered.workflow, &mut command.frame)?;
         }
-        shard.enqueue(ShardCommand::Recover {
-            command: Box::new(command),
-        })
+        Ok(command)
     }
 
     fn load_recovery_artifact_and_workflow(
         &self,
         journal: std::sync::Arc<vb_storage::FjallJournal>,
         artifact_digest: WorkflowDigest,
+        policy: RuntimePolicy,
     ) -> RuntimeResult<RecoveryArtifactWorkflow> {
         let store = crate::admission::StorageArtifactStore::with_catalog(
             journal,
             self.journal.executor_catalog(),
         );
         let artifact = load_recovery_artifact(&store, artifact_digest)?;
-        let workflow = verify_recovery_artifact(&store, &artifact, self.policy)?;
+        let workflow = verify_recovery_artifact(&store, &artifact, policy)?;
         Ok(RecoveryArtifactWorkflow { artifact, workflow })
     }
 }
@@ -237,12 +251,17 @@ fn load_recovery_artifact(
 ) -> RuntimeResult<vb_storage::AcceptedArtifact> {
     store
         .load_accepted_artifact(artifact_digest)
-        .map_err(|error| RuntimeError::RecoveryCannotResume {
-            reason: match error {
-                crate::admission::ArtifactEnvelopeError::ArtifactNotFound { .. } => {
-                    String::from("artifact_missing")
+        .map_err(|error| match error {
+            crate::admission::ArtifactEnvelopeError::StoreUnreadable { source, .. } => {
+                source.into()
+            }
+            crate::admission::ArtifactEnvelopeError::ArtifactNotFound { .. } => {
+                RuntimeError::RecoveryCannotResume {
+                    reason: String::from("artifact_missing"),
                 }
-                _ => String::from("artifact_decode_failed"),
+            }
+            _ => RuntimeError::RecoveryCannotResume {
+                reason: String::from("artifact_decode_failed"),
             },
         })
 }

@@ -1,4 +1,5 @@
 use crate::app_impl::prelude::*;
+use vb_core::policy::RuntimePolicy;
 #[path = "ipc_serve/startup.rs"]
 mod startup;
 use startup::recover_startup;
@@ -57,20 +58,19 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
     };
 
     let persistence = IpcJournalService { journal, queue };
-    let available_names =
-        match recover_startup(&persistence, &mut runtime, STARTUP_HEADER_SCAN_LIMIT) {
-            Ok(report) => {
-                report_startup(&report);
-                report.available_names
-            }
-            Err(error) => {
-                errln!("error recovering startup runs: {error}");
-                return CliExitCode::IpcError.into();
-            }
-        };
+    let mut recovered = match recover_startup(&persistence, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)
+    {
+        Ok(report) => report,
+        Err(error) => {
+            errln!("error recovering startup runs: {error}");
+            return CliExitCode::IpcError.into();
+        }
+    };
+    report_startup(&mut recovered);
+    report_waiting(&recovered.waiting);
     let mut resolver = StorageWorkflowResolver {
         journal: Arc::clone(&persistence.journal),
-        available_names,
+        available_names: std::mem::take(&mut recovered.available_names),
     };
 
     let mut server = match vb_ipc::server::IpcServer::bind(socket) {
@@ -104,23 +104,39 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
                 return CliExitCode::IpcError.into();
             }
         }
+        if let Err(error) = persistence.serve_waiting(&mut runtime, &mut resolver, &mut recovered) {
+            errln!("error recovering a waiting run: {error}");
+            return CliExitCode::IpcError.into();
+        }
     }
 
     ExitCode::SUCCESS
 }
 
-fn report_startup(report: &startup::StartupReport) {
-    for run in &report.expired {
+/// Prints what became of stored runs since the last call.
+fn report_startup(report: &mut startup::StartupReport) {
+    let (expired, set_aside) = report.take_news();
+    for run in expired {
         errln!(
             "run {} passed its lifetime while the server was down and was failed",
             run.get()
         );
     }
-    for skipped in &report.set_aside {
+    for skipped in set_aside {
         errln!(
             "run {} was not resumed and stays as it is in the journal: {}",
             skipped.run.get(),
-            skipped.reason
+            skipped.cause()
+        );
+    }
+}
+
+fn report_waiting(waiting: &startup::WaitingRuns) {
+    if let Some(first) = waiting.first() {
+        errln!(
+            "{} stored runs wait for a free place, run {} first",
+            waiting.len(),
+            first.get()
         );
     }
 }
@@ -163,10 +179,6 @@ enum IpcServiceError {
     Ipc(vb_ipc::server::IpcServerError),
     Runtime(vb_runtime::RuntimeError),
     Storage(vb_storage::JournalError),
-    MixedPolicies {
-        first: vb_core::policy::RuntimePolicy,
-        conflicting: vb_core::policy::RuntimePolicy,
-    },
 }
 
 impl std::fmt::Display for IpcServiceError {
@@ -175,10 +187,6 @@ impl std::fmt::Display for IpcServiceError {
             Self::Ipc(error) => write!(f, "IPC: {error}"),
             Self::Runtime(error) => write!(f, "runtime: {error}"),
             Self::Storage(error) => write!(f, "storage: {error}"),
-            Self::MixedPolicies { first, conflicting } => write!(
-                f,
-                "journal holds mixed runtime durability policies ({first:?} and {conflicting:?}); ipc-serve recovers one policy per database"
-            ),
         }
     }
 }
@@ -189,7 +197,6 @@ impl std::error::Error for IpcServiceError {
             Self::Ipc(error) => Some(error),
             Self::Runtime(error) => Some(error),
             Self::Storage(error) => Some(error),
-            Self::MixedPolicies { .. } => None,
         }
     }
 }
@@ -271,9 +278,27 @@ fn decode_workflow_parts(
         .map_err(|_| vb_ipc::server::WorkflowResolutionError::InvalidArtifact)
 }
 
+/// The most rows that one stored run may have to be resumed, the same bound as the
+/// replay that loads them.
 const STARTUP_HEADER_SCAN_LIMIT: usize = 65_536;
 
 impl IpcJournalService {
+    fn serve_waiting(
+        &self,
+        runtime: &mut vb_runtime::runtime::Runtime,
+        resolver: &mut StorageWorkflowResolver,
+        report: &mut startup::StartupReport,
+    ) -> Result<(), vb_runtime::RuntimeError> {
+        startup::Recovery {
+            service: self,
+            runtime,
+            names: &mut resolver.available_names,
+        }
+        .recover_waiting(report)?;
+        report_startup(report);
+        Ok(())
+    }
+
     fn flush_startup_journal(&self) -> Result<(), vb_runtime::RuntimeError> {
         let counts = self.queue.pending_profile_counts()?;
         let pending = counts.journaled.checked_add(counts.strict).ok_or(
@@ -296,50 +321,40 @@ impl IpcJournalService {
     }
 }
 
-/// Derives the runtime durability policy for recovery from the journal's own
-/// persisted admissions. Recovery validates each accepted artifact against the
-/// runtime policy, so every run admitted into one `--db` must share a single
-/// policy; this returns that sole policy, defaulting to `Strict` when no
-/// admission has been hydrated. When two distinct policies are present it fails
-/// loudly via `IpcServiceError::MixedPolicies` rather than aborting order-
-/// dependently inside recovery. A storage/scan failure falls back to `Strict`
-/// (the previous default) instead of aborting startup.
+/// The durability policy for new submissions over the socket: that of the runs
+/// which are still live, or else of the ones that are over, and strict when they
+/// differ. Stored runs do not depend on it, each keeps the policy it was admitted
+/// under.
 fn detect_admission_policy(
     journal: &vb_storage::FjallJournal,
-) -> Result<vb_core::policy::RuntimePolicy, IpcServiceError> {
-    let row_limit = std::num::NonZeroUsize::new(STARTUP_HEADER_SCAN_LIMIT)
-        .unwrap_or(std::num::NonZeroUsize::MIN);
-    let byte_limit = std::num::NonZeroUsize::new(startup::STARTUP_ENCODED_BYTE_SCAN_LIMIT)
-        .unwrap_or(std::num::NonZeroUsize::MIN);
-    let mut first: Option<vb_core::policy::RuntimePolicy> = None;
-    let scan = journal.try_for_each_startup_run_bounded(row_limit, byte_limit, |run| {
-        let events = match journal.events_for_run_full(run) {
-            Ok(events) => events,
-            Err(_) => return Ok(()),
-        };
-        let admission = match vb_runtime::recovery::hydrate_run_admission_from_events(&events) {
-            Some(admission) => admission,
-            None => return Ok(()),
-        };
-        let policy = admission.policy();
-        match first {
-            None => {
-                first = Some(policy);
-                Ok(())
+) -> Result<RuntimePolicy, IpcServiceError> {
+    use vb_storage::journal::startup_discovery::{StartupDiscoveryError, StartupRunState};
+    let (mut live, mut over) = (None, None);
+    let scan =
+        journal.try_for_each_startup_run_bounded(NonZeroUsize::MAX, NonZeroUsize::MAX, |found| {
+            let seen = match found.state {
+                StartupRunState::Live => &mut live,
+                _ => &mut over,
+            };
+            if let Some(admission) = found.admission {
+                *seen = Some(seen.map_or(admission.policy, |policy| {
+                    shared_policy(policy, admission.policy)
+                }));
             }
-            Some(prev) if prev == policy => Ok(()),
-            Some(prev) => Err(IpcServiceError::MixedPolicies {
-                first: prev,
-                conflicting: policy,
-            }),
-        }
-    });
+            Ok::<(), std::convert::Infallible>(())
+        });
     match scan {
-        Ok(()) => Ok(first.unwrap_or(vb_core::policy::RuntimePolicy::Strict)),
-        Err(vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(error)) => {
-            Err(error)
-        }
-        Err(_) => Ok(vb_core::policy::RuntimePolicy::Strict),
+        Ok(()) => Ok(live.or(over).unwrap_or(RuntimePolicy::Strict)),
+        Err(StartupDiscoveryError::Storage(error)) => Err(IpcServiceError::Storage(error)),
+        Err(StartupDiscoveryError::Visitor(never)) => match never {},
+    }
+}
+
+fn shared_policy(one: RuntimePolicy, other: RuntimePolicy) -> RuntimePolicy {
+    if one == other {
+        one
+    } else {
+        RuntimePolicy::Strict
     }
 }
 

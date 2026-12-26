@@ -19,7 +19,7 @@ mod recover_phases {
             let workflow = crate::admission::verify_stored_artifact_detailed(
                 shard.artifact_store.as_ref(),
                 &artifact,
-                Some(shard.policy),
+                Some(command.policy.unwrap_or(shard.policy)),
             )
             .map_err(|error| RuntimeError::Recovery {
                 error: error.to_string(),
@@ -44,7 +44,7 @@ mod recover_phases {
             let context = || RecoveredAdmissionContext {
                 run: command.run,
                 expected_workflow: command.workflow_digest,
-                runtime_policy: shard.policy,
+                runtime_policy: command.policy.unwrap_or(shard.policy),
             };
             let historical = self.validate_admission(&command.admission, context())?;
             let checkpoint = command.retry_checkpoint.as_ref();

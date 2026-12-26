@@ -16,8 +16,11 @@ impl Runtime {
         validate_retry_budget_origin(&events, run, checkpoint)?;
         let durable = latest_retry_checkpoint(&events, run)?;
         validate_durable_retry_checkpoint(&events, run, checkpoint, next_seq, durable)?;
-        let recovered =
-            self.load_recovery_artifact_and_workflow(journal, checkpoint.artifact_digest)?;
+        let recovered = self.load_recovery_artifact_and_workflow(
+            journal,
+            checkpoint.artifact_digest,
+            self.policy,
+        )?;
         if crate::recovery::RecoveredFrameCounters::from_journal(&events, &recovered.workflow)?
             .is_some_and(|counts| counts.matches_checkpoint(&checkpoint.frame))
         {
