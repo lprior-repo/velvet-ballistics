@@ -189,15 +189,45 @@ fn is_yaml_1_1_ambiguous(scalar: &str) -> bool {
         || scalar.eq_ignore_ascii_case("n")
 }
 
+/// The spelling to write instead of a plain scalar that the parser would read as something other
+/// than the text it looks like: a boolean or null in another case, or an integer with leading
+/// zeros (which the parser reads in base 10, not as octal). `None` means the spelling is fine.
+fn non_canonical_spelling(scalar: &str) -> Option<String> {
+    match scalar {
+        "True" | "TRUE" => return Some("true".to_owned()),
+        "False" | "FALSE" => return Some("false".to_owned()),
+        "Null" | "NULL" => return Some("null".to_owned()),
+        _ => {}
+    }
+    let (sign, digits) = match scalar.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", scalar.strip_prefix('+').unwrap_or(scalar)),
+    };
+    let leading_zero = digits.len() > 1 && digits.starts_with('0');
+    if !leading_zero || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let significant = digits.trim_start_matches('0');
+    let significant = if significant.is_empty() { "0" } else { significant };
+    Some(format!("{sign}{significant}"))
+}
+
 pub(crate) fn check_scalar_ambiguity(events: &[YamlEvent]) -> YamlResult<()> {
     for event in events {
         if let YamlEvent::Scalar { value, style, .. } = event
             && *style == crate::yaml_events::ScalarStyle::Plain
-            && is_yaml_1_1_ambiguous(value)
         {
-            return Err(YamlError::AmbiguousScalar {
-                scalar: value.clone(),
-            });
+            if is_yaml_1_1_ambiguous(value) {
+                return Err(YamlError::AmbiguousScalar {
+                    scalar: value.clone(),
+                });
+            }
+            if let Some(accepted) = non_canonical_spelling(value) {
+                return Err(YamlError::NonCanonicalScalar {
+                    scalar: value.clone(),
+                    accepted: accepted.into_boxed_str(),
+                });
+            }
         }
     }
     Ok(())
