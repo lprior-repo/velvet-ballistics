@@ -1,4 +1,4 @@
-use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
@@ -44,6 +44,7 @@ fn observe(yaml: &str, quantum: u64) -> TestResult<Observed> {
         .ok_or("division node")?;
     let named = fault.output.slot().ok_or("named result")?;
     let outcome = execute(yaml, quantum, None)?;
+    try_assert_eq!((outcome.asks, outcome.waits), (0, 0))?;
     let failures = outcome
         .events
         .iter()

@@ -19,19 +19,6 @@ fn make_program(ops: Vec<ExprOp>) -> ExprResult<ExprProgram> {
     })
 }
 
-fn make_binary_const_program(op: ExprOp) -> ExprResult<ExprProgram> {
-    make_program(vec![
-        ExprOp::LoadConst(ConstIdx::new(0)),
-        ExprOp::LoadConst(ConstIdx::new(1)),
-        op,
-    ])
-}
-
-fn eval_with_const(program: &ExprProgram, constants: Vec<ConstValue>) -> ExprResult<SlotValue> {
-    let slots: Vec<Option<SlotValue>> = Vec::new();
-    eval_expr_program(program, &slots, &constants)
-}
-
 #[test]
 fn eval_helper_with_store_contains_returns_false_for_absent_substring() -> ExprResult<()> {
     let mut store = ValueStore::new();
@@ -121,7 +108,6 @@ fn eval_helper_with_store_length_returns_zero_for_empty_symbol() -> ExprResult<(
 
 #[test]
 fn eval_helper_with_store_length_returns_zero_for_empty_object() -> ExprResult<()> {
-    use vb_core::value_store::ObjectField;
     let mut store = ValueStore::new();
     let obj = store
         .insert_object(vec![].into_boxed_slice())
