@@ -111,9 +111,9 @@ fn pending_quota(
 }
 
 struct PendingQueueIndexes<'a> {
-    pending: std::sync::MutexGuard<'a, indexmap::IndexMap<RunId, u32>>,
-    admitted: std::sync::MutexGuard<'a, indexmap::IndexMap<RunId, u32>>,
-    submissions: std::sync::MutexGuard<'a, indexmap::IndexMap<RunId, u32>>,
+    pending: crate::sync::MutexGuard<'a, indexmap::IndexMap<RunId, u32>>,
+    admitted: crate::sync::MutexGuard<'a, indexmap::IndexMap<RunId, u32>>,
+    submissions: crate::sync::MutexGuard<'a, indexmap::IndexMap<RunId, u32>>,
 }
 
 struct PendingQueuePush<'a> {

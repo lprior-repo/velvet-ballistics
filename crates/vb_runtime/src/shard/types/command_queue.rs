@@ -10,9 +10,9 @@ pub struct ShardCommandQueue {
     inner: ArrayQueue<QueuedShardCommand>,
     migration: QueueMigrationState,
     capacity: usize,
-    pending: std::sync::Mutex<IndexMap<RunId, u32>>,
-    admitted_depth: std::sync::Mutex<IndexMap<RunId, u32>>,
-    pending_submissions: std::sync::Mutex<IndexMap<RunId, u32>>,
+    pending: crate::sync::Mutex<IndexMap<RunId, u32>>,
+    admitted_depth: crate::sync::Mutex<IndexMap<RunId, u32>>,
+    pending_submissions: crate::sync::Mutex<IndexMap<RunId, u32>>,
 }
 
 impl ShardCommandQueue {
@@ -27,9 +27,9 @@ impl ShardCommandQueue {
             inner: ArrayQueue::new(capacity),
             migration: QueueMigrationState::try_new(capacity)?,
             capacity,
-            pending: std::sync::Mutex::new(migration_index_buffer(capacity)?),
-            admitted_depth: std::sync::Mutex::new(migration_index_buffer(capacity)?),
-            pending_submissions: std::sync::Mutex::new(migration_index_buffer(capacity)?),
+            pending: crate::sync::Mutex::new(migration_index_buffer(capacity)?),
+            admitted_depth: crate::sync::Mutex::new(migration_index_buffer(capacity)?),
+            pending_submissions: crate::sync::Mutex::new(migration_index_buffer(capacity)?),
         })
     }
 
@@ -38,8 +38,8 @@ impl ShardCommandQueue {
     }
 
     fn lock_or_recover<T>(
-        pending: &std::sync::Mutex<IndexMap<RunId, T>>,
-    ) -> std::sync::MutexGuard<'_, IndexMap<RunId, T>> {
+        pending: &crate::sync::Mutex<IndexMap<RunId, T>>,
+    ) -> crate::sync::MutexGuard<'_, IndexMap<RunId, T>> {
         match pending.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
