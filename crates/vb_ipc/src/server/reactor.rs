@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+use super::connection_policy::{self, Room};
 use super::helpers::MagicValidationState;
 use super::impl_::{MAX_CLIENTS, SERVER_TOKEN};
 use super::listener_policy::{self, AcceptOutcome, AcceptStep};
@@ -13,6 +14,12 @@ use vb_runtime::runtime::Runtime;
 mod deadline_dst;
 
 impl IpcServer {
+    /// Connections closed to make room for a newcomer.
+    #[must_use]
+    pub const fn displaced_clients(&self) -> u64 {
+        self.displaced_clients
+    }
+
     #[must_use]
     pub const fn rejected_clients(&self) -> u64 {
         self.rejected_clients
@@ -33,17 +40,19 @@ impl IpcServer {
         &mut self,
         runtime: &mut Runtime,
         timeout: Option<Duration>,
-        resolver: Option<&mut dyn WorkflowResolver>,
+        mut resolver: Option<&mut dyn WorkflowResolver>,
     ) -> Result<(), IpcServerError> {
         let timeout = if self.has_ready_work() {
             Some(Duration::ZERO)
         } else {
-            self.effective_poll_timeout(timeout, super::now())
+            self.effective_poll_timeout(self.retry_timeout(timeout), super::now())
         };
         self.wait_for_events(timeout)?;
         self.record_events();
-        self.accept_pending()?;
-        self.service_clients(runtime, resolver)?;
+        let first_new = self.next_token;
+        self.service_clients(runtime, super::borrow_workflow_resolver(&mut resolver), 0)?;
+        self.accept_pending(first_new)?;
+        self.service_clients(runtime, resolver, first_new)?;
         self.evict_idle_clients(super::now());
         Ok(())
     }
@@ -58,6 +67,16 @@ impl IpcServer {
                 Ok(())
             }
             Err(source) => Err(IpcServerError::PollFailed { source }),
+        }
+    }
+
+    /// No event announces a connection that could not be taken.
+    fn retry_timeout(&self, requested: Option<Duration>) -> Option<Duration> {
+        const ACCEPT_RETRY: Duration = Duration::from_millis(100);
+        if self.accept_deferred {
+            Some(requested.map_or(ACCEPT_RETRY, |limit| limit.min(ACCEPT_RETRY)))
+        } else {
+            requested
         }
     }
 
@@ -112,19 +131,24 @@ impl IpcServer {
                 self.accept_ready = true;
             } else if let Some(client) = self.clients.get_mut(&event.token().0) {
                 client.read_ready |= event.is_readable() || event.is_read_closed();
-                client.write_ready |= event.is_writable() || event.is_write_closed();
+                client.write_ready |= !client.write_buffer.is_empty()
+                    && (event.is_writable() || event.is_write_closed());
             }
         }
     }
 
-    fn accept_pending(&mut self) -> Result<(), IpcServerError> {
+    /// Connections with a token from `first_new` on came in during this turn.
+    fn accept_pending(&mut self, first_new: usize) -> Result<(), IpcServerError> {
         if self.shutdown_requested || !(self.accept_ready || self.accept_deferred) {
             return Ok(());
         }
-        self.accept_deferred = false;
-        for _ in 0..MAX_CLIENTS {
-            let accepted = self.listener.accept();
-            if !self.accept_step(accepted)? {
+        for calls_left in (0..MAX_CLIENTS).rev() {
+            if self.room(first_new) == Room::Wait {
+                self.accept_ready = true;
+                break;
+            }
+            let accepted = accept_stream(&self.listener);
+            if !self.accept_step(accepted, calls_left == 0, first_new)? {
                 break;
             }
         }
@@ -133,39 +157,63 @@ impl IpcServer {
 
     fn accept_step(
         &mut self,
-        accepted: std::io::Result<(mio::net::UnixStream, std::os::unix::net::SocketAddr)>,
+        accepted: std::io::Result<mio::net::UnixStream>,
+        last: bool,
+        first_new: usize,
     ) -> Result<bool, IpcServerError> {
-        let step = listener_policy::next(accept_outcome(&accepted));
+        let step = listener_policy::next(accept_outcome(&accepted), last);
+        self.accept_ready = step == AcceptStep::Soon;
+        self.accept_deferred = step == AcceptStep::Later;
         match (step, accepted) {
-            (AcceptStep::Admit, Ok((stream, _))) => {
-                self.admit_client(stream);
-                Ok(true)
-            }
-            (AcceptStep::Again, _) => Ok(true),
-            (AcceptStep::Stop, Err(source)) => Err(IpcServerError::AcceptFailed { source }),
-            (AcceptStep::Defer, Err(source)) => {
-                self.accept_ready = false;
-                self.accept_deferred = true;
+            (_, Ok(stream)) => self.admit_client(stream, first_new),
+            (AcceptStep::Stop, Err(source)) => return Err(IpcServerError::AcceptFailed { source }),
+            (AcceptStep::Later, Err(source)) => {
                 self.last_client_error = Some(IpcServerError::AcceptFailed { source });
-                Ok(false)
             }
-            _ => {
-                self.accept_ready = false;
-                Ok(false)
-            }
+            _ => {}
         }
+        Ok(step == AcceptStep::Continue)
     }
 
-    fn admit_client(&mut self, stream: mio::net::UnixStream) {
-        if self.clients.len() >= MAX_CLIENTS {
-            self.rejected_clients = self.rejected_clients.saturating_add(1);
-            drop(stream);
-            return;
-        }
-        if let Err(error) = self.register_client(stream) {
+    fn room(&self, first_new: usize) -> Room {
+        let fresh = self
+            .clients
+            .keys()
+            .filter(|token| **token >= first_new)
+            .count();
+        connection_policy::room(self.clients.len(), fresh, MAX_CLIENTS)
+    }
+
+    fn admit_client(&mut self, stream: mio::net::UnixStream, first_new: usize) {
+        let placed = match self.room(first_new) {
+            Room::Free => true,
+            Room::Displace => self.displace_idlest(first_new),
+            Room::Wait => false,
+        };
+        let admitted = if placed {
+            self.register_client(stream)
+        } else {
+            Err(IpcServerError::TooManyClients)
+        };
+        if let Err(error) = admitted {
             self.rejected_clients = self.rejected_clients.saturating_add(1);
             self.last_client_error = Some(error);
         }
+    }
+
+    fn displace_idlest(&mut self, first_new: usize) -> bool {
+        let idlest = self
+            .clients
+            .iter()
+            .filter(|(token, _)| **token < first_new)
+            .min_by_key(|(token, client)| (client.last_activity, **token))
+            .map(|(token, _)| *token);
+        let Some(token) = idlest else {
+            return false;
+        };
+        self.remove_client(token);
+        self.displaced_clients = self.displaced_clients.saturating_add(1);
+        true
     }
 
     #[cfg(test)]
@@ -173,9 +221,7 @@ impl IpcServer {
         if self.clients.len() >= MAX_CLIENTS {
             return Err(IpcServerError::TooManyClients);
         }
-        let (stream, _) = self
-            .listener
-            .accept()
+        let stream = accept_stream(&self.listener)
             .map_err(|source| IpcServerError::AcceptFailed { source })?;
         self.register_client(stream)
     }
@@ -194,9 +240,9 @@ impl IpcServer {
         Ok(())
     }
 
-    fn client_tokens(&self) -> Result<ArrayVec<usize, MAX_CLIENTS>, IpcServerError> {
+    fn client_tokens(&self, first: usize) -> Result<ArrayVec<usize, MAX_CLIENTS>, IpcServerError> {
         let mut tokens = ArrayVec::new();
-        for token in self.clients.keys().copied() {
+        for token in self.clients.keys().copied().filter(|token| *token >= first) {
             tokens
                 .try_push(token)
                 .map_err(|_| IpcServerError::TooManyClients)?;
@@ -208,8 +254,9 @@ impl IpcServer {
         &mut self,
         runtime: &mut Runtime,
         resolver: Option<&mut dyn WorkflowResolver>,
+        first: usize,
     ) -> Result<(), IpcServerError> {
-        let tokens = self.client_tokens()?;
+        let tokens = self.client_tokens(first)?;
         let mut resolver = resolver;
         for token in tokens {
             let resolution = super::borrow_workflow_resolver(&mut resolver);
@@ -267,6 +314,16 @@ impl IpcServer {
             self.last_client_error = Some(IpcServerError::PollFailed { source });
         }
     }
+}
+
+/// The accept call of mio 1.2 decodes the address of the peer and panics when a
+/// path fills all 108 bytes of it. The standard library only stores the address.
+fn accept_stream(
+    listener: &std::os::unix::net::UnixListener,
+) -> std::io::Result<mio::net::UnixStream> {
+    let (stream, _) = listener.accept()?;
+    stream.set_nonblocking(true)?;
+    Ok(mio::net::UnixStream::from_std(stream))
 }
 
 fn accept_outcome<T>(accepted: &std::io::Result<T>) -> AcceptOutcome {

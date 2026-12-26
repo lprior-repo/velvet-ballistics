@@ -96,8 +96,8 @@ Advance ==
          /\ pending /\ writeReady /\ writeOffset = 0
          /\ writeOffset' = 2
          /\ effects' = "ab"
-         /\ now' = pc /\ lastActivity' = pc
-         /\ UNCHANGED <<alive, buffered, readReady, writeReady, pending, reply>>
+         /\ now' = pc
+         /\ UNCHANGED <<alive, buffered, readReady, writeReady, pending, lastActivity, reply>>
        [] CurrentOp = "InterruptedWrite" ->
          /\ pending /\ writeReady /\ writeOffset = 2
          /\ now' = pc
@@ -111,8 +111,8 @@ Advance ==
          /\ pending /\ writeReady /\ writeOffset = 2
          /\ writeOffset' = 5
          /\ effects' = "abcde"
-         /\ now' = pc /\ lastActivity' = pc
-         /\ UNCHANGED <<alive, buffered, readReady, writeReady, pending, reply>>
+         /\ now' = pc
+         /\ UNCHANGED <<alive, buffered, readReady, writeReady, pending, lastActivity, reply>>
        [] CurrentOp = "FinishWrite" ->
          /\ pending /\ writeReady /\ writeOffset = 5
          /\ writeOffset' = 9
@@ -189,7 +189,7 @@ TypeOK == /\ caseId \in Cases
           /\ readReady \in BOOLEAN
           /\ writeReady \in BOOLEAN
           /\ pending \in BOOLEAN
-          /\ lastActivity \in {0, 4, 8, 9, 10}
+          /\ lastActivity \in {0, 9, 10}
           /\ now \in 0..10
           /\ writeOffset \in 0..9
           /\ effects \in {"", "H41", "H41,H42", "ab", "abcde", "abcdefghi"}
@@ -204,8 +204,7 @@ ReactorSafety == /\ Cases = ReplayCases
                  /\ (caseId = "partial" /\ pc \in {2, 3} => buffered = 2)
                  /\ (writeOffset > 0 => caseId = "writeoffset")
                  /\ (caseId = "writeoffset" =>
-                      lastActivity = CASE writeOffset = 0 -> 0 [] writeOffset = 2 -> 4
-                                      [] writeOffset = 5 -> 8 [] writeOffset = 9 -> 9)
+                      lastActivity = IF writeOffset = 9 THEN 9 ELSE 0)
                  /\ (reply = "Written" => writeOffset = 9 /\ ~pending /\ effects = "abcdefghi")
                  /\ (caseId = "writeoffset" /\ pc = 2 => writeOffset = 0 /\ pending /\ writeReady)
                  /\ (caseId = "writeoffset" /\ pc = 3 => writeOffset = 0 /\ pending /\ ~writeReady)

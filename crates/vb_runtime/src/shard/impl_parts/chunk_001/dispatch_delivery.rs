@@ -3,7 +3,12 @@ impl Shard {
     fn dispatch_ipc_delivery(&mut self, cmd: ShardCommand) -> RuntimeResult<bool> {
         match cmd {
             ShardCommand::IpcCancel { run } => {
+                let over = !self.run_state_contains(run) && self.terminal_runs_contains(run);
                 self.settle_delivery(run, |shard| shard.handle_cancel(run, None))?;
+                if over {
+                    let reason = String::from("the run was already over");
+                    self.trace_ring.record_dropped_command(run, reason);
+                }
             }
             _ => return Err(Self::invalid_command_group()),
         }
@@ -24,7 +29,14 @@ impl Shard {
             .is_err_and(RuntimeError::is_delivery_refusal);
         let ended = self.terminal_runs_contains(run);
         match settle(result.is_err(), refusal, before, after, ended) {
-            Settlement::Applied | Settlement::Refused | Settlement::RunEnded => Ok(()),
+            Settlement::Applied | Settlement::RunEnded => Ok(()),
+            Settlement::Refused => {
+                if let Err(refusal) = result {
+                    self.trace_ring
+                        .record_dropped_command(run, refusal.to_string());
+                }
+                Ok(())
+            }
             Settlement::Stop => result,
         }
     }

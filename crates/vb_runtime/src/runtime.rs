@@ -222,6 +222,7 @@ include!("runtime/startup_recovery.rs");
 include!("runtime/recovery_collect_binding.rs");
 
 include!("runtime/tick.rs");
+include!("runtime/readiness.rs");
 
 include!("runtime/actions.rs");
 

@@ -105,6 +105,10 @@ mod tests {
         include!("lifecycle_tests/delivery_model.rs");
     }
     #[cfg(not(kani))]
+    mod dropped_delivery_tests {
+        include!("lifecycle_tests/dropped_delivery_tests.rs");
+    }
+    #[cfg(not(kani))]
     mod resume_model {
         include!("lifecycle_tests/resume_model.rs");
     }

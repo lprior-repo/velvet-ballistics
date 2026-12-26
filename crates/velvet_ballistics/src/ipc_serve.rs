@@ -84,14 +84,17 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
     outln!("ipc server listening on {}", socket.display());
 
     loop {
-        let result = persistence.turn(
-            &mut server,
-            &mut runtime,
-            &mut resolver,
-            Some(std::time::Duration::from_millis(100)),
-        );
+        let result = persistence.turn(&mut server, &mut runtime, &mut resolver, Some(TURN_LIMIT));
         if let Some(error) = server.take_client_error() {
             errln!("ipc peer error: {error}");
+        }
+        if let Some(dropped) = runtime.take_dropped_command() {
+            errln!(
+                "run {}: an accepted command was dropped: {} ({} since start)",
+                dropped.run.get(),
+                dropped.reason,
+                dropped.total
+            );
         }
         match result {
             Ok(true) => {}
@@ -141,6 +144,17 @@ fn report_waiting(waiting: &startup::WaitingRuns) {
     }
 }
 
+const TURN_LIMIT: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// The sockets may keep the engine waiting only while it has nothing to do.
+fn turn_wait(
+    limit: std::time::Duration,
+    now: std::time::Instant,
+    next_work: Option<std::time::Instant>,
+) -> std::time::Duration {
+    next_work.map_or(limit, |at| at.saturating_duration_since(now).min(limit))
+}
+
 struct IpcJournalService {
     journal: Arc<vb_storage::FjallJournal>,
     queue: Arc<vb_storage::JournalWriterQueue>,
@@ -155,8 +169,11 @@ impl IpcJournalService {
         timeout: Option<std::time::Duration>,
     ) -> Result<bool, IpcServiceError> {
         self.flush_batch()?;
+        let now = std::time::Instant::now();
+        let limit = timeout.unwrap_or(TURN_LIMIT);
+        let wait = turn_wait(limit, now, runtime.next_work(now));
         if !server
-            .poll_once_with_resolver(runtime, timeout, Some(resolver))
+            .poll_once_with_resolver(runtime, Some(wait), Some(resolver))
             .map_err(IpcServiceError::Ipc)?
         {
             return Ok(false);

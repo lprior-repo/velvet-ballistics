@@ -1,10 +1,12 @@
 //! `ipc-serve` must refuse one bad request or one bad row, never stop serving.
 #![forbid(unsafe_code)]
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use vb_ipc::client::IpcClient;
+use vb_ipc::server::IpcResponse as Reply;
 use vb_ipc::{IpcCommand, IpcPayload, MaxPayloadBytes};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -224,4 +226,179 @@ fn exhausting_file_descriptors_refuses_clients_and_then_recovers() -> TestResult
     std::thread::sleep(Duration::from_millis(500));
     server.require_running("recovery from descriptor exhaustion")?;
     server.health()
+}
+
+fn ask(client: &mut IpcClient, command: IpcCommand, payload: &IpcPayload) -> TestResult<Reply> {
+    client.send_command(command, 11, payload)?;
+    let (header, reply) = client.recv_response(MaxPayloadBytes::DEFAULT)?;
+    assert_eq!((header.command, header.correlation), (command, 11));
+    Ok(reply)
+}
+
+#[test]
+fn a_full_table_of_silent_clients_does_not_lock_anyone_out() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let mut server = Server::start(dir.path(), "s")?;
+    let mut silent = Vec::new();
+    for _ in 0..300 {
+        silent.push(std::os::unix::net::UnixStream::connect(&server.socket)?);
+    }
+    for _ in 0..3 {
+        server.health()?;
+    }
+    server.require_running("a full table")
+}
+
+/// The clients in line were announced once. Nobody connects after descriptors
+/// come back, so the server has to return to them by itself.
+#[test]
+fn clients_in_line_are_served_when_descriptors_come_back() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let mut server = Server::start_limited(dir.path(), "s", Some(64))?;
+    let mut line = Vec::new();
+    for _ in 0..100 {
+        line.push(std::os::unix::net::UnixStream::connect(&server.socket)?);
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    server.require_running("descriptor exhaustion")?;
+    let mut last = line.pop().ok_or("client")?;
+    drop(line);
+    last.set_read_timeout(Some(Duration::from_secs(5)))?;
+    last.write_all(&vb_ipc::encode_frame(IpcCommand::Health, 0, 3, &[])?)?;
+    assert_eq!(vb_ipc::read_frame_header(&mut last)?.correlation, 3);
+    Ok(())
+}
+
+const QUESTION: &str = "version: velvet-ballistics/v1\nname: question\nwhen: {manual: {}}\nsteps:\n  - id: first\n    set: {output: first_value, value: '7'}\n  - id: asked\n    ask: {prompt: '$first'}\n  - id: done\n    finish: {result: '$asked'}\n";
+
+fn submit_question(dir: &Path) -> TestResult<vb_core::RunId> {
+    let source = dir.join("question.yaml");
+    let input = dir.join("question.bin");
+    std::fs::write(&source, QUESTION)?;
+    std::fs::write(&input, [])?;
+    let output = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
+        .arg("submit")
+        .arg(&source)
+        .args(["--durability", "strict", "--input-bin"])
+        .arg(&input)
+        .arg("--db")
+        .arg(dir.join("db"))
+        .output()?;
+    let text = String::from_utf8(output.stdout)?;
+    let run = text
+        .lines()
+        .find_map(|line| line.strip_prefix("submitted run "))
+        .ok_or_else(|| format!("{text}{}", String::from_utf8_lossy(&output.stderr)))?;
+    Ok(vb_core::RunId::new(run.trim().parse()?))
+}
+
+fn until<T>(mut look: impl FnMut() -> TestResult<Option<T>>) -> TestResult<T> {
+    let started = Instant::now();
+    while started.elapsed() < START_LIMIT {
+        if let Some(found) = look()? {
+            return Ok(found);
+        }
+        std::thread::sleep(POLL);
+    }
+    Err("the server never got there".into())
+}
+
+fn foreign_ticket(run: vb_core::RunId) -> vb_core::ActionTicket {
+    vb_core::ActionTicket {
+        run,
+        step: vb_core::StepIdx::ZERO,
+        seq: vb_core::ids::SeqNo::new(1),
+        action: vb_core::ActionId::new(1),
+        run_attempt: 1,
+        attempt: 1,
+        idempotency_key: 1,
+        capacity: 1,
+        fencing_token: 1,
+    }
+}
+
+fn gate_approval() -> TestResult<vb_core::manual_gate::GateDecisionInput> {
+    use vb_core::manual_gate::{ApproverId, ApproverRole, GateDecision, GateDigest, GateId};
+    Ok(vb_core::manual_gate::GateDecisionInput {
+        gate: GateId::new(1),
+        decision: GateDecision::Approve,
+        approver: ApproverId::new("approver".into()).ok_or("approver")?,
+        approver_role: ApproverRole::new("operator".into()).ok_or("role")?,
+        requester: ApproverId::new("requester".into()).ok_or("requester")?,
+        reason: None,
+        evidence_shown: false,
+        evidence_bundle_digest: GateDigest::ZERO,
+        delegated_to: None,
+        break_glass_justification: None,
+        decided_at_ms: 0,
+    })
+}
+
+/// The commands no other test sends to a real server process.
+#[test]
+fn a_live_run_answers_every_inspection_and_control_command() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = submit_question(dir.path())?;
+    let mut server = Server::start(dir.path(), "s")?;
+    let mut client = server.client()?;
+    let pending = IpcPayload::InspectPendingAsk { run_id };
+    until(|| {
+        let reply = ask(&mut client, IpcCommand::InspectPendingAsk, &pending)?;
+        Ok(matches!(reply, Reply::PendingAsk { .. }).then_some(()))
+    })?;
+
+    let run = run_id.get();
+    let inspect = IpcPayload::InspectRun { run_id };
+    let reply = ask(&mut client, IpcCommand::InspectRun, &inspect)?;
+    assert_eq!(reply, Reply::Inspected { run_id: run });
+    let list = IpcPayload::ListEvents {
+        run_id,
+        from_sequence: 0,
+    };
+    let Reply::Events { events } = ask(&mut client, IpcCommand::ListEvents, &list)? else {
+        return Err("events expected".into());
+    };
+    let drain = IpcPayload::DrainTrace {
+        run_id,
+        max_records: u32::MAX,
+    };
+    let reply = ask(&mut client, IpcCommand::DrainTrace, &drain)?;
+    let count = u32::try_from(events.len())?;
+    assert!(count > 0);
+    assert_eq!(reply, Reply::TraceCount { count });
+
+    let ticket = foreign_ticket(run_id);
+    let complete = IpcPayload::CompleteActionTicket {
+        ticket,
+        output: Vec::new(),
+    };
+    let reply = ask(&mut client, IpcCommand::CompleteAction, &complete)?;
+    assert_eq!(reply, Reply::BadRequest);
+    let fail = IpcPayload::FailActionTicket {
+        ticket,
+        error: Vec::new(),
+    };
+    let reply = ask(&mut client, IpcCommand::FailAction, &fail)?;
+    assert_eq!(reply, Reply::BadRequest);
+    let decide = IpcPayload::SubmitBoundGateDecision {
+        run_id,
+        input: gate_approval()?,
+    };
+    let reply = ask(&mut client, IpcCommand::SubmitBoundGateDecision, &decide)?;
+    assert!(matches!(reply, Reply::RuntimeError { .. }), "{reply:?}");
+
+    let cancel = IpcPayload::CancelRun { run_id };
+    let reply = ask(&mut client, IpcCommand::CancelRun, &cancel)?;
+    assert_eq!(reply, Reply::AcceptedRun { run_id: run });
+    until(|| {
+        let Reply::Events { events } = ask(&mut client, IpcCommand::ListEvents, &list)? else {
+            return Err("events expected".into());
+        };
+        let cancelled = vb_ipc::IpcTraceEventKind::RunCancelled { run: run_id };
+        Ok(events
+            .iter()
+            .any(|event| event.kind == cancelled)
+            .then_some(()))
+    })?;
+    server.require_running("every command")
 }

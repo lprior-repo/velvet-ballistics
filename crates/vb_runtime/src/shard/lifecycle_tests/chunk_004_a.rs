@@ -559,11 +559,15 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows()
                         shard.journal_sequences.get(&run).copied(),
                         previous_seq
                     );
+                    let mut expected = trace;
+                    if channel == "Ipc" && result == "Ok" && answer.ticket.run == run {
+                        expected.push(TraceEvent::CommandDropped { run });
+                    }
                     proptest::prop_assert_eq!(
                         shard
                             .trace_ring()
                             .snapshot_for_run(run, shard.trace_ring().capacity()),
-                        trace
+                        expected
                     );
                     "-,-,-,-,-,-,-,-"
                 };
