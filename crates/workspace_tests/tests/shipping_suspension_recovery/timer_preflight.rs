@@ -112,10 +112,10 @@ impl RuntimeJournal for RefuseAskConversion {
         &self,
         record: vb_core::manual_gate::BoundGateOutcomeRecord,
         seq: EventSeq,
-        run_failed: vb_runtime::journal::RuntimeJournalEvent,
+        failure: &[vb_runtime::journal::RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
         self.inner
-            .append_gate_decision_bound_failing_run_strict(record, seq, run_failed)
+            .append_gate_decision_bound_failing_run_strict(record, seq, failure)
     }
     fn append_gate_opened_bound_strict(
         &self,
