@@ -73,12 +73,13 @@ fn refusing() -> [(&'static str, &'static str); 5] {
     ]
 }
 
-fn observe(plan: &CompiledWorkflow, handler: bool, seen: &mut BTreeSet<String>) -> TestResult {
-    if let Some((kind, routed)) = compare_after_first_failure(plan)? {
+fn observe(plan: &CompiledWorkflow, seen: &mut BTreeSet<String>) -> TestResult {
+    if let Some(failure) = compare_after_first_failure(plan)? {
         seen.insert(format!(
-            "{kind}|{}|{}",
-            if handler { "handler" } else { "none" },
-            if routed { "routed" } else { "ended" }
+            "{}|{}|{}",
+            failure.kind,
+            if failure.handled { "handler" } else { "none" },
+            if failure.routed { "routed" } else { "ended" }
         ));
     }
     Ok(())
@@ -92,11 +93,11 @@ fn recovery_routes_every_failure_that_the_engine_routes() -> TestResult {
             let plan = plan(handler, "", &body)?;
             let first = u16::try_from(BURN)?.max(plan.slot_count());
             for cap in first..=first.saturating_add(u16::try_from(SPARE)?) {
-                observe(&with_cap(&plan, cap)?, handler, &mut seen)?;
+                observe(&with_cap(&plan, cap)?, &mut seen)?;
             }
         }
         for (inputs, body) in refusing() {
-            observe(&plan(handler, inputs, body)?, handler, &mut seen)?;
+            observe(&plan(handler, inputs, body)?, &mut seen)?;
         }
     }
     let modelled: BTreeSet<String> = include_str!("../fixtures/failure_routing.txt")

@@ -112,13 +112,14 @@ fn a_run_that_suspends_after_a_handled_failure_recovers() -> TestResult {
 #[test]
 fn a_failure_that_leaves_a_nested_composite_recovers_at_every_tick() -> TestResult {
     sweep_all(&cases(
-        &[
-            Composite::Root,
-            Composite::ForEach,
-            Composite::Parallel,
-            Composite::Repeat,
-        ],
+        &[Composite::Root, Composite::ForEach, Composite::Repeat],
         &[Fault::LoopLeaf, Fault::BranchLeaf],
+        &[Handler::Plain, Handler::Chained],
+    ))?;
+    // The compiler refuses a together block with a handler inside a concurrent lane.
+    sweep_all(&cases(
+        &[Composite::Parallel],
+        &[Fault::LoopLeaf],
         &[Handler::Plain, Handler::Chained],
     ))
 }
