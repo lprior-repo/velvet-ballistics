@@ -267,7 +267,7 @@ fn decode_workflow_parts(
 ) -> Result<vb_core::CompiledWorkflow, vb_ipc::server::WorkflowResolutionError> {
     let parts = postcard::from_bytes::<vb_core::WorkflowParts>(bytes)
         .map_err(|_| vb_ipc::server::WorkflowResolutionError::InvalidArtifact)?;
-    vb_core::CompiledWorkflow::try_from_parts(parts)
+    vb_core::workflow::try_from_parts_detected(parts)
         .map_err(|_| vb_ipc::server::WorkflowResolutionError::InvalidArtifact)
 }
 
