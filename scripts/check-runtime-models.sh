@@ -552,6 +552,22 @@ INVARIANTS TypeOK NothingForgotten
 PROPERTY Served
 CFG
 
+check_model TerminalCommit 7358 4244 vb_runtime/tests/fixtures/terminal_commit.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    MaxFence = 3
+    MaxCrashes = 2
+INVARIANTS
+    TypeOK
+    FailedIsRetryable
+    WithheldHasReason
+    NoAbsentQuota
+    RefusalKeepsRun
+PROPERTIES
+    FencesGrow
+    FailureEnds
+CFG
+
 check_model TickRowBudget 18158 1732 vb_runtime/tests/fixtures/tick_row_budget.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS

@@ -18,6 +18,7 @@ pub struct RecoverRunCommand {
     pub(crate) recovered_tenant: Option<vb_core::ids::TenantId>,
     /// The policy this run is held to. Nothing means the policy of the shard.
     pub(crate) policy: Option<vb_core::RuntimePolicy>,
+    pub(crate) recovered_fencing_token: Option<u64>,
 }
 
 impl RecoverRunCommand {
@@ -61,6 +62,7 @@ impl RecoverRunCommand {
             recovered_journal_bytes_written: None,
             recovered_tenant: None,
             policy: None,
+            recovered_fencing_token: None,
         }
     }
 
@@ -102,6 +104,12 @@ impl RecoverRunCommand {
         store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
     ) -> Self {
         self.restored_store = store;
+        self
+    }
+
+    #[must_use]
+    pub(crate) fn with_recovered_fencing_token(mut self, token: Option<u64>) -> Self {
+        self.recovered_fencing_token = token;
         self
     }
 
@@ -202,6 +210,7 @@ impl RecoverRunCommand {
             recovered_journal_bytes_written: None,
             recovered_tenant: None,
             policy: None,
+            recovered_fencing_token: None,
         })
     }
 }

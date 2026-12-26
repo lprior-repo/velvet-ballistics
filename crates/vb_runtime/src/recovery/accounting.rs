@@ -158,3 +158,18 @@ fn recovery_wall_clock() -> RuntimeResult<u64> {
         },
     )
 }
+
+/// Highest action fencing token journaled for a run. Zero when none is recorded.
+pub(crate) fn recover_highest_fencing_token(events: &[vb_storage::JournalEvent]) -> u64 {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. }
+            | vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
+            | vb_storage::JournalEvent::ActionAbandoned { ticket, .. } => {
+                Some(ticket.fencing_token)
+            }
+            _ => None,
+        })
+        .fold(0, u64::max)
+}

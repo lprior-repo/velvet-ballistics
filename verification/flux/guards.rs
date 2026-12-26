@@ -10,3 +10,6 @@ mod rearm_bounds;
 mod retry;
 #[path = "../../crates/vb_runtime/src/shard/timer_authority.rs"]
 mod timer_authority;
+
+#[path = "../../crates/vb_core/src/frame/parallel_capacity.rs"]
+mod parallel_capacity;
