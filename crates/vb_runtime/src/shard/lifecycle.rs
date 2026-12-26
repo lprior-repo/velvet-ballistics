@@ -2,8 +2,6 @@
 
 #[path = "lifecycle/execution_binding.rs"]
 mod execution_binding;
-#[path = "lifecycle/next_step.rs"]
-mod next_step;
 #[path = "lifecycle/owned_activation.rs"]
 pub(crate) mod owned_activation;
 #[path = "lifecycle/recovered_admission.rs"]

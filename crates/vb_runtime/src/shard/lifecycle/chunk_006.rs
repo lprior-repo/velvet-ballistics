@@ -11,28 +11,15 @@ impl Shard {
         self.drive_run(run)
     }
 
+    // A run is ready whatever the state of its step: the driver ends a run whose step cannot
+    // start with a journal row, and a run that no tick picks would be held for ever.
     fn next_pending_run(&self) -> Option<RunId> {
-        self.active_runs_iter().find_map(|(&run, state)| {
-            (matches!(
+        self.active_runs_iter().find_map(|(&run, _)| {
+            matches!(
                 self.runtime_state_get(run),
                 Some(RuntimeState::Initial | RuntimeState::Running)
-            ) && Self::next_step_can_start(state))
-            .then_some(run)
-        })
-    }
-
-    fn next_step_can_start(state: &RunState) -> bool {
-        let step = state.frame.pc();
-        state.frame.step_state(step).is_ok_and(|step_state| {
-            next_step::can_start(
-                step_state,
-                step_state == vb_core::StepState::Succeeded
-                    && crate::engine::drive::transitions::concurrent_foreach_body_owner(
-                        &state.workflow,
-                        step,
-                    )
-                    .is_some(),
             )
+            .then_some(run)
         })
     }
 
