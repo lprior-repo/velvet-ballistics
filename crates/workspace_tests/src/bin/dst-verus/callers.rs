@@ -293,7 +293,8 @@ fn expected_calls(pins: &Pinned) -> BTreeMap<&str, usize> {
             .iter()
             .map(|f| count_all(&f.body.to_token_stream().to_string(), &pins.calls))
             .sum();
-        *expected.entry(path.as_str()).or_insert(0) += calls;
+        let count: &mut usize = expected.entry(path.as_str()).or_insert(0);
+        *count = count.saturating_add(calls);
     }
     expected
 }
