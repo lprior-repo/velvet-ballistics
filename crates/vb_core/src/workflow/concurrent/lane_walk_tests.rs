@@ -1,13 +1,18 @@
 use super::*;
-use crate::workflow::concurrent_lane_walk::{check_start, walk_lane};
+use crate::workflow::concurrent_backedges::validated;
+use crate::workflow::concurrent_lane_walk::{LaneWalk, check_start, walk_lane};
+
+fn walk(parts: &WorkflowParts) -> Result<LaneWalk, WorkflowError> {
+    walk_lane(parts, &validated(parts)?, StepIdx::new(0), StepIdx::new(1))
+}
 
 #[test]
 fn own_end_is_recorded() -> Result<(), Box<dyn std::error::Error>> {
     let parts = build_parts();
-    let (ends, children, _suspension) = walk_lane(&parts, StepIdx::new(0), StepIdx::new(1))?;
+    let (ends, children, _suspension) = walk(&parts)?;
     check_assert_eq!(ends.as_slice(), &[StepIdx::new(1)]);
     check_condition!(children.is_empty());
-    check_start(&parts, StepIdx::new(0))?;
+    check_start(&parts, &validated(&parts)?, StepIdx::new(0))?;
     Ok(())
 }
 
@@ -17,7 +22,7 @@ fn missing_end_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let node1 = parts.nodes.get_mut(1).ok_or("fixture")?;
     node1.kind = K::Nop;
     node1.routing.next = None.into();
-    let walk_result = walk_lane(&parts, StepIdx::new(0), StepIdx::new(1));
+    let walk_result = walk(&parts);
     check_assert_eq!(
         walk_result,
         Err(WorkflowError::LoopRegionUnpaired {
@@ -41,7 +46,7 @@ fn branch_escape_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let node1 = parts.nodes.get_mut(1).ok_or("fixture")?;
     node1.kind = K::Nop;
     node1.routing.next = Some(StepIdx::new(3)).into();
-    let walk_result = walk_lane(&parts, StepIdx::new(0), StepIdx::new(1));
+    let walk_result = walk(&parts);
     check_assert_eq!(
         walk_result,
         Err(WorkflowError::LoopRegionCrossing {
@@ -70,7 +75,7 @@ fn arbitrary_cycle_is_rejected_by_production_forward_gate() -> Result<(), Box<dy
     let node1 = parts.nodes.get_mut(1).ok_or("fixture")?;
     node1.kind = K::Nop;
     node1.routing.next = Some(StepIdx::new(1)).into();
-    let walk_result = walk_lane(&parts, StepIdx::new(0), StepIdx::new(1));
+    let walk_result = walk(&parts);
     check_assert_eq!(
         walk_result,
         Err(WorkflowError::BackwardEdge {

@@ -25,9 +25,10 @@ pub(super) fn validate_parts(parts: &WorkflowParts) -> Result<(), WorkflowError>
     validate_entry(parts.entry, parts.nodes.len())?;
     validate_expressions(&parts.expressions, parts.accessors.len())?;
     validate_accessors(&parts.accessors, parts.slot_count)?;
+    let first_start = first_concurrent_start(parts);
     for (index, node) in parts.nodes.iter().enumerate() {
         validate_node_id(node, index)?;
-        validate_node(node, parts)?;
+        validate_node(node, parts, first_start)?;
     }
     validate_accessor_paths(&parts.accessors, parts.symbols_count)?;
     validate_constants_symbols(&parts.constants, parts.symbols_count)?;
@@ -143,18 +144,23 @@ fn validate_entry(entry: StepIdx, node_count: usize) -> Result<(), WorkflowError
     validate_step(entry, node_count).map_err(|_| WorkflowError::EntryOutOfBounds { entry })
 }
 
-fn validate_node(node: &CompiledNode, parts: &WorkflowParts) -> Result<(), WorkflowError> {
+fn first_concurrent_start(parts: &WorkflowParts) -> Option<StepIdx> {
+    let start = |node: &&CompiledNode| super::concurrent_ownership::is_start(&node.kind);
+    parts.nodes.iter().find(start).map(|node| node.id)
+}
+
+fn validate_node(
+    node: &CompiledNode,
+    parts: &WorkflowParts,
+    first_start: Option<StepIdx>,
+) -> Result<(), WorkflowError> {
     validate_node_common(node, parts)?;
-    if matches!(
-        node.kind,
-        CompiledNodeKind::ForEachConcurrentStart { .. }
-            | CompiledNodeKind::TogetherConcurrentStart { .. }
-            | CompiledNodeKind::FirstSuccessStart { .. }
-    ) {
+    if super::concurrent_ownership::is_start(&node.kind) {
         super::concurrent_pair::validate_concurrent_pair(parts, node.id)?;
         super::concurrent_start_entries::validate(parts, node)?;
-        super::concurrent_lane_walk::check_start(parts, node.id)?;
-        drop(super::concurrent_analyze::analyze(parts)?);
+    }
+    if first_start == Some(node.id) {
+        super::concurrent_analyze::check_groups(parts, node.id)?;
     }
     if matches!(node.kind, CompiledNodeKind::ConcurrentLaneEnd { .. }) {
         super::concurrent_lane_end::validate(parts, node)?;
@@ -201,3 +207,7 @@ pub(super) fn validate_node_common(
     validate_optional_step(node.routing.error.handler(), parts.nodes.len())?;
     validate_optional_slot(node.routing.error.error_slot(), parts.slot_count)
 }
+
+#[cfg(test)]
+#[path = "concurrent/old_analysis_tests/mod.rs"]
+mod old_analysis;
