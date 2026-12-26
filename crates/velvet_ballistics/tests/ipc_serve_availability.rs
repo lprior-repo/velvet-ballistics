@@ -166,6 +166,17 @@ fn a_long_run_without_suspension_leaves_the_server_running() -> TestResult {
 }
 
 #[test]
+fn several_long_runs_resumed_at_startup_leave_the_server_running() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    for _ in 0..3 {
+        submit(dir.path(), &chain(400), "strict")?;
+    }
+    let mut server = Server::start(dir.path(), "a")?;
+    std::thread::sleep(Duration::from_secs(2));
+    server.require_running("three 400-step runs resumed at startup")
+}
+
+#[test]
 fn a_short_strict_run_leaves_the_server_running() -> TestResult {
     let dir = tempfile::tempdir()?;
     submit(dir.path(), &chain(20), "strict")?;
