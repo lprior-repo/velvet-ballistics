@@ -673,3 +673,26 @@ fn the_engine_names_its_next_work() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(runtime.next_work(now), None);
     Ok(())
 }
+
+/// The server sleeps on this answer. A run that waits for somebody else must
+/// not count as ready, or the server would spin for as long as it waits.
+#[test]
+fn a_run_that_waits_for_an_answer_or_an_action_is_no_work() -> Result<(), Box<dyn std::error::Error>>
+{
+    for (name, workflow) in [
+        ("ask", ask_without_timeout_workflow()),
+        ("action", action_then_finish_workflow()),
+    ] {
+        let run = vb_core::ids::RunId::new(610);
+        let mut runtime =
+            Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, runtime_config())?;
+        runtime.submit_compiled(run, workflow.ok_or(name)?)?;
+        for _ in 0..4 {
+            runtime.tick_all()?;
+        }
+        let snapshot = runtime.collect_metrics();
+        assert_eq!(snapshot.runs_active, 1, "{name}");
+        assert_eq!(runtime.next_work(std::time::Instant::now()), None, "{name}");
+    }
+    Ok(())
+}
