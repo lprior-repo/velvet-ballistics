@@ -41,7 +41,9 @@ pub(super) fn lower_canonical_wait(
         (Some(event_text), timeout_text) => {
             let event = resolve_suspension_slot(event_text, index, "wait.event", scope)?;
             let timeout =
-                resolve_optional_suspension_slot(timeout_text, index, "wait.timeout", scope)?;
+                resolve_optional_suspension_slot(timeout_text, index, "wait.timeout", scope)?
+                    .ok_or_else(|| endless_event_wait(index))?;
+            let timeout = Some(timeout);
             lower_wait(id, WaitKind::Event { event, timeout }, builder)
         }
         (None, Some(timeout_text)) => {
@@ -59,6 +61,15 @@ pub(super) fn lower_canonical_wait(
     node.routing.next = next.into();
     builder.push_node(node);
     Ok(())
+}
+
+/// Nothing can deliver an event to a run, so only a timeout ends such a wait.
+fn endless_event_wait(index: usize) -> CompileErrors {
+    CompileErrors(vec![CompileError::StepFieldShape {
+        step: index,
+        field: "wait.timeout",
+        expected: "set, because no event can be delivered yet and the wait would never end",
+    }])
 }
 
 pub(super) fn lower_canonical_ask(

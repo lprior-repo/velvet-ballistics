@@ -624,6 +624,7 @@ pub(super) fn label(row: &JournalEvent) -> String {
         JournalEvent::StepStarted { step, .. } => format!("Start{}", step.get()),
         JournalEvent::SlotWrittenEvent { slot, .. } => format!("Slot{slot:?}"),
         JournalEvent::StepSucceeded { step, .. } => format!("Ok{}", step.get()),
+        JournalEvent::SuspensionDeadlineEvent { step, .. } => format!("Due{}", step.get()),
         JournalEvent::WaitScheduledEvent { step, .. } => format!("Sch{}", step.get()),
         JournalEvent::WaitResolvedEvent { step, .. } => format!("Res{}", step.get()),
         JournalEvent::RunFinished { .. } => "Finished".into(),

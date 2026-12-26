@@ -30,6 +30,7 @@ RunSubmitted     { run: RunId, workflow: WorkflowDigest }
 SlotWritten      { run: RunId, slot: SlotIdx }
 ActionScheduled  { run: RunId, step: StepIdx, action: ActionId }
 ActionCompleted  { run: RunId, step: StepIdx, action: ActionId }
+SuspensionDeadline { run: RunId, step: StepIdx, deadline_unix_ms: u64 }
 WaitScheduled    { run: RunId, step: StepIdx }
 AskScheduled     { run: RunId, step: StepIdx }
 WaitResolved     { run: RunId, step: StepIdx }

@@ -7,9 +7,7 @@ impl Shard {
     ) -> RuntimeResult<()> {
         let step = boundary.step();
         let deadline = match self.run_state_get(run) {
-            Some(state) => {
-                recovered_awaiting_deadline(state, step, boundary.deadline_unix_ms())
-            },
+            Some(state) => recovered_awaiting_deadline(state, step, boundary.deadline_unix_ms()),
             None => return Err(RuntimeError::RunNotFound),
         };
         let boundary_seq = boundary.boundary_seq();

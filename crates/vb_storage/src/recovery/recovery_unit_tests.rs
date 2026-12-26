@@ -1239,6 +1239,7 @@ mod tests {
                 JournalEvent::CompatibilityDecisionEvent { .. } => Ok(false),
                 JournalEvent::TenantAdmissionEvent { .. } => Ok(false),
                 JournalEvent::RunBudgetOriginEvent { .. } => Ok(false),
+                JournalEvent::SuspensionDeadlineEvent { .. } => Ok(false),
             }
         }
     };

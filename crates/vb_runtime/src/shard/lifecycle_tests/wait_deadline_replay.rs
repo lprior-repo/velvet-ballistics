@@ -99,8 +99,7 @@ fn left_after_restart(
     wall_ms: u64,
 ) -> Result<Duration, proptest::test_runner::TestCaseError> {
     crate::shard::helpers::timer::with_test_time(instant, Some(wall_ms), || {
-        let journal =
-            std::sync::Arc::new(vb_storage::FjallJournal::open(timer.path.path(), None)?);
+        let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(timer.path.path(), None)?);
         let mut cold = strict_cold_timer_runtime(journal)?;
         cold.recover_and_resume(DEADLINE_RUN)?;
         let entry = cold.capture_timer_entry(DEADLINE_RUN)?;
@@ -175,7 +174,11 @@ fn repeated_restarts_do_not_postpone_a_timed_wait_or_ask() -> proptest::test_run
             let wall_ms = clock.wall_ms + u64::try_from(at.as_millis())?;
             let now = clock.instant_at(at)?;
             let due = now + left_after_restart(&timer, now, wall_ms)?;
-            let late = if up_since <= 60 { original + Duration::from_millis(1) } else { now };
+            let late = if up_since <= 60 {
+                original + Duration::from_millis(1)
+            } else {
+                now
+            };
             proptest::prop_assert_eq!(due, late, "{:?} restarted at {} min", kind, up_since);
         }
     }

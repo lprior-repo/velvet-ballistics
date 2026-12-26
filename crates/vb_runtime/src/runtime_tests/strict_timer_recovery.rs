@@ -95,6 +95,13 @@ pub(in super::super) fn expected_history(
             attempt: 1,
             ..
         },
+        E::SuspensionDeadlineEvent {
+            step: timed,
+            attempt: 1,
+            schedule_seq,
+            deadline_unix_ms,
+            ..
+        },
         E::WaitScheduledEvent {
             step: wait,
             attempt: 1,
@@ -105,7 +112,11 @@ pub(in super::super) fn expected_history(
         return Err(TestCaseError::fail("unexpected first wait prefix"));
     };
     prop_assert_eq!(*workflow, digest);
-    prop_assert_eq!(wait, first);
+    prop_assert_eq!((wait, timed), (first, first));
+    prop_assert_eq!(
+        (*schedule_seq, *deadline_unix_ms),
+        (EventSeq::new(9), 1_000)
+    );
     prop_assert_eq!(
         (*init, *succeeded, *first),
         (StepIdx::ZERO, StepIdx::ZERO, StepIdx::new(1))
@@ -117,43 +128,51 @@ pub(in super::super) fn expected_history(
     rows.extend([
         E::WaitResolvedEvent {
             run,
-            seq: EventSeq::new(9),
+            seq: EventSeq::new(10),
             step: StepIdx::new(1),
             attempt: 1,
         },
         E::StepStarted {
             run,
-            seq: EventSeq::new(10),
+            seq: EventSeq::new(11),
             step,
             attempt: 1,
         },
+        E::SuspensionDeadlineEvent {
+            run,
+            seq: EventSeq::new(12),
+            step,
+            attempt: 1,
+            schedule_seq: EventSeq::new(13),
+            deadline_unix_ms: 1_000,
+        },
         E::WaitScheduledEvent {
             run,
-            seq: EventSeq::new(11),
+            seq: EventSeq::new(13),
             step,
             attempt: 1,
         },
         E::WaitResolvedEvent {
             run,
-            seq: EventSeq::new(12),
+            seq: EventSeq::new(14),
             step,
             attempt: 1,
         },
         E::StepStarted {
             run,
-            seq: EventSeq::new(13),
+            seq: EventSeq::new(15),
             step: finish,
             attempt: 1,
         },
         E::StepSucceeded {
             run,
-            seq: EventSeq::new(14),
+            seq: EventSeq::new(16),
             step: finish,
             output: SlotIdx::ZERO,
         },
         E::RunFinished {
             run,
-            seq: EventSeq::new(15),
+            seq: EventSeq::new(17),
             result: SlotIdx::ZERO,
             attempt: 1,
         },
@@ -182,11 +201,11 @@ impl Projection {
 
     fn check(&self, owner: &Owner) -> TraceResult<Vec<JournalEvent>> {
         let (length, pc, charged, generation) = match self.phase {
-            b'1' => (9, 1, 2, Some(9)),
-            b'G' => (10, 2, 2, None),
-            b'2' => (12, 2, 3, Some(12)),
-            b'H' => (13, 3, 3, None),
-            b'0' => (16, 3, 4, None),
+            b'1' => (10, 1, 2, Some(10)),
+            b'G' => (11, 2, 2, None),
+            b'2' => (14, 2, 3, Some(14)),
+            b'H' => (15, 3, 3, None),
+            b'0' => (18, 3, 4, None),
             _ => return Err(TestCaseError::fail("unknown durable phase")),
         };
         let rows = owner.db.events_for_run_full(TRACE_RUN)?;

@@ -16,9 +16,9 @@ use crate::support::{Durability, TestResult, compile, events, open_runtime, pers
 #[test]
 fn binary_ipc_wait_event_pending_cold_recovery() -> TestResult {
     let yaml = format!(
-        "{HEADER}steps:\n  - id: seed\n    set: {{output: seed, value: '42'}}\n  - id: signal\n    set: {{output: event_id, value: '1'}}\n  - id: gate\n    wait: {{event: '$step.signal'}}\n  - id: done\n    finish: {{result: '$step.seed'}}\n"
+        "{HEADER}steps:\n  - id: seed\n    set: {{output: seed, value: '42'}}\n  - id: signal\n    set: {{output: event_id, value: '1'}}\n  - id: gate\n    wait: {{event: '$step.signal', timeout: '$step.signal'}}\n  - id: done\n    finish: {{result: '$step.seed'}}\n"
     );
-    let workflow = compile(&yaml)?;
+    let workflow = crate::plan::without_wait_timeout(&compile(&yaml)?)?;
     let wait_step = workflow
         .to_parts()
         .nodes

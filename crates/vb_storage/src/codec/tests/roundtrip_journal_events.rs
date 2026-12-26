@@ -444,17 +444,27 @@ fn suspension_deadline_round_trips_at_unused_kind_57() -> crate::test_assertions
 /// The new row leaves the payload bytes of the schedule rows as they were: tag, run,
 /// sequence, step and attempt.
 #[test]
-fn schedule_rows_keep_the_bytes_of_journals_without_deadlines()
--> crate::test_assertions::TestResult {
+fn schedule_rows_keep_the_bytes_of_journals_without_deadlines() -> crate::test_assertions::TestResult
+{
     let (run, seq, step) = (RunId::new(9), EventSeq::new(8), StepIdx::new(1));
     for (bytes, event) in [
         (
             [16_u8, 9, 8, 1, 1],
-            JournalEvent::WaitScheduledEvent { run, seq, step, attempt: 1 },
+            JournalEvent::WaitScheduledEvent {
+                run,
+                seq,
+                step,
+                attempt: 1,
+            },
         ),
         (
             [17_u8, 9, 8, 1, 1],
-            JournalEvent::AskScheduledEvent { run, seq, step, attempt: 1 },
+            JournalEvent::AskScheduledEvent {
+                run,
+                seq,
+                step,
+                attempt: 1,
+            },
         ),
     ] {
         check_assert_eq!(postcard::to_allocvec(&event)?, bytes.to_vec());

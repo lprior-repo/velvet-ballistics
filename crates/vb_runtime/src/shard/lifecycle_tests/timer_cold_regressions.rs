@@ -437,8 +437,7 @@ fn strict_fjall_cold_ask_hydrates_authority_without_journal_change_then_times_ou
 }
 
 #[test]
-fn strict_fjall_cold_wait_keeps_its_original_deadline() -> proptest::test_runner::TestCaseResult
-{
+fn strict_fjall_cold_wait_keeps_its_original_deadline() -> proptest::test_runner::TestCaseResult {
     hydrate_strict_cold_timer(
         timer_wait_workflow()
             .ok_or("wait workflow")
@@ -452,8 +451,7 @@ fn strict_fjall_cold_wait_keeps_its_original_deadline() -> proptest::test_runner
 }
 
 #[test]
-fn strict_fjall_cold_ask_keeps_its_original_deadline() -> proptest::test_runner::TestCaseResult
-{
+fn strict_fjall_cold_ask_keeps_its_original_deadline() -> proptest::test_runner::TestCaseResult {
     hydrate_strict_cold_timer(
         timer_ask_workflow()
             .ok_or("ask workflow")
