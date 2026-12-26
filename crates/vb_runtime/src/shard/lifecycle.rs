@@ -138,4 +138,8 @@ mod tests {
     mod gate_bound_submission {
         include!("lifecycle_tests/gate_bound_submission.rs");
     }
+
+    mod tick_row_budget {
+        include!("lifecycle_tests/tick_row_budget.rs");
+    }
 }
