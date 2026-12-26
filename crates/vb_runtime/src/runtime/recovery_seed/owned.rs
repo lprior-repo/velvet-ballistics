@@ -31,13 +31,37 @@ impl Runtime {
         else {
             return Ok(None);
         };
+        Self::replayed_seed_evidence(events, workflow, evidence).map(Some)
+    }
+
+    /// A run that a tick left between two steps.
+    pub(super) fn recover_between_steps(
+        events: &[vb_storage::JournalEvent],
+        workflow: &CompiledWorkflow,
+        retained_inputs: &crate::recovery::RecoveredRetainedInputs,
+    ) -> RuntimeResult<Option<RecoveredSeedEvidence>> {
+        vb_storage::recovery::replay_between_steps(
+            events,
+            workflow,
+            retained_inputs.initial_inputs(),
+            retained_inputs.store_checkpoint().as_ref(),
+        )
+        .map(|evidence| Self::replayed_seed_evidence(events, workflow, evidence))
+        .transpose()
+    }
+
+    pub(in crate::runtime) fn replayed_seed_evidence(
+        events: &[vb_storage::JournalEvent],
+        workflow: &CompiledWorkflow,
+        evidence: vb_storage::recovery::OwnedForEachReplayWithCollectSnapshots,
+    ) -> RuntimeResult<RecoveredSeedEvidence> {
         Self::validate_replayed_collect_snapshots(events, workflow, &evidence.collect_snapshots)?;
         let replay = evidence.replay;
-        Ok(Some(RecoveredSeedEvidence::replayed(
+        Ok(RecoveredSeedEvidence::replayed(
             replay.product,
             replay.frame,
             Some(replay.store),
-        )))
+        ))
     }
 }
 

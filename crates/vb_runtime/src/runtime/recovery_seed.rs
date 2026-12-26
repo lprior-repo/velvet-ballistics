@@ -23,6 +23,9 @@ impl Runtime {
         if let Some(evidence) = Self::recover_complete_scalar_seed(events, workflow)? {
             return Ok(evidence);
         }
+        if let Some(evidence) = Self::recover_between_steps(events, workflow, retained_inputs)? {
+            return Ok(evidence);
+        }
         let seed = Self::recover_summary_seed(events, workflow, retained_inputs)?;
         Ok(RecoveredSeedEvidence {
             seed,

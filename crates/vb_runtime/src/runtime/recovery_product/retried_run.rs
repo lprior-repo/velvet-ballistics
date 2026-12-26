@@ -64,15 +64,9 @@ impl RetriedRun {
         .map_err(|error| RuntimeError::Recovery {
             error: error.to_string(),
         })?;
-        Runtime::validate_replayed_collect_snapshots(
-            events,
-            workflow,
-            &evidence.collect_snapshots,
-        )?;
-        let replay = evidence.replay;
         Ok(RecoveredSeedEvidence {
             run_attempt: self.attempt,
-            ..RecoveredSeedEvidence::replayed(replay.product, replay.frame, Some(replay.store))
+            ..Runtime::replayed_seed_evidence(events, workflow, evidence)?
         })
     }
 

@@ -15,7 +15,7 @@ pub use core::{
 };
 pub use owned_for_each::{
     OwnedForEachReplay, OwnedForEachReplayWithCollectSnapshots, is_owned_for_each_contract,
-    is_owned_input_replay_contract, replay_owned_for_each,
+    is_owned_input_replay_contract, replay_between_steps, replay_owned_for_each,
     replay_owned_for_each_with_collect_snapshots, replay_retried_run,
 };
 pub use owned_for_each_summary::summarize_replayed_events;

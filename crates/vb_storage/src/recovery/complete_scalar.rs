@@ -269,18 +269,20 @@ fn replay_need(
 }
 
 fn ends_after_success(events: &[E]) -> bool {
-    for event in events.iter().rev() {
-        match event {
-            E::RunResumed { .. }
+    let last = events.iter().rev().find(|event| !keeps_position(event));
+    matches!(last, Some(E::StepSucceeded { .. }))
+}
+
+/// Rows that leave the run where it stood.
+pub(crate) const fn keeps_position(event: &E) -> bool {
+    matches!(
+        event,
+        E::RunResumed { .. }
             | E::GateOpenedEvent { .. }
             | E::GateDecisionEvent { .. }
             | E::GateOpenedBoundEvent { .. }
-            | E::GateDecisionBoundEvent { .. } => continue,
-            E::StepSucceeded { .. } => return true,
-            _ => return false,
-        }
-    }
-    false
+            | E::GateDecisionBoundEvent { .. }
+    )
 }
 
 fn has_replayable_wait(events: &[E], plan: &CompiledWorkflow) -> bool {

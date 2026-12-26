@@ -80,6 +80,37 @@ pub fn replay_owned_for_each_with_collect_snapshots(
     )))
 }
 
+/// Replays a run that stopped between two steps, in a plan without loops.
+///
+/// One tick may end after any step, and then no boundary row names the next
+/// one. Only the plan does. Returns nothing for a history that replay refuses:
+/// the summary judges it.
+#[must_use]
+pub fn replay_between_steps(
+    events: &[JournalEvent],
+    plan: &CompiledWorkflow,
+    initial_inputs: &[(SlotIdx, SlotValue, Taint)],
+    store_checkpoint: Option<&ValueStoreCheckpointV1>,
+) -> Option<OwnedForEachReplayWithCollectSnapshots> {
+    let replayable = eligibility(plan) == Some(false)
+        && ends_between_steps(events)
+        && replays_rows(events, plan, initial_inputs, store_checkpoint);
+    if !replayable {
+        return None;
+    }
+    replay_retried_run(events, plan, initial_inputs, store_checkpoint, &[]).ok()
+}
+
+/// Whether the last row that changes the run settles a step.
+fn ends_between_steps(events: &[JournalEvent]) -> bool {
+    use crate::recovery::complete_scalar::keeps_position;
+    let last = events.iter().rev().find(|event| !keeps_position(event));
+    matches!(
+        last,
+        Some(JournalEvent::StepSucceeded { .. } | JournalEvent::StepFailed { .. })
+    )
+}
+
 /// Replays a run that an operator retried. Each retry checkpoint that a later
 /// attempt starts from needs its rewind point, in journal order.
 pub fn replay_retried_run(
@@ -109,9 +140,18 @@ fn can_replay_owned_trace(
     let controls = is_owned_for_each_contract(plan);
     let source = is_owned_input_replay_contract(plan, initial_inputs, store_checkpoint);
     (controls || source || supported_route::has_selected_immediate_retry(events, plan))
-        && !events
-            .iter()
-            .any(super::owned_for_each_summary::unsupported_replay_event)
+        && replays_rows(events, plan, initial_inputs, store_checkpoint)
+}
+
+fn replays_rows(
+    events: &[JournalEvent],
+    plan: &CompiledWorkflow,
+    initial_inputs: &[(SlotIdx, SlotValue, Taint)],
+    store_checkpoint: Option<&ValueStoreCheckpointV1>,
+) -> bool {
+    !events
+        .iter()
+        .any(super::owned_for_each_summary::unsupported_replay_event)
         && supported_route::replays_every_failure(events, plan)
         && !(store_checkpoint.is_none()
             && supported_route::retained_roots_need_checkpoint(plan, initial_inputs))
