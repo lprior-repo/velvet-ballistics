@@ -3,7 +3,7 @@ EXTENDS Naturals, Sequences, TLC
 
 CONSTANT Cases
 States == {"Missing", "Running", "Resumable", "Resuming"}
-Results == {"Resumed", "AlreadyRunning", "AppendFailed", "DriveFailed", "NotFound", "NotResumable", "GateOpen"}
+Results == {"Resumed", "AlreadyRunning", "AlreadySuspended", "AppendFailed", "DriveFailed", "NotFound", "NotResumable", "GateOpen"}
 JournalKinds == {"Resumed", "StepStarted", "WaitScheduled"}
 RuntimeEvents == {"Resume", "ResumeRollback", "AwaitTimer"}
 
@@ -15,6 +15,7 @@ TimerCode(t) == IF t = NoTimer THEN "-"
 VARIABLES caseId, state, pendingAction, pendingTimer, attempted, accepted, stateEvents, result
 vars == <<caseId, state, pendingAction, pendingTimer, attempted, accepted, stateEvents, result>>
 
+\* A live-wait run keeps its timer. An unarmed run has no boundary and is driven.
 Init ==
     /\ caseId \in Cases
     /\ state = CASE caseId = "already-running" -> "Running"
@@ -23,8 +24,7 @@ Init ==
                     [] caseId = "gate-open" -> "Resumable"
                     [] OTHER -> "Resumable"
     /\ pendingAction = FALSE
-    /\ pendingTimer = IF caseId \in {"success", "append-refusal", "drive-refusal"}
-                      THEN Original ELSE NoTimer
+    /\ pendingTimer = IF caseId = "live-wait" THEN Original ELSE NoTimer
     /\ attempted = <<>>
     /\ accepted = <<>>
     /\ stateEvents = <<>>
@@ -39,21 +39,26 @@ Emit == PrintT("VBROW:" \o caseId \o "|" \o result' \o "|" \o state'
     \o "|" \o Join(stateEvents') \o "|" \o Bit(pendingAction')
     \o "|" \o TimerCode(pendingTimer) \o "|" \o TimerCode(pendingTimer'))
 
-ResumeSuccess ==
-    /\ caseId = "success" /\ state = "Resumable" /\ state' = "Resumable"
+ResumeLiveWait ==
+    /\ caseId = "live-wait" /\ state = "Resumable" /\ state' = "Resumable"
+    /\ attempted' = <<>> /\ accepted' = <<>> /\ stateEvents' = <<>>
+    /\ result' = "AlreadySuspended"
+    /\ UNCHANGED <<caseId, pendingAction, pendingTimer>> /\ Emit
+ResumeUnarmedSuccess ==
+    /\ caseId = "unarmed" /\ state = "Resumable" /\ state' = "Resumable"
     /\ attempted' = <<"Resumed", "StepStarted", "WaitScheduled">>
     /\ accepted' = <<"Resumed", "StepStarted", "WaitScheduled">>
     /\ stateEvents' = <<"Resume", "AwaitTimer">>
-    /\ pendingTimer' = [pendingTimer EXCEPT !.generation = @ + 1, !.deadline = 4 + 10]
+    /\ pendingTimer' = Renewed
     /\ result' = "Resumed"
     /\ UNCHANGED <<caseId, pendingAction>> /\ Emit
 ResumeAppendRefusal ==
-    /\ caseId = "append-refusal" /\ state = "Resumable" /\ state' = "Resumable"
+    /\ caseId = "unarmed-append-refusal" /\ state = "Resumable" /\ state' = "Resumable"
     /\ attempted' = <<"Resumed">> /\ accepted' = <<>>
     /\ stateEvents' = <<"Resume", "ResumeRollback">> /\ result' = "AppendFailed"
     /\ UNCHANGED <<caseId, pendingAction, pendingTimer>> /\ Emit
 ResumeDriveRefusal ==
-    /\ caseId = "drive-refusal" /\ state = "Resumable" /\ state' = "Resumable"
+    /\ caseId = "unarmed-drive-refusal" /\ state = "Resumable" /\ state' = "Resumable"
     /\ attempted' = <<"Resumed", "StepStarted", "WaitScheduled">> /\ accepted' = <<"Resumed">>
     /\ stateEvents' = <<"Resume", "ResumeRollback", "ResumeRollback">> /\ result' = "DriveFailed"
     /\ UNCHANGED <<caseId, pendingAction, pendingTimer>> /\ Emit
@@ -78,8 +83,9 @@ ResumeGateOpen ==
     /\ result' = "GateOpen"
     /\ UNCHANGED <<caseId, pendingAction, pendingTimer>> /\ Emit
 
-Next == \/ result = "None" /\ (ResumeSuccess \/ ResumeAppendRefusal \/ ResumeDriveRefusal
-             \/ ResumeAlreadyRunning \/ ResumeMissing \/ ResumeNotResumable \/ ResumeGateOpen)
+Next == \/ result = "None" /\ (ResumeLiveWait \/ ResumeUnarmedSuccess \/ ResumeAppendRefusal
+             \/ ResumeDriveRefusal \/ ResumeAlreadyRunning \/ ResumeMissing
+             \/ ResumeNotResumable \/ ResumeGateOpen)
         \/ result # "None" /\ UNCHANGED vars
 Spec == Init /\ [][Next]_vars /\ WF_vars(Next)
 Progress == <> (result # "None")
@@ -93,9 +99,13 @@ TypeOK ==
 AcceptedWasAttempted == accepted = SubSeq(attempted, 1, Len(accepted))
 ResumeGuardsPreserveState ==
     /\ (result = "AlreadyRunning" => state = "Running")
+    /\ (result = "AlreadySuspended" => state = "Resumable")
     /\ (result = "NotFound" => state = "Missing")
     /\ (result = "NotResumable" => state = "Resuming")
     /\ (result = "GateOpen" => state = "Resumable")
+\* A live suspension is never re-driven: a resume that reports it writes nothing.
+LiveSuspensionWritesNothing ==
+    result = "AlreadySuspended" => attempted = <<>> /\ accepted = <<>> /\ pendingTimer = Original
 AppendRefusalRollsBackToResumable == result = "AppendFailed" => state = "Resumable"
 DriveFailureRollsBackToResumable == result = "DriveFailed" => state = "Resumable"
 RefusalPreservesAcceptedWrites == result = "AppendFailed" => accepted = <<>>
@@ -105,6 +115,6 @@ StateEventsMatchOutcome ==
     /\ (result = "Resumed" => stateEvents = <<"Resume", "AwaitTimer">>)
     /\ (result = "AppendFailed" => stateEvents = <<"Resume", "ResumeRollback">>)
     /\ (result = "DriveFailed" => stateEvents = <<"Resume", "ResumeRollback", "ResumeRollback">>)
-    /\ (result \in {"AlreadyRunning", "NotFound", "NotResumable", "GateOpen"} => stateEvents = <<>>)
+    /\ (result \in {"AlreadyRunning", "AlreadySuspended", "NotFound", "NotResumable", "GateOpen"} => stateEvents = <<>>)
 THEOREM Spec => []TypeOK
 ====

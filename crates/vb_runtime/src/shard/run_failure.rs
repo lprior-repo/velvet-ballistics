@@ -22,7 +22,8 @@ pub enum RetryWithheld {
     NoAdmission,
     /// The run attempt counter has no next value.
     AttemptsExhausted,
-    /// The failed step already left the states a retry may run again.
+    /// The failed step already left the states a retry may run again, or it is a
+    /// wait without a successor, which fails the same way every time.
     StepNotRetryable,
     /// The run state fails the validation a retry repeats on the checkpoint.
     StateRejected,
@@ -173,11 +174,11 @@ impl Shard {
         append: impl FnOnce(&mut Self, &[RuntimeJournalEvent]) -> RuntimeResult<()>,
     ) -> RuntimeResult<RunState> {
         if plan.withheld.is_some() {
-            self.reserve_retry_withheld_slot(run)?;
+            self.reserve_retry_withheld_slot()?;
         }
         append(self, &plan.tail)?;
         if let Some(reason) = plan.withheld {
-            self.control.retry_withheld.insert(run, reason);
+            self.record_retry_withheld(run, reason);
         }
         Ok(plan.state)
     }
@@ -192,7 +193,8 @@ impl Shard {
         state: &mut RunState,
     ) -> RuntimeResult<Result<(RuntimeJournalEvent, u64), RetryWithheld>> {
         let asked = matches!(state.frame.step_state(step), Ok(StepState::Asking));
-        let step_failed = fail_step(&mut state.frame, step);
+        let step_failed = fail_step(&mut state.frame, step)
+            && !crate::shard::helpers::timer::wait_without_successor(state, step);
         let (digest, attempt) = match retry_authority(state, step_failed) {
             Ok(authority) => authority,
             Err(reason) => return Ok(Err(reason)),
@@ -267,17 +269,21 @@ impl Shard {
         self.control.retry_withheld.get(&run).copied()
     }
 
-    fn reserve_retry_withheld_slot(&mut self, run: RunId) -> RuntimeResult<()> {
-        let reasons = &mut self.control.retry_withheld;
-        reasons
-            .try_reserve(1)
-            .map_err(|_| RuntimeError::ActiveRunCapacityExceeded {
+    fn reserve_retry_withheld_slot(&mut self) -> RuntimeResult<()> {
+        self.control.retry_withheld.try_reserve(1).map_err(|_| {
+            RuntimeError::ActiveRunCapacityExceeded {
                 capacity: self.max_active_runs,
-            })?;
+            }
+        })
+    }
+
+    /// Drops the oldest reason of a full table, only once the failure is durable.
+    fn record_retry_withheld(&mut self, run: RunId, reason: RetryWithheld) {
+        let reasons = &mut self.control.retry_withheld;
         if reasons.len() >= self.max_active_runs && !reasons.contains_key(&run) {
             let _oldest = reasons.shift_remove_index(0);
         }
-        Ok(())
+        reasons.insert(run, reason);
     }
 }
 

@@ -2,8 +2,9 @@ use super::bound_open::{check_decision_window, check_escalation_window};
 use super::errors::GateError;
 use super::receipt::compute_receipt_digest;
 use vb_core::manual_gate::{
-    ApprovalReceipt, ApproverId, GateDecision, GateDecisionInput, GateOutcome, GateOutcomeRecord,
-    ManualGate, RiskClass,
+    ApprovalReceipt, ApproverId, AuthorizationInput, AuthorizationKind, AuthorizationRefusal,
+    GateDecision, GateDecisionInput, GateOutcome, GateOutcomeRecord, ManualGate, RiskClass,
+    SeparationOfDuties, authorize,
 };
 
 fn reason_present(reason: &Option<String>) -> bool {
@@ -113,9 +114,74 @@ fn apply_decision(
 ) -> Result<(), GateError> {
     match input.decision {
         GateDecision::Approve => apply_approval(gate, requester, input, record),
-        GateDecision::Deny | GateDecision::RequestMoreEvidence => check_role(gate, input),
-        GateDecision::Delegate => apply_delegation(gate, input, record),
+        GateDecision::Deny | GateDecision::RequestMoreEvidence => {
+            authorize_decision(gate, requester, input)
+        }
+        GateDecision::Delegate => apply_delegation(gate, requester, input, record),
         GateDecision::BreakGlass => apply_break_glass(gate, requester, input, record),
+    }
+}
+
+/// The one authorization rule shared with receipt verification; see `vb_core` `authorize`.
+fn authorize_decision(
+    gate: &ManualGate,
+    requester: &ApproverId,
+    input: &GateDecisionInput,
+) -> Result<(), GateError> {
+    authorize(authorization_input(gate, requester, input))
+        .map_err(|refusal| refusal_error(gate, input, refusal))
+}
+
+fn refusal_error(
+    gate: &ManualGate,
+    input: &GateDecisionInput,
+    refusal: AuthorizationRefusal,
+) -> GateError {
+    match refusal {
+        AuthorizationRefusal::WrongRole => GateError::WrongRole {
+            required: gate.required_role.name().to_string(),
+            actual: input.approver_role.name().to_string(),
+        },
+        AuthorizationRefusal::ReasonRequired => GateError::ReasonRequired,
+        AuthorizationRefusal::EvidenceNotShown => GateError::EvidenceNotShown,
+        AuthorizationRefusal::SeparationOfDutiesViolation => GateError::SeparationOfDutiesViolation,
+        AuthorizationRefusal::BreakGlassNotAllowed => GateError::BreakGlassNotAllowed,
+        AuthorizationRefusal::BreakGlassJustificationRequired => {
+            GateError::BreakGlassJustificationRequired
+        }
+    }
+}
+
+const fn authorization_kind(decision: GateDecision) -> AuthorizationKind {
+    match decision {
+        GateDecision::Approve => AuthorizationKind::Approve,
+        GateDecision::BreakGlass => AuthorizationKind::BreakGlass,
+        GateDecision::Deny | GateDecision::RequestMoreEvidence | GateDecision::Delegate => {
+            AuthorizationKind::RoleOnly
+        }
+    }
+}
+
+fn authorization_input(
+    gate: &ManualGate,
+    requester: &ApproverId,
+    input: &GateDecisionInput,
+) -> AuthorizationInput {
+    AuthorizationInput {
+        kind: authorization_kind(input.decision),
+        high_risk: matches!(gate.risk, RiskClass::High),
+        separation_distinct: matches!(
+            gate.separation_of_duties,
+            SeparationOfDuties::DistinctFromRequester
+        ),
+        requester_is_approver: *requester == input.approver,
+        role_matches: input.approver_role == gate.required_role,
+        break_glass_allowed: gate.break_glass_allowed,
+        has_justification: reason_present(&input.break_glass_justification),
+        evidence_shown: input.evidence_shown,
+        evidence_required: gate.evidence_display_required(),
+        has_reason: reason_present(&input.reason),
+        reason_required: gate.approval_reason_required,
     }
 }
 
@@ -125,14 +191,7 @@ fn apply_approval(
     input: &GateDecisionInput,
     record: &mut GateOutcomeRecord,
 ) -> Result<(), GateError> {
-    check_role(gate, input)?;
-    if gate.approval_reason_required && !reason_present(&input.reason) {
-        return Err(GateError::ReasonRequired);
-    }
-    if gate.evidence_display_required() && !input.evidence_shown {
-        return Err(GateError::EvidenceNotShown);
-    }
-    check_separation(gate, requester, input)?;
+    authorize_decision(gate, requester, input)?;
     record.receipt = approval_receipt(gate, input, GateDecision::Approve)?;
     Ok(())
 }
@@ -165,10 +224,11 @@ fn approval_receipt(
 
 fn apply_delegation(
     gate: &ManualGate,
+    requester: &ApproverId,
     input: &GateDecisionInput,
     record: &mut GateOutcomeRecord,
 ) -> Result<(), GateError> {
-    check_role(gate, input)?;
+    authorize_decision(gate, requester, input)?;
     let target = input
         .delegated_to
         .clone()
@@ -189,18 +249,7 @@ fn apply_break_glass(
     input: &GateDecisionInput,
     record: &mut GateOutcomeRecord,
 ) -> Result<(), GateError> {
-    if !gate.break_glass_allowed {
-        return Err(GateError::BreakGlassNotAllowed);
-    }
-    if !reason_present(&input.break_glass_justification) {
-        return Err(GateError::BreakGlassJustificationRequired);
-    }
-    if matches!(gate.risk, RiskClass::High) && *requester == input.approver {
-        return Err(GateError::SeparationOfDutiesViolation);
-    }
-    if gate.evidence_display_required() && !input.evidence_shown {
-        return Err(GateError::EvidenceNotShown);
-    }
+    authorize_decision(gate, requester, input)?;
     record.break_glass = true;
     record.break_glass_justification = input.break_glass_justification.clone();
     record.receipt = approval_receipt(gate, input, GateDecision::BreakGlass)?;
@@ -237,27 +286,6 @@ fn timeout_record(context: GateRecordContext<'_>) -> GateOutcomeRecord {
         decided_at_ms: context.decided_at_ms,
         receipt: None,
     }
-}
-
-fn check_role(gate: &ManualGate, input: &GateDecisionInput) -> Result<(), GateError> {
-    if input.approver_role != gate.required_role {
-        return Err(GateError::WrongRole {
-            required: gate.required_role.name().to_string(),
-            actual: input.approver_role.name().to_string(),
-        });
-    }
-    Ok(())
-}
-
-fn check_separation(
-    gate: &ManualGate,
-    requester: &ApproverId,
-    input: &GateDecisionInput,
-) -> Result<(), GateError> {
-    if gate.separation_applies() && *requester == input.approver {
-        return Err(GateError::SeparationOfDutiesViolation);
-    }
-    Ok(())
 }
 
 pub fn evaluate_timeout(

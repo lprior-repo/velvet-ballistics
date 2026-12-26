@@ -1,3 +1,9 @@
+/// What a due timer resolves to once its authority is proven.
+enum TimerFireDisposition {
+    Fire(PendingTimer),
+    FailWithoutSuccessor,
+}
+
 impl Shard {
     fn validate_timer_authority(
         &self,
@@ -5,7 +11,7 @@ impl Shard {
         generation: u64,
         deadline: std::time::Instant,
         kind: PendingTimerKind,
-    ) -> RuntimeResult<PendingTimer> {
+    ) -> RuntimeResult<TimerFireDisposition> {
         let Some(current_timer) = self.pending_timer_get(run) else {
             return Err(RuntimeError::InvalidTimerFire);
         };
@@ -16,21 +22,38 @@ impl Shard {
             return Err(RuntimeError::InvalidTimerFire);
         }
         let state_ref = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
+        if crate::shard::helpers::timer::wait_fire_without_successor(state_ref, current_timer) {
+            // Replay refuses a step with no successor, so the due wait must
+            // end the run once, durably, instead of staying the shard's head.
+            return Ok(TimerFireDisposition::FailWithoutSuccessor);
+        }
         crate::shard::helpers::validate_timer_fire(state_ref, current_timer)?;
-        Ok(current_timer)
+        Ok(TimerFireDisposition::Fire(current_timer))
+    }
+
+    fn fail_wait_without_successor(&mut self, run: RunId) -> RuntimeResult<()> {
+        self.fail_suspended_run(run, &[])
     }
 
     /// An unanswered ask fails the run. Its checkpoint lets a retry ask again.
     fn handle_ask_timeout(&mut self, run: RunId, step: StepIdx) -> RuntimeResult<()> {
+        self.fail_suspended_run(run, &[RuntimeJournalEvent::AskTimedOut { run, step }])
+    }
+
+    /// Ends a run at the step its due timer suspended.
+    fn fail_suspended_run(
+        &mut self,
+        run: RunId,
+        prefix: &[RuntimeJournalEvent],
+    ) -> RuntimeResult<()> {
         self.reserve_checked_out_run_slot(run)?;
         self.reserve_terminal_run_slot(run)?;
         let state = self
             .run_state_get(run)
             .cloned()
             .ok_or(RuntimeError::RunNotFound)?;
-        let timed_out = [RuntimeJournalEvent::AskTimedOut { run, step }];
         let (failed, _within_budget) =
-            self.commit_run_failure_within_budget(run, &timed_out, step, &state)?;
+            self.commit_run_failure_within_budget(run, prefix, state.frame.pc(), &state)?;
         self.retire_failed_run(run, failed)?;
         self.apply(run, RuntimeEvent::Fail)
     }

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 use super::helpers::MagicValidationState;
 use super::impl_::{MAX_CLIENTS, SERVER_TOKEN};
+use super::listener_policy::{self, AcceptOutcome, AcceptStep};
 use super::{ClientConnection, ClosePolicy, IpcServer, IpcServerError, WorkflowResolver};
 use arrayvec::ArrayVec;
 use mio::{Interest, Token};
@@ -39,14 +40,25 @@ impl IpcServer {
         } else {
             self.effective_poll_timeout(timeout, super::now())
         };
-        self.poll
-            .poll(&mut self.events, timeout)
-            .map_err(|source| IpcServerError::PollFailed { source })?;
+        self.wait_for_events(timeout)?;
         self.record_events();
         self.accept_pending()?;
         self.service_clients(runtime, resolver)?;
         self.evict_idle_clients(super::now());
         Ok(())
+    }
+
+    /// A signal, a debugger or suspend and resume interrupts the wait without
+    /// any event. That is an empty turn, not a broken server.
+    fn wait_for_events(&mut self, timeout: Option<Duration>) -> Result<(), IpcServerError> {
+        match self.poll.poll(&mut self.events, timeout) {
+            Ok(()) => Ok(()),
+            Err(source) if source.kind() == std::io::ErrorKind::Interrupted => {
+                self.events.clear();
+                Ok(())
+            }
+            Err(source) => Err(IpcServerError::PollFailed { source }),
+        }
     }
 
     fn effective_poll_timeout(
@@ -106,30 +118,54 @@ impl IpcServer {
     }
 
     fn accept_pending(&mut self) -> Result<(), IpcServerError> {
-        if self.shutdown_requested || !self.accept_ready {
+        if self.shutdown_requested || !(self.accept_ready || self.accept_deferred) {
             return Ok(());
         }
+        self.accept_deferred = false;
         for _ in 0..MAX_CLIENTS {
-            match self.listener.accept() {
-                Ok((stream, _)) => self.admit_client(stream)?,
-                Err(source) if source.kind() == std::io::ErrorKind::WouldBlock => {
-                    self.accept_ready = false;
-                    break;
-                }
-                Err(source) if source.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(source) => return Err(IpcServerError::AcceptFailed { source }),
+            let accepted = self.listener.accept();
+            if !self.accept_step(accepted)? {
+                break;
             }
         }
         Ok(())
     }
 
-    fn admit_client(&mut self, stream: mio::net::UnixStream) -> Result<(), IpcServerError> {
+    fn accept_step(
+        &mut self,
+        accepted: std::io::Result<(mio::net::UnixStream, std::os::unix::net::SocketAddr)>,
+    ) -> Result<bool, IpcServerError> {
+        let step = listener_policy::next(accept_outcome(&accepted));
+        match (step, accepted) {
+            (AcceptStep::Admit, Ok((stream, _))) => {
+                self.admit_client(stream);
+                Ok(true)
+            }
+            (AcceptStep::Again, _) => Ok(true),
+            (AcceptStep::Stop, Err(source)) => Err(IpcServerError::AcceptFailed { source }),
+            (AcceptStep::Defer, Err(source)) => {
+                self.accept_ready = false;
+                self.accept_deferred = true;
+                self.last_client_error = Some(IpcServerError::AcceptFailed { source });
+                Ok(false)
+            }
+            _ => {
+                self.accept_ready = false;
+                Ok(false)
+            }
+        }
+    }
+
+    fn admit_client(&mut self, stream: mio::net::UnixStream) {
         if self.clients.len() >= MAX_CLIENTS {
             self.rejected_clients = self.rejected_clients.saturating_add(1);
             drop(stream);
-            return Ok(());
+            return;
         }
-        self.register_client(stream)
+        if let Err(error) = self.register_client(stream) {
+            self.rejected_clients = self.rejected_clients.saturating_add(1);
+            self.last_client_error = Some(error);
+        }
     }
 
     #[cfg(test)]
@@ -192,8 +228,7 @@ impl IpcServer {
             Ok(true) => self.remove_client(token),
             Ok(false) => {}
             Err(
-                error @ (IpcServerError::PollFailed { .. }
-                | IpcServerError::ResponseEncodeFailed
+                error @ (IpcServerError::ResponseEncodeFailed
                 | IpcServerError::ResponsePending
                 | IpcServerError::SubmissionFailed { .. }),
             ) => return Err(error),
@@ -231,6 +266,21 @@ impl IpcServer {
         {
             self.last_client_error = Some(IpcServerError::PollFailed { source });
         }
+    }
+}
+
+fn accept_outcome<T>(accepted: &std::io::Result<T>) -> AcceptOutcome {
+    use std::io::ErrorKind::{Interrupted, InvalidInput, WouldBlock};
+    const BAD_DESCRIPTOR: i32 = 9;
+    match accepted {
+        Ok(_) => AcceptOutcome::Accepted,
+        Err(source) => match source.kind() {
+            WouldBlock => AcceptOutcome::WouldBlock,
+            Interrupted => AcceptOutcome::Interrupted,
+            InvalidInput => AcceptOutcome::Broken,
+            _ if source.raw_os_error() == Some(BAD_DESCRIPTOR) => AcceptOutcome::Broken,
+            _ => AcceptOutcome::Failed,
+        },
     }
 }
 

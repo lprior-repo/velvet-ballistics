@@ -228,7 +228,7 @@ fn computed_composite_route_rejects_missing_handle_checkpoint() -> TestResult {
 }
 
 #[test]
-fn computed_composite_route_rejects_unsupported_node_error_routing() -> TestResult {
+fn a_failed_composite_step_stays_outside_owned_replay() -> TestResult {
     let source = b"version: velvet-ballistics/v1\nname: unsupported_composite_route\nwhen: {manual: {}}\nsteps:\n  - id: invoke\n    on_error: {handler: fallback}\n    do: {action: '0', with: {auth: 'ordinary', values: [3, 5]}}\n  - id: fallback\n    save: {output: alternate, value: '7'}\n  - id: fallback_done\n    finish: {result: '$alternate'}\n";
     let compiled = vb_compile::compile_workflow(source)?;
     let mut parts = compiled.to_parts();
@@ -253,15 +253,29 @@ fn computed_composite_route_rejects_unsupported_node_error_routing() -> TestResu
     };
     let workflow = vb_core::CompiledWorkflow::try_from_parts(parts)?;
 
-    ensure!(!vb_storage::recovery::is_owned_for_each_contract(&workflow))?;
+    // Naming a handler is no reason to refuse; a failure the replay cannot route is.
+    ensure!(vb_storage::recovery::is_owned_for_each_contract(&workflow))?;
+    let run = RunId::new(77_414);
     let accepted = vb_storage::JournalEvent::RunAccepted {
-        run: RunId::new(77_414),
+        run,
         seq: vb_storage::EventSeq::ZERO,
         workflow: workflow.digest(),
     };
+    let failed = vb_storage::JournalEvent::StepFailed {
+        run,
+        seq: vb_storage::EventSeq::new(1),
+        step: vb_core::StepIdx::new(u16::try_from(build_list_index)?),
+        attempt: 1,
+    };
     ensure!(
-        vb_storage::recovery::replay_owned_for_each(&[accepted], &workflow, &[], None)?.is_none(),
-        "unsupported routed composite nodes must stay outside deterministic owned replay"
+        vb_storage::recovery::replay_owned_for_each(&[accepted.clone()], &workflow, &[], None)?
+            .is_some(),
+        "an unused composite handler must not block owned replay"
+    )?;
+    ensure!(
+        vb_storage::recovery::replay_owned_for_each(&[accepted, failed], &workflow, &[], None)?
+            .is_none(),
+        "a failed composite must stay outside deterministic owned replay"
     )?;
     Ok(())
 }

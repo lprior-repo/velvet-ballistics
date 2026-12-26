@@ -30,6 +30,7 @@ impl Shard {
             cmd @ (ActivateOwnedSubmission { .. } | Recover { .. } | Resume { .. }) => {
                 self.dispatch_activation(cmd)
             }
+            cmd @ IpcCancel { .. } => self.dispatch_ipc_delivery(cmd),
             cmd @ (TimerFired { .. } | Cancel { .. } | Kill { .. } | Inspect { .. } | Shutdown) => {
                 self.dispatch_lifecycle(cmd)
             }

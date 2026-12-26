@@ -44,6 +44,24 @@ impl Shard {
         self.runtime_state_get(run).unwrap_or(RuntimeState::Running)
     }
 
+    /// A wait or an ask that is armed. Driving it again would journal a second start
+    /// and replace its authority. A pending action is different: its drive returns the
+    /// same ticket, so a resume is recorded and changes nothing else.
+    fn has_live_suspension(&self, run: RunId) -> bool {
+        self.pending_timer_get(run).is_some() || self.current_pending_ask_ticket(run).is_some()
+    }
+
+    /// Read-only compat check that a resume of a live suspension must pass,
+    /// since the drive that would have applied it is skipped.
+    fn gate_compat_for_resume(&self, run: RunId) -> RuntimeResult<()> {
+        let Some(journal) = self.journal.storage_journal() else {
+            return Ok(());
+        };
+        vb_storage::compat::gate_run_start(&journal, run)
+            .map(|_| ())
+            .map_err(|error| RuntimeError::compat_gate_blocked(run, error))
+    }
+
     fn append_resumed_event(&mut self, run: RunId) -> Result<u64, ResumeError> {
         if !self.is_run_tracked(run) {
             return Err(ResumeError::IncompleteHydration { run_id: run });

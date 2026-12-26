@@ -47,6 +47,27 @@ pub fn advance_after_timer_fire(
     Ok(())
 }
 
+/// A wait node with no successor cannot be advanced. Replay refuses such a
+/// step, so the live shard must fail the run rather than retry the fire.
+pub fn wait_fire_without_successor(
+    state: &crate::shard::types::RunState,
+    timer: PendingTimer,
+) -> bool {
+    timer.kind == PendingTimerKind::Wait && wait_without_successor(state, timer.step)
+}
+
+pub(crate) fn wait_without_successor(
+    state: &crate::shard::types::RunState,
+    step: vb_core::ids::StepIdx,
+) -> bool {
+    state.workflow.node(step).is_some_and(|node| {
+        matches!(
+            node.kind,
+            CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. }
+        ) && node.routing.next.step().is_none()
+    })
+}
+
 pub fn validate_timer_fire(
     state: &crate::shard::types::RunState,
     timer: PendingTimer,

@@ -182,7 +182,7 @@ INVARIANTS Prefix SubmitAck CancelAck AtomicStop Recovery Restored
 PROPERTY Progress
 CFG
 
-check_model IpcDispatch 256 192 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
+check_model IpcDispatch 264 198 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT RefusalNoOp
@@ -233,14 +233,15 @@ INVARIANT SequencePreconditions
 PROPERTY FiniteProgress
 CFG
 
-check_model ResumeBoundary 21 14 vb_runtime/tests/fixtures/resume_model.txt <<'CFG'
+check_model ResumeBoundary 24 16 vb_runtime/tests/fixtures/resume_model.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    Cases = {"success", "append-refusal", "drive-refusal", "already-running", "missing", "not-resumable", "gate-open"}
+    Cases = {"live-wait", "unarmed", "unarmed-append-refusal", "unarmed-drive-refusal", "already-running", "missing", "not-resumable", "gate-open"}
 INVARIANTS
     TypeOK
     AcceptedWasAttempted
     ResumeGuardsPreserveState
+    LiveSuspensionWritesNothing
     AppendRefusalRollsBackToResumable
     DriveFailureRollsBackToResumable
     RefusalPreservesAcceptedWrites
@@ -479,6 +480,76 @@ PROPERTIES
     StopSafety
     TickAllProgress
     ShutdownProgress
+CFG
+
+check_model GateAuthorization 15360 7680 vb_runtime/tests/fixtures/gate_authorization.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT NoSelfApproval
+INVARIANT OutcomeMatchesKernel
+CFG
+
+check_model LaneRearm 549 468 vb_core/tests/fixtures/lane_rearm.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Items = 3
+INVARIANT TypeOK
+INVARIANT RearmedLaneClean
+INVARIANT RunFailsOnlyUnhandled
+PROPERTY Progress
+CFG
+
+check_model ResumeWhileSuspended 35 28 vb_runtime/tests/fixtures/resume_while_suspended.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Scenarios = {"wait-live", "wait-due-no-successor", "ask-validated", "ask-unvalidated", "action-live", "unarmed", "gate-open"}
+INVARIANTS
+    TypeOK
+    AtMostOneLiveStep
+    AcknowledgedAnswerAuthoritative
+    LiveResumeJournalsNothing
+PROPERTIES
+    DueWaitConsumed
+    AcknowledgedAnswerApplies
+    Progress
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model StartupDiscovery 1029 686 vb_storage/tests/fixtures/startup_discovery.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Runs = {1, 2, 3}
+    MaxRows = 6
+    Rule = "new"
+INVARIANT TypeOK
+INVARIANT RefusalImpliesLiveOverflow
+INVARIANT CompleteWhenAccepted
+INVARIANT OverRunsAreFree
+PROPERTY Progress
+CFG
+
+check_model ReplayOrder 5202 2801 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT Agree
+CFG
+
+check_model DeliverySettlement 71 30 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK DropWroteNothing OnlyFaultStops FinishedRunsHaveARow
+PROPERTY QueueDrains
+CFG
+
+check_model StartupIsolation 3923 2359 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Runs = {r1, r2, r3}
+INVARIANTS TypeOK StopHasACause Isolation ExpiryHappensOnce
+PROPERTY Progress
+CFG
+
+check_model ListenerAccept 1017 288 vb_ipc/tests/fixtures/listener_accept.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS Clients = 3 Faults = 2
+INVARIANTS TypeOK NothingForgotten
+PROPERTY Served
 CFG
 
 if [[ $mode == --update-fixture ]]; then

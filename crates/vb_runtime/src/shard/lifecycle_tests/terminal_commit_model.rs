@@ -198,6 +198,14 @@ fn workflow(path: &str) -> Case<CompiledWorkflow> {
             Some(2),
             Some(2),
         ),
+        "wait" => node(
+            1,
+            CompiledNodeKind::WaitUntil {
+                deadline_slot: SlotIdx::new(1),
+            },
+            None,
+            None,
+        ),
         _ => node(1, action, Some(2), Some(2)),
     };
     tested.retry = (path == "retry").then_some(vb_core::workflow::CompiledRetryPolicy {
@@ -234,6 +242,7 @@ fn workflow(path: &str) -> Case<CompiledWorkflow> {
         tested,
     ];
     match path {
+        "wait" => {}
         "drive" => nodes.push(finish(2, 1)),
         "ask" => nodes.extend([
             node(
@@ -320,7 +329,7 @@ impl Replay {
     fn approach(&mut self) -> Case {
         let run = self.run;
         match self.path.as_str() {
-            "action" | "retry" | "ask" | "command" => {
+            "action" | "retry" | "ask" | "command" | "wait" => {
                 if let Some(state) = self.shard.run_state_get_mut(run)
                     && state.admission.is_none()
                 {
@@ -379,7 +388,7 @@ impl Replay {
         let mut limit = state.journal_bytes_written + room;
         if budget == "fits" && self.path != "retry" {
             limit = u64::MAX;
-        } else if self.path == "expiry" {
+        } else if matches!(self.path.as_str(), "expiry" | "wait") {
             limit -= 1;
         }
         let state = self
@@ -414,7 +423,7 @@ impl Replay {
                 };
                 self.shard.apply_action_completion(ticket, output)
             }
-            ("ask", _) => {
+            ("ask" | "wait", _) => {
                 let timer = self
                     .shard
                     .pending_timer_get(run)
@@ -698,6 +707,6 @@ fn terminal_commit_replays_tlc_commits() -> TestCaseResult {
             Ok(())
         },
     )?;
-    prop_assert_eq!((commits, mints), (86, 3));
+    prop_assert_eq!((commits, mints), (90, 3));
     Ok(())
 }

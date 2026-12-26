@@ -11,7 +11,7 @@ Routes == [AnswerAsk |-> "handle_answer_ask", CancelRun |-> "handle_cancel_run",
            UnknownCommand |-> "BadRequest"]
 Submissions == {"SubmitRun", "SubmitRunInline"}
 Scenarios(c) == CASE c \in Submissions -> {"empty", "mismatch", "unresolved", "resolved"}
-                  [] c = "CancelRun" -> {"empty", "active"}
+                  [] c = "CancelRun" -> {"empty", "active", "unknown"}
                   [] c = "UnknownCommand" -> {"empty", "malformed"}
                   [] OTHER -> {"empty", "valid"}
 VARIABLES command, scenario, path, pc, queue, active, stopped, response, serve
@@ -28,6 +28,7 @@ Reply == CASE command = "Health" -> "Healthy"
                   [] scenario = "unresolved" -> "WorkflowResolutionRequired"
                   [] OTHER -> IF command = "SubmitRun" THEN "AcceptedRun:71" ELSE "AcceptedRun:72"
            [] Cancel -> "AcceptedRun:41"
+           [] command = "CancelRun" /\ scenario = "unknown" -> "RuntimeErrorRunNotFound"
            [] scenario = "valid" /\ command = "InspectPendingAsk" -> "NoPendingAsk"
            [] scenario = "valid" /\ command \in {"InspectRun", "DrainTrace", "ListEvents", "SubmitBoundGateDecision"}
                 -> "RuntimeErrorRunNotFound"

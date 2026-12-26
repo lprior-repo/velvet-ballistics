@@ -1,0 +1,4 @@
+Failed|T|Pending
+Pending|F|Keep
+Succeeded|F|Pending
+Succeeded|T|Pending

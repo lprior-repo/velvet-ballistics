@@ -101,14 +101,17 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         accepted: VolatileRuntimeJournal::new(),
         attempted: Mutex::default(),
         refuse: match case {
-            "append-refusal" => Some("Resumed"),
-            "drive-refusal" => Some("WaitScheduled"),
+            "unarmed-append-refusal" => Some("Resumed"),
+            "unarmed-drive-refusal" => Some("WaitScheduled"),
             _ => None,
         },
         gates: Mutex::default(),
     });
     let mut config = small_config();
-    let waiting = matches!(case, "success" | "drive-refusal" | "append-refusal");
+    let waiting = matches!(
+        case,
+        "live-wait" | "unarmed" | "unarmed-append-refusal" | "unarmed-drive-refusal"
+    );
     if !waiting {
         config.step_budget_per_tick = 1;
     }
@@ -136,6 +139,10 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         _ if waiting => Some(RuntimeState::Resumable),
         _ => return Err(case.into()),
     };
+    if case.starts_with("unarmed") {
+        // Unarmed: the suspension has no live boundary, so resume must drive it.
+        let _removed_timer = shard.pending_timer_remove(RUN);
+    }
     assert_eq!(shard.runtime_state_get(RUN), initial, "{case}");
     assert!(shard.pending_action_get(RUN).is_none());
     assert_eq!(shard.pending_timer_get(RUN), timer_at(start, prior)?);
@@ -206,6 +213,7 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         Ok(receipt) if receipt.run_id == RUN => match receipt.status {
             ResumeStatus::Resumed => "Resumed",
             ResumeStatus::AlreadyRunning => "AlreadyRunning",
+            ResumeStatus::AlreadySuspended => "AlreadySuspended",
         },
         Err(ResumeError::RunIdNotFound { run_id: RUN }) => "NotFound",
         Err(ResumeError::NotResumable {
@@ -258,6 +266,6 @@ fn resume_model_replays_tlc_journal_outcomes() -> Check {
         let start = Instant::now();
         with_test_time(start, Some(1_000), || execute(row, start))?;
     }
-    assert_eq!(cases.len(), 7);
+    assert_eq!(cases.len(), 8);
     Ok(())
 }

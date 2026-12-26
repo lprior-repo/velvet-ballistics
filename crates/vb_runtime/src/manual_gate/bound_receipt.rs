@@ -3,8 +3,8 @@
 use super::errors::GateError;
 use super::receipt::verify_receipt;
 use vb_core::manual_gate::{
-    BoundApprovalReceipt, BoundManualGate, GateDecision, GateDigest, OperatorTrust, RiskClass,
-    SeparationOfDuties,
+    AuthorizationInput, AuthorizationKind, BoundApprovalReceipt, BoundManualGate, GateDecision,
+    GateDigest, OperatorTrust, RiskClass, SeparationOfDuties, authorize,
 };
 
 pub fn compute_bound_receipt_digest(
@@ -73,19 +73,32 @@ const fn trust_byte(trust: OperatorTrust) -> u8 {
 }
 
 fn receipt_respects_gate_policy(receipt: &BoundApprovalReceipt, gate: &BoundManualGate) -> bool {
-    match receipt.receipt.decision {
-        GateDecision::Approve => {
-            receipt.approver_role == gate.gate.required_role
-                && (!gate.gate.separation_applies()
-                    || receipt.requester != receipt.receipt.approver)
+    let kind = match receipt.receipt.decision {
+        GateDecision::Approve => AuthorizationKind::Approve,
+        GateDecision::BreakGlass => AuthorizationKind::BreakGlass,
+        GateDecision::Deny | GateDecision::RequestMoreEvidence | GateDecision::Delegate => {
+            return false;
         }
-        GateDecision::BreakGlass => {
-            gate.gate.break_glass_allowed
-                && (!matches!(gate.gate.risk, RiskClass::High)
-                    || receipt.requester != receipt.receipt.approver)
-        }
-        GateDecision::Deny | GateDecision::RequestMoreEvidence | GateDecision::Delegate => false,
-    }
+    };
+    authorize(AuthorizationInput {
+        kind,
+        high_risk: matches!(gate.gate.risk, RiskClass::High),
+        separation_distinct: matches!(
+            gate.gate.separation_of_duties,
+            SeparationOfDuties::DistinctFromRequester
+        ),
+        requester_is_approver: receipt.requester == receipt.receipt.approver,
+        role_matches: receipt.approver_role == gate.gate.required_role,
+        break_glass_allowed: gate.gate.break_glass_allowed,
+        // A receipt records no justification, reason or evidence display; evaluation
+        // checked those before the receipt existed, so only the policy facts remain here.
+        has_justification: true,
+        evidence_shown: true,
+        evidence_required: false,
+        has_reason: true,
+        reason_required: false,
+    })
+    .is_ok()
 }
 
 pub fn verify_bound_receipt(

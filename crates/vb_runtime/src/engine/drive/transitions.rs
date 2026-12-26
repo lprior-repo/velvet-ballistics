@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use vb_core::engine::{EngineError, StepBudget};
+use vb_core::engine::{EngineError, LaneRearm, StepBudget, lane_rearm};
 use vb_core::frame::{RunFrame, StepState};
 use vb_core::ids::StepIdx;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow};
@@ -152,19 +152,94 @@ fn concurrent_lane_rearm(
     if run.pc() != body || body > step.pc {
         return Ok(());
     }
-    for raw in body.get()..=step.pc.get() {
+    let rearm = lane_rearm_plan(plan, run, body, step.pc)?;
+    apply_lane_rearm(plan, run, body, step.pc, &rearm)
+}
+
+// Every decision is made against the states as they were on entry: a handler can sit
+// before its failed step, so no step is re-armed until the whole plan is known.
+fn lane_rearm_plan(
+    plan: &CompiledWorkflow,
+    run: &RunFrame,
+    body: StepIdx,
+    lane_end: StepIdx,
+) -> RuntimeEngineResult<Vec<(StepIdx, StepState)>> {
+    let mut rearm = Vec::new();
+    for raw in body.get()..=lane_end.get() {
         let lane_step = StepIdx::new(raw);
-        if lane_step != body
-            && run
+        if lane_decision(plan, run, lane_step, body, lane_end)? == LaneRearm::Pending {
+            let state = run
                 .step_state(lane_step)
-                .map_err(RuntimeEngineError::Core)?
-                == StepState::Succeeded
-        {
+                .map_err(RuntimeEngineError::Core)?;
+            rearm.push((lane_step, state));
+        }
+    }
+    Ok(rearm)
+}
+
+fn apply_lane_rearm(
+    plan: &CompiledWorkflow,
+    run: &mut RunFrame,
+    body: StepIdx,
+    lane_end: StepIdx,
+    rearm: &[(StepIdx, StepState)],
+) -> RuntimeEngineResult<()> {
+    for &(lane_step, state) in rearm {
+        if state == StepState::Failed {
+            run.rearm_handled_lane_failure(plan, body, lane_end, lane_step)
+                .map_err(RuntimeEngineError::Core)?;
+        } else {
             run.mark_pending(lane_step)
                 .map_err(RuntimeEngineError::Core)?;
         }
     }
     Ok(())
+}
+
+fn lane_decision(
+    plan: &CompiledWorkflow,
+    run: &RunFrame,
+    lane_step: StepIdx,
+    body: StepIdx,
+    lane_end: StepIdx,
+) -> RuntimeEngineResult<LaneRearm> {
+    let state = run
+        .step_state(lane_step)
+        .map_err(RuntimeEngineError::Core)?;
+    if lane_step == body && state == StepState::Succeeded {
+        return Ok(LaneRearm::Keep);
+    }
+    let handled = handled_inside_lane(plan, run, lane_step, body, lane_end)?;
+    match lane_rearm(state, handled) {
+        LaneRearm::Refuse => Err(RuntimeEngineError::Core(
+            EngineError::InternalInvariantViolation {
+                reason: "unhandled failure inside a concurrent lane".into(),
+            },
+        )),
+        decision => Ok(decision),
+    }
+}
+
+fn handled_inside_lane(
+    plan: &CompiledWorkflow,
+    run: &RunFrame,
+    failed: StepIdx,
+    body: StepIdx,
+    lane_end: StepIdx,
+) -> RuntimeEngineResult<bool> {
+    if run.step_state(failed).map_err(RuntimeEngineError::Core)? != StepState::Failed {
+        return Ok(false);
+    }
+    let node = plan
+        .node(failed)
+        .ok_or(EngineError::InvalidProgramCounter { step: failed })?;
+    let Some(handler) = node.routing.error.handler() else {
+        return Ok(false);
+    };
+    if handler < body || handler > lane_end {
+        return Ok(false);
+    }
+    Ok(run.step_state(handler).map_err(RuntimeEngineError::Core)? == StepState::Succeeded)
 }
 
 fn concurrent_foreach_body(

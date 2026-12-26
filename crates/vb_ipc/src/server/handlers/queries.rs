@@ -12,7 +12,7 @@ pub fn handle_cancel_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
         return IpcResponse::BadRequest;
     };
 
-    match runtime.cancel_run(run_id) {
+    match runtime.cancel_run_from_ipc(run_id) {
         Ok(()) => IpcResponse::AcceptedRun {
             run_id: run_id.get(),
         },

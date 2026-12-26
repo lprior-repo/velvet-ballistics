@@ -30,15 +30,13 @@ impl ManualGate {
 
     #[must_use]
     pub const fn separation_applies(&self) -> bool {
-        match self.risk {
-            RiskClass::High => true,
-            RiskClass::Low | RiskClass::Medium => {
-                matches!(
-                    self.separation_of_duties,
-                    SeparationOfDuties::DistinctFromRequester
-                )
-            }
-        }
+        super::separation_applies(
+            matches!(self.risk, RiskClass::High),
+            matches!(
+                self.separation_of_duties,
+                SeparationOfDuties::DistinctFromRequester
+            ),
+        )
     }
 
     #[must_use]

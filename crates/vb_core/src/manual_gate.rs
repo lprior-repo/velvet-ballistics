@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod approver;
+mod authorization;
 mod binding;
 mod bound;
 mod decision;
@@ -11,6 +12,8 @@ mod receipt;
 mod record;
 
 pub use approver::{ApproverId, ApproverRole, MAX_APPROVER_TEXT_LEN};
+pub(crate) use authorization::separation_applies;
+pub use authorization::{AuthorizationInput, AuthorizationKind, AuthorizationRefusal, authorize};
 pub use binding::GateBinding;
 pub use bound::{BoundApprovalReceipt, BoundGateOutcomeRecord, BoundManualGate, OpeningSeq};
 pub use decision::GateDecisionInput;

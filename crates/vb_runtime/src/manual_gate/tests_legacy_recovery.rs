@@ -196,3 +196,28 @@ fn reconstruct_preserves_legacy_requester_divergence() -> proptest::test_runner:
     proptest::prop_assert_eq!(reconstruct_open_gates(&[opened, decision])?.len(), 0);
     Ok(())
 }
+
+#[test]
+fn recovery_refuses_journaled_self_break_glass_on_low_risk_gate()
+-> proptest::test_runner::TestCaseResult {
+    let mut lax = gate()?;
+    lax.risk = RiskClass::Low;
+    lax.separation_of_duties = SeparationOfDuties::Disabled;
+    let mut own = input(GateDecision::BreakGlass)?;
+    own.break_glass_justification = Some("prod is down".to_string());
+    own.approver = person("bob")?;
+    let record = evaluate_decision(&lax, 0, &person("bob")?, &own)?;
+    let mut strict = lax.clone();
+    strict.separation_of_duties = SeparationOfDuties::DistinctFromRequester;
+    let journal = vec![
+        gate_opened_event(strict, 0, person("bob")?, vb_storage::EventSeq::new(1)),
+        gate_decision_event(lax.run, vb_storage::EventSeq::new(2), record),
+    ];
+    let Err(err) = reconstruct_open_gates(&journal) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "self break-glass was accepted on recovery",
+        ));
+    };
+    proptest::prop_assert_eq!(err, GateError::ReplaySeparationViolation { gate: 7 });
+    Ok(())
+}

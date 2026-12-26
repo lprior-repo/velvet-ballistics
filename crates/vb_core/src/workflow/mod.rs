@@ -40,11 +40,15 @@ mod concurrent_group_frame_bound;
 #[path = "concurrent/peaks.rs"]
 mod concurrent_peaks;
 mod ir_profile;
+mod plan_successors;
+mod step_edge;
 pub(crate) use compiled::resolved_error_slot;
 pub use compiled::{
     CompiledWorkflow, ConcurrentRequirements, VersionedWorkflowParts, WorkflowIrV2,
 };
-pub use ir_profile::WorkflowIrProfile;
+pub use ir_profile::{WorkflowIrProfile, profile_for_parts, try_from_parts_detected};
+pub use plan_successors::{control_successors, plan_step_transition_allowed};
+pub use step_edge::step_edge_allowed;
 
 mod cursor_ownership;
 mod input_constraints;
