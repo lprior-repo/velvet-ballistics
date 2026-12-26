@@ -6,10 +6,10 @@ use vb_core::ids::{ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::limits::MAX_VALUE_STORE_BYTES;
 use vb_core::value_store::{list_bytes, text_bytes};
 use vb_core::workflow::{
-    CompiledNodeKind as K, CompiledWorkflow, ConstValue, ExprOp, ExprProgram, ResourceContract,
-    WorkflowParts, node,
+    CompiledNodeKind as K, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts,
+    node,
 };
-use vb_core::{CoreError, ValueStore};
+use vb_core::{ConstValue, CoreError, ValueStore};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -141,7 +141,7 @@ fn replay_submit(before: u64, outcome: &str, after: u64) -> TestResult {
     let mut shard = shard()?;
     shard.set_value_bytes_limit(limit)?;
     for run in 0..before / 3 {
-        submit(&mut shard, run, copying()?)?;
+        submit(&mut shard, run + 1, copying()?)?;
     }
     assert_eq!(shard.value_bytes_reserved(), (before * UNIT, limit));
     let result = submit(&mut shard, 9, copying()?);
@@ -223,14 +223,11 @@ fn a_plan_without_copies_or_loops_reserves_what_it_builds() -> TestResult {
     assert_eq!(reserved_bytes(&counting()?), list_bytes(1));
     let mut parts = counting()?.to_parts();
     parts.input_slots = Box::from([vb_core::CompiledInputSlot {
-        slot: SlotIdx::new(0),
+        slot: SlotIdx::new(3),
         kind: vb_core::InputSlotKind::List,
         constraint: vb_core::CompiledInputConstraint::required(),
     }]);
-    if let Some(first) = parts.nodes.first_mut() {
-        first.kind = K::Nop;
-        first.output = None.into();
-    }
+    parts.slot_count = 4;
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     assert_eq!(reserved_bytes(&workflow), MAX_VALUE_STORE_BYTES);
     Ok(())

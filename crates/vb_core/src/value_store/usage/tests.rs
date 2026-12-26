@@ -24,13 +24,16 @@ fn restores_equal(store: &ValueStore) -> TestResult {
 #[test]
 fn charges_cover_the_size_of_the_stored_types() {
     let item = size_of::<SlotValue>() + size_of::<Taint>();
-    assert!(u64::try_from(item) <= Ok(LIST_ITEM_BYTES));
+    assert!(u64::try_from(item).is_ok_and(|item| item <= LIST_ITEM_BYTES));
     // The field, then both indexes at twice their size: a hash, the key, the
     // value and two table positions with a control byte each.
     let value_bucket = 8 + size_of::<(crate::SymbolId, SlotValue)>().next_multiple_of(8);
     let taint_bucket = 8 + size_of::<(crate::SymbolId, Taint)>().next_multiple_of(8);
     let field = size_of::<ObjectField>() + 2 * (value_bucket + taint_bucket) + 2 * 2 * 9;
-    assert!(u64::try_from(field) <= Ok(OBJECT_FIELD_BYTES), "{field}");
+    assert!(
+        u64::try_from(field).is_ok_and(|field| field <= OBJECT_FIELD_BYTES),
+        "{field}"
+    );
 }
 
 #[test]
