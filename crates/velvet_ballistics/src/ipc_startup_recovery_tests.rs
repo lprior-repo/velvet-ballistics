@@ -472,8 +472,7 @@ fn admit_rows(
 fn new_submissions_follow_the_live_runs_and_are_strict_when_those_differ() -> TestResult {
     let dir = tempfile::tempdir()?;
     let service = startup_service(dir.path())?;
-    let seed =
-        |run, live, policy| seed_startup_run_with_policy(&service, RunId::new(run), live, policy);
+    let seed = |run, live, policy| admit_rows(&service, RunId::new(run), live, policy);
     check_assert_eq!(
         detect_admission_policy(&service.journal)?,
         RuntimePolicy::Strict
