@@ -17,6 +17,14 @@ pub(crate) fn cmd_submit(
     durability: DurabilityMode,
     output: OutputFormat,
 ) -> ExitCode {
+    if durability == DurabilityMode::None {
+        write_failure_message(
+            "durability none cannot be submitted: a stored run needs strict or journaled",
+            output,
+            CliExitCode::ValidationFailed,
+        );
+        return CliExitCode::ValidationFailed.into();
+    }
     let prepared = match prepare_submission(workflow, input_bin, durability, output) {
         Ok(prepared) => prepared,
         Err(code) => return code,
