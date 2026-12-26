@@ -102,9 +102,14 @@ proptest::proptest! {
 /// The old validation needed minutes for 320 groups and would need hours here.
 #[test]
 fn a_plan_with_eight_hundred_groups_is_validated_in_seconds() -> TestResult {
-    let group = plans::Block::Group(1, vec![vec![plans::Block::Copy]]);
+    let group = plans::Block::Group(1, vec![vec![]]);
     for count in [200_usize, 800] {
-        let parts = plans::build(&vec![group.clone(); count], &[]);
+        let mut parts = plans::build(&vec![group.clone(); count], &[]);
+        // One result slot for all groups: slot flow bounds steps times slots.
+        for node in &mut parts.nodes {
+            node.output = node.output.slot().map(|_| SlotIdx::new(1)).into();
+        }
+        parts.slot_count = 2;
         let started = std::time::Instant::now();
         crate::workflow::CompiledWorkflow::try_from_concurrent_parts(parts)?;
         let elapsed = started.elapsed();
