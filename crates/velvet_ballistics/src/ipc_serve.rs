@@ -126,7 +126,7 @@ fn report_startup(report: &mut startup::StartupReport) {
         errln!(
             "run {} was not resumed and stays as it is in the journal: {}",
             skipped.run.get(),
-            skipped.reason
+            skipped.cause()
         );
     }
 }

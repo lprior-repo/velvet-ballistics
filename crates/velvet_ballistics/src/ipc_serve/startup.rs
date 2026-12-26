@@ -23,6 +23,19 @@ pub(super) struct SetAsideRun {
     pub(super) reason: RuntimeError,
 }
 
+impl SetAsideRun {
+    /// The reason in words. A record that does not decode came from a read, although
+    /// the runtime carries every storage error as a failed append.
+    pub(super) fn cause(&self) -> String {
+        match &self.reason {
+            RuntimeError::StorageJournalAppend { source } => {
+                format!("a stored record cannot be used: {source}")
+            }
+            other => other.to_string(),
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct StartupReport {
     pub(super) available_names: AvailableNames,

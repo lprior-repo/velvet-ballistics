@@ -120,7 +120,7 @@ fn damaged_runs_are_named_and_every_other_run_is_finished() -> TestResult {
         let said = serve(dir.path(), socket)?;
         for (place, run) in runs.iter().enumerate() {
             let named = said.contains(&format!("run {} was not resumed", run.get()));
-            if named != matches!(place, 1 | 3) {
+            if named != matches!(place, 1 | 3) || said.contains("append failed") {
                 return Err(format!("run {run:?} named {named}: {said}").into());
             }
         }
