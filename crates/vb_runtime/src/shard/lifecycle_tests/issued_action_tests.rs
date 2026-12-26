@@ -81,7 +81,7 @@ fn issued_under(
     budget.max_action_tickets = tickets;
     budget.max_cost_units = cost;
     let mut store = vb_core::ValueStore::new();
-    let list = store.insert_list((0..items).map(SlotValue::I64).collect())?;
+    let list = store.insert_list((0..items).map(SlotValue::I64).collect::<Vec<_>>())?;
     let mut frame = vb_core::new_run_frame(run, &workflow)?;
     frame.write_slot(SlotIdx::ZERO, SlotValue::List(list))?;
     let digest = workflow.digest();
