@@ -225,12 +225,12 @@ fn reject_wrong_activation(
         .ok_or("missing durable wait failure")?;
     *step = timer;
     let (_dir, reopened, runtime) = scratch_store(workflow, &wrong, &[], retained)?;
-    let result = runtime.recover_product(RUN);
-    ensure!(
-        matches!(&result, Err(vb_runtime::RuntimeError::Recovery { error })
-            if error.contains("replay blocked by non-deterministic")
-        ),
-        "wrong activation must not authorize recovery: {result:?}"
+    try_assert_eq!(
+        runtime.recover_and_resume(RUN),
+        Err(vb_runtime::RuntimeError::RecoveryCannotResume {
+            reason: String::from("execution_accounting_unproven"),
+        }),
+        "wrong activation must not authorize recovery"
     )?;
     try_assert_eq!(reopened.events_for_run_full(RUN)?, wrong)?;
     Ok(())
