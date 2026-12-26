@@ -1,4 +1,7 @@
-use super::{ActionReplayTracker, ActionScheduleEvidence, RecoveryError, RecoveryResult};
+use super::{
+    ActionReplayTracker, ActionScheduleEvidence, RecoveryError, RecoveryResult,
+    action_record_kernel,
+};
 use crate::retry_timer::RetryTimerV1;
 #[path = "invocation_kernel.rs"]
 mod invocation_kernel;
@@ -68,20 +71,19 @@ impl ActionReplayTracker {
         timer.validate().map_err(|_| invalid(timer.failed_ticket))?;
         let ticket = timer.failed_ticket;
         let key = (ticket.action, ticket.step);
-        if !self.failed.contains(&key)
-            || self.completed.contains(&key)
-            || self
-                .scheduled_tickets
-                .get(&key)
-                .is_none_or(|old| old.ticket != ticket)
-        {
+        if !action_record_kernel::may_grant_retry(
+            self.failed.contains(&key),
+            self.completed.contains(&key),
+            action_record_kernel::compare(
+                self.scheduled_tickets
+                    .get(&key)
+                    .map(|old| old.ticket == ticket),
+            ),
+            self.retry_attempts.contains_key(&key),
+        ) {
             return Err(invalid(ticket));
         }
-        let std::collections::hash_map::Entry::Vacant(grant) = self.retry_attempts.entry(key)
-        else {
-            return Err(invalid(ticket));
-        };
-        grant.insert(timer.next_attempt);
+        self.retry_attempts.insert(key, timer.next_attempt);
         Ok(())
     }
 

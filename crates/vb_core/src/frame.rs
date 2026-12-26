@@ -5,6 +5,7 @@ use crate::ids::{RunId, SlotIdx, StepIdx};
 use crate::value::{SlotCell, SlotValue, Taint};
 
 mod checkpoint;
+mod dimensions;
 mod handled_failure_rearm;
 mod lane_handled_rearm;
 mod rearm_bounds;

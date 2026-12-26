@@ -214,6 +214,17 @@ kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kern
     '    settled && continues && dispatches && crossed
 }' '    settled && continues && dispatches
 }' 'no loop is needed'
+kernel_mutant action_record vb_storage/src/recovery/action_record_kernel.rs \
+    '        (_, Held::Nothing) if resolved => Verdict::Blocked,
+' '' 'a failed action is completed'
+kernel_mutant action_record vb_storage/src/recovery/action_record_kernel.rs \
+    'matches!(schedule, Held::Same) && !granted' 'matches!(schedule, Held::Same)' 'a retry is granted twice'
+kernel_mutant run_frame_invariant vb_core/src/frame/dimensions.rs \
+    '    } else if first >= steps {' '    } else if first > steps {' 'a run starts after its last step'
+kernel_mutant replay_push_limit vb_storage/src/journal/replay/push_limit.rs \
+    '    if held < limit {' '    if held <= limit {' 'one row over the replay limit'
+kernel_mutant batch_bytes vb_storage/src/batch/stage_guard.rs \
+    'if total > max =>' 'if total > max && held > 0 =>' 'an oversized first row is staged'
 kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_values.rs \
     'None => previous,
     }' 'None => None,
@@ -274,6 +285,16 @@ caller_mutant vb_storage/src/recovery/retry_authority.rs 'same_ticket: *ticket =
 caller_mutant vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
     'result = body_values::keep_last(result, candidate);' 'result = body_values::keep_last(None, candidate);' \
     emit_typed_body_inner 'a body forgets its earlier value'
+
+caller_mutant vb_storage/src/recovery/types/replay.rs 'action_record_kernel::complete(schedule, completion, resolved)' \
+    'action_record_kernel::complete(schedule, completion, false)' mark_completed_envelope_effect 'a finished action completes again'
+caller_mutant vb_core/src/frame/parts/impl_001_construct.rs '            self.slot_count,
+        );' '            slot_count,
+        );' reinitialize 'a frame is reused with another number of slots'
+caller_mutant vb_storage/src/journal/replay.rs 'push_limit::push(current_len, limit.max_events())' \
+    'push_limit::push(0, limit.max_events())' classify_replay_push_len 'the replay limit never counts'
+caller_mutant vb_storage/src/batch/append_event.rs 'stage_guard::grow(self.staged_bytes,' \
+    'stage_guard::grow(0,' staged_bytes_with 'a batch forgets what it holds'
 
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"

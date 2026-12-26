@@ -194,6 +194,14 @@ verify_kernel error_parity vb_compile/src/mod_compile_lowering/canonical_branch_
     vb_compile/src/mod_compile_lowering/generic_body_values.rs \
     production::keep_last production::strip_type production::checked_sum
 
+verify_kernel action_record vb_storage/src/recovery/types/replay.rs vb_storage/src/recovery/action_record_kernel.rs \
+    record::compare record::schedule record::complete record::may_grant_retry replay
+verify_kernel run_frame_invariant vb_core/src/frame.rs vb_core/src/frame/dimensions.rs \
+    dimensions::fresh dimensions::reuse serve
+verify_kernel replay_push_limit vb_storage/src/journal/replay.rs vb_storage/src/journal/replay/push_limit.rs \
+    push_limit::push read_rows
+verify_kernel batch_bytes vb_storage/src/batch/mod.rs vb_storage/src/batch/stage_guard.rs stage_guard::grow stage
+
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
