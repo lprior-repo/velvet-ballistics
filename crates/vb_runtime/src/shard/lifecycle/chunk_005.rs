@@ -31,17 +31,7 @@ impl Shard {
         ticket: ActionTicket,
     ) -> RuntimeResult<(ActionTicket, StepIdx)> {
         let step = state.frame.pc();
-        let capacity = match crate::shard::helpers::retry_policy_after_action(state, ticket.step) {
-            Ok(policy) => policy.max_attempts,
-            Err(RuntimeError::UnsupportedOperation {
-                operation: "retry_metadata_missing",
-            }) => ticket.capacity,
-            Err(error) => return Err(error),
-        };
-        let ticket = crate::shard::helpers::normalize_scheduled_ticket(
-            state,
-            ActionTicket { capacity, ..ticket },
-        )?;
+        let ticket = crate::shard::helpers::scheduled_ticket(state, ticket)?;
         crate::shard::helpers::record_scheduled_attempt(state, ticket);
         Ok((ticket, step))
     }

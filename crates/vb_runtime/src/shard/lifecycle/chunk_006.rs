@@ -11,7 +11,7 @@ impl Shard {
         self.drive_run(run)
     }
 
-    fn next_pending_run(&self) -> Option<RunId> {
+    pub(super) fn next_pending_run(&self) -> Option<RunId> {
         self.active_runs_iter().find_map(|(&run, state)| {
             let step = state.frame.pc();
             let step_state = state.frame.step_state(step);

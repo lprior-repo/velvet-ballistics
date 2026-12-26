@@ -1,3 +1,6 @@
+/// The record headers and the RunFailed row that share the batch of a denial.
+const GATE_DECISION_BATCH_ROOM: u64 = 4_096;
+
 type GateFailureAppend<R> = fn(
     &dyn crate::journal::RuntimeJournal,
     R,
@@ -24,6 +27,7 @@ impl Shard {
         self.reserve_journal_sequence_slot(run)?;
 
         let event_bytes = Self::gate_decision_event_bytes(&record, seq)?;
+        Self::check_gate_decision_size(gate, event_bytes)?;
         let projected = self
             .run_state_get(run)
             .map(|state| state.journal_bytes_written)
@@ -67,6 +71,25 @@ impl Shard {
         )
     }
 
+    /// Refuses a decision the journal cannot hold, before anything is written.
+    pub(crate) fn check_gate_decision_size(
+        gate: vb_core::manual_gate::GateId,
+        bytes: u64,
+    ) -> crate::RuntimeResult<()> {
+        let max = u64::from(vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+            .saturating_sub(GATE_DECISION_BATCH_ROOM);
+        if bytes > max {
+            return Err(crate::RuntimeError::GateEvaluationFailed {
+                source: crate::manual_gate::GateError::DecisionTooLarge {
+                    gate: gate.get(),
+                    bytes,
+                    max,
+                },
+            });
+        }
+        Ok(())
+    }
+
     fn append_gate_failure_pair<R>(
         &mut self,
         run: vb_core::ids::RunId,
@@ -80,6 +103,7 @@ impl Shard {
         let next = Self::checked_next_seq(run_failed_seq)?;
         self.reserve_journal_sequence_slot(run)?;
         let bytes = decision_bytes(&record, seq)?;
+        Self::check_gate_decision_size(gate, bytes)?;
         let Some((projected, attempt)) =
             self.project_gate_failure(run, gate, run_failed_seq, bytes)?
         else {

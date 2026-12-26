@@ -1,3 +1,5 @@
+use crate::shard::turn::{PATIENCE, Waiting, WorkClass, next_class, passed_after};
+
 impl Shard {
     pub fn advance_clock_to(&mut self, new_tick: TimerTick) -> RuntimeResult<()> {
         if new_tick < self.control.current_tick {
@@ -52,14 +54,8 @@ impl Shard {
         guard.tick()
     }
 
-    fn drive_one_ready_run(&mut self) -> RuntimeResult<()> {
-        let now = crate::shard::helpers::timer::monotonic_now();
-        let Some(timer) = self.run_aggregate.pending_timer_due_peek(now) else {
-            return self.drive_one_pending_run();
-        };
-        self.handle_timer(timer.run, timer.generation, timer.deadline, timer.kind)
-    }
-
+    /// Serves one piece of waiting work. No kind of work can keep another one from
+    /// being served: `next_class` bounds how often each gives way.
     fn tick_inner(&mut self) -> RuntimeResult<bool> {
         self.command_queue.require_unfenced()?;
         if self.control.shutting_down {
@@ -68,8 +64,37 @@ impl Shard {
 
         self.expire_overdue_run_lifetime()?;
 
+        let due = self.due_timer();
+        let waiting = Waiting {
+            command: !self.command_queue.is_empty(),
+            timer: due.is_some(),
+            run: self.next_pending_run().is_some(),
+        };
+        let class = next_class(self.control.passed, waiting, PATIENCE);
+        self.control.passed = passed_after(self.control.passed, waiting, class);
+        match class {
+            Some(WorkClass::Command) => self.serve_command(),
+            Some(WorkClass::Timer) => self.serve_due_timer().map(|()| true),
+            Some(WorkClass::Run) => self.drive_one_pending_run().map(|()| true),
+            None => Ok(true),
+        }
+    }
+
+    fn due_timer(&self) -> Option<crate::shard::timer_wheel::TimerEntry> {
+        self.run_aggregate
+            .pending_timer_due_peek(crate::shard::helpers::timer::monotonic_now())
+    }
+
+    fn serve_due_timer(&mut self) -> RuntimeResult<()> {
+        let Some(timer) = self.due_timer() else {
+            return Ok(());
+        };
+        self.handle_timer(timer.run, timer.generation, timer.deadline, timer.kind)
+    }
+
+    /// Runs the oldest queued command and nothing else.
+    fn serve_command(&mut self) -> RuntimeResult<bool> {
         let Some(queued) = self.command_queue.pop_queued() else {
-            self.drive_one_ready_run()?;
             return Ok(true);
         };
         let pending_run = queued.command.run_id();

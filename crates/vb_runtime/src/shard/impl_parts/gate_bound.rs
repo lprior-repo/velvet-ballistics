@@ -74,6 +74,7 @@ impl Shard {
         let next = Self::checked_next_seq(seq)?;
         self.reserve_journal_sequence_slot(run)?;
         let event_bytes = Self::gate_decision_bound_event_bytes(&record, seq)?;
+        Self::check_gate_decision_size(record.record.gate, event_bytes)?;
         let projected = self.projected_bound_gate_bytes(run, record.record.gate, event_bytes)?;
         if self.bound_gate_journal_exceeds_budget(run, projected)? {
             return Err(crate::RuntimeError::GateJournalBudgetExceeded {
@@ -131,7 +132,7 @@ impl Shard {
     }
 
     #[cold]
-    fn gate_decision_bound_event_bytes(
+    pub(crate) fn gate_decision_bound_event_bytes(
         record: &vb_core::manual_gate::BoundGateOutcomeRecord,
         seq: vb_storage::EventSeq,
     ) -> crate::RuntimeResult<u64> {

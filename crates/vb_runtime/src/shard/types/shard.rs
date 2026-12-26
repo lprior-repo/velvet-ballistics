@@ -37,9 +37,11 @@ pub struct Shard {
 pub(crate) struct ShardControlState {
     pub(super) inspect_response: Option<InspectResponse>,
     pub(super) shutting_down: bool,
+    pub(crate) drain_unfinished: bool,
     pub(super) current_tick: TimerTick,
     pub(crate) completion_capture: crate::runtime::completion_observation::CompletionCapture,
     pub(super) last_lifetime_expiry: Option<(RunId, u64)>,
+    pub(crate) passed: crate::shard::turn::Passed,
 }
 
 impl ShardControlState {
@@ -47,10 +49,12 @@ impl ShardControlState {
         Self {
             inspect_response: None,
             shutting_down: false,
+            drain_unfinished: false,
             current_tick: TimerTick::new(0),
             completion_capture: crate::runtime::completion_observation::CompletionCapture::default(
             ),
             last_lifetime_expiry: None,
+            passed: crate::shard::turn::Passed::default(),
         }
     }
 }

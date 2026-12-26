@@ -323,3 +323,34 @@ fn report_bounds_details_without_losing_actual_totals() -> proptest::test_runner
 
 #[path = "shutdown_failure_tests.rs"]
 mod failure_tests;
+
+#[test]
+fn a_shutdown_with_a_backlog_larger_than_the_journal_queue_runs_every_command()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (_dir, journal, queue) = storage()?;
+    let mut runtime = runtime(&journal, &queue)?;
+    let workflow = waiting_workflow()?;
+    accept_workflow(&journal, &workflow, &[])?;
+    let runs = (1000..1150_u64).map(RunId::new).collect::<Vec<_>>();
+    for run in &runs {
+        runtime.submit_direct(*run, workflow.clone())?;
+        runtime.tick_all()?;
+        queue.drain_all(&journal)?;
+    }
+    for run in &runs {
+        runtime.cancel_run_from_ipc(*run)?;
+    }
+    let report = runtime.shutdown_graceful()?;
+    assert_eq!(report.commands_drained(), runs.len());
+    assert_eq!(report.remaining().command_queue_depth(), 0);
+    assert_eq!(report.remaining().active_run_count(), 0);
+    assert_eq!(report.journal().drained, runs.len());
+    for run in runs {
+        let last = journal.events_for_run(run)?.pop();
+        assert!(
+            matches!(last, Some(JournalEvent::RunCancelled { .. })),
+            "accepted cancel of {run:?} was lost: {last:?}"
+        );
+    }
+    Ok(())
+}

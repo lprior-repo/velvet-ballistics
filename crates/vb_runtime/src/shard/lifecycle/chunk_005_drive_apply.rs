@@ -117,10 +117,14 @@ impl Shard {
             }
             Ok(RuntimeSignal::Finished(_)) => self.apply_terminal_finished(run, state, evidence),
             Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-                if let Some(state) = self.keep_duplicate_action(run, state, ticket, evidence)? {
-                    self.apply_awaiting_action(run, state, ticket, evidence)
-                } else {
-                    Ok(())
+                match self.keep_duplicate_action(run, state, ticket, evidence)? {
+                    None => Ok(()),
+                    Some(state)
+                        if crate::shard::helpers::scheduled_ticket(&state, ticket).is_err() =>
+                    {
+                        self.apply_terminal_failed(run, state, evidence)
+                    }
+                    Some(state) => self.apply_awaiting_action(run, state, ticket, evidence),
                 }
             }
             Ok(RuntimeSignal::AwaitingWait) => {

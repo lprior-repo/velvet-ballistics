@@ -4,6 +4,7 @@ mod ask_authority;
 pub mod completion_watermark;
 pub mod contract_validation;
 mod delivery;
+pub(crate) use delivery::CancelRequest;
 pub mod directive;
 mod fencing;
 mod fixed_timers;
@@ -18,6 +19,7 @@ mod timer_authority;
 pub mod timer_wheel;
 pub mod transitions;
 pub mod transitions_cleanup;
+pub(crate) mod turn;
 pub mod types;
 
 pub use completion_watermark::{CompletionDrain, CompletionWatermark, CompletionWatermarkError};

@@ -1,3 +1,11 @@
+/// What a shard did between the start of a shutdown and its stop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ShutdownDrain {
+    pub(crate) commands: usize,
+    /// Journal rows written out to make room for the commands.
+    pub(crate) rows: usize,
+}
+
 impl Shard {
     pub(crate) fn take_frame_for(
         &mut self,
@@ -28,40 +36,49 @@ impl Shard {
     }
 
     pub fn drain_for_shutdown(&mut self) -> RuntimeResult<()> {
+        self.command_queue.require_unfenced()?;
         let limit = self.command_queue.capacity();
-        let mut processed = 0usize;
-        while processed < limit {
-            if !self.tick()? {
+        for _ in 0..limit {
+            if self.control.shutting_down || !self.serve_command()? {
                 self.clear_pending_timers();
                 return Ok(());
             }
-            processed = processed.saturating_add(1);
         }
         Err(RuntimeError::ShutdownInProgress)
     }
 
     pub fn drain_pending_and_shutdown(&mut self) -> RuntimeResult<()> {
-        self.quiesce_for_shutdown()?;
+        let _drain = self.quiesce_for_shutdown()?;
         self.clear_pending_timers();
         Ok(())
     }
 
-    pub(crate) fn quiesce_for_shutdown(&mut self) -> RuntimeResult<usize> {
+    /// Stops the shard after its queued commands. A drain that failed leaves the
+    /// shard stopped, and the next call goes on with the commands still queued.
+    pub(crate) fn quiesce_for_shutdown(&mut self) -> RuntimeResult<ShutdownDrain> {
         self.command_queue.require_unfenced()?;
-        let command_count = self.command_queue.len();
-        let mut processed = 0usize;
-        for _ in 0..command_count {
-            if self.command_queue.is_empty() || self.control.shutting_down {
-                break;
-            }
-            let continuing = self.tick()?;
-            processed = processed.saturating_add(1);
-            if !continuing {
+        if self.control.shutting_down && !self.control.drain_unfinished {
+            return Ok(ShutdownDrain::default());
+        }
+        self.control.shutting_down = true;
+        self.control.drain_unfinished = true;
+        let drain = self.drain_queued_commands()?;
+        self.control.drain_unfinished = false;
+        Ok(drain)
+    }
+
+    /// Each command starts with an empty journal queue, so no backlog overflows it.
+    fn drain_queued_commands(&mut self) -> RuntimeResult<ShutdownDrain> {
+        let mut drain = ShutdownDrain::default();
+        for _ in 0..self.command_queue.len() {
+            let written = self.journal.write_out_queued()?;
+            drain.rows = drain.rows.saturating_add(written.drained);
+            drain.commands = drain.commands.saturating_add(1);
+            if !self.serve_command()? {
                 break;
             }
         }
-        self.control.shutting_down = true;
-        Ok(processed)
+        Ok(drain)
     }
 
     #[cfg(test)]

@@ -95,7 +95,7 @@ impl Shard {
         ticket: ActionTicket,
     ) -> RuntimeResult<TransitionOutcome> {
         let step = state.frame.pc();
-        let ticket = normalize_action_ticket(&state, ticket)?;
+        let ticket = crate::shard::helpers::scheduled_ticket(&state, ticket)?;
         let output = crate::shard::helpers::action_output_slot(&state, ticket.step)?;
         let input = crate::shard::helpers::action_input_slot(&state, ticket.step)?;
         let action_abi_digest = self.action_abi_digest_for_run_action(run, ticket.action)?;
@@ -160,14 +160,4 @@ impl Shard {
         self.fail_run_state_with_retry_checkpoint(run, retry_step, state)?;
         Ok(TransitionOutcome::Applied)
     }
-}
-fn normalize_action_ticket(state: &RunState, ticket: ActionTicket) -> RuntimeResult<ActionTicket> {
-    let capacity = match crate::shard::helpers::retry_policy_after_action(state, ticket.step) {
-        Ok(policy) => policy.max_attempts,
-        Err(RuntimeError::UnsupportedOperation {
-            operation: "retry_metadata_missing",
-        }) => ticket.capacity,
-        Err(error) => return Err(error),
-    };
-    crate::shard::helpers::normalize_scheduled_ticket(state, ActionTicket { capacity, ..ticket })
 }
