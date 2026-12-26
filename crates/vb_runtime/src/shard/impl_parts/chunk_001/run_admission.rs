@@ -87,6 +87,7 @@ impl Shard {
     }
 
     pub fn terminal_runs_remove(&mut self, run_id: RunId) {
+        let _reason = self.control.retry_withheld.shift_remove(&run_id);
         self.run_aggregate.terminal_remove(run_id);
     }
 }
