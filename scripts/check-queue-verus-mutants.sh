@@ -225,6 +225,8 @@ kernel_mutant replay_push_limit vb_storage/src/journal/replay/push_limit.rs \
     '    if held < limit {' '    if held <= limit {' 'one row over the replay limit'
 kernel_mutant batch_bytes vb_storage/src/batch/stage_guard.rs \
     'if total > max =>' 'if total > max && held > 0 =>' 'an oversized first row is staged'
+kernel_mutant budget_finalize vb_core/src/budget/finalize.rs \
+    '(u64::from(slots), default_lifetime_seconds())' '(u64::from(slots), 0)' 'a workflow has no run time'
 kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_values.rs \
     'None => previous,
     }' 'None => None,

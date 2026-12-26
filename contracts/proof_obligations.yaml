@@ -884,7 +884,8 @@ verus_registry:
   # Every entry names a proof that compiles the production file named in it.
   # scripts/check-verus-production-binding.sh checks that, and that production
   # uses the proved function as pinned. Retired with their hand-written copies:
-  # 001-004, 009, 010, 012-016, 024, 025, 028, 029, 031. See docs/proof-gaps.md.
+  # 001-004, 009, 010, 012-016, 024, 025, 028, 029, 031. The frame and budget limits
+  # have new entries, 052 and 055, for what is proved. See docs/proof-gaps.md.
 
   - id: PO-VERUS-005
     description: "One insert is admitted exactly when the value store has no cap or holds fewer entries than its cap, so a capped store never exceeds it. Counting the entries is outside the proof."
@@ -1052,6 +1053,31 @@ verus_registry:
     description: "The step state that each engine signal asks for, applied through the proved frame mark."
     verus: verification/verus/step_state_machine.rs
     production: crates/vb_core/src/engine/signals/outcome.rs
+
+  - id: PO-VERUS-051
+    description: "In any history of one action, completions never outnumber schedules: a completion is recorded only against its own schedule, once, and never after a failure. A retry is granted once, for the ticket that failed. Equality of tickets, slots and digests is the caller's input."
+    verus: verification/verus/action_record.rs
+    production: crates/vb_storage/src/recovery/action_record_kernel.rs
+
+  - id: PO-VERUS-052
+    description: "A frame has at least one step, starts inside its steps, and serves another run only when that run has the same number of steps and slots. Clearing the cells is tested, not proved."
+    verus: verification/verus/run_frame_invariant.rs
+    production: crates/vb_core/src/frame/dimensions.rs
+
+  - id: PO-VERUS-053
+    description: "A bounded replay never holds more rows than its limit and refuses only a longer journal."
+    verus: verification/verus/replay_push_limit.rs
+    production: crates/vb_storage/src/journal/replay/push_limit.rs
+
+  - id: PO-VERUS-054
+    description: "The size that a batch records is the exact size of the rows it took, and never passes its limit."
+    verus: verification/verus/batch_bytes.rs
+    production: crates/vb_storage/src/batch/stage_guard.rs
+
+  - id: PO-VERUS-055
+    description: "A budget counts every slot of its contract and takes the longest run time that the default policy allows."
+    verus: verification/verus/budget_finalize.rs
+    production: crates/vb_core/src/budget/finalize.rs
 
 evidence_schema:
   kind: ProofEvidence

@@ -18,10 +18,10 @@ These claims were registered as proved and rested on copies or on contracts that
 
 | Former claim | What remains |
 | --- | --- |
-| Workflow budget composition, bounds and recomputation | Tests. Single additions are proved in `shard_reservations.rs`. |
+| Workflow budget composition, bounds and recomputation | Tests. Single additions are proved in `shard_reservations.rs`, the slot and run-time limits in `budget_finalize.rs`. |
 | `CompiledWorkflow::try_from_parts` validation | Tests and Kani harnesses that no gate runs. |
 | Collect and v1 primitive lowering | Tests in `vb_compile`. |
-| Run frame dimensions, reset and snapshots | Tests. Step marks are proved in `frame_marks.rs`. |
+| Run frame reset and snapshots | Tests. Dimensions are proved in `run_frame_invariant.rs`, step marks in `frame_marks.rs`. |
 | Accepted-artifact envelope, decision table and atomic admission | Tests. Digest, certificate and capability decisions are proved in `capability_artifact_model.rs`. |
 | `append_strict` after a failed commit | Crash replays. The assumed contract inserted a key that the copied body did not insert. |
 | Digest checks at recovery and the recovery summary | Tests. The refusal order is proved in `recovery_verification.rs`. |
