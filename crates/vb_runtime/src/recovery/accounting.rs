@@ -170,18 +170,17 @@ fn recovery_wall_clock() -> RuntimeResult<u64> {
     )
 }
 
-/// The fencing token of the last ticket this run attempt issued, or zero. The
-/// next ticket has to carry a larger one, whichever process issues it.
-#[must_use]
-pub(crate) fn recover_fencing_token(events: &[vb_storage::JournalEvent]) -> u64 {
-    use vb_storage::JournalEvent as E;
+/// Highest action fencing token journaled for a run. Zero when none is recorded.
+pub(crate) fn recover_highest_fencing_token(events: &[vb_storage::JournalEvent]) -> u64 {
     events
         .iter()
-        .rev()
-        .take_while(|event| !matches!(event, E::RetryCheckpoint { .. }))
-        .find_map(|event| match event {
-            E::ActionScheduledTicket { ticket, .. } => Some(ticket.fencing_token),
+        .filter_map(|event| match event {
+            vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. }
+            | vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
+            | vb_storage::JournalEvent::ActionAbandoned { ticket, .. } => {
+                Some(ticket.fencing_token)
+            }
             _ => None,
         })
-        .unwrap_or(0)
+        .fold(0, u64::max)
 }

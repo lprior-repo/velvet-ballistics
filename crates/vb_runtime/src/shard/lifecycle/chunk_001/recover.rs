@@ -116,17 +116,19 @@ mod recover_phases {
                 command.retry_checkpoint.is_some(),
             )?;
             let next_seq = command.next_seq;
-            let fencing_token = command.fencing_token;
             let continuation = Continuation::take(&mut command, timer);
             let tenant = command.recovered_tenant;
+            let fencing_token = command.recovered_fencing_token;
             let state = verified.restore(self, command, origin, store)?;
             let attempt = state.run_attempt;
             self.admit_recovered_continuation(&continuation, state, tenant)?;
+            if let Some(token) = fencing_token {
+                self.fencing_tokens.restore(continuation.run, token);
+            }
             // Both restore paths reserve the sequence slot via prepare_run_slots.
             // Publish only after admission so failures preserve any prior cursor.
             let _previous = self.journal_sequences.insert(continuation.run, next_seq);
             self.publish_journal_attempt(continuation.run, attempt);
-            self.fencing_tokens.restore(continuation.run, fencing_token);
             continuation.resume(self)
         }
 

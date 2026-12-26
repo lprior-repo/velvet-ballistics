@@ -1,62 +1,69 @@
 ---- MODULE TickRowBudget ----
-(* One drive tick adds evidence rows. A unit (one step of the drive loop, lane
-   units included) adds at most Worst rows. The loop starts a unit only when
-   rows + Worst <= limit, and the unit budget is limit \div Worst. The limit of
-   a tick is the journal's batch room, capped by the evidence buffer. *)
+(* One drive tick writes one journal batch: the evidence rows of its units, then
+   at most Trailer rows (the resolved retry timer, the failed attempt, the next
+   ticket or schedule row, its deadline, or the terminal row). A unit is one step
+   of the drive loop, lane units included, and adds at most Worst rows. The
+   journal has room for a number of rows that differs from tick to tick, because
+   other runs write to the same queue. *)
 EXTENDS Naturals, TLC, Sequences
 
-CONSTANTS Cap, Worst, Work, MinRoom, Mutant
-ASSUME Cap \in Nat /\ Worst \in 1..Cap /\ Work \in Nat
-ASSUME MinRoom \in 0..Cap /\ Mutant \in BOOLEAN
+CONSTANTS Cap, Worst, Trailer, MaxRoom, Work
+ASSUME Cap \in Nat /\ Worst \in 1..Cap /\ Trailer \in Nat /\ Work \in Nat
+ASSUME MaxRoom >= Worst + Trailer
 
-VARIABLES limit, rows, units, remaining
-vars == <<limit, rows, units, remaining>>
+VARIABLES room, rows, units, remaining, batch
+vars == <<room, rows, units, remaining, batch>>
 
-(* Production budget: units_within(limit, Worst). The mutant is the old fixed
-   per-tick step budget, which ignores the rows. *)
-Budget == IF Mutant THEN Work ELSE limit \div Worst
+Min(a, b) == IF a <= b THEN a ELSE b
 
-(* Production gate: may_start_step(rows, limit, Worst). The mutant drops it. *)
-Gate == IF Mutant THEN TRUE ELSE rows + Worst <= limit
+(* Production: tick_row_limit(capacity, room, TRAILER_ROWS). *)
+Limit == IF room < Trailer THEN 0 ELSE Min(room - Trailer, Cap)
 
-CanStart == remaining > 0 /\ Gate /\ units < Budget
+(* Production: units_within(limit, ROWS_PER_UNIT) and may_start_step. *)
+CanStart == /\ remaining > 0
+            /\ rows + Worst <= Limit
+            /\ units < Limit \div Worst
 
-Init == /\ limit \in MinRoom..Cap
-        /\ rows = 0 /\ units = 0
-        /\ remaining = Work
+Init == room \in 0..MaxRoom /\ rows = 0 /\ units = 0 /\ remaining = Work /\ batch = 0
+
+Row(kind, after) ==
+    PrintT("VBROW:" \o kind \o "|" \o ToString(room) \o "|" \o ToString(rows)
+           \o "|" \o ToString(units) \o "|" \o ToString(after))
 
 StartUnit ==
     /\ CanStart
-    /\ \E k \in 1..Worst :
-         /\ rows' = rows + k
-         /\ PrintT("VBROW:Start|" \o ToString(limit) \o "|" \o ToString(rows)
-                   \o "|" \o ToString(units) \o "|" \o ToString(rows + k))
+    /\ \E k \in 1..Worst : rows' = rows + k /\ Row("Start", rows + k)
     /\ units' = units + 1
     /\ remaining' = remaining - 1
-    /\ UNCHANGED limit
+    /\ UNCHANGED <<room, batch>>
 
-(* The tick ends when no unit can start. The next tick takes its room afresh. *)
+(* A tick that started nothing writes nothing and keeps the run ready. *)
 EndTick ==
-    /\ remaining > 0
+    /\ remaining > 0 \/ rows > 0
     /\ ~CanStart
-    /\ \E newLimit \in MinRoom..Cap :
-         /\ limit' = newLimit
-         /\ PrintT("VBROW:End|" \o ToString(limit) \o "|" \o ToString(rows)
-                   \o "|" \o ToString(units) \o "|" \o ToString(newLimit))
+    /\ Row("End", remaining)
+    /\ batch' \in (IF units = 0 THEN {0} ELSE rows..(rows + Trailer))
     /\ rows' = 0 /\ units' = 0
-    /\ UNCHANGED remaining
+    /\ UNCHANGED <<room, remaining>>
 
-Next == StartUnit \/ EndTick \/ (remaining = 0 /\ UNCHANGED vars)
+(* The queue is written out and other runs fill it again. *)
+NextTick ==
+    /\ rows = 0 /\ units = 0
+    /\ room' \in 0..MaxRoom
+    /\ batch' = 0
+    /\ UNCHANGED <<rows, units, remaining>>
 
+Next == StartUnit \/ EndTick \/ NextTick
 Spec == Init /\ [][Next]_vars /\ WF_vars(StartUnit) /\ WF_vars(EndTick)
 
-TypeOK == /\ limit \in 0..Cap /\ rows \in 0..(Cap + Worst)
-          /\ units \in 0..Work /\ remaining \in 0..Work
+TypeOK == /\ room \in 0..MaxRoom /\ units \in 0..Work /\ remaining \in 0..Work
+          /\ rows \in Nat /\ batch \in Nat
 
-(* Safety: a tick never holds more rows than its limit, and its units fit the budget. *)
-RowsWithinLimit == rows <= limit
-UnitsWithinBudget == units * Worst <= limit \/ Mutant
+(* The journal never refuses a batch for want of room, and the evidence buffer
+   never overflows. Neither names the gate. *)
+BatchFits == batch <= room
+BufferFits == rows <= Cap
 
-(* Liveness: under a room of at least one unit, every finite run finishes. *)
-Finishes == (remaining > 0) ~> (remaining = 0)
+(* Once every tick has room for one unit and its trailer, the run ends. *)
+Finishes == <>[](room >= Worst + Trailer) => <>(remaining = 0 /\ rows = 0)
 ====

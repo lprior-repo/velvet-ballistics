@@ -203,7 +203,10 @@ fn full_queue_stalls_the_run_until_a_flush_then_it_finishes() -> Result<(), Stri
     let (mut shard, journal, queue) = journaled_shard(dir.path(), 64)?;
     let run = RunId::new(9104);
     submit_chain(&mut shard, &journal, run, 200)?;
-    let unit = crate::engine::drive::loop_step::tick_rows::ROWS_PER_UNIT;
+    let unit = {
+        use crate::engine::drive::loop_step::tick_rows::{ROWS_PER_UNIT, TRAILER_ROWS};
+        ROWS_PER_UNIT + TRAILER_ROWS
+    };
     let room = |queue: &JournalWriterQueue| queue.free_event_room().map_err(|e| e.to_string());
     let mut filled = false;
     for _ in 0..1000 {

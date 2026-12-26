@@ -14,12 +14,11 @@ pub struct RecoverRunCommand {
     pub(crate) restored_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
     /// The attempt this frame belongs to. A retry checkpoint names its own.
     pub(crate) run_attempt: NonZeroU16,
-    /// The last fencing token the attempt issued, or zero.
-    pub(crate) fencing_token: u64,
     pub(crate) run_started_millis: Option<u64>,
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,
     pub(crate) recovered_journal_bytes_written: Option<u64>,
     pub(crate) recovered_tenant: Option<vb_core::ids::TenantId>,
+    pub(crate) recovered_fencing_token: Option<u64>,
 }
 
 impl RecoverRunCommand {
@@ -59,11 +58,11 @@ impl RecoverRunCommand {
             admission: Self::unverified_admission(seed.run, seed.artifact_digest),
             restored_store: None,
             run_attempt: NonZeroU16::MIN,
-            fencing_token: 0,
             run_started_millis: None,
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
             recovered_tenant: None,
+            recovered_fencing_token: None,
         }
     }
 
@@ -109,6 +108,12 @@ impl RecoverRunCommand {
     }
 
     #[must_use]
+    pub(crate) fn with_recovered_fencing_token(mut self, token: Option<u64>) -> Self {
+        self.recovered_fencing_token = token;
+        self
+    }
+
+    #[must_use]
     pub(crate) fn with_recovered_accounting(
         mut self,
         run_started_millis: Option<u64>,
@@ -122,9 +127,8 @@ impl RecoverRunCommand {
     }
 
     #[must_use]
-    pub(crate) fn with_run_attempt(mut self, attempt: NonZeroU16, fencing_token: u64) -> Self {
+    pub(crate) fn with_run_attempt(mut self, attempt: NonZeroU16) -> Self {
         self.run_attempt = attempt;
-        self.fencing_token = fencing_token;
         self
     }
 
@@ -201,11 +205,11 @@ impl RecoverRunCommand {
             admission,
             restored_store: None,
             run_attempt,
-            fencing_token: 0,
             run_started_millis: None,
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
             recovered_tenant: None,
+            recovered_fencing_token: None,
         })
     }
 }

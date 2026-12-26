@@ -566,3 +566,47 @@ fn a_retried_run_that_was_stopped_or_failed_again_is_over() -> TestResult {
     }
     Ok(())
 }
+
+/// The ask is charged when it is asked. The retry asks it again.
+#[test]
+fn an_expired_ask_that_is_retried_survives_a_crash() -> TestResult {
+    let ask = "  - id: soon\n    set: {output: soon, value: '5'}\n  - id: group\n    ask: {prompt: '$vars.prompt', timeout: '$step.soon'}\n";
+    let case = Case::with_list(format!("{HEAD}{ask}{TAIL}"))?;
+    let (journal, mut runtime) = case.open()?;
+    runtime.activate_owned_submission(RUN, case.source_digest)?;
+    while runtime.capture_timer_entry(RUN).is_err() {
+        runtime.tick_all()?;
+    }
+    expire(&mut runtime)?;
+    if runtime.counters_snapshot().runs_failed != 1 {
+        return Err("the expired ask did not fail the run".into());
+    }
+    drop((journal, runtime));
+    let (journal, mut runtime) = case.open()?;
+    retry(&runtime, &case.events(&journal)?)?;
+    runtime.tick_all()?;
+    let (live, ask) = (snapshot(&runtime)?, runtime.current_pending_ask_ticket(RUN));
+    drop((journal, runtime));
+    let (_, mut runtime) = case.open()?;
+    runtime.recover_and_resume(RUN)?;
+    runtime.tick_all()?;
+    if snapshot(&runtime)? != live || runtime.current_pending_ask_ticket(RUN) != ask {
+        return Err(format!("reopened {}\nlive     {live}", snapshot(&runtime)?).into());
+    }
+    expire(&mut runtime)?;
+    drop(runtime);
+    let (_, runtime) = case.open()?;
+    match runtime.recover_product(RUN)?.cannot_resume_reason() {
+        Some("terminal_state") => Ok(()),
+        other => Err(format!("the run that expired twice is reported as {other:?}").into()),
+    }
+}
+
+fn expire(runtime: &mut Runtime) -> TestResult {
+    let timer = runtime.capture_timer_entry(RUN)?;
+    let now = std::time::Instant::now();
+    std::thread::sleep(timer.deadline.saturating_duration_since(now));
+    runtime.timer_entry_fired(timer)?;
+    runtime.tick_all()?;
+    Ok(())
+}

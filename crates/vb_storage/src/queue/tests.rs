@@ -1081,8 +1081,8 @@ mod internal_tests {
     /// budget when that is smaller. The byte budget of an empty queue is `capacity` records,
     /// so the two agree for every configuration the server builds.
     #[test]
-    fn event_capacity_is_the_smaller_of_slots_and_byte_budget()
-    -> crate::test_assertions::TestResult {
+    fn event_capacity_is_the_smaller_of_slots_and_byte_budget() -> crate::test_assertions::TestResult
+    {
         let default_queue = JournalWriterQueue::new(1024, 64, StorageLimits::DEFAULT)?;
         assert_eq!(default_queue.event_capacity(), 1024);
         let small_queue = JournalWriterQueue::new(4, 64, StorageLimits::DEFAULT)?;

@@ -1,10 +1,12 @@
 impl Runtime {
+    /// Returns the highest fence in the durable chain, which the checkpoint does
+    /// not carry.
     fn validate_retry_checkpoint_against_durable_chain(
         &self,
         run: RunId,
         checkpoint: &crate::run_checkpoint::RunCheckpointV1,
         next_seq: vb_storage::EventSeq,
-    ) -> RuntimeResult<()> {
+    ) -> RuntimeResult<u64> {
         let journal = self.recovery_storage_journal()?;
         let events = journal
             .events_for_run_full(run)
@@ -17,7 +19,7 @@ impl Runtime {
         let recovered =
             self.load_recovery_artifact_and_workflow(journal, checkpoint.artifact_digest)?;
         if charge_is_proven(&events, &recovered.workflow, checkpoint)? {
-            Ok(())
+            Ok(crate::recovery::recover_highest_fencing_token(&events))
         } else {
             Err(RuntimeError::RecoveryCannotResume {
                 reason: String::from("execution_accounting_unproven"),

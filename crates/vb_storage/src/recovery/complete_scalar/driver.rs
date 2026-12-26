@@ -31,6 +31,8 @@ pub(super) struct Driver<'a> {
     attempt: Attempt,
     rewind_points: &'a [RetryRewindPoint],
     pub(super) waiting: Option<(StepIdx, u16)>,
+    /// The ask whose expiry failed the run.
+    pub(super) expired_ask: Option<StepIdx>,
     pub(super) mode: TraceReplayMode,
     pub(super) run_id: vb_core::RunId,
     pub(super) previous_seq: Option<u64>,
@@ -152,6 +154,7 @@ fn replay_driver<'a>(
         },
         rewind_points: input.rewind_points,
         waiting: None,
+        expired_ask: None,
         mode: input.mode,
         run_id,
         previous_seq: None,

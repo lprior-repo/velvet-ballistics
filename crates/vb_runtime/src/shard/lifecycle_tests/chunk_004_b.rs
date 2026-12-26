@@ -452,8 +452,8 @@ fn handle_action_failure_append_failure_keeps_retry_state_and_pending_action()
 #[test]
 fn fail_run_action_failure_queue_full_keeps_state_and_allows_retry()
 -> proptest::test_runner::TestCaseResult {
-    const QUEUE_CAPACITY: usize = 8;
-    const QUEUE_BATCH_SIZE: usize = 8;
+    const QUEUE_CAPACITY: usize = 32;
+    const QUEUE_BATCH_SIZE: usize = 32;
     let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target");
     std::fs::create_dir_all(&base)?;
     let dir = tempfile::Builder::new()
@@ -493,17 +493,7 @@ fn fail_run_action_failure_queue_full_keeps_state_and_allows_retry()
         )));
     }
     let filler_needed = target_pending.saturating_sub(counts_before_fill.journaled);
-    let filler_runs = [
-        RunId::new(50_061),
-        RunId::new(50_062),
-        RunId::new(50_063),
-        RunId::new(50_064),
-        RunId::new(50_065),
-        RunId::new(50_066),
-        RunId::new(50_067),
-        RunId::new(50_068),
-    ];
-    for filler_run in filler_runs.iter().copied().take(filler_needed) {
+    for filler_run in (50_061_u64..).take(filler_needed).map(RunId::new) {
         queue.enqueue_journaled(vb_storage::JournalEvent::RunCancelled {
             run: filler_run,
             seq: vb_storage::EventSeq::ZERO,
@@ -807,6 +797,7 @@ fn terminal_action_failure_refusal_preserves_ticket_and_retained_identity()
             .map_err(|_| "attempt lock poisoned")
             .map_err(proptest::test_runner::TestCaseError::fail)?
             .clone();
+        let attempted = take_checkpoint(attempted, run)?;
         proptest::prop_assert_eq!(attempted.as_ref(), Some(&(expected_events, seq)));
         proptest::prop_assert_eq!(journal.accepted.snapshot()?, accepted);
         proptest::prop_assert_eq!(shard.run_state_get(run), Some(&before));

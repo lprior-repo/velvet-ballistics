@@ -268,7 +268,11 @@ fn is_write(letter: &str) -> bool {
 fn writes_before_crash(rest: &[&str]) -> usize {
     let end = rest.iter().position(|letter| ["X", "R"].contains(letter));
     match end {
-        Some(end) if rest[end] == "X" => rest[..end].iter().filter(|l| is_write(l)).count(),
+        // A failure and its checkpoint are one write.
+        Some(end) if rest[end] == "X" => rest[..end]
+            .iter()
+            .filter(|l| is_write(l) && **l != "K")
+            .count(),
         _ => usize::MAX,
     }
 }
@@ -463,7 +467,7 @@ fn every_modelled_history_recovers_the_state_the_live_run_held() -> TestResult {
         .lines()
         .filter_map(|row| replay(row).err().map(|error| format!("{row}: {error}")))
         .collect();
-    if fixture.lines().count() != 79 || !failures.is_empty() {
+    if fixture.lines().count() != 70 || !failures.is_empty() {
         return Err(failures.join("\n").into());
     }
     Ok(())

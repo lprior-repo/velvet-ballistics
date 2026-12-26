@@ -251,6 +251,7 @@ impl Driver<'_> {
             .and_then(|()| self.frame.mark_failed(step))
             .map_err(|e| invalid(step, e.to_string()))?;
         self.ask = None;
+        self.expired_ask = Some(step);
         self.active = None;
         Ok(())
     }

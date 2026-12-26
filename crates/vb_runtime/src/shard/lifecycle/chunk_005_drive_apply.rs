@@ -1,5 +1,5 @@
 impl Shard {
-    /// Caps the tick's evidence rows by the journal's batch room and returns the unit budget
+    /// Caps the tick's evidence rows by the journal's batch room, less the trailer rows, and returns the unit budget
     /// that cannot write past that cap. A unit adds at most `ROWS_PER_UNIT` rows, so
     /// `units * ROWS_PER_UNIT <= limit` holds for every unit, lane units included.
     fn cap_tick_rows(
@@ -8,11 +8,11 @@ impl Shard {
         step_budget_per_tick: u64,
     ) -> RuntimeEngineResult<u64> {
         use crate::engine::drive::loop_step::tick_rows::{
-            ROWS_PER_UNIT, tick_row_limit, units_within,
+            ROWS_PER_UNIT, TRAILER_ROWS, tick_row_limit, units_within,
         };
         let capacity = evidence.capacity();
         let journal_capacity = self.journal.batch_capacity().unwrap_or(usize::MAX);
-        let static_limit = tick_row_limit(capacity, journal_capacity);
+        let static_limit = tick_row_limit(capacity, journal_capacity, TRAILER_ROWS);
         if static_limit < ROWS_PER_UNIT {
             return Err(crate::engine::types::RuntimeEngineError::Core(
                 vb_core::engine::EngineError::EvidenceCapacityExceeded {
@@ -25,8 +25,8 @@ impl Shard {
             ));
         }
         // An unreadable room is treated as unknown; the batch append then reports the real error.
-        let room = self.journal.batch_room().ok().flatten().unwrap_or(capacity);
-        let limit = tick_row_limit(capacity, room);
+        let room = self.journal.batch_room().ok().flatten().unwrap_or(usize::MAX);
+        let limit = tick_row_limit(capacity, room, TRAILER_ROWS);
         evidence.limit_tick_rows(limit);
         let units = units_within(limit, ROWS_PER_UNIT);
         Ok(u64::try_from(units).map_or(step_budget_per_tick, |units| {

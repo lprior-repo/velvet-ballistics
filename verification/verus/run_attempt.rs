@@ -166,4 +166,14 @@ fn rewind(failed: &[bool], retried: usize) -> (out: Option<usize>)
     reopened
 }
 
+
+/// Only an expired ask is taken back, and never more than was charged.
+fn charge(executed: u64, expired_ask: bool) -> (out: u64)
+    ensures
+        out <= executed,
+        out as int == executed - (if expired_ask && executed > 0 { 1int } else { 0int }),
+{
+    run_attempt_kernel::rewound_charge(executed, expired_ask)
+}
+
 }

@@ -39,8 +39,7 @@ impl Shard {
         Ok(())
     }
 
-    #[cfg(not(kani))]
-    fn journal_sequence_after(seq: EventSeq, count: usize) -> RuntimeResult<EventSeq> {
+    pub(crate) fn journal_sequence_after(seq: EventSeq, count: usize) -> RuntimeResult<EventSeq> {
         let count = u64::try_from(count)
             .map_err(|_| RuntimeError::from(vb_storage::JournalError::SequenceOverflow))?;
         seq.get()

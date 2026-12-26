@@ -2,7 +2,7 @@
 
 use super::{Driver, invalid};
 use crate::recovery::RecoveryResult;
-use crate::recovery::run_attempt_kernel::{Rewound, fail, grant, rewound, start};
+use crate::recovery::run_attempt_kernel::{Rewound, fail, grant, rewound, rewound_charge, start};
 use vb_core::frame::{CheckpointStepState, RunFrameCheckpointV1};
 use vb_core::value_store::ValueStoreCheckpointV1;
 use vb_core::{RunFrame, StepIdx};
@@ -50,7 +50,8 @@ impl Driver<'_> {
                 Err(invalid(step, "retry checkpoint state missing"))
             };
         };
-        let frame = rewound_frame(&self.frame, step)?;
+        let mut frame = rewound_frame(&self.frame, step)?;
+        frame.executed = rewound_charge(frame.executed, self.expired_ask == Some(step));
         let proven = point.attempt == attempt && point.step == step && self.promised(point, &frame);
         self.attempt = grant(self.attempt, attempt, self.in_flight(), proven)
             .ok_or_else(|| invalid(step, "retry checkpoint differs from the replayed run"))?;
@@ -80,6 +81,7 @@ impl Driver<'_> {
         self.finished = false;
         self.answered = false;
         self.answer = None;
+        self.expired_ask = None;
         self.settled_retry_fence = None;
         self.captures.clear();
     }

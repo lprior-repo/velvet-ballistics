@@ -30,7 +30,7 @@ impl TerminalCommandKind {
 fn assert_terminal_append_failure_preserves_action_suspension(
     kind: TerminalCommandKind,
 ) -> proptest::test_runner::TestCaseResult {
-    const QUEUE_CAPACITY: usize = 8;
+    const QUEUE_CAPACITY: usize = 16;
     const QUEUE_BATCH_SIZE: usize = 8;
     let (_journal, queue, adapter, shared) = queued_journal_fixture(
         "vb-runtime-terminal-action-atomic-",

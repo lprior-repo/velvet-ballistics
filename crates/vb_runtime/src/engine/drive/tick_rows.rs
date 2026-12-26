@@ -10,6 +10,10 @@ pub(crate) const SLOT_ROWS_MAX: usize = 3;
 /// failure row, the slot rows, and StepSucceeded. A failed unit writes fewer rows.
 pub(crate) const ROWS_PER_UNIT: usize = 1 + 1 + SLOT_ROWS_MAX + 1;
 
+/// Most rows one tick appends after its last unit, in the same batch: the resolved retry
+/// timer, the failed attempt, the next ticket or schedule row, and its deadline.
+pub(crate) const TRAILER_ROWS: usize = 4;
+
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (rows_used + worst_case <= limit),
 ))]
@@ -20,11 +24,20 @@ pub(crate) const fn may_start_step(rows_used: usize, limit: usize, worst_case: u
     }
 }
 
+/// Rows the units of one tick may use: what the evidence buffer holds and what the journal
+/// takes once the trailer rows are set aside.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out == (if capacity <= room { capacity } else { room }),
+    out <= capacity,
+    out > 0 ==> out + trailer <= room,
+    capacity + trailer <= room ==> out == capacity,
+    trailer <= room < capacity + trailer ==> out == room - trailer,
 ))]
-pub(crate) const fn tick_row_limit(capacity: usize, room: usize) -> usize {
-    if capacity <= room { capacity } else { room }
+pub(crate) const fn tick_row_limit(capacity: usize, room: usize, trailer: usize) -> usize {
+    match room.checked_sub(trailer) {
+        Some(usable) if usable < capacity => usable,
+        Some(_) => capacity,
+        None => 0,
+    }
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
@@ -52,52 +65,51 @@ mod tests {
         assert!(!may_start_step(usize::MAX, 3072, ROWS_PER_UNIT));
         assert_eq!(units_within(3072, ROWS_PER_UNIT), 512);
         assert_eq!(units_within(0, ROWS_PER_UNIT), 0);
-        assert_eq!(tick_row_limit(3072, 64), 64);
-        assert_eq!(tick_row_limit(3072, usize::MAX), 3072);
+        assert_eq!(tick_row_limit(3072, 64, TRAILER_ROWS), 60);
+        assert_eq!(tick_row_limit(3072, 3076, TRAILER_ROWS), 3072);
+        assert_eq!(tick_row_limit(3072, 3075, TRAILER_ROWS), 3071);
+        assert_eq!(tick_row_limit(3072, TRAILER_ROWS, TRAILER_ROWS), 0);
+        assert_eq!(tick_row_limit(3072, 0, TRAILER_ROWS), 0);
+        assert_eq!(tick_row_limit(3072, usize::MAX, TRAILER_ROWS), 3072);
     }
 
     /// Replays the TLC rows of specs/tla/TickRowBudget.tla through the production functions.
     /// `Start` rows are admitted units; `End` rows are ticks that stop before a unit.
     #[test]
     fn tick_row_budget_replays_tlc_rows() -> Result<(), String> {
+        const EVIDENCE_CAPACITY: usize = 14;
         let fixture = include_str!("../../../tests/fixtures/tick_row_budget.txt");
-        let mut starts = 0_usize;
-        let mut ends = 0_usize;
+        let mut seen = [0_usize; 2];
         for row in fixture.lines() {
             let fields: Vec<&str> = row.split('|').collect();
-            let [kind, limit, rows, units, after] = fields.as_slice() else {
+            let [kind, room, rows, units, after] = fields.as_slice() else {
                 return Err(format!("malformed tick row: {row}"));
             };
-            let (limit, rows, units, after) =
-                (parse(limit)?, parse(rows)?, parse(units)?, parse(after)?);
+            let (room, rows, units, after) =
+                (parse(room)?, parse(rows)?, parse(units)?, parse(after)?);
+            let limit = tick_row_limit(EVIDENCE_CAPACITY, room, TRAILER_ROWS);
             let budget = units_within(limit, ROWS_PER_UNIT);
             let admitted = may_start_step(rows, limit, ROWS_PER_UNIT) && units < budget;
             match *kind {
                 "Start" => {
-                    starts += 1;
-                    if !admitted {
-                        return Err(format!("production refuses a recorded unit: {row}"));
-                    }
-                    let added = after.checked_sub(rows).ok_or("rows shrank")?;
-                    if added == 0 || added > ROWS_PER_UNIT || after > limit {
-                        return Err(format!("recorded unit breaks the row bound: {row}"));
-                    }
+                    seen[0] += 1;
+                    assert!(admitted, "production refuses a recorded unit: {row}");
+                    assert!(after > rows && after - rows <= ROWS_PER_UNIT, "{row}");
+                    assert!(
+                        after + TRAILER_ROWS <= room,
+                        "no room for the trailer: {row}"
+                    );
+                    assert!(after <= EVIDENCE_CAPACITY, "{row}");
                 }
+                // The last field is the work left: a tick ends for want of room or of work.
                 "End" => {
-                    ends += 1;
-                    if admitted {
-                        return Err(format!("production admits a unit the tick ended on: {row}"));
-                    }
-                    if after > 8 {
-                        return Err(format!("next tick room out of range: {row}"));
-                    }
+                    seen[1] += 1;
+                    assert!(!admitted || after == 0, "production admits a unit: {row}");
                 }
                 other => return Err(format!("unknown tick row kind {other}")),
             }
         }
-        if starts == 0 || ends == 0 {
-            return Err("fixture must contain starts and ends".into());
-        }
+        assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
         Ok(())
     }
 }

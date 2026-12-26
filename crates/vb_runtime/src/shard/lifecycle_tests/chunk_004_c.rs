@@ -110,10 +110,10 @@ fn next_journal_seq(
 }
 
 #[test]
-fn submit_drive_queue_full_after_admission_leaves_resumable_retry()
+fn a_drive_without_queue_room_waits_for_the_flush_and_goes_on_by_itself()
 -> proptest::test_runner::TestCaseResult {
-    const QUEUE_CAPACITY: usize = 6;
-    const QUEUE_BATCH_SIZE: usize = 6;
+    const QUEUE_CAPACITY: usize = 11;
+    const QUEUE_BATCH_SIZE: usize = 11;
     let (journal, queue, adapter, shared) = queued_journal_fixture(
         "vb-runtime-submit-drive-rollback-",
         QUEUE_CAPACITY,
@@ -154,7 +154,7 @@ fn submit_drive_queue_full_after_admission_leaves_resumable_retry()
         }),
         Ok(())
     );
-    // The queue has room for one drive unit, so the drive defers instead of failing the tick.
+    // The admission rows leave too little room for one drive unit, so the drive waits.
     let result = shard.tick();
     proptest::prop_assert_eq!(result, Ok(true));
 
@@ -249,22 +249,11 @@ fn submit_drive_queue_full_after_admission_leaves_resumable_retry()
         Ok(())
     );
     proptest::prop_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
-    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
-    // Six queue slots admit one drive unit per tick, so the resume takes several ticks.
-    // Each tick is flushed before the next, and the flushes together hold the resume events.
-    let mut resume_drained = 0;
-    let mut resume_written = 0;
-    for _ in 0..16 {
-        proptest::prop_assert_eq!(shard.tick(), Ok(true));
-        let report = adapter
-            .flush_batch()
-            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-        resume_drained += report.drained;
-        resume_written += report.written;
-        if shard.pending_action_get(run).is_some() {
-            break;
-        }
-    }
+    // Nobody has to resume it: the next tick after the flush drives the run.
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    let drive_flush = adapter
+        .flush_batch()
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
     proptest::prop_assert_eq!(
         shard.runtime_state_get(run),
         Some(super::super::RuntimeState::Resumable)
@@ -275,13 +264,10 @@ fn submit_drive_queue_full_after_admission_leaves_resumable_retry()
     );
     proptest::prop_assert_eq!(
         shard.journal_sequences.get(&run).copied(),
-        Some(vb_storage::EventSeq::new(7))
+        Some(vb_storage::EventSeq::new(6))
     );
-
-    let resume_flush_drained = resume_drained;
-    let resume_flush_written = resume_written;
-    proptest::prop_assert_eq!(resume_flush_drained, 3);
-    proptest::prop_assert_eq!(resume_flush_written, 3);
+    proptest::prop_assert_eq!(drive_flush.drained, 2);
+    proptest::prop_assert_eq!(drive_flush.written, 2);
     let durable_after_resume = journal.events_for_run(run)?;
     proptest::prop_assert_eq!(
         durable_after_resume
@@ -293,7 +279,6 @@ fn submit_drive_queue_full_after_admission_leaves_resumable_retry()
             vb_storage::RecordKind::RunAdmissionBudget,
             vb_storage::RecordKind::CompatibilityDecision,
             vb_storage::RecordKind::RunBudgetOrigin,
-            vb_storage::RecordKind::RunResumed,
             vb_storage::RecordKind::StepStarted,
             vb_storage::RecordKind::ActionScheduledTicket,
         ]
@@ -303,14 +288,14 @@ fn submit_drive_queue_full_after_admission_leaves_resumable_retry()
             .iter()
             .map(vb_storage::JournalEvent::seq)
             .collect::<Vec<_>>(),
-        (0..7).map(vb_storage::EventSeq::new).collect::<Vec<_>>()
+        (0..6).map(vb_storage::EventSeq::new).collect::<Vec<_>>()
     );
     proptest::prop_assert_eq!(
         durable_after_resume
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunResumed { .. }))
             .count(),
-        1
+        0
     );
     proptest::prop_assert_eq!(
         durable_after_resume
@@ -335,8 +320,8 @@ fn submit_drive_queue_full_after_admission_leaves_resumable_retry()
 #[test]
 fn retry_now_action_failure_queue_full_preserves_post_failure_state()
 -> proptest::test_runner::TestCaseResult {
-    const QUEUE_CAPACITY: usize = 16;
-    const QUEUE_BATCH_SIZE: usize = 16;
+    const QUEUE_CAPACITY: usize = 32;
+    const QUEUE_BATCH_SIZE: usize = 32;
     let (journal, queue, adapter, shared) = queued_journal_fixture(
         "vb-runtime-retry-post-failure-",
         QUEUE_CAPACITY,
@@ -448,17 +433,8 @@ fn retry_now_action_failure_queue_full_preserves_post_failure_state()
         "failed retry drive must not append the attempt-2 ActionScheduledTicket"
     );
 
-    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
-    // The retry is scheduled over as many flushed ticks as the six-slot queue needs.
-    for _ in 0..16 {
-        proptest::prop_assert_eq!(shard.tick(), Ok(true));
-        if shard.pending_action_get(run).is_some() {
-            break;
-        }
-        adapter
-            .flush_batch()
-            .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    }
+    // The flush made room: the retry goes out on the next tick, without an operator.
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(
         shard.pending_action_get(run).map(|pending| pending.attempt),
         Some(2)
@@ -479,8 +455,8 @@ fn retry_now_action_failure_queue_full_preserves_post_failure_state()
 #[test]
 fn drive_handler_action_failure_queue_full_preserves_post_failure_state()
 -> proptest::test_runner::TestCaseResult {
-    const QUEUE_CAPACITY: usize = 16;
-    const QUEUE_BATCH_SIZE: usize = 16;
+    const QUEUE_CAPACITY: usize = 32;
+    const QUEUE_BATCH_SIZE: usize = 32;
     let (journal, queue, adapter, shared) = queued_journal_fixture(
         "vb-runtime-handler-post-failure-",
         QUEUE_CAPACITY,
@@ -578,7 +554,7 @@ fn drive_handler_action_failure_queue_full_preserves_post_failure_state()
         "failed handler drive must not append RunFinished"
     );
 
-    proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
+    // The flush made room: the handler runs on the next tick, without an operator.
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(shard.active_run_count(), 0);
     proptest::prop_assert_eq!(shard.terminal_runs_contains(run), true);

@@ -322,7 +322,6 @@ fn build_retry_timer_parts(
         collect_states: context.restored.collect_states,
         boundary: context.boundary,
         run_attempt: context.restored.checkpoint.run_attempt,
-        fencing_token: crate::recovery::recover_fencing_token(&context.prefix.events),
         retry_checkpoint: Some(context.restored.checkpoint),
         restored_store: None,
         open_gates: context.restored.open_gates,
@@ -332,6 +331,9 @@ fn build_retry_timer_parts(
         recovered_action_attempts: None,
         recovered_journal_bytes_written: Some(context.metadata.journal_bytes),
         recovered_tenant: context.metadata.tenant,
+        recovered_fencing_token: Some(crate::recovery::recover_highest_fencing_token(
+            &context.prefix.events,
+        )),
     })
 }
 

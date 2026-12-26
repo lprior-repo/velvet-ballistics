@@ -107,6 +107,19 @@ pub(crate) const fn grant(
     }
 }
 
+/// Steps charged at a rewind. An ask is charged when it suspends, so the ask
+/// that expired and is asked again is taken back.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (if expired_ask && executed > 0 { (executed - 1) as u64 } else { executed }),
+))]
+pub(crate) const fn rewound_charge(executed: u64, expired_ask: bool) -> u64 {
+    if expired_ask {
+        executed.saturating_sub(1)
+    } else {
+        executed
+    }
+}
+
 /// Only the retried step reopens, and only if it is the one that failed.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (if !retried { Rewound::Keep } else if failed { Rewound::Reopen } else { Rewound::Refuse }),

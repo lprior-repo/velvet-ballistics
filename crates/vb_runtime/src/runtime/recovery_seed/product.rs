@@ -13,6 +13,7 @@ struct RecoveredAccounting {
     action_attempts: Box<[u16]>,
     journal_bytes_written: u64,
     tenant: Option<vb_core::ids::TenantId>,
+    fencing_token: u64,
 }
 
 struct ResumableAuthority {
@@ -134,6 +135,7 @@ fn recovered_accounting(
             &context.prefix.events,
         )?,
         tenant: crate::recovery::hydrate_run_tenant(&context.prefix.events),
+        fencing_token: crate::recovery::recover_highest_fencing_token(&context.prefix.events),
     })
 }
 
@@ -158,10 +160,10 @@ pub(super) fn resumable_parts(
         admission: payload.authority.admission,
         run_started_millis: payload.authority.run_started_millis,
         run_attempt: context.run_attempt,
-        fencing_token: crate::recovery::recover_fencing_token(&context.prefix.events),
         recovered_action_attempts: Some(payload.accounting.action_attempts),
         recovered_journal_bytes_written: Some(payload.accounting.journal_bytes_written),
         recovered_tenant: payload.accounting.tenant,
+        recovered_fencing_token: Some(payload.accounting.fencing_token),
         restored_store: payload.restored_store,
     })
 }

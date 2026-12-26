@@ -57,14 +57,13 @@ pub fn tick_never_writes_past_limit(limit: usize, worst: usize, steps: usize) ->
     rows
 }
 
-/// The tick limit is the smaller of the evidence capacity and the journal room.
-pub fn tick_limit_is_the_smaller_room(capacity: usize, room: usize) -> (limit: usize)
+/// Whatever the units write, the trailer rows of the same batch still fit in the journal.
+pub fn trailer_rows_always_fit(capacity: usize, room: usize, trailer: usize, rows: usize) -> (limit: usize)
     ensures
-        limit == (if capacity <= room { capacity } else { room }),
         limit <= capacity,
-        limit <= room,
+        0 < rows <= limit ==> rows + trailer <= room,
 {
-    tick_rows::tick_row_limit(capacity, room)
+    tick_rows::tick_row_limit(capacity, room, trailer)
 }
 
 }

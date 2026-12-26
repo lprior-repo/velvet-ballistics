@@ -42,6 +42,7 @@ pub(crate) struct ShardControlState {
     pub(super) current_tick: TimerTick,
     pub(crate) completion_capture: crate::runtime::completion_observation::CompletionCapture,
     pub(super) last_lifetime_expiry: Option<(RunId, u64)>,
+    pub(crate) retry_withheld: IndexMap<RunId, crate::shard::RetryWithheld>,
 }
 
 impl ShardControlState {
@@ -53,6 +54,7 @@ impl ShardControlState {
             completion_capture: crate::runtime::completion_observation::CompletionCapture::default(
             ),
             last_lifetime_expiry: None,
+            retry_withheld: IndexMap::new(),
         }
     }
 }
