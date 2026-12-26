@@ -62,30 +62,43 @@ impl SlotCell {
     }
 }
 
+/// Secrecy decides first, so a value that touched a secret stays under the secret rules
+/// whatever else it touched. The order is not the wire order of the enum.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (match taint {
+        Taint::Clean => 0u8, Taint::Random => 1, Taint::TimeDependent => 2,
+        Taint::DerivedFromSecret => 3, Taint::Secret => 4,
+    }),
+))]
+const fn join_rank(taint: Taint) -> u8 {
+    match taint {
+        Taint::Clean => 0,
+        Taint::Random => 1,
+        Taint::TimeDependent => 2,
+        Taint::DerivedFromSecret => 3,
+        Taint::Secret => 4,
+    }
+}
+
 #[must_use]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out == if (match a {
-        Taint::Clean => 0u8, Taint::DerivedFromSecret => 1, Taint::Secret => 2,
-        Taint::Random => 3, Taint::TimeDependent => 4,
-    }) >= (match b {
-        Taint::Clean => 0u8, Taint::DerivedFromSecret => 1, Taint::Secret => 2,
-        Taint::Random => 3, Taint::TimeDependent => 4,
-    }) { a } else { b },
+    out == (if a == Taint::Secret || b == Taint::Secret { Taint::Secret }
+        else if a == Taint::DerivedFromSecret || b == Taint::DerivedFromSecret { Taint::DerivedFromSecret }
+        else if a == Taint::TimeDependent || b == Taint::TimeDependent { Taint::TimeDependent }
+        else if a == Taint::Random || b == Taint::Random { Taint::Random }
+        else { Taint::Clean }),
 ))]
 pub fn join_taint(a: Taint, b: Taint) -> Taint {
-    let a_disc: u8 = match a {
-        Taint::Clean => 0,
-        Taint::DerivedFromSecret => 1,
-        Taint::Secret => 2,
-        Taint::Random => 3,
-        Taint::TimeDependent => 4,
-    };
-    let b_disc: u8 = match b {
-        Taint::Clean => 0,
-        Taint::DerivedFromSecret => 1,
-        Taint::Secret => 2,
-        Taint::Random => 3,
-        Taint::TimeDependent => 4,
-    };
+    let a_disc: u8 = join_rank(a);
+    let b_disc: u8 = join_rank(b);
     if a_disc >= b_disc { a } else { b }
+}
+
+/// Whether the value itself came from a secret, directly or through an action.
+#[must_use]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (taint == Taint::Secret || taint == Taint::DerivedFromSecret),
+))]
+pub const fn carries_secret(taint: Taint) -> bool {
+    matches!(taint, Taint::Secret | Taint::DerivedFromSecret)
 }

@@ -7,20 +7,40 @@ verus! {
 pub open spec fn taint_rank(t: production::Taint) -> nat {
     match t {
         production::Taint::Clean => 0,
-        production::Taint::DerivedFromSecret => 1,
-        production::Taint::Secret => 2,
-        production::Taint::Random => 3,
-        production::Taint::TimeDependent => 4,
+        production::Taint::Random => 1,
+        production::Taint::TimeDependent => 2,
+        production::Taint::DerivedFromSecret => 3,
+        production::Taint::Secret => 4,
     }
+}
+
+pub open spec fn from_secret(t: production::Taint) -> bool {
+    t == production::Taint::Secret || t == production::Taint::DerivedFromSecret
 }
 
 pub proof fn rank_ordering()
     ensures
-        taint_rank(production::Taint::Clean) < taint_rank(production::Taint::DerivedFromSecret),
-        taint_rank(production::Taint::DerivedFromSecret) < taint_rank(production::Taint::Secret),
-        taint_rank(production::Taint::Secret) < taint_rank(production::Taint::Random),
+        taint_rank(production::Taint::Clean) < taint_rank(production::Taint::Random),
         taint_rank(production::Taint::Random) < taint_rank(production::Taint::TimeDependent),
+        taint_rank(production::Taint::TimeDependent) < taint_rank(production::Taint::DerivedFromSecret),
+        taint_rank(production::Taint::DerivedFromSecret) < taint_rank(production::Taint::Secret),
 {
+}
+
+/// The join of any values one of which came from a secret is denied where a secret is denied,
+/// and a join never invents a secret.
+pub fn a_secret_stays_a_secret(a: production::Taint, b: production::Taint) -> (out: (
+    production::Taint,
+    bool,
+))
+    ensures
+        a == production::Taint::Secret ==> out.0 == production::Taint::Secret,
+        b == production::Taint::Secret ==> out.0 == production::Taint::Secret,
+        from_secret(out.0) == (from_secret(a) || from_secret(b)),
+        out.1 == (from_secret(a) || from_secret(b)),
+{
+    let joined = production::join_taint(a, b);
+    (joined, production::carries_secret(joined))
 }
 
 pub fn associative(a: production::Taint, b: production::Taint, c: production::Taint) -> (out: (
@@ -85,14 +105,14 @@ pub fn least_upper_bound(
     production::join_taint(a, b)
 }
 
-pub fn time_dependent_is_top(a: production::Taint) -> (out: (production::Taint, production::Taint))
+pub fn secret_is_top(a: production::Taint) -> (out: (production::Taint, production::Taint))
     ensures
-        out.0 == production::Taint::TimeDependent,
-        out.1 == production::Taint::TimeDependent,
+        out.0 == production::Taint::Secret,
+        out.1 == production::Taint::Secret,
 {
     (
-        production::join_taint(a, production::Taint::TimeDependent),
-        production::join_taint(production::Taint::TimeDependent, a),
+        production::join_taint(a, production::Taint::Secret),
+        production::join_taint(production::Taint::Secret, a),
     )
 }
 

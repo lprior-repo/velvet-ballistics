@@ -5,10 +5,10 @@ use vb_core::value::Taint;
 
 const TAINTS: [Taint; 5] = [
     Taint::Clean,
-    Taint::DerivedFromSecret,
-    Taint::Secret,
     Taint::Random,
     Taint::TimeDependent,
+    Taint::DerivedFromSecret,
+    Taint::Secret,
 ];
 
 fn required_rows() -> [(Idempotency, [Taint; 5]); 3] {
@@ -19,8 +19,8 @@ fn required_rows() -> [(Idempotency, [Taint; 5]); 3] {
             Idempotency::AtLeastOnceExternal,
             [
                 Taint::Clean,
-                Taint::DerivedFromSecret,
-                Taint::DerivedFromSecret,
+                Taint::Random,
+                Taint::TimeDependent,
                 Taint::DerivedFromSecret,
                 Taint::DerivedFromSecret,
             ],

@@ -6,7 +6,7 @@ use vb_core::policy::{
     CurrentLivePolicy, DecisionCode, DecisionRecord, InfluenceState, PinnedAdmissionPolicy,
     PolicyDigest, PolicyLayer, PolicyRule,
 };
-use vb_core::value::Taint;
+use vb_core::value::{Taint, carries_secret};
 
 mod digest;
 use digest::compute_input_digest;
@@ -95,7 +95,7 @@ impl LivePolicy {
         ticket: ActionTicket,
         taint: Taint,
     ) -> RuntimeResult<(DecisionCode, PolicyLayer, InfluenceState)> {
-        if matches!(taint, Taint::Secret | Taint::DerivedFromSecret) {
+        if carries_secret(taint) {
             return Ok(live_denied());
         }
         match &self.current_live {

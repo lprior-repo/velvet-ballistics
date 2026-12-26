@@ -125,3 +125,47 @@ fn all_taint_variants_produce_distinct_digests() -> proptest::test_runner::TestC
     }
     Ok(())
 }
+
+#[test]
+fn a_secret_joined_with_any_value_is_denied_where_a_secret_is_denied()
+-> proptest::test_runner::TestCaseResult {
+    let mut policy = LivePolicy::new();
+    let action = baseline_ticket().action;
+    policy.configure(
+        PolicyDigest::from_bytes([0x5A; 32]),
+        PolicyRule {
+            action,
+            code: DecisionCode::Allowed,
+        },
+    );
+    let others = [
+        Taint::Clean,
+        Taint::DerivedFromSecret,
+        Taint::Secret,
+        Taint::Random,
+        Taint::TimeDependent,
+    ];
+    for secret in [Taint::Secret, Taint::DerivedFromSecret] {
+        for other in others {
+            for joined in [
+                vb_core::join_taint(secret, other),
+                vb_core::join_taint(other, secret),
+            ] {
+                let record = policy.evaluate(
+                    baseline_ticket(),
+                    PinnedAdmissionPolicy::Unverified,
+                    b"input",
+                    joined,
+                )?;
+                proptest::prop_assert_eq!(
+                    record.outcome,
+                    DecisionCode::Denied,
+                    "{:?} with {:?}",
+                    secret,
+                    other
+                );
+            }
+        }
+    }
+    Ok(())
+}
