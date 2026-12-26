@@ -280,10 +280,9 @@ Kani targets restricted to: `StepBudget` arithmetic, `FiniteF64` rejection, reco
 
 | Model | What it tests |
 |-------|---------------|
-| `action_completion_cancel` | Bounded queue wrapper + action completion handoff |
-| `shutdown_drain` | Shutdown/cancel race model |
-| `journal_writer_queue` | Journal writer queue model |
-| `timer_fired_cancel` | Timer fired vs cancel race |
+| `bounded_queue` | `ShardCommandQueue`: two senders and the shard's pop, per-run limit and quota rollback |
+| `quota_ledger` | `SharedQuotaLedger`: racing reservations and a release |
+| `idempotency_retry_eviction` | `IdempotencyTracker` behind one lock |
 
 Loom is not used everywhere. Only where shared mutable state exists.
 
@@ -463,7 +462,7 @@ files_changed:
   - crates/vb_runtime/src/shard/mod.rs
 required_checks:
   - ai-fast
-  - loom:shutdown_drain
+  - loom:bounded_queue
   - crash-lab:all
   - perf-compare:shard_submit_to_finish
 blocking_questions:
