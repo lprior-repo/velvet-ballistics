@@ -297,3 +297,39 @@ fn failure_on_a_succeeded_step_names_the_missing_retry() -> proptest::test_runne
     proptest::prop_assert_eq!(shard.retry_withheld(run), None, "a new run starts clean");
     Ok(())
 }
+
+/// The table of reasons is as large as the shard. A refused failure must not
+/// drop the reason of an earlier run to make room for its own.
+#[cfg(not(kani))]
+#[test]
+fn refused_failure_keeps_the_reason_of_an_earlier_run() -> proptest::test_runner::TestCaseResult {
+    use crate::shard::RetryWithheld::NoAdmission;
+    let config = ShardConfig {
+        max_active_runs: 1,
+        ..small_config()
+    };
+    let mut shard = Shard::new(config)?;
+    let (earlier, later) = (RunId::new(80_110), RunId::new(80_111));
+    let state = |run| {
+        two_slot_workflow()
+            .and_then(|workflow| crate::shard::helpers::make_run_state(workflow, run))
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run state"))
+    };
+    shard.checked_out_run_insert(earlier)?;
+    shard.fail_run_state(earlier, state(earlier)?)?;
+    proptest::prop_assert_eq!(shard.retry_withheld(earlier), Some(NoAdmission));
+
+    shard.checked_out_run_insert(later)?;
+    shard.seed_journal_sequence(later, vb_storage::EventSeq::new(u64::MAX - 1))?;
+    shard.journal = std::sync::Arc::new(ToggleRefusingJournal::new(true));
+    proptest::prop_assert!(shard.fail_run_state(later, state(later)?).is_err());
+    proptest::prop_assert_eq!(shard.retry_withheld(earlier), Some(NoAdmission));
+    proptest::prop_assert_eq!(shard.retry_withheld(later), None);
+
+    shard.journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
+    let retried = shard.take_run_state(later)?;
+    shard.fail_run_state(later, retried)?;
+    proptest::prop_assert_eq!(shard.retry_withheld(earlier), None);
+    proptest::prop_assert_eq!(shard.retry_withheld(later), Some(NoAdmission));
+    Ok(())
+}
