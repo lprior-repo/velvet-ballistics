@@ -71,8 +71,12 @@ fn serve(dir: &Path, name: &str) -> TestResult<String> {
 }
 
 fn submit(dir: &Path, durability: &str) -> TestResult {
+    submit_source(dir, durability, ONE_STEP)
+}
+
+fn submit_source(dir: &Path, durability: &str, workflow: &str) -> TestResult {
     let (source, input) = (dir.join("one.yaml"), dir.join("input.bin"));
-    std::fs::write(&source, ONE_STEP)?;
+    std::fs::write(&source, workflow)?;
     std::fs::write(&input, [])?;
     let output = Command::new(PROGRAM)
         .arg("submit")
@@ -130,6 +134,30 @@ fn damaged_runs_are_named_and_every_other_run_is_finished() -> TestResult {
         let run = *runs.get(place).ok_or("run")?;
         if !finished(&journal, run)? {
             return Err(format!("run {run:?} was not served").into());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn long_runs_are_finished_and_not_set_aside() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let mut workflow =
+        String::from("version: velvet-ballistics/v1\nname: long\nwhen:\n  manual: {}\nsteps:\n");
+    for step in 0..400 {
+        workflow.push_str(&format!(
+            "  - id: s{step}\n    set:\n      output: v{step}\n      value: \"1\"\n"
+        ));
+    }
+    workflow.push_str("  - id: done\n    finish:\n      result: v0\n");
+    for durability in ["strict", "journaled"] {
+        submit_source(dir.path(), durability, &workflow)?;
+    }
+    let said = serve(dir.path(), "a")?;
+    let journal = FjallJournal::open(dir.path().join("db"), None)?;
+    for run in stored_runs(&journal)? {
+        if !finished(&journal, run)? {
+            return Err(format!("run {run:?} was not served: {said}").into());
         }
     }
     Ok(())
