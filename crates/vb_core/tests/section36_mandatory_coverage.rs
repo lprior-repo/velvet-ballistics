@@ -332,10 +332,10 @@ fn step_budget_saturating_sub_prevents_underflow() -> Result<(), Box<dyn std::er
 }
 
 #[test]
-fn run_frame_out_of_bounds_slot_access_returns_typed_error() {
+fn run_frame_out_of_bounds_slot_access_returns_typed_error() -> Result<(), String> {
     let frame = match RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.read_slot(SlotIdx::new(5));
     assert_eq!(
@@ -344,13 +344,14 @@ fn run_frame_out_of_bounds_slot_access_returns_typed_error() {
             slot: SlotIdx::new(5)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn run_frame_out_of_bounds_step_state_returns_typed_error() {
+fn run_frame_out_of_bounds_step_state_returns_typed_error() -> Result<(), String> {
     let frame = match RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.step_state(StepIdx::new(10));
     assert_eq!(
@@ -359,13 +360,14 @@ fn run_frame_out_of_bounds_step_state_returns_typed_error() {
             step: StepIdx::new(10)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn run_frame_mark_running_on_invalid_step_returns_step_state_error() {
+fn run_frame_mark_running_on_invalid_step_returns_step_state_error() -> Result<(), String> {
     let mut frame = match RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.mark_running(StepIdx::new(50));
     assert_eq!(
@@ -374,13 +376,14 @@ fn run_frame_mark_running_on_invalid_step_returns_step_state_error() {
             step: StepIdx::new(50)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn run_frame_mark_succeeded_on_invalid_step_returns_step_state_error() {
+fn run_frame_mark_succeeded_on_invalid_step_returns_step_state_error() -> Result<(), String> {
     let mut frame = match RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.mark_succeeded(StepIdx::new(50));
     assert_eq!(
@@ -389,13 +392,14 @@ fn run_frame_mark_succeeded_on_invalid_step_returns_step_state_error() {
             step: StepIdx::new(50)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn run_frame_mark_failed_on_invalid_step_returns_step_state_error() {
+fn run_frame_mark_failed_on_invalid_step_returns_step_state_error() -> Result<(), String> {
     let mut frame = match RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.mark_failed(StepIdx::new(50));
     assert_eq!(
@@ -404,13 +408,14 @@ fn run_frame_mark_failed_on_invalid_step_returns_step_state_error() {
             step: StepIdx::new(50)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn run_frame_write_slot_out_of_bounds_returns_typed_error() {
+fn run_frame_write_slot_out_of_bounds_returns_typed_error() -> Result<(), String> {
     let mut frame = match RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.write_slot(SlotIdx::new(10), SlotValue::Bool(true));
     assert_eq!(
@@ -419,13 +424,14 @@ fn run_frame_write_slot_out_of_bounds_returns_typed_error() {
             slot: SlotIdx::new(10)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn run_frame_uninitialized_slot_read_returns_typed_error() {
+fn run_frame_uninitialized_slot_read_returns_typed_error() -> Result<(), String> {
     let frame = match RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.read_slot(SlotIdx::new(0));
     assert_eq!(
@@ -434,6 +440,7 @@ fn run_frame_uninitialized_slot_read_returns_typed_error() {
             slot: SlotIdx::new(0)
         })
     );
+    Ok(())
 }
 
 #[test]

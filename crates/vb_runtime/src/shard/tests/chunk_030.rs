@@ -96,16 +96,17 @@ fn shard_config_new_rejects_zero_active_runs_via_validated_constructor() {
 }
 
 #[test]
-fn shard_config_new_accepts_minimal_valid_config() {
+fn shard_config_new_accepts_minimal_valid_config() -> Result<(), String> {
     let result = ShardConfig::new(1, 1, 1, 1, 1, vb_core::policy::RuntimePolicy::Relaxed);
     assert_eq!(result.is_ok(), true);
     let config = match result {
         Ok(c) => c,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     assert_eq!(config.command_queue_capacity, 1);
     assert_eq!(config.max_active_runs, 1);
     assert_eq!(config.max_open_gates, 1);
+    Ok(())
 }
 
 #[test]

@@ -175,7 +175,7 @@ fn re_009_wait_resolved_maps_to_dedicated_journal_event() -> Result<(), String> 
     assert_eq!(events.len(), 1);
     let event = match events.first() {
         Some(value) => value,
-        None => return,
+        None => return Err("the wait-resolved event was not recorded".to_owned()),
     };
     assert!(
         matches!(event, JournalEvent::WaitResolvedEvent { step, attempt, .. }

@@ -173,7 +173,7 @@ fn run_state_equality() -> Result<(), String> {
         1,
     ) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("frame: {error:?}")),
     };
     let state = RunState {
         run_attempt: core::num::NonZeroU16::MIN,
@@ -195,7 +195,7 @@ fn run_state_equality() -> Result<(), String> {
         1,
     ) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let state2 = RunState {
         run_attempt: core::num::NonZeroU16::MIN,

@@ -201,7 +201,7 @@ fn retry_attempt_counter_increments_until_policy_exhaustion() -> Result<(), Stri
         1,
     ) {
         Ok(frame) => frame,
-        Err(_) => return,
+        Err(error) => return Err(format!("frame: {error:?}")),
     };
     let mut state = RunState {
         run_attempt: core::num::NonZeroU16::MIN,
