@@ -287,6 +287,12 @@ fn drive(source: &str, late: bool, crash: bool) -> TestResult<Vec<String>> {
         }
         rows = process.events()?.len();
     }
+    if process.ended() {
+        let reason = process.runtime.recover_product(RUN)?.cannot_resume_reason();
+        if reason != Some("terminal_state") {
+            return Err(format!("an ended run is reported as {reason:?}").into());
+        }
+    }
     Ok(shape(&process.events()?))
 }
 

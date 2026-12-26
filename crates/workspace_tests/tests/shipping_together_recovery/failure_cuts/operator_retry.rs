@@ -189,6 +189,9 @@ impl Drive<'_> {
                 drop(runtime);
                 drop(journal);
                 (journal, runtime) = self.open_for_retry()?;
+                if runtime.recover_product(RUN)?.cannot_resume_reason() != Some("terminal_state") {
+                    return Err("a failed run is not reported as terminal".into());
+                }
                 retry(&runtime, &self.case.events(&journal)?)?;
                 continue;
             }

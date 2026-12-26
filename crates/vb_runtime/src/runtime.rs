@@ -34,6 +34,8 @@ struct RecoveryPrefixEvidence {
     workflow_digest: WorkflowDigest,
     next_seq: vb_storage::EventSeq,
     run_started_millis: Option<u64>,
+    /// Replay has accepted the rows before the pending retry timer.
+    timer_rows_replayed: bool,
 }
 
 struct RecoveredSeedProductContext {

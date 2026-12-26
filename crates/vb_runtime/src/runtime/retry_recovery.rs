@@ -130,7 +130,7 @@ impl Runtime {
         }
         Ok(Some(
             crate::recovery::RuntimeRecoveryProduct::cannot_resume_with_reason(
-                retry_checkpoint_summary(&prefix.events, &recovered.workflow)?,
+                retry_checkpoint_summary(prefix, &recovered.workflow)?,
                 "execution_accounting_unproven",
             ),
         ))
@@ -336,11 +336,11 @@ fn build_retry_timer_parts(
 }
 
 fn retry_checkpoint_summary(
-    events: &[JournalEvent],
+    prefix: &RecoveryPrefixEvidence,
     workflow: &CompiledWorkflow,
 ) -> RuntimeResult<vb_storage::recovery::RecoveryRuntimeSummary> {
-    // Replay has already checked the actions of a run that was retried.
-    if retried_run::was_retried(events) {
+    let events = prefix.events.as_slice();
+    if prefix.timer_rows_replayed {
         return Ok(vb_storage::recovery::summarize_replayed_events(events));
     }
     vb_storage::recovery::replay::summary::derive::recover_checkpoint_prefix_summary(
@@ -356,10 +356,16 @@ fn retry_timer_metadata(
     workflow: &CompiledWorkflow,
 ) -> RuntimeResult<RetryTimerMetadata> {
     Ok(RetryTimerMetadata {
-        summary: retry_checkpoint_summary(&prefix.events, workflow)?,
+        summary: retry_checkpoint_summary(prefix, workflow)?,
         journal_bytes: crate::recovery::recover_journal_bytes_written(&prefix.events)?,
         tenant: crate::recovery::hydrate_run_tenant(&prefix.events),
     })
+}
+
+/// The rows before the failure that the latest retry timer waits on.
+pub(super) fn rows_before_timer(prefix: &RecoveryPrefixEvidence) -> Option<&[JournalEvent]> {
+    let failure = latest_retry_timer_index(prefix)?.checked_sub(1)?;
+    prefix.events.get(..failure)
 }
 
 fn latest_retry_timer_index(prefix: &RecoveryPrefixEvidence) -> Option<usize> {

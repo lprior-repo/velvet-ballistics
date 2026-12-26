@@ -70,16 +70,6 @@ impl RetriedRun {
         })
     }
 
-    /// The rows before a pending retry timer or before what ended the run: a
-    /// stop, or a step that failed by itself. No step replays those.
-    pub(super) fn replay_settled(
-        &self,
-        events: &[JournalEvent],
-        workflow: &CompiledWorkflow,
-        inputs: &crate::recovery::RecoveredRetainedInputs,
-    ) -> RuntimeResult<RecoveredSeedEvidence> {
-        self.replay(settled_rows(events), workflow, inputs)
-    }
 }
 
 /// A checkpoint that no attempt started from yet authorises nothing.
@@ -90,7 +80,9 @@ fn without_unused_checkpoint(events: &[JournalEvent]) -> &[JournalEvent] {
     }
 }
 
-fn settled_rows(events: &[JournalEvent]) -> &[JournalEvent] {
+/// The rows before what ended a run: a stop, with the action or the retry timer
+/// it gave up, or a step that failed by itself. No step replays those.
+pub(super) fn settled_rows(events: &[JournalEvent]) -> &[JournalEvent] {
     let mut rows = without_unused_checkpoint(events);
     if let Some((JournalEvent::RunCancelled { .. } | JournalEvent::RunKilled { .. }, rest)) =
         rows.split_last()

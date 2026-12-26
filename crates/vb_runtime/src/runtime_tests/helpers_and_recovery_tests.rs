@@ -464,6 +464,7 @@ fn asking_recovery_prefix(
         workflow_digest: workflow.digest(),
         next_seq: vb_storage::EventSeq::new(3),
         run_started_millis: None,
+        timer_rows_replayed: false,
     }
 }
 

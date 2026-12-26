@@ -72,6 +72,7 @@ impl Runtime {
             workflow_digest,
             next_seq,
             run_started_millis: None,
+            timer_rows_replayed: false,
         })
     }
 
@@ -194,19 +195,20 @@ impl Runtime {
     fn build_runtime_recovery_product(
         &self,
         run: RunId,
-        prefix: RecoveryPrefixEvidence,
+        mut prefix: RecoveryPrefixEvidence,
         recovered: RecoveryArtifactWorkflow,
         retained_inputs: crate::recovery::RecoveredRetainedInputs,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let expected = validate_replayed_action_abi(&prefix, &recovered)?;
         let retried = RetriedRun::prove(run, &prefix, &recovered, prefix.run_started_millis)?;
+        prefix.timer_rows_replayed = Self::replay_rows_before_timer(
+            &prefix,
+            &recovered.workflow,
+            &retained_inputs,
+            retried.as_ref(),
+        )?;
         let source = match self.retry_timer_recovery_product(run, &prefix, &recovered)? {
-            retry_recovery::TimerRecovery::Product(product) => {
-                if let Some(retried) = &retried {
-                    retried.replay_settled(&prefix.events, &recovered.workflow, &retained_inputs)?;
-                }
-                return Ok(product);
-            }
+            retry_recovery::TimerRecovery::Product(product) => return Ok(product),
             timer => SeedSource::after(timer, retried.as_ref()),
         };
         immediate_retry::validate(&prefix.events, &recovered.workflow)?;
@@ -224,6 +226,33 @@ impl Runtime {
         )?;
         self.validate_registered_recovery(&recovered.artifact, boundary)?;
         Self::product_from_recovered_seed(run, prefix, evidence, boundary, retained_inputs)
+    }
+
+    /// The summary cannot follow an operator retry or an immediate retry before
+    /// a pending timer. A replay of those rows then stands in for it.
+    fn replay_rows_before_timer(
+        prefix: &RecoveryPrefixEvidence,
+        workflow: &CompiledWorkflow,
+        inputs: &crate::recovery::RecoveredRetainedInputs,
+        retried: Option<&RetriedRun>,
+    ) -> RuntimeResult<bool> {
+        use vb_storage::recovery::replay::summary::derive::recover_checkpoint_prefix_summary;
+        let Some(rows) = retry_recovery::rows_before_timer(prefix) else {
+            return Ok(false);
+        };
+        if let Some(retried) = retried {
+            return retried.replay(rows, workflow, inputs).map(|_| true);
+        }
+        if recover_checkpoint_prefix_summary(rows, workflow).is_ok() {
+            return Ok(false);
+        }
+        Ok(vb_storage::recovery::replay_owned_for_each(
+            rows,
+            workflow,
+            inputs.initial_inputs(),
+            inputs.store_checkpoint().as_ref(),
+        )
+        .is_ok_and(|replay| replay.is_some()))
     }
 
     fn recovered_boundary(
@@ -354,9 +383,13 @@ impl Runtime {
     ) -> RuntimeResult<vb_storage::recovery::RecoveryRuntimeSummary> {
         let _expected = validate_replayed_action_abi(prefix, recovered)?;
         let inputs = terminal_inputs(journal, run, prefix, recovered)?;
-        RetriedRun::prove(run, prefix, recovered, origin)?
-            .ok_or(RuntimeError::InvalidRecoveryHydration)?
-            .replay_settled(&prefix.events, &recovered.workflow, &inputs)?;
+        let rows = retried_run::settled_rows(&prefix.events);
+        let _replayed = match RetriedRun::prove(run, prefix, recovered, origin)? {
+            Some(retried) => retried.replay(rows, &recovered.workflow, &inputs)?,
+            // Every failed run ends in a checkpoint, used or not.
+            None => Self::recover_owned_seed_evidence(rows, &recovered.workflow, &inputs)?
+                .ok_or(RuntimeError::InvalidRecoveryHydration)?,
+        };
         Ok(vb_storage::recovery::summarize_replayed_events(&prefix.events))
     }
 }
