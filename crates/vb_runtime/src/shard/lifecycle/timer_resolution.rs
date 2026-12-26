@@ -73,7 +73,7 @@ impl Shard {
 }
 
 impl Shard {
-    fn ask_boundary_sequence(
+    pub(crate) fn ask_boundary_sequence(
         &self,
         run: RunId,
         preceding_events: usize,

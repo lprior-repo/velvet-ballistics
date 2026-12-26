@@ -183,6 +183,7 @@ fn is_lifecycle_affecting(event: &JournalEvent) -> bool {
             | JournalEvent::GateDecisionBoundEvent { .. }
             | JournalEvent::CompatibilityDecisionEvent { .. }
             | JournalEvent::TenantAdmissionEvent { .. }
+            | JournalEvent::SuspensionDeadlineEvent { .. }
             | JournalEvent::RunContinuation { .. }
     )
 }
@@ -227,6 +228,7 @@ pub fn event_to_lifecycle(event: &JournalEvent) -> LifecycleState {
         JournalEvent::CompatibilityDecisionEvent { .. } => LifecycleState::Active,
         JournalEvent::TenantAdmissionEvent { .. } => LifecycleState::Active,
         JournalEvent::RunBudgetOriginEvent { .. } => LifecycleState::Active,
+        JournalEvent::SuspensionDeadlineEvent { .. } => LifecycleState::Active,
     }
 }
 

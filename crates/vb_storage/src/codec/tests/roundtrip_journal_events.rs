@@ -413,3 +413,52 @@ fn run_budget_origin_round_trips_at_unused_kind_56() -> crate::test_assertions::
     check_assert_eq!(decoded, event);
     Ok(())
 }
+
+#[test]
+fn suspension_deadline_round_trips_at_unused_kind_57() -> crate::test_assertions::TestResult {
+    let event = JournalEvent::SuspensionDeadlineEvent {
+        run: RunId::new(95),
+        seq: EventSeq::new(15),
+        step: StepIdx::new(3),
+        attempt: 1,
+        schedule_seq: EventSeq::new(16),
+        deadline_unix_ms: 1_700_000_000_123,
+    };
+    let bytes = encode_record(
+        MAGIC_JOURNAL_EVENT,
+        RecordKind::SuspensionDeadline,
+        event.seq().get(),
+        &event,
+        MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+    )?;
+    let (envelope, decoded) = decode_record::<JournalEvent>(
+        &bytes,
+        MAGIC_JOURNAL_EVENT,
+        MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+    )?;
+    check_assert_eq!(envelope.record_kind, 57);
+    check_assert_eq!(decoded, event);
+    Ok(())
+}
+
+/// The new row leaves the payload bytes of the schedule rows as they were: tag, run,
+/// sequence, step and attempt.
+#[test]
+fn schedule_rows_keep_the_bytes_of_journals_without_deadlines()
+-> crate::test_assertions::TestResult {
+    let (run, seq, step) = (RunId::new(9), EventSeq::new(8), StepIdx::new(1));
+    for (bytes, event) in [
+        (
+            [16_u8, 9, 8, 1, 1],
+            JournalEvent::WaitScheduledEvent { run, seq, step, attempt: 1 },
+        ),
+        (
+            [17_u8, 9, 8, 1, 1],
+            JournalEvent::AskScheduledEvent { run, seq, step, attempt: 1 },
+        ),
+    ] {
+        check_assert_eq!(postcard::to_allocvec(&event)?, bytes.to_vec());
+        check_assert_eq!(postcard::from_bytes::<JournalEvent>(&bytes)?, event);
+    }
+    Ok(())
+}

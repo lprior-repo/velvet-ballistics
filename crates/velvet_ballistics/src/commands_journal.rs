@@ -184,6 +184,23 @@ fn trace_one(idx: usize, event: &JournalEvent) -> TraceEntry {
             seq: seq.get(),
             extra_json: vec![("slot", serde_json::Value::from(slot.get()))],
         },
+        JournalEvent::SuspensionDeadlineEvent {
+            seq,
+            step,
+            deadline_unix_ms,
+            ..
+        } => TraceEntry {
+            index: idx,
+            event_type: "SuspensionDeadline",
+            step: Some(step.get()),
+            status: Some(TraceStatus::Active),
+            action: None,
+            seq: seq.get(),
+            extra_json: vec![(
+                "deadline_unix_ms",
+                serde_json::Value::from(*deadline_unix_ms),
+            )],
+        },
         JournalEvent::WaitScheduledEvent { seq, step, .. } => TraceEntry {
             index: idx,
             event_type: "WaitScheduled",

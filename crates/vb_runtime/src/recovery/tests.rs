@@ -1172,7 +1172,7 @@ fn classify_full_recovery_rejects_out_of_range_boundary_seq() {
     assert!(!state.is_resumable());
 
     let out_of_range_timer = super::RecoveredRunBoundary::from_waiting_timer(
-        super::RecoveredTimerSuspension::new(StepIdx::ZERO, EventSeq::new(1)),
+        super::RecoveredTimerSuspension::new(StepIdx::ZERO, EventSeq::new(1), None),
     );
     let timer_state = super::classify_full_recovery_resume(&seed, out_of_range_timer, &[], None);
     assert!(timer_state.pending_timers);

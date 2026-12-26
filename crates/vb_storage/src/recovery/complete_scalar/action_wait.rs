@@ -159,6 +159,29 @@ impl Driver<'_> {
         Ok(())
     }
 
+    /// The deadline of a timed wait or ask that the next row schedules. It changes
+    /// no replayed state; a row that names no such schedule is refused.
+    pub(super) fn suspension_deadline(
+        &self,
+        step: StepIdx,
+        seq: crate::EventSeq,
+        schedule_seq: crate::EventSeq,
+    ) -> RecoveryResult<()> {
+        let suspended = matches!(
+            self.active.as_ref(),
+            Some((active, ReplayAction::Suspended {
+                kind: SuspensionKind::WaitUntil
+                    | SuspensionKind::WaitEvent
+                    | SuspensionKind::AskPending,
+                ..
+            })) if *active == step
+        );
+        if !suspended || seq.get().checked_add(1) != Some(schedule_seq.get()) {
+            return Err(invalid(step, "suspension deadline without its schedule"));
+        }
+        Ok(())
+    }
+
     pub(super) fn wait_scheduled(&mut self, step: StepIdx, attempt: u16) -> RecoveryResult<()> {
         let (active, action) = self
             .active

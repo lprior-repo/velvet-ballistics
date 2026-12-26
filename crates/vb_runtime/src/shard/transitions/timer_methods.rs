@@ -12,11 +12,12 @@ impl Shard {
             register_timer,
             timer,
             ask_boundary_seq,
+            deadline_event,
         } = registration;
         let mut state = state;
         if register_timer || kind == PendingTimerKind::Ask {
             let (updated, within_budget) =
-                self.append_await_timer_schedule(run, state, step, kind)?;
+                self.append_await_timer_schedule(run, state, step, kind, deadline_event)?;
             state = updated;
             if !within_budget {
                 return Ok(TransitionOutcome::journal_budget_exceeded(state));
@@ -31,17 +32,19 @@ impl Shard {
         state: RunState,
         step: vb_core::ids::StepIdx,
         kind: PendingTimerKind,
+        deadline_event: Option<RuntimeJournalEvent>,
     ) -> RuntimeResult<(RunState, bool)> {
-        let event = match kind {
+        let schedule = match kind {
             PendingTimerKind::Wait => RuntimeJournalEvent::WaitScheduled { run, step },
             PendingTimerKind::Ask => RuntimeJournalEvent::AskScheduled { run, step },
         };
-        let projected = self.journal_bytes_after_append(&state, core::slice::from_ref(&event));
+        let events: Vec<_> = deadline_event.into_iter().chain([schedule]).collect();
+        let projected = self.journal_bytes_after_append(&state, &events);
         let (mut state, projected) = self.preserve_await_state(run, state, projected)?;
         if Self::journal_bytes_exceeds_budget(&state, projected) {
             return Ok((state, false));
         }
-        if let Err(error) = self.append_journal_event(event) {
+        if let Err(error) = self.append_journal_event_batch(&events) {
             self.run_state_insert(run, state)?;
             return Err(error);
         }
@@ -58,9 +61,13 @@ impl Shard {
         self.add_executed_step_delta(run, state.frame.executed());
         let step = state.frame.pc();
         let register_timer = crate::shard::helpers::timer_registration_required(&state, step);
+        let deadline_event = register_timer
+            .then(|| self.awaiting_deadline_event(run, &state, step))
+            .flatten();
+        let preceding = usize::from(deadline_event.is_some());
         let (state, generation) =
-            self.prepare_await_timer_generation(run, state, register_timer)?;
-        let ask_boundary_seq = self.prepare_ask_boundary_sequence(run, kind);
+            self.prepare_await_timer_generation(run, state, register_timer, preceding)?;
+        let ask_boundary_seq = self.prepare_ask_boundary_sequence(run, kind, preceding);
         let (state, ask_boundary_seq) = self.preserve_await_state(run, state, ask_boundary_seq)?;
         let timer = generation.map(|generation| {
             self.pending_timer_for_awaiting(&state, step, kind, generation)
@@ -72,6 +79,7 @@ impl Shard {
             register_timer,
             timer,
             ask_boundary_seq,
+            deadline_event,
         })
     }
 
@@ -116,11 +124,12 @@ impl Shard {
         run: RunId,
         state: RunState,
         register_timer: bool,
+        preceding: usize,
     ) -> RuntimeResult<(RunState, Option<u64>)> {
         if !register_timer {
             return Ok((state, None));
         }
-        match self.scheduled_timer_generation(run, 0) {
+        match self.scheduled_timer_generation(run, preceding) {
             Ok(generation) => Ok((state, Some(generation))),
             Err(error) => {
                 self.run_state_insert(run, state)?;
@@ -133,12 +142,13 @@ impl Shard {
         &mut self,
         run: RunId,
         kind: PendingTimerKind,
+        preceding: usize,
     ) -> RuntimeResult<Option<vb_storage::EventSeq>> {
         if kind != PendingTimerKind::Ask {
             return Ok(None);
         }
         self.reserve_pending_ask_authority_slot(run)?;
-        Ok(Some(self.journal_sequence_for(run)))
+        self.ask_boundary_sequence(run, preceding).map(Some)
     }
 
     fn finish_await_timer_registration(

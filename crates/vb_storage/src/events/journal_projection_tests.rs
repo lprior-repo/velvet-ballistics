@@ -388,6 +388,14 @@ fn event(name: &str, run: RunId) -> Check<JournalEvent> {
             tenant: vb_core::TenantId::new(1),
             cost_units: 1,
         },
+        "SuspensionDeadlineEvent" => JournalEvent::SuspensionDeadlineEvent {
+            run,
+            seq,
+            step: StepIdx::new(0),
+            attempt: 1,
+            schedule_seq: EventSeq::new(2),
+            deadline_unix_ms: 1,
+        },
         "RunBudgetOriginEvent" => JournalEvent::RunBudgetOriginEvent {
             run,
             seq,
@@ -540,6 +548,6 @@ fn journal_projection_replays_all_events() -> Check<()> {
             "{name}"
         );
     }
-    assert_eq!(variants.len(), 37);
+    assert_eq!(variants.len(), 38);
     Ok(())
 }

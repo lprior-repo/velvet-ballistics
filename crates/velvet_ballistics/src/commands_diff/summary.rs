@@ -51,6 +51,17 @@ pub fn diff_event_summary(event: &JournalEvent) -> serde_json::Value {
             "slot": slot.get(),
             "has_value": value.is_some()
         }),
+        JournalEvent::SuspensionDeadlineEvent {
+            seq,
+            step,
+            deadline_unix_ms,
+            ..
+        } => serde_json::json!({
+            "type": "SuspensionDeadline",
+            "seq": seq.get(),
+            "step": step.get(),
+            "deadline_unix_ms": deadline_unix_ms
+        }),
         JournalEvent::WaitScheduledEvent { seq, step, .. } => {
             serde_json::json!({"type": "WaitScheduled", "seq": seq.get(), "step": step.get()})
         }
@@ -95,6 +106,7 @@ pub fn event_name(event: &JournalEvent) -> &'static str {
         JournalEvent::ActionCompletedEvent { .. } => "ActionCompleted",
         JournalEvent::ActionFailedEvent { .. } => "ActionFailed",
         JournalEvent::SlotWrittenEvent { .. } => "SlotWritten",
+        JournalEvent::SuspensionDeadlineEvent { .. } => "SuspensionDeadline",
         JournalEvent::WaitScheduledEvent { .. } => "WaitScheduled",
         JournalEvent::AskScheduledEvent { .. } => "AskScheduled",
         JournalEvent::AskAnsweredEvent { .. } => "AskAnswered",

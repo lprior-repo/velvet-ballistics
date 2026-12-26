@@ -59,7 +59,8 @@ pub(crate) fn restore_routed_action_failure(
 }
 
 fn is_handler_ask_prefix(tail: &[JournalEvent], route: HandlerRoute) -> bool {
-    let Some((JournalEvent::AskScheduledEvent { step, .. }, preceding)) = tail.split_last() else {
+    let Some((JournalEvent::AskScheduledEvent { step, seq, .. }, preceding)) = tail.split_last()
+    else {
         return false;
     };
     (*step == route.handler || Some(*step) == route.handler_body)
@@ -70,6 +71,11 @@ fn is_handler_ask_prefix(tail: &[JournalEvent], route: HandlerRoute) -> bool {
             JournalEvent::StepSucceeded { step, .. } => {
                 route.handler_body.is_some() && *step == route.handler
             }
+            JournalEvent::SuspensionDeadlineEvent {
+                step: timed,
+                schedule_seq,
+                ..
+            } => timed == step && *schedule_seq == *seq,
             _ => false,
         })
 }
@@ -159,6 +165,7 @@ fn ask_or_start_pc(
     started_at: EventSeq,
     tail: &[JournalEvent],
 ) -> Option<StepIdx> {
+    let (started_at, tail) = after_deadline(step, started_at, tail);
     match tail {
         [] => Some(step),
         // Ask rows use their own attempt field, not the run attempt on StepStarted.
@@ -176,6 +183,23 @@ fn ask_or_start_pc(
             Some(step)
         }
         _ => None,
+    }
+}
+
+/// Skips the deadline row that goes before the schedule of a timed ask.
+fn after_deadline(
+    step: StepIdx,
+    started_at: EventSeq,
+    tail: &[JournalEvent],
+) -> (EventSeq, &[JournalEvent]) {
+    match tail.split_first() {
+        Some((
+            JournalEvent::SuspensionDeadlineEvent {
+                step: timed, seq, ..
+            },
+            rest,
+        )) if *timed == step && adjacent(started_at, *seq) => (*seq, rest),
+        _ => (started_at, tail),
     }
 }
 

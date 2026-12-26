@@ -87,6 +87,7 @@ fn is_wait_or_ask_record(kind: RecordKind) -> bool {
             | RecordKind::WaitResolved
             | RecordKind::RetryScheduled
             | RecordKind::AskTimedOut
+            | RecordKind::SuspensionDeadline
     )
 }
 

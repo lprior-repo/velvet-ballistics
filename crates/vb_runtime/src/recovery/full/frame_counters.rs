@@ -452,6 +452,7 @@ fn accounting_neutral(event: &E) -> bool {
             | E::GateDecisionEvent { .. }
             | E::GateDecisionBoundEvent { .. }
             | E::RunResumed { .. }
+            | E::SuspensionDeadlineEvent { .. }
             | E::SlotWrittenEvent { .. }
     )
 }
