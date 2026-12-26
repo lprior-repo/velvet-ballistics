@@ -552,6 +552,23 @@ INVARIANTS TypeOK NothingForgotten
 PROPERTY Served
 CFG
 
+check_model TickRowBudget 18158 1732 vb_runtime/tests/fixtures/tick_row_budget.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Cap = 14
+    Worst = 6
+    Trailer = 4
+    MaxRoom = 19
+    Work = 3
+INVARIANTS
+    TypeOK
+    BatchFits
+    BufferFits
+PROPERTY
+    Finishes
+CHECK_DEADLOCK FALSE
+CFG
+
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
 fi
