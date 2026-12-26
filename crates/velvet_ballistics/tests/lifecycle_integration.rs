@@ -184,7 +184,7 @@ fn cancel_succeeds_when_bead_is_waiting_answer() -> TestResult {
 }
 
 #[test]
-fn resume_succeeds_when_bead_is_cancelled() -> TestResult {
+fn resume_refuses_when_bead_is_cancelled() -> TestResult {
     let (_dir, journal) = temp_journal()?;
     let run = RunId::new(3);
     create_run_header(&journal, run)?;
@@ -193,21 +193,18 @@ fn resume_succeeds_when_bead_is_cancelled() -> TestResult {
 
     let result = velvet_ballistics::lifecycle::resume(run, &journal);
     check_condition!(
-        result.is_ok(),
-        "resume from Cancelled state must succeed: {result:?}"
+        matches!(
+            result,
+            Err(vb_core::errors::CoreError::LifecycleStaleRequest { .. })
+        ),
+        "resume from Cancelled state must be refused as stale: {result:?}"
     );
 
     let events = journal.events_for_run(run)?;
     check_assert_eq!(
         events.len(),
-        3,
-        "resume must append exactly 1 event (setup + cancel + resume)"
-    );
-    let event = events.get(2).ok_or("expected journal event at index 2")?;
-    check_condition!(
-        matches!(event, vb_storage::JournalEvent::RunResumed { run: r, .. } if *r == run),
-        "journal event must be RunResumed: {:?}",
-        event
+        2,
+        "a refused resume must append nothing (setup + cancel only)"
     );
 
     let states = velvet_ballistics::lifecycle::replay(&journal)?;
@@ -217,8 +214,8 @@ fn resume_succeeds_when_bead_is_cancelled() -> TestResult {
         .ok_or_else(|| format!("replay must return state for run {run:?}"))?;
     check_assert_eq!(
         run_state.lifecycle,
-        LifecycleState::Active,
-        "state must transition to Active after resume"
+        LifecycleState::Cancelled,
+        "state must stay Cancelled after a refused resume"
     );
     Ok(())
 }
@@ -588,38 +585,29 @@ fn cancel_returns_duplicate_request_when_called_twice() -> TestResult {
 }
 
 #[test]
-fn resume_returns_duplicate_request_when_called_twice() -> TestResult {
+fn resume_of_a_cancelled_run_is_refused_on_every_call() -> TestResult {
     let (_dir, journal) = temp_journal()?;
     let run = RunId::new(31);
     create_run_header(&journal, run)?;
 
     write_cancelled(&journal, run)?;
 
-    let first = velvet_ballistics::lifecycle::resume(run, &journal);
-    check_condition!(first.is_ok(), "first resume must succeed: {first:?}");
-
-    let events_after_first = journal.events_for_run(run)?;
-    check_assert_eq!(
-        events_after_first.len(),
-        3,
-        "first resume must append exactly 1 event (setup + cancel + resume)"
-    );
-
-    let second = velvet_ballistics::lifecycle::resume(run, &journal);
-    check_condition!(
-        matches!(
-            second,
-            Err(vb_core::errors::CoreError::LifecycleDuplicateRequest { .. })
-        ),
-        "duplicate resume must return DuplicateRequest: {second:?}"
-    );
-
-    let events_after_second = journal.events_for_run(run)?;
-    check_assert_eq!(
-        events_after_second.len(),
-        3,
-        "duplicate resume must not double-write journal"
-    );
+    for attempt in 0..2 {
+        let result = velvet_ballistics::lifecycle::resume(run, &journal);
+        check_condition!(
+            matches!(
+                result,
+                Err(vb_core::errors::CoreError::LifecycleStaleRequest { .. })
+            ),
+            "resume {attempt} of a cancelled run must be refused: {result:?}"
+        );
+        let events = journal.events_for_run(run)?;
+        check_assert_eq!(
+            events.len(),
+            2,
+            "a refused resume must not write to the journal"
+        );
+    }
     Ok(())
 }
 

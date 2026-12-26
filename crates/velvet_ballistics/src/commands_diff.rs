@@ -222,11 +222,30 @@ pub fn collect_step_outcomes(events: &[JournalEvent]) -> HashMap<u16, String> {
     outcomes
 }
 
+/// Whether a slot value must stay out of printed output. The journal's own taint decides:
+/// a value derived from a secret is hidden, and so is an envelope that cannot be read.
+/// An event with no envelope carries no taint, so its value is shown as before.
+#[must_use]
+pub fn slot_value_is_hidden(extra: Option<&[u8]>) -> bool {
+    match extra.map(vb_storage::decode_slot_written_extra) {
+        None => false,
+        Some(Ok(vb_storage::DecodedSlotWrittenExtra::Envelope(envelope))) => matches!(
+            envelope.taint,
+            vb_core::Taint::Secret | vb_core::Taint::DerivedFromSecret
+        ),
+        Some(_) => true,
+    }
+}
+
 pub fn collect_slot_values(events: &[JournalEvent]) -> HashMap<u16, String> {
     let mut slots = HashMap::new();
     for event in events {
-        if let JournalEvent::SlotWrittenEvent { slot, value, .. } = event {
+        if let JournalEvent::SlotWrittenEvent {
+            slot, value, extra, ..
+        } = event
+        {
             let display = match value {
+                _ if slot_value_is_hidden(extra.as_deref()) => String::from("[REDACTED]"),
                 Some(bytes) => match postcard::from_bytes::<SlotValue>(bytes) {
                     Ok(v) => format!("{v}"),
                     Err(_) => format!("[{} bytes]", bytes.len()),
