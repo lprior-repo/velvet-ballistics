@@ -14,6 +14,8 @@ pub(crate) mod concurrent_bootstrap;
 mod concurrent_cursor;
 #[path = "concurrent/lane_end.rs"]
 mod concurrent_lane_end;
+#[path = "concurrent/lane_slots.rs"]
+mod concurrent_lane_slots;
 #[path = "concurrent/lane_walk.rs"]
 mod concurrent_lane_walk;
 #[path = "concurrent/ownership.rs"]
@@ -55,6 +57,7 @@ mod input_constraints;
 mod retry_policy;
 pub use retry_policy::CompiledRetryPolicy;
 mod slot_flow;
+mod slot_writes;
 pub use slot_flow::{SlotFlowError, SlotFlowFailure, validate_slot_flow};
 pub mod source_metadata;
 pub use crate::input_schema::{CompiledInputField, InputDefaultValue};

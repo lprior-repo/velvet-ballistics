@@ -1,0 +1,108 @@
+use super::*;
+use crate::ids::ConstIdx;
+use crate::value::ConstValue;
+use crate::workflow::CompiledWorkflow;
+
+fn n(id: u16, kind: K, out: Option<u16>, next: Option<u16>) -> CompiledNode {
+    node(
+        StepIdx::new(id),
+        kind,
+        out.map(SlotIdx::new),
+        next.map(StepIdx::new),
+    )
+}
+
+fn set(id: u16, slot: u16) -> CompiledNode {
+    let value = ConstIdx::new(0);
+    n(
+        id,
+        K::SetConst { value },
+        Some(slot),
+        Some(id.saturating_add(1)),
+    )
+}
+
+/// The parent sets slot 1, a lane sets `lane`, the parent sets `after` behind the join.
+fn plan(lane: u16, after: u16) -> WorkflowParts {
+    let mut parts = build_parts();
+    let owner = StepIdx::new(1);
+    parts.nodes = Box::new([
+        set(0, 1),
+        n(
+            1,
+            K::TogetherConcurrentStart {
+                branches: Box::new([StepIdx::new(2), StepIdx::new(4)]),
+                join: StepIdx::new(6),
+            },
+            None,
+            None,
+        ),
+        set(2, lane),
+        n(
+            3,
+            K::ConcurrentLaneEnd {
+                owner,
+                result: None,
+            },
+            None,
+            Some(6),
+        ),
+        set(4, 5),
+        n(
+            5,
+            K::ConcurrentLaneEnd {
+                owner,
+                result: None,
+            },
+            None,
+            Some(6),
+        ),
+        n(6, K::ConcurrentGroupJoin { owner }, Some(2), Some(7)),
+        set(7, after),
+        n(
+            8,
+            K::Finish {
+                result: SlotIdx::new(1),
+            },
+            None,
+            None,
+        ),
+    ]);
+    parts.constants = Box::new([ConstValue::I64(1)]);
+    parts.slot_count = 6;
+    parts
+}
+
+fn refused(parts: WorkflowParts) -> Option<(u16, u16, u16)> {
+    match CompiledWorkflow::try_from_concurrent_parts(parts) {
+        Err(WorkflowError::LaneSlotForeignWrite {
+            assigned,
+            writer,
+            slot,
+        }) => Some((assigned.get(), writer.get(), slot.get())),
+        _ => None,
+    }
+}
+
+/// Slot flow told the parent that slot 1 still held its own value after the join.
+#[test]
+fn a_lane_that_writes_a_slot_of_the_parent_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    check_assert_eq!(refused(plan(1, 4)), Some((0, 2, 1)));
+    check_assert_eq!(refused(plan(4, 4)), Some((7, 2, 4)));
+    Ok(())
+}
+
+/// The runtime keeps the progress of the group in the output slot of the join.
+#[test]
+fn a_lane_that_writes_the_output_of_the_join_is_refused() -> Result<(), Box<dyn std::error::Error>>
+{
+    check_assert_eq!(refused(plan(2, 4)), Some((6, 2, 2)));
+    Ok(())
+}
+
+#[test]
+fn lanes_may_write_slots_of_their_own() -> Result<(), Box<dyn std::error::Error>> {
+    CompiledWorkflow::try_from_concurrent_parts(plan(3, 4))?;
+    CompiledWorkflow::try_from_concurrent_parts(plan(5, 4))?;
+    Ok(())
+}
