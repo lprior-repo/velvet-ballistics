@@ -108,10 +108,8 @@ fn collect(
                             module_base.join(&flat).is_file(),
                             module_base.join(&nested).is_file(),
                         ) {
-                            (true, false) => scan_with(strict, false, &module_base, &flat, visit)?,
-                            (false, true) => {
-                                scan_with(strict, false, &module_base, &nested, visit)?
-                            }
+                            (true, false) => scan_with(strict, false, module_base, &flat, visit)?,
+                            (false, true) => scan_with(strict, false, module_base, &nested, visit)?,
                             (false, false) if !m.attrs.is_empty() => {}
                             (false, false) => {
                                 return Err(format!(
