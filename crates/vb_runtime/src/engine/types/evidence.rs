@@ -25,15 +25,13 @@ const DEFAULT_EVIDENCE_CAPACITY: usize = 3 * 1024;
 pub struct EvidenceCollector {
     events: Vec<EvidenceEvent>,
     capacity: usize,
+    tick_row_limit: usize,
 }
 
 impl EvidenceCollector {
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            events: Vec::new(),
-            capacity: DEFAULT_EVIDENCE_CAPACITY,
-        }
+        Self::with_capacity(DEFAULT_EVIDENCE_CAPACITY)
     }
 
     #[must_use]
@@ -41,7 +39,19 @@ impl EvidenceCollector {
         Self {
             events: Vec::new(),
             capacity,
+            tick_row_limit: usize::MAX,
         }
+    }
+
+    /// Caps the rows one drive tick may add, so the drive loop stops before a
+    /// step that might not fit. The shard sets this from the journal's batch room.
+    pub fn limit_tick_rows(&mut self, limit: usize) {
+        self.tick_row_limit = limit;
+    }
+
+    #[must_use]
+    pub const fn tick_row_limit(&self) -> usize {
+        self.tick_row_limit
     }
 
     pub fn push_step_started(&mut self, step: StepIdx) -> Result<(), EngineError> {

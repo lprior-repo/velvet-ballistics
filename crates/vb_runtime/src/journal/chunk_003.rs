@@ -3,6 +3,17 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
         Some(self.profile)
     }
 
+    fn batch_room(&self) -> RuntimeResult<Option<usize>> {
+        self.queue
+            .free_event_room()
+            .map(Some)
+            .map_err(RuntimeError::from)
+    }
+
+    fn batch_capacity(&self) -> Option<usize> {
+        Some(self.queue.event_capacity())
+    }
+
     fn append(&self, _event: RuntimeJournalEvent) -> RuntimeResult<()> {
         Err(RuntimeError::UnsupportedOperation {
             operation: "unsequenced_storage_journal_append",
@@ -149,9 +160,10 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
         &self,
         record: vb_core::manual_gate::GateOutcomeRecord,
         seq: EventSeq,
-        attempt: u16,
+        failure: &[RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
-        let batch = legacy_gate_failure_batch(record, seq, attempt)?;
+        let decision = legacy_gate_decision_event(record, seq);
+        let batch = gate_failure_batch(decision, seq, failure)?;
         self.queue
             .probe_accepting_writes()
             .map_err(RuntimeError::from)?;
@@ -213,23 +225,18 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
         &self,
         record: vb_core::manual_gate::BoundGateOutcomeRecord,
         seq: EventSeq,
-        run_failed: RuntimeJournalEvent,
+        failure: &[RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
-        let run_failed_seq = StorageRuntimeJournal::sequence_at_offset(seq, 1)?;
-        let run_failed_event = StorageRuntimeJournal::storage_event(run_failed, run_failed_seq)?;
+        let decision = bound_gate_decision_event(record, seq);
+        let batch = gate_failure_batch(decision, seq, failure)?;
         self.queue
             .probe_accepting_writes()
             .map_err(RuntimeError::from)?;
         self.queue
             .drain_all(self.journal.as_ref())
             .map_err(RuntimeError::from)?;
-        let decision = JournalEvent::GateDecisionBoundEvent {
-            run: record.record.run,
-            seq,
-            record: Box::new(record),
-        };
         self.journal
-            .append_strict_batch(&[decision, run_failed_event])
+            .append_strict_batch(&batch)
             .map_err(RuntimeError::from)
     }
 

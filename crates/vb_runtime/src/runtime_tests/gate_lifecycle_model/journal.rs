@@ -115,10 +115,26 @@ impl GateLifecycleJournal {
         Ok(())
     }
 
-    fn append_failed_event(&self, event: RuntimeJournalEvent) -> crate::RuntimeResult<()> {
-        Self::push(&self.ordered_writes, "F")?;
-        Self::push(&self.runtime_events, event)
+    fn append_failure(&self, failure: &[RuntimeJournalEvent]) -> crate::RuntimeResult<()> {
+        if !is_failure_with_checkpoint(failure) {
+            return Err(RuntimeError::InvalidGateDecisionRecord);
+        }
+        for event in failure {
+            self.append(event.clone())?;
+        }
+        Ok(())
     }
+}
+
+/// A failed gate run is one batch that ends with its retry checkpoint.
+fn is_failure_with_checkpoint(events: &[RuntimeJournalEvent]) -> bool {
+    matches!(
+        events,
+        [
+            RuntimeJournalEvent::RunFailed { run: failed, attempt },
+            RuntimeJournalEvent::RetryCheckpoint { run, attempt: next, .. },
+        ] if failed == run && attempt.checked_add(1) == Some(*next)
+    )
 }
 
 impl RuntimeJournal for GateLifecycleJournal {
@@ -146,7 +162,7 @@ impl RuntimeJournal for GateLifecycleJournal {
             .map_err(|_| RuntimeError::JournalPoisoned)?
             .as_mut()
         {
-            if !matches!(events, [RuntimeJournalEvent::RunFailed { .. }]) || *seq != start_seq {
+            if !is_failure_with_checkpoint(events) || *seq != start_seq {
                 return Err(RuntimeError::InvalidGateDecisionRecord);
             }
             Self::push(&self.callback_calls, "F")?;
@@ -174,7 +190,7 @@ impl RuntimeJournal for GateLifecycleJournal {
         &self,
         record: GateOutcomeRecord,
         _seq: vb_storage::EventSeq,
-        attempt: u16,
+        failure: &[RuntimeJournalEvent],
     ) -> crate::RuntimeResult<()> {
         Self::push(&self.callback_calls, "P")?;
         if self
@@ -184,15 +200,8 @@ impl RuntimeJournal for GateLifecycleJournal {
             return Err(RuntimeError::JournalFull { capacity: 0 });
         }
         Self::push(&self.ordered_writes, "D")?;
-        Self::push(&self.legacy_decisions, record.clone())?;
-        Self::push(&self.ordered_writes, "F")?;
-        Self::push(
-            &self.runtime_events,
-            RuntimeJournalEvent::RunFailed {
-                run: record.run,
-                attempt,
-            },
-        )
+        Self::push(&self.legacy_decisions, record)?;
+        self.append_failure(failure)
     }
 
     fn append_gate_opened_strict(
@@ -221,7 +230,7 @@ impl RuntimeJournal for GateLifecycleJournal {
         &self,
         record: BoundGateOutcomeRecord,
         _seq: vb_storage::EventSeq,
-        run_failed: RuntimeJournalEvent,
+        failure: &[RuntimeJournalEvent],
     ) -> crate::RuntimeResult<()> {
         Self::push(&self.callback_calls, "P")?;
         if self
@@ -232,7 +241,7 @@ impl RuntimeJournal for GateLifecycleJournal {
         }
         Self::push(&self.ordered_writes, "D")?;
         Self::push(&self.bound_decisions, record)?;
-        self.append_failed_event(run_failed)
+        self.append_failure(failure)
     }
 
     fn append_gate_opened_bound_strict(

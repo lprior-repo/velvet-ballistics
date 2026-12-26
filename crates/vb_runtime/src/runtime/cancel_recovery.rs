@@ -48,8 +48,10 @@ impl Runtime {
                 error: "retry checkpoint run identity mismatch".to_string(),
             });
         }
-        self.validate_retry_checkpoint_against_durable_chain(run, &checkpoint, next_seq)?;
-        let command = crate::shard::types::RecoverRunCommand::for_retry(checkpoint, next_seq)?;
+        let fence =
+            self.validate_retry_checkpoint_against_durable_chain(run, &checkpoint, next_seq)?;
+        let command = crate::shard::types::RecoverRunCommand::for_retry(checkpoint, next_seq)?
+            .with_recovered_fencing_token(Some(fence));
         let shard = self.shard_for(run)?;
         shard.enqueue(ShardCommand::Recover {
             command: Box::new(command),
