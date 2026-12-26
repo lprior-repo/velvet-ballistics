@@ -570,7 +570,7 @@ fn a_retried_run_that_was_stopped_or_failed_again_is_over() -> TestResult {
 /// The ask is charged when it is asked. The retry asks it again.
 #[test]
 fn an_expired_ask_that_is_retried_survives_a_crash() -> TestResult {
-    let ask = "  - id: soon\n    set: {output: soon, value: '5'}\n  - id: group\n    ask: {prompt: '$vars.prompt', timeout: '$step.soon'}\n";
+    let ask = "  - id: soon\n    set: {output: soon, value: '5'}\n  - id: group\n    ask: {prompt: '$vars.prompt', timeout: '$step.soon'}\n  - id: later\n    do: {action: '0', input: '$input.payload'}\n";
     let case = Case::with_list(format!("{HEAD}{ask}{TAIL}"))?;
     let (journal, mut runtime) = case.open()?;
     runtime.activate_owned_submission(RUN, case.source_digest)?;
