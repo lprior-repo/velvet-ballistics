@@ -183,19 +183,6 @@ fn drive(node: &mut Node, workflow: &CompiledWorkflow, ticks: usize) -> TestResu
     Ok((End::Open, ticks))
 }
 
-/// Recovery restarts the fencing token of a step whose earlier action has settled. That is a
-/// defect of its own, so the token stays out of this comparison.
-fn unfenced(row: &str) -> String {
-    const FIELD: &str = "fencing_token: ";
-    match row.split_once(FIELD) {
-        Some((before, after)) => format!(
-            "{before}{FIELD}*{}",
-            after.trim_start_matches(|digit: char| digit.is_ascii_digit())
-        ),
-        None => row.to_owned(),
-    }
-}
-
 /// Everything the history says, without sequence numbers, wall clock times and resume marks.
 fn history(journal: &FjallJournal) -> TestResult<Vec<String>> {
     Ok(journal
@@ -203,13 +190,13 @@ fn history(journal: &FjallJournal) -> TestResult<Vec<String>> {
         .iter()
         .filter_map(|event| match event {
             JournalEvent::RunBudgetOriginEvent { .. } | JournalEvent::RunResumed { .. } => None,
-            JournalEvent::RetryTimerScheduled { timer, .. } => Some(unfenced(&format!(
+            JournalEvent::RetryTimerScheduled { timer, .. } => Some(format!(
                 "RetryTimerScheduled {:?} next {}",
                 timer.failed_ticket, timer.next_attempt
-            ))),
+            )),
             other => {
                 let marker = format!("seq: {:?}", other.seq());
-                Some(unfenced(&format!("{other:?}").replacen(&marker, "seq", 1)))
+                Some(format!("{other:?}").replacen(&marker, "seq", 1))
             }
         })
         .collect())
