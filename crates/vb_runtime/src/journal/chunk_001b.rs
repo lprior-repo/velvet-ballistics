@@ -83,6 +83,16 @@ pub trait RuntimeJournal: Send + Sync {
         None
     }
 
+    /// Events one batch append can add right now, or `None` when the journal does not bound batches.
+    fn batch_room(&self) -> RuntimeResult<Option<usize>> {
+        Ok(None)
+    }
+
+    /// Largest number of events one batch append can ever add, or `None` when unbounded.
+    fn batch_capacity(&self) -> Option<usize> {
+        None
+    }
+
     fn executor_catalog(&self) -> Option<Arc<vb_storage::executor::ExecutorCatalog>> {
         None
     }

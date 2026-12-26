@@ -168,6 +168,9 @@ verify_kernel resume_decision vb_runtime/src/shard/mod.rs vb_runtime/src/shard/r
     resume_decision::resume_decision decide live_suspension_is_never_driven
 verify_kernel startup_discovery_decision vb_storage/src/journal/startup_discovery.rs \
     vb_storage/src/journal/startup_discovery/decision.rs decision::charges_live charged_total charges_live_budget
+verify_kernel tick_row_budget vb_runtime/src/engine/drive/loop_step.rs \
+    vb_runtime/src/engine/drive/tick_rows.rs tick_rows::may_start_step tick_rows::tick_row_limit \
+    tick_rows::units_within gate_admits_exactly_when_worst_case_fits trailer_rows_always_fit
 verify_kernel step_edge vb_core/src/workflow/mod.rs vb_core/src/workflow/step_edge.rs \
     step_edge::step_edge_allowed replay
 

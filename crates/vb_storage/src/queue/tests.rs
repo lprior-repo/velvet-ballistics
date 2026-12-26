@@ -1076,4 +1076,18 @@ mod internal_tests {
         );
         Ok(())
     }
+
+    /// The largest batch is the slot count when the byte budget is larger, and the byte
+    /// budget when that is smaller. The byte budget of an empty queue is `capacity` records,
+    /// so the two agree for every configuration the server builds.
+    #[test]
+    fn event_capacity_is_the_smaller_of_slots_and_byte_budget() -> crate::test_assertions::TestResult
+    {
+        let default_queue = JournalWriterQueue::new(1024, 64, StorageLimits::DEFAULT)?;
+        assert_eq!(default_queue.event_capacity(), 1024);
+        let small_queue = JournalWriterQueue::new(4, 64, StorageLimits::DEFAULT)?;
+        assert_eq!(small_queue.event_capacity(), 4);
+        assert_eq!(small_queue.free_event_room()?, 4);
+        Ok(())
+    }
 }
