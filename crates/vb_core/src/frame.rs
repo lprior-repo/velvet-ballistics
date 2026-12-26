@@ -7,6 +7,7 @@ use crate::value::{SlotCell, SlotValue, Taint};
 mod checkpoint;
 mod handled_failure_rearm;
 mod lane_handled_rearm;
+mod parallel_capacity;
 mod rearm_bounds;
 mod transition;
 pub use checkpoint::{CheckpointStepState, RunFrameCheckpointV1, RunFrameCheckpointV1Error};

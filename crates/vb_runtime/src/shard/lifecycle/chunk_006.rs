@@ -11,8 +11,10 @@ impl Shard {
         self.drive_run(run)
     }
 
-    // A run is ready whatever the state of its step: the driver ends a run whose step cannot
-    // start with a journal row, and a run that no tick picks would be held for ever.
+    /// A run is ready when its runtime state says so. A suspended run is `Resumable` or
+    /// `GateWaiting`, never `Running`, so the step state is no part of this: a run whose tick
+    /// was cut short before a retry or a handler stands on a step that is not `Pending`, and
+    /// skipping it would leave it active for ever with no error and no journal row.
     fn next_pending_run(&self) -> Option<RunId> {
         self.active_runs_iter().find_map(|(&run, _)| {
             matches!(
