@@ -228,6 +228,57 @@ fn exhausting_file_descriptors_refuses_clients_and_then_recovers() -> TestResult
     server.health()
 }
 
+/// A peer may give its own socket any address the kernel takes. The longest
+/// path fills all 108 bytes and leaves no room for the closing zero.
+#[test]
+fn a_client_with_any_own_address_is_served() -> TestResult {
+    use rustix::net::{AddressFamily, SocketAddrUnix, SocketType, bind, connect, socket};
+    let dir = tempfile::tempdir()?;
+    let mut server = Server::start(dir.path(), "s")?;
+    let path = |length: usize| -> TestResult<SocketAddrUnix> {
+        let base = dir.path().to_str().ok_or("temp path")?;
+        let fill = length
+            .checked_sub(base.len() + 1)
+            .ok_or("temp path length")?;
+        Ok(SocketAddrUnix::new(format!("{base}/{}", "p".repeat(fill)))?)
+    };
+    let own = [
+        ("unnamed", None),
+        ("path of 107 bytes", Some(path(107)?)),
+        ("path of 108 bytes", Some(path(108)?)),
+        (
+            "abstract",
+            Some(SocketAddrUnix::new_abstract_name(b"vb-peer")?),
+        ),
+        (
+            "longest abstract",
+            Some(SocketAddrUnix::new_abstract_name(&[7; 107])?),
+        ),
+        (
+            "abstract with zeros",
+            Some(SocketAddrUnix::new_abstract_name(b"\0vb\0")?),
+        ),
+    ];
+    for (name, address) in own {
+        let peer = socket(AddressFamily::UNIX, SocketType::STREAM, None)?;
+        if let Some(address) = address {
+            bind(&peer, &address)?;
+        }
+        connect(&peer, &SocketAddrUnix::new(&server.socket)?)?;
+        let mut peer = std::os::unix::net::UnixStream::from(peer);
+        peer.set_read_timeout(Some(Duration::from_secs(5)))?;
+        let sent = peer.write_all(&vb_ipc::encode_frame(IpcCommand::Health, 0, 9, &[])?);
+        let header = vb_ipc::read_frame_header(&mut peer);
+        if header.is_err() {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        server.require_running(name)?;
+        sent?;
+        assert_eq!(header?.correlation, 9, "{name}");
+    }
+    server.health()
+}
+
 fn ask(client: &mut IpcClient, command: IpcCommand, payload: &IpcPayload) -> TestResult<Reply> {
     client.send_command(command, 11, payload)?;
     let (header, reply) = client.recv_response(MaxPayloadBytes::DEFAULT)?;
