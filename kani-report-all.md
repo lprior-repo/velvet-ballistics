@@ -2,18 +2,18 @@
 
 Base `0f11e5058` · branch `slice/kani-all` · **incomplete**
 
-The ledger has 816 rows including standalone sources, macro cases, test-only declarations and retired checks. This is broader than the original estimate of 681. A declaration alone does not establish crate linkage or verification.
+The ledger has 817 rows including standalone sources, macro cases, test-only declarations and retired checks. This is broader than the original estimate of 681. A declaration alone does not establish crate linkage or verification.
 
 | Result | Count |
 |---|---:|
 | pass | 538 |
 | fail | 0 |
-| timeout | 191 |
+| timeout | 194 |
 | out of memory | 12 |
 | crash 5101 | 0 |
-| does not compile | 1 |
+| does not compile | 0 |
 | deleted | 71 |
-| not run | 3 |
+| not run | 2 |
 
 The manifest currently lists 23 fast and 515 nightly proofs. First runs use 600 seconds. Extended retries and the nightly gate allow 1,800 seconds. Rows marked z3 require Z3 on PATH (tested with z3-solver 5.5.0.0). Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
 
