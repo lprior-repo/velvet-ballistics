@@ -138,7 +138,10 @@ fn durable_policy_case(mismatch: &'static str) -> TestResult {
         run,
         u64::from(ticket.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&bound, &dispatch, &[]).with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&bound, &dispatch, &[])
+        },
     );
     if !matches!(
         result,

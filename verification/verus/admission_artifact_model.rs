@@ -4,7 +4,7 @@
 // `ObligationKind` crates/vb_core/src/artifact.rs:7-18,
 //   - `PackedArtifactEvidence` (mirror of crates/vb_core/src/action_pack.rs:81-84),
 //     `ActionId` (mirror of crates/vb_core/src/ids/mod.rs:52),
-//     `RuntimePolicy` (mirror of crates/vb_core/src/policy.rs:128-132)
+//     `RuntimePolicy` (mirror of crates/vb_core/src/policy.rs:120-124)
 // `EVIDENCE_VERSION` crates/vb_storage/src/admission/verification.rs:9)
 //                                               crates/vb_storage/src/admission.rs:24-35;
 // `verification_proof_core` crates/vb_storage/src/admission/proof.rs:63-78)

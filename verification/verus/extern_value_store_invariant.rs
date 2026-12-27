@@ -1,16 +1,16 @@
 //   - `ObjectField`                          <- crates/vb_core/src/value_store/objects.rs:7-11
 //   - `ObjectField::clean`                   <- crates/vb_core/src/value_store/objects.rs:15-21
 //   - `ObjectField::with_taint`              <- crates/vb_core/src/value_store/objects.rs:24-26
-//   - `ValueStore`                           <- crates/vb_core/src/value_store.rs:42-51
-//   - `ValueStore::with_max_slots`           <- crates/vb_core/src/value_store.rs:69-80
-//   - `ValueStore::insert_symbol`            <- crates/vb_core/src/value_store/insert.rs:14-24
-//   - `ValueStore::insert_list`              <- crates/vb_core/src/value_store/insert.rs:26-45
-//   - `ValueStore::insert_list_with_taint`   <- crates/vb_core/src/value_store/insert.rs:47-69
-//   - `ValueStore::insert_object`            <- crates/vb_core/src/value_store/insert.rs:71-106
-//   - `ValueStore::insert_blob`              <- crates/vb_core/src/value_store/insert.rs:108-118
-//   - `ValueStore::total_arena_count`        <- crates/vb_core/src/value_store.rs:103-110
-//   - `ValueStore::max_arena_entries`        <- crates/vb_core/src/value_store.rs:113-115
-//   - `ValueStore::check_arena_cap`          <- crates/vb_core/src/value_store.rs:118-129
+//   - `ValueStore`                           <- crates/vb_core/src/value_store.rs:49-59
+//   - `ValueStore::with_max_slots`           <- crates/vb_core/src/value_store.rs:78-90
+//   - `ValueStore::insert_symbol`            <- crates/vb_core/src/value_store/insert.rs:15-25
+//   - `ValueStore::insert_list`              <- crates/vb_core/src/value_store/insert.rs:27-38
+//   - `ValueStore::insert_list_with_taint`   <- crates/vb_core/src/value_store/insert.rs:40-61
+//   - `ValueStore::insert_object`            <- crates/vb_core/src/value_store/insert.rs:63-84
+//   - `ValueStore::insert_blob`              <- crates/vb_core/src/value_store/insert.rs:86-96
+//   - `ValueStore::total_arena_count`        <- crates/vb_core/src/value_store.rs:113-120
+//   - `ValueStore::max_arena_entries`        <- crates/vb_core/src/value_store.rs:122-125
+//   - `ValueStore::check_arena_cap`          <- crates/vb_core/src/value_store.rs:127-139
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -24,10 +24,10 @@ pub mod prod_src;
 
 #[verifier::external]
 fn prod_methods_drift_check() {
-    // Reference every field of ValueStoreStub (production crates/vb_core/src/value_store.rs:42-51).
+    // Reference every field of ValueStoreStub (production crates/vb_core/src/value_store.rs:49-59).
     let _stub = prod_src::ValueStoreStub { max_arena_entries: 0, total_arena_count_field: 0 };
 
-    // (production crates/vb_core/src/value_store.rs:118-129).
+    // (production crates/vb_core/src/value_store.rs:127-139).
     let _ = _stub.check_arena_cap_stub();
 }
 
@@ -155,9 +155,9 @@ pub enum MirrorCoreError {
 
 pub type MirrorCoreResult<T> = Result<T, MirrorCoreError>;
 
-// Mirror ValueStore — `crates/vb_core/src/value_store.rs:42-51`
+// Mirror ValueStore — `crates/vb_core/src/value_store.rs:49-59`
 
-// `crates/vb_core/src/value_store.rs:42-51`. Field `max_arena_entries`
+// `crates/vb_core/src/value_store.rs:49-59`. Field `max_arena_entries`
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MirrorValueStore {
     // `crates/vb_core/src/value_store.rs:51`. Hard cap on total arena
@@ -166,7 +166,7 @@ pub struct MirrorValueStore {
 }
 
 impl MirrorValueStore {
-    // `crates/vb_core/src/value_store.rs:69-80`. The body is
+    // `crates/vb_core/src/value_store.rs:78-90`. The body is
     #[allow(dead_code)]
     pub fn with_max_slots(max_slots: u16) -> Self {
         Self {
@@ -175,19 +175,19 @@ impl MirrorValueStore {
         }
     }
 
-    // `crates/vb_core/src/value_store.rs:113-115`. Body returns the
+    // `crates/vb_core/src/value_store.rs:122-125`. Body returns the
     #[allow(dead_code)]
     pub const fn max_arena_entries(&self) -> u64 {
         self.max_arena_entries
     }
 
-    // `crates/vb_core/src/value_store.rs:103-110`. Body returns the
+    // `crates/vb_core/src/value_store.rs:113-120`. Body returns the
     #[allow(dead_code)]
     pub fn total_arena_count(&self) -> u64 {
         self.total_arena_count_field
     }
 
-    // `crates/vb_core/src/value_store.rs:118-129`. Body is
+    // `crates/vb_core/src/value_store.rs:127-139`. Body is
     #[allow(dead_code)]
     pub fn check_arena_cap(&self) -> MirrorCoreResult<()> {
         if self.max_arena_entries == 0 {
@@ -228,13 +228,13 @@ pub const MAX_OBJECT_FIELDS_PER_VALUE: usize = 65_535;
 #[allow(non_upper_case_globals)]
 pub const MAX_SYMBOL_BYTES_PER_VALUE: usize = 4_096;
 
-//   - MirrorValueStore::with_max_slots   (production crates/vb_core/src/value_store.rs:69-80)
-//   - MirrorValueStore::max_arena_entries (production crates/vb_core/src/value_store.rs:113-115)
-//   - MirrorValueStore::total_arena_count (production crates/vb_core/src/value_store.rs:103-110)
-//   - MirrorValueStore::check_arena_cap   (production crates/vb_core/src/value_store.rs:118-129)
+//   - MirrorValueStore::with_max_slots   (production crates/vb_core/src/value_store.rs:78-90)
+//   - MirrorValueStore::max_arena_entries (production crates/vb_core/src/value_store.rs:122-125)
+//   - MirrorValueStore::total_arena_count (production crates/vb_core/src/value_store.rs:113-120)
+//   - MirrorValueStore::check_arena_cap   (production crates/vb_core/src/value_store.rs:127-139)
 #[allow(dead_code)]
 fn prod_methods_drift_check_mirror() -> MirrorCoreResult<()> {
-    // (production crates/vb_core/src/value_store.rs:42-51).
+    // (production crates/vb_core/src/value_store.rs:49-59).
     let store = MirrorValueStore {
         max_arena_entries: 0,
         total_arena_count_field: 0,

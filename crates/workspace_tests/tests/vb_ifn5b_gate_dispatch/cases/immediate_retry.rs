@@ -108,7 +108,10 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
             run,
             u64::from(ticket.step.get()),
             &register,
-            vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]).with_gate_approval(&approval)
+            vb_core::ScopedDispatch {
+                gate_approval: Some(&approval),
+                ..vb_core::ScopedDispatch::new(&scoped, &dispatch, &[])
+            }
         ),
         Err(RegisteredExecutionError::Executor(
             ExecutorError::Unauthorized
@@ -217,7 +220,10 @@ fn uncertain_effect(
             ticket.run,
             u64::from(ticket.step.get()),
             &register,
-            vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]).with_gate_approval(&approval)
+            vb_core::ScopedDispatch {
+                gate_approval: Some(&approval),
+                ..vb_core::ScopedDispatch::new(&scoped, &dispatch, &[])
+            }
         ),
         Err(RegisteredExecutionError::Runtime(RuntimeError::QueueFull))
     ))?;

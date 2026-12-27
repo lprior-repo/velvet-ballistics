@@ -178,12 +178,6 @@ impl<'a> ScopedDispatch<'a> {
             gate_approval: None,
         }
     }
-
-    #[must_use]
-    pub const fn with_gate_approval(mut self, approval: &'a BoundApprovalReceipt) -> Self {
-        self.gate_approval = Some(approval);
-        self
-    }
 }
 
 #[path = "capability_grant/dispatch_context.rs"]

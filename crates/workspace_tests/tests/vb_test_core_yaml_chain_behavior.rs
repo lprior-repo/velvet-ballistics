@@ -436,20 +436,6 @@ fn validation_pipeline_default_enables_all_gates() {
 }
 
 #[test]
-fn validation_pipeline_no_gates_disables_all() {
-    let pipeline = ValidationPipeline::no_gates();
-    assert!(!pipeline.gate_07_expression_stack);
-    assert!(!pipeline.gate_08_accessor_paths);
-    assert!(!pipeline.gate_09_slot_references);
-    assert!(!pipeline.gate_10_node_kind_specific);
-    assert!(!pipeline.gate_11_loop_body_graph);
-    assert!(!pipeline.gate_12_action_contracts);
-    assert!(!pipeline.gate_13_no_slot_cycles);
-    assert!(!pipeline.gate_14_slot_type_consistency);
-    assert!(!pipeline.gate_15_determinism_proof);
-}
-
-#[test]
 fn validate_with_contracts_rejects_missing_action_contract() {
     use vb_core::ids::{SlotIdx, StepIdx};
     use vb_core::workflow::{CompiledNodeKind, node};

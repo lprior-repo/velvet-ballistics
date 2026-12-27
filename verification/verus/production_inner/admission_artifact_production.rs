@@ -13,7 +13,7 @@
 //                                                 (crates/vb_core/src/artifact.rs:56-65)
 //   - `vb_core::artifact::ArtifactEvidence`      (crates/vb_core/src/artifact.rs:68-72)
 //                                                 (crates/vb_core/src/action_pack.rs:81-84)
-//   - `vb_core::policy::RuntimePolicy`           (crates/vb_core/src/policy.rs:128-132)
+//   - `vb_core::policy::RuntimePolicy`           (crates/vb_core/src/policy.rs:120-124)
 // DRIFT POLICY: This file MUST be regenerated whenever the production
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
@@ -36,8 +36,8 @@ pub struct VerificationWarning {
     pub gate: u8,
 }
 
-// Production `crates/vb_core/src/policy.rs:128-132`
-// `crates/vb_core/src/policy.rs:128-132`. Production carries
+// Production `crates/vb_core/src/policy.rs:120-124`
+// `crates/vb_core/src/policy.rs:120-124`. Production carries
 #[derive(Clone, Copy)]
 pub enum RuntimePolicy {
     Strict,
