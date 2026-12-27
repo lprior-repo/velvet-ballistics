@@ -1,73 +1,31 @@
 #![forbid(unsafe_code)]
 
-use super::{KeyRange, PartitionError};
+use super::{
+    KANI_MAX_SHARD_COUNT as MAX, KeyRange, PartitionConfig, PartitionError, PartitionPlan,
+    ShardCount,
+};
 
-const MAX: usize = 32;
-
-struct FixedPlan {
-    ranges: [KeyRange; MAX],
-    len: usize,
-}
-
-fn fixed_partition(n: usize, kmax: u64) -> Result<FixedPlan, PartitionError> {
-    let nu = n as u64;
-    if nu == 0 {
-        return Err(PartitionError::ZeroShardCount);
-    }
-
-    let default_range = KeyRange::new(0, 0)?;
-    let mut ranges = [default_range; MAX];
-
-    if nu == 1 {
-        ranges[0] = KeyRange::new(0, kmax)?;
-        return Ok(FixedPlan { ranges, len: 1 });
-    }
-
-    let step = match kmax.checked_div(nu) {
-        Some(s) => s,
-        None => return Err(PartitionError::ArithmeticOverflow { shard_index: 0 }),
-    };
-    let rem = kmax.wrapping_rem(nu);
-
-    let mut cursor: u64 = 0;
-    let n_minus_1 = nu.saturating_sub(1);
-
-    for i in 0..n_minus_1 {
-        let extra = if i < rem { 1u64 } else { 0u64 };
-        let size = match step.checked_add(extra) {
-            Some(s) => s,
-            None => return Err(PartitionError::ArithmeticOverflow { shard_index: i }),
-        };
-        let end = match cursor.checked_add(size).and_then(|s| s.checked_sub(1)) {
-            Some(e) => e,
-            None => return Err(PartitionError::ArithmeticOverflow { shard_index: i }),
-        };
-        if end > kmax {
-            return Err(PartitionError::ArithmeticOverflow { shard_index: i });
-        }
-        ranges[i as usize] = KeyRange::new(cursor, end)?;
-        cursor = match end.checked_add(1) {
-            Some(c) => c,
-            None => return Err(PartitionError::ArithmeticOverflow { shard_index: i }),
-        };
-    }
-
-    ranges[(nu - 1) as usize] = KeyRange::new(cursor, kmax)?;
-
-    Ok(FixedPlan { ranges, len: n })
+// Retain the repository's bounded 1..=32 shard domain and every u64 keyspace end.
+// Construct the plan through production, including its inclusive-span arithmetic.
+fn plan_for(n: usize, kmax: u64) -> Result<PartitionPlan, PartitionError> {
+    let config = PartitionConfig::new(ShardCount::try_new(n)?, KeyRange::new(0, kmax)?);
+    PartitionPlan::from_config(&config)
 }
 
 #[kani::proof]
-#[kani::unwind(36)]
+// from_config emits at most 31 nonfinal ranges, then exits the loop.
+#[kani::unwind(32)]
 fn partition_plan_from_config_no_panic() {
-    let n: usize = kani::any();
-    kani::assume(n >= 1 && n <= MAX);
+    let n = 1 + kani::any::<usize>() % MAX;
     let kmax: u64 = kani::any();
 
-    let result = fixed_partition(n, kmax);
+    let result = plan_for(n, kmax);
 
     match result {
-        Ok(plan) => kani::assert(plan.len == n, "successful partition retains shard count"),
+        Ok(plan) => kani::assert(
+            plan.ranges.len() == n,
+            "successful partition retains shard count",
+        ),
         Err(PartitionError::ArithmeticOverflow { shard_index }) => kani::assert(
             usize::try_from(shard_index).is_ok_and(|index| index < n),
             "overflow belongs to a requested shard",
@@ -88,18 +46,18 @@ fn partition_plan_from_config_no_panic() {
 }
 
 #[kani::proof]
-#[kani::unwind(36)]
+// from_config emits at most 31 nonfinal ranges, then exits the loop.
+#[kani::unwind(32)]
 fn partition_plan_post_conditions() {
-    let n: usize = kani::any();
-    kani::assume(n >= 1 && n <= MAX);
+    let n = 1 + kani::any::<usize>() % MAX;
     let kmax: u64 = kani::any();
 
-    let result = fixed_partition(n, kmax);
+    let result = plan_for(n, kmax);
 
     match result {
         Ok(plan) => {
             let ranges = &plan.ranges;
-            let len = plan.len;
+            let len = plan.ranges.len();
 
             kani::assert(len == n, "plan length must equal n");
             kani::assert(len > 0, "plan must have at least one range");
@@ -121,10 +79,11 @@ fn partition_plan_post_conditions() {
                 }
             }
 
-            for i in 0..len {
-                for j in (i + 1)..len {
-                    kani::assert(ranges[i].is_disjoint(ranges[j]), "ranges must be disjoint");
-                }
+            // An arbitrary ordered pair checks all pairs without quadratic unrolling.
+            let i: usize = kani::any();
+            let j: usize = kani::any();
+            if i < j && j < len {
+                kani::assert(ranges[i].is_disjoint(ranges[j]), "ranges must be disjoint");
             }
 
             if len > 1 {
@@ -148,21 +107,24 @@ fn partition_plan_post_conditions() {
 }
 
 #[kani::proof]
-#[kani::unwind(36)]
+// from_config emits at most 31 nonfinal ranges, then exits the loop.
+#[kani::unwind(32)]
 fn partition_plan_covers_keyspace() {
-    let n: usize = kani::any();
-    kani::assume(n >= 1 && n <= MAX);
+    let n = 1 + kani::any::<usize>() % MAX;
     let kmax: u64 = kani::any();
 
-    if let Ok(plan) = fixed_partition(n, kmax) {
-        let len = plan.len;
+    if let Ok(plan) = plan_for(n, kmax) {
+        let len = plan.ranges.len();
+        assert_eq!(len, n);
+        assert_eq!(plan.ranges[0].start(), 0);
+        assert_eq!(plan.ranges[len - 1].end(), kmax);
         if len > 0 {
             for i in 0..len.saturating_sub(1) {
                 match plan.ranges[i].end().checked_add(1) {
                     Some(expected) => {
                         kani::assert(expected == plan.ranges[i + 1].start(), "no gaps");
                     }
-                    None => {}
+                    None => panic!("nonfinal range exhausted the keyspace"),
                 }
             }
         }
