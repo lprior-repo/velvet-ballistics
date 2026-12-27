@@ -36,6 +36,8 @@ use crate::{RuntimeError, RuntimeResult};
 use product::DurableFrameRecoveryProduct;
 
 mod accounting;
+#[cfg(test)]
+mod admission_prefix_model;
 pub(crate) use accounting::{
     hydrate_run_tenant, recover_action_attempts, recover_admission_accounting,
     recover_highest_fencing_token, recover_journal_bytes_written, recover_run_budget_origin,

@@ -706,6 +706,16 @@ check_mutant ShutdownCustody AcceptedCancelRan 'closing a shard drops its queued
     "s/IF queued\[s\] = 0\$/IF TRUE/; s/THEN UNCHANGED <<live, timer, quota, queued, refused, backlog>> \/\\\\ Go(next)/THEN queued' = [queued EXCEPT ![s] = 0] \/\\\\ UNCHANGED <<live, timer, quota, refused, backlog>> \/\\\\ Go(next)/"
 check_mutant RunIsolation OthersDoNotMatter 'a cancel stops every run of the shard' \
     's/THEN \[state EXCEPT !\[command.run\] = Outcome(command.kind)\]/THEN [r \\in Runs |-> IF r = command.run \\\/ command.kind = "cancel" THEN Outcome(command.kind) ELSE state[r]]/'
+check_mutant JournalQueue NothingLostOrDoubled 'a refused commit drops the group it tried to write' \
+    "s/reply' = \"Failed\" \/\\\\ UNCHANGED <<pending, disk, closed>>/reply' = \"Failed\" \/\\\\ pending' = Tail(pending) \/\\\\ UNCHANGED <<disk, closed>>/"
+check_mutant JournalQueue ClosedStaysClosed 'the queue accepts rows after a stop' \
+    's/IF closed THEN reply/IF FALSE THEN reply/'
+check_mutant RunEpoch EveryAttemptIsEarned 'a checkpoint opens the next attempt without a failure before it' \
+    's/s.failed \/\\ n = s.now + 1/n = s.now + 1/'
+check_mutant EmergencyDeny LatchHolds 'a restart forgets the latch' \
+    "s/latch' = (latch \\\\\/ op/latch' = ((latch \/\\\\ op # \"restart\") \\\\\/ op/"
+check_mutant AdmissionPrefix ActivatedRunsRecover 'activation takes an admission row after the origin' \
+    's/^Activate(r, kind) == .*/Activate(r, kind) == IF ~r.ok \\\/ kind = "S" THEN Refuse(r) ELSE IF kind \\in {"C", "T"} \\ r.seen THEN [r EXCEPT !.seen = @ \\cup {kind}] ELSE Common(r, kind)/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
