@@ -260,6 +260,8 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_ask	386.09	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_do	552.11	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_finish	569.37	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_nop	701.02	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_wait_event	430.05	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_wait_until	396.53	yes	default
 vb_core	shard::partition::kani_key_range_properties::key_range_adjacent_correctness	93.18	no	default
 vb_core	shard::partition::kani_key_range_properties::key_range_contains_correct	117.82	no	default
