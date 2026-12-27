@@ -227,7 +227,11 @@ mod kani_capability_harnesses {
         }
     }
 
+    // Each following proof has one grant. Search and destruction visit at
+    // most one entry. Equal-length comparisons inspect at most five bytes
+    // and then exit (the longer .api grant differs in length).
     #[kani::proof]
+    #[kani::unwind(6)]
     fn check_capability_grants_exact_match() {
         let action_id = ActionId::new(7);
         let name = arbitrary_capability_name();
@@ -241,6 +245,7 @@ mod kani_capability_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(6)]
     fn check_capability_action_match_name_grants() {
         let action_id = ActionId::new(1);
         let name = arbitrary_capability_name();
@@ -253,6 +258,7 @@ mod kani_capability_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(6)]
     fn check_capability_action_match_name_denies() {
         let action_id = ActionId::new(1);
         let req_name = arbitrary_capability_name();
@@ -269,6 +275,7 @@ mod kani_capability_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(6)]
     fn check_capability_action_mismatch_name_grants() {
         let action_id = ActionId::new(1);
         let name = arbitrary_capability_name();
@@ -284,6 +291,7 @@ mod kani_capability_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(6)]
     fn check_capability_action_mismatch_name_denies() {
         let action_id = ActionId::new(1);
         let req_name = arbitrary_capability_name();
@@ -300,6 +308,7 @@ mod kani_capability_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(6)]
     fn check_capability_hierarchical_rejects_subpath() {
         let action_id = ActionId::new(1);
         let req_name = arbitrary_capability_name();
@@ -320,6 +329,7 @@ mod kani_capability_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(6)]
     fn check_capability_partial_segment_rejected() {
         let action_id = ActionId::new(1);
         let req_name = arbitrary_capability_name();
