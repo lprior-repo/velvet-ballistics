@@ -78,6 +78,8 @@ fn expected_steps(nodes: &[crate::workflow::CompiledNode], entry: StepIdx) -> u6
 macro_rules! budget_case {
     ($name:ident, $nodes:expr, $entry:expr, $outcome:ident, $label:literal, [$($cover:ident),*]) => {
         #[kani::proof]
+        // Kani #5101: traversal reaches RandomState. A fixed seed does not prove iteration order.
+        #[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
         // One entry and at most two edges per visited node, plus exit.
         #[kani::unwind(6)]
         fn $name() {
