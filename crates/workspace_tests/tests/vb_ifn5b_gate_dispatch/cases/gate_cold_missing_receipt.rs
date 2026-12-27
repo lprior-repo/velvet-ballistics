@@ -113,7 +113,10 @@ fn cold_pending_without_receipt_refuses_execute_and_reconcile_without_mutation()
         run,
         u64::from(ticket.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&bound, &dispatch, &[]).with_gate_approval(&durable),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&durable),
+            ..vb_core::ScopedDispatch::new(&bound, &dispatch, &[])
+        },
     );
     if !matches!(
         execute,

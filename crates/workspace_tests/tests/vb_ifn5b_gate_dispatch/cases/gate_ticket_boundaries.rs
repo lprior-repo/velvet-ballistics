@@ -70,7 +70,10 @@ fn foreign_run_and_ticket_attempt_boundary_refuse_without_mutation() -> TestResu
         foreign_run,
         u64::from(ticket.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&bound, &dispatch, &[]).with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&bound, &dispatch, &[])
+        },
     );
     if !matches!(
         foreign_result,
@@ -108,7 +111,10 @@ fn foreign_run_and_ticket_attempt_boundary_refuse_without_mutation() -> TestResu
         run,
         u64::from(ticket.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&bound, &boundary_dispatch, &[]).with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&bound, &boundary_dispatch, &[])
+        },
     );
     if !matches!(
         boundary_result,
