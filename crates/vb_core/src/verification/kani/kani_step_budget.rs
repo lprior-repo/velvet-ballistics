@@ -17,7 +17,7 @@ fn kani_add_dim_half_plus_half_no_overflow() {
 #[kani::proof]
 fn kani_add_dim_max_minus_one_plus_one() {
     assert!(
-        matches!(crate::budget::add_dim((u64::MAX - 1), 1u64, "steps"), Ok(v) if v == u64::MAX)
+        matches!(crate::budget::add_dim(u64::MAX - 1, 1u64, "steps"), Ok(v) if v == u64::MAX)
     );
 }
 
