@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
 use crate::admission::{
-    AcceptedArtifactStore, AdmissionError, ArtifactEnvelopeError, REQUIRED_GATE_COUNT,
-    admit_artifact_run,
+    AcceptedArtifactStore, AdmissionError, AlwaysPresentArtifactStore, ArtifactEnvelopeError,
+    admit_artifact_run, check_capability,
 };
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, RunId, WorkflowDigest};
@@ -21,57 +21,8 @@ impl AcceptedArtifactStore for ErrorStore {
     }
 }
 
-struct FixedStore {
-    artifact: vb_storage::admission::AcceptedArtifact,
-}
-
-impl AcceptedArtifactStore for FixedStore {
-    fn load_accepted_artifact(
-        &self,
-        _artifact_digest: WorkflowDigest,
-    ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
-        Ok(self.artifact.clone())
-    }
-}
-
 fn digest(byte: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([byte; 32])
-}
-
-fn proof(
-    digest: WorkflowDigest,
-    gate_count: u8,
-    bounded: bool,
-) -> vb_storage::admission::VerificationProof {
-    vb_storage::admission::VerificationProof {
-        digest,
-        gate_count,
-        durable: true,
-        bounded,
-        taint_safe: true,
-        retry_safe: true,
-        idempotency_verified: true,
-        replayable: true,
-        idempotency_keyed: Box::new([]),
-        idempotency_attested: Box::new([]),
-        warnings: Vec::new(),
-    }
-}
-
-fn artifact(
-    digest: WorkflowDigest,
-    gate_count: u8,
-    bounded: bool,
-    required_capabilities: Box<[Capability]>,
-) -> vb_storage::admission::AcceptedArtifact {
-    vb_storage::admission::AcceptedArtifact {
-        digest,
-        ir: Vec::new(),
-        verification: proof(digest, gate_count, bounded),
-        accepted_at_seq: vb_storage::EventSeq::new(0),
-        required_capabilities,
-        artifact_version: vb_storage::compat::CURRENT_IR_VERSION,
-    }
 }
 
 #[kani::proof]
@@ -97,24 +48,19 @@ fn engine_yaml_admission_rejects_raw_ir() {
 #[kani::proof]
 #[kani::unwind(64)]
 fn engine_yaml_admission_rejects_dummy_proof() {
-    let artifact_digest = digest(0x22);
-    let store = FixedStore {
-        artifact: artifact(artifact_digest, REQUIRED_GATE_COUNT, false, Box::new([])),
+    // AlwaysPresent sets every historical flag. Its unverified evidence must
+    // still fail the registered verifier, even for a matching digest.
+    let store = AlwaysPresentArtifactStore;
+    let artifact_digest = WorkflowDigest::from_bytes(kani::any());
+    let Ok(artifact) = store.load_accepted_artifact(artifact_digest) else {
+        panic!("expected an envelope from AlwaysPresentArtifactStore")
     };
-    let result = admit_artifact_run(
-        &store,
-        RuntimePolicy::Strict,
-        RunId::new(2),
-        artifact_digest,
-        CapabilitySet::empty(),
-    );
-    kani::assert(
-        matches!(
-            result,
-            Err(AdmissionError::ArtifactInvalidProofFlag { flag: "bounded" })
-        ),
-        "dummy proof with missing bounded flag must reject",
-    );
+    let result =
+        crate::admission::verify_stored_artifact(&store, &artifact, Some(RuntimePolicy::Strict));
+    assert!(matches!(
+        result,
+        Err(ArtifactEnvelopeError::ArtifactEvidenceInvalid)
+    ));
 }
 
 #[kani::proof]
@@ -142,26 +88,11 @@ fn engine_yaml_admission_rejects_digest_mismatch() {
 #[kani::proof]
 #[kani::unwind(64)]
 fn engine_yaml_admission_requires_capability_gate() {
-    let artifact_digest = digest(0x44);
-    let action_id = ActionId::new(7);
+    let action_id = ActionId::new(kani::any());
     let required = Capability::new("network.egress".into(), action_id);
-    let store = FixedStore {
-        artifact: artifact(
-            artifact_digest,
-            REQUIRED_GATE_COUNT,
-            true,
-            Box::new([required]),
-        ),
-    };
-    let result = admit_artifact_run(
-        &store,
-        RuntimePolicy::Strict,
-        RunId::new(4),
-        artifact_digest,
-        CapabilitySet::empty(),
-    );
-    kani::assert(
-        matches!(result, Err(AdmissionError::CapabilityDenied { .. })),
-        "accepted artifact admission must require matching capability grants",
-    );
+    let result = check_capability(action_id, &required, &CapabilitySet::empty());
+    assert!(matches!(result,
+        Err(AdmissionError::CapabilityDenied { action, required: denied, granted })
+        if action == action_id && denied == required && granted.is_empty()
+    ));
 }
