@@ -5,9 +5,6 @@ pub mod authorization_policy;
 mod decode;
 mod error;
 mod github;
-pub mod hurl;
-mod hurl_predicate_transport;
-mod hurl_transport;
 mod limits;
 mod observation;
 mod request;
@@ -18,10 +15,6 @@ mod workflows;
 pub use actions::{RepositoryRef, WorkflowCountAction, WorkflowObservationFailure};
 pub use decode::{DecodeError, DecodeLimits};
 pub use error::{AttemptFailure, RequestRejection};
-pub use hurl_predicate_transport::{
-    HurlPredicateAttemptFailure, execute_hurl_with_header_predicates,
-};
-pub use hurl_transport::{HurlAttemptFailure, execute_hurl, execute_hurl_with_headers};
 pub use limits::HttpLimits;
 pub use observation::{
     HttpObservation, HttpObservationWithHeaders, ObservedResponseHeader, ResponseStatus,

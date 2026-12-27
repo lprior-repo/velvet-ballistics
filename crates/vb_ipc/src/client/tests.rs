@@ -274,7 +274,7 @@ fn recv_response_header_reads_valid_header() -> proptest::test_runner::TestCaseR
     server_stream.write_all(&encoded)?;
     server_stream.flush()?;
 
-    let received = client.recv_response_header()?;
+    let received = client.recv_response_header_bounded(crate::MaxPayloadBytes::DEFAULT)?;
     proptest::prop_assert_eq!(received.command, crate::IpcCommand::Health);
     proptest::prop_assert_eq!(received.correlation, 7);
     proptest::prop_assert_eq!(received.payload_len, 0);
@@ -300,8 +300,9 @@ fn recv_response_payload_reads_matching_payload() -> proptest::test_runner::Test
     server_stream.write_all(payload)?;
     server_stream.flush()?;
 
-    let received_header = client.recv_response_header()?;
-    let received_payload = client.recv_response_payload(&received_header)?;
+    let received_header = client.recv_response_header_bounded(crate::MaxPayloadBytes::DEFAULT)?;
+    let received_payload =
+        client.recv_response_payload_bounded(&received_header, crate::MaxPayloadBytes::DEFAULT)?;
     proptest::prop_assert_eq!(received_payload, payload);
     Ok(())
 }
@@ -431,7 +432,7 @@ fn recv_response_header_fails_with_frame_error_on_bad_magic()
     server_stream.write_all(&bad_header)?;
     server_stream.flush()?;
 
-    let result = client.recv_response_header();
+    let result = client.recv_response_header_bounded(crate::MaxPayloadBytes::DEFAULT);
     let err = result.err().ok_or_else(|| {
         proptest::test_runner::TestCaseError::fail("expected invalid header to be rejected")
     })?;
@@ -457,8 +458,9 @@ fn recv_response_payload_fails_on_short_read() -> proptest::test_runner::TestCas
     server_stream.flush()?;
     drop(server_stream);
 
-    let received_header = client.recv_response_header()?;
-    let result = client.recv_response_payload(&received_header);
+    let received_header = client.recv_response_header_bounded(crate::MaxPayloadBytes::DEFAULT)?;
+    let result =
+        client.recv_response_payload_bounded(&received_header, crate::MaxPayloadBytes::DEFAULT);
     let Err(IpcClientError::FrameError { source }) = result else {
         return Err(proptest::test_runner::TestCaseError::fail(format!(
             "expected FrameError, got {:?}",

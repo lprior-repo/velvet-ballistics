@@ -68,9 +68,9 @@ use mod_compile_lowering as lwr;
 use mod_compile_validation as validation;
 
 pub use core::{
-    YamlCompiler, YamlLimits, build_accessor_table, build_constant_pool, build_slot_layout,
-    check_idempotency_gates, compile_workflow, compile_workflow_with_contracts,
-    compute_compiled_digest, emit_compiled_artifact, is_compile_idempotency_gate_accepted,
+    YamlCompiler, YamlLimits, check_idempotency_gates, compile_workflow,
+    compile_workflow_with_contracts, compute_compiled_digest, emit_compiled_artifact,
+    is_compile_idempotency_gate_accepted,
 };
 pub use errors::{CompileError, CompileErrors, SourceMark};
 pub mod artifact;
@@ -92,7 +92,7 @@ pub use vb_validate::{ValidationError, ValidationResult};
 
 pub use vb_yaml::{
     load_fixture_source, parse_workflow_source, parse_workflow_source_with_limits,
-    parse_yaml_events, reject_forbidden_yaml_features,
+    parse_yaml_events,
 };
 
 #[cfg(test)]

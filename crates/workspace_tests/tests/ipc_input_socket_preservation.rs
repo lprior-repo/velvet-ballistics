@@ -605,8 +605,7 @@ fn socket_submit(
         .checked_add(4096)
         .ok_or("response bound overflow")?;
     for _ in 0..256 {
-        ensure!(vb_ipc::server::dispatch::serve_ipc_with_resolver(
-            &mut server,
+        ensure!(server.poll_once_with_resolver(
             runtime,
             Some(Duration::from_millis(1)),
             Some(&mut *resolver)
