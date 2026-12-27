@@ -52,6 +52,8 @@ vb_expr	expr_proofs::f64_ops::kani_f64_add_preserves_finiteness	93.9	no
 vb_expr	expr_proofs::f64_ops::kani_f64_mul_preserves_finiteness	290.41	no
 vb_expr	expr_proofs::f64_ops::kani_f64_neg_preserves_finiteness	196.57	no
 vb_expr	expr_proofs::f64_ops::kani_f64_sub_preserves_finiteness	124.16	no
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_add_never_panics	108.15	no
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_and_never_panics	65.21	no
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_cmp_never_panics	294.12	no
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_eq_never_panics	80.73	no
 vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_neg_never_panics	416.39	no
@@ -90,6 +92,8 @@ vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exa
 vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no
 vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	61.42	no
 vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no
+vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	172.67	no
+vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_failure	141.1	no
 vb_runtime	kani_admission_store::missing_store_preserves_lookup_digest	210.53	no
 vb_runtime	kani_admission_store::presence_only_store_carries_no_verified_evidence	432.99	no
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	122.41	no
@@ -110,6 +114,8 @@ vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	146.39	no
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	111.7	no
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	159.68	no
 vb_storage	kani_hydrate_proofs::kani_events_preconditions_non_empty	147.07	no
+vb_storage	kani_hydrate_proofs::kani_has_evidence_tail_non_empty	136.69	no
+vb_storage	kani_hydrate_proofs::kani_preconditions_all_met	146.82	no
 vb_storage	kani_hydrate_proofs::kani_run_matches_true	51.27	no
 vb_storage	kani_hydrate_proofs::kani_seq_after_true	176.2	no
 vb_storage	kani_record_kind::check_all_existing_kinds_known	160.76	no
@@ -122,6 +128,7 @@ vb_storage	kani_record_kind::check_kind_29_known	121.93	no
 vb_storage	kani_record_kind::check_replay_contiguity_with_killed	583.73	no
 vb_storage	kani_record_kind::check_replay_sequence_gap_detection	514.66	no
 vb_storage	kani_record_kind::check_runkilled_fields_preserved	140.16	no
+vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_all_states	104.37	no
 vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	143.92	no
 vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	155.91	no
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	88.55	no
