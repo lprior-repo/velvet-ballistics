@@ -10,7 +10,7 @@ use core::mem::ManuallyDrop;
 
 #[kani::proof]
 fn kani_record_schema_accepts_current_version() {
-    assert!((*ManuallyDrop::new(validate_schema_version(CURRENT_SCHEMA_VERSION))).is_ok());
+    assert!(ManuallyDrop::new(validate_schema_version(CURRENT_SCHEMA_VERSION)).is_ok());
 }
 
 #[kani::proof]
@@ -18,7 +18,7 @@ fn kani_record_schema_rejects_future_version() {
     let version: u16 = kani::any();
     if version > CURRENT_SCHEMA_VERSION {
         assert!(matches!(
-            (*ManuallyDrop::new(validate_schema_version(version))),
+            *ManuallyDrop::new(validate_schema_version(version)),
             Err(JournalError::UnsupportedSchemaVersion { version: actual }) if actual == version
         ));
     }
@@ -29,7 +29,7 @@ fn kani_record_schema_rejects_old_version() {
     let version: u16 = kani::any();
     if version < CURRENT_SCHEMA_VERSION {
         assert!(matches!(
-            (*ManuallyDrop::new(validate_schema_version(version))),
+            *ManuallyDrop::new(validate_schema_version(version)),
             Err(JournalError::MigrationRequired { from, to: CURRENT_SCHEMA_VERSION }) if from == version
         ));
     }
@@ -38,7 +38,7 @@ fn kani_record_schema_rejects_old_version() {
 #[kani::proof]
 fn kani_record_schema_zero_returns_migration_required() {
     assert!(matches!(
-        (*ManuallyDrop::new(validate_schema_version(0))),
+        *ManuallyDrop::new(validate_schema_version(0)),
         Err(JournalError::MigrationRequired {
             from: 0,
             to: CURRENT_SCHEMA_VERSION
