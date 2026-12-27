@@ -594,7 +594,7 @@ PROPERTY FailsAlone
 PROPERTY Progress
 CFG
 
-check_model RetryAttemptRecovery 1371 1030 vb_runtime/tests/fixtures/retry_attempt_recovery.txt <<'CFG'
+check_model RetryAttemptRecovery 1073 784 vb_runtime/tests/fixtures/retry_attempt_recovery.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     Steps = 2

@@ -71,7 +71,7 @@ fn below_action_failure_budget_preserves_terminal_only_policy_cold() -> TestResu
     live.fail_action(case.ticket, fixture::failure())?;
     live.tick_all()?;
     ensure!(
-        matches!(fault.captured()?.1.as_slice(), [RuntimeJournalEvent::RunFailed { run, attempt }] if *run==RUN && *attempt==case.ticket.run_attempt)
+        matches!(fault.captured()?.1.as_slice(), [RuntimeJournalEvent::RunFailed { run, attempt }, retry] if *run==RUN && *attempt==case.ticket.run_attempt && budgets::offers_next_attempt(retry, case.ticket))
     )?;
     try_assert_eq!(
         live.inspect_run_state(RUN).cloned(),

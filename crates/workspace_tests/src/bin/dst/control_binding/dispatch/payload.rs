@@ -3,7 +3,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
-use syn::{Expr, ImplItem, Item, Pat, Stmt, parse_quote};
+use syn::{Expr, Item, Pat, Stmt};
 
 pub(super) struct Bindings {
     fields: BTreeMap<String, Vec<String>>,
@@ -17,7 +17,7 @@ impl Bindings {
             root,
             "crates/vb_runtime/src/shard/impl_parts/chunk_001/tick_drive.rs",
         )?;
-        tick(&source)?;
+        super::turn::check(&source)?;
         let source = parse_source(root, "crates/vb_runtime/src/shard/types/commands.rs")?;
         let mut fields = BTreeMap::new();
         for item in source.items {
@@ -107,6 +107,7 @@ fn policy(command: &str, body: &Expr, expected: &[String]) -> Result<&'static st
             [Stmt::Expr(one, _)] => one,
             _ if command == "Shutdown" => return Ok("Stop"),
             _ if command == "Resume" => return Ok("ResumeOrDrive"),
+            _ if super::settlement::is_cancel(body) => return Ok("Settle"),
             _ => return Err(format!("unbound handler block {command}")),
         },
         expr => expr,
@@ -139,71 +140,9 @@ fn policy(command: &str, body: &Expr, expected: &[String]) -> Result<&'static st
     {
         return Err(format!("wrong or reordered handler arguments in {command}"));
     }
-    Ok(if command == "Inspect" {
-        "Publish"
-    } else {
-        "Propagate"
+    Ok(match command {
+        "Inspect" => "Publish",
+        "SubmitBoundGateDecision" => "SettleFromSocket",
+        _ => "Propagate",
     })
-}
-
-fn tick(source: &syn::File) -> Result<(), String> {
-    let entry: syn::Block = parse_quote!({
-        self.control.completion_capture.reset();
-        self.tick_inner()
-    });
-    let consume: syn::Block = parse_quote!({
-        self.command_queue.require_unfenced()?;
-        if self.control.shutting_down {
-            return Ok(false);
-        }
-        self.expire_overdue_run_lifetime()?;
-        let Some(queued) = self.command_queue.pop_queued() else {
-            self.drive_one_ready_run()?;
-            return Ok(true);
-        };
-        let pending_run = queued.command.run_id();
-        self.ledger.pending_quota_reservation = queued
-            .quota
-            .zip(pending_run)
-            .map(|(reservation, run)| (run, reservation));
-        let cmd = queued.command;
-        let submit_run = submission_run(&cmd);
-        let result = self.dispatch_command(cmd);
-        self.finish_queued_quota(submit_run, result)
-    });
-    let failure: syn::Block = parse_quote!({
-        match error {
-            RuntimeError::RunNotFound => RuntimeError::InvalidActionCompletion,
-            other => other,
-        }
-    });
-    let mut expected = BTreeMap::from([
-        ("tick", entry),
-        ("tick_inner", consume),
-        ("runtime_action_failure_error", failure),
-    ]);
-    for item in &source.items {
-        let Item::Impl(block) = item else { continue };
-        if block.trait_.is_some()
-            || !block.attrs.is_empty()
-            || *block.self_ty != parse_quote!(Shard)
-        {
-            continue;
-        }
-        for member in &block.items {
-            let ImplItem::Fn(method) = member else {
-                continue;
-            };
-            if let Some(body) = expected.remove(method.sig.ident.to_string().as_str())
-                && (!method.attrs.is_empty() || method.block != body)
-            {
-                return Err(format!("unbound queue transition in {}", method.sig.ident));
-            }
-        }
-    }
-    if expected.is_empty() {
-        Ok(())
-    } else {
-        Err("missing queue dispatch boundary".into())
-    }
 }
