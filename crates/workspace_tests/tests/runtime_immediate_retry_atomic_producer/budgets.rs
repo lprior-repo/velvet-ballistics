@@ -135,6 +135,18 @@ fn actual_tight_boundary(
     Ok(())
 }
 
+/// The row after `RunFailed`: an operator can retry the failed step as the next attempt.
+pub(super) fn offers_next_attempt(
+    event: &RuntimeJournalEvent,
+    ticket: vb_core::ActionTicket,
+) -> bool {
+    matches!(event, RuntimeJournalEvent::RetryCheckpoint { run, attempt, step, payload_digest, payload }
+        if *run == RUN
+            && Some(*attempt) == ticket.run_attempt.checked_add(1)
+            && *step == ticket.step
+            && payload_digest == blake3::hash(payload).as_bytes())
+}
+
 #[test]
 fn tight_checked_contract_commits_failure_and_terminal_together() -> TestResult {
     let (case, facts) = tight_case()?;
@@ -146,7 +158,7 @@ fn tight_checked_contract_commits_failure_and_terminal_together() -> TestResult 
     live.tick_all()?;
     let (_, batch) = fault.captured()?;
     ensure!(
-        matches!(batch.as_slice(), [RuntimeJournalEvent::ActionFailed { run, step, action, attempt }, RuntimeJournalEvent::RunFailed { run: terminal, attempt: run_attempt }] if *run==RUN && *terminal==RUN && *step==case.ticket.step && *action==case.ticket.action && *attempt==case.ticket.attempt && *run_attempt==case.ticket.run_attempt)
+        matches!(batch.as_slice(), [RuntimeJournalEvent::ActionFailed { run, step, action, attempt }, RuntimeJournalEvent::RunFailed { run: terminal, attempt: run_attempt }, retry] if *run==RUN && *terminal==RUN && *step==case.ticket.step && *action==case.ticket.action && *attempt==case.ticket.attempt && *run_attempt==case.ticket.run_attempt && offers_next_attempt(retry, case.ticket))
     )?;
     try_assert_eq!(live.counters_snapshot().runs_failed, 1)?;
     try_assert_eq!(
@@ -201,7 +213,8 @@ fn tight_checked_contract_terminal_append_refusal_preserves_original_state() -> 
         fault.captured()?.1.as_slice(),
         [
             RuntimeJournalEvent::ActionFailed { .. },
-            RuntimeJournalEvent::RunFailed { .. }
+            RuntimeJournalEvent::RunFailed { .. },
+            RuntimeJournalEvent::RetryCheckpoint { .. }
         ]
     ))?;
     try_assert_eq!(live.inspect_run_state(RUN)?, &state)?;
