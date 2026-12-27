@@ -48,7 +48,8 @@ fn kani_dispatch_no_fabricate() {
     let event = boundary(RunId::new(kani::any()));
     let seq = EventSeq::new(kani::any());
     assert!(matches!(
-        NoopRuntimeJournal.convert_to_storage_event(event, seq),
+        // Retain the result without running recursive storage error destructors.
+        &*std::mem::ManuallyDrop::new(NoopRuntimeJournal.convert_to_storage_event(event, seq)),
         Err(RuntimeError::UnsupportedOperation {
             operation: "storage_event_conversion"
         })
