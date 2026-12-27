@@ -101,8 +101,14 @@ mod tests {
             Err(RuntimeError::QueueFull)
         );
         let run = RunId::new(81_103);
+        let full = MigrationRunCounts {
+            pending: u32::MAX,
+            submissions: 0,
+            retained_depth: None,
+        };
+        let one = MigrationRunCounts { pending: 1, ..full };
         assert_eq!(
-            checked_migration_count(run, u32::MAX, 1),
+            plan_migration_run_counts(run, full, one, None),
             Err(RuntimeError::PerRunQueueDepthExceeded {
                 run,
                 pending: u32::MAX,

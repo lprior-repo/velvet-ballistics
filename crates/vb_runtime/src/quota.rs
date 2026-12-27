@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use vb_core::budget::ShardUsageSnapshot;
 use vb_core::ids::TenantId;
 
-use crate::{RuntimeError, RuntimeResult};
+use crate::RuntimeResult;
 
 #[derive(Debug)]
 pub(crate) struct SharedQuotaLedger {
@@ -154,6 +154,7 @@ mod quota_model;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RuntimeError;
 
     #[test]
     fn shares_with_distinguishes_cloned_and_distinct_ledgers()
