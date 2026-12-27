@@ -32,7 +32,6 @@ pub mod numeric;
 pub mod policy;
 pub mod replay;
 pub mod root_bundle;
-pub mod shard;
 pub mod span;
 pub mod time;
 mod utc_timestamp;
