@@ -24,6 +24,8 @@ mod control_flow;
 pub mod expression;
 mod expression_bytecode;
 mod limits;
+#[cfg(kani)]
+mod idempotency_gate_parity;
 mod mod_compile_core;
 mod mod_compile_errors;
 pub mod mod_compile_lowering;
