@@ -187,83 +187,65 @@ fn decode_rejects_invalid_flags() {
     }
 }
 
+// Unknown tags are valid wire inputs too, and must retain their raw value.
+fn wire_command() -> IpcCommand {
+    let raw = kani::any();
+    let Ok(command) = IpcCommand::from_u16(raw) else {
+        unreachable!("all tags have a wire representation");
+    };
+    assert_eq!(command.as_u16(), raw);
+    command
+}
+
 #[kani::proof]
 fn model_invariant_disjoint_masks() {
-    let cmd_raw: u16 = kani::any();
-    assume_known_wire_command(cmd_raw);
-    let command = IpcCommand::from_u16(cmd_raw);
-
-    match command {
-        Ok(cmd) => {
-            let mask = valid_mask_model(cmd);
-            kani::assert(
-                (mask & RESERVED_GLOBAL_MASK) == 0,
-                "INV-6: valid_mask and reserved_global_mask are disjoint",
-            );
-            kani::cover!(true, "INV-6: mask disjointness verified for this command");
-        }
-        Err(_) => {
-            kani::cover!(true, "INV-6: invalid command ID path (skipped)");
-        }
-    }
+    let command = wire_command();
+    let mask = CommandFlags::valid_mask(command);
+    assert_eq!(mask, valid_mask_model(command));
+    assert_eq!(CommandFlags::reserved_global_mask(), RESERVED_GLOBAL_MASK);
+    assert_eq!(mask & CommandFlags::reserved_global_mask(), 0);
 }
 
 #[kani::proof]
 fn model_zero_flags_always_valid() {
-    let cmd_raw: u16 = kani::any();
-    assume_known_wire_command(cmd_raw);
-    let command = IpcCommand::from_u16(cmd_raw);
-
-    match command {
-        Ok(cmd) => {
-            let result = validate_flags_model(cmd, 0);
-            kani::assert(
-                result.is_valid(),
-                "flags=0 must always be valid for any command",
-            );
-            kani::cover!(true, "zero-flags: valid for this command");
-        }
-        Err(_) => {
-            kani::cover!(true, "zero-flags: invalid command ID path (skipped)");
-        }
-    }
+    let command = wire_command();
+    assert!(validate_flags_model(command, 0).is_valid());
+    assert!(matches!(
+        validate_production_impl(command, 0),
+        ValidationOutcome::Valid
+    ));
 }
 
 #[kani::proof]
 fn model_flag_validation_no_panic() {
-    let cmd_raw: u16 = kani::any();
-    assume_known_wire_command(cmd_raw);
-    let raw_flags: u16 = kani::any();
-
-    let command = IpcCommand::from_u16(cmd_raw);
-    match command {
-        Ok(cmd) => {
-            let _result = validate_flags_model(cmd, raw_flags);
-            kani::cover!(true, "no_panic: full input space exercised without panic");
-        }
-        Err(_) => {
-            kani::cover!(true, "no_panic: invalid command ID path (skipped)");
-        }
-    }
+    let command = wire_command();
+    let raw = kani::any();
+    let model = validate_flags_model(command, raw);
+    let actual = validate_production_impl(command, raw);
+    assert!(matches!(
+        (model, actual),
+        (FlagCheckResult::Valid, ValidationOutcome::Valid)
+            | (
+                FlagCheckResult::ReservedBitsSet { .. },
+                ValidationOutcome::ReservedBitsSet
+            )
+            | (
+                FlagCheckResult::InvalidFlags { .. },
+                ValidationOutcome::InvalidFlags
+            )
+    ));
 }
 
 #[kani::proof]
 fn production_impl_no_panic() {
-    let cmd_raw: u16 = kani::any();
-    assume_known_wire_command(cmd_raw);
-    let raw_flags: u16 = kani::any();
-
-    let command = IpcCommand::from_u16(cmd_raw);
-    match command {
-        Ok(cmd) => {
-            let _result = validate_production_impl(cmd, raw_flags);
-            kani::cover!(
-                true,
-                "production_impl: full input space exercised without panic"
-            );
-        }
-        Err(_) => {
-            kani::cover!(true, "production_impl: invalid command ID path (skipped)");
-        }
+    let command = wire_command();
+    let raw = kani::any();
+    let outcome = validate_production_impl(command, raw);
+    if raw & RESERVED_GLOBAL_MASK != 0 {
+        assert!(matches!(outcome, ValidationOutcome::ReservedBitsSet));
+    } else if raw & !valid_mask_model(command) != 0 {
+        assert!(matches!(outcome, ValidationOutcome::InvalidFlags));
+    } else {
+        assert!(matches!(outcome, ValidationOutcome::Valid));
     }
 }
