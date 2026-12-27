@@ -1402,59 +1402,70 @@ mod determinism_idempotency_of_validation {
 mod kani_harnesses {
     use super::*;
 
+    // Digests do not influence resource or graph validity. Vary every byte
+    // so the contract covers the default fixture and arbitrary identities.
+    fn with_digest(mut parts: WorkflowParts) -> WorkflowParts {
+        parts.digest = WorkflowDigest::from_bytes(kani::any());
+        parts
+    }
+
     #[kani::proof]
     fn validation_compiled_workflow_is_deterministic() {
-        let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
+        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
         let r1 = validate_compiled_workflow(&parts);
         let r2 = validate_compiled_workflow(&parts);
-        assert!(r1 == r2);
+        assert_eq!(r1, Ok(()));
+        assert_eq!(r1, r2);
     }
 
     #[kani::proof]
     fn validate_compiled_workflow_never_panics_on_valid_input() {
-        let parts = valid_parts();
-        let _ = validate_compiled_workflow(&parts);
+        let parts = with_digest(valid_parts());
+        assert_eq!(validate_compiled_workflow(&parts), Ok(()));
     }
 
     #[kani::proof]
     fn validate_node_bounds_never_panics_valid_chain() {
-        let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
-        let _ = validate_node_bounds(&parts);
+        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
+        assert_eq!(validate_node_bounds(&parts), Ok(()));
     }
 
     #[kani::proof]
     fn validate_transition_target_never_panics_valid_chain() {
-        let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
-        let _ = validate_transition_target(&parts);
+        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
+        assert_eq!(validate_transition_target(&parts), Ok(()));
     }
 
     #[kani::proof]
     fn validate_resource_contract_never_panics_default() {
-        let parts = valid_parts();
-        let _ = validate_resource_contract(&parts);
+        let parts = with_digest(valid_parts());
+        assert_eq!(validate_resource_contract(&parts), Ok(()));
     }
 
     #[kani::proof]
     fn validate_node_bounds_is_deterministic() {
-        let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
+        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
         let r1 = validate_node_bounds(&parts);
         let r2 = validate_node_bounds(&parts);
-        assert!(r1 == r2);
+        assert_eq!(r1, Ok(()));
+        assert_eq!(r1, r2);
     }
 
     #[kani::proof]
     fn validate_transition_target_is_deterministic() {
-        let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
+        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
         let r1 = validate_transition_target(&parts);
         let r2 = validate_transition_target(&parts);
-        assert!(r1 == r2);
+        assert_eq!(r1, Ok(()));
+        assert_eq!(r1, r2);
     }
 
     #[kani::proof]
     fn validate_resource_contract_is_deterministic() {
-        let parts = valid_parts();
+        let parts = with_digest(valid_parts());
         let r1 = validate_resource_contract(&parts);
         let r2 = validate_resource_contract(&parts);
-        assert!(r1 == r2);
+        assert_eq!(r1, Ok(()));
+        assert_eq!(r1, r2);
     }
 }
