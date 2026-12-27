@@ -6,9 +6,9 @@
 //   - `ValueStore::insert_symbol`            <- crates/vb_core/src/value_store/insert.rs:14-24
 //   - `ValueStore::insert_list`              <- crates/vb_core/src/value_store/insert.rs:26-45
 //   - `ValueStore::insert_list_with_taint`   <- crates/vb_core/src/value_store/insert.rs:47-69
-//   - `ValueStore::insert_object`            <- crates/vb_core/src/value_store/insert.rs:71-106
-//   - `ValueStore::insert_blob`              <- crates/vb_core/src/value_store/insert.rs:108-118
-//   - `ValueStore::total_arena_count`        <- crates/vb_core/src/value_store.rs:103-110
+//   - `ValueStore::insert_object`            <- crates/vb_core/src/value_store/insert.rs:63-84
+//   - `ValueStore::insert_blob`              <- crates/vb_core/src/value_store/insert.rs:86-96
+//   - `ValueStore::total_arena_count`        <- crates/vb_core/src/value_store.rs:113-120
 //   - `ValueStore::max_arena_entries`        <- crates/vb_core/src/value_store.rs:113-115
 //   - `ValueStore::check_arena_cap`          <- crates/vb_core/src/value_store.rs:118-129
 #![forbid(unsafe_code)]
@@ -181,7 +181,7 @@ impl MirrorValueStore {
         self.max_arena_entries
     }
 
-    // `crates/vb_core/src/value_store.rs:103-110`. Body returns the
+    // `crates/vb_core/src/value_store.rs:113-120`. Body returns the
     #[allow(dead_code)]
     pub fn total_arena_count(&self) -> u64 {
         self.total_arena_count_field
@@ -230,7 +230,7 @@ pub const MAX_SYMBOL_BYTES_PER_VALUE: usize = 4_096;
 
 //   - MirrorValueStore::with_max_slots   (production crates/vb_core/src/value_store.rs:69-80)
 //   - MirrorValueStore::max_arena_entries (production crates/vb_core/src/value_store.rs:113-115)
-//   - MirrorValueStore::total_arena_count (production crates/vb_core/src/value_store.rs:103-110)
+//   - MirrorValueStore::total_arena_count (production crates/vb_core/src/value_store.rs:113-120)
 //   - MirrorValueStore::check_arena_cap   (production crates/vb_core/src/value_store.rs:118-129)
 #[allow(dead_code)]
 fn prod_methods_drift_check_mirror() -> MirrorCoreResult<()> {

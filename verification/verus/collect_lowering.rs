@@ -2,7 +2,7 @@
 // (bounded_collect.rs:96-106): body is id + 1, advance is
 // `PrimitiveLoweringLimitExceeded` `crates/vb_compile/src/mod_compile_errors/kind.rs:142` and
 //     `CompileError::StepIndexOutOfRange` from crates/vb_compile/src/mod_compile_errors/kind.rs:127 are what
-//     `checked_step_offset` (part_12.rs:199-212) and
+//     `checked_step_offset` (part_12.rs:60-73) and
 //     `checked_body_length_offset` (bounded_collect.rs:88-94)
 // `StepIdx` crates/vb_core/src/ids/mod.rs:49)
 // `StepIdx::new` crates/vb_core/src/ids/mod.rs:17-19)
@@ -316,7 +316,7 @@ pub proof fn lemma_collect_edge_gaps(id: production::StepIdx, body_len: u16)
     assert((id.0 as int + body_len as int + 1) - (id.0 as int + 1) == body_len as int) by {}
 }
 
-// Production source: part_12.rs:199-212 (the
+// Production source: part_12.rs:60-73 (the
 // bounded_collect.rs:88-94 (the `StepIndexOutOfRange` error
 pub proof fn lemma_max_valid_collect_start(body_len: u16)
     requires

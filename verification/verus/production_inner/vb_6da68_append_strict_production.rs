@@ -29,14 +29,14 @@ pub enum SpecJournalError {
     // Mirror of `JournalError::InvalidEvent` at crates/vb_storage/src/error/mod.rs:106-107.
     // validation; `crates/vb_storage/src/journal/append/ops.rs:11-14`).
     InvalidEvent,
-    // Mirror of `JournalError::KeyCapacity` at crates/vb_storage/src/error/mod.rs:26-27.
+    // Mirror of `JournalError::KeyCapacity` at crates/vb_storage/src/error/mod.rs:28-29.
     // (`crates/vb_storage/src/keys/shape.rs:16-33`). Abstracted via `SpecJournalEvent.key_ok`.
     KeyCapacity,
     // crates/vb_storage/src/error/mod.rs:20-21. Returned by `append_strict` from TWO
     //   (a) `self.events.contains_key(key)?` at `crates/vb_storage/src/journal/append/ops.rs:20-24`
     //   (b) `batch.strict().commit()` at `crates/vb_storage/src/journal/append/ops.rs:26-29` (the
     Fjall,
-    // crates/vb_storage/src/error/mod.rs:28-29. Returned by `append_strict` when the
+    // crates/vb_storage/src/error/mod.rs:30-31. Returned by `append_strict` when the
     // (`crates/vb_storage/src/journal/append/ops.rs:20-24`). Can also be returned by
     // `batch.append_event` (guard 4, batch/append_event.rs:21-27)
     DuplicateEvent,

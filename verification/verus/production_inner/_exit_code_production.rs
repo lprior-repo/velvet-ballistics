@@ -20,7 +20,7 @@ pub enum CoreError {
     InvalidProgramCounter,
 }
 
-// Production `crates/vb_storage/src/error/mod.rs:19` declares an
+// Production `crates/vb_storage/src/error/mod.rs:21` declares an
 // `From<JournalError> impl at exit_code.rs:82-85` ignores the input
 // code at exit_code.rs:164 references this variant.
 #[derive(Debug, Clone, PartialEq, Eq)]

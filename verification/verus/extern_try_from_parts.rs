@@ -534,14 +534,14 @@ pub struct SpecNodeMeta {
     pub error_slot: u32,
     pub kind_disc: u32,
     pub has_branch_table_no_otherwise: u8,
-    // (`control_shape`, shapes.rs:21-34). RepeatCheck derives its
+    // (`control_shape`, loop_regions/shapes.rs:21-34). RepeatCheck derives its
     pub has_ctrl_shape: u8,
     // `control_shape` body (loop_regions/shapes.rs:21-34).
     pub ctrl_body: u32,
     pub ctrl_done: u32,
     pub ctrl_state_a: u32,
     pub ctrl_state_b: u32,
-    // (`start_shape`, shapes.rs:54-67). A start whose shape needs
+    // (`start_shape`, loop_regions/shapes.rs:54-67). A start whose shape needs
     pub has_start_shape: u8,
     // `start_shape` body (loop_regions/shapes.rs:54-67).
     pub start_body: u32,

@@ -116,7 +116,7 @@ pub open spec fn spec_offset_ok(id: production::StepIdx, offset: int) -> bool {
 }
 
 //   - crates/vb_compile/src/mod_compile_lowering/bounded_collect.rs:100-104
-// `checked_step_offset` - crates/vb_compile/src/mod_compile_lowering/part_10.rs:182-183 (reduce offsets 1, 2)
+// `lower_canonical_aggregate` - crates/vb_compile/src/mod_compile_lowering/canonical_reduce.rs:64-69 (reduce offsets 1, 2)
 pub proof fn lemma_collect_offsets(id: production::StepIdx)
     requires
         id.0 as int <= u16_max(),

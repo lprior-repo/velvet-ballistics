@@ -1,5 +1,5 @@
 // `with_max_slots` crates/vb_core/src/value_store.rs:69-80
-// `max_arena_entries` crates/vb_core/src/value_store.rs:113-115
+// `max_arena_entries` crates/vb_core/src/value_store.rs:123-125
 //                                            crates/vb_core/src/value_store.rs:103-110
 // `check_arena_cap` crates/vb_core/src/value_store.rs:118-129
 #[path = "extern_value_store_invariant.rs"]
@@ -32,7 +32,7 @@ impl MirrorValueStore {
         MirrorValueStore { max_arena_entries: u64::from(max_slots), total_arena_count_field: 0 }
     }
 
-    // `crates/vb_core/src/value_store.rs:113-115`. Body skipped by
+    // `crates/vb_core/src/value_store.rs:123-125`. Body skipped by
     #[verifier::external]
     pub fn max_arena_entries(&self) -> u64 {
         self.max_arena_entries
@@ -84,7 +84,7 @@ pub assume_specification[ MirrorValueStore::with_max_slots ](max_slots: u16) -> 
         spec_value_store_cap(store.total_arena_count_field as int, store.max_arena_entries as int),
 ;
 
-// `crates/vb_core/src/value_store.rs:113-115`.
+// `crates/vb_core/src/value_store.rs:123-125`.
 pub assume_specification[ MirrorValueStore::max_arena_entries ](store: &MirrorValueStore) -> (r:
     u64)
     ensures

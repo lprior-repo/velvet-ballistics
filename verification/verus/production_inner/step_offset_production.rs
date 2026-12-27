@@ -1,11 +1,11 @@
 // `StepIdx::checked_add` at `crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:159-164` and the
-// `crates/vb_compile/src/mod_compile_lowering/part_12.rs:199-212`,
+// `crates/vb_compile/src/mod_compile_lowering/part_12.rs:60-73`,
 //      at `crates/vb_compile/src/mod_compile_errors/kind.rs:142` is
 // Production `crates/vb_compile/src/mod_compile_errors/kind.rs:142-142`
-//      verbatim from `crates/vb_compile/src/mod_compile_lowering/part_12.rs:199-212` and wrapped in
-// DRIFT POLICY: `crates/vb_compile/src/mod_compile_lowering/part_12.rs:199-212`
+//      verbatim from `crates/vb_compile/src/mod_compile_lowering/part_12.rs:60-73` and wrapped in
+// DRIFT POLICY: `crates/vb_compile/src/mod_compile_lowering/part_12.rs:60-73`
 //   - `StepIdx::checked_add`                <- crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:159-164
-//   - `checked_step_offset`                 <- crates/vb_compile/src/mod_compile_lowering/part_12.rs:199-212
+//   - `checked_step_offset`                 <- crates/vb_compile/src/mod_compile_lowering/part_12.rs:60-73
 //   - `CompileError::PrimitiveLoweringLimitExceeded`
 //                                              <- crates/vb_compile/src/mod_compile_errors/kind.rs:142
 #![forbid(unsafe_code)]
@@ -62,8 +62,8 @@ pub enum SpecCompileError {
 }
 
 // VERBATIM PRODUCTION: checked_step_offset wrapper
-// Source: crates/vb_compile/src/mod_compile_lowering/part_12.rs:199-212.
-// at `crates/vb_compile/src/mod_compile_lowering/part_12.rs:199-212`.
+// Source: crates/vb_compile/src/mod_compile_lowering/part_12.rs:60-73.
+// at `crates/vb_compile/src/mod_compile_lowering/part_12.rs:60-73`.
 #[verifier::external]
 pub fn checked_step_offset(
     id: StepIdx,

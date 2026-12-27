@@ -326,7 +326,6 @@ verification/verus/production_inner/v1_primitive_lowering_production.rs|crates/v
 verification/verus/production_inner/vb_6da68_append_strict_production.rs|crates/vb_storage/src/batch/commit.rs:12-12
 verification/verus/production_inner/vb_6da68_append_strict_production.rs|crates/vb_storage/src/edge_case_tests.rs:84-84
 verification/verus/production_inner/vb_6da68_append_strict_production.rs|crates/vb_storage/src/error/mod.rs:106-107
-verification/verus/production_inner/vb_6da68_append_strict_production.rs|crates/vb_storage/src/error/mod.rs:38-39
 verification/verus/production_inner/vb_6da68_append_strict_production.rs|crates/vb_storage/src/error/mod.rs:40-41
 verification/verus/production_inner/vb_6da68_append_strict_production.rs|crates/vb_storage/src/journal/append/ops.rs:19-25
 verification/verus/production_inner/vb_6da68_append_strict_production.rs|crates/vb_storage/src/journal/append/ops.rs:26-29
@@ -375,7 +374,6 @@ verification/verus/recovery_verification.rs|crates/vb_storage/src/recovery/types
 verification/verus/recovery_verification.rs|crates/vb_storage/src/recovery/types/missing.rs:4-79
 verification/verus/recovery_verification.rs|crates/vb_storage/src/recovery/types/replay.rs:7-14
 verification/verus/step_offset.rs|crates/vb_compile/src/mod_compile_lowering/bounded_collect.rs:100-104
-verification/verus/step_offset.rs|crates/vb_compile/src/mod_compile_lowering/part_10.rs:182-183
 verification/verus/step_offset.rs|crates/vb_compile/src/mod_compile_lowering/part_12.rs:199-212
 verification/verus/step_offset.rs|crates/vb_compile/src/mod_compile_lowering/part_12.rs:206-211
 verification/verus/strict_admission_witness.rs|crates/vb_runtime/src/admission/parts/chunk_001_types_errors_traits.rs:1-1

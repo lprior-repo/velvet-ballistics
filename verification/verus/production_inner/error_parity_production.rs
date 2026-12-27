@@ -7,13 +7,13 @@
 //                                              (`crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:106-127`)
 //                                              (`crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:43-50`) `[verifier::external]`
 //                                              (`crates/vb_compile/src/mod_compile_lowering/body_constants.rs:3-28`) `[verifier::external]`
-//                                              (`crates/vb_compile/src/mod_compile_lowering/part_12.rs:152-157`) `[verifier::external]`
+//                                              (`crates/vb_compile/src/mod_compile_lowering/part_12.rs:76-81`) `[verifier::external]`
 //                                              (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`) `[verifier::external]`
 // DRIFT POLICY: `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`
 //   - `canonical_primitive_name`     <- `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:106-127` (verbatim body)
 //   - `lower_set`                    <- `crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:43-50`
 //   - `body_constant_index`          <- `crates/vb_compile/src/mod_compile_lowering/body_constants.rs:3-28`
-//   - `integer_error_value`          <- `crates/vb_compile/src/mod_compile_lowering/part_12.rs:152-157`
+//   - `integer_error_value`          <- `crates/vb_compile/src/mod_compile_lowering/part_12.rs:76-81`
 //   - `emit_single_body_set`         <- `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
@@ -415,7 +415,7 @@ pub fn body_constant_index(
     loop {}
 }
 
-// `crates/vb_compile/src/mod_compile_lowering/part_12.rs:152-157`.
+// `crates/vb_compile/src/mod_compile_lowering/part_12.rs:76-81`.
 #[verifier::external]
 pub fn integer_error_value(_value: i64) -> usize {
     loop {}

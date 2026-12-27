@@ -6071,7 +6071,7 @@ pub proof fn lemma_contract_limits_at_cap_accepted(parts: &SpecWorkflowParts)
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_STEP_BUDGET` 10000, crates/vb_core/src/limits.rs:43). The production field is
+// `MAX_STEP_BUDGET` 10000, crates/vb_core/src/limits.rs:52). The production field is
 pub proof fn lemma_step_budget_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6092,7 +6092,7 @@ pub proof fn lemma_step_budget_limit_over_cap_rejected(parts: &SpecWorkflowParts
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_INPUT_BYTES` 16777216, crates/vb_core/src/limits.rs:45). The production field
+// `MAX_INPUT_BYTES` 16777216, crates/vb_core/src/limits.rs:54). The production field
 pub proof fn lemma_input_bytes_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6116,7 +6116,7 @@ pub proof fn lemma_input_bytes_limit_over_cap_rejected(parts: &SpecWorkflowParts
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_OUTPUT_BYTES` 16777216, crates/vb_core/src/limits.rs:47). The production
+// `MAX_OUTPUT_BYTES` 16777216, crates/vb_core/src/limits.rs:56). The production
 pub proof fn lemma_output_bytes_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6141,7 +6141,7 @@ pub proof fn lemma_output_bytes_limit_over_cap_rejected(parts: &SpecWorkflowPart
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_BLOB_BYTES` 67108864, crates/vb_core/src/limits.rs:49). The production field
+// `MAX_BLOB_BYTES` 67108864, crates/vb_core/src/limits.rs:58). The production field
 pub proof fn lemma_blob_bytes_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6167,7 +6167,7 @@ pub proof fn lemma_blob_bytes_limit_over_cap_rejected(parts: &SpecWorkflowParts)
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_IPC_PAYLOAD_BYTES` 16777216, crates/vb_core/src/limits.rs:51). The production
+// `MAX_IPC_PAYLOAD_BYTES` 16777216, crates/vb_core/src/limits.rs:60). The production
 pub proof fn lemma_ipc_payload_bytes_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6194,7 +6194,7 @@ pub proof fn lemma_ipc_payload_bytes_limit_over_cap_rejected(parts: &SpecWorkflo
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_JOURNAL_BATCH_BYTES` 16777216, crates/vb_core/src/limits.rs:61). The
+// `MAX_JOURNAL_BATCH_BYTES` 16777216, crates/vb_core/src/limits.rs:70). The
 // Production runs the retry (workflow/resource_limits.rs:23-112), fanout (workflow/resource_limits.rs:23-112),
 // collect (workflow/resource_limits.rs:23-112), and queue (workflow/resource_limits.rs:23-112) arms between the IPC
 pub proof fn lemma_journal_batch_bytes_limit_over_cap_rejected(parts: &SpecWorkflowParts)
@@ -6361,7 +6361,7 @@ pub proof fn lemma_byte_budget_limits_at_cap_accepted(parts: &SpecWorkflowParts)
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_RETRY_ATTEMPTS` 10, crates/vb_core/src/limits.rs:53). The production field is
+// `MAX_RETRY_ATTEMPTS` 10, crates/vb_core/src/limits.rs:62). The production field is
 pub proof fn lemma_retry_attempts_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6389,7 +6389,7 @@ pub proof fn lemma_retry_attempts_limit_over_cap_rejected(parts: &SpecWorkflowPa
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_FANOUT` 256, crates/vb_core/src/limits.rs:55). The production field is `u16`
+// `MAX_FANOUT` 256, crates/vb_core/src/limits.rs:64). The production field is `u16`
 pub proof fn lemma_fanout_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6418,7 +6418,7 @@ pub proof fn lemma_fanout_limit_over_cap_rejected(parts: &SpecWorkflowParts)
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_COLLECT_ITEMS` 1048576, crates/vb_core/src/limits.rs:57). The production
+// `MAX_COLLECT_ITEMS` 1048576, crates/vb_core/src/limits.rs:66). The production
 pub proof fn lemma_collect_items_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6448,7 +6448,7 @@ pub proof fn lemma_collect_items_limit_over_cap_rejected(parts: &SpecWorkflowPar
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_QUEUE_DEPTH` 1048576, crates/vb_core/src/limits.rs:59). The production field
+// `MAX_QUEUE_DEPTH` 1048576, crates/vb_core/src/limits.rs:68). The production field
 pub proof fn lemma_queue_depth_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,
@@ -6840,7 +6840,7 @@ pub proof fn lemma_build_list_items_at_cap_accepted(
 }
 
 // `check_resource_contract_limits`, workflow/resource_limits.rs:23-112,
-// `MAX_STEP_BUDGET` 10000, crates/vb_core/src/limits.rs:43). The production field is
+// `MAX_STEP_BUDGET` 10000, crates/vb_core/src/limits.rs:52). The production field is
 pub proof fn lemma_transitions_limit_over_cap_rejected(parts: &SpecWorkflowParts)
     requires
         parts.nodes_meta.len() > 0,

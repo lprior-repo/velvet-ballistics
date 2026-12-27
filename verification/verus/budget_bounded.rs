@@ -239,12 +239,12 @@ impl vstd::std_specs::cmp::PartialEqSpecImpl for AggregateResourceUsage {
 }
 
 // first two (`MAX_STEPS_PER_WORKFLOW` at `crates/vb_core/src/limits.rs:3`
-// and `MAX_STEP_BUDGET` at `crates/vb_core/src/limits.rs:43`) and the
+// and `MAX_STEP_BUDGET` at `crates/vb_core/src/limits.rs:52`) and the
 // `crates/vb_core/src/limits.rs:3 = 65_535`).
 #[allow(non_upper_case_globals)]
 pub const SPEC_MAX_STEPS_PER_WORKFLOW: u64 = 65_535;
 
-// `crates/vb_core/src/limits.rs:43 = 10_000`).
+// `crates/vb_core/src/limits.rs:52 = 10_000`).
 #[allow(non_upper_case_globals)]
 pub const SPEC_MAX_STEP_BUDGET: u64 = 10_000;
 
