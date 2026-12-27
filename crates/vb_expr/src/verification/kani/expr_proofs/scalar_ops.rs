@@ -23,6 +23,9 @@ fn verify_eval_binary_op_or_never_panics() {
 }
 
 #[kani::proof]
+// FiniteF64::new only produces NonFiniteNumber. The other CoreError
+// variants with collection drop loops are unreachable for scalar arithmetic.
+#[kani::unwind(1)]
 fn verify_eval_binary_op_add_never_panics() {
     let left: SlotValue = kani::any();
     let right: SlotValue = kani::any();
@@ -36,6 +39,9 @@ fn verify_eval_binary_op_add_never_panics() {
 }
 
 #[kani::proof]
+// FiniteF64::new only produces NonFiniteNumber. The other CoreError
+// variants with collection drop loops are unreachable for scalar arithmetic.
+#[kani::unwind(1)]
 fn verify_eval_binary_op_sub_never_panics() {
     let left: SlotValue = kani::any();
     let right: SlotValue = kani::any();
@@ -49,6 +55,9 @@ fn verify_eval_binary_op_sub_never_panics() {
 }
 
 #[kani::proof]
+// FiniteF64::new only produces NonFiniteNumber. The other CoreError
+// variants with collection drop loops are unreachable for scalar arithmetic.
+#[kani::unwind(1)]
 fn verify_eval_binary_op_mul_never_panics() {
     let left: SlotValue = kani::any();
     let right: SlotValue = kani::any();
@@ -62,6 +71,9 @@ fn verify_eval_binary_op_mul_never_panics() {
 }
 
 #[kani::proof]
+// FiniteF64::new only produces NonFiniteNumber. The other CoreError
+// variants with collection drop loops are unreachable for scalar arithmetic.
+#[kani::unwind(1)]
 fn verify_eval_binary_op_div_never_panics() {
     let left: SlotValue = kani::any();
     let right: SlotValue = kani::any();
@@ -85,6 +97,9 @@ fn verify_eval_unary_op_not_never_panics() {
 }
 
 #[kani::proof]
+// FiniteF64::new only produces NonFiniteNumber. The other CoreError
+// variants with collection drop loops are unreachable for scalar arithmetic.
+#[kani::unwind(1)]
 fn verify_eval_unary_op_neg_never_panics() {
     let value: SlotValue = kani::any();
     let result = eval_unary_op(UnaryOp::Neg, value);
