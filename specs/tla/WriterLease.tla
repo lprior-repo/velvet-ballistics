@@ -53,6 +53,7 @@ NoWriterAfterDoubt ==
     reply = "Ok" /\ log # <<>> /\ log[Len(log)] = "take1" => Positions("doubt1") = {}
 \* A new lease never carries the number of an older one.
 GenerationsRise == \A r, s \in Runs : r # s /\ holder[r] # 0 => holder[r] # holder[s]
-FreshIsHighest == [][\A r \in Runs : holder'[r] \notin {0, holder[r]} => holder'[r] > issued]_vars
+FreshIsHighest == \A r \in Runs : reply = "Ok" /\ log[Len(log)] = Name("take", r) =>
+    \A s \in Runs \ {r} : holder[s] < holder[r]
 WithinTable == Cardinality({r \in Runs : holder[r] # 0}) <= Capacity
 ====

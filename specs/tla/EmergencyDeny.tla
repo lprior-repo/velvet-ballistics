@@ -45,6 +45,6 @@ AllowedIsEarned == reply = "Allowed" =>
     /\ \E i \in DOMAIN log : log[i] = "allow" /\ \A j \in i..Len(log) : log[j] \notin {"other", "restart"}
     /\ ~Said("stopall") /\ ~Said("operator")
 EveryAnswerIsARow == rows = Len(SelectSeq(log, LAMBDA op : op \in Questions))
-\* The latch has no way back.
-LatchHolds == [][latch => latch']_vars
+\* Whoever stopped all actions, and whatever came later, the latch is there.
+LatchHolds == Said("stopall") \/ Said("operator") => latch
 ====

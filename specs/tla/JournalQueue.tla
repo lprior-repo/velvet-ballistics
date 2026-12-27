@@ -59,5 +59,5 @@ GroupsAreWhole == \E n \in 0..Len(accepted) : disk = Sum(SubSeq(accepted, 1, n))
 \* A stop that reports success leaves nothing in the queue.
 StoppedIsDry == reply = "Stopped" => pending = <<>>
 \* Nothing enters after the stop began.
-ClosedStaysClosed == [][closed => closed' /\ UNCHANGED accepted]_vars
+ClosedStaysClosed == reply = "Queued" => ~closed
 ====

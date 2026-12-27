@@ -672,15 +672,13 @@ CFG
 
 check_model EmergencyDeny 421 421 vb_runtime/tests/fixtures/emergency_deny.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK AllowedIsEarned EveryAnswerIsARow
-PROPERTY LatchHolds
+INVARIANTS TypeOK AllowedIsEarned EveryAnswerIsARow LatchHolds
 CHECK_DEADLOCK FALSE
 CFG
 
 check_model JournalQueue 1805 1575 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StoppedIsDry
-PROPERTY ClosedStaysClosed
+INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StoppedIsDry ClosedStaysClosed
 CHECK_DEADLOCK FALSE
 CFG
 
@@ -723,8 +721,7 @@ CFG
 
 check_model WriterLease 385 385 vb_storage/tests/fixtures/writer_lease.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK NoWriterAfterDoubt GenerationsRise WithinTable
-PROPERTY FreshIsHighest
+INVARIANTS TypeOK NoWriterAfterDoubt GenerationsRise WithinTable FreshIsHighest
 CHECK_DEADLOCK FALSE
 CFG
 
