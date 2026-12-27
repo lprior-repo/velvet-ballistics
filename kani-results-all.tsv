@@ -74,7 +74,7 @@ vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_running_to_all_valid_targets	frame::is_valid_step_state_transition	pass	153.6	673.2	allow Running to Pending	yes	caught by frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_terminal_blocks_all	frame::is_valid_step_state_transition	pass	117.96	672.0	allow Running to Pending	yes	caught by frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	write_slot_no_panic	RunFrame::write_slot	pass	900.45	3368.7			600s timeout; retry with 1800s limit
-vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	write_slot_with_taint_atomic	RunFrame::write_slot_with_taint	pass	1073.28	3381.2			600s timeout; retry with 1800s limit
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	write_slot_with_taint_atomic	RunFrame::write_slot_with_taint	pass	1073.28	3381.2	always store Clean	yes	600s timeout; retry with 1800s limit
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	write_taint_no_panic_initialized	RunFrame::write_taint	pass	259.46	967.2	return success without storing marker	yes	—
 vb_core	crates/vb_core/src/value_store.rs	value_store_cap_rejects_insert_with_budget_exceeded_max_slots	ValueStore::{insert_blob,check_arena_cap,total_arena_count}	pass	285.49	747.5	skip blob insertion; allow equality; omit blobs from count	yes	—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_determinism.rs	kani_symbolic_code_consistency	symbolic_code	timeout	600.21				—
@@ -181,7 +181,7 @@ vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_appendif
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_binary_op_tracks_depth_correctly	workflow::check_expr_stack_bound	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_checked_sub_underflow_detection	workflow::check_expr_stack_bound	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_complex_expression_correct	workflow::check_expr_stack_bound	not run					—
-vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_empty_ops_rejects_missing_result	workflow::check_expr_stack_bound	pass	213.98	680.7			—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_empty_ops_rejects_missing_result	workflow::check_expr_stack_bound	pass	213.98	680.7	omit final-depth check	yes	caught by harness_empty_ops_rejects_missing_result
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_expr_ops_over_bound_rejected	workflow::check_expr_stack_bound	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_extra_results_are_rejected	workflow::check_expr_stack_bound	timeout	604.38				Review harness_extra_results_are_rejected
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_multiple_loads_max_correct	workflow::check_expr_stack_bound	not run					—
@@ -394,11 +394,12 @@ vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_ev
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_cmp_never_panics	eval_binary_op	pass	294.12	1023.6	reverse less-than comparison	yes	—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_div_never_panics	eval_binary_op	timeout	1801.81				600s timeout; retry with 1800s limit
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_eq_never_panics	eval_binary_op	pass	80.73	290.1	invert equality	yes	—
-vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_mul_never_panics	eval_binary_op	timeout	601.82				Review verify_eval_binary_op_mul_never_panics
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_mul_never_panics	eval_binary_op	timeout	1802.62				600s timeout; retry with 1800s limit
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_or_never_panics	eval_binary_op	pass	55.81	291.1	invert equality	yes	same production function, caught by verify_eval_binary_op_eq_never_panics
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_sub_never_panics	eval_binary_op	pass	94.75	518.5	invert equality	yes	same production function, caught by verify_eval_binary_op_eq_never_panics
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_unary_op_neg_never_panics	eval_unary_op	pass	416.39	508.0	return operand instead of negating	yes	—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_unary_op_not_never_panics	eval_unary_op	pass	349.14	272.1	remove logical negation	yes	—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_mul_remaining_operand_pairs	eval_binary_op	not run					—
 vb_ipc	crates/vb_ipc/src/bounded.rs	capacity_contract	QueueCapacity::{new,get}; MaxPayloadBytes::{new,get}; bounded::limits::check	pass	119.78	539.3	reject equality; force each constructor and getter to one (5 runs)	yes	—
 vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation.rs	differential_model_matches_production	IpcCommand::{from_u16,as_u16}; CommandFlags::{validate,reserved_global_mask,valid_mask,command,as_u16}	pass	215.6	524.9	invert reserved check; drop mask bits; wrong tags, command and raw flags (7 runs)	yes	caught by differential_model_matches_production
 vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation.rs	differential_zero_mask_consistency	CommandFlags::validate	pass	120.48	463.7	invert reserved check; drop mask bits; wrong tags, command and raw flags (7 runs)	yes	caught by differential_model_matches_production
@@ -430,7 +431,7 @@ vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	k
 vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_page_bound_includes_limit	validate_page_bound	pass	86.55	584.8	Exclude exact limit	yes	—
 vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_page_pagination_bounds	page_size_from	pass	137.3	585.6	Reject one instead of zero	yes	Initial all-features call blocked by 17 crate errors before edits Previous 600s timeout.
 vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_prefix_preserves_order	copy_prefix	timeout	602.15				Eight-item source fixture with symbolic length and page size. First run timed out. Retry checks arbitrary returned index. Previous 600s timeout.
-vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_next_reentry	collect_next	not run					Existing cfg(kani) collector uses BTreeMap. Only a single collector is addressed.
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_next_reentry	collect_next	timeout	602.04				Existing cfg(kani) collector uses BTreeMap. Only a single collector is addressed.
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_page_reentry	collect_page	not run					—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	for_each_next_reentry	for_each_next	timeout	600.97				—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	reduce_next_reentry	reduce_next	timeout	601.51				—
@@ -735,7 +736,7 @@ vb_validate	crates/vb_validate/src/verification/gate_10_node.rs	kani_gate_10_tog
 vb_validate	crates/vb_validate/src/verification/gate_11_loop.rs	kani_gate_11_foreach_body_well_formed	gates::validate_gate_11_loop_body_graph	timeout	600.08				600s, no Kani verdict
 vb_validate	crates/vb_validate/src/verification/gate_11_loop.rs	kani_gate_11_together_body_well_formed	gates::validate_gate_11_loop_body_graph	timeout	600.09				600s, no Kani verdict
 vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_12_contract_to_do	gates::validate_gate_12_action_contract_completeness	not run					—
-vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_12_do_to_contract	gates::validate_gate_12_action_contract_completeness	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_12_do_to_contract	gates::validate_gate_12_action_contract_completeness	timeout	600.08				600s, no Kani verdict
 vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_14_multi_writer_compatible	gates::validate_gate_14_slot_type_consistency	not run					—
 vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_15_nd_nodes_separated	gates::validate_gate_15_determinism_proof	not run					—
 vb_validate	crates/vb_validate/src/verification/kani/validation/kani_validation_error_code.rs	kani_validation_error_code_registered	ValidationError::code	timeout	600.1				600s with memcmp unwinding on the CBMC trace

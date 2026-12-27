@@ -41,6 +41,7 @@ vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition
 vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_no_panic_random	144.91	no
 vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_running_to_all_valid_targets	153.6	no
 vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_terminal_blocks_all	117.96	no
+vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_with_taint_atomic	1073.28	no
 vb_core	frame::tests_and_verification::frame_kani_harnesses::write_taint_no_panic_initialized	259.46	no
 vb_core	value_store::kani_harnesses::value_store_cap_rejects_insert_with_budget_exceeded_max_slots	285.49	no
 vb_core	frame::validate_transition_exhaustive_64	154.71	no
@@ -54,6 +55,7 @@ vb_core	kani_capability_harnesses::integration_cases::kani_capability_grants_mon
 vb_core	kani_capability_harnesses::integration_cases::kani_different_actions_no_cross_grant	234.59	no
 vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determinism	314.76	no
 vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no
+vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no
 vb_core	kani_step_budget::kani_sub_dim_max_minus_max	227.32	no
 vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no
 vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no
