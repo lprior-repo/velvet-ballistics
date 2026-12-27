@@ -103,6 +103,9 @@ fn verify_action_replay_tracker_new_has_nothing_resolved() {
 // Kani #5101 affects the replay maps. Fixed keys prove no iteration order.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// One key in a fresh four-bucket table. A single control group covers
+// every bucket and checks at most one candidate, then one exit guard.
+#[kani::unwind(2)]
 fn verify_action_replay_tracker_is_resolved_after_mark_completed() {
     let action_id: u16 = kani::any();
     let step_idx: u16 = kani::any();
@@ -117,6 +120,9 @@ fn verify_action_replay_tracker_is_resolved_after_mark_completed() {
 // Kani #5101 affects the replay maps. Fixed keys prove no iteration order.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// One key in a fresh four-bucket table. A single control group covers
+// every bucket and checks at most one candidate, then one exit guard.
+#[kani::unwind(2)]
 fn verify_action_replay_tracker_mark_failed_marks_resolved() {
     let action_id: u16 = kani::any();
     let step_idx: u16 = kani::any();
