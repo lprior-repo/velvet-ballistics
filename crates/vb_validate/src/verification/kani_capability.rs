@@ -10,6 +10,15 @@ use vb_core::capability::Capability;
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind, node};
 
+// A static ASCII prefix of every requested length keeps allocation and
+// repetition loops out of the fixture. Every offset is a UTF-8 boundary.
+const NAME: &str = concat!(
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+);
+
 // One Do node and its one matching contract isolate capability validation
 // from missing/orphan contract errors. All names use the same action ID.
 fn validate(names: &[&str]) -> ValidationResult<()> {
@@ -41,8 +50,7 @@ fn validate(names: &[&str]) -> ValidationResult<()> {
 #[kani::unwind(129)]
 fn capability_name_length_boundary_is_ordered() {
     let length = if kani::any() { 128 } else { 129 };
-    let name = "a".repeat(length);
-    let result = validate(&[&name]);
+    let result = validate(&[&NAME[..length]]);
     if length == 128 {
         assert!(result.is_ok());
     } else {
@@ -62,8 +70,7 @@ fn capability_name_length_boundary_is_ordered() {
 #[kani::unwind(129)]
 fn capability_name_length_bounds_are_exhaustive() {
     let length = kani::any::<usize>().min(256);
-    let name = "a".repeat(length);
-    let result = validate(&[&name]);
+    let result = validate(&[&NAME[..length]]);
     match length {
         0 => assert!(matches!(
             result,
