@@ -90,14 +90,11 @@ fn slotcell_discriminator_coherence() {
 }
 
 #[kani::proof]
-#[kani::unwind(8)]
+// This fresh-frame fixture initializes at most two cells and exits.
+#[kani::unwind(3)]
 fn frame_slot_taint_roundtrip() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count >= 1);
-    kani::assume(slot_count <= 2);
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    let slot_count = 1 + kani::any::<u16>() % 2;
+    let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
     let value = small_slot_value();
     let taint = small_taint();
 
@@ -119,19 +116,17 @@ fn frame_slot_taint_roundtrip() {
 }
 
 #[kani::proof]
-#[kani::unwind(8)]
+// One initial state plus exit. The symbolic slice needs no initialization loop.
+#[kani::unwind(2)]
 fn frame_write_taint_preserves_value() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count >= 1);
-    kani::assume(slot_count <= 4);
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    let mut frame = crate::frame::arbitrary_slot_frame();
+    let slot = SlotIdx::new(kani::any());
+    if slot.get() >= frame.slot_count() {
+        return;
+    }
     let value = small_slot_value();
     let new_taint = small_taint();
-
-    let mut frame = bounded_frame(slot_count);
-    kani::assume(frame.write_slot(slot, value).is_ok());
+    assert!(frame.write_slot(slot, value).is_ok());
     kani::assert(
         frame.write_taint(slot, new_taint).is_ok(),
         "write_taint on initialized slot succeeds",
@@ -144,17 +139,14 @@ fn frame_write_taint_preserves_value() {
 }
 
 #[kani::proof]
-#[kani::unwind(8)]
+// One initial state plus exit. The symbolic slice needs no initialization loop.
+#[kani::unwind(2)]
 fn frame_out_of_bounds_is_error() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count >= 1);
-    kani::assume(slot_count <= 4);
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw >= slot_count);
-    kani::assume(slot_raw < 16);
-    let slot = SlotIdx::new(slot_raw);
-
-    let frame = bounded_frame(slot_count);
+    let frame = crate::frame::arbitrary_slot_frame();
+    let slot = SlotIdx::new(kani::any());
+    if slot.get() < frame.slot_count() {
+        return;
+    }
     kani::assert(
         frame.read_slot(slot).is_err(),
         "read_slot out of bounds errs",
