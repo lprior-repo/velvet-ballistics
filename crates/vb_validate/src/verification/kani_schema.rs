@@ -52,6 +52,9 @@ fn single(key: &str, value: FieldValue) -> WorkflowDoc {
 }
 
 #[kani::proof]
+// The canonical and unsupported version tokens both occupy 20 bytes.
+// Include the final memcmp loop check.
+#[kani::unwind(21)]
 fn validate_version_deterministic() {
     let token = version();
     let doc = single("version", FieldValue::String(token.to_owned()));
@@ -62,6 +65,9 @@ fn validate_version_deterministic() {
 }
 
 #[kani::proof]
+// The longest trigger and error payload is "schedule" (8 bytes).
+// Include the final memcmp loop check.
+#[kani::unwind(9)]
 fn validate_trigger_deterministic() {
     let kind = trigger();
     let doc = single(
@@ -90,6 +96,9 @@ fn validate_single_primitive_deterministic() {
 }
 
 #[kani::proof]
+// The longest version token compared by memcmp occupies 20 bytes.
+// Include the final memcmp loop check.
+#[kani::unwind(21)]
 fn validate_version_no_panic() {
     let token = version();
     let doc = single("version", FieldValue::String(token.to_owned()));
@@ -105,6 +114,9 @@ fn validate_version_no_panic() {
 }
 
 #[kani::proof]
+// Trigger dispatch compares at most 8 bytes before rejecting a scalar body.
+// Include the final memcmp loop check.
+#[kani::unwind(9)]
 fn validate_trigger_no_panic() {
     let kind = trigger();
     let body = FieldValue::String(version().to_owned());
@@ -183,6 +195,9 @@ fn workflow_doc_from_pairs_preserves_count() {
 }
 
 #[kani::proof]
+// The longest symbolic field names, "for_each" and "together", occupy 8 bytes.
+// Include the final memcmp loop check.
+#[kani::unwind(9)]
 fn step_doc_field_names_matches_input() {
     let name = field();
     let step = StepDoc::from_pairs(vec![
