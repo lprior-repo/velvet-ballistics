@@ -198,7 +198,8 @@ mod integration_cases {
     }
 
     #[kani::proof]
-    #[kani::unwind(6)]
+    // memcmp compares all six bytes of "target" plus its exit test.
+    #[kani::unwind(7)]
     fn kani_capability_grants_monotonicity() {
         let action = ActionId::new(kani::any());
         let required = Capability::new("target".into(), action);
@@ -229,7 +230,8 @@ mod integration_cases {
     }
 
     #[kani::proof]
-    #[kani::unwind(2)]
+    // memcmp compares all eight bytes of "resource" plus its exit test.
+    #[kani::unwind(9)]
     fn kani_different_actions_no_cross_grant() {
         let grant = Capability::new("resource".into(), ActionId::new(1));
         let set = CapabilitySet::from_grants(Box::new([grant]));
