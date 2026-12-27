@@ -84,3 +84,86 @@ impl PendingQueueIndexes<'_> {
 
 }
 }
+
+#[path = "crates/vb_runtime/src/shard/impl_parts/chunk_001/queue.rs"]
+mod queue {
+impl Shard {
+    pub(crate) fn enqueue_owned_activation(
+        &self,
+        run: vb_core::RunId,
+        source: vb_core::WorkflowDigest,
+        verified: crate::shard::lifecycle::owned_activation::VerifiedOwnedQueueDepth,
+    ) -> RuntimeResult<()> {
+        if !verified.matches(run, source) {
+            return Err(RuntimeError::UnsupportedOperation {
+                operation: "owned_activation_queue_authority_mismatch",
+            });
+        }
+        let command = ShardCommand::ActivateOwnedSubmission {
+            run,
+            expected_source_digest: source,
+        };
+        let limit = crate::shard::queue_depth::tighter(
+            self.active_run_queue_depth(&command),
+            verified.depth(),
+        );
+        self.command_queue
+            .enqueue_with_reservation(command, limit, None, Some(&self.quota))
+    }
+
+    fn admitted_queue_depth(&self, cmd: &ShardCommand) -> RuntimeResult<Option<u32>> {
+        match cmd {
+            ShardCommand::Submit { workflow, .. }
+            | ShardCommand::SubmitWithLifetimeCap { workflow, .. }
+            | ShardCommand::SubmitPrePersisted { workflow, .. }
+            | ShardCommand::SubmitWithInputs { workflow, .. }
+            | ShardCommand::SubmitWithContracts { workflow, .. }
+            | ShardCommand::SubmitWithInputsAndContracts { workflow, .. }
+            | ShardCommand::SubmitTenantScoped { workflow, .. }
+            | ShardCommand::SubmitTenantWithInputsAndContracts { workflow, .. } => {
+                self.workflow_queue_depth(cmd, workflow)
+            }
+            ShardCommand::Recover { command } => Ok(crate::shard::queue_depth::tighter(
+                self.active_run_queue_depth(cmd),
+                command.admitted_queue_depth(),
+            )),
+            _ => Ok(self.active_run_queue_depth(cmd)),
+        }
+    }
+
+}
+}
+
+#[path = "crates/vb_runtime/src/shard/impl_parts/chunk_001/migration_preflight.rs"]
+mod migration_preflight {
+impl Shard {
+    pub(crate) fn preflight_migration_command(
+        &self,
+        command: &ShardCommand,
+    ) -> RuntimeResult<Option<u32>> {
+        if self.control.shutting_down {
+            return Err(RuntimeError::ShutdownInProgress);
+        }
+        if let ShardCommand::ActivateOwnedSubmission {
+            run,
+            expected_source_digest,
+        } = command
+        {
+            let verified = self.preflight_owned_activation(*run, *expected_source_digest)?;
+            if !verified.matches(*run, *expected_source_digest) {
+                return Err(RuntimeError::UnsupportedOperation {
+                    operation: "owned_activation_queue_authority_mismatch",
+                });
+            }
+            return Ok(crate::shard::queue_depth::tighter(
+                self.active_run_queue_depth(command),
+                verified.depth(),
+            ));
+        }
+        self.prepare_submission_inputs(command)?;
+        self.probe_submission_journal(command)?;
+        self.admitted_queue_depth(command)
+    }
+
+}
+}

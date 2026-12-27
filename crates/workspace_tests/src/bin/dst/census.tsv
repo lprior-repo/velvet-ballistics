@@ -21,7 +21,6 @@ vb_runtime/verification/	excluded	-	-	verification harness, proof kernel or test
 vb_storage/verification/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	2	66ee74c51ebaebf8
 vb_http/local_conformance	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	15	8d0029de67b29e5c
 vb_storage/executor/conformance.rs	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	1	745fdd27f575f8bb
-vb_runtime/shard/tests/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	0	af1349b9f5f9a1a6
 velvet_ballistics/naming_scan/	excluded	-	-	repository tooling outside the workflow runtime	8	c9cf820292072d1a
 vb_core/budget/remaining.rs	uncovered	-	-	no model: DriveBudget describes StepBudget only	9	fcc209615df89d98
 vb_core/engine/expr_eval/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	50	ca432c3a81d47e83
