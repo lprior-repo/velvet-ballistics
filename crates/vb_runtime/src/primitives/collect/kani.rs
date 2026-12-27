@@ -2,7 +2,10 @@
 mod kani_collect_verification {
     use super::*;
 
+    // Neither helper loops or constructs a capability list. One guard
+    // suffices for drop glue in unreachable EngineError variants.
     #[kani::proof]
+    #[kani::unwind(1)]
     fn collect_page_pagination_bounds() {
         let raw: u32 = kani::any();
         let limit: u32 = kani::any();
@@ -18,7 +21,10 @@ mod kani_collect_verification {
         }
     }
 
+    // The bound check returns only success or a fieldless limit error.
+    // No capability-list drop loop can enter its body.
     #[kani::proof]
+    #[kani::unwind(1)]
     fn collect_page_bound_includes_limit() {
         let size: usize = kani::any();
         let limit: u32 = kani::any();
