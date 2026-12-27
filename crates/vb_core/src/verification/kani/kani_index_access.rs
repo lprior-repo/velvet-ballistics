@@ -6,6 +6,9 @@ use crate::ids::{SlotIdx, StepIdx};
 use crate::value::SlotValue;
 
 #[kani::proof]
+// One initial state plus loop exit. Cells come from a symbolic slice;
+// a bounds error contains only the rejected index.
+#[kani::unwind(2)]
 fn kani_write_slot_in_bounds() {
     let mut frame = crate::frame::arbitrary_slot_frame();
     let slot = SlotIdx::new(kani::any());
@@ -16,6 +19,9 @@ fn kani_write_slot_in_bounds() {
 }
 
 #[kani::proof]
+// One initial state plus loop exit. Cells come from a symbolic slice;
+// a bounds error contains only the rejected index.
+#[kani::unwind(2)]
 fn kani_read_slot_in_bounds() {
     let mut frame = crate::frame::arbitrary_slot_frame();
     let slot = SlotIdx::new(kani::any());
@@ -26,6 +32,9 @@ fn kani_read_slot_in_bounds() {
 }
 
 #[kani::proof]
+// One initial state plus loop exit. Cells come from a symbolic slice;
+// a bounds error contains only the rejected index.
+#[kani::unwind(2)]
 fn kani_write_slot_out_of_bounds() {
     let mut frame = crate::frame::arbitrary_slot_frame();
     let slot = SlotIdx::new(kani::any());
@@ -36,6 +45,9 @@ fn kani_write_slot_out_of_bounds() {
 }
 
 #[kani::proof]
+// One initial state plus loop exit. Cells come from a symbolic slice;
+// a bounds error contains only the rejected index.
+#[kani::unwind(2)]
 fn kani_read_slot_out_of_bounds() {
     let frame = crate::frame::arbitrary_slot_frame();
     let slot = SlotIdx::new(kani::any());
