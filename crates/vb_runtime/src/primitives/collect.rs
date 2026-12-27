@@ -23,6 +23,8 @@ use super::helpers::{
 
 mod checkpoint;
 mod checkpoint_restore;
+#[path = "collect/page_kernel.rs"]
+mod page_kernel;
 pub use checkpoint::{CollectStatesCheckpointV1, CollectStatesCheckpointV1Error};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

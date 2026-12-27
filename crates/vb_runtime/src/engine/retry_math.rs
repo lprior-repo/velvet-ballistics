@@ -3,6 +3,9 @@
 use crate::engine::jitter::jitter_delay;
 use crate::engine::types::RetryPolicy;
 
+#[path = "retry_math/backoff.rs"]
+mod backoff;
+use backoff::Tries;
 #[path = "retry_math/cursor_iter.rs"]
 mod cursor_iter;
 pub use cursor_iter::RetryCursorIter;
@@ -119,21 +122,18 @@ impl RetryPolicy {
         cursor: RetryCursor,
     ) -> Result<RetryCursor, RetryPolicyMathError> {
         self.validate_cursor(max_interval_ms, cursor)?;
-        if cursor.exhausted || cursor.remaining <= 1 {
+        let next = backoff::next_try(cursor.attempt, cursor.remaining);
+        let Some((attempt, remaining)) = next.filter(|_| !cursor.exhausted) else {
             return Ok(RetryCursor {
                 remaining: 0,
                 exhausted: true,
                 ..cursor
             });
-        }
-        let next_attempt = cursor
-            .attempt
-            .checked_add(1)
-            .ok_or(RetryPolicyMathError::InconsistentCursor)?;
-        self.validate_attempt(next_attempt)?;
+        };
+        self.validate_attempt(attempt)?;
         Ok(RetryCursor {
-            attempt: next_attempt,
-            remaining: cursor.remaining.saturating_sub(1),
+            attempt,
+            remaining,
             delay_ms: self.delay_after_valid_attempt(max_interval_ms, cursor.attempt),
             exhausted: false,
         })
@@ -179,19 +179,11 @@ impl RetryPolicy {
         if cursor.exhausted {
             return Ok(cursor);
         }
-        if cursor.remaining == 0 {
-            return Err(RetryPolicyMathError::InconsistentCursor);
-        }
-        match cursor
-            .attempt
-            .checked_add(cursor.remaining.saturating_sub(1))
-        {
-            Some(last_attempt) if last_attempt <= self.max_attempts => {}
-            _ => return Err(RetryPolicyMathError::InconsistentCursor),
-        }
-        match self.validate_attempt(cursor.attempt) {
-            Ok(_) => Ok(cursor),
-            Err(error) => Err(error),
+        match backoff::tries(cursor.attempt, cursor.remaining, self.max_attempts) {
+            Tries::Valid => Ok(cursor),
+            Tries::TooManyLeft => Err(RetryPolicyMathError::RemainingExceeded),
+            Tries::Inconsistent => Err(RetryPolicyMathError::InconsistentCursor),
+            Tries::NoAttempt => Err(RetryPolicyMathError::ZeroAttempt),
         }
     }
 
@@ -201,9 +193,7 @@ impl RetryPolicy {
             return clamped_base;
         }
         (1..attempt).fold(clamped_base, |delay, _| {
-            delay
-                .checked_mul(2)
-                .map_or(max_interval_ms, |next| next.min(max_interval_ms))
+            backoff::doubled(delay, max_interval_ms)
         })
     }
 }

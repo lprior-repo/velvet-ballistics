@@ -1,4 +1,5 @@
 use super::errors::GateError;
+use super::window::{Moment, moment};
 use vb_core::manual_gate::{
     ApproverId, BoundGateOutcomeRecord, BoundManualGate, GateOutcome, ManualGate,
 };
@@ -39,20 +40,18 @@ pub(crate) fn check_decision_window(
     opened_at_ms: u64,
     decided_at_ms: u64,
 ) -> Result<(), GateError> {
-    let deadline = gate_deadline(gate, opened_at_ms)?;
-    if decided_at_ms < opened_at_ms {
-        return Err(GateError::DecisionBeforeOpen {
+    match moment(opened_at_ms, gate.timeout_ms, decided_at_ms) {
+        Moment::InTime => Ok(()),
+        Moment::NoDeadline => Err(GateError::DeadlineOverflow),
+        Moment::BeforeOpen => Err(GateError::DecisionBeforeOpen {
             opened_at_ms,
             decided_at_ms,
-        });
-    }
-    if decided_at_ms > deadline {
-        return Err(GateError::DecisionAfterTimeout {
-            deadline_ms: deadline,
+        }),
+        Moment::Late(deadline_ms) => Err(GateError::DecisionAfterTimeout {
+            deadline_ms,
             decided_at_ms,
-        });
+        }),
     }
-    Ok(())
 }
 
 pub(crate) fn check_live_processing_window(
@@ -60,14 +59,14 @@ pub(crate) fn check_live_processing_window(
     opened_at_ms: u64,
     processed_at_ms: u64,
 ) -> Result<(), GateError> {
-    let deadline_ms = gate_deadline(gate, opened_at_ms)?;
-    if processed_at_ms > deadline_ms {
-        return Err(GateError::DecisionAfterTimeout {
+    match moment(opened_at_ms, gate.timeout_ms, processed_at_ms) {
+        Moment::InTime | Moment::BeforeOpen => Ok(()),
+        Moment::NoDeadline => Err(GateError::DeadlineOverflow),
+        Moment::Late(deadline_ms) => Err(GateError::DecisionAfterTimeout {
             deadline_ms,
             decided_at_ms: processed_at_ms,
-        });
+        }),
     }
-    Ok(())
 }
 
 pub(crate) fn check_escalation_window(
@@ -75,10 +74,11 @@ pub(crate) fn check_escalation_window(
     opened_at_ms: u64,
     now_ms: u64,
 ) -> Result<(), GateError> {
-    if now_ms <= gate_deadline(gate, opened_at_ms)? {
-        return Err(GateError::NotTimedOut);
+    match moment(opened_at_ms, gate.timeout_ms, now_ms) {
+        Moment::Late(_) => Ok(()),
+        Moment::NoDeadline => Err(GateError::DeadlineOverflow),
+        Moment::InTime | Moment::BeforeOpen => Err(GateError::NotTimedOut),
     }
-    Ok(())
 }
 
 pub(crate) fn check_recorded_window(

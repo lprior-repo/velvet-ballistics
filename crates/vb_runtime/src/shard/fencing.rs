@@ -53,12 +53,7 @@ impl FencingTokens {
     }
 
     pub(crate) fn accepts(&self, run: RunId, token: FencingToken) -> bool {
-        if token == 0 {
-            return true;
-        }
-        self.current
-            .get(&run)
-            .is_none_or(|current| *current == token)
+        super::fencing_kernel::may_act(self.current.get(&run).copied(), token)
     }
 }
 

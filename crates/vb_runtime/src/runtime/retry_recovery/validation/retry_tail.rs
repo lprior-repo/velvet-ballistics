@@ -1,3 +1,4 @@
+use super::tail_kernel::{self, Phase, TailRow};
 use super::*;
 
 pub(super) struct ScheduledRetryAction {
@@ -10,9 +11,8 @@ pub(super) struct ScheduledRetryAction {
 
 struct RetryTailProgress {
     charge: u64,
-    expected_seq: u64,
-    started: bool,
-    resolved: bool,
+    last_seq: u64,
+    phase: Phase,
 }
 
 pub(super) fn scheduled_retry_action(
@@ -60,14 +60,13 @@ pub(super) fn validate_retry_tail(
 ) -> RuntimeResult<u64> {
     let mut progress = RetryTailProgress {
         charge: 0,
-        expected_seq: generation,
-        started: false,
-        resolved: false,
+        last_seq: generation,
+        phase: Phase::TimerSet,
     };
     for event in tail {
         validate_retry_tail_event(&mut progress, event, failed, next)?;
     }
-    if !progress.resolved
+    if !tail_kernel::may_run(progress.phase)
         || next.run != failed.run
         || next.action != failed.action
         || next.run_attempt != failed.run_attempt
@@ -84,51 +83,37 @@ fn validate_retry_tail_event(
     failed: vb_core::ActionTicket,
     next: vb_core::ActionTicket,
 ) -> RuntimeResult<()> {
-    progress.expected_seq = progress
-        .expected_seq
-        .checked_add(1)
-        .ok_or_else(|| invalid("tail sequence overflow"))?;
-    if event.run_id() != failed.run || event.seq().get() != progress.expected_seq {
+    let seq = event.seq().get();
+    if event.run_id() != failed.run || !tail_kernel::is_next(progress.last_seq, seq) {
         return Err(invalid("tail sequence/run mismatch"));
     }
+    progress.last_seq = seq;
     progress.charge = progress
         .charge
         .checked_add(retry_tail_charge(event)?)
         .ok_or_else(|| invalid("tail charge overflow"))?;
-    update_retry_tail_phase(progress, event, failed, next)
+    progress.phase = tail_kernel::after(progress.phase, tail_row(event, failed, next))
+        .ok_or_else(|| invalid("rescheduled action tail is inconsistent"))?;
+    Ok(())
 }
 
-fn update_retry_tail_phase(
-    progress: &mut RetryTailProgress,
+fn tail_row(
     event: &JournalEvent,
     failed: vb_core::ActionTicket,
     next: vb_core::ActionTicket,
-) -> RuntimeResult<()> {
+) -> TailRow {
+    let of_failed = |step, attempt| step == failed.step && attempt == failed.run_attempt;
     match event {
-        JournalEvent::StepStarted { step, attempt, .. }
-            if *step == failed.step
-                && *attempt == failed.run_attempt
-                && !progress.started
-                && !progress.resolved =>
-        {
-            progress.started = true;
-            Ok(())
+        JournalEvent::StepStarted { step, attempt, .. } if of_failed(*step, *attempt) => {
+            TailRow::StepStarted
         }
-        JournalEvent::WaitResolvedEvent { step, attempt, .. }
-            if *step == failed.step
-                && *attempt == failed.run_attempt
-                && progress.started
-                && !progress.resolved =>
-        {
-            progress.resolved = true;
-            Ok(())
+        JournalEvent::WaitResolvedEvent { step, attempt, .. } if of_failed(*step, *attempt) => {
+            TailRow::WaitResolved
         }
-        JournalEvent::ActionScheduledTicket { ticket, .. }
-            if *ticket == next && progress.started && progress.resolved =>
-        {
-            Ok(())
+        JournalEvent::ActionScheduledTicket { ticket, .. } if *ticket == next => {
+            TailRow::ActionScheduled
         }
-        _ => Err(invalid("rescheduled action tail is inconsistent")),
+        _ => TailRow::Foreign,
     }
 }
 

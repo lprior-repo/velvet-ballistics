@@ -105,7 +105,10 @@ impl Shard {
             run,
             expected_source_digest: source,
         };
-        let limit = minimum_queue_depth(self.active_run_queue_depth(&command), verified.depth());
+        let limit = crate::shard::queue_depth::tighter(
+            self.active_run_queue_depth(&command),
+            verified.depth(),
+        );
         self.command_queue
             .enqueue_with_reservation(command, limit, None, Some(&self.quota))
     }
@@ -122,7 +125,7 @@ impl Shard {
             | ShardCommand::SubmitTenantWithInputsAndContracts { workflow, .. } => {
                 self.workflow_queue_depth(cmd, workflow)
             }
-            ShardCommand::Recover { command } => Ok(minimum_queue_depth(
+            ShardCommand::Recover { command } => Ok(crate::shard::queue_depth::tighter(
                 self.active_run_queue_depth(cmd),
                 command.admitted_queue_depth(),
             )),
@@ -184,21 +187,11 @@ impl Shard {
 
     #[must_use]
     pub fn active_run_count(&self) -> usize {
-        self.runs
-            .len()
-            .saturating_add(self.run_aggregate.checked_out_len())
+        crate::shard::run_table::held(self.runs.len(), self.run_aggregate.checked_out_len())
     }
 
     fn run_capacity_error(capacity: usize) -> RuntimeError {
         RuntimeError::ActiveRunCapacityExceeded { capacity }
-    }
-}
-
-fn minimum_queue_depth(active: Option<u32>, incoming: Option<u32>) -> Option<u32> {
-    match (active, incoming) {
-        (Some(active), Some(incoming)) => Some(active.min(incoming)),
-        (Some(depth), None) | (None, Some(depth)) => Some(depth),
-        (None, None) => None,
     }
 }
 

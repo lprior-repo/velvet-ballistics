@@ -5,6 +5,9 @@ use crate::{CompiledIrRecord, error::JournalError, types::EventSeq};
 use crate::journal::FjallJournal;
 use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 
+#[path = "admission/repeat_safety.rs"]
+mod repeat_safety;
+
 #[path = "admission/proof.rs"]
 mod proof;
 pub use proof::{ProofFlag, VerificationProof, VerificationWarning};
@@ -121,17 +124,14 @@ fn validate_idempotency_contracts(action_contracts: &[ActionContract]) -> Result
 }
 
 fn is_contract_idempotency_accepted(contract: &ActionContract) -> bool {
-    match (
-        contract.side_effect,
-        contract.retry_safety,
-        contract.idempotency,
-    ) {
-        (SideEffect::None, _, _) => true,
-        (_, RetrySafety::Unsafe, _) => false,
-        (_, _, Idempotency::AtLeastOnceExternal | Idempotency::DeterministicPure) => false,
-        (_, RetrySafety::Safe | RetrySafety::KeyRequired, Idempotency::IdempotentExternal) => true,
-        _ => false,
-    }
+    repeat_safety::admits(
+        contract.side_effect != SideEffect::None,
+        matches!(
+            contract.retry_safety,
+            RetrySafety::Safe | RetrySafety::KeyRequired
+        ),
+        contract.idempotency == Idempotency::IdempotentExternal,
+    )
 }
 
 pub fn admit_compiled_artifact(

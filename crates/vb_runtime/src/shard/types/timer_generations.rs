@@ -10,13 +10,9 @@ impl Shard {
         let invalid = || crate::RuntimeError::ShardAllocationFailed {
             requested: count.get(),
         };
-        let width = u64::MAX
-            .checked_div(u64::try_from(count.get()).map_err(|_| invalid())?)
-            .ok_or_else(invalid)?;
-        let base = width
-            .checked_mul(u64::try_from(index).map_err(|_| invalid())?)
-            .ok_or_else(invalid)?;
-        let limit = base.checked_add(width).ok_or_else(invalid)?;
+        let count = u64::try_from(count.get()).map_err(|_| invalid())?;
+        let index = u64::try_from(index).map_err(|_| invalid())?;
+        let (base, limit) = super::generation_range::of_shard(index, count).ok_or_else(invalid)?;
         self.run_aggregate.retired_generation = base;
         self.run_aggregate.generation_limit = limit;
         Ok(())

@@ -296,7 +296,9 @@ impl Shard {
     /// Drops the oldest reason of a full table, only once the failure is durable.
     fn record_retry_withheld(&mut self, run: RunId, reason: RetryWithheld) {
         let reasons = &mut self.control.retry_withheld;
-        if reasons.len() >= self.max_active_runs && !reasons.contains_key(&run) {
+        if !super::run_table::has_room(reasons.len(), self.max_active_runs)
+            && !reasons.contains_key(&run)
+        {
             let _oldest = reasons.shift_remove_index(0);
         }
         reasons.insert(run, reason);

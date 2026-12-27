@@ -144,10 +144,10 @@ fn reject_planted_bugs(source: &syn::File) -> Result<(), String> {
             body.remove(6);
         }),
         ("timer and run arms exchanged", "tick_inner", |body| {
-            if let Some(syn::Stmt::Expr(syn::Expr::Match(class), None)) = body.last_mut() {
-                if let [_, timer, run, _] = class.arms.as_mut_slice() {
-                    std::mem::swap(&mut timer.body, &mut run.body);
-                }
+            if let Some(syn::Stmt::Expr(syn::Expr::Match(class), None)) = body.last_mut()
+                && let [_, timer, run, _] = class.arms.as_mut_slice()
+            {
+                std::mem::swap(&mut timer.body, &mut run.body);
             }
         }),
         ("command arm skipped", "tick_inner", |body| {
