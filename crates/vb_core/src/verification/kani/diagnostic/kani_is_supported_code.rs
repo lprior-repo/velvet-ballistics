@@ -7,9 +7,12 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_is_supported_code_all_constants() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // Every registered entry is reachable without a second registry traversal.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let code = CODE_REGISTRY[i].numeric;
             assert!(
                 is_supported_code(code),
@@ -19,7 +22,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_is_supported_code_matches_registry() {
         let raw: u16 = kani::any();
         let mut found = false;
@@ -41,7 +45,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_is_supported_code_boundary_anchors() {
         assert!(is_supported_code(0x0101));
         assert!(is_supported_code(0x010B));
