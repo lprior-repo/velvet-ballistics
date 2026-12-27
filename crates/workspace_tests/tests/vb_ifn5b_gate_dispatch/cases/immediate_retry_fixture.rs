@@ -193,7 +193,10 @@ pub(super) fn warm_retry_grant(
             ticket.run,
             u64::from(ticket.step.get()),
             &register,
-            vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]).with_gate_approval(approval)
+            vb_core::ScopedDispatch {
+                gate_approval: Some(approval),
+                ..vb_core::ScopedDispatch::new(&scoped, &dispatch, &[])
+            }
         ),
         Err(RegisteredExecutionError::Runtime(RuntimeError::QueueFull))
     ))?;

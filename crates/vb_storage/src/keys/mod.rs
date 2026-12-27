@@ -21,16 +21,6 @@ pub enum KeyspaceScanPolicy {
     SkipMalformed,
 }
 
-impl KeyspaceScanPolicy {
-    pub const fn default_production() -> Self {
-        Self::FailClosed
-    }
-
-    pub const fn default_doctor() -> Self {
-        Self::SkipMalformed
-    }
-}
-
 pub fn workflow_source_key(
     digest: [u8; crate::constants::DIGEST_BYTES],
 ) -> Result<[u8; DIGEST_KEY_BYTES], JournalError> {

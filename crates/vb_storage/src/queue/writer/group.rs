@@ -106,13 +106,7 @@ impl JournalWriterQueue {
     ) -> Result<u64, JournalError> {
         let record_bytes = total_batch_record_bytes(events, self.max_event_payload_bytes)?
             .and_then(|bytes| bytes.checked_add(input_bytes));
-        let available = self
-            .capacity
-            .checked_sub(state.pending.len())
-            .ok_or(JournalError::QueueCapacity)?;
-        if event_count.get() > available {
-            return Err(JournalError::QueueFull);
-        }
+        super::require_places(state.pending.len(), event_count.get(), self.capacity)?;
         record_bytes.ok_or(JournalError::JournalBatchBytesExceeded {
             attempted: u64::MAX,
             limit: self.max_pending_bytes,

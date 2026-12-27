@@ -70,6 +70,12 @@ impl UnsupportedRecoveryState {
     };
 
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+        !out.slot_values,
+        out.slot_taint,
+        !out.action_payloads,
+        !out.pending_actions,
+    ))]
     pub const fn event_slot_taint_unsupported() -> Self {
         Self {
             slot_taint: true,
@@ -78,6 +84,12 @@ impl UnsupportedRecoveryState {
     }
 
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+        out.slot_values,
+        !out.slot_taint,
+        !out.action_payloads,
+        !out.pending_actions,
+    ))]
     pub const fn slot_values_unsupported() -> Self {
         Self {
             slot_values: true,
@@ -86,6 +98,12 @@ impl UnsupportedRecoveryState {
     }
 
     #[must_use]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+        !out.slot_values,
+        !out.slot_taint,
+        !out.action_payloads,
+        out.pending_actions,
+    ))]
     pub const fn pending_actions_unsupported() -> Self {
         Self {
             pending_actions: true,

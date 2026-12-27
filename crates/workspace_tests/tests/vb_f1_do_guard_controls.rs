@@ -34,11 +34,18 @@ fn guard_non_do_set_executes() -> Result<(), String> {
 }
 
 #[test]
-fn guard_non_do_finish_executes() -> Result<(), String> {
+fn guard_on_the_last_step_is_rejected() -> Result<(), String> {
     let y = yaml(
         "  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: end\n    finish: { result: \"$seed\" }\n    if: \"true\"",
     );
-    execute(&y)
+    expect_err(
+        &y,
+        CompileError::StepFieldShape {
+            step: 1,
+            field: "if",
+            expected: "a following step for the case where the condition is false",
+        },
+    )
 }
 
 #[test]

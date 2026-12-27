@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod attempt;
+mod attempt_kernel;
 pub mod core;
 pub mod owned_for_each;
 mod owned_for_each_summary;

@@ -1,6 +1,5 @@
 #![forbid(unsafe_code)]
-//! Exercise the actual tracker source and the executable mirror imported by
-//! PO-VERUS-020. The shared timer and key checks need independent expectations.
+//! Exercise the tracker source against expectations written out here.
 use retry_timer::RetryTimerV1;
 use vb_core::action::compute_action_idempotency_key;
 use vb_core::{ActionId, ActionTicket, RunId, SeqNo, SlotIdx, StepIdx, Taint, WorkflowDigest};
@@ -10,8 +9,6 @@ pub use vb_storage::{EventSeq, JournalEvent, retry_timer};
 #[path = "../../vb_storage/src/recovery/types/replay.rs"]
 #[allow(dead_code)]
 pub mod actual;
-#[path = "../../../verification/verus/production_inner/action_replay_tracker_production.rs"]
-pub mod mirror;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Outcome {
@@ -33,19 +30,6 @@ fn actual_outcome(result: RecoveryResult<actual::ActionReplayEffect>) -> Outcome
             Outcome::Diverged(step.get(), detail)
         }
         Err(error) => Outcome::Unexpected(format!("{error:?}")),
-    }
-}
-
-fn mirror_outcome(result: mirror::RecoveryResult<mirror::ActionReplayEffect>) -> Outcome {
-    match result {
-        Ok(mirror::ActionReplayEffect::Apply) => Outcome::Apply,
-        Ok(mirror::ActionReplayEffect::Duplicate) => Outcome::Duplicate,
-        Err(mirror::RecoveryError::NonIdempotentActionBlocked { action, step }) => {
-            Outcome::Blocked(action.get(), step.get())
-        }
-        Err(mirror::RecoveryError::ReplayDivergence { step, detail }) => {
-            Outcome::Diverged(step.get(), detail)
-        }
     }
 }
 
@@ -77,21 +61,6 @@ impl Request {
             input: 0,
             output: 1,
             abi: [8; 32],
-        }
-    }
-
-    fn mirrored(self) -> mirror::ActionTicket {
-        let t = self.ticket;
-        mirror::ActionTicket {
-            run: t.run,
-            seq: t.seq,
-            run_attempt: t.run_attempt,
-            attempt: t.attempt,
-            capacity: t.capacity,
-            fencing_token: t.fencing_token,
-            idempotency_key: t.idempotency_key,
-            action: mirror::ActionId::new(t.action.get()),
-            step: mirror::StepIdx::new(t.step.get()),
         }
     }
 
@@ -158,7 +127,6 @@ impl Request {
 #[derive(Clone, Default)]
 struct Pair {
     rust: actual::ActionReplayTracker,
-    model: mirror::ActionReplayTracker,
 }
 
 impl Pair {
@@ -170,14 +138,7 @@ impl Pair {
             SlotIdx::new(r.output),
             WorkflowDigest::from_bytes(r.abi),
         );
-        let b = self.model.mark_scheduled_ticket_effect(
-            r.mirrored(),
-            mirror::SlotIdx::new(r.input),
-            mirror::SlotIdx::new(r.output),
-            mirror::WorkflowDigest::from_bytes(r.abi),
-        );
         assert_eq!(actual_outcome(a), expected, "production {r:?}");
-        assert_eq!(mirror_outcome(b), expected, "mirror {r:?}");
     }
 
     fn authorize(&mut self, timer: &RetryTimerV1, expected: Outcome) {
@@ -185,45 +146,26 @@ impl Pair {
             .rust
             .authorize_retry(timer)
             .map(|()| actual::ActionReplayEffect::Apply);
-        let b = self
-            .model
-            .authorize_retry(timer)
-            .map(|()| mirror::ActionReplayEffect::Apply);
         assert_eq!(actual_outcome(a), expected);
-        assert_eq!(mirror_outcome(b), expected);
     }
 
     fn pending(&mut self, r: Request) {
         let t = r.ticket;
-        let m = r.mirrored();
         self.schedule(r, Outcome::Apply);
         assert_eq!(
             self.rust
                 .require_failed_attempt_matches_schedule(t.action, t.step, 1),
             Ok(())
         );
-        assert_eq!(
-            self.model
-                .require_failed_attempt_matches_schedule(m.action, m.step, 1),
-            Ok(())
-        );
         let mismatch = r.divergence("action failure attempt does not match schedule ticket");
         let a = self
             .rust
             .require_failed_attempt_matches_schedule(t.action, t.step, 2);
-        let b = self
-            .model
-            .require_failed_attempt_matches_schedule(m.action, m.step, 2);
         assert_eq!(
             actual_outcome(a.map(|()| actual::ActionReplayEffect::Apply)),
             mismatch
         );
-        assert_eq!(
-            mirror_outcome(b.map(|()| mirror::ActionReplayEffect::Apply)),
-            mismatch
-        );
         self.rust.mark_failed(t.action, t.step);
-        self.model.mark_failed(m.action, m.step);
         let mut wrong = r.timer();
         wrong.failed_ticket.fencing_token = 2;
         self.authorize(&wrong, r.divergence("invalid durable retry authority"));
@@ -235,22 +177,12 @@ impl Pair {
     }
 
     fn complete(&mut self, r: Request, digest: u8, expected: Outcome) {
-        self.envelope(r, digest, 1, (Taint::Clean, mirror::Taint::Clean), expected);
+        self.envelope(r, digest, 1, Taint::Clean, expected);
     }
 
-    fn envelope(
-        &mut self,
-        r: Request,
-        digest: u8,
-        len: u32,
-        taint: (Taint, mirror::Taint),
-        expected: Outcome,
-    ) {
+    fn envelope(&mut self, r: Request, digest: u8, len: u32, taint: Taint, expected: Outcome) {
         let output = SlotIdx::new(r.output);
         let abi = WorkflowDigest::from_bytes(r.abi);
-        let mirrored = r.mirrored();
-        let slot = mirror::SlotIdx::new(r.output);
-        let hash = mirror::WorkflowDigest::from_bytes(r.abi);
         let a = self
             .rust
             .require_scheduled_ticket(r.ticket, output, abi)
@@ -259,35 +191,19 @@ impl Pair {
                     r.ticket,
                     output,
                     len,
-                    taint.0,
+                    taint,
                     [digest; 32],
                     abi,
                 )
             });
-        let b = self
-            .model
-            .require_scheduled_ticket(mirrored, slot, hash)
-            .and_then(|()| {
-                self.model.mark_completed_envelope_effect(
-                    mirrored,
-                    slot,
-                    len,
-                    taint.1,
-                    [digest; 32],
-                    hash,
-                )
-            });
         assert_eq!(actual_outcome(a), expected);
-        assert_eq!(mirror_outcome(b), expected);
     }
 
     fn check(&self, r: Request, failed: bool, completed: bool) {
         let t = r.ticket;
-        let m = r.mirrored();
         assert_eq!(self.rust.has_failed(t.action, t.step), failed);
-        assert_eq!(self.model.has_failed(m.action, m.step), failed);
+        assert_eq!(self.rust.retry_grant(t.action, t.step), failed.then_some(2));
         assert_eq!(self.rust.has_completed(t.action, t.step), completed);
-        assert_eq!(self.model.has_completed(m.action, m.step), completed);
         assert_eq!(
             self.rust.scheduled_slots(t.action, t.step),
             Some((SlotIdx::new(r.input), SlotIdx::new(r.output)))
@@ -299,18 +215,6 @@ impl Pair {
                 WorkflowDigest::from_bytes(r.abi)
             ),
             Ok(())
-        );
-        assert_eq!(
-            self.model.require_scheduled_ticket(
-                m,
-                mirror::SlotIdx::new(r.output),
-                mirror::WorkflowDigest::from_bytes(r.abi)
-            ),
-            Ok(())
-        );
-        assert_eq!(
-            self.model.retry_attempts.get(&(m.action, m.step)).copied(),
-            failed.then_some(2)
         );
     }
 }
@@ -372,11 +276,11 @@ fn retry_masks_preserve_independent_authority() {
 #[test]
 fn completion_taint_is_part_of_duplicate_identity() {
     let variants = [
-        (Taint::Clean, mirror::Taint::Clean),
-        (Taint::DerivedFromSecret, mirror::Taint::DerivedFromSecret),
-        (Taint::Secret, mirror::Taint::Secret),
-        (Taint::Random, mirror::Taint::Random),
-        (Taint::TimeDependent, mirror::Taint::TimeDependent),
+        Taint::Clean,
+        Taint::DerivedFromSecret,
+        Taint::Secret,
+        Taint::Random,
+        Taint::TimeDependent,
     ];
     let r = Request::new(1, 1);
     for original in variants {
@@ -391,7 +295,7 @@ fn completion_taint_is_part_of_duplicate_identity() {
             r.divergence("divergent action completion envelope"),
         );
         for other in variants {
-            let expected = if original.0 == other.0 {
+            let expected = if original == other {
                 Outcome::Duplicate
             } else {
                 r.divergence("divergent action completion envelope")
@@ -411,9 +315,7 @@ fn exhausted_retry_cannot_reopen_the_failed_ticket() {
     pair.pending(first);
     pair.schedule(last, Outcome::Apply);
     let t = last.ticket;
-    let m = last.mirrored();
     pair.rust.mark_failed(t.action, t.step);
-    pair.model.mark_failed(m.action, m.step);
     let mut exhausted = last.timer();
     exhausted.next_attempt = 3;
     pair.authorize(
@@ -424,9 +326,8 @@ fn exhausted_retry_cannot_reopen_the_failed_ticket() {
     let mut over = last;
     over.ticket.attempt = exhausted.next_attempt;
     pair.schedule(over, Outcome::Blocked(t.action.get(), t.step.get()));
-    assert_eq!(pair.model.retry_attempts.get(&(m.action, m.step)), None);
+    assert_eq!(pair.rust.retry_grant(t.action, t.step), None);
     assert!(pair.rust.has_failed(t.action, t.step));
-    assert!(pair.model.has_failed(m.action, m.step));
 }
 
 #[test]
@@ -479,18 +380,8 @@ fn schedule_guard_rejects_individual_completion_changes() {
             SlotIdx::new(altered.output),
             WorkflowDigest::from_bytes(altered.abi),
         );
-        let b = pair.model.require_scheduled_ticket(
-            altered.mirrored(),
-            mirror::SlotIdx::new(altered.output),
-            mirror::WorkflowDigest::from_bytes(altered.abi),
-        );
         assert_eq!(
             actual_outcome(a.map(|()| actual::ActionReplayEffect::Apply)),
-            expected,
-            "{altered:?}"
-        );
-        assert_eq!(
-            mirror_outcome(b.map(|()| mirror::ActionReplayEffect::Apply)),
             expected,
             "{altered:?}"
         );

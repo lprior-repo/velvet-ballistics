@@ -5,6 +5,7 @@ use vb_core::frame::StepState;
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::CompiledNodeKind;
 
+use crate::shard::ticket_kernel::{self, AttemptVerdict};
 use crate::{RuntimeError, RuntimeResult};
 
 pub fn validate_action_completion(
@@ -52,54 +53,35 @@ fn validate_ticket_attempt(
     state: &crate::shard::types::RunState,
     ticket: ActionTicket,
 ) -> RuntimeResult<()> {
-    validate_run_attempt(state, ticket)?;
-    validate_ticket_bounds(ticket)?;
-    let current = current_action_attempt(state, ticket)?;
-    if ticket.attempt < current {
-        return Err(RuntimeError::StaleAttempt {
-            incoming: ticket.attempt,
-            current,
-        });
-    }
-    if ticket.attempt > current {
-        return Err(RuntimeError::InvalidActionCompletion);
-    }
-    Ok(())
-}
-
-fn validate_run_attempt(
-    state: &crate::shard::types::RunState,
-    ticket: ActionTicket,
-) -> RuntimeResult<()> {
-    let expected = state.run_attempt.get();
-    if ticket.run_attempt != expected {
-        return Err(RuntimeError::StaleAttempt {
-            incoming: ticket.run_attempt,
-            current: expected,
-        });
-    }
-    Ok(())
-}
-
-fn validate_ticket_bounds(ticket: ActionTicket) -> RuntimeResult<()> {
-    if ticket.attempt == 0 || ticket.capacity == 0 || ticket.attempt > ticket.capacity {
-        return Err(RuntimeError::AttemptBeyondMax {
-            attempt: ticket.attempt,
-            max: ticket.capacity,
-        });
-    }
-    Ok(())
-}
-
-fn current_action_attempt(
-    state: &crate::shard::types::RunState,
-    ticket: ActionTicket,
-) -> RuntimeResult<u16> {
-    state
+    let current_run = state.run_attempt.get();
+    // A step without a counter has started no attempt.
+    let current = state
         .action_attempts
         .get(ticket.step.as_usize())
         .copied()
-        .ok_or(RuntimeError::InvalidActionCompletion)
+        .unwrap_or(0);
+    match ticket_kernel::judge_attempt(
+        ticket.run_attempt,
+        current_run,
+        ticket.attempt,
+        ticket.capacity,
+        current,
+    ) {
+        AttemptVerdict::Current => Ok(()),
+        AttemptVerdict::StaleRun => Err(RuntimeError::StaleAttempt {
+            incoming: ticket.run_attempt,
+            current: current_run,
+        }),
+        AttemptVerdict::OutOfBounds => Err(RuntimeError::AttemptBeyondMax {
+            attempt: ticket.attempt,
+            max: ticket.capacity,
+        }),
+        AttemptVerdict::StaleAttempt => Err(RuntimeError::StaleAttempt {
+            incoming: ticket.attempt,
+            current,
+        }),
+        AttemptVerdict::Unknown => Err(RuntimeError::InvalidActionCompletion),
+    }
 }
 
 pub fn normalize_scheduled_ticket(
@@ -111,8 +93,9 @@ pub fn normalize_scheduled_ticket(
         .get(ticket.step.as_usize())
         .copied()
         .ok_or(RuntimeError::InvalidActionCompletion)?;
-    let attempt = current.max(ticket.attempt).max(1);
-    if ticket.capacity == 0 || attempt > ticket.capacity {
+    let (attempt, fits) =
+        ticket_kernel::scheduled_attempt(current, ticket.attempt, ticket.capacity);
+    if !fits {
         return Err(RuntimeError::AttemptBeyondMax {
             attempt,
             max: ticket.capacity,
@@ -141,12 +124,7 @@ pub fn advance_after_action_completion(
 }
 
 pub fn record_scheduled_attempt(state: &mut crate::shard::types::RunState, ticket: ActionTicket) {
-    if ticket.attempt == 0 {
-        return;
-    }
-    if let Some(attempt) = state.action_attempts.get_mut(ticket.step.as_usize())
-        && (*attempt == 0 || *attempt < ticket.attempt)
-    {
-        *attempt = ticket.attempt;
+    if let Some(attempt) = state.action_attempts.get_mut(ticket.step.as_usize()) {
+        *attempt = ticket_kernel::recorded_attempt(*attempt, ticket.attempt);
     }
 }

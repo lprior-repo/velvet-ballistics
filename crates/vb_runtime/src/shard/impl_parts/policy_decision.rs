@@ -47,8 +47,7 @@ impl Shard {
     }
 
     fn checked_next_seq(seq: vb_storage::EventSeq) -> crate::RuntimeResult<vb_storage::EventSeq> {
-        seq.get()
-            .checked_add(1)
+        crate::shard::journal_ledger::advance(seq.get(), 1)
             .map(vb_storage::EventSeq::new)
             .ok_or_else(|| crate::RuntimeError::from(vb_storage::JournalError::SequenceOverflow))
     }

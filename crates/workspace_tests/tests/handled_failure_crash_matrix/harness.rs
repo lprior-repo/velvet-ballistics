@@ -190,6 +190,16 @@ fn history(journal: &FjallJournal) -> TestResult<Vec<String>> {
         .iter()
         .filter_map(|event| match event {
             JournalEvent::RunBudgetOriginEvent { .. } | JournalEvent::RunResumed { .. } => None,
+            JournalEvent::SuspensionDeadlineEvent {
+                seq,
+                step,
+                attempt,
+                schedule_seq,
+                ..
+            } => Some(format!(
+                "SuspensionDeadline {step:?} attempt {attempt} names row +{}",
+                schedule_seq.get() - seq.get()
+            )),
             JournalEvent::RetryTimerScheduled { timer, .. } => Some(format!(
                 "RetryTimerScheduled {:?} next {}",
                 timer.failed_ticket, timer.next_attempt

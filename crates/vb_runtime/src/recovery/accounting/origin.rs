@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use super::origin_kernel::{self, Prefix, PrefixRow};
 use crate::{RuntimeError, RuntimeResult};
 
 #[must_use]
@@ -70,11 +71,8 @@ fn validate_origin_header(
 struct BudgetOriginPrefix {
     run: vb_core::RunId,
     budgeted: bool,
-    next_seq: u64,
-    compatibility_seen: bool,
-    tenant_seen: bool,
+    at: Prefix,
     origin: Option<u64>,
-    closed: bool,
 }
 
 impl BudgetOriginPrefix {
@@ -82,88 +80,29 @@ impl BudgetOriginPrefix {
         Self {
             run,
             budgeted,
-            next_seq: 2,
-            compatibility_seen: false,
-            tenant_seen: false,
+            at: origin_kernel::after_admission(),
             origin: None,
-            closed: false,
         }
     }
 
     fn accept(&mut self, event: &vb_storage::JournalEvent) -> RuntimeResult<()> {
-        match event {
-            vb_storage::JournalEvent::CompatibilityDecisionEvent { run, seq, .. } => {
-                self.record_optional(run, seq, true)?;
-                self.compatibility_seen = true;
+        let row = match event {
+            vb_storage::JournalEvent::CompatibilityDecisionEvent { .. } => PrefixRow::Compatibility,
+            vb_storage::JournalEvent::TenantAdmissionEvent { .. } => PrefixRow::Tenant,
+            vb_storage::JournalEvent::RunBudgetOriginEvent { started_millis, .. } => {
+                self.origin = Some(*started_millis);
+                PrefixRow::Origin
             }
-            vb_storage::JournalEvent::TenantAdmissionEvent { run, seq, .. } => {
-                self.record_optional(run, seq, false)?;
-                self.tenant_seen = true;
-            }
-            vb_storage::JournalEvent::RunBudgetOriginEvent {
-                run,
-                seq,
-                started_millis,
-            } => self.record_origin(run, seq, *started_millis)?,
-            _ => self.closed = true,
-        }
-        Ok(())
-    }
-
-    fn record_optional(
-        &mut self,
-        run: &vb_core::RunId,
-        seq: &vb_storage::EventSeq,
-        compatibility: bool,
-    ) -> RuntimeResult<()> {
-        let repeated = if compatibility {
-            self.compatibility_seen
-        } else {
-            self.tenant_seen
+            _ => PrefixRow::Work,
         };
-        if self.closed || self.origin.is_some() || repeated {
-            return Err(invalid_origin_prefix());
-        }
-        self.validate_position(run, seq)?;
-        self.advance()
-    }
-
-    fn record_origin(
-        &mut self,
-        run: &vb_core::RunId,
-        seq: &vb_storage::EventSeq,
-        started_millis: u64,
-    ) -> RuntimeResult<()> {
-        if self.closed || !self.budgeted || self.origin.is_some() {
-            return Err(invalid_origin_prefix());
-        }
-        self.validate_position(run, seq)?;
-        self.origin = Some(started_millis);
-        self.advance()
-    }
-
-    fn validate_position(
-        &self,
-        run: &vb_core::RunId,
-        seq: &vb_storage::EventSeq,
-    ) -> RuntimeResult<()> {
-        if *run == self.run && seq.get() == self.next_seq {
-            Ok(())
-        } else {
-            Err(invalid_origin_prefix())
-        }
-    }
-
-    fn advance(&mut self) -> RuntimeResult<()> {
-        self.next_seq = self
-            .next_seq
-            .checked_add(1)
+        let seq = (event.run_id() == self.run).then(|| event.seq().get());
+        self.at = origin_kernel::follow(self.at, row, seq, self.budgeted)
             .ok_or_else(invalid_origin_prefix)?;
         Ok(())
     }
 
     fn finish(self) -> RuntimeResult<Option<u64>> {
-        if self.budgeted && self.origin.is_none() {
+        if !origin_kernel::complete(self.at, self.budgeted) {
             return Err(RuntimeError::RecoveryCannotResume {
                 reason: String::from("budget_origin_missing"),
             });

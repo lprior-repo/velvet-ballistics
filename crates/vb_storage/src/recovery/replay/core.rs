@@ -11,7 +11,7 @@ use crate::recovery::hydrate_support::{
     verified_action_envelope_digest, verify_action_ticket_event,
 };
 use crate::recovery::types::{ActionReplayTracker, RecoveryError, RecoveryResult};
-use crate::{EventSeq, JournalError, JournalEvent};
+use crate::{EventSeq, JournalError, JournalEvent, RunInputBinding};
 use vb_core::action::ActionContract;
 use vb_core::workflow::{
     CompiledWorkflow, WorkflowParts, plan_step_transition_allowed, try_from_parts_detected,
@@ -78,6 +78,7 @@ pub fn replay_events_for_plan(
 
 /// Reads one run from the journal and replays it against its accepted
 /// artifact. Returns the same events as `recover_full_journal` on a clean run.
+/// A run from before plans were stored is judged by `recover_full_journal`.
 pub fn recover_run_for_plan(
     journal: &FjallJournal,
     run: RunId,
@@ -87,8 +88,28 @@ pub fn recover_run_for_plan(
     if events.is_empty() {
         return Err(RecoveryError::NoRecoveryData { run });
     }
+    if admitted_without_plan(&events) && journal.run_inputs(run)?.is_none() {
+        return recover_full_journal(journal, run, tracker, &[], &[]);
+    }
     let (plan, digests) = load_run_plan(journal, run)?;
     replay_events_for_plan(&events, tracker, &plan, &digests)
+}
+
+/// Older admissions did not bind their inputs, and such a run may have no stored plan.
+/// A bound admission always has one, so a missing plan is then a damaged journal.
+fn admitted_without_plan(events: &[JournalEvent]) -> bool {
+    !events.iter().any(|event| {
+        matches!(
+            event,
+            JournalEvent::RunAdmission {
+                input_digest: RunInputBinding::Digest(_),
+                ..
+            } | JournalEvent::RunAdmissionBudget {
+                input_digest: RunInputBinding::Digest(_),
+                ..
+            }
+        )
+    })
 }
 
 /// Loads the compiled plan and the action ABI digests of a run's accepted

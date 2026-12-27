@@ -386,27 +386,6 @@ mod tests {
     }
 
     #[test]
-    fn timer_tick_has_elapsed_when_tick_eq_deadline() {
-        let tick = TimerTick::new(100);
-        let deadline = TimerDeadline::new(100);
-        assert!(tick.has_elapsed(deadline));
-    }
-
-    #[test]
-    fn timer_tick_has_elapsed_when_tick_past_deadline() {
-        let tick = TimerTick::new(101);
-        let deadline = TimerDeadline::new(100);
-        assert!(tick.has_elapsed(deadline));
-    }
-
-    #[test]
-    fn timer_tick_has_not_elapsed_when_before_deadline() {
-        let tick = TimerTick::new(99);
-        let deadline = TimerDeadline::new(100);
-        assert!(!tick.has_elapsed(deadline));
-    }
-
-    #[test]
     fn timer_tick_ord_sorts_correctly() {
         let a = TimerTick::new(10);
         let b = TimerTick::new(20);
@@ -418,7 +397,6 @@ mod tests {
     fn timer_duration_new_and_get() {
         let dur = TimerDuration::new(30);
         assert_eq!(dur.get(), 30);
-        assert_eq!(dur.as_ticks(), 30);
     }
 
     #[test]
@@ -444,7 +422,9 @@ mod tests {
     fn timer_deadline_from_tick_and_duration_succeeds() {
         let tick = TimerTick::new(10);
         let dur = TimerDuration::new(20);
-        let deadline = TimerDeadline::from_tick_and_duration(tick, dur);
+        let deadline = tick
+            .checked_add(dur)
+            .map(|end| TimerDeadline::new(end.get()));
         assert_eq!(deadline, Some(TimerDeadline::new(30)));
     }
 
@@ -452,28 +432,11 @@ mod tests {
     fn timer_deadline_from_tick_and_duration_returns_none_on_overflow() {
         let tick = TimerTick::new(u64::MAX);
         let dur = TimerDuration::new(1);
-        assert_eq!(TimerDeadline::from_tick_and_duration(tick, dur), None);
-    }
-
-    #[test]
-    fn timer_deadline_is_past_when_current_tick_is_equal() {
-        let current = TimerTick::new(50);
-        let deadline = TimerDeadline::new(50);
-        assert!(deadline.is_past(current));
-    }
-
-    #[test]
-    fn timer_deadline_is_past_when_current_tick_exceeds() {
-        let current = TimerTick::new(51);
-        let deadline = TimerDeadline::new(50);
-        assert!(deadline.is_past(current));
-    }
-
-    #[test]
-    fn timer_deadline_is_not_past_when_current_tick_before() {
-        let current = TimerTick::new(49);
-        let deadline = TimerDeadline::new(50);
-        assert!(!deadline.is_past(current));
+        assert_eq!(
+            tick.checked_add(dur)
+                .map(|end| TimerDeadline::new(end.get())),
+            None
+        );
     }
 
     #[test]
@@ -575,31 +538,6 @@ mod tests {
     }
 
     #[test]
-    fn timer_tick_has_elapsed_zero_vs_zero_is_true() {
-        assert!(TimerTick::new(0).has_elapsed(TimerDeadline::new(0)));
-    }
-
-    #[test]
-    fn timer_tick_has_elapsed_zero_vs_one_is_false() {
-        assert!(!TimerTick::new(0).has_elapsed(TimerDeadline::new(1)));
-    }
-
-    #[test]
-    fn timer_tick_has_elapsed_max_vs_max_is_true() {
-        assert!(TimerTick::new(u64::MAX).has_elapsed(TimerDeadline::new(u64::MAX)));
-    }
-
-    #[test]
-    fn timer_tick_has_elapsed_max_vs_max_minus_one_is_true() {
-        assert!(TimerTick::new(u64::MAX).has_elapsed(TimerDeadline::new(u64::MAX - 1)));
-    }
-
-    #[test]
-    fn timer_tick_has_elapsed_max_minus_one_vs_max_is_false() {
-        assert!(!TimerTick::new(u64::MAX - 1).has_elapsed(TimerDeadline::new(u64::MAX)));
-    }
-
-    #[test]
     fn timer_tick_partial_cmp_is_consistent_with_ord() {
         let a = TimerTick::new(5);
         let b = TimerTick::new(10);
@@ -669,7 +607,8 @@ mod tests {
         let tick = TimerTick::new(0);
         let dur = TimerDuration::new(0);
         assert_eq!(
-            TimerDeadline::from_tick_and_duration(tick, dur),
+            tick.checked_add(dur)
+                .map(|end| TimerDeadline::new(end.get())),
             Some(TimerDeadline::new(0))
         );
     }
@@ -678,14 +617,22 @@ mod tests {
     fn timer_deadline_from_tick_and_duration_one_plus_max_overflows() {
         let tick = TimerTick::new(1);
         let dur = TimerDuration::new(u64::MAX);
-        assert_eq!(TimerDeadline::from_tick_and_duration(tick, dur), None);
+        assert_eq!(
+            tick.checked_add(dur)
+                .map(|end| TimerDeadline::new(end.get())),
+            None
+        );
     }
 
     #[test]
     fn timer_deadline_from_tick_and_duration_max_plus_max_overflows() {
         let tick = TimerTick::new(u64::MAX);
         let dur = TimerDuration::new(u64::MAX);
-        assert_eq!(TimerDeadline::from_tick_and_duration(tick, dur), None);
+        assert_eq!(
+            tick.checked_add(dur)
+                .map(|end| TimerDeadline::new(end.get())),
+            None
+        );
     }
 
     #[test]
@@ -693,24 +640,10 @@ mod tests {
         let tick = TimerTick::new(u64::MAX - 2);
         let dur = TimerDuration::new(1);
         assert_eq!(
-            TimerDeadline::from_tick_and_duration(tick, dur),
+            tick.checked_add(dur)
+                .map(|end| TimerDeadline::new(end.get())),
             Some(TimerDeadline::new(u64::MAX - 1))
         );
-    }
-
-    #[test]
-    fn timer_deadline_is_past_zero_vs_zero_is_true() {
-        assert!(TimerDeadline::new(0).is_past(TimerTick::new(0)));
-    }
-
-    #[test]
-    fn timer_deadline_is_past_max_vs_max_is_true() {
-        assert!(TimerDeadline::new(u64::MAX).is_past(TimerTick::new(u64::MAX)));
-    }
-
-    #[test]
-    fn timer_deadline_is_past_one_vs_zero_is_false() {
-        assert!(!TimerDeadline::new(1).is_past(TimerTick::new(0)));
     }
 
     #[test]

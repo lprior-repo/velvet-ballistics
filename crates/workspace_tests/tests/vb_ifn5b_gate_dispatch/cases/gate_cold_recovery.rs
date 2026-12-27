@@ -64,8 +64,10 @@ fn cold_resume_reissues_bound_authority_for_pending_registered_do() -> TestResul
         run,
         u64::from(live_ticket.step.get()),
         &live_register,
-        vb_core::ScopedDispatch::new(&live_bound, &live_dispatch, &[])
-            .with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&live_bound, &live_dispatch, &[])
+        },
     )?;
     try_assert_eq!(live_receipt.value(), 42)?;
     try_assert_eq!(live_adapter.effect_count()?, 1)?;
@@ -190,7 +192,10 @@ fn cold_resume_reissues_bound_authority_for_pending_registered_do() -> TestResul
         run,
         u64::from(ticket.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&altered_grant, &dispatch, &[]).with_gate_approval(&altered),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&altered),
+            ..vb_core::ScopedDispatch::new(&altered_grant, &dispatch, &[])
+        },
     );
     if !matches!(
         wrong,

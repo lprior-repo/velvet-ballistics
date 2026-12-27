@@ -8,7 +8,7 @@ use super::support::{
     recorded_slot_writes, scratch_store, submit_with_inputs,
 };
 
-fn wait_failure_source(operand: &str) -> String {
+fn wait_failure_source(operands: &str) -> String {
     format!(
         "version: velvet-ballistics/v1
 name: shipping_failed_wait_replay
@@ -20,7 +20,7 @@ steps:
     set: {{output: delay, value: '0'}}
   - id: bad_wait
     on_error: {{handler: recovered}}
-    wait: {{{operand}: '$input.invalid'}}
+    wait: {{{operands}}}
   - id: recovered
     wait: {{event: '$step.delay', timeout: '$step.delay'}}
   - id: done
@@ -31,19 +31,21 @@ steps:
 
 #[test]
 fn resolved_timer_recovers_after_a_durably_failed_wait() -> TestResult {
-    for operand in ["event", "timeout"] {
-        let workflow = vb_compile::compile_workflow(wait_failure_source(operand).as_bytes())?;
+    for operands in [
+        "event: '$input.invalid', timeout: '$step.delay'",
+        "timeout: '$input.invalid'",
+    ] {
+        let workflow = vb_compile::compile_workflow(wait_failure_source(operands).as_bytes())?;
         let failed = node_with(&workflow, |kind| {
             matches!(
                 kind,
-                CompiledNodeKind::WaitUntil { .. }
-                    | CompiledNodeKind::WaitEvent {
-                        timeout_slot: vb_core::Deadline::Unset,
-                        ..
-                    }
+                CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. }
             )
         })?;
-        let timer = timed_event(&workflow)?;
+        let timer = workflow
+            .node(failed)
+            .and_then(|node| node.routing.next.step())
+            .ok_or("wait after the failed one")?;
         let invalid = workflow.input_slots().first().ok_or("invalid input")?.slot;
         let directory = tempfile::tempdir()?;
         let (journal, mut live) = open(directory.path())?;

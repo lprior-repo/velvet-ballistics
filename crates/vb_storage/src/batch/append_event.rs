@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+use super::stage_guard::{self, Growth};
 use super::types::JournalWriteBatch;
 use crate::codec::encode_record;
 use crate::constants::{MAGIC_JOURNAL_EVENT, MAX_BATCH_COUNT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES};
@@ -40,27 +41,7 @@ impl<'j> JournalWriteBatch<'j> {
         )?;
 
         let encoded_len = u64::try_from(value.len()).map_err(|_| JournalError::SequenceOverflow)?;
-        let next_staged_bytes = match self.byte_limit {
-            Some(limit) => {
-                let attempted = match self.staged_bytes.checked_add(encoded_len) {
-                    Some(total) => total,
-                    None => {
-                        return Err(JournalError::JournalBatchBytesExceeded {
-                            attempted: u64::MAX,
-                            limit,
-                        });
-                    }
-                };
-                if attempted > limit {
-                    return Err(JournalError::JournalBatchBytesExceeded { attempted, limit });
-                }
-                attempted
-            }
-            None => self
-                .staged_bytes
-                .checked_add(encoded_len)
-                .ok_or(JournalError::SequenceOverflow)?,
-        };
+        let next_staged_bytes = self.staged_bytes_with(encoded_len)?;
 
         self.journal
             .stage_recovery_index_ops(&mut self.inner, event)?;
@@ -68,6 +49,21 @@ impl<'j> JournalWriteBatch<'j> {
         self.staged_bytes = next_staged_bytes;
         self.staged_event_keys.insert(identity);
         Ok(())
+    }
+
+    fn staged_bytes_with(&self, encoded_len: u64) -> Result<u64, JournalError> {
+        match (
+            stage_guard::grow(self.staged_bytes, encoded_len, self.byte_limit),
+            self.byte_limit,
+        ) {
+            (Growth::Fits(total), _) => Ok(total),
+            (Growth::OverLimit(attempted), Some(limit)) => {
+                Err(JournalError::JournalBatchBytesExceeded { attempted, limit })
+            }
+            (Growth::OverLimit(_), None) | (Growth::Overflow, _) => {
+                Err(JournalError::SequenceOverflow)
+            }
+        }
     }
 }
 

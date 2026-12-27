@@ -18,48 +18,46 @@ fn path_value(attribute: &Attribute) -> Option<String> {
     }
 }
 
-/// The file an unconditional `mod name;` compiles, or nothing when the module is
-/// inline, conditional, or declared more than once.
-fn module_file(source: &str, directory: &Path, name: &str) -> syn::Result<Option<PathBuf>> {
-    let file = syn::parse_file(source)?;
-    let modules: Vec<&ItemMod> = file
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            Item::Mod(module) if module.ident == name => Some(module),
-            _ => None,
-        })
-        .collect();
-    Ok(match modules.as_slice() {
-        [module] if module.content.is_none() => match module.attrs.as_slice() {
-            [] => Some(directory.join(format!("{name}.rs"))),
-            [attribute] => path_value(attribute).map(|path| directory.join(path)),
-            _ => None,
-        },
+/// The file a module declaration always compiles, or nothing when the module is
+/// inline or conditional. `plain` is where rustc looks without a `path`
+/// attribute; the attribute counts from the file's own directory.
+fn module_file(module: &ItemMod, directory: &Path, plain: &Path) -> Option<PathBuf> {
+    if module.content.is_some() {
+        return None;
+    }
+    match module.attrs.as_slice() {
+        [] => Some(plain.join(format!("{}.rs", module.ident))),
+        [attribute] => path_value(attribute).map(|path| directory.join(path)),
         _ => None,
-    })
+    }
+}
+
+/// `mod name;` in `src/foo.rs` compiles `src/foo/name.rs`. In a crate root or a
+/// `mod.rs` it compiles the file beside it.
+fn plain_directory(user: &Path, directory: &Path, is_root: bool) -> PathBuf {
+    match user.file_stem().and_then(|stem| stem.to_str()) {
+        Some(stem) if !is_root && !["mod", "lib", "main"].contains(&stem) => directory.join(stem),
+        _ => directory.to_path_buf(),
+    }
 }
 
 /// A proof is about production only when both compile the same file.
 pub(super) fn check(caller: &Path, proof_path: &Path, body: &Path) -> Check {
-    let name = body
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .ok_or("invalid kernel path")?;
     let body = body.canonicalize()?;
-    for user in [caller, proof_path] {
+    for (user, is_root) in [(caller, false), (proof_path, true)] {
         let directory = user.parent().ok_or("missing source directory")?;
-        let nested = user.file_stem().map(|stem| directory.join(stem));
-        let source = fs::read_to_string(user)?;
-        let found = module_file(&source, directory, name)?
-            .into_iter()
-            .chain(match nested {
-                Some(nested) => module_file(&source, &nested, name)?,
-                None => None,
+        let plain = plain_directory(user, directory, is_root);
+        let compiled = syn::parse_file(&fs::read_to_string(user)?)?
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Mod(module) => module_file(module, directory, &plain),
+                _ => None,
             })
             .filter_map(|path| path.canonicalize().ok())
-            .any(|path| path == body);
-        if !found {
+            .filter(|path| *path == body)
+            .count();
+        if compiled != 1 {
             return Err(format!(
                 "ERROR: {} does not compile kernel {}",
                 user.display(),
@@ -92,6 +90,31 @@ mod tests {
             &src.join("kernel.rs"),
         )
         .is_ok())
+    }
+
+    /// `mod kernel;` in `src/foo.rs` compiles `src/foo/kernel.rs`, whatever lies beside it.
+    #[test]
+    fn a_module_file_binds_only_what_rustc_compiles() -> TestResult {
+        for (kernel, attribute, expected) in [
+            ("src/foo/kernel.rs", "", true),
+            ("src/kernel.rs", "", false),
+            ("src/kernel.rs", "#[path = \"kernel.rs\"] ", true),
+        ] {
+            let dir = tempfile::tempdir()?;
+            let src = dir.path().join("src");
+            fs::create_dir_all(src.join("foo"))?;
+            for file in ["kernel.rs", "foo/kernel.rs"] {
+                fs::write(src.join(file), "pub fn next() {}")?;
+            }
+            fs::write(src.join("foo.rs"), format!("{attribute}mod kernel;"))?;
+            let proof = dir.path().join("proof.rs");
+            fs::write(&proof, format!("#[path = \"{kernel}\"] mod kernel;"))?;
+            let bound = check(&src.join("foo.rs"), &proof, &dir.path().join(kernel)).is_ok();
+            if bound != expected {
+                return Err(format!("{kernel} with {attribute:?}").into());
+            }
+        }
+        Ok(())
     }
 
     #[test]

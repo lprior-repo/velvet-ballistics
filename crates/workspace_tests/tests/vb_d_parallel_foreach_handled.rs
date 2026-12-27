@@ -1,4 +1,4 @@
-use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;

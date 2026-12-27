@@ -1,7 +1,8 @@
-use vb_core::frame::StepState;
 use vb_core::ids::{RunId, SlotIdx, StepIdx};
 
-use super::types::{AskAnswer, AskTicket, PendingAskAuthority, PendingTimerKind, RunState, Shard};
+use super::boundary_kernel;
+use super::helpers::timer::{pause_at, timer_use};
+use super::types::{AskAnswer, AskTicket, PendingAskAuthority, RunState, Shard};
 use crate::{RuntimeError, RuntimeResult};
 
 impl Shard {
@@ -49,9 +50,12 @@ impl Shard {
         authority: PendingAskAuthority,
         ask_step: StepIdx,
     ) -> bool {
-        authority.step == ask_step
-            && state.frame.pc() == ask_step
-            && state.frame.step_state(ask_step) == Ok(StepState::Asking)
+        boundary_kernel::ask_is_open(
+            authority.step.get(),
+            state.frame.pc().get(),
+            ask_step.get(),
+            pause_at(state, ask_step),
+        )
     }
 
     fn ask_timer_matches(
@@ -60,11 +64,10 @@ impl Shard {
         ask_step: StepIdx,
         timeout: Option<vb_core::ids::SlotIdx>,
     ) -> bool {
-        match (timeout, self.pending_timer_get(run)) {
-            (Some(_), Some(timer)) => timer.step == ask_step && timer.kind == PendingTimerKind::Ask,
-            (None, None) => true,
-            _ => false,
-        }
+        let armed = self
+            .pending_timer_get(run)
+            .map(|timer| (timer.step.get(), timer_use(timer.kind)));
+        boundary_kernel::ask_timer_fits(timeout.is_some(), armed, ask_step.get())
     }
 
     pub(crate) fn validate_pending_ask_answer(&self, answer: AskAnswer) -> RuntimeResult<()> {
