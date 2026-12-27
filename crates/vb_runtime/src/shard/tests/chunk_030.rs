@@ -892,19 +892,23 @@ mod kani_proofs {
 
     use crate::shard::types::ShardCommandQueue;
     use kani_support::fixed_random_state;
+    use std::mem::ManuallyDrop;
+
+    // Retain configuration results for the proof to avoid recursive
+    // destruction of the unrelated storage variants of RuntimeError.
 
     #[kani::proof]
     fn verify_command_queue_capacity_never_exceeded() {
         let capacity: usize = kani::any();
-        let result = ShardConfig::new(
+        let result = ManuallyDrop::new(ShardConfig::new(
             capacity,
             16,
             4,
             4,
             1024,
             vb_core::policy::RuntimePolicy::Relaxed,
-        );
-        match result {
+        ));
+        match &*result {
             Ok(config) => {
                 assert_eq!(config.command_queue_capacity, capacity);
                 assert!((1..=super::MAX_COMMAND_QUEUE_CAPACITY).contains(&capacity));
@@ -913,9 +917,9 @@ mod kani_proofs {
                 capacity: rejected,
                 max,
             }) => {
-                assert_eq!(capacity, rejected);
-                assert_eq!(max, super::MAX_COMMAND_QUEUE_CAPACITY);
-                assert!(capacity == 0 || capacity > max);
+                assert_eq!(capacity, *rejected);
+                assert_eq!(*max, super::MAX_COMMAND_QUEUE_CAPACITY);
+                assert!(capacity == 0 || capacity > *max);
             }
             Err(_) => panic!("unrelated capacity error"),
         }
@@ -1015,9 +1019,9 @@ mod kani_proofs {
             2 => vb_core::policy::RuntimePolicy::Journaled,
             _ => vb_core::policy::RuntimePolicy::Strict,
         };
-        let result = ShardConfig::new(0, 4096, 1000, 1, 1, pol);
+        let result = ManuallyDrop::new(ShardConfig::new(0, 4096, 1000, 1, 1, pol));
         assert!(matches!(
-            result,
+            &*result,
             Err(crate::error::RuntimeError::CommandQueueCapacityExceeded { .. })
         ));
     }
