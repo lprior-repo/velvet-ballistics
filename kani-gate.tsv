@@ -80,8 +80,12 @@ vb_core	kani_taint_propagation::kani_random_below_time_dependent	83.79	no	defaul
 vb_core	kani_taint_propagation::kani_taint_lattice_transitive	140.86	no	default
 vb_core	kani_taint_propagation::kani_time_dependent_is_lattice_top	129.55	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_associative	129.9	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_clean_identity	138.17	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_commutative	129.54	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_idempotent	109.28	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_monotonic	147.92	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_random_secret	126.31	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_time_top	138.96	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_above_max	135.98	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_idempotent	169.93	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_pass_through	140.4	no	default
@@ -161,6 +165,7 @@ vb_runtime	kani_admission_store::presence_only_store_carries_no_verified_evidenc
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	107.16	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_capacity_enforced	264.01	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	122.41	no	default
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::check_capability_harness	309.51	no	default
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admission_current_ir_version_admits	249.09	no	default
@@ -225,6 +230,7 @@ vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_root_oob_rej
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_symbol_oob_rejected	106.93	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_valid_accessors_pass	347.33	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	95.81	no	default
+vb_validate	verification::kani_gate_08_single::verify_index_sentinel_classification_is_complete	108.84	no	default
 vb_validate	verification::kani_gate_08_single::verify_root_before_path_error_precedence	206.5	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_parts_index_sentinel_rejected	124.44	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	45.93	no	default
