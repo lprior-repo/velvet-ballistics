@@ -12,6 +12,8 @@ pub struct RecoverRunCommand {
     pub(crate) bound_open_gates: Vec<crate::shard::types::BoundOpenGate>,
     pub(crate) admission: RecoveredAdmissionKind,
     pub(crate) restored_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
+    /// The attempt this frame belongs to. A retry checkpoint names its own.
+    pub(crate) run_attempt: NonZeroU16,
     pub(crate) run_started_millis: Option<u64>,
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,
     pub(crate) recovered_journal_bytes_written: Option<u64>,
@@ -57,6 +59,7 @@ impl RecoverRunCommand {
             bound_open_gates: Vec::new(),
             admission: Self::unverified_admission(seed.run, seed.artifact_digest),
             restored_store: None,
+            run_attempt: NonZeroU16::MIN,
             run_started_millis: None,
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
@@ -127,6 +130,12 @@ impl RecoverRunCommand {
     }
 
     #[must_use]
+    pub(crate) fn with_run_attempt(mut self, attempt: NonZeroU16) -> Self {
+        self.run_attempt = attempt;
+        self
+    }
+
+    #[must_use]
     pub(crate) fn with_recovered_tenant(mut self, tenant: Option<vb_core::ids::TenantId>) -> Self {
         self.recovered_tenant = tenant;
         self
@@ -192,6 +201,7 @@ impl RecoverRunCommand {
         let frame = Self::restore_retry_frame(checkpoint.frame.clone())?;
         let collect_states = Self::restore_retry_collect_states(checkpoint.collect_states.clone())?;
         let admission = Self::retry_admission(&checkpoint);
+        let run_attempt = checkpoint.run_attempt;
         Ok(Self {
             run: checkpoint.run_id,
             frame,
@@ -205,6 +215,7 @@ impl RecoverRunCommand {
             bound_open_gates: Vec::new(),
             admission,
             restored_store: None,
+            run_attempt,
             run_started_millis: None,
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,

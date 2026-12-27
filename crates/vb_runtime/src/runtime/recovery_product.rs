@@ -2,6 +2,9 @@
 mod attempts;
 #[path = "recovery_product/immediate_retry.rs"]
 mod immediate_retry;
+#[path = "recovery_product/retried_run.rs"]
+mod retried_run;
+use retried_run::RetriedRun;
 
 impl Runtime {
     pub fn recover_product(
@@ -28,7 +31,7 @@ impl Runtime {
         let origin =
             crate::recovery::recover_run_budget_origin(&prefix.events, run, &prefix.admission)?;
         if let Some(product) =
-            Self::terminal_recovery_product(&fjall_journal, run, &prefix, &recovered)?
+            Self::terminal_recovery_product(&fjall_journal, run, &prefix, &recovered, origin)?
         {
             crate::recovery::validate_terminal_budget_origin(&prefix.admission, origin)?;
             return Ok(product);
@@ -79,6 +82,7 @@ impl Runtime {
             workflow_digest,
             next_seq,
             run_started_millis: None,
+            timer_rows_replayed: false,
         })
     }
 
@@ -199,15 +203,21 @@ impl Runtime {
     fn build_runtime_recovery_product(
         &self,
         run: RunId,
-        prefix: RecoveryPrefixEvidence,
+        mut prefix: RecoveryPrefixEvidence,
         recovered: RecoveryArtifactWorkflow,
         retained_inputs: crate::recovery::RecoveredRetainedInputs,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let expected = validate_replayed_action_abi(&prefix, &recovered)?;
-        let later = match self.retry_timer_recovery_product(run, &prefix, &recovered)? {
+        let retried = RetriedRun::prove(run, &prefix, &recovered, prefix.run_started_millis)?;
+        prefix.timer_rows_replayed = Self::replay_rows_before_timer(
+            &prefix,
+            &recovered.workflow,
+            &retained_inputs,
+            retried.as_ref(),
+        )?;
+        let source = match self.retry_timer_recovery_product(run, &prefix, &recovered)? {
             retry_recovery::TimerRecovery::Product(product) => return Ok(product),
-            retry_recovery::TimerRecovery::LaterInvocation(ticket) => Some(ticket),
-            retry_recovery::TimerRecovery::NoBoundary => None,
+            timer => SeedSource::after(timer, retried.as_ref()),
         };
         immediate_retry::validate(&prefix.events, &recovered.workflow)?;
         attempts::validate_owned_run_attempts(
@@ -220,10 +230,37 @@ impl Runtime {
             &recovered.workflow,
             &retained_inputs,
             &expected,
-            later,
+            source,
         )?;
         self.validate_registered_recovery(&recovered.artifact, boundary)?;
         Self::product_from_recovered_seed(run, prefix, evidence, boundary, retained_inputs)
+    }
+
+    /// The summary cannot follow an operator retry or an immediate retry before
+    /// a pending timer. A replay of those rows then stands in for it.
+    fn replay_rows_before_timer(
+        prefix: &RecoveryPrefixEvidence,
+        workflow: &CompiledWorkflow,
+        inputs: &crate::recovery::RecoveredRetainedInputs,
+        retried: Option<&RetriedRun>,
+    ) -> RuntimeResult<bool> {
+        use vb_storage::recovery::replay::summary::derive::recover_checkpoint_prefix_summary;
+        let Some(rows) = retry_recovery::rows_before_timer(prefix) else {
+            return Ok(false);
+        };
+        if let Some(retried) = retried {
+            return retried.replay(rows, workflow, inputs).map(|_| true);
+        }
+        if recover_checkpoint_prefix_summary(rows, workflow).is_ok() {
+            return Ok(false);
+        }
+        Ok(vb_storage::recovery::replay_owned_for_each(
+            rows,
+            workflow,
+            inputs.initial_inputs(),
+            inputs.store_checkpoint().as_ref(),
+        )
+        .is_ok_and(|replay| replay.is_some()))
     }
 
     fn recovered_boundary(
@@ -231,19 +268,9 @@ impl Runtime {
         workflow: &CompiledWorkflow,
         retained_inputs: &crate::recovery::RecoveredRetainedInputs,
         expected: &[(vb_core::ActionId, WorkflowDigest)],
-        later: Option<vb_core::ActionTicket>,
+        source: SeedSource<'_>,
     ) -> RuntimeResult<(RecoveredSeedEvidence, crate::recovery::RecoveredRunBoundary)> {
-        let mut evidence = match later {
-            Some(ticket) => Self::recover_owned_seed_evidence(events, workflow, retained_inputs)?
-                .ok_or_else(|| RuntimeError::Recovery {
-                error: vb_storage::recovery::RecoveryError::NonIdempotentActionBlocked {
-                    action: ticket.action,
-                    step: ticket.step,
-                }
-                .to_string(),
-            })?,
-            None => Self::recover_seed_evidence(events, workflow, retained_inputs)?,
-        };
+        let mut evidence = source.evidence(events, workflow, retained_inputs)?;
         let boundary =
             Self::recovered_boundary_from_events(&evidence.seed, events, workflow, expected)?;
         if evidence.complete_frame.is_none() {
@@ -256,6 +283,45 @@ impl Runtime {
             evidence.complete_frame.as_ref(),
         )?;
         Ok((evidence, boundary))
+    }
+}
+
+/// What a live run's state is recovered from.
+#[derive(Clone, Copy)]
+enum SeedSource<'a> {
+    Any,
+    /// The step of this ticket ran before, so only a replay may dispatch it.
+    Owned(vb_core::ActionTicket),
+    Retried(&'a RetriedRun),
+}
+
+impl<'a> SeedSource<'a> {
+    fn after(timer: retry_recovery::TimerRecovery, retried: Option<&'a RetriedRun>) -> Self {
+        match (retried, timer) {
+            (Some(retried), _) => Self::Retried(retried),
+            (None, retry_recovery::TimerRecovery::LaterInvocation(ticket)) => Self::Owned(ticket),
+            (None, _) => Self::Any,
+        }
+    }
+
+    fn evidence(
+        self,
+        events: &[vb_storage::JournalEvent],
+        workflow: &CompiledWorkflow,
+        inputs: &crate::recovery::RecoveredRetainedInputs,
+    ) -> RuntimeResult<RecoveredSeedEvidence> {
+        match self {
+            Self::Any => Runtime::recover_seed_evidence(events, workflow, inputs),
+            Self::Retried(run) => run.replay(events, workflow, inputs),
+            Self::Owned(ticket) => Runtime::recover_owned_seed_evidence(events, workflow, inputs)?
+                .ok_or_else(|| RuntimeError::Recovery {
+                    error: vb_storage::recovery::RecoveryError::NonIdempotentActionBlocked {
+                        action: ticket.action,
+                        step: ticket.step,
+                    }
+                    .to_string(),
+                }),
+        }
     }
 }
 
@@ -275,6 +341,7 @@ impl Runtime {
         run: RunId,
         prefix: &RecoveryPrefixEvidence,
         recovered: &RecoveryArtifactWorkflow,
+        origin: Option<u64>,
     ) -> RuntimeResult<Option<crate::recovery::RuntimeRecoveryProduct>> {
         use vb_storage::recovery::{
             RecoveryError, replay::summary::apply::summarize_with_workflow,
@@ -285,17 +352,16 @@ impl Runtime {
         }
         let summary = match summarize_with_workflow(events, &recovered.workflow) {
             Ok(hydration) => hydration.summary(),
+            Err(RecoveryError::NonIdempotentActionBlocked { .. })
+                if retried_run::was_retried(events) =>
+            {
+                Self::retried_terminal_summary(journal, run, prefix, recovered, origin)?
+            }
             Err(blocked @ RecoveryError::NonIdempotentActionBlocked { action, step })
                 if finished_after_retry(events, &recovered.workflow, action, step) =>
             {
                 let _expected = validate_replayed_action_abi(prefix, recovered)?;
-                let inputs = crate::recovery::load_retained_inputs_for_recovery(
-                    events,
-                    journal,
-                    &recovered.artifact,
-                    &recovered.workflow,
-                    run,
-                )?;
+                let inputs = terminal_inputs(journal, run, prefix, recovered)?;
                 immediate_retry::validate(events, &recovered.workflow)?;
                 attempts::validate_owned_run_attempts(events, &recovered.workflow, &inputs)?;
                 Self::recover_owned_seed_evidence(events, &recovered.workflow, &inputs)?
@@ -315,6 +381,40 @@ impl Runtime {
             crate::recovery::RuntimeRecoveryProduct::cannot_resume_terminal(summary),
         ))
     }
+
+    fn retried_terminal_summary(
+        journal: &vb_storage::FjallJournal,
+        run: RunId,
+        prefix: &RecoveryPrefixEvidence,
+        recovered: &RecoveryArtifactWorkflow,
+        origin: Option<u64>,
+    ) -> RuntimeResult<vb_storage::recovery::RecoveryRuntimeSummary> {
+        let _expected = validate_replayed_action_abi(prefix, recovered)?;
+        let inputs = terminal_inputs(journal, run, prefix, recovered)?;
+        let rows = retried_run::settled_rows(&prefix.events);
+        let _replayed = match RetriedRun::prove(run, prefix, recovered, origin)? {
+            Some(retried) => retried.replay(rows, &recovered.workflow, &inputs)?,
+            // Every failed run ends in a checkpoint, used or not.
+            None => Self::recover_owned_seed_evidence(rows, &recovered.workflow, &inputs)?
+                .ok_or(RuntimeError::InvalidRecoveryHydration)?,
+        };
+        Ok(vb_storage::recovery::summarize_replayed_events(&prefix.events))
+    }
+}
+
+fn terminal_inputs(
+    journal: &vb_storage::FjallJournal,
+    run: RunId,
+    prefix: &RecoveryPrefixEvidence,
+    recovered: &RecoveryArtifactWorkflow,
+) -> RuntimeResult<crate::recovery::RecoveredRetainedInputs> {
+    crate::recovery::load_retained_inputs_for_recovery(
+        &prefix.events,
+        journal,
+        &recovered.artifact,
+        &recovered.workflow,
+        run,
+    )
 }
 
 fn finished_after_retry(

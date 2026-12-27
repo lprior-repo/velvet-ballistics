@@ -110,14 +110,14 @@ fn owned_replay_candidate(workflow: &CompiledWorkflow, retained: &RecoveredRetai
         )
 }
 
-struct RunAttemptAuthority {
+pub(super) struct RunAttemptAuthority {
     current: u16,
     authorized_next: Option<u16>,
     preceding_failure: bool,
 }
 
 impl RunAttemptAuthority {
-    fn validate(events: &[JournalEvent]) -> RuntimeResult<()> {
+    pub(super) fn validate(events: &[JournalEvent]) -> RuntimeResult<()> {
         let mut authority = Self::new();
         for event in events {
             authority.apply(event)?;

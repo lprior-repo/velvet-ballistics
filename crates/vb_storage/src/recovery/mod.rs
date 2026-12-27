@@ -5,6 +5,7 @@ pub mod hydrate;
 pub mod hydrate_support;
 pub mod recover;
 pub mod replay;
+mod run_attempt_kernel;
 pub mod types;
 
 #[cfg(kani)]
@@ -41,8 +42,9 @@ pub use replay::{
     recover_full_journal, recover_raw_runtime_frame_seed_from_events,
     recover_raw_runtime_frame_seed_from_events_with_workflow, recover_run_for_plan,
     recover_runtime_frame_seed_from_events, recover_runtime_frame_seed_from_events_with_workflow,
-    recover_snapshot_plus_tail, replay_events, replay_events_for_plan, replay_owned_for_each,
-    replay_owned_for_each_with_collect_snapshots, summarize_recovery_events,
+    recover_snapshot_plus_tail, replay_between_steps, replay_events, replay_events_for_plan,
+    replay_owned_for_each, replay_owned_for_each_with_collect_snapshots, replay_retried_run,
+    summarize_recovery_events, summarize_replayed_events,
 };
 
 pub use hydrate::{hydrate_run_frame, hydrate_run_frame_from_events};

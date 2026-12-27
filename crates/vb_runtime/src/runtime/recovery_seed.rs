@@ -23,11 +23,15 @@ impl Runtime {
         if let Some(evidence) = Self::recover_complete_scalar_seed(events, workflow)? {
             return Ok(evidence);
         }
+        if let Some(evidence) = Self::recover_between_steps(events, workflow, retained_inputs)? {
+            return Ok(evidence);
+        }
         let seed = Self::recover_summary_seed(events, workflow, retained_inputs)?;
         Ok(RecoveredSeedEvidence {
             seed,
             complete_frame: None,
             summary_counters: None,
+            run_attempt: NonZeroU16::MIN,
             recovered_store: None,
         })
     }
@@ -69,6 +73,7 @@ impl Runtime {
                 seed: replay.seed().clone(),
                 complete_frame: Some(replay.into_frame()),
                 summary_counters: None,
+                run_attempt: NonZeroU16::MIN,
                 recovered_store: None,
             })
         })
@@ -135,6 +140,7 @@ impl Runtime {
             boundary,
             complete_frame: evidence.complete_frame,
             summary_counters: evidence.summary_counters,
+            run_attempt: evidence.run_attempt,
             recovered_store: evidence.recovered_store,
         };
         Self::product_from_recovered_context(context, &retained_inputs)
@@ -179,7 +185,14 @@ impl Runtime {
         if context.complete_frame.is_none() && context.summary_counters.is_none() {
             return Some("execution_accounting_unproven");
         }
-        context.prefix.events.iter().any(|event| matches!(event, vb_storage::JournalEvent::StepStarted { attempt, .. } if *attempt > 1)).then_some("run_attempt_restore_unproven")
+        let proven = context.run_attempt.get();
+        let started = |event: &vb_storage::JournalEvent| matches!(event, vb_storage::JournalEvent::StepStarted { attempt, .. } if *attempt > proven);
+        context
+            .prefix
+            .events
+            .iter()
+            .any(started)
+            .then_some("run_attempt_restore_unproven")
     }
 
     fn hydrate_recovered_collect_states(

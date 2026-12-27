@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU16, NonZeroUsize};
 use vb_core::action::{ActionContract, ActionFailure, ActionOutputReady, ActionTicket};
 use vb_core::capability::CapabilitySet;
 use vb_core::ids::{RunId, SlotIdx, StepIdx, WorkflowDigest};
@@ -34,6 +34,8 @@ struct RecoveryPrefixEvidence {
     workflow_digest: WorkflowDigest,
     next_seq: vb_storage::EventSeq,
     run_started_millis: Option<u64>,
+    /// Replay has accepted the rows before the pending retry timer.
+    timer_rows_replayed: bool,
 }
 
 struct RecoveredSeedProductContext {
@@ -43,6 +45,8 @@ struct RecoveredSeedProductContext {
     boundary: crate::recovery::RecoveredRunBoundary,
     complete_frame: Option<vb_core::RunFrame>,
     summary_counters: Option<crate::recovery::RecoveredFrameCounters>,
+    /// The attempt the evidence belongs to.
+    run_attempt: NonZeroU16,
     recovered_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
 }
 
@@ -50,6 +54,8 @@ struct RecoveredSeedEvidence {
     seed: vb_storage::recovery::RecoveryFrameSeedProduct,
     complete_frame: Option<vb_core::RunFrame>,
     summary_counters: Option<crate::recovery::RecoveredFrameCounters>,
+    /// The attempt the evidence belongs to.
+    run_attempt: NonZeroU16,
     recovered_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
 }
 
@@ -64,6 +70,7 @@ impl RecoveredSeedEvidence {
             seed,
             complete_frame: Some(frame),
             summary_counters: None,
+            run_attempt: NonZeroU16::MIN,
             recovered_store,
         }
     }

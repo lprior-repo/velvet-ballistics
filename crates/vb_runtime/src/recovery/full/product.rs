@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use core::num::NonZeroU16;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{RunId, WorkflowDigest};
 use vb_storage::EventSeq;
@@ -128,6 +129,7 @@ pub struct ResumableRecoveryProduct {
     admission: crate::admission::RunAdmission,
     restored_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
     run_started_millis: Option<u64>,
+    run_attempt: NonZeroU16,
     recovered_action_attempts: Option<Box<[u16]>>,
     recovered_journal_bytes_written: Option<u64>,
     recovered_tenant: Option<vb_core::ids::TenantId>,
@@ -152,6 +154,7 @@ impl ResumableRecoveryProduct {
             admission: parts.admission,
             restored_store: parts.restored_store,
             run_started_millis: parts.run_started_millis,
+            run_attempt: parts.run_attempt,
             recovered_action_attempts: parts.recovered_action_attempts,
             recovered_journal_bytes_written: parts.recovered_journal_bytes_written,
             recovered_tenant: parts.recovered_tenant,
@@ -202,7 +205,8 @@ impl ResumableRecoveryProduct {
             self.recovered_journal_bytes_written,
         )
         .with_recovered_tenant(self.recovered_tenant)
-        .with_recovered_fencing_token(self.recovered_fencing_token);
+        .with_recovered_fencing_token(self.recovered_fencing_token)
+        .with_run_attempt(self.run_attempt);
         match self.retry_checkpoint {
             Some(checkpoint) => command.with_retry_checkpoint(checkpoint),
             None => command,
@@ -225,6 +229,7 @@ pub(crate) struct ResumableRecoveryParts {
     pub(crate) admission: crate::admission::RunAdmission,
     pub(crate) restored_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
     pub(crate) run_started_millis: Option<u64>,
+    pub(crate) run_attempt: NonZeroU16,
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,
     pub(crate) recovered_journal_bytes_written: Option<u64>,
     pub(crate) recovered_tenant: Option<vb_core::ids::TenantId>,

@@ -16,6 +16,8 @@ pub struct Shard {
     pub(super) runs: IndexMap<RunId, RunState>,
     pub(super) run_aggregate: RunAggregate,
     pub(crate) journal_sequences: IndexMap<RunId, EventSeq>,
+    /// The attempt of each live run that an operator retried.
+    pub(crate) journal_attempts: IndexMap<RunId, NonZeroU16>,
     pub(crate) pending_ask_authorities: IndexMap<RunId, PendingAskAuthority>,
     pub(crate) open_gates: IndexMap<GateId, OpenGate>,
     pub(crate) bound_open_gates: IndexMap<GateId, BoundOpenGate>,

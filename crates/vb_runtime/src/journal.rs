@@ -8,6 +8,7 @@ include!("journal/run_admission_event.rs");
 include!("journal/run_lifecycle_events.rs");
 include!("journal/run_metadata_events.rs");
 include!("journal/chunk_002b.rs");
+include!("journal/run_attempt.rs");
 include!("journal/chunk_002c.rs");
 include!("journal/accounting.rs");
 include!("journal/chunk_003.rs");

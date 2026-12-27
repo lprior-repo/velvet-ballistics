@@ -15,10 +15,12 @@ impl VerifiedWorkflow {
             shard.restore_retry_boundary_frame(&mut state, command.boundary)?;
             state.run_started_millis = origin;
             shard.prepare_run_slots(command.run)?;
+            shard.reserve_journal_attempt_slot(command.run)?;
             Ok(state)
         } else {
             let store = restore_frame_store(store, &self.workflow)?;
             shard.prepare_run_slots(command.run)?;
+            shard.reserve_journal_attempt_slot(command.run)?;
             self.frame_state(command, origin, store)
         }
     }
@@ -58,7 +60,7 @@ impl VerifiedWorkflow {
         Ok(RunState {
             registered_execution: execution_mode(command.boundary),
             frame: command.frame,
-            run_attempt: core::num::NonZeroU16::MIN,
+            run_attempt: command.run_attempt,
             workflow: self.workflow,
             store,
             action_attempts: authority.action_attempts,

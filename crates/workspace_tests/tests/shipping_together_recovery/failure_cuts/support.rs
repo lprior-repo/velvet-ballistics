@@ -16,7 +16,9 @@ use vb_storage::{
 };
 
 mod cut_journal;
+mod write_limit;
 use cut_journal::CutJournal;
+use write_limit::WriteLimit;
 
 pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 pub(super) const RUN: RunId = RunId::new(8_117);
@@ -139,6 +141,16 @@ impl Case {
         self.open_with_journal(journal, adapter)
     }
 
+    /// Opens the run with a journal that dies after `writes` more writes.
+    pub(super) fn open_write_limited(
+        &self,
+        writes: usize,
+    ) -> TestResult<(Arc<FjallJournal>, Runtime)> {
+        let journal = Arc::new(FjallJournal::open(self.directory.path(), None)?);
+        let adapter: SharedRuntimeJournal = Arc::new(WriteLimit::new(journal.clone(), writes));
+        self.open_with_journal(journal, adapter)
+    }
+
     fn open_with_journal(
         &self,
         journal: Arc<FjallJournal>,
@@ -187,6 +199,26 @@ impl Case {
             runtime.counters_snapshot(),
             runtime.list_events(RUN)?
         ).into())
+    }
+
+    /// Overwrites one durable row, as a damaged or foreign journal would hold it.
+    pub(super) fn replace_event(&self, event: &JournalEvent) -> TestResult {
+        use vb_storage::constants;
+        let bytes = vb_storage::encode_record(
+            constants::MAGIC_JOURNAL_EVENT,
+            event.record_kind(),
+            event.seq().get(),
+            event,
+            constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+        )?;
+        let db = fjall::Database::builder(self.directory.path()).open()?;
+        let rows = db.keyspace(
+            constants::KEYSPACE_RUN_EVENT,
+            fjall::KeyspaceCreateOptions::default,
+        )?;
+        rows.insert(vb_storage::keys::run_event_key(RUN, event.seq())?, bytes)?;
+        db.persist(fjall::PersistMode::SyncAll)?;
+        Ok(())
     }
 
     pub(super) fn events(&self, journal: &FjallJournal) -> TestResult<Vec<JournalEvent>> {

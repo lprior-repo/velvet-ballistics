@@ -8,6 +8,7 @@ use vb_core::{
 
 use super::owned_for_each_summary::{pending_actions, summary};
 use crate::JournalEvent;
+use crate::recovery::complete_scalar::RetryRewindPoint;
 use crate::recovery::complete_scalar::driver;
 use crate::recovery::complete_scalar::driver::OwnedCollectReplaySnapshot;
 use crate::recovery::complete_scalar::{TraceReplayInput, TraceReplayMode};
@@ -83,7 +84,7 @@ fn replay_owned_evidence(
     store_checkpoint: Option<&ValueStoreCheckpointV1>,
 ) -> RecoveryResult<OwnedForEachReplayWithCollectSnapshots> {
     let (frame, store, collect_snapshots) =
-        replay_owned_trace(events, plan, initial_inputs, store_checkpoint)?;
+        replay_owned_trace(events, plan, initial_inputs, store_checkpoint, &[])?;
     let product = seed_from_frame(events, plan, &frame)?;
     Ok(replay_evidence(product, frame, store, collect_snapshots))
 }
@@ -99,6 +100,57 @@ fn only_replay_recovers(
         || supported_route::has_selected_immediate_retry(events, plan)
 }
 
+/// Replays a run that stopped between two steps, in a plan without loops.
+///
+/// One tick may end after any step, and then no boundary row names the next
+/// one. Only the plan does. Returns nothing for a history that replay refuses:
+/// the summary judges it.
+#[must_use]
+pub fn replay_between_steps(
+    events: &[JournalEvent],
+    plan: &CompiledWorkflow,
+    initial_inputs: &[(SlotIdx, SlotValue, Taint)],
+    store_checkpoint: Option<&ValueStoreCheckpointV1>,
+) -> Option<OwnedForEachReplayWithCollectSnapshots> {
+    let replayable = eligibility(plan) == Some(false)
+        && ends_between_steps(events)
+        && replays_rows(events, plan, initial_inputs, store_checkpoint);
+    if !replayable {
+        return None;
+    }
+    replay_retried_run(events, plan, initial_inputs, store_checkpoint, &[]).ok()
+}
+
+/// Whether the last row that changes the run settles a step.
+fn ends_between_steps(events: &[JournalEvent]) -> bool {
+    use crate::recovery::complete_scalar::keeps_position;
+    let last = events.iter().rev().find(|event| !keeps_position(event));
+    matches!(
+        last,
+        Some(JournalEvent::StepSucceeded { .. } | JournalEvent::StepFailed { .. })
+    )
+}
+
+/// Replays a run that an operator retried. Each retry checkpoint that a later
+/// attempt starts from needs its rewind point, in journal order.
+pub fn replay_retried_run(
+    events: &[JournalEvent],
+    plan: &CompiledWorkflow,
+    initial_inputs: &[(SlotIdx, SlotValue, Taint)],
+    store_checkpoint: Option<&ValueStoreCheckpointV1>,
+    rewind_points: &[RetryRewindPoint],
+) -> RecoveryResult<OwnedForEachReplayWithCollectSnapshots> {
+    let (frame, store, collect_snapshots) = replay_owned_trace(
+        events,
+        plan,
+        initial_inputs,
+        store_checkpoint,
+        rewind_points,
+    )?;
+    let product = seed_from_frame(events, plan, &frame)?;
+    Ok(replay_evidence(product, frame, store, collect_snapshots))
+}
+
 fn can_replay_owned_trace(
     events: &[JournalEvent],
     plan: &CompiledWorkflow,
@@ -107,9 +159,18 @@ fn can_replay_owned_trace(
 ) -> bool {
     let routed = supported_route::routed_a_failure(events) && eligibility(plan).is_some();
     (routed || only_replay_recovers(events, plan, initial_inputs, store_checkpoint))
-        && !events
-            .iter()
-            .any(super::owned_for_each_summary::unsupported_replay_event)
+        && replays_rows(events, plan, initial_inputs, store_checkpoint)
+}
+
+fn replays_rows(
+    events: &[JournalEvent],
+    plan: &CompiledWorkflow,
+    initial_inputs: &[(SlotIdx, SlotValue, Taint)],
+    store_checkpoint: Option<&ValueStoreCheckpointV1>,
+) -> bool {
+    !events
+        .iter()
+        .any(super::owned_for_each_summary::unsupported_replay_event)
         && !(store_checkpoint.is_none()
             && supported_route::retained_roots_need_checkpoint(plan, initial_inputs))
 }
@@ -119,6 +180,7 @@ fn replay_owned_trace(
     plan: &CompiledWorkflow,
     initial_inputs: &[(SlotIdx, SlotValue, Taint)],
     store_checkpoint: Option<&ValueStoreCheckpointV1>,
+    rewind_points: &[RetryRewindPoint],
 ) -> RecoveryResult<(
     RunFrame,
     vb_core::ValueStore,
@@ -130,6 +192,7 @@ fn replay_owned_trace(
         &TraceReplayInput {
             initial_inputs,
             store_checkpoint,
+            rewind_points,
             mode: TraceReplayMode::OwnedArena,
         },
     )

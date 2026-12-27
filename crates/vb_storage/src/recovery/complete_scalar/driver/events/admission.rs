@@ -19,7 +19,6 @@ impl Driver<'_> {
             | E::GateDecisionEvent { .. }
             | E::GateOpenedBoundEvent { .. }
             | E::GateDecisionBoundEvent { .. }
-            | E::RetryCheckpoint { .. }
                 if self.accepted =>
             {
                 Ok(())
