@@ -90,7 +90,31 @@ fn kani_past_schema_version() {
     ));
 }
 
+// Kani #2 cannot execute CPUID inline assembly. Advertise no optional
+// features to exercise crc32c's real software path. SIMD is not covered.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn no_cpu_features(_: u32, _: u32) -> std::arch::x86_64::CpuidResult {
+    std::arch::x86_64::CpuidResult {
+        eax: 0,
+        ebx: 0,
+        ecx: 0,
+        edx: 0,
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+const _: fn(u32, u32) -> std::arch::x86_64::CpuidResult = no_cpu_features;
+
+// The 56-byte CRC input splits into at most seven leading bytes,
+// seven aligned u64 words and seven trailing bytes. Each loop
+// needs at most seven visits plus its exit check.
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_bad_crc() {
     let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
     header[0..4].copy_from_slice(&EXPECTED_MAGIC.to_le_bytes());
@@ -105,7 +129,13 @@ fn kani_bad_crc() {
     assert!(matches!(result, Err(JournalError::HeaderChecksumMismatch)));
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_arbitrary_header_60_bytes() {
     let header: [u8; RECORD_HEADER_BYTES] = kani::any();
     let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
@@ -127,7 +157,13 @@ fn kani_arbitrary_header_60_bytes() {
     }
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_decode_header_exhaustive_error_coverage() {
     let header: [u8; RECORD_HEADER_BYTES] = kani::any();
     let length: usize = kani::any();
