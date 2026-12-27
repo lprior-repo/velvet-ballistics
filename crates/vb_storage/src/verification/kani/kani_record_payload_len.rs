@@ -2,135 +2,68 @@
 
 use crate::codec::header::decode_record_header;
 use crate::constants::{
-    CRC_OFFSET, CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES, RECORD_HEADER_LEN,
+    CURRENT_SCHEMA_VERSION, MAGIC_WORKFLOW_SOURCE, RECORD_HEADER_BYTES, RECORD_HEADER_LEN,
 };
 use crate::error::JournalError;
-use crate::records::RecordKind;
+
+fn check_length(len: u32, max: u32) {
+    let mut header = [0; RECORD_HEADER_BYTES];
+    header[..4].copy_from_slice(&MAGIC_WORKFLOW_SOURCE.to_le_bytes());
+    header[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
+    header[6..8].copy_from_slice(&crate::RecordKind::WorkflowSource.id().to_le_bytes());
+    header[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
+    header[12..16].copy_from_slice(&len.to_le_bytes());
+
+    let result = decode_record_header(&header, MAGIC_WORKFLOW_SOURCE, max);
+    if len <= max {
+        // The unsealed header can only fail the checksum after passing the length gate.
+        match result {
+            Ok(decoded) => assert_eq!(decoded.payload_len, len),
+            Err(JournalError::HeaderChecksumMismatch) => {}
+            Err(_) => panic!("valid payload length rejected before checksum"),
+        }
+    } else {
+        assert!(matches!(
+            result,
+            Err(JournalError::PayloadTooLarge { len: actual, max: limit })
+                if actual == len && limit == max
+        ));
+    }
+}
 
 #[kani::proof]
 fn kani_record_payload_len_within_max() {
-    let expected_magic: u32 = 0x5650424Cu32;
-    let max_payload: u32 = 1024;
-    let payload_len: u32 = 512;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&payload_len.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, max_payload);
-    match result {
-        Ok(_) => kani::assert(true, "payload within max accepted"),
-        Err(JournalError::PayloadTooLarge { .. }) => {
-            kani::assert(false, "payload within max should not be rejected")
-        }
-        Err(_) => kani::assert(true, "payload within max passes length check"),
+    let len: u32 = kani::any();
+    let max: u32 = kani::any();
+    if len <= max {
+        check_length(len, max);
     }
 }
 
 #[kani::proof]
 fn kani_record_payload_len_exceeds_max() {
-    let expected_magic: u32 = 0x5650424Cu32;
-    let max_payload: u32 = 1024;
-    let payload_len: u32 = 2048;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&payload_len.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, max_payload);
-    kani::assert(result.is_err(), "payload exceeding max should return error");
-
-    if let Err(JournalError::PayloadTooLarge { len, max }) = result {
-        kani::assert(len == payload_len, "len matches");
-        kani::assert(max == max_payload, "max matches");
+    let len: u32 = kani::any();
+    let max: u32 = kani::any();
+    if len > max {
+        check_length(len, max);
     }
 }
 
 #[kani::proof]
 fn kani_record_payload_len_exactly_over_max() {
-    let expected_magic: u32 = 0x5650424Cu32;
-    let max_payload: u32 = 100;
-    let payload_len: u32 = 101;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&payload_len.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, max_payload);
-    kani::assert(
-        result.is_err(),
-        "payload exactly over max should return error",
-    );
-}
-
-#[kani::proof]
-fn kani_record_payload_len_exactly_at_max() {
-    let expected_magic: u32 = 0x5650424Cu32;
-    let max_payload: u32 = 100;
-    let payload_len: u32 = 100;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&payload_len.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, max_payload);
-    match result {
-        Ok(_) => kani::assert(true, "payload at max accepted"),
-        Err(JournalError::PayloadTooLarge { .. }) => {
-            kani::assert(false, "payload at max should not be rejected")
-        }
-        Err(_) => kani::assert(true, "payload at max passes length check"),
+    let max: u32 = kani::any();
+    if let Some(len) = max.checked_add(1) {
+        check_length(len, max);
     }
 }
 
 #[kani::proof]
+fn kani_record_payload_len_exactly_at_max() {
+    let max = kani::any();
+    check_length(max, max);
+}
+
+#[kani::proof]
 fn kani_record_payload_len_rejects_nonzero_when_max_zero() {
-    let expected_magic: u32 = 0x5650424Cu32;
-    let max_payload: u32 = 0;
-    let payload_len: u32 = 1;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&payload_len.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, max_payload);
-    kani::assert(
-        result.is_err(),
-        "non-zero payload with zero max should return error",
-    );
+    check_length(kani::any(), 0);
 }
