@@ -35,6 +35,13 @@ with Path("kani-gate.tsv").open() as manifest:
             args.extend(["--solver", "z3"])
         if row["stubbing"] == "yes":
             args.extend(["-Z", "stubbing"])
+        if (crate, name) == ("vb_expr", "expr_proofs::scalar_ops::verify_div_remaining_operand_pairs"):
+            # Kani rejects the intermediate IEEE NaN before the evaluator
+            # can convert it to NonFiniteFloat. Exercise those inputs in Rust.
+            selected.append([
+                "cargo", "test", "--locked", "-p", "vb_expr", "--lib",
+                "expr_eval::implementation::tests::zero_division_operand_matrix", "--", "--exact",
+            ])
         selected.append(args)
 if not selected:
     sys.exit(f"missing {sys.argv[1]} Kani gate entries")
@@ -42,4 +49,10 @@ env = os.environ.copy()
 if sys.argv[1] == "nightly":
     env.setdefault("KANI_TIMEOUT_SECONDS", "1800")
 for args in selected:
-    subprocess.run(args, check=True, env=env)
+    if args[0] == "cargo":
+        result = subprocess.run(args, check=True, env=env, stdout=subprocess.PIPE, text=True)
+        print(result.stdout, end="")
+        if "test result: ok. 1 passed;" not in result.stdout:
+            sys.exit("missing zero-division matrix")
+    else:
+        subprocess.run(args, check=True, env=env)
