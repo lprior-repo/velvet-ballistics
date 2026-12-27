@@ -162,10 +162,10 @@ vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::publish_journ
 vb_runtime/shard/impl_parts/chunk_001/run_slots.rs::Shard::reserve_journal_attempt_slot	bound	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	0d2cb027d2531378
 vb_storage/recovery/complete_scalar/driver/rewind.rs	bound	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	4	efe2bfab5f46cdf3
 vb_storage/journal/startup_discovery.rs	bound	StartupDiscovery	startup_discovery_matches_every_tlc_row	-	4	40f48f1e5e46b587
-vb_runtime/runtime/startup_recovery.rs	bound	StartupIsolation	ipc_serve::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	fc259286af7da4e9
-vb_runtime/shard/lifecycle/chunk_001/recover_forget.rs	bound	StartupIsolation	ipc_serve::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	c7cee342bfa023c6
-velvet_ballistics/ipc_serve/startup	bound	StartupIsolation	ipc_serve::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	10	5d95ca7328805902
-velvet_ballistics/ipc_serve.rs::IpcJournalService::serve_waiting	bound	StartupIsolation	ipc_serve::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	78b3fe7e414613a6
+vb_runtime/runtime/startup_recovery.rs	bound	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	fc259286af7da4e9
+vb_runtime/shard/lifecycle/chunk_001/recover_forget.rs	bound	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	c7cee342bfa023c6
+velvet_ballistics/ipc_serve/startup	bound	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	10	5d95ca7328805902
+velvet_ballistics/ipc_serve.rs::IpcJournalService::serve_waiting	bound	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	78b3fe7e414613a6
 vb_runtime/frame_pool/shapes.rs	excluded	-	-	no TLA+ model: which idle frames stay allocated; both bounds are proved in verification/verus/frame_pool_keep.rs	4	76a359c8e3e0c8bf
 vb_core/engine/signals.rs::StepBudget::charge	excluded	-	-	no TLA+ model: charges long lists against the drive budget; the subtraction is proved in verification/verus/step_budget.rs	1	163fabdf17a2d17f
 vb_runtime/runtime/readiness.rs	excluded	-	-	hands the notice of a dropped command to the server log; the trace ring that holds it is bound	1	04d35183aa9b1365
