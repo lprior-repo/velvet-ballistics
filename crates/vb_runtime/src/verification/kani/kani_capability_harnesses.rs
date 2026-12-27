@@ -4,6 +4,7 @@ use crate::admission::{
     AcceptedArtifactStore, AdmissionError, AlwaysPresentArtifactStore, ArtifactEnvelopeError,
     REQUIRED_GATE_COUNT, admit_artifact_run, check_capability,
 };
+use kani_support::fixed_random_state;
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, RunId, WorkflowDigest};
 use vb_core::policy::RuntimePolicy;
@@ -85,7 +86,9 @@ mod kani_capability_harnesses {
         )
     }
 
+    // Kani #5101: fixed hash keys. No assertion depends on map iteration order.
     #[kani::proof]
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn strict_admission_invalid_artifact_cases_reject() {
         let missing = strict_admission_with_store(&MissingAcceptedArtifactStore);
         kani::assert(
@@ -129,7 +132,9 @@ mod kani_capability_harnesses {
         );
     }
 
+    // Kani #5101: fixed hash keys. No assertion depends on map iteration order.
     #[kani::proof]
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn strict_admission_digest_mismatch_rejects_required_blocker() {
         let requested_digest = WorkflowDigest::from_bytes([0x11; 32]);
         let stored_digest = WorkflowDigest::from_bytes([0x22; 32]);
@@ -149,7 +154,9 @@ mod kani_capability_harnesses {
         );
     }
 
+    // Kani #5101: fixed hash keys. No assertion depends on map iteration order.
     #[kani::proof]
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn strict_legacy_presence_only_bypass_rejects_required_blocker() {
         let digest = WorkflowDigest::from_bytes([0x33; 32]);
         let store = MissingAcceptedArtifactStore;
