@@ -44,6 +44,8 @@ fn kani_boundary_layer_no_fabricate() {
 }
 
 #[kani::proof]
+// memcmp checks the 24 bytes of storage_event_conversion and exits.
+#[kani::unwind(25)]
 fn kani_dispatch_no_fabricate() {
     let event = boundary(RunId::new(kani::any()));
     let seq = EventSeq::new(kani::any());
