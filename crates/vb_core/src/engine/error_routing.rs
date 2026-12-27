@@ -54,6 +54,17 @@ fn error_code_string(error: &EngineError) -> Box<str> {
         .unwrap_or_else(|| engine_error_static_code(error).into())
 }
 
+/// Whether the engine sends a failure of this kind of step to the handler of its node. A
+/// failed action is reported by its worker, and a failure of the other two ends the run.
+#[must_use]
+pub const fn routes_step_failure(kind: &crate::workflow::CompiledNodeKind) -> bool {
+    use crate::workflow::CompiledNodeKind as K;
+    !matches!(
+        kind,
+        K::Do { .. } | K::RetryCheck { .. } | K::ErrorHandler { .. }
+    )
+}
+
 pub fn route_error_handler(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,

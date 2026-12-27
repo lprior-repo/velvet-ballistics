@@ -1,6 +1,7 @@
+use crate::limits::MAX_VALUE_DEPTH;
 use crate::root_bundle::errors::{ArenaNode, OwnedRootBundleError};
 use crate::value::{Taint, join_taint};
-use crate::value_store::ValueStoreCheckpointV1;
+use crate::value_store::{ValueStoreCheckpointV1, height_over};
 
 use super::arena::{invariant, node_of};
 use super::cursor;
@@ -153,12 +154,11 @@ fn push_container(
     stack: &mut Vec<Frame>,
     child_node: ArenaNode,
 ) -> Result<(), OwnedRootBundleError> {
-    if stack.len() >= 64 {
-        return Err(OwnedRootBundleError::GraphDepth {
-            node: child_node,
-            depth: 65,
-        });
-    }
+    let open = u32::try_from(stack.len()).map_err(|_| invariant())?;
+    height_over(open, MAX_VALUE_DEPTH).ok_or(OwnedRootBundleError::GraphDepth {
+        node: child_node,
+        depth: open.saturating_add(1),
+    })?;
 
     init_root_stack(graph, child_node)?;
     stack.push(Frame::new(child_node));

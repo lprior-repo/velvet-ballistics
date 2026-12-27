@@ -1,40 +1,74 @@
 #![forbid(unsafe_code)]
 
 use super::{CoreError, CoreResult, RunFrame, StepIdx, StepState};
-use crate::workflow::CompiledWorkflow;
+use crate::engine::{LaneRearm, lane_rearm};
+use crate::workflow::{CompiledNodeKind, CompiledWorkflow};
 
-fn unauthorized() -> CoreError {
-    CoreError::InvalidCompiledWorkflow {
-        reason: "handled lane failure lacks an in-lane recovery",
+impl RunFrame {
+    /// Re-arms a concurrent for_each lane once `lane_end` has sent the run back to the lane
+    /// body for the next item. The live driver and the journal replay both call this.
+    ///
+    /// # Errors
+    /// Refuses, and changes nothing, if a step of the lane failed and no handler inside the
+    /// lane recovered it.
+    pub fn rearm_concurrent_lane(
+        &mut self,
+        plan: &CompiledWorkflow,
+        lane_end: StepIdx,
+    ) -> CoreResult<()> {
+        let Some(body) = lane_body(plan, lane_end)? else {
+            return Ok(());
+        };
+        if self.pc() != body || body > lane_end {
+            return Ok(());
+        }
+        // A handler can sit before the step that failed, so every decision reads the states
+        // as they were on entry.
+        let mut rearmed = Vec::new();
+        for raw in body.get()..=lane_end.get() {
+            let step = StepIdx::new(raw);
+            if self.lane_decision(plan, step, body, lane_end)? == LaneRearm::Pending {
+                rearmed.push(step);
+            }
+        }
+        rearmed.into_iter().try_for_each(|step| self.rearm(step))
+    }
+
+    fn lane_decision(
+        &self,
+        plan: &CompiledWorkflow,
+        step: StepIdx,
+        body: StepIdx,
+        lane_end: StepIdx,
+    ) -> CoreResult<LaneRearm> {
+        let state = self.step_state(step)?;
+        // The body is re-armed when the next item enters it.
+        if step == body && state == StepState::Succeeded {
+            return Ok(LaneRearm::Keep);
+        }
+        let handled = state == StepState::Failed
+            && self.recovered_by_handler(plan, step, |_, handler| {
+                body <= handler && handler <= lane_end
+            })?;
+        match lane_rearm(state, handled) {
+            LaneRearm::Refuse => Err(CoreError::InternalInvariantViolation {
+                reason: "unhandled failure inside a concurrent lane".into(),
+            }),
+            decision => Ok(decision),
+        }
     }
 }
 
-impl RunFrame {
-    /// Re-arms a failure inside the concurrent lane `[body, lane_end]` whose handler
-    /// has already run inside that same lane. Any other failure is refused.
-    pub fn rearm_handled_lane_failure(
-        &mut self,
-        plan: &CompiledWorkflow,
-        body: StepIdx,
-        lane_end: StepIdx,
-        failed: StepIdx,
-    ) -> CoreResult<()> {
-        if body > failed || failed > lane_end || self.step_state(failed)? != StepState::Failed {
-            return Err(unauthorized());
-        }
-        let handler = plan
-            .node(failed)
-            .and_then(|node| node.routing.error.handler())
-            .ok_or_else(unauthorized)?;
-        if handler < body || handler > lane_end || self.step_state(handler)? != StepState::Succeeded
-        {
-            return Err(unauthorized());
-        }
-        let state = self
-            .states
-            .get_mut(failed.as_usize())
-            .ok_or(CoreError::StepStateOutOfBounds { step: failed })?;
-        *state = StepState::Pending;
-        Ok(())
-    }
+fn lane_body(plan: &CompiledWorkflow, lane_end: StepIdx) -> CoreResult<Option<StepIdx>> {
+    let node = |step| {
+        plan.node(step)
+            .ok_or(CoreError::InvalidProgramCounter { step })
+    };
+    let CompiledNodeKind::ConcurrentLaneEnd { owner, .. } = node(lane_end)?.kind else {
+        return Ok(None);
+    };
+    Ok(match node(owner)?.kind {
+        CompiledNodeKind::ForEachConcurrentStart { body, .. } => Some(body),
+        _ => None,
+    })
 }

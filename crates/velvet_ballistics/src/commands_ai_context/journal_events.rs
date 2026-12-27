@@ -22,14 +22,17 @@ fn ai_event_to_json(
     match (event, value) {
         (
             vb_storage::JournalEvent::SlotWrittenEvent {
-                slot, value: bytes, ..
+                slot,
+                value: bytes,
+                extra,
+                ..
             },
             Value::Object(object),
         ) => Value::Object(Map::from_iter(object.into_iter().chain([
             ("slot".to_string(), Value::from(slot.get())),
             (
                 "value".to_string(),
-                redacted_slot_value(*slot, bytes.as_ref(), snapshot),
+                redacted_slot_value(*slot, bytes.as_ref(), extra.as_deref(), snapshot),
             ),
         ]))),
         (_, value) => value,
@@ -39,9 +42,12 @@ fn ai_event_to_json(
 pub(crate) fn redacted_slot_value(
     slot: vb_core::SlotIdx,
     value: Option<&Vec<u8>>,
+    extra: Option<&[u8]>,
     snapshot: Option<&vb_storage::RunSnapshot>,
 ) -> Value {
-    if slot_is_secret_or_derived(slot, snapshot) {
+    if slot_is_secret_or_derived(slot, snapshot)
+        || crate::commands_diff::slot_value_is_hidden(extra)
+    {
         return Value::String("[REDACTED]".to_string());
     }
     value.map_or(Value::Null, |bytes| {
@@ -226,5 +232,35 @@ fn event_to_json(event: &vb_storage::JournalEvent) -> Value {
             serde_json::json!({"type": "RunAnswered", "run": run.get(), "slot_idx": slot_idx.get(), "answer": format!("{:?}", answer), "timestamp": timestamp.to_rfc3339()})
         }
         _ => serde_json::json!({"type": "Unknown"}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ai_journal_events;
+
+    #[test]
+    fn ai_packet_hides_a_number_the_journal_marks_secret() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let value = postcard::to_allocvec(&vb_core::SlotValue::I64(471_101))?;
+        let secret = vb_storage::encode_slot_written_extra(vb_core::Taint::Secret, None)
+            .map_err(|error| format!("{error:?}"))?;
+        let event = vb_storage::JournalEvent::SlotWrittenEvent {
+            run: vb_core::RunId::new(1),
+            seq: vb_storage::EventSeq::new(1),
+            slot: vb_core::SlotIdx::ZERO,
+            value: Some(value),
+            extra: Some(secret),
+            attempt: 1,
+        };
+        let packet = ai_journal_events(&[event], None);
+        let shown = packet
+            .first()
+            .and_then(|row| row.get("value"))
+            .and_then(serde_json::Value::as_str);
+        if shown != Some("[REDACTED]") {
+            return Err(format!("secret number printed: {shown:?}").into());
+        }
+        Ok(())
     }
 }

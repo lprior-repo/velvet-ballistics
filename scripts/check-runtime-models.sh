@@ -489,12 +489,13 @@ INVARIANT NoSelfApproval
 INVARIANT OutcomeMatchesKernel
 CFG
 
-check_model LaneRearm 549 468 vb_core/tests/fixtures/lane_rearm.txt <<'CFG'
+check_model LaneRearm 1452 726 vb_core/tests/fixtures/lane_rearm.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Items = 3
 INVARIANT TypeOK
-INVARIANT RearmedLaneClean
-INVARIANT RunFailsOnlyUnhandled
+INVARIANT OnlyUnhandledFailuresEndTheRun
+INVARIANT NextItemStartsClean
+INVARIANT EveryItemEnds
 PROPERTY Progress
 CFG
 
@@ -514,16 +515,12 @@ PROPERTIES
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model StartupDiscovery 1029 686 vb_storage/tests/fixtures/startup_discovery.txt <<'CFG'
+check_model StartupDiscovery 968 726 vb_storage/tests/fixtures/startup_discovery.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    Runs = {1, 2, 3}
     MaxRows = 6
     Rule = "new"
-INVARIANT TypeOK
-INVARIANT RefusalImpliesLiveOverflow
-INVARIANT CompleteWhenAccepted
-INVARIANT OverRunsAreFree
+INVARIANTS TypeOK HealthyRunsAreServed StopNamesNoRun EveryRunIsNamed
 PROPERTY Progress
 CFG
 
@@ -532,24 +529,116 @@ SPECIFICATION Spec
 INVARIANT Agree
 CFG
 
-check_model DeliverySettlement 71 30 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
+check_model DeliverySettlement 93 37 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK DropWroteNothing OnlyFaultStops FinishedRunsHaveARow
-PROPERTY QueueDrains
+INVARIANTS TypeOK DropWroteNothing EndedMeansOver OnlyALiveRunStops FinishedRunsHaveARow
+PROPERTIES DeadRunsAreNotQueued QueueDrains
 CFG
 
-check_model StartupIsolation 3923 2359 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
+check_model StartupIsolation 24938 13310 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
 SPECIFICATION Spec
-CONSTANT Runs = {r1, r2, r3}
-INVARIANTS TypeOK StopHasACause Isolation ExpiryHappensOnce
+CONSTANTS Runs = {r1, r2, r3} Places = 1 WaitLimit = 1 Rule = "new"
+INVARIANTS TypeOK StopNamesNoRun HealthyRunsAreKept RefusedRunsAreNamed ExpiryHappensOnce
+PROPERTIES Progress WaitingRunsGetIn
+CFG
+
+check_model ListenerAccept 2818 770 vb_ipc/tests/fixtures/listener_accept.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS Clients = 3 Faults = 2 Budget = 2
+INVARIANTS TypeOK NothingForgotten StopsOnlyWhenBroken WaitsWhileRefused
+PROPERTY Served
+CFG
+
+check_model FailureRouting 384 192 workspace_tests/tests/fixtures/failure_routing.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT OnlyUnhandledFailuresEndTheRun
+INVARIANT ChargedForItsHistory
+INVARIANT HandlerRunsOnFailureOnly
+PROPERTY Completes
+CFG
+
+check_model TickTurns 633 346 vb_runtime/tests/fixtures/tick_turns.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Patience = 8
+INVARIANTS TypeOK GiveWayBound
+PROPERTIES WorkConserving NoClassStarves
+CFG
+
+check_model ShutdownDrain 372 291 vb_runtime/tests/fixtures/shutdown_drain.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS Room = 2 MaxCommands = 2
+INVARIANTS TypeOK NoCommandIsLost NoRowIsLost AllRanWhenStopped
+PROPERTY Stops
+CFG
+
+check_model ConnectionLifecycle 7729 2696 vb_ipc/tests/fixtures/connection_lifecycle.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS Peers = {p1, p2, p3} Table = 2 Limit = 2
+INVARIANTS TypeOK FrameBounded HeardBeforeDisplaced
+PROPERTIES NobodyTurnedAway TakenIn
+CFG
+
+check_model ValueLedger 11731 2746 vb_runtime/tests/fixtures/value_ledger.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+  Runs = {1, 2, 3}
+  Bound = 3
+  Limit = 6
+  Sizes = {1, 2}
+INVARIANT TypeOK
+INVARIANT MemoryFits
+INVARIANT NoneLost
+INVARIANT NothingLeaks
+PROPERTY FailsAlone
 PROPERTY Progress
 CFG
 
-check_model ListenerAccept 1017 288 vb_ipc/tests/fixtures/listener_accept.txt <<'CFG'
+check_model RetryAttemptRecovery 1073 784 vb_runtime/tests/fixtures/retry_attempt_recovery.txt <<'CFG'
 SPECIFICATION Spec
-CONSTANTS Clients = 3 Faults = 2
-INVARIANTS TypeOK NothingForgotten
-PROPERTY Served
+CONSTANTS
+    Steps = 2
+    Attempts = 3
+    Crashes = 2
+INVARIANTS
+    TypeOK
+    RecoveredIsLive
+    NoStaleAttempt
+    OneTicket
+PROPERTY Progress
+CFG
+
+check_model TerminalCommit 7358 4244 vb_runtime/tests/fixtures/terminal_commit.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    MaxFence = 3
+    MaxCrashes = 2
+INVARIANTS
+    TypeOK
+    FailedIsRetryable
+    WithheldHasReason
+    NoAbsentQuota
+    RefusalKeepsRun
+PROPERTIES
+    FencesGrow
+    FailureEnds
+CFG
+
+check_model TickRowBudget 18158 1732 vb_runtime/tests/fixtures/tick_row_budget.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Cap = 14
+    Worst = 6
+    Trailer = 4
+    MaxRoom = 19
+    Work = 3
+INVARIANTS
+    TypeOK
+    BatchFits
+    BufferFits
+PROPERTY
+    Finishes
+CHECK_DEADLOCK FALSE
 CFG
 
 if [[ $mode == --update-fixture ]]; then

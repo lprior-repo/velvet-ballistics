@@ -203,3 +203,55 @@ fn failed_owned_shutdown_reports_wire_error_and_typed_storage_failure() -> TestR
     check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 1);
     Ok(())
 }
+
+/// Clients were told these commands were accepted. No socket is ready, so only
+/// the engine's own backlog can keep the turns short.
+#[test]
+fn a_backlog_is_worked_off_without_waiting_for_the_socket() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let service = service(&dir)?;
+    let mut server = vb_ipc::server::IpcServer::bind(&dir.path().join("s"))?;
+    let mut runtime = vb_runtime::runtime::Runtime::new_for_tests_and_benchmarks_only(
+        NonZeroUsize::MIN,
+        vb_runtime::shard::ShardConfig::default(),
+    )?;
+    let mut resolver = StorageWorkflowResolver {
+        journal: Arc::clone(&service.journal),
+        available_names: Default::default(),
+    };
+    for correlation in 0..40 {
+        runtime.inspect_run(vb_core::RunId::new(9), correlation)?;
+    }
+    let wait = std::time::Duration::from_millis(100);
+    let started = std::time::Instant::now();
+    for _ in 0..40 {
+        check_condition!(service.turn(&mut server, &mut runtime, &mut resolver, Some(wait))?);
+    }
+    check_condition!(started.elapsed() < std::time::Duration::from_secs(2));
+    let waiting = runtime
+        .collect_metrics()
+        .shards
+        .iter()
+        .map(|s| s.command_queue_depth)
+        .sum::<u32>();
+    check_assert_eq!(waiting, 0);
+    let idle = std::time::Instant::now();
+    check_condition!(service.turn(&mut server, &mut runtime, &mut resolver, Some(wait))?);
+    check_condition!(idle.elapsed() >= wait);
+    Ok(())
+}
+
+#[test]
+fn a_turn_waits_for_the_next_work_of_the_engine_at_most() -> TestResult {
+    use std::time::{Duration, Instant};
+    let limit = Duration::from_millis(100);
+    let now = Instant::now();
+    let after = |millis| now.checked_add(Duration::from_millis(millis));
+    let later = now.checked_add(limit).ok_or("clock")?;
+    check_assert_eq!(turn_wait(limit, now, None), limit);
+    check_assert_eq!(turn_wait(limit, now, Some(now)), Duration::ZERO);
+    check_assert_eq!(turn_wait(limit, later, Some(now)), Duration::ZERO);
+    check_assert_eq!(turn_wait(limit, now, after(30)), Duration::from_millis(30));
+    check_assert_eq!(turn_wait(limit, now, after(500)), limit);
+    Ok(())
+}

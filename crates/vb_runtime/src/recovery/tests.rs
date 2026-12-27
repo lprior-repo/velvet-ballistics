@@ -1178,3 +1178,31 @@ fn classify_full_recovery_rejects_out_of_range_boundary_seq() {
     assert!(timer_state.pending_timers);
     assert!(!timer_state.is_resumable());
 }
+
+#[test]
+fn recovery_restores_the_highest_journaled_fence() {
+    let run = RunId::new(27_006);
+    let ticket = |fencing_token: u64| vb_core::ActionTicket {
+        run,
+        step: StepIdx::ZERO,
+        seq: vb_core::SeqNo::new(0),
+        action: ActionId::new(0),
+        run_attempt: 1,
+        attempt: 1,
+        idempotency_key: 0,
+        capacity: 1,
+        fencing_token,
+    };
+    let scheduled =
+        |fencing_token: u64, seq: u64| vb_storage::JournalEvent::ActionScheduledTicket {
+            run,
+            seq: EventSeq::new(seq),
+            ticket: ticket(fencing_token),
+            input: SlotIdx::ZERO,
+            output: SlotIdx::new(1),
+            action_abi_digest: WorkflowDigest::from_bytes([0_u8; 32]),
+        };
+    let events = [scheduled(1, 0), scheduled(2, 1)];
+    assert_eq!(super::recover_highest_fencing_token(&events), 2);
+    assert_eq!(super::recover_highest_fencing_token(&[]), 0);
+}

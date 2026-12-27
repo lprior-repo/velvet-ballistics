@@ -74,6 +74,7 @@ impl Shard {
         let next = Self::checked_next_seq(seq)?;
         self.reserve_journal_sequence_slot(run)?;
         let event_bytes = Self::gate_decision_bound_event_bytes(&record, seq)?;
+        Self::check_gate_decision_size(record.record.gate, event_bytes)?;
         let projected = self.projected_bound_gate_bytes(run, record.record.gate, event_bytes)?;
         if self.bound_gate_journal_exceeds_budget(run, projected)? {
             return Err(crate::RuntimeError::GateJournalBudgetExceeded {
@@ -93,21 +94,17 @@ impl Shard {
     pub(crate) fn append_bound_gate_failure_strict(
         &mut self,
         record: vb_core::manual_gate::BoundGateOutcomeRecord,
-    ) -> crate::RuntimeResult<Option<u64>> {
+    ) -> crate::RuntimeResult<Option<crate::shard::RunState>> {
         if !record.is_structurally_valid() {
             return Err(crate::RuntimeError::InvalidGateDecisionRecord);
         }
-        self.append_gate_failure_pair(
+        self.append_gate_failure(
             record.record.run,
             record.record.gate,
             record,
             Self::gate_decision_bound_event_bytes,
-            |journal, record, seq, attempt| {
-                let run_failed = crate::journal::RuntimeJournalEvent::RunFailed {
-                    run: record.record.run,
-                    attempt,
-                };
-                journal.append_gate_decision_bound_failing_run_strict(record, seq, run_failed)
+            |journal, record, seq, failure| {
+                journal.append_gate_decision_bound_failing_run_strict(record, seq, failure)
             },
         )
     }
@@ -131,7 +128,7 @@ impl Shard {
     }
 
     #[cold]
-    fn gate_decision_bound_event_bytes(
+    pub(crate) fn gate_decision_bound_event_bytes(
         record: &vb_core::manual_gate::BoundGateOutcomeRecord,
         seq: vb_storage::EventSeq,
     ) -> crate::RuntimeResult<u64> {

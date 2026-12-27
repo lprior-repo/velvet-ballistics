@@ -21,7 +21,7 @@ pub use crate::workflow::CompiledWorkflow;
 pub use action_failure_route::find_error_handler_for_failure;
 pub use error_routing::{
     ErrorHandlerOutcome, ErrorSlotData, abandon_together_scopes, abandoned_together_count,
-    route_error_handler,
+    route_error_handler, routes_step_failure,
 };
 pub use expr_eval::eval_accessor;
 pub use expr_eval::eval_accessor_with_store;
@@ -33,6 +33,7 @@ pub use object_list::build_list as build_list_impl;
 pub use object_list::build_object;
 pub use object_list::build_object as build_object_impl;
 pub use run_loop::{drive_deterministic, run_until_blocked};
+pub use signals::{ChainStep, chain_step};
 pub use signals::{EngineSignal, LaneRearm, StepBudget, lane_rearm};
 pub use step::{
     journal_action_suspended, record_requested_mark, resume_action_completion,

@@ -28,6 +28,7 @@ include!("lifecycle/chunk_001/resume.rs");
 include!("lifecycle/chunk_001/recover.rs");
 include!("lifecycle/chunk_001/recover_artifact.rs");
 include!("lifecycle/chunk_001/recover_quota.rs");
+include!("lifecycle/chunk_001/recover_forget.rs");
 include!("lifecycle/chunk_001/open_wait_restore.rs");
 include!("lifecycle/chunk_001/resume_helpers.rs");
 include!("lifecycle/chunk_001/completion.rs");
@@ -87,9 +88,14 @@ mod tests {
     }
     include!("lifecycle_tests/secret_recovery_tests.rs");
     include!("lifecycle_tests/lifetime_clock_regressions.rs");
+    include!("lifecycle_tests/fix_e_terminal_commit.rs");
     include!("lifecycle_tests/legacy_completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/cancel_kill_refusal_tests.rs");
+    #[cfg(not(kani))]
+    mod terminal_commit_model {
+        include!("lifecycle_tests/terminal_commit_model.rs");
+    }
     #[cfg(not(kani))]
     mod terminal_model {
         include!("lifecycle_tests/terminal_model.rs");
@@ -97,6 +103,10 @@ mod tests {
     #[cfg(not(kani))]
     mod delivery_model {
         include!("lifecycle_tests/delivery_model.rs");
+    }
+    #[cfg(not(kani))]
+    mod dropped_delivery_tests {
+        include!("lifecycle_tests/dropped_delivery_tests.rs");
     }
     #[cfg(not(kani))]
     mod resume_model {
@@ -118,6 +128,7 @@ mod tests {
     include!("lifecycle_tests/chunk_013.rs");
     include!("lifecycle_tests/chunk_014.rs");
     include!("lifecycle_tests/stale_run_attempt_tests.rs");
+    include!("lifecycle_tests/unstartable_step_tests.rs");
 
     mod strict_policy_sequence {
         include!("lifecycle_tests/strict_policy_sequence.rs");
@@ -138,5 +149,9 @@ mod tests {
 
     mod gate_bound_submission {
         include!("lifecycle_tests/gate_bound_submission.rs");
+    }
+
+    mod tick_row_budget {
+        include!("lifecycle_tests/tick_row_budget.rs");
     }
 }

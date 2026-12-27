@@ -71,12 +71,12 @@ impl RuntimeJournal for PolicyTamperJournal {
         &self,
         record: BoundGateOutcomeRecord,
         seq: EventSeq,
-        run_failed: RuntimeJournalEvent,
+        failure: &[RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
         self.inner.append_gate_decision_bound_failing_run_strict(
             self.tampered(record),
             seq,
-            run_failed,
+            failure,
         )
     }
     fn append_gate_opened_bound_strict(

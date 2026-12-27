@@ -27,7 +27,10 @@ pub(super) fn summary(events: &[JournalEvent]) -> RecoveryRuntimeSummary {
     let mut terminal = None;
     for event in events {
         match event {
-            JournalEvent::StepStarted { .. } => steps_started = steps_started.saturating_add(1),
+            JournalEvent::StepStarted { .. } => {
+                steps_started = steps_started.saturating_add(1);
+                terminal = None;
+            }
             JournalEvent::StepSucceeded { .. } => {
                 steps_succeeded = steps_succeeded.saturating_add(1);
             }
@@ -76,6 +79,12 @@ pub(super) fn summary(events: &[JournalEvent]) -> RecoveryRuntimeSummary {
         slots_written,
         terminal,
     }
+}
+
+/// Counts the rows of a history that replay or another proof has accepted.
+#[must_use]
+pub fn summarize_replayed_events(events: &[JournalEvent]) -> RecoveryRuntimeSummary {
+    summary(events)
 }
 
 pub(super) fn pending_actions(events: &[JournalEvent]) -> Vec<RecoveredPendingAction> {

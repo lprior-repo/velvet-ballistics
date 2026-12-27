@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use super::attempt::compute_max_attempt;
+use super::attempt::run_attempt;
 pub use super::attempt::{
     replay_attempt_is_current, replay_attempt_is_stale, replay_attempt_or_default,
     replay_event_has_state_effect, replay_event_is_stale_state_effect, replay_step_order_diverges,
@@ -161,7 +161,7 @@ fn replay_events_in_order(
     expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
 ) -> RecoveryResult<Vec<JournalEvent>> {
     validate_contiguous_sequences(events)?;
-    let max_attempt = compute_max_attempt(events);
+    let max_attempt = run_attempt(events);
     let mut replayed = Vec::new();
     let mut last_step: Option<StepIdx> = None;
     for event in events {
@@ -228,23 +228,25 @@ fn replay_step_started_event(
         }
     };
     if diverges {
-        let previous_step = last_step.unwrap_or(StepIdx::ZERO);
-        let detail = if step < previous_step {
-            format!(
-                "step {} executed before previous step {}",
-                step.get(),
-                previous_step.get()
-            )
-        } else {
-            format!(
-                "step {} is not a control successor of step {}",
-                step.get(),
-                previous_step.get()
-            )
-        };
+        let detail = step_divergence_detail(step, last_step);
         return Err(RecoveryError::ReplayDivergence { step, detail });
     }
     Ok(Some(step))
+}
+
+fn step_divergence_detail(step: StepIdx, last_step: Option<StepIdx>) -> String {
+    let step_number = step.get();
+    match last_step.map(StepIdx::get) {
+        None => {
+            format!("the history starts at step {step_number}, not at the workflow's first step")
+        }
+        Some(previous) if step_number < previous => {
+            format!("step {step_number} executed before previous step {previous}")
+        }
+        Some(previous) => {
+            format!("step {step_number} is not a control successor of step {previous}")
+        }
+    }
 }
 
 pub(crate) fn check_action_abi_digest_against_expected(

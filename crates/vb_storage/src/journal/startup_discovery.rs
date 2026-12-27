@@ -4,263 +4,257 @@ use crate::{
     constants::{
         JOURNAL_KEY_BYTES, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES, PREFIX_RUN_EVENT,
     },
-    headers::decode_scanned_header,
+    headers::{decode_header_of, run_from_header_key},
     journal::FjallJournal,
     keys::decode_storage_key,
-    types::StorageKey,
+    types::{EventSeq, StorageKey},
 };
-use decision::{Charge, charge_for};
+use decision::{RowsVerdict, judge};
 use fjall::Readable;
 use std::num::NonZeroUsize;
-use vb_core::RunId;
+use vb_core::{RunId, RuntimePolicy, WorkflowDigest};
 
 mod decision;
 
-/// Startup discovery bound, stated exactly.
+/// Why a startup scan ended before every stored run was visited.
 ///
-/// Every row of every run is read and fully validated before the first visit, and every run that
-/// has a header or event row is visited, in run order. Only live rows are charged: the header and
-/// event rows of a run that was admitted and whose newest event is not terminal. Never-admitted
-/// runs and finished runs are visited but not charged. `RowLimitExceeded` means live rows exceed
-/// `max_rows`; `ByteLimitExceeded` means the encoded bytes of live rows exceed
-/// `max_encoded_bytes`. Memory is O(1) in the number of runs: one run group is held at a time.
+/// A row that does not decode is not on this list: its key names a run, so it is
+/// reported as [`StartupRunState::Damaged`] for that run alone.
 #[derive(Debug, thiserror::Error)]
 pub enum StartupDiscoveryError<E: std::error::Error + 'static> {
-    #[error("invalid startup discovery limit")]
-    InvalidLimit,
-    #[error("startup discovery exceeds {limit} live rows")]
-    RowLimitExceeded { limit: usize },
-    #[error("startup discovery exceeds {limit} live encoded bytes")]
-    ByteLimitExceeded { limit: usize },
-    #[error("startup discovery allocation failed")]
-    AllocationFailed,
     #[error("startup discovery storage failure: {0}")]
     Storage(#[source] JournalError),
     #[error("startup discovery visitor failure: {0}")]
     Visitor(#[source] E),
 }
 
+/// One stored run, as its header row and event rows describe it.
+#[derive(Debug)]
+pub struct StartupRun {
+    pub run: RunId,
+    pub state: StartupRunState,
+    /// What the run was admitted under, when its admission row decodes.
+    pub admission: Option<StartupAdmission>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StartupAdmission {
+    pub artifact: WorkflowDigest,
+    pub policy: RuntimePolicy,
+}
+
+#[derive(Debug)]
+pub enum StartupRunState {
+    /// At least one row does not decode. The first such error.
+    Damaged(JournalError),
+    /// The newest row that says so ends the run.
+    Over,
+    /// Not over, but larger than one run may be.
+    TooLarge {
+        rows: usize,
+        encoded_bytes: usize,
+    },
+    NeverAdmitted,
+    /// Admitted and unfinished.
+    Live,
+}
+
 impl FjallJournal {
+    /// Visits every run that has a header or event row once, in run order.
+    ///
+    /// The limits hold for one run at a time, never for a sum over runs, and
+    /// memory is one row plus one summary. The scan ends early only when a
+    /// keyspace cannot be read, a key names no run, or the visitor fails.
     pub fn try_for_each_startup_run_bounded<E, F>(
         &self,
-        max_rows: NonZeroUsize,
-        max_encoded_bytes: NonZeroUsize,
-        visit: F,
-    ) -> Result<(), StartupDiscoveryError<E>>
-    where
-        E: std::error::Error + 'static,
-        F: FnMut(RunId) -> Result<(), E>,
-    {
-        self.try_for_each_startup_run_with_snapshot(
-            max_rows,
-            max_encoded_bytes,
-            visit,
-            || self.database.snapshot(),
-            || Ok(()),
-        )
-    }
-
-    fn try_for_each_startup_run_with_snapshot<E, F, S, H>(
-        &self,
-        max_rows: NonZeroUsize,
-        max_encoded_bytes: NonZeroUsize,
+        max_rows_per_run: NonZeroUsize,
+        max_encoded_bytes_per_run: NonZeroUsize,
         mut visit: F,
-        mut make_snapshot: S,
-        mut after_scan: H,
     ) -> Result<(), StartupDiscoveryError<E>>
     where
         E: std::error::Error + 'static,
-        F: FnMut(RunId) -> Result<(), E>,
-        S: FnMut() -> fjall::Snapshot,
-        H: FnMut() -> Result<(), JournalError>,
+        F: FnMut(StartupRun) -> Result<(), E>,
     {
-        let snapshot = make_snapshot();
-        let mut live = LiveBudget::new(max_rows, max_encoded_bytes);
-        self.for_each_run_group(&snapshot, |group| live.charge(group))?;
-        after_scan().map_err(StartupDiscoveryError::Storage)?;
-        self.for_each_run_group(&snapshot, |group| {
-            visit(group.run).map_err(StartupDiscoveryError::Visitor)
+        let limit = RunLimit {
+            rows: max_rows_per_run.get(),
+            encoded_bytes: max_encoded_bytes_per_run.get(),
+        };
+        let mut scan = RunScan::new(self).map_err(StartupDiscoveryError::Storage)?;
+        while let Some(rows) = scan.next_run().map_err(StartupDiscoveryError::Storage)? {
+            visit(rows.describe(limit)).map_err(StartupDiscoveryError::Visitor)?;
+        }
+        Ok(())
+    }
+}
+
+/// The header and event keyspaces of one snapshot. Both are sorted by run id,
+/// so the rows of a run are adjacent and no run list is buffered.
+struct RunScan {
+    headers: fjall::Iter,
+    events: fjall::Iter,
+    next_header: Option<Row>,
+    next_event: Option<Row>,
+}
+
+impl RunScan {
+    fn new(journal: &FjallJournal) -> Result<Self, JournalError> {
+        let snapshot = journal.database.snapshot();
+        let mut headers = snapshot.iter(&journal.run_header);
+        let mut events = snapshot.iter(&journal.events);
+        Ok(Self {
+            next_header: next_header(&mut headers)?,
+            next_event: next_event(&mut events)?,
+            headers,
+            events,
         })
     }
 
-    /// Streams the header and event keyspaces of one snapshot in run order, presenting each run's
-    /// rows as one group. Both keyspaces are sorted by run id, so no run list is buffered.
-    fn for_each_run_group<E, F>(
-        &self,
-        snapshot: &fjall::Snapshot,
-        mut on_group: F,
-    ) -> Result<(), StartupDiscoveryError<E>>
-    where
-        E: std::error::Error + 'static,
-        F: FnMut(RunGroup) -> Result<(), StartupDiscoveryError<E>>,
-    {
-        let mut headers = snapshot.iter(&self.run_header);
-        let mut events = snapshot.iter(&self.events);
-        let mut next_header =
-            next_row(&mut headers, true).map_err(StartupDiscoveryError::Storage)?;
-        let mut next_event =
-            next_row(&mut events, false).map_err(StartupDiscoveryError::Storage)?;
-        while let Some(run) = lowest_run(next_header, next_event) {
-            let mut group = RunGroup::new(run);
-            while let Some(row) = next_header.filter(|row| row.run == run) {
-                group.absorb(row)?;
-                next_header =
-                    next_row(&mut headers, true).map_err(StartupDiscoveryError::Storage)?;
-            }
-            while let Some(row) = next_event.filter(|row| row.run == run) {
-                group.absorb(row)?;
-                next_event =
-                    next_row(&mut events, false).map_err(StartupDiscoveryError::Storage)?;
-            }
-            on_group(group)?;
+    fn next_run(&mut self) -> Result<Option<RunRows>, JournalError> {
+        let Some(run) = lowest_run(self.next_header.as_ref(), self.next_event.as_ref()) else {
+            return Ok(None);
+        };
+        let mut rows = RunRows::new(run);
+        while let Some(row) = self.next_header.take_if(|row| row.run == run) {
+            rows.absorb(row);
+            self.next_header = next_header(&mut self.headers)?;
         }
-        Ok(())
+        while let Some(row) = self.next_event.take_if(|row| row.run == run) {
+            rows.absorb(row);
+            self.next_event = next_event(&mut self.events)?;
+        }
+        Ok(Some(rows))
     }
 }
 
-/// Live-budget accounting. Only the rows of live groups are counted.
-struct LiveBudget {
-    max_rows: usize,
-    max_bytes: usize,
-    rows: usize,
-    bytes: usize,
-}
-
-impl LiveBudget {
-    fn new(max_rows: NonZeroUsize, max_bytes: NonZeroUsize) -> Self {
-        Self {
-            max_rows: max_rows.get(),
-            max_bytes: max_bytes.get(),
-            rows: 0,
-            bytes: 0,
-        }
-    }
-
-    fn charge<E: std::error::Error + 'static>(
-        &mut self,
-        group: RunGroup,
-    ) -> Result<(), StartupDiscoveryError<E>> {
-        if charge_for(group.has_admission, group.is_terminal) == Charge::Free {
-            return Ok(());
-        }
-        self.rows = self
-            .rows
-            .checked_add(group.rows)
-            .ok_or(StartupDiscoveryError::InvalidLimit)?;
-        if self.rows > self.max_rows {
-            return Err(StartupDiscoveryError::RowLimitExceeded {
-                limit: self.max_rows,
-            });
-        }
-        self.bytes = self
-            .bytes
-            .checked_add(group.bytes)
-            .filter(|total| *total <= self.max_bytes)
-            .ok_or(StartupDiscoveryError::ByteLimitExceeded {
-                limit: self.max_bytes,
-            })?;
-        Ok(())
-    }
-}
-
-/// One run's rows across both keyspaces. Only counts and the newest event's state are kept.
 #[derive(Debug, Clone, Copy)]
-struct RunGroup {
+struct RunLimit {
+    rows: usize,
+    encoded_bytes: usize,
+}
+
+/// One run's rows across both keyspaces: counts and the newest event's meaning.
+#[derive(Debug)]
+struct RunRows {
     run: RunId,
     rows: usize,
-    bytes: usize,
-    has_admission: bool,
-    is_terminal: bool,
+    encoded_bytes: usize,
+    admission: Option<StartupAdmission>,
+    over: bool,
+    damage: Option<JournalError>,
 }
 
-impl RunGroup {
+impl RunRows {
     fn new(run: RunId) -> Self {
         Self {
             run,
             rows: 0,
-            bytes: 0,
-            has_admission: false,
-            is_terminal: false,
+            encoded_bytes: 0,
+            admission: None,
+            over: false,
+            damage: None,
         }
     }
 
-    fn absorb<E: std::error::Error + 'static>(
-        &mut self,
-        row: Row,
-    ) -> Result<(), StartupDiscoveryError<E>> {
-        self.rows = self
-            .rows
-            .checked_add(1)
-            .ok_or(StartupDiscoveryError::InvalidLimit)?;
-        self.bytes = self
-            .bytes
-            .checked_add(row.bytes)
-            .ok_or(StartupDiscoveryError::InvalidLimit)?;
-        if let Some(event) = row.event {
-            self.has_admission |= event.is_admission;
-            // Rows of one run arrive in sequence order, so the last event is the newest.
-            self.is_terminal = event.terminal.unwrap_or(self.is_terminal);
+    fn absorb(&mut self, row: Row) {
+        self.rows = self.rows.saturating_add(1);
+        self.encoded_bytes = self.encoded_bytes.saturating_add(row.encoded_bytes);
+        match row.meaning {
+            Ok(RowMeaning::Header) => {}
+            Ok(RowMeaning::Event { admission, over }) => {
+                self.admission = admission.or(self.admission);
+                // Rows of one run arrive in sequence order, so the last event is the newest.
+                self.over = over.unwrap_or(self.over);
+            }
+            Err(error) => {
+                self.damage.get_or_insert(error);
+            }
         }
-        Ok(())
+    }
+
+    fn describe(self, limit: RunLimit) -> StartupRun {
+        let verdict = judge(
+            self.damage.is_some(),
+            self.over,
+            self.rows <= limit.rows && self.encoded_bytes <= limit.encoded_bytes,
+            self.admission.is_some(),
+        );
+        let state = match (verdict, self.damage) {
+            (_, Some(error)) => StartupRunState::Damaged(error),
+            (RowsVerdict::Over, None) => StartupRunState::Over,
+            (RowsVerdict::Damaged | RowsVerdict::TooLarge, None) => StartupRunState::TooLarge {
+                rows: self.rows,
+                encoded_bytes: self.encoded_bytes,
+            },
+            (RowsVerdict::NeverAdmitted, None) => StartupRunState::NeverAdmitted,
+            (RowsVerdict::Live, None) => StartupRunState::Live,
+        };
+        StartupRun {
+            run: self.run,
+            state,
+            admission: self.admission,
+        }
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+/// A row whose key names a run, with what its value says or why it says nothing.
+#[derive(Debug)]
 struct Row {
     run: RunId,
-    bytes: usize,
-    event: Option<EventFacts>,
+    encoded_bytes: usize,
+    meaning: Result<RowMeaning, JournalError>,
 }
 
 #[derive(Debug, Clone, Copy)]
-struct EventFacts {
-    is_admission: bool,
-    /// Whether the run is over after this event; nothing when it does not say.
-    terminal: Option<bool>,
+enum RowMeaning {
+    Header,
+    Event {
+        admission: Option<StartupAdmission>,
+        /// Whether the run is over after this event; nothing when it does not say.
+        over: Option<bool>,
+    },
 }
 
-fn lowest_run(header: Option<Row>, event: Option<Row>) -> Option<RunId> {
+fn lowest_run(header: Option<&Row>, event: Option<&Row>) -> Option<RunId> {
     match (header, event) {
-        (Some(h), Some(e)) => Some(h.run.min(e.run)),
-        (Some(h), None) => Some(h.run),
-        (None, Some(e)) => Some(e.run),
+        (Some(header), Some(event)) => Some(header.run.min(event.run)),
+        (Some(row), None) | (None, Some(row)) => Some(row.run),
         (None, None) => None,
     }
 }
 
-fn next_row(iter: &mut fjall::Iter, is_header: bool) -> Result<Option<Row>, JournalError> {
-    let Some(item) = iter.next() else {
+fn next_header(rows: &mut fjall::Iter) -> Result<Option<Row>, JournalError> {
+    let Some(item) = rows.next() else {
         return Ok(None);
     };
-    let (key, value) = item.into_inner().map_err(JournalError::from)?;
-    let row = if is_header {
-        Row {
-            run: decode_scanned_header(key.as_ref(), value.as_ref())?.run,
-            bytes: value.len(),
-            event: None,
-        }
-    } else {
-        let (run, event) = decode_discovery_event(key.as_ref(), value.as_ref())?;
-        Row {
-            run,
-            bytes: value.len(),
-            event: Some(event),
-        }
-    };
-    Ok(Some(row))
+    let (key, value) = item.into_inner()?;
+    let run = run_from_header_key(key.as_ref())?;
+    Ok(Some(Row {
+        run,
+        encoded_bytes: value.len(),
+        meaning: decode_header_of(run, value.as_ref()).map(|_| RowMeaning::Header),
+    }))
 }
 
-fn decode_discovery_event(key: &[u8], value: &[u8]) -> Result<(RunId, EventFacts), JournalError> {
-    let (run, seq) = match decode_storage_key(key) {
-        Ok(StorageKey::RunEvent { run, seq }) => (run, seq),
-        Ok(_) | Err(_) => {
-            return Err(JournalError::MalformedKeyspaceRow {
-                prefix: PREFIX_RUN_EVENT,
-                expected_len: JOURNAL_KEY_BYTES,
-                actual_len: key.len(),
-            });
-        }
+fn next_event(rows: &mut fjall::Iter) -> Result<Option<Row>, JournalError> {
+    let Some(item) = rows.next() else {
+        return Ok(None);
     };
+    let (key, value) = item.into_inner()?;
+    let Ok(StorageKey::RunEvent { run, seq }) = decode_storage_key(key.as_ref()) else {
+        return Err(JournalError::MalformedKeyspaceRow {
+            prefix: PREFIX_RUN_EVENT,
+            expected_len: JOURNAL_KEY_BYTES,
+            actual_len: key.len(),
+        });
+    };
+    Ok(Some(Row {
+        run,
+        encoded_bytes: value.len(),
+        meaning: decode_event_of(run, seq, value.as_ref()),
+    }))
+}
+
+fn decode_event_of(run: RunId, seq: EventSeq, value: &[u8]) -> Result<RowMeaning, JournalError> {
     let (envelope, event) =
         decode_journal_event(value, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
     if envelope.sequence != seq.get() || event.seq() != seq {
@@ -271,19 +265,31 @@ fn decode_discovery_event(key: &[u8], value: &[u8]) -> Result<(RunId, EventFacts
         });
     }
     validate_replayed_event(run, seq, &event)?;
-    Ok((run, event_facts(&event)))
-}
-
-fn event_facts(event: &JournalEvent) -> EventFacts {
-    EventFacts {
-        is_admission: matches!(
-            event,
-            JournalEvent::RunAdmission { .. } | JournalEvent::RunAdmissionBudget { .. }
-        ),
+    Ok(RowMeaning::Event {
+        admission: admission_of(&event),
         // A failed run keeps a checkpoint for an operator retry after its last row. It is
         // still over until a step of the next attempt starts.
-        terminal: (!matches!(event, JournalEvent::RetryCheckpoint { .. }))
-            .then(|| crate::recovery::is_terminal_event(event)),
+        over: (!matches!(event, JournalEvent::RetryCheckpoint { .. }))
+            .then(|| crate::recovery::is_terminal_event(&event)),
+    })
+}
+
+fn admission_of(event: &JournalEvent) -> Option<StartupAdmission> {
+    match event {
+        JournalEvent::RunAdmission {
+            artifact_digest,
+            policy,
+            ..
+        }
+        | JournalEvent::RunAdmissionBudget {
+            artifact_digest,
+            policy,
+            ..
+        } => Some(StartupAdmission {
+            artifact: *artifact_digest,
+            policy: *policy,
+        }),
+        _ => None,
     }
 }
 

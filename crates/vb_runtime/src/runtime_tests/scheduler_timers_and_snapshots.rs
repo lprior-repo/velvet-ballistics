@@ -653,3 +653,54 @@ fn wait_then_finish_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     assert_eq!(workflow.as_ref().map(|_| ()), Ok(()));
     workflow.ok()
 }
+
+#[test]
+fn the_engine_names_its_next_work() -> Result<(), Box<dyn std::error::Error>> {
+    let run = vb_core::ids::RunId::new(609);
+    let mut runtime =
+        Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, runtime_config())?;
+    let now = std::time::Instant::now();
+    assert_eq!(runtime.next_work(now), None);
+    let workflow = wait_then_finish_workflow().ok_or("workflow")?;
+    runtime.submit_compiled(run, workflow)?;
+    assert_eq!(runtime.next_work(now), Some(now), "a queued command");
+    runtime.tick_all()?;
+    let deadline = runtime.capture_timer_entry(run)?.deadline;
+    assert_eq!(runtime.next_work(now), Some(deadline), "a sleeping run");
+    std::thread::sleep(deadline.saturating_duration_since(std::time::Instant::now()));
+    runtime.tick_all()?;
+    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    assert_eq!(runtime.next_work(now), None);
+    Ok(())
+}
+
+/// The server sleeps on this answer. A run that waits for somebody else is
+/// `Resumable`, not ready, or the server would spin for as long as it waits.
+#[test]
+fn a_run_that_waits_for_an_answer_or_an_action_is_no_work() -> Result<(), Box<dyn std::error::Error>>
+{
+    for (name, workflow) in [
+        ("ask", ask_without_timeout_workflow()),
+        ("action", action_then_finish_workflow()),
+    ] {
+        let run = vb_core::ids::RunId::new(610);
+        let mut runtime =
+            Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, runtime_config())?;
+        let workflow = workflow.ok_or(name)?;
+        if name == "ask" {
+            runtime.submit_compiled(run, workflow)?;
+        } else {
+            submit_action_then_finish(&runtime, run, workflow)?;
+        }
+        for _ in 0..4 {
+            runtime.tick_all()?;
+        }
+        assert_eq!(
+            runtime.shard_for_test(run)?.runtime_state_get(run),
+            Some(crate::shard::types::RuntimeState::Resumable),
+            "{name}"
+        );
+        assert_eq!(runtime.next_work(std::time::Instant::now()), None, "{name}");
+    }
+    Ok(())
+}

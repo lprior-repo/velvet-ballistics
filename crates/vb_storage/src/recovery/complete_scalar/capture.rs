@@ -35,9 +35,6 @@ impl Driver<'_> {
             .as_ref()
             .ok_or_else(|| invalid(self.frame.pc(), "capture without active step"))?;
         let step = *step;
-        if self.frame.step_state(step).ok() == Some(vb_core::StepState::Failed) {
-            return Err(invalid(step, "failed step cannot emit output capture"));
-        }
         let value = crate::recovery::hydrate_support::decode_postcard_exact(
             bytes.ok_or_else(|| invalid(step, "missing captured value"))?,
         )
@@ -53,6 +50,11 @@ impl Driver<'_> {
             .plan
             .node(step)
             .ok_or_else(|| invalid(step, "captured node missing"))?;
+        if self.frame.step_state(step).ok() == Some(vb_core::StepState::Failed)
+            && self.plan.resolved_error_slot(node) != Some(slot)
+        {
+            return Err(invalid(step, "failed step cannot emit output capture"));
+        }
         let collect_slot = collect_frame_extra_slot(&node.kind, node.output.slot());
         if envelope.frame_extra.is_some() {
             let authorized = self.mode == TraceReplayMode::OwnedArena && collect_slot == Some(slot);

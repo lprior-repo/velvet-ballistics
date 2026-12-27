@@ -18,10 +18,10 @@ wouldblock|1|WouldBlock|1|0|1|0|0|0|0|0||None|1|0|0|0|0|0|0|0||None
 writeoffset|01|QueueOffsetBuffer|1|0|1|0|0|0|0|0||None|1|0|1|1|1|0|0|0||None
 writeoffset|02|BlockedWrite|1|0|1|1|1|0|0|0||None|1|0|1|0|1|0|2|0||None
 writeoffset|03|ReadyToWrite|1|0|1|0|1|0|2|0||None|1|0|1|1|1|0|2|0||None
-writeoffset|04|PartialWrite|1|0|1|1|1|0|2|0||None|1|0|1|1|1|4|4|2|ab|None
-writeoffset|05|InterruptedWrite|1|0|1|1|1|4|4|2|ab|None|1|0|1|1|1|4|5|2|ab|None
-writeoffset|06|RetryWouldBlock|1|0|1|1|1|4|5|2|ab|None|1|0|1|0|1|4|6|2|ab|None
-writeoffset|07|ReadyToWrite|1|0|1|0|1|4|6|2|ab|None|1|0|1|1|1|4|6|2|ab|None
-writeoffset|08|ResumeWrite|1|0|1|1|1|4|6|2|ab|None|1|0|1|1|1|8|8|5|abcde|None
-writeoffset|09|FinishWrite|1|0|1|1|1|8|8|5|abcde|None|1|0|1|1|0|9|9|9|abcdefghi|Written
+writeoffset|04|PartialWrite|1|0|1|1|1|0|2|0||None|1|0|1|1|1|0|4|2|ab|None
+writeoffset|05|InterruptedWrite|1|0|1|1|1|0|4|2|ab|None|1|0|1|1|1|0|5|2|ab|None
+writeoffset|06|RetryWouldBlock|1|0|1|1|1|0|5|2|ab|None|1|0|1|0|1|0|6|2|ab|None
+writeoffset|07|ReadyToWrite|1|0|1|0|1|0|6|2|ab|None|1|0|1|1|1|0|6|2|ab|None
+writeoffset|08|ResumeWrite|1|0|1|1|1|0|6|2|ab|None|1|0|1|1|1|0|8|5|abcde|None
+writeoffset|09|FinishWrite|1|0|1|1|1|0|8|5|abcde|None|1|0|1|1|0|9|9|9|abcdefghi|Written
 writeoffset|10|FinishResponse|1|0|1|1|0|9|9|9|abcdefghi|Written|1|0|1|0|0|9|10|9|abcdefghi|Written

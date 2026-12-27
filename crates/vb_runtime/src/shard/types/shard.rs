@@ -5,6 +5,7 @@ pub(crate) struct AdmissionLedger {
     pub(crate) active_usage: AggregateResourceUsage,
     pub(crate) aggregate_capacity: Option<AggregateResourceCapacity>,
     pub(crate) reservations: IndexMap<RunId, AggregateReservation>,
+    pub(crate) values: crate::shard::value_reservation::ValueReservations,
     pub(crate) pending_quota_reservation: Option<(RunId, PendingQuotaReservation)>,
 }
 
@@ -15,11 +16,13 @@ pub struct Shard {
     pub(super) runs: IndexMap<RunId, RunState>,
     pub(super) run_aggregate: RunAggregate,
     pub(crate) journal_sequences: IndexMap<RunId, EventSeq>,
+    /// The attempt of each live run that an operator retried.
+    pub(crate) journal_attempts: IndexMap<RunId, NonZeroU16>,
     pub(crate) pending_ask_authorities: IndexMap<RunId, PendingAskAuthority>,
     pub(crate) open_gates: IndexMap<GateId, OpenGate>,
     pub(crate) bound_open_gates: IndexMap<GateId, BoundOpenGate>,
     pub(crate) accounted_executed_steps: IndexMap<RunId, u64>,
-    pub(crate) frame_pools: IndexMap<FramePoolKey, FramePool>,
+    pub(crate) frame_pools: FramePools,
     pub(crate) trace_ring: TraceRing,
     pub(crate) counters: ShardCounters,
     pub(crate) quota: crate::quota::SharedQuotaLedger,
@@ -37,9 +40,12 @@ pub struct Shard {
 pub(crate) struct ShardControlState {
     pub(super) inspect_response: Option<InspectResponse>,
     pub(super) shutting_down: bool,
+    pub(crate) drain_unfinished: bool,
     pub(super) current_tick: TimerTick,
     pub(crate) completion_capture: crate::runtime::completion_observation::CompletionCapture,
     pub(super) last_lifetime_expiry: Option<(RunId, u64)>,
+    pub(crate) passed: crate::shard::turn::Passed,
+    pub(crate) retry_withheld: IndexMap<RunId, crate::shard::RetryWithheld>,
 }
 
 impl ShardControlState {
@@ -47,10 +53,13 @@ impl ShardControlState {
         Self {
             inspect_response: None,
             shutting_down: false,
+            drain_unfinished: false,
             current_tick: TimerTick::new(0),
             completion_capture: crate::runtime::completion_observation::CompletionCapture::default(
             ),
             last_lifetime_expiry: None,
+            passed: crate::shard::turn::Passed::default(),
+            retry_withheld: IndexMap::new(),
         }
     }
 }

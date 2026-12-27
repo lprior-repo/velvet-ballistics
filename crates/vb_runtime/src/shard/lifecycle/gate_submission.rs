@@ -72,7 +72,7 @@ impl Shard {
         match decision {
             GateDecision::Approve | GateDecision::BreakGlass => {
                 self.open_gates.swap_remove(&gate);
-                self.handle_resume(run).map_err(RuntimeError::from)?;
+                self.resume_when_no_gate_is_open(run)?;
             }
             GateDecision::Deny => {
                 return Err(RuntimeError::UnsupportedOperation {
@@ -88,6 +88,16 @@ impl Shard {
             }
         }
         Ok(())
+    }
+
+    /// An approval settles its own gate. The run resumes with its last open gate.
+    fn resume_when_no_gate_is_open(&mut self, run: RunId) -> RuntimeResult<()> {
+        if self.open_gate_for(run).is_some() {
+            return Ok(());
+        }
+        self.handle_resume(run)
+            .map(|_receipt| ())
+            .map_err(RuntimeError::from)
     }
 
     pub(crate) fn escalate_timed_out_gate(
@@ -190,53 +200,15 @@ impl Shard {
         &mut self,
         run: RunId,
         gate: GateId,
-        append_pair: impl FnOnce(&mut Self) -> RuntimeResult<Option<u64>>,
+        append_failure: impl FnOnce(&mut Self) -> RuntimeResult<Option<RunState>>,
     ) -> RuntimeResult<()> {
         self.reserve_terminal_run_slot(run)?;
-        self.checked_out_run_insert(run)?;
-        let (projected, budget_exceeded) = match self.commit_gate_failure(run, append_pair) {
-            Ok(committed) => committed,
-            Err(error) => {
-                self.checked_out_run_remove(run);
-                return Err(error);
-            }
-        };
-        let Some(mut state) = self.run_state_remove(run) else {
-            self.checked_out_run_remove(run);
-            return Err(RuntimeError::RunNotFound);
-        };
-        state.journal_bytes_written = projected;
-        let retry_step = state.frame.pc();
-        // Terminal cleanup publishes terminal membership and retires the run's gates.
-        self.fail_run_state_with_retry_checkpoint(run, retry_step, state)?;
-        if budget_exceeded {
-            return Err(RuntimeError::GateJournalBudgetExceeded { gate });
+        self.reserve_checked_out_run_slot(run)?;
+        if let Some(failed) = append_failure(self)? {
+            return self.retire_failed_run(run, failed);
         }
-        Ok(())
-    }
-
-    fn commit_gate_failure(
-        &mut self,
-        run: RunId,
-        append_pair: impl FnOnce(&mut Self) -> RuntimeResult<Option<u64>>,
-    ) -> RuntimeResult<(u64, bool)> {
-        match append_pair(self)? {
-            Some(bytes) => Ok((bytes, false)),
-            // On budget exhaustion only RunFailed is journaled.
-            None => self
-                .append_gate_budget_failure(run)
-                .map(|bytes| (bytes, true)),
-        }
-    }
-
-    fn append_gate_budget_failure(&mut self, run: RunId) -> RuntimeResult<u64> {
-        let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
-        let fallback = [RuntimeJournalEvent::RunFailed {
-            run,
-            attempt: state.run_attempt.get(),
-        }];
-        let projected = self.journal_bytes_after_append(state, &fallback)?;
-        self.append_journal_event_batch(&fallback)?;
-        Ok(projected)
+        // On budget exhaustion the decision is refused and the run still fails.
+        self.fail_command_run_on_journal_budget(run)?;
+        Err(RuntimeError::GateJournalBudgetExceeded { gate })
     }
 }

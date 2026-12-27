@@ -728,16 +728,16 @@ fn terminal_batch_refusal_preserves_retention_and_restores_owned_state()
         let trace = shard
             .trace_ring()
             .snapshot_for_run(run, shard.trace_ring().capacity());
-        let event = if finished {
-            RuntimeJournalEvent::RunFinished {
+        let failure = if finished {
+            let event = RuntimeJournalEvent::RunFinished {
                 run,
                 result: SlotIdx::ZERO,
                 attempt: 1,
-            }
+            };
+            shard.commit_finished_events(run, state, &[event], Vec::new())
         } else {
-            RuntimeJournalEvent::RunFailed { run, attempt: 1 }
+            shard.commit_failed_run(run, state, &[], Vec::new())
         };
-        let failure = shard.commit_terminal_events(run, state, vec![event], Vec::new(), finished);
         let error = match failure {
             Err(super::DriveApplyFailure::BeforeCommit(error)) => error,
             Ok(()) => {

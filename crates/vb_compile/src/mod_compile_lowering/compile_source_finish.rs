@@ -4,6 +4,9 @@ use super::*;
 use crate::{CompileError, CompileErrors};
 use vb_core::{CompiledWorkflow, ResourceContract, StepIdx, WorkflowDigest, WorkflowParts};
 
+/// `semantic_source_identity` digests the declarations sorted by name, not in source order, so
+/// two plans that swap their input slots can share it. It must never authorise a resume: resume
+/// decisions use the workflow digest, which covers the encoded slots.
 pub(super) fn finalize_compiled_workflow(
     source: &crate::WorkflowSource,
     semantic_source_identity: WorkflowDigest,
@@ -65,6 +68,7 @@ pub(super) fn finalize_compiled_workflow(
         step_names: step_names.into_boxed_slice(),
         input_slots: builder.input_slots.into_boxed_slice(),
     };
+    arena_demand::fit(&mut parts)?;
     let encoded_parts = postcard::to_allocvec(&parts)
         .map_err(|error| CompileErrors(vec![CompileError::CompiledIrEncode(error)]))?;
     parts.digest = WorkflowDigest::from_bytes(blake3::hash(&encoded_parts).into());

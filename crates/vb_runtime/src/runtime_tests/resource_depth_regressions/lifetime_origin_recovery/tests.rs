@@ -79,9 +79,9 @@ fn cold_recovery_rejects_late_budget_origin_before_publication()
 }
 
 #[test]
-fn cold_recovery_rejects_future_budget_origin_before_publication()
+fn cold_recovery_accepts_a_budget_origin_later_than_the_clock()
 -> proptest::test_runner::TestCaseResult {
-    assert_future_origin_refusal()
+    assert_future_origin_recovers()
 }
 
 #[test]
@@ -90,14 +90,20 @@ fn cold_recovery_rejects_expired_budget_origin_before_publication()
     assert_expired_origin_refusal()
 }
 
-fn assert_future_origin_refusal() -> proptest::test_runner::TestCaseResult {
+fn assert_future_origin_recovers() -> proptest::test_runner::TestCaseResult {
     let now = crate::shard::helpers::wall_clock_millis_since_epoch()
         .ok_or("clock unavailable")
         .map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = vb_core::RunId::new(921);
-    let (directory, journal, _) =
+    let (_directory, journal, _) =
         owned_journal_for_run(run, now).map_err(proptest::test_runner::TestCaseError::fail)?;
-    assert_public_origin_refusal_with_clock(directory, journal, run, now, "budget_origin_future")
+    let runtime = strict_runtime_for_owned_journal(Arc::clone(&journal))?;
+    let _restore_clock = RestoreOriginClock;
+    crate::shard::helpers::timer::install_wall_clock_millis_for_test(now);
+    let on_time = runtime.recover_product(run)?;
+    crate::shard::helpers::timer::install_wall_clock_millis_for_test(now.saturating_sub(1));
+    proptest::prop_assert_eq!(runtime.recover_product(run)?, on_time);
+    Ok(())
 }
 
 fn assert_expired_origin_refusal() -> proptest::test_runner::TestCaseResult {
@@ -123,13 +129,9 @@ fn assert_public_origin_refusal_with_clock(
     drop(journal);
     let reopened = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
     let _restore_clock = RestoreOriginClock;
-    let recovery_clock = if reason == "budget_origin_future" {
-        now.checked_sub(1)
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("clock underflow"))?
-    } else {
-        now.checked_add(31 * 24 * 60 * 60 * 1_000)
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expired clock overflow"))?
-    };
+    let recovery_clock = now
+        .checked_add(31 * 24 * 60 * 60 * 1_000)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expired clock overflow"))?;
     crate::shard::helpers::timer::install_wall_clock_millis_for_test(recovery_clock);
     let runtime = strict_runtime_for_owned_journal(Arc::clone(&reopened))?;
     let pending = runtime.pending_boundary_snapshot(8);

@@ -1,0 +1,8 @@
+Byte|0|1
+Byte|1|0
+Room|0|0|2|Free
+Room|1|0|2|Free
+Room|1|1|2|Free
+Room|2|0|2|Displace
+Room|2|1|2|Displace
+Room|2|2|2|Wait

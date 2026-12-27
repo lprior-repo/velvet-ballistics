@@ -142,28 +142,32 @@ fn actual_startup_skips_completed_secret_run_without_secret_name() -> TestResult
     Ok(())
 }
 
+/// A run whose secret is missing waits, untouched, until a start that has the secret.
+/// It does not keep the server from serving.
 #[test]
-fn actual_startup_missing_name_rejects_without_new_journal_evidence() -> TestResult {
+fn actual_startup_sets_a_run_without_its_secret_aside_until_the_name_is_there() -> TestResult {
     let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let workflow = workflow(KEY_A, true)?;
     let run = RunId::new(87);
     pending(directory.path(), &workflow, run)?;
     let before = journal_events(directory.path(), run)?;
-    let socket = directory.path().join("ipc.sock");
-    let output = command()
-        .args(["ipc-serve", "--db"])
-        .arg(directory.path())
-        .arg("--socket")
-        .arg(&socket)
-        .output()?;
-    check_assert_eq!(output.status.code(), Some(6));
-    check_assert_eq!(output.stdout, b"");
+    let (without, mut stream) = Server::start(directory.path(), &[])?;
     check_assert_eq!(
-        String::from_utf8(output.stderr)?,
-        "error recovering startup runs: startup discovery visitor failure: SECRET_UNAVAILABLE: secret requirement unavailable\n"
+        request(
+            &mut stream,
+            vb_ipc::IpcCommand::Health,
+            vb_ipc::IpcPayload::Health
+        )?,
+        vb_ipc::server::IpcResponse::Healthy
     );
-    check_condition!(!socket.exists());
+    without.stop_after_warning("run 87 was not resumed and stays as it is in the journal: SECRET_UNAVAILABLE: secret requirement unavailable\n")?;
     check_assert_eq!(journal_events(directory.path(), run)?, before);
-    Ok(())
+
+    let (with, mut stream) = Server::start(directory.path(), &[KEY_A])?;
+    answer(&mut stream, &workflow, run, 87)?;
+    with.stop()?;
+    let after = journal_events(directory.path(), run)?;
+    check_assert_eq!(after.get(..before.len()), Some(before.as_slice()));
+    assert_answer_result(&after, 87)
 }

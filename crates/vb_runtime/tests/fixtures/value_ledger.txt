@@ -1,0 +1,11 @@
+Insert|0|1|Stored|1
+Insert|0|2|Stored|2
+Insert|1|1|Stored|2
+Insert|1|2|Stored|3
+Insert|2|1|Stored|3
+Insert|2|2|Refused|2
+Insert|3|1|Refused|3
+Insert|3|2|Refused|3
+Submit|0|3|Accepted|3
+Submit|3|3|Accepted|6
+Submit|6|3|Refused|6

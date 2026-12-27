@@ -32,42 +32,29 @@ impl Shard {
     }
 
     fn fail_wait_without_successor(&mut self, run: RunId) -> RuntimeResult<()> {
-        self.reserve_checked_out_run_slot(run)?;
-        self.reserve_terminal_run_slot(run)?;
-        let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
-        let attempt = state.run_attempt.get();
-        if self
-            .append_command_journal_events(run, [RuntimeJournalEvent::RunFailed { run, attempt }])?
-        {
-            self.record_command_journal_events(
-                run,
-                [RuntimeJournalEvent::RunFailed { run, attempt }],
-            )?;
-        }
-        let state = self.take_run_state(run)?;
-        self.fail_run_state_after_journaled(run, state)?;
-        self.apply(run, RuntimeEvent::Fail)
+        self.fail_suspended_run(run, &[])
     }
 
+    /// An unanswered ask fails the run. Its checkpoint lets a retry ask again.
     fn handle_ask_timeout(&mut self, run: RunId, step: StepIdx) -> RuntimeResult<()> {
+        self.fail_suspended_run(run, &[RuntimeJournalEvent::AskTimedOut { run, step }])
+    }
+
+    /// Ends a run at the step its due timer suspended.
+    fn fail_suspended_run(
+        &mut self,
+        run: RunId,
+        prefix: &[RuntimeJournalEvent],
+    ) -> RuntimeResult<()> {
         self.reserve_checked_out_run_slot(run)?;
         self.reserve_terminal_run_slot(run)?;
-        let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
-        let attempt = state.run_attempt.get();
-        if self.append_command_journal_events(
-            run,
-            [
-                RuntimeJournalEvent::AskTimedOut { run, step },
-                RuntimeJournalEvent::RunFailed { run, attempt },
-            ],
-        )? {
-            self.record_command_journal_events(
-                run,
-                [RuntimeJournalEvent::RunFailed { run, attempt }],
-            )?;
-        }
-        let state = self.take_run_state(run)?;
-        self.fail_run_state_after_journaled(run, state)?;
+        let state = self
+            .run_state_get(run)
+            .cloned()
+            .ok_or(RuntimeError::RunNotFound)?;
+        let (failed, _within_budget) =
+            self.commit_run_failure_within_budget(run, prefix, state.frame.pc(), &state)?;
+        self.retire_failed_run(run, failed)?;
         self.apply(run, RuntimeEvent::Fail)
     }
 }

@@ -7,6 +7,7 @@ use crate::journal::RuntimeJournalEvent;
 use crate::trace::TraceEvent;
 use crate::{RuntimeError, RuntimeResult};
 
+use crate::shard::run_failure::BudgetGate;
 use crate::shard::types::{PendingTimer, PendingTimerKind, RunState, RuntimeEvent, Shard};
 
 include!("transitions/timer_registration.rs");
@@ -74,18 +75,31 @@ impl Shard {
             result,
             attempt: state.run_attempt.get(),
         };
-        let projected = self.journal_bytes_after_append(&state, core::slice::from_ref(&event))?;
-        if Self::journal_bytes_exceeds_budget(&state, projected) {
-            return Ok(TransitionOutcome::journal_budget_exceeded(state));
-        }
-        if let Err(error) = self.append_journal_event(event) {
-            return self
+        match self.append_event_within_budget(&state, event) {
+            Ok(Some(bytes)) => {
+                state.journal_bytes_written = bytes;
+                self.finish_run_after_journaled(run, state)?;
+                Ok(TransitionOutcome::Applied)
+            }
+            Ok(None) => Ok(TransitionOutcome::journal_budget_exceeded(state)),
+            Err(error) => self
                 .rollback_run_state_preserving_error("finish_run", run, state, error)
-                .map(|()| TransitionOutcome::Applied);
+                .map(|()| TransitionOutcome::Applied),
         }
-        state.journal_bytes_written = projected;
-        self.finish_run_after_journaled(run, state)?;
-        Ok(TransitionOutcome::Applied)
+    }
+
+    /// Returns the charged journal bytes, or `None` when the budget has no room.
+    fn append_event_within_budget(
+        &mut self,
+        state: &RunState,
+        event: RuntimeJournalEvent,
+    ) -> RuntimeResult<Option<u64>> {
+        let bytes = self.journal_bytes_after_append(state, core::slice::from_ref(&event))?;
+        if Self::journal_bytes_exceeds_budget(state, bytes) {
+            return Ok(None);
+        }
+        self.append_journal_event(event)?;
+        Ok(Some(bytes))
     }
 
     pub(crate) fn await_action(
@@ -94,28 +108,42 @@ impl Shard {
         state: RunState,
         ticket: ActionTicket,
     ) -> RuntimeResult<TransitionOutcome> {
-        let step = state.frame.pc();
-        let ticket = normalize_action_ticket(&state, ticket)?;
-        let output = crate::shard::helpers::action_output_slot(&state, ticket.step)?;
-        let input = crate::shard::helpers::action_input_slot(&state, ticket.step)?;
-        let action_abi_digest = self.action_abi_digest_for_run_action(run, ticket.action)?;
+        match self.prepare_action_schedule(run, &state, ticket) {
+            Ok((ticket, event, projected)) => {
+                self.apply_action_schedule(run, state, ticket, event, projected)
+            }
+            Err(error) => self
+                .rollback_run_state_preserving_error("await_action", run, state, error)
+                .map(|()| TransitionOutcome::Applied),
+        }
+    }
+
+    fn prepare_action_schedule(
+        &self,
+        run: RunId,
+        state: &RunState,
+        ticket: ActionTicket,
+    ) -> RuntimeResult<(ActionTicket, RuntimeJournalEvent, u64)> {
+        let ticket = crate::shard::helpers::scheduled_ticket(state, ticket)?;
         let event = RuntimeJournalEvent::ActionScheduledTicket {
             ticket,
-            input,
-            output,
-            action_abi_digest,
+            input: crate::shard::helpers::action_input_slot(state, ticket.step)?,
+            output: crate::shard::helpers::action_output_slot(state, ticket.step)?,
+            action_abi_digest: self.action_abi_digest_for_run_action(run, ticket.action)?,
         };
-        self.apply_action_schedule(run, state, ticket, step, event)
+        let projected = self.journal_bytes_after_append(state, core::slice::from_ref(&event))?;
+        Ok((ticket, event, projected))
     }
+
     fn apply_action_schedule(
         &mut self,
         run: RunId,
         mut state: RunState,
         ticket: ActionTicket,
-        step: vb_core::ids::StepIdx,
         event: RuntimeJournalEvent,
+        projected: u64,
     ) -> RuntimeResult<TransitionOutcome> {
-        let projected = self.journal_bytes_after_append(&state, core::slice::from_ref(&event))?;
+        let step = state.frame.pc();
         if Self::journal_bytes_exceeds_budget(&state, projected) {
             return Ok(TransitionOutcome::journal_budget_exceeded(state));
         }
@@ -140,34 +168,18 @@ impl Shard {
     pub(crate) fn fail_run_state(
         &mut self,
         run: RunId,
-        mut state: RunState,
+        state: RunState,
     ) -> RuntimeResult<TransitionOutcome> {
-        let event = RuntimeJournalEvent::RunFailed {
-            run,
-            attempt: state.run_attempt.get(),
-        };
-        let projected = self.journal_bytes_after_append(&state, core::slice::from_ref(&event))?;
-        if Self::journal_bytes_exceeds_budget(&state, projected) {
-            return Ok(TransitionOutcome::journal_budget_exceeded(state));
-        }
-        if let Err(error) = self.append_journal_event(event) {
-            return self
-                .rollback_run_state_preserving_error("fail_run_state", run, state, error)
-                .map(|()| TransitionOutcome::Applied);
-        }
-        state.journal_bytes_written = projected;
         let retry_step = state.frame.pc();
-        self.fail_run_state_with_retry_checkpoint(run, retry_step, state)?;
-        Ok(TransitionOutcome::Applied)
+        match self.commit_run_failure(run, &[], retry_step, &state, BudgetGate::Enforced) {
+            Ok(Some(failed)) => {
+                self.fail_run_state_after_journaled(run, failed)?;
+                Ok(TransitionOutcome::Applied)
+            }
+            Ok(None) => Ok(TransitionOutcome::journal_budget_exceeded(state)),
+            Err(error) => self
+                .rollback_run_state_preserving_error("fail_run_state", run, state, error)
+                .map(|()| TransitionOutcome::Applied),
+        }
     }
-}
-fn normalize_action_ticket(state: &RunState, ticket: ActionTicket) -> RuntimeResult<ActionTicket> {
-    let capacity = match crate::shard::helpers::retry_policy_after_action(state, ticket.step) {
-        Ok(policy) => policy.max_attempts,
-        Err(RuntimeError::UnsupportedOperation {
-            operation: "retry_metadata_missing",
-        }) => ticket.capacity,
-        Err(error) => return Err(error),
-    };
-    crate::shard::helpers::normalize_scheduled_ticket(state, ActionTicket { capacity, ..ticket })
 }

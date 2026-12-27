@@ -11,22 +11,25 @@ impl Shard {
         self.drive_run(run)
     }
 
-    fn next_pending_run(&self) -> Option<RunId> {
-        self.active_runs_iter().find_map(|(&run, state)| {
-            let step = state.frame.pc();
-            let step_state = state.frame.step_state(step);
-            let pending = step_state == Ok(vb_core::StepState::Pending);
-            let rearmable_body = step_state == Ok(vb_core::StepState::Succeeded)
-                && crate::engine::drive::transitions::concurrent_foreach_body_owner(
-                    &state.workflow,
-                    step,
-                )
-                .is_some();
-            (matches!(
+    pub(crate) fn next_work(&self, now: std::time::Instant) -> Option<std::time::Instant> {
+        if !self.command_queue.is_empty() || self.next_pending_run().is_some() {
+            Some(now)
+        } else {
+            self.run_aggregate.next_timer_deadline()
+        }
+    }
+
+    /// A run is ready when its runtime state says so. A suspended run is `Resumable` or
+    /// `GateWaiting`, never `Running`, so the step state is no part of this: a run whose tick
+    /// was cut short before a retry or a handler stands on a step that is not `Pending`, and
+    /// skipping it would leave it active for ever with no error and no journal row.
+    pub(super) fn next_pending_run(&self) -> Option<RunId> {
+        self.active_runs_iter().find_map(|(&run, _)| {
+            matches!(
                 self.runtime_state_get(run),
                 Some(RuntimeState::Initial | RuntimeState::Running)
-            ) && (pending || rearmable_body))
-                .then_some(run)
+            )
+            .then_some(run)
         })
     }
 

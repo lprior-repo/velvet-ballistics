@@ -58,7 +58,6 @@ impl Shard {
         state: RunState,
         kind: PendingTimerKind,
     ) -> RuntimeResult<AwaitTimerRegistration> {
-        self.add_executed_step_delta(run, state.frame.executed());
         let step = state.frame.pc();
         let register_timer = crate::shard::helpers::timer_registration_required(&state, step);
         let deadline_event = register_timer
@@ -159,6 +158,7 @@ impl Shard {
         timer: Option<PendingTimer>,
         ask_boundary_seq: Option<vb_storage::EventSeq>,
     ) -> RuntimeResult<TransitionOutcome> {
+        self.add_executed_step_delta(run, state.frame.executed());
         if let Some(timer) = timer
             && let Err(error) = self.install_scheduled_timer(run, timer)
         {
