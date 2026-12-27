@@ -1,7 +1,7 @@
-// `with_max_slots` crates/vb_core/src/value_store.rs:69-80
-// `max_arena_entries` crates/vb_core/src/value_store.rs:113-115
-//                                            crates/vb_core/src/value_store.rs:103-110
-// `check_arena_cap` crates/vb_core/src/value_store.rs:118-129
+// `with_max_slots` crates/vb_core/src/value_store.rs:78-90
+// `max_arena_entries` crates/vb_core/src/value_store.rs:122-125
+//                                            crates/vb_core/src/value_store.rs:113-120
+// `check_arena_cap` crates/vb_core/src/value_store.rs:127-139
 #[path = "extern_value_store_invariant.rs"]
 mod production;
 
@@ -9,14 +9,14 @@ use vstd::prelude::*;
 
 verus! {
 
-// (production at `crates/vb_core/src/value_store.rs:42-51`). The
+// (production at `crates/vb_core/src/value_store.rs:49-59`). The
 // `crates/vb_core/src/value_store.rs:51`) — `u64` field with the
 pub struct MirrorValueStore {
     pub max_arena_entries: u64,
     pub total_arena_count_field: u64,
 }
 
-// `crates/vb_core/src/value_store.rs:118-129`). Spec-mode visibility
+// `crates/vb_core/src/value_store.rs:127-139`). Spec-mode visibility
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MirrorCoreError {
     BudgetExceeded {
@@ -26,25 +26,25 @@ pub enum MirrorCoreError {
 }
 
 impl MirrorValueStore {
-    // `crates/vb_core/src/value_store.rs:69-80`. Body skipped by
+    // `crates/vb_core/src/value_store.rs:78-90`. Body skipped by
     #[verifier::external]
     pub fn with_max_slots(max_slots: u16) -> Self {
         MirrorValueStore { max_arena_entries: u64::from(max_slots), total_arena_count_field: 0 }
     }
 
-    // `crates/vb_core/src/value_store.rs:113-115`. Body skipped by
+    // `crates/vb_core/src/value_store.rs:122-125`. Body skipped by
     #[verifier::external]
     pub fn max_arena_entries(&self) -> u64 {
         self.max_arena_entries
     }
 
-    // `crates/vb_core/src/value_store.rs:103-110`. Body skipped by
+    // `crates/vb_core/src/value_store.rs:113-120`. Body skipped by
     #[verifier::external]
     pub fn total_arena_count(&self) -> u64 {
         self.total_arena_count_field
     }
 
-    // `crates/vb_core/src/value_store.rs:118-129`. Body skipped by
+    // `crates/vb_core/src/value_store.rs:127-139`. Body skipped by
     #[verifier::external]
     pub fn check_arena_cap(&self) -> Result<(), MirrorCoreError> {
         if self.max_arena_entries == 0 {
@@ -75,7 +75,7 @@ pub open spec fn spec_check_arena_cap(total: int, max_entries: int) -> bool {
     max_entries == 0 || total < max_entries
 }
 
-// `crates/vb_core/src/value_store.rs:69-80` (`max_arena_entries:
+// `crates/vb_core/src/value_store.rs:78-90` (`max_arena_entries:
 pub assume_specification[ MirrorValueStore::with_max_slots ](max_slots: u16) -> (store:
     MirrorValueStore)
     ensures
@@ -84,21 +84,21 @@ pub assume_specification[ MirrorValueStore::with_max_slots ](max_slots: u16) -> 
         spec_value_store_cap(store.total_arena_count_field as int, store.max_arena_entries as int),
 ;
 
-// `crates/vb_core/src/value_store.rs:113-115`.
+// `crates/vb_core/src/value_store.rs:122-125`.
 pub assume_specification[ MirrorValueStore::max_arena_entries ](store: &MirrorValueStore) -> (r:
     u64)
     ensures
         r as int == store.max_arena_entries as int,
 ;
 
-// `crates/vb_core/src/value_store.rs:103-110`.
+// `crates/vb_core/src/value_store.rs:113-120`.
 pub assume_specification[ MirrorValueStore::total_arena_count ](store: &MirrorValueStore) -> (r:
     u64)
     ensures
         r as int == store.total_arena_count_field as int,
 ;
 
-// `crates/vb_core/src/value_store.rs:118-129`.
+// `crates/vb_core/src/value_store.rs:127-139`.
 pub assume_specification[ MirrorValueStore::check_arena_cap ](store: &MirrorValueStore) -> (r:
     Result<(), MirrorCoreError>)
     ensures
@@ -261,18 +261,18 @@ pub fn exec_proof_check_arena_cap_ok_after_construction(max_slots: u16) -> (r: R
     store.check_arena_cap()
 }
 
-// `crates/vb_core/src/value_store.rs:118-129`): the production body of
-//   - `crates/vb_core/src/value_store.rs:69-80`     (ValueStore::with_max_slots)
-//   - `crates/vb_core/src/value_store.rs:113-115`   (ValueStore::max_arena_entries)
-//   - `crates/vb_core/src/value_store.rs:103-110`   (ValueStore::total_arena_count)
-//   - `crates/vb_core/src/value_store.rs:118-129`   (ValueStore::check_arena_cap)
+// `crates/vb_core/src/value_store.rs:127-139`): the production body of
+//   - `crates/vb_core/src/value_store.rs:78-90`     (ValueStore::with_max_slots)
+//   - `crates/vb_core/src/value_store.rs:122-125`   (ValueStore::max_arena_entries)
+//   - `crates/vb_core/src/value_store.rs:113-120`   (ValueStore::total_arena_count)
+//   - `crates/vb_core/src/value_store.rs:127-139`   (ValueStore::check_arena_cap)
 #[verifier::external_type_specification]
 pub struct ExMirrorValueStore(pub production::MirrorValueStore);
 
 #[verifier::external_type_specification]
 pub struct ExMirrorCoreError(pub production::MirrorCoreError);
 
-// `crates/vb_core/src/value_store.rs:69-80` (via the
+// `crates/vb_core/src/value_store.rs:78-90` (via the
 pub assume_specification[ production::MirrorValueStore::with_max_slots ](max_slots: u16) -> (store:
     production::MirrorValueStore)
     ensures
@@ -280,7 +280,7 @@ pub assume_specification[ production::MirrorValueStore::with_max_slots ](max_slo
         store.total_arena_count_field == 0,
 ;
 
-// Mirrors production body at `crates/vb_core/src/value_store.rs:113-115`.
+// Mirrors production body at `crates/vb_core/src/value_store.rs:122-125`.
 pub assume_specification[ production::MirrorValueStore::max_arena_entries ](
     store: &production::MirrorValueStore,
 ) -> (r: u64)
@@ -288,7 +288,7 @@ pub assume_specification[ production::MirrorValueStore::max_arena_entries ](
         r == store.max_arena_entries,
 ;
 
-// Mirrors production body at `crates/vb_core/src/value_store.rs:103-110`.
+// Mirrors production body at `crates/vb_core/src/value_store.rs:113-120`.
 pub assume_specification[ production::MirrorValueStore::total_arena_count ](
     store: &production::MirrorValueStore,
 ) -> (r: u64)
@@ -296,7 +296,7 @@ pub assume_specification[ production::MirrorValueStore::total_arena_count ](
         r == store.total_arena_count_field,
 ;
 
-// Mirrors production body at `crates/vb_core/src/value_store.rs:118-129`.
+// Mirrors production body at `crates/vb_core/src/value_store.rs:127-139`.
 pub assume_specification[ production::MirrorValueStore::check_arena_cap ](
     store: &production::MirrorValueStore,
 ) -> (r: Result<(), production::MirrorCoreError>)
@@ -317,8 +317,8 @@ pub assume_specification[ production::MirrorValueStore::check_arena_cap ](
             < store.max_arena_entries),
 ;
 
-// `crates/vb_core/src/value_store.rs:69-80`), then call the production
-// `crates/vb_core/src/value_store.rs:113-115`) and return the result.
+// `crates/vb_core/src/value_store.rs:78-90`), then call the production
+// `crates/vb_core/src/value_store.rs:122-125`) and return the result.
 pub fn exec_proof_production_max_arena_entries(max_slots: u16) -> (r: u64)
     ensures
         r == max_slots as u64,
@@ -327,8 +327,8 @@ pub fn exec_proof_production_max_arena_entries(max_slots: u16) -> (r: u64)
     production::MirrorValueStore::max_arena_entries(&store)
 }
 
-// `crates/vb_core/src/value_store.rs:69-80`), then call the production
-// `crates/vb_core/src/value_store.rs:103-110`) and return the result.
+// `crates/vb_core/src/value_store.rs:78-90`), then call the production
+// `crates/vb_core/src/value_store.rs:113-120`) and return the result.
 pub fn exec_proof_production_total_arena_count(max_slots: u16) -> (r: u64)
     ensures
         r == 0,
@@ -337,7 +337,7 @@ pub fn exec_proof_production_total_arena_count(max_slots: u16) -> (r: u64)
     production::MirrorValueStore::total_arena_count(&store)
 }
 
-// `crates/vb_core/src/value_store.rs:118-129`) on a production-built
+// `crates/vb_core/src/value_store.rs:127-139`) on a production-built
 pub fn exec_proof_production_check_arena_cap_ok(max_slots: u16) -> (r: bool)
     ensures
         r == true,

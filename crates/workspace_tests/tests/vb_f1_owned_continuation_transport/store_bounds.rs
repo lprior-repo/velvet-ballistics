@@ -40,11 +40,11 @@ fn aggregate_arena_counts_are_checked_before_owned_deserialization() -> TestResu
     Ok(())
 }
 
+/// Restoring refuses a stored graph that is a cycle or too deep.
 #[test]
-fn existing_cycle_and_depth_validators_remain_authoritative_after_preflight() -> TestResult {
+fn a_stored_graph_without_an_end_is_not_restored() -> TestResult {
     for cycle in [false, true] {
-        let mut fixture = support::at_cut(false)?;
-        let authority = fixture.authority()?;
+        let fixture = support::at_cut(false)?;
         let mut checkpoint = fixture.state.store.checkpoint_v1();
         let count = if cycle { 1 } else { 65 };
         for _ in 0..count {
@@ -59,26 +59,55 @@ fn existing_cycle_and_depth_validators_remain_authoritative_after_preflight() ->
                 .push(Box::from([SlotValue::List(ListId::new(target))]));
             checkpoint.list_taints.push(Box::from([Taint::Clean]));
         }
-        fixture.state.store = ValueStore::from_checkpoint_v1(checkpoint)?;
-        let failure = RunContinuationV1::capture_transport(
-            &fixture.state,
-            &authority,
-            super::golden::limits(1_048_576)?,
-        )
-        .err()
-        .ok_or("invalid graph accepted")?;
-        ensure!(failure.strong_decode_started)?;
-        let TransportFailure::Strong(strong) = failure.failure else {
-            return Err("lost existing graph error".into());
-        };
-        let RunContinuationError::RuntimeStore(error) = *strong else {
-            return Err("lost existing graph error".into());
-        };
-        match (*error, cycle) {
-            (vb_core::root_bundle::OwnedRootBundleError::GraphCycle { .. }, true)
-            | (vb_core::root_bundle::OwnedRootBundleError::GraphDepth { .. }, false) => {}
-            _ => return Err("wrong graph refusal".into()),
+        match (ValueStore::from_checkpoint_v1(checkpoint), cycle) {
+            (
+                Err(vb_core::CoreError::InternalInvariantViolation {
+                    reason: vb_core::errors::InvariantKind::Unknown("value_store_graph"),
+                }),
+                true,
+            )
+            | (
+                Err(vb_core::CoreError::BudgetExceeded {
+                    budget: "value_depth",
+                    limit: 64,
+                }),
+                false,
+            ) => {}
+            (other, _) => return Err(format!("wrong answer: {:?}", other.err()).into()),
         }
     }
+    Ok(())
+}
+
+/// A list that names itself can still be written into a live store; the capture finds it.
+#[test]
+fn the_cycle_validator_remains_authoritative_after_preflight() -> TestResult {
+    let mut fixture = support::at_cut(false)?;
+    let authority = fixture.authority()?;
+    let own = ListId::new(u32::try_from(
+        fixture.state.store.checkpoint_v1().lists.len(),
+    )?);
+    let _list = fixture
+        .state
+        .store
+        .insert_list(Box::from([SlotValue::List(own)]))?;
+    let failure = RunContinuationV1::capture_transport(
+        &fixture.state,
+        &authority,
+        super::golden::limits(1_048_576)?,
+    )
+    .err()
+    .ok_or("invalid graph accepted")?;
+    ensure!(failure.strong_decode_started)?;
+    let TransportFailure::Strong(strong) = failure.failure else {
+        return Err("lost existing graph error".into());
+    };
+    let RunContinuationError::RuntimeStore(error) = *strong else {
+        return Err("lost existing graph error".into());
+    };
+    ensure!(matches!(
+        *error,
+        vb_core::root_bundle::OwnedRootBundleError::GraphCycle { .. }
+    ))?;
     Ok(())
 }

@@ -136,9 +136,9 @@ fn parallel_for_each_returns_ordered_owned_results() -> Result<(), String> {
 }
 
 #[test]
-fn at_once_one_and_raw_max_produce_identical_order() -> Result<(), String> {
+fn at_once_one_and_the_limit_produce_identical_order() -> Result<(), String> {
     let serial = compile("1")?;
-    let capped = compile("4294967295")?;
+    let capped = compile("64")?;
     try_assert_eq!(drive(&serial, &[4, 5, 6])?, vec![4, 5, 6])?;
     try_assert_eq!(drive(&capped, &[4, 5, 6])?, vec![4, 5, 6])?;
     Ok(())
