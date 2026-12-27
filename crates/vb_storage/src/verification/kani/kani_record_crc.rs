@@ -26,13 +26,28 @@ fn assert_mismatch(bytes: &[u8]) {
     ));
 }
 
+// The 56-byte CRC input splits into at most seven leading bytes,
+// seven aligned u64 words and seven trailing bytes. Each loop
+// needs at most seven visits plus its exit check.
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_accepts_matching() {
     let bytes = sealed_header(0);
     assert!(decode_record_header(&bytes, MAGIC_WORKFLOW_SOURCE, u32::MAX).is_ok());
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_rejects_mismatch() {
     let mut bytes = sealed_header(0);
     let incorrect: [u8; 4] = kani::any();
@@ -42,7 +57,13 @@ fn kani_record_crc_rejects_mismatch() {
     }
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_rejects_zero() {
     let mut bytes = sealed_header(0);
     assert_ne!(bytes[CRC_OFFSET..], [0; 4]);
@@ -50,13 +71,25 @@ fn kani_record_crc_rejects_zero() {
     assert_mismatch(&bytes);
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_all_ones_header() {
     let bytes = sealed_header(0xff);
     assert!(decode_record_header(&bytes, MAGIC_WORKFLOW_SOURCE, u32::MAX).is_ok());
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_detects_single_bit_flip() {
     let mut bytes = sealed_header(0);
     // Perturb the sequence or digest, where no earlier field validation can mask a CRC fault.
