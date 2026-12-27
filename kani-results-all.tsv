@@ -80,7 +80,7 @@ vb_core	crates/vb_core/src/value_store.rs	value_store_cap_rejects_insert_with_bu
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_determinism.rs	kani_symbolic_code_consistency	symbolic_code	timeout	1810.91				600s timeout; retry with 1800s limit
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_determinism.rs	kani_symbolic_code_determinism	symbolic_code	timeout	1805.78				600s timeout; retry with 1800s limit
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_diagnostic_constructor.rs	kani_diagnostic_constructor_consistency	Diagnostic::new	timeout	1801.57				600s timeout; retry with 1800s limit
-vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_diagnostic_constructor.rs	kani_diagnostic_no_mismatch	Diagnostic::new	timeout	600.16				—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_diagnostic_constructor.rs	kani_diagnostic_no_mismatch	Diagnostic::new	timeout	1801.54				600s timeout; retry with 1800s limit
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_agrees_with_registry	DiagnosticCode::from_str	timeout	600.12				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_backward_compat	DiagnosticCode::from_str	timeout	600.14				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_rejects_unsupported	DiagnosticCode::from_str	timeout	600.12				—
@@ -109,12 +109,12 @@ vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_symbolic_code_valid
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_symbolic_code_validation.rs	kani_from_static_validation	SymbolicCode::from_static	timeout	600.27				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_zero_alloc.rs	kani_zero_alloc_hot_path	SymbolicCode::from_static	timeout	600.18				—
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_div_zero.rs	kani_div_by_nonzero_succeeds	eval_expr_operator	timeout	607.37				Review kani_div_by_nonzero_succeeds
-vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_div_zero.rs	kani_div_by_zero_returns_error	eval_expr_operator	pass	531.49	1377.2			—
-vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_div_zero.rs	kani_div_i64_min_neg_one	eval_expr_operator	fail	337.56	1211.8			Review kani_div_i64_min_neg_one
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_div_zero.rs	kani_div_by_zero_returns_error	eval_expr_operator	pass	531.49	1377.2	return success without dividing	yes	caught by kani_div_by_zero_returns_error
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_div_zero.rs	kani_div_i64_min_neg_one	eval_expr_operator	pass	594.48	1399.5	return success without dividing	yes	caught by kani_div_by_zero_returns_error
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_new_invalid_capacity	ExprStack::new	pass	222.26	636.1	reject maximum capacity	yes	caught by harness_new_valid_capacity
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_new_valid_capacity	ExprStack::new	pass	141.29	636.7	reject maximum capacity	yes	caught by harness_new_valid_capacity
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_empty_returns_underflow	ExprStack::pop	pass	239.75	637.4	return Null on empty stack	yes	caught by harness_pop_empty_returns_underflow
-vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_pair_underflow	ExprStack::pop_value	not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_pair_underflow	ExprStack::pop_value	pass	499.13	825.0			—
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_with_items	ExprStack::pop	pass	466.17	1611.3	return Null on empty stack	yes	caught by harness_pop_empty_returns_underflow
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_overflow_returns_error	ExprStack::push	pass	218.4	637.1	skip push	yes	caught by harness_push_with_room
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_pop_roundtrip	ExprStack::pop_value	timeout	600.11				—
@@ -177,7 +177,7 @@ vb_core	crates/vb_core/src/verification/kani/kani_choose_replay.rs	kani_choose_r
 vb_core	crates/vb_core/src/verification/kani/kani_choose_replay.rs	kani_choose_replay_true_branch	replay_choose_slot	timeout	607.79				—
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_all_binary_ops_valid	workflow::check_expr_stack_bound	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_all_unary_ops_valid	workflow::check_expr_stack_bound	not run					—
-vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_appendif_tracks_depth_correctly	workflow::check_expr_stack_bound	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_appendif_tracks_depth_correctly	workflow::check_expr_stack_bound	pass	230.51	643.4	omit final-depth check	yes	caught by harness_empty_ops_rejects_missing_result
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_binary_op_tracks_depth_correctly	workflow::check_expr_stack_bound	pass	185.35	642.0	omit final-depth check	yes	caught by harness_empty_ops_rejects_missing_result
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_checked_sub_underflow_detection	workflow::check_expr_stack_bound	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_complex_expression_correct	workflow::check_expr_stack_bound	not run					—
@@ -185,7 +185,7 @@ vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_empty_op
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_expr_ops_over_bound_rejected	workflow::check_expr_stack_bound	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_extra_results_are_rejected	workflow::check_expr_stack_bound	timeout	604.38				Review harness_extra_results_are_rejected
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_multiple_loads_max_correct	workflow::check_expr_stack_bound	not run					—
-vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_nested_binary_ops_tracks_max_depth	workflow::check_expr_stack_bound	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_nested_binary_ops_tracks_max_depth	workflow::check_expr_stack_bound	pass	370.61	638.2	omit final-depth check	yes	caught by harness_empty_ops_rejects_missing_result
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_no_overflow_within_capacity	workflow::check_expr_stack_bound	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_single_loadaccessor_returns_one	workflow::check_expr_stack_bound	pass	169.93	642.6	omit final-depth check	yes	caught by harness_empty_ops_rejects_missing_result
 vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_single_loadconst_returns_one	workflow::check_expr_stack_bound	pass	143.54	642.9	omit final-depth check	yes	caught by harness_empty_ops_rejects_missing_result
@@ -219,9 +219,9 @@ vb_core	crates/vb_core/src/verification/kani/kani_parallel_in_flight.rs	kani_par
 vb_core	crates/vb_core/src/verification/kani/kani_parallel_in_flight.rs	kani_parallel_in_flight_underflow_rejection	RunFrame::sub_parallel_in_flight	pass	250.85	691.5	discard counter update	yes	caught by add_parallel_in_flight_increases and sub_parallel_in_flight_decreases for respective functions
 vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	frame_out_of_bounds_is_error	read_taint	timeout	611.44				—
 vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	frame_slot_taint_roundtrip	read_taint	timeout	603.99				—
-vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	frame_write_taint_preserves_value	read_taint	fail	589.18	6217.1			—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	frame_write_taint_preserves_value	read_taint	out of memory	589.18	6217.1			CBMC ran out of memory in propositional reduction. Symbolic backing slice retry pending.
 vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	loop_region_ordering	loop_region	timeout	601.08				Review loop_region_ordering
-vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	loop_regions_disjoint_or_nested	loop_region	crash 5101	125.79	750.2			—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	loop_regions_disjoint_or_nested	loop_region	timeout	601.6				Review loop_regions_disjoint_or_nested
 vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	reduce_repeat_kinds_observe_bounds	CompiledWorkflow::try_from_parts	crash 5101	89.5	748.1			—
 vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	slotcell_discriminator_coherence	SlotCell::is_initialized	pass	138.34	641.7	always return false	yes	—
 vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	slotcell_empty_is_coherent	SlotCell::empty	pass	130.43	639.4	construct populated cell	yes	—
@@ -231,15 +231,15 @@ vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kan
 vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kani_resource_add_small_values	AggregateResourceUsage::try_add_budget	pass	118.23	636.2	replace current steps with 1	yes	caught by kani_aggregate_usage_zero
 vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kani_resource_sub_exact_match	AggregateResourceUsage::try_subtract_budget	pass	163.49	635.6	add steps instead of subtracting	yes	caught by kani_aggregate_sub_budget_underflow
 vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kani_resource_sub_underflow	AggregateResourceUsage::try_subtract_budget	pass	127.62	636.2	add steps instead of subtracting	yes	caught by kani_aggregate_sub_budget_underflow
-vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_half_plus_half_no_overflow	budget::add_dim	not run					—
-vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_max_minus_one_plus_one	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_half_plus_half_no_overflow	budget::add_dim	pass	170.72	635.7	add 1 instead of requested	yes	same production function, caught by kani_budget_add_dim_zero
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_max_minus_one_plus_one	budget::add_dim	pass	166.15	635.4	add 1 instead of requested	yes	same production function, caught by kani_budget_add_dim_zero
 vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_max_plus_max_overflow	budget::add_dim	pass	155.34	635.8	add 1 instead of requested	yes	same production function, caught by kani_budget_add_dim_zero
-vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_max_plus_one_overflow	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_max_plus_one_overflow	budget::add_dim	pass	88.87	636.5	add 1 instead of requested	yes	same production function, caught by kani_budget_add_dim_zero
 vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_checked_add_boundaries	budget::add_dim	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_checked_mul_boundaries	RunLifetimeBudget::{try_new,is_expired}	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_sub_dim_max_minus_max	budget::sub_dim	pass	227.32	673.7	subtract 1 instead of requested	yes	same production function, caught by kani_budget_sub_dim_zero
 vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_sub_dim_max_minus_max_minus_one	budget::sub_dim	not run					—
-vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_sub_dim_zero_minus_one_underflow	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_sub_dim_zero_minus_one_underflow	budget::sub_dim	pass	179.91	635.9	subtract 1 instead of requested	yes	same production function, caught by kani_budget_sub_dim_zero
 vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_aggregate_usage_one_step	AggregateResourceUsage::try_add_budget	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_add_one_plus_max_overflow	budget::add_dim	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_add_one_plus_one	budget::add_dim	not run					—
@@ -339,7 +339,7 @@ vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/case
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_finish.rs	kani_harness_whole_workflow_budget_compute_two_finish_wait_event	WholeWorkflowBudget::compute_budget_local	timeout	604.39				Review kani_harness_whole_workflow_budget_compute_two_finish_wait_event
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_finish.rs	kani_harness_whole_workflow_budget_compute_two_finish_wait_until	WholeWorkflowBudget::compute_budget_local	pass	592.11	1430.2	report wrong out-of-bounds entry	yes	Kani #5101 fixed seed; iteration order unverified; caught by empty partition
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_ask	WholeWorkflowBudget::compute_budget_local	pass	445.89	1430.5	report wrong out-of-bounds entry	yes	Kani #5101 fixed seed; iteration order unverified; caught by empty partition
-vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_do	WholeWorkflowBudget::compute_budget_local	timeout	602.89				Review kani_harness_whole_workflow_budget_compute_two_nop_do
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_finish	WholeWorkflowBudget::compute_budget_local	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_nop	WholeWorkflowBudget::compute_budget_local	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
