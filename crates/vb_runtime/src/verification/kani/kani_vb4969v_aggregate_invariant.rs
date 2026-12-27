@@ -2,23 +2,13 @@
 #![cfg(kani)]
 
 use indexmap::IndexMap;
+use kani_support::fixed_random_state;
 use vb_core::ids::RunId;
 
 use crate::shard::types::{RunAggregate, RunState, RuntimeState};
 
 const ACTIVE_CAPACITY: usize = 1;
-const RUN_ID_DOMAIN: u8 = 4;
 const LIVE_STATE_DOMAIN: u8 = 4;
-
-fn symbolic_run_id() -> RunId {
-    let raw = kani::any::<u8>() % RUN_ID_DOMAIN;
-    kani::cover!(raw == 0, "aggregate invariant run id lower bound");
-    kani::cover!(
-        raw == RUN_ID_DOMAIN - 1,
-        "aggregate invariant run id upper bound"
-    );
-    RunId::new(u64::from(raw))
-}
 
 fn symbolic_live_runtime_state() -> RuntimeState {
     let variant = kani::any::<u8>() % LIVE_STATE_DOMAIN;
@@ -34,109 +24,32 @@ fn symbolic_live_runtime_state() -> RuntimeState {
     }
 }
 
-fn empty_run_states() -> IndexMap<RunId, RunState> {
-    IndexMap::new()
-}
-
-fn result_is_ok_without_drop<T, E>(result: Result<T, E>) -> bool {
-    match result {
-        Ok(value) => {
-            core::mem::forget(value);
-            true
-        }
-        Err(error) => {
-            core::mem::forget(error);
-            false
-        }
-    }
-}
-
-fn result_is_err_without_drop<T, E>(result: Result<T, E>) -> bool {
-    match result {
-        Ok(value) => {
-            core::mem::forget(value);
-            false
-        }
-        Err(error) => {
-            core::mem::forget(error);
-            true
-        }
-    }
-}
-
-fn terminal_inserted_fresh_without_drop(result: crate::RuntimeResult<bool>) -> bool {
-    match result {
-        Ok(inserted) => inserted,
-        Err(error) => {
-            core::mem::forget(error);
-            false
-        }
-    }
-}
-
+// Kani #5101 affects the aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
-#[kani::unwind(16)]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn kani_vb4969v_terminal_membership_excludes_runtime_state_minimal() {
-    let run = symbolic_run_id();
+    let run = RunId::new(kani::any());
     let live_state = symbolic_live_runtime_state();
     let post_terminal_state = symbolic_live_runtime_state();
     let mut aggregate = RunAggregate::new();
-    let runs = empty_run_states();
-
-    kani::assert(
-        result_is_ok_without_drop(aggregate.checked_out_insert(run, ACTIVE_CAPACITY)),
-        "checked-out aggregate ownership setup must succeed",
+    let runs = IndexMap::<RunId, RunState>::new();
+    assert!(aggregate.checked_out_insert(run, ACTIVE_CAPACITY).is_ok());
+    assert!(
+        aggregate
+            .runtime_state_insert(&runs, run, live_state, ACTIVE_CAPACITY)
+            .is_ok()
     );
-    kani::assert(
-        result_is_ok_without_drop(aggregate.runtime_state_insert(
-            &runs,
-            run,
-            live_state,
-            ACTIVE_CAPACITY,
-        )),
-        "live runtime state setup must succeed before terminal membership",
-    );
-    kani::assert(
-        aggregate.runtime_state_get(run) == Some(live_state),
-        "setup must expose the selected live runtime state",
-    );
-
-    kani::assert(
-        terminal_inserted_fresh_without_drop(aggregate.terminal_insert(
-            &runs,
-            run,
-            ACTIVE_CAPACITY,
-        )),
-        "terminal insertion must succeed and be fresh",
-    );
-
-    kani::assert(
-        aggregate.terminal_contains(run),
-        "run must be terminal after terminal_insert",
-    );
-    kani::assert(
-        !aggregate.checked_out_contains(run),
-        "terminal membership must clear checked-out ownership",
-    );
-    kani::assert(
-        aggregate.runtime_state_get(run).is_none(),
-        "terminal membership must clear runtime state",
-    );
-
-    kani::assert(
-        result_is_err_without_drop(aggregate.runtime_state_insert(
-            &runs,
-            run,
-            post_terminal_state,
-            ACTIVE_CAPACITY,
-        )),
-        "terminal membership must reject runtime-state recreation",
-    );
-    kani::assert(
-        aggregate.runtime_state_get(run).is_none(),
-        "terminal membership must not coexist with runtime state",
-    );
-
-    core::mem::forget(aggregate);
-    core::mem::forget(runs);
+    assert_eq!(aggregate.runtime_state_get(run), Some(live_state));
+    assert!(matches!(
+        aggregate.terminal_insert(&runs, run, ACTIVE_CAPACITY),
+        Ok(true)
+    ));
+    assert!(aggregate.terminal_contains(run));
+    assert!(!aggregate.checked_out_contains(run));
+    assert!(aggregate.runtime_state_get(run).is_none());
+    assert!(matches!(
+        aggregate.runtime_state_insert(&runs, run, post_terminal_state, ACTIVE_CAPACITY),
+        Err(crate::RuntimeError::RunAlreadyExists)
+    ));
+    assert!(aggregate.runtime_state_get(run).is_none());
 }
