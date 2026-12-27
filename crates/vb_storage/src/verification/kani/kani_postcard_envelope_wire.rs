@@ -53,7 +53,16 @@ fn kani_harness_payload_len_bounds() {
     }
 }
 
+// The 56-byte CRC input splits into at most seven leading bytes,
+// seven aligned u64 words and seven trailing bytes. Each loop
+// needs at most seven visits plus its exit check.
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_harness_storage_decode_order() {
     let size: u32 = kani::any();
     let mut header = journal_header(size);
@@ -91,7 +100,13 @@ fn kani_harness_storage_decode_order() {
     );
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_harness_crc_before_digest() {
     let mut header = journal_header(0);
     let bad_crc = crc32c::crc32c(&header[..CRC_OFFSET]) ^ 1;
