@@ -52,6 +52,8 @@ vb_core	value_store::kani_harnesses::value_store_cap_rejects_insert_with_budget_
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_all_constants	964.11	no	default
 vb_core	kani::kani_registry_bijection::harnesses::kani_registry_nonzero	428.82	no	default
 vb_core	kani::kani_registry_category::harnesses::kani_diagnostic_code_category_match	1642.91	no	default
+vb_core	kani::kani_registry_category::harnesses::kani_registry_category_match	926.28	no	default
+vb_core	kani::kani_registry_category::harnesses::kani_registry_schema_low_byte_nonzero	794.71	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_new_unchanged	497.68	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_error_carries_operands	195.76	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_is_empty_consistent	160.24	no	default
@@ -389,6 +391,7 @@ vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_event_kind_enumeration
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_layer_consistency	117.02	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	71.7	no	default
 vb_runtime	kani_vt2f_runtime_facade::vt2f_runtime_facade_semantics	68.53	no	default
+vb_runtime	kani_vt2f_shard_lower_semantics::vt2f_shard_lower_semantics	997.4	no	default
 vb_storage	codec::payload::kani_harness_digest_before_postcard	158.12	no	default
 vb_storage	kani_admission::admit_compiled_artifact_kani	52.2	no	default
 vb_storage	kani_admission::submit_artifact_kani	101.04	no	default
