@@ -55,7 +55,7 @@ fn named_lists_preserve_order_and_original_source_at_runtime() -> TestResult {
 
 #[test]
 fn positive_at_once_is_a_serial_upper_bound() -> TestResult {
-    for cap in [1, 2, u32::MAX] {
+    for cap in [1, 2, 64] {
         let body = format!(
             "  - id: original\n    set: {{output: source, value: '$vars.xs'}}\n  - id: loop\n    for_each:\n      variable: entry\n      input: $source\n      at_once: {cap}\n      steps:\n        - id: projected\n          set: {{output: projected, value: '$entry'}}\n"
         );

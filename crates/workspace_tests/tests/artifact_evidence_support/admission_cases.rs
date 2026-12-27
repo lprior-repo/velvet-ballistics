@@ -144,42 +144,14 @@ fn public_runtime_admission_rejects_journaled_artifact_policy_upgrade() -> TestR
     Ok(())
 }
 
+/// The verifier identity that stored artifacts carry. Written out here on purpose: a change of
+/// `VERIFIER_RULES` makes every artifact accepted before it unreadable, and must fail this test.
 pub(super) fn expected_verifier_digest() -> WorkflowDigest {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(include_bytes!(
-        "../../../vb_storage/src/admission/verification.rs"
-    ));
-    hasher.update(include_bytes!(
-        "../../../vb_storage/src/admission/verification/ledger.rs"
-    ));
-    hasher.update(include_bytes!("../../../vb_core/src/workflow/mod.rs"));
-    hasher.update(include_bytes!("../../../vb_core/src/budget.rs"));
-    hasher.update(include_bytes!("../../../vb_core/src/budget/dimension.rs"));
-    hasher.update(include_bytes!("../../../vb_core/src/action/registry.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/shared.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/mod.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_07.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_08.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_09.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_10.rs"));
-    hasher.update(include_bytes!(
-        "../../../vb_validate/src/gates/gate_10_refs.rs"
-    ));
-    hasher.update(include_bytes!(
-        "../../../vb_validate/src/gates/gate_10/flow.rs"
-    ));
-    hasher.update(include_bytes!(
-        "../../../vb_validate/src/gates/gate_10/values.rs"
-    ));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_11.rs"));
-    hasher.update(include_bytes!(
-        "../../../vb_validate/src/gates/gate_11_spans.rs"
-    ));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_12.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_13.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_14.rs"));
-    hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_15.rs"));
-    WorkflowDigest::from_bytes(hasher.finalize().into())
+    WorkflowDigest::from_bytes([
+        0xce, 0x80, 0x9c, 0x2c, 0x9b, 0x4f, 0xbb, 0x97, 0xea, 0x06, 0x4e, 0x31, 0x47, 0x50, 0x1c,
+        0x2b, 0x96, 0x4f, 0x73, 0x8e, 0x6f, 0x9d, 0xf5, 0x6d, 0x1a, 0x29, 0xc8, 0xa1, 0x47, 0xf5,
+        0x63, 0x05,
+    ])
 }
 
 pub(super) fn expected_assumption(id: AssumptionId) -> Result<ObligationClosure, postcard::Error> {

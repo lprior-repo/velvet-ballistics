@@ -3,6 +3,7 @@ use velvet_ballistics_workspace_tests::try_assert_eq;
 use super::*;
 use vb_core::input_validation::InputValueIssue;
 use vb_core::root_bundle::{OwnedRootBundleError, errors::ArenaNode};
+use vb_core::value_store::ValueStoreCheckpointV1;
 use vb_core::{CoreError, ListId, ObjectField};
 
 fn check(
@@ -52,35 +53,62 @@ fn shared_handle_is_rechecked_under_a_different_schema() -> TestResult {
     Ok(())
 }
 
-fn depth_fixture(wrappers: usize) -> TestResult<(CompiledWorkflow, ValueStore, SlotValue)> {
+/// Adds a list to a stored state by hand: a live store refuses what these tests need.
+fn push_list(state: &mut ValueStoreCheckpointV1, items: Box<[SlotValue]>) -> TestResult<SlotValue> {
+    let id = ListId::new(u32::try_from(state.lists.len())?);
+    state
+        .list_taints
+        .push(vec![Taint::Clean; items.len()].into_boxed_slice());
+    state.lists.push(items);
+    Ok(SlotValue::List(id))
+}
+
+fn depth_fixture(
+    wrappers: usize,
+) -> TestResult<(CompiledWorkflow, ValueStoreCheckpointV1, SlotValue)> {
     let workflow = vb_compile::compile_workflow(SOURCE.as_bytes())?;
-    let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
-    let shared = SlotValue::List(store.insert_list(Box::from([SlotValue::I64(7)]))?);
+    let mut state =
+        ValueStore::with_max_slots(workflow.resource_contract().max_slots).checkpoint_v1();
+    let shared = push_list(&mut state, Box::from([SlotValue::I64(7)]))?;
     let mut deep = shared;
     for _ in 0..wrappers {
-        deep = SlotValue::List(store.insert_list(Box::from([deep]))?);
+        deep = push_list(&mut state, Box::from([deep]))?;
     }
-    let root = SlotValue::List(store.insert_list(Box::from([deep, shared]))?);
-    Ok((workflow, store, root))
+    let root = push_list(&mut state, Box::from([deep, shared]))?;
+    Ok((workflow, state, root))
+}
+
+fn check_state(
+    workflow: &CompiledWorkflow,
+    state: &ValueStoreCheckpointV1,
+    root: SlotValue,
+) -> TestResult<Result<(), InputValueIssue>> {
+    let declaration = workflow.input_slots().first().ok_or("input")?;
+    Ok(validate_input_value(
+        declaration,
+        root,
+        workflow.symbols_count(),
+        Some(state),
+    ))
 }
 
 #[test]
 fn shallow_completion_does_not_hide_deeper_overflow() -> TestResult {
     for wrappers in [62, 63] {
-        let (workflow, store, root) = depth_fixture(wrappers)?;
+        let (workflow, state, root) = depth_fixture(wrappers)?;
         let declaration = workflow.input_slots().first().ok_or("input")?;
         let bundle = OwnedRootBundle::new(
             Box::new([(declaration.slot, root, Taint::Clean)]),
-            store.checkpoint_v1(),
+            state.clone(),
             &workflow,
         );
         if wrappers == 62 {
-            try_assert_eq!(check(&workflow, &store, root)?, Ok(()))?;
+            try_assert_eq!(check_state(&workflow, &state, root)?, Ok(()))?;
             let bundle = bundle?;
             try_assert_eq!(bundle.root(declaration.slot), Some((root, Taint::Clean)))?;
         } else {
             try_assert_eq!(
-                check(&workflow, &store, root)?,
+                check_state(&workflow, &state, root)?,
                 Err(InputValueIssue::DepthExceeded)
             )?;
             let Err(OwnedRootBundleError::GraphDepth { depth, .. }) = bundle else {
@@ -179,26 +207,23 @@ fn scalar_and_cached_handle_work_still_exhaust_the_original_cap() -> TestResult 
     let mut declaration = workflow.input_slots().first().ok_or("input")?.clone();
     declaration.constraint.max = None;
     for cached in [false, true] {
-        let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
+        let mut state =
+            ValueStore::with_max_slots(workflow.resource_contract().max_slots).checkpoint_v1();
         let leaf = if cached {
-            SlotValue::List(store.insert_list(Box::<[SlotValue]>::default())?)
+            push_list(&mut state, Box::default())?
         } else {
             SlotValue::I64(7)
         };
         let mut children = Vec::new();
         for _ in 0..16 {
-            children.push(SlotValue::List(
-                store.insert_list(vec![leaf; 65_535].into_boxed_slice())?,
-            ));
+            children.push(push_list(
+                &mut state,
+                vec![leaf; 65_535].into_boxed_slice(),
+            )?);
         }
-        let root = SlotValue::List(store.insert_list(children.into_boxed_slice())?);
+        let root = push_list(&mut state, children.into_boxed_slice())?;
         try_assert_eq!(
-            validate_input_value(
-                &declaration,
-                root,
-                workflow.symbols_count(),
-                Some(&store.checkpoint_v1())
-            ),
+            validate_input_value(&declaration, root, workflow.symbols_count(), Some(&state)),
             Err(InputValueIssue::Capacity)
         )?;
     }
