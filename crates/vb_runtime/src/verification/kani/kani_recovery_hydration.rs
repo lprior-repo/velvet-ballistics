@@ -2,6 +2,11 @@
 #![forbid(unsafe_code)]
 
 use kani_support::fixed_random_state;
+use std::mem::ManuallyDrop;
+
+// Retain the recovered results through each proof. The alternatives in
+// RecoveryError include recursive storage errors, whose destructors are
+// unrelated to digest comparison and recovery-input validation.
 use vb_core::{ActionId, RunId, StepIdx, WorkflowDigest};
 use vb_storage::recovery::{
     ActionReplayTracker, RecoveryError, RecoveryHydration, RecoveryRuntimeSummary, RunSnapshot,
@@ -39,9 +44,9 @@ fn verify_summary_recovery_deterministic_on_same_input() {
 #[kani::proof]
 fn verify_empty_events_returns_no_recovery_data() {
     let requested = RunId::new(kani::any());
-    let result = hydrate_run_frame_from_events(&[], requested);
-    match result {
-        Err(RecoveryError::NoRecoveryData { run }) if run == requested => {}
+    let result = ManuallyDrop::new(hydrate_run_frame_from_events(&[], requested));
+    match &*result {
+        Err(RecoveryError::NoRecoveryData { run }) if *run == requested => {}
         _ => panic!("expected NoRecoveryData"),
     }
 }
@@ -54,24 +59,28 @@ fn verify_check_compiled_ir_digest_rejects_any_mismatch() {
         return;
     }
 
-    let result = vb_storage::recovery::check_compiled_ir_digest(expected, found);
+    let result = ManuallyDrop::new(vb_storage::recovery::check_compiled_ir_digest(
+        expected, found,
+    ));
     let Err(RecoveryError::CompiledIrDigestMismatch {
         expected: err_expected,
         found: err_found,
-    }) = result
+    }) = &*result
     else {
         panic!("expected mismatch error");
     };
-    assert!(err_expected == expected);
-    assert!(err_found == found);
+    assert!(*err_expected == expected);
+    assert!(*err_found == found);
 }
 
 #[kani::proof]
 fn verify_check_compiled_ir_digest_accepts_exact_match() {
     let digest = WorkflowDigest::from_bytes(kani::any());
 
-    let result = vb_storage::recovery::check_compiled_ir_digest(digest, digest);
-    match result {
+    let result = ManuallyDrop::new(vb_storage::recovery::check_compiled_ir_digest(
+        digest, digest,
+    ));
+    match &*result {
         Ok(()) => {}
         Err(_) => panic!("identical digests must pass"),
     }
@@ -140,7 +149,11 @@ fn verify_corrupt_snapshot_with_mismatched_run_is_rejected() {
         attempt: 1,
     }];
 
-    let result = hydrate_run_frame(&snapshot, &tail, RunId::new(correct_run_id));
+    let result = ManuallyDrop::new(hydrate_run_frame(
+        &snapshot,
+        &tail,
+        RunId::new(correct_run_id),
+    ));
     assert!(result.is_err());
 }
 
@@ -154,6 +167,6 @@ fn verify_empty_snapshot_and_tail_rejected() {
         taint: vec![],
     };
 
-    let result = hydrate_run_frame(&snapshot, &[], RunId::new(1));
+    let result = ManuallyDrop::new(hydrate_run_frame(&snapshot, &[], RunId::new(1)));
     assert!(result.is_err());
 }
