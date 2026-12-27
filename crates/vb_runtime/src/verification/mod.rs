@@ -27,8 +27,8 @@ pub(crate) mod kani {
     #[cfg(feature = "kani-sxkz6-shard-for-run")]
     pub(crate) mod kani_sxkz6_shard_for_run;
     pub(crate) mod kani_terminal_state;
-    #[path = "kani_together_ordering.rs"]
-    pub(crate) mod together_checks;
     #[cfg(feature = "kani-vb-4969v-aggregate-invariant")]
     pub(crate) mod kani_vb4969v_aggregate_invariant;
+    #[path = "kani_together_ordering.rs"]
+    pub(crate) mod together_checks;
 }
