@@ -233,13 +233,15 @@ fn harness_extra_results_are_rejected() {
     // Preserve the original incomplete reductions as rejection cases.
     let load = ExprOp::LoadSlot(SlotIdx::new(0));
     let ops = [load, load, load, load, ExprOp::Add, ExprOp::Add];
-    let len = if kani::any() { 5 } else { 6 };
-    assert!(matches!(
-        check_expr_stack_bound(&ops[..len], MAX_EXPRESSION_STACK),
-        Err(CoreError::InvalidCompiledWorkflow {
-            reason: "expression leaves non-single result"
-        })
-    ));
+    // Both concrete slices avoid merging different iteration counts in CBMC.
+    for input in [&ops[..5], &ops[..6]] {
+        assert!(matches!(
+            check_expr_stack_bound(input, MAX_EXPRESSION_STACK),
+            Err(CoreError::InvalidCompiledWorkflow {
+                reason: "expression leaves non-single result"
+            })
+        ));
+    }
 }
 
 // At most 7 iterations in the longest loop, plus its exit check.
