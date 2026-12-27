@@ -14,3 +14,6 @@ pub mod kani_step_primitives;
 
 #[cfg(kani)]
 pub mod gate_08_verus_proof;
+
+#[cfg(kani)]
+mod kani_gate_08_single;
