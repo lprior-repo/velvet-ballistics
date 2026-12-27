@@ -122,7 +122,8 @@ fn verify_budget_and_frame(
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 2 entries per array, plus loop exit.
+#[kani::unwind(3)]
 fn kani_step_budget_try_take_arbitrary() {
     let workflow: WorkflowShape = kani::any();
     // Split before allocating a frame. CBMC otherwise has to encode symbolic
@@ -187,55 +188,64 @@ fn check_shape<const NODE: u16, const ENTRY: u16, const SLOTS: u16>(workflow: Wo
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 1 entries per array, plus loop exit.
+#[kani::unwind(2)]
 fn partition_1_0_0() {
     partition::<1, 0, 0>();
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 1 entries per array, plus loop exit.
+#[kani::unwind(2)]
 fn partition_1_0_1() {
     partition::<1, 0, 1>();
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 2 entries per array, plus loop exit.
+#[kani::unwind(3)]
 fn partition_1_0_2() {
     partition::<1, 0, 2>();
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 2 entries per array, plus loop exit.
+#[kani::unwind(3)]
 fn partition_2_0_0() {
     partition::<2, 0, 0>();
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 2 entries per array, plus loop exit.
+#[kani::unwind(3)]
 fn partition_2_0_1() {
     partition::<2, 0, 1>();
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 2 entries per array, plus loop exit.
+#[kani::unwind(3)]
 fn partition_2_0_2() {
     partition::<2, 0, 2>();
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 2 entries per array, plus loop exit.
+#[kani::unwind(3)]
 fn partition_2_1_0() {
     partition::<2, 1, 0>();
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 2 entries per array, plus loop exit.
+#[kani::unwind(3)]
 fn partition_2_1_1() {
     partition::<2, 1, 1>();
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+// RunFrame initializes at most 2 entries per array, plus loop exit.
+#[kani::unwind(3)]
 fn partition_2_1_2() {
     partition::<2, 1, 2>();
 }
