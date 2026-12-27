@@ -31,6 +31,9 @@ mod kani_batch_state_ps004 {
     }
 
     #[kani::proof]
+    // At most one RunKilled is retained. Dropping the batch visits this
+    // one scalar-only event and the exit check. QueueFull owns no data.
+    #[kani::unwind(2)]
     fn check_error_variants_for_state_preservation() {
         let seq = kani::any();
         let mut batch = BatchBuilder::with_capacity(1);
