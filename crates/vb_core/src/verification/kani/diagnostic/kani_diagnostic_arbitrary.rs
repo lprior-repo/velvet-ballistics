@@ -10,16 +10,10 @@ impl kani::Arbitrary for DiagnosticCode {
 
 impl kani::Arbitrary for SymbolicCode {
     fn any() -> Self {
-        let idx: usize = kani::any();
-        kani::assume(idx < CODE_REGISTRY.len());
-        let mut selected = SymbolicCode::INTERNAL_INVARIANT;
-        for (i, entry) in CODE_REGISTRY.iter().enumerate() {
-            if i == idx {
-                if let Some(code) = SymbolicCode::from_static(entry.symbolic) {
-                    selected = code;
-                }
-            }
+        let idx = kani::any::<usize>() % CODE_REGISTRY.len();
+        match SymbolicCode::from_static(CODE_REGISTRY[idx].symbolic) {
+            Some(code) => code,
+            None => panic!("registered symbol must resolve"),
         }
-        selected
     }
 }
