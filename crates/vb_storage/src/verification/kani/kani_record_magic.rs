@@ -20,23 +20,29 @@ fn check_magic(found: u32, expected: u32) {
     }
 }
 
+// Every input fails at the magic or schema check. Fixed-size field reads
+// and these flat errors need no iteration or recursive error cleanup.
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_record_magic_rejects_wrong_magic() {
     check_magic(kani::any(), kani::any());
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_record_magic_accepts_correct_magic() {
     let expected = kani::any();
     check_magic(expected, expected);
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_record_magic_rejects_zero() {
     check_magic(0, MAGIC_WORKFLOW_SOURCE);
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_record_magic_rejects_all_ones() {
     check_magic(u32::MAX, MAGIC_WORKFLOW_SOURCE);
 }
