@@ -14,3 +14,8 @@ fn step_state_from_u8(v: u8) -> StepState {
         _ => StepState::Cancelled,
     }
 }
+
+// frame.rs otherwise loads these proofs only for the unit-test target.
+#[cfg(not(test))]
+#[path = "../../frame/tests_and_verification.rs"]
+mod tests_and_verification;
