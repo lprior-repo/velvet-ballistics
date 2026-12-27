@@ -1,15 +1,16 @@
 #![forbid(unsafe_code)]
 
 use crate::ValidationError;
-use vb_core::diagnostic::{CODE_REGISTRY, is_registered_symbolic};
+use vb_core::diagnostic::is_registered_symbolic;
 
 // ValidationError::code dispatches only on the variant. Empty payloads cover
 // each branch without constructing an array of every error at once.
 #[kani::proof]
-// The lookup walks at most CODE_REGISTRY.len() entries plus its exit test.
-#[kani::unwind(286)]
+// The last validation code, VERSION_MONOTONICITY_BREACH, is the 59th
+// CODE_REGISTRY entry. Include one exit check. Moving any code beyond
+// this prefix fails an unwind assertion instead of silently skipping it.
+#[kani::unwind(60)]
 fn kani_validation_error_code_registered() {
-    assert!(CODE_REGISTRY.len() < 286);
     let (error, expected) = match kani::any::<u8>() {
         0 => (ValidationError::DuplicateKey, "DUPLICATE_KEY"),
         1 => (
