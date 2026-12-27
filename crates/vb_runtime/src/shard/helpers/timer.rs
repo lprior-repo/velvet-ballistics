@@ -3,6 +3,7 @@
 use vb_core::ids::StepIdx;
 use vb_core::workflow::CompiledNodeKind;
 
+use crate::shard::boundary_kernel::{self, Pause, TimedStep, TimerUse};
 use crate::shard::types::{PendingTimer, PendingTimerKind};
 use crate::{RuntimeError, RuntimeResult};
 
@@ -76,24 +77,44 @@ pub fn validate_timer_fire(
         .workflow
         .node(timer.step)
         .ok_or(RuntimeError::InvalidTimerFire)?;
-    let pending_on = |expected| {
-        state.frame.pc() == timer.step && state.frame.step_state(timer.step) == Ok(expected)
-    };
-    let valid = match (timer.kind, &node.kind) {
-        (
-            PendingTimerKind::Wait,
-            CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. },
-        ) => node.routing.next.step().is_some(),
-        (PendingTimerKind::Ask, CompiledNodeKind::Ask { timeout_slot, .. }) => {
-            timeout_slot.slot().is_some() && pending_on(vb_core::StepState::Asking)
+    let step = match &node.kind {
+        CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. } => {
+            TimedStep::Wait {
+                followed: node.routing.next.step().is_some(),
+            }
         }
-        (PendingTimerKind::Wait, CompiledNodeKind::Do { .. }) => {
-            node.retry.is_some_and(|policy| policy.delay_ms > 0)
-                && pending_on(vb_core::StepState::Waiting)
-        }
-        _ => false,
+        CompiledNodeKind::Ask { timeout_slot, .. } => TimedStep::Ask {
+            may_time_out: timeout_slot.slot().is_some(),
+        },
+        CompiledNodeKind::Do { .. } => TimedStep::Action {
+            delays_retry: node.retry.is_some_and(|policy| policy.delay_ms > 0),
+        },
+        _ => TimedStep::Other,
     };
-    valid.then_some(()).ok_or(RuntimeError::InvalidTimerFire)
+    boundary_kernel::timer_may_fire(
+        timer_use(timer.kind),
+        step,
+        timer.step.get(),
+        state.frame.pc().get(),
+        pause_at(state, timer.step),
+    )
+    .then_some(())
+    .ok_or(RuntimeError::InvalidTimerFire)
+}
+
+pub(crate) fn timer_use(kind: PendingTimerKind) -> TimerUse {
+    match kind {
+        PendingTimerKind::Wait => TimerUse::Wait,
+        PendingTimerKind::Ask => TimerUse::Ask,
+    }
+}
+
+pub(crate) fn pause_at(state: &crate::shard::types::RunState, step: StepIdx) -> Pause {
+    match state.frame.step_state(step) {
+        Ok(vb_core::StepState::Asking) => Pause::Asking,
+        Ok(vb_core::StepState::Waiting) => Pause::Waiting,
+        _ => Pause::Other,
+    }
 }
 fn timer_next_step(state: &crate::shard::types::RunState, step: StepIdx) -> RuntimeResult<StepIdx> {
     state

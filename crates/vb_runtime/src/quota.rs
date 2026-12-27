@@ -5,8 +5,8 @@ use std::sync::{Arc, PoisonError};
 use vb_core::budget::ShardUsageSnapshot;
 use vb_core::ids::TenantId;
 
+use crate::RuntimeResult;
 use crate::sync::{Mutex, MutexGuard};
-use crate::{RuntimeError, RuntimeResult};
 
 #[derive(Debug)]
 pub(crate) struct SharedQuotaLedger {
@@ -66,14 +66,8 @@ impl SharedQuotaLedger {
         if let Some(tenant) = tenant {
             reserve_tenant_cost(&mut ledger, tenant, cost)?;
         } else {
-            let next_untenanted = ledger.untenanted_usage.checked_add(cost).ok_or(
-                RuntimeError::ResourceQuotaExceeded {
-                    resource: "global_quota_cost_units",
-                    requested: u64::MAX,
-                    available: ledger.global_limit,
-                },
-            )?;
-            ledger.untenanted_usage = next_untenanted;
+            ledger.untenanted_usage =
+                checks::reserve(ledger.untenanted_usage, cost, u64::MAX, checks::GLOBAL)?;
         }
         ledger.global_usage = next_global;
         Ok(())
@@ -84,23 +78,14 @@ impl SharedQuotaLedger {
             return Ok(());
         }
         let mut ledger = self.lock();
-        let next_global = ledger.global_usage.checked_sub(cost).ok_or(
-            RuntimeError::ResourceAccountingUnderflow {
-                resource: "global_quota_cost_units",
-            },
-        )?;
+        let next_global = checks::release(ledger.global_usage, cost)?;
         if let Some(tenant) = tenant {
             ledger
                 .tenant_usage
                 .release_tenant_cost(tenant, cost)
                 .map_err(map_budget_error)?;
         } else {
-            let next_untenanted = ledger.untenanted_usage.checked_sub(cost).ok_or(
-                RuntimeError::ResourceAccountingUnderflow {
-                    resource: "global_quota_cost_units",
-                },
-            )?;
-            ledger.untenanted_usage = next_untenanted;
+            ledger.untenanted_usage = checks::release(ledger.untenanted_usage, cost)?;
         }
         ledger.global_usage = next_global;
         Ok(())
@@ -108,26 +93,14 @@ impl SharedQuotaLedger {
 
     pub(crate) fn set_limits(&self, tenant_limit: u64, global_limit: u64) -> RuntimeResult<()> {
         let mut ledger = self.lock();
-        if ledger.global_usage > global_limit {
-            return Err(RuntimeError::ResourceQuotaExceeded {
-                resource: "global_quota_cost_units",
-                requested: ledger.global_usage,
-                available: global_limit,
-            });
-        }
+        checks::require_limit(ledger.global_usage, global_limit, checks::GLOBAL)?;
         let max_tenant = ledger
             .tenant_usage
             .tenant_entries()
             .iter()
             .map(|(_, cost)| *cost)
             .fold(0_u64, u64::max);
-        if max_tenant > tenant_limit {
-            return Err(RuntimeError::ResourceQuotaExceeded {
-                resource: "tenant_quota_cost_units",
-                requested: max_tenant,
-                available: tenant_limit,
-            });
-        }
+        checks::require_limit(max_tenant, tenant_limit, checks::TENANT)?;
         ledger.tenant_limit = tenant_limit;
         ledger.global_limit = global_limit;
         Ok(())
@@ -172,6 +145,7 @@ impl RuntimeQuotaUsage {
 
 use checks::{checked_global_reservation, map_budget_error, reserve_tenant_cost};
 
+mod account;
 mod checks;
 
 #[cfg(test)]
@@ -181,6 +155,7 @@ mod quota_model;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RuntimeError;
 
     #[test]
     fn shares_with_distinguishes_cloned_and_distinct_ledgers()

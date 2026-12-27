@@ -116,7 +116,7 @@ impl Shard {
         {
             return Err(RuntimeError::RunAlreadyExists);
         }
-        if self.active_run_count() >= self.max_active_runs {
+        if !crate::shard::run_table::has_room(self.active_run_count(), self.max_active_runs) {
             return Err(RuntimeError::ActiveRunCapacityExceeded {
                 capacity: self.max_active_runs,
             });

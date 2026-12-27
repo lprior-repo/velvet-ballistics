@@ -6,11 +6,6 @@ pub(crate) mod flux {
     pub(crate) mod vb_y9d3v_action_ticket_refinements;
 }
 
-#[cfg(verus)]
-pub mod verus {
-    pub mod vb_y9d3v_action_fence;
-}
-
 #[cfg(kani)]
 pub(crate) mod kani {
     pub(crate) mod kani_ask_answer_lifecycle;

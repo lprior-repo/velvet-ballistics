@@ -8,6 +8,7 @@ mod errors;
 mod evaluate;
 mod receipt;
 mod replay;
+mod window;
 
 #[cfg(test)]
 mod tests;

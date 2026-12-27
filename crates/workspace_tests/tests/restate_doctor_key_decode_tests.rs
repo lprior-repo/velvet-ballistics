@@ -576,7 +576,7 @@ fn preview_keyspace_bounded_by_max_records() -> Result<(), String> {
     let mut scratch: Vec<u8> = Vec::new();
 
     let result = preview_keyspace(
-        KeyspaceScanPolicy::default_doctor(),
+        KeyspaceScanPolicy::SkipMalformed,
         config,
         &entries,
         &mut scratch,
@@ -604,7 +604,7 @@ fn preview_keyspace_bounded_by_max_bytes() -> Result<(), String> {
     let mut scratch: Vec<u8> = Vec::new();
 
     let result = preview_keyspace(
-        KeyspaceScanPolicy::default_doctor(),
+        KeyspaceScanPolicy::SkipMalformed,
         config,
         &entries,
         &mut scratch,
@@ -625,7 +625,7 @@ fn preview_keyspace_empty_entries() -> Result<(), String> {
     let mut scratch: Vec<u8> = Vec::new();
 
     let result = preview_keyspace(
-        KeyspaceScanPolicy::default_doctor(),
+        KeyspaceScanPolicy::SkipMalformed,
         config,
         &entries,
         &mut scratch,
@@ -654,7 +654,7 @@ fn preview_keyspace_skips_corrupt_keys_silently() -> Result<(), String> {
     let mut scratch: Vec<u8> = Vec::new();
 
     let result = preview_keyspace(
-        KeyspaceScanPolicy::default_doctor(),
+        KeyspaceScanPolicy::SkipMalformed,
         config,
         &entries,
         &mut scratch,

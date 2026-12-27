@@ -145,11 +145,8 @@ fn pending_bytes_after_retirement(
                 .checked_add(item.record_bytes)
                 .ok_or(JournalError::WriteLockPoisoned)
         })?;
-    let pending_bytes = state
-        .pending_bytes
-        .checked_sub(retired_bytes)
-        .ok_or(JournalError::WriteLockPoisoned)?;
-    Ok(pending_bytes)
+    super::pending_room::retire(state.pending_bytes, retired_bytes)
+        .ok_or(JournalError::WriteLockPoisoned)
 }
 
 #[cfg(test)]

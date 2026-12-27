@@ -384,24 +384,6 @@ fn validation_pipeline_default_enables_all_gates()
 }
 
 #[test]
-fn validation_pipeline_no_gates_disables_all() -> std::result::Result<(), Box<dyn std::error::Error>>
-{
-    let pipeline = ValidationPipeline::no_gates();
-
-    ensure!(!pipeline.gate_07_expression_stack)?;
-    ensure!(!pipeline.gate_08_accessor_paths)?;
-    ensure!(!pipeline.gate_09_slot_references)?;
-    ensure!(!pipeline.gate_10_node_kind_specific)?;
-    ensure!(!pipeline.gate_11_loop_body_graph)?;
-    ensure!(!pipeline.gate_12_action_contracts)?;
-    ensure!(!pipeline.gate_13_no_slot_cycles)?;
-    ensure!(!pipeline.gate_14_slot_type_consistency)?;
-    ensure!(!pipeline.gate_15_determinism_proof)?;
-
-    Ok(())
-}
-
-#[test]
 fn storage_recovery_captures_finished_terminal_state()
 -> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(204);

@@ -133,19 +133,19 @@ fn verify_admission_digest(
     artifact: &vb_storage::admission::AcceptedArtifact,
     artifact_digest: WorkflowDigest,
 ) -> Result<(), AdmissionError> {
-    if artifact.digest != artifact_digest && artifact.source_digest != artifact_digest {
-        return Err(AdmissionError::ArtifactDigestMismatch {
-            requested: artifact_digest,
-            found: artifact.digest,
-        });
-    }
-    if artifact.verification.digest != artifact.digest {
-        return Err(AdmissionError::ArtifactDigestMismatch {
-            requested: artifact_digest,
-            found: artifact.verification.digest,
-        });
-    }
-    Ok(())
+    let found = match decision::digests(
+        artifact.digest == artifact_digest,
+        artifact.source_digest == artifact_digest,
+        artifact.verification.digest == artifact.digest,
+    ) {
+        decision::DigestVerdict::Match => return Ok(()),
+        decision::DigestVerdict::OtherArtifact => artifact.digest,
+        decision::DigestVerdict::OtherProof => artifact.verification.digest,
+    };
+    Err(AdmissionError::ArtifactDigestMismatch {
+        requested: artifact_digest,
+        found,
+    })
 }
 
 fn verify_certificate_floor(
@@ -153,7 +153,7 @@ fn verify_certificate_floor(
     artifact_digest: WorkflowDigest,
     required_at_least: EventSeq,
 ) -> Result<(), AdmissionError> {
-    if artifact.accepted_at_seq < required_at_least {
+    if !decision::certificate_is_current(artifact.accepted_at_seq.get(), required_at_least.get()) {
         return Err(AdmissionError::ArtifactCertificateStale {
             digest: artifact_digest,
             accepted_at_seq: artifact.accepted_at_seq,
@@ -172,7 +172,7 @@ fn verify_admission_capabilities(
     }
     let required_count = distinct_required_capability_count(&artifact.required_capabilities);
     let granted_count = caps.len();
-    if required_count != granted_count {
+    if !decision::grants_nothing_extra(required_count, granted_count) {
         return Err(AdmissionError::CapabilityCountMismatch {
             required_count,
             granted_count,

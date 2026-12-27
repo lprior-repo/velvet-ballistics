@@ -5,6 +5,7 @@ mod classify;
 mod envelope;
 mod from_events;
 mod preconditions;
+mod tail_kernel;
 mod validate;
 
 pub use classify::classify_snapshot_tail_cannot_resume;

@@ -10,6 +10,19 @@ retry=crates/vb_core/src/action/retry.rs
 rearm=crates/vb_core/src/frame/rearm_bounds.rs
 timer=crates/vb_runtime/src/shard/timer_authority.rs
 capacity=crates/vb_core/src/frame/parallel_capacity.rs
+quota=crates/vb_runtime/src/quota/account.rs
+ticket=crates/vb_runtime/src/shard/ticket_kernel.rs
+admission=crates/vb_runtime/src/admission/decision.rs
+fence=crates/vb_runtime/src/shard/fencing_kernel.rs
+limits=crates/vb_runtime/src/shard/run_limits.rs
+arena=crates/vb_core/src/value_store/arena_cap.rs
+edge=crates/vb_core/src/workflow/step_edge.rs
+lifetime=crates/vb_core/src/budget/lifetime_kernel.rs
+baseline=crates/vb_storage/src/journal/append_baseline.rs
+separation=crates/vb_core/src/manual_gate/authorization.rs
+connection=crates/vb_ipc/src/server/connection_policy.rs
+pages=crates/vb_runtime/src/primitives/collect/page_kernel.rs
+runs=crates/vb_runtime/src/shard/run_table.rs
 args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsummary=on
     -Ftimings -Fdump-fhir)
 check() {
@@ -17,20 +30,16 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
-mkdir -p "$work/$(dirname "$dim")" "$work/$(dirname "$timer")" "$work/$(dirname "$retry")" "$work/verification/flux"
-mkdir -p "$work/$(dirname "$budget")"
-cp "$budget" "$work/$budget"
-cp "$retry" "$work/$retry"
-mkdir -p "$work/$(dirname "$rearm")"
-cp "$rearm" "$work/$rearm"
+# The mutants change copies of every production file that the root compiles.
+mkdir -p "$work/verification/flux"
 cp verification/flux/guards.rs "$work/verification/flux/guards.rs"
-cp "$dim" "$work/$dim"
-cp "$timer" "$work/$timer"
-mkdir -p "$work/$(dirname "$capacity")"
-cp "$capacity" "$work/$capacity"
+sed -n 's|^#\[path = "../../\(.*\)"\]$|\1|p' verification/flux/guards.rs | while IFS= read -r file; do
+    mkdir -p "$work/$(dirname "$file")"
+    cp "$file" "$work/$file"
+done
 rustc --edition 2024 scripts/dst-replace.rs -o "$work/replace-once"
 mutant() {
     local file=$1 from=$2 to=$3 name=$4
@@ -43,7 +52,7 @@ mutant() {
         split("\n") | map(fromjson?) | any(.level == "error" and
             (.message | test("refinement type error"; "i")) and
             any(.spans[]?; .is_primary and (.file_name | endswith($file)) and
-                any(.text[]?; .text | contains($changed))))' "$work/$name.log" > /dev/null || {
+                any(.text[]?; .text | contains($changed | split("\n") | last))))' "$work/$name.log" > /dev/null || {
         cat "$work/$name.log" >&2
         return 1
     }
@@ -58,3 +67,18 @@ mutant "$retry" '    attempt > 0 && attempt < limit' '    attempt > 0 && attempt
 mutant "$rearm" '    body <= failed && failed < control' '    body <= failed && failed <= control' control_as_failure
 mutant "$rearm" '    current < handler && handler <= control' '    current <= handler && handler <= control' self_handler
 mutant "$capacity" "    requested <= limit" "    requested < limit" exact_parallel_capacity
+mutant "$quota" '    used <= limit' '    used < limit' full_quota
+mutant "$ticket" '    attempt != 0 && capacity != 0 && attempt <= capacity' '    capacity != 0 && attempt <= capacity' attempt_zero
+mutant "$ticket" $'    if offered > recorded {\n        offered' $'    if offered > recorded {\n        recorded' forgotten_attempt
+mutant "$admission" '    accepted_at >= required_at_least' '    accepted_at <= required_at_least' old_certificate
+mutant "$admission" '    required == granted' '    required <= granted' extra_capability
+mutant "$fence" $'    if journaled > counter {\n        journaled' $'    if journaled > counter {\n        counter' lowered_fence
+mutant "$limits" '    used <= limit' '    used != limit' overdrawn_budget
+mutant "$arena" '    cap == 0 || total < cap' '    cap == 0 || total <= cap' one_entry_over
+mutant "$edge" '    next == previous || successor_found' '    next >= previous || successor_found' forward_jump
+mutant "$lifetime" '    now > deadline' '    now >= deadline' early_expiry
+mutant "$baseline" '    seq >= baseline' '    seq > baseline' first_kept_row
+mutant "$separation" '    high_risk || separation_distinct' '    high_risk && separation_distinct' own_approval
+mutant "$connection" '    buffered == 0' '    buffered > 0' endless_frame
+mutant "$pages" '    count <= limit' '    count < limit' full_collection
+mutant "$runs" '    held < capacity' '    held <= capacity' one_run_over

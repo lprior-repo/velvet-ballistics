@@ -171,7 +171,7 @@ mod run_header_status_tests {
         record.set_run_header_status(RunHeaderStatus::from_byte(2));
         assert_eq!(record.status, 2);
         assert_eq!(
-            record.run_header_status().known(),
+            RunHeaderStatus::from_byte(record.status).known(),
             Ok(KnownRunHeaderStatus::Active)
         );
     }

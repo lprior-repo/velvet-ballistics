@@ -273,42 +273,45 @@ obligations:
     section: [64]
     statement: |
       Nested bounds do not overflow; sequential composition sums safely
-    proof_level: L4
+    proof_level: L2
     crate: vb_core
     files:
       - crates/vb_core/src/budget.rs
     required:
-      verus: verification/verus/budget_bounded.rs
-      tests: [whole_workflow_budget_within_policy, budget_bounded_default]
+      tests: [whole_workflow_budget_within_policy]
     commands:
-      - verus --no-lifetime --crate-type=lib verification/verus/budget_bounded.rs
+      - cargo test --locked -p vb_core --lib whole_workflow_budget_within_policy
+    note: "No proof. The former Verus file proved facts about a copy of budget.rs. Single additions are proved in PO-VERUS-033."
 
   - id: VB-CORE-RESOURCE-002
     section: [64]
     statement: |
       Branch composition takes max safely (BoundednessPolicy::validate max checks)
-    proof_level: L4
+    proof_level: L2
     crate: vb_core
     files:
       - crates/vb_core/src/budget.rs
     required:
-      verus: verification/verus/budget_bounded.rs
+      tests: [choose_branch_accounts_for_nested_for_each_loop_iterations]
     commands:
-      - verus --no-lifetime --crate-type=lib verification/verus/budget_bounded.rs
+      - cargo test --locked -p vb_core --lib choose_branch_accounts_for_nested_for_each_loop_iterations
+    note: "No proof."
 
   - id: VB-CORE-RESOURCE-003
     section: [64]
     statement: |
       Loop composition multiplies safely without overflow
       (CollectStart/ForEachStart body multiplication via checked_mul)
-    proof_level: L4
+    proof_level: L2
     crate: vb_core
     files:
       - crates/vb_core/src/budget.rs
     required:
-      verus: verification/verus/budget_computation.rs
+      tests: [budget_nested_loop_multiplies_correctly, budget_step_count_overflow_detected]
     commands:
-      - verus --crate-type=lib verification/verus/budget_computation.rs
+      - cargo test --locked -p vb_core --lib budget_nested_loop_multiplies_correctly
+      - cargo test --locked -p vb_core --lib budget_step_count_overflow_detected
+    note: "No proof."
 
   - id: VB-CORE-RESOURCE-004
     section: [64]
@@ -475,12 +478,10 @@ obligations:
     files:
       - crates/vb_storage/src/journal/replay.rs
     required:
-      verus: verification/verus/vb_jpq724_events_for_run_production.rs
+      verus: verification/verus/replay_sequence.rs
     commands:
-      - verus verification/verus/vb_jpq724_events_for_run_production.rs
-    verified:
-      events_for_run_seams: deductively_verified
-    note: "Production-bound Verus contracts for journal replay seams; proof binds to exec functions"
+      - verus --no-cheating --crate-type=lib verification/verus/replay_sequence.rs
+    note: "Proved: the judgement of one row and the next expected number, over any list of rows. Reading rows from the store and the start number are tested, not proved."
 
   - id: VB-REPLAY-001
     section: [49, 68]
@@ -499,32 +500,6 @@ obligations:
       - bash scripts/check-runtime-models.sh
       - cargo test --locked -p vb_runtime --lib journal_before_dispatch
       - moon run :quality -- crash-lab --workflow minimal --crash-at action_dispatch
-
-  - id: VB-RUNTIME-EXEC-DO-001
-    section: [49]
-    statement: |
-      The pure execute_do projection is deterministic and returns a valid
-      outcome kind. The seven wrapper contracts assume correspondence to
-      their projections; Verus does not check the production wrapper bodies.
-    proof_level: L4
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/engine/action/mod.rs
-    required:
-      verus: verification/verus/vb_runtime_execute_do_spec.rs
-    commands:
-      - verus --crate-type=lib verification/verus/vb_runtime_execute_do_spec.rs
-    verified:
-      execute_do_decision_deterministic: deductively_verified
-      outcome_kind_validity: deductively_verified
-      action_outcome_discriminant_closed: deductively_verified
-      execute_do_without_contract_deterministic: deductively_verified
-      execute_retry_check_branch: deductively_verified
-      execute_error_handler_branch: deductively_verified
-      resume_action_outcome_deterministic: deductively_verified
-      compute_idempotency_key_deterministic: deductively_verified
-      resolve_contract_deterministic: deductively_verified
-    note: "The verified properties apply to the projections only. The assume_specification bridges are weak bindings."
 
   - id: VB-REPLAY-002
     section: [49, 68]
@@ -906,102 +881,51 @@ obligations:
       - moon run :quality -- loom --model queue_full_migration
 
 verus_registry:
-
-  - id: PO-VERUS-001
-    description: "WholeWorkflowBudget boundedness: sequential, nested, branch, aggregate, diagnostic totals stay within BoundednessPolicy limits (no u64 overflow on composition)."
-    verus: verification/verus/budget_bounded.rs
-    production: crates/vb_core/src/budget.rs
-
-  - id: PO-VERUS-002
-    description: "WholeWorkflowBudget::compute arithmetic: max_total_steps/slots/fanout/depth computed from IR traversal; CollectStart budget arithmetic bound to production (PO-024)."
-    verus: verification/verus/budget_computation.rs
-    production: crates/vb_core/src/budget.rs
-
-  - id: PO-VERUS-003
-    description: "WholeWorkflowBudget monotonicity: identical (nodes, entry, contract) inputs produce identical computed dimensions across recomputation (INV-005)."
-    verus: verification/verus/budget_monotonic.rs
-    production: crates/vb_core/src/budget.rs
-
-  - id: PO-VERUS-004
-    description: "RunFrame dimensions (PRE-001, POST-001, INV-007). Reset, cell updates and snapshot contents are assumed contracts, not proofs of the Rust bodies."
-    verus: verification/verus/run_frame_invariant.rs
-    production: crates/vb_core/src/frame.rs
+  # Every entry names a proof that compiles the production file named in it.
+  # scripts/check-verus-production-binding.sh checks that, and that production
+  # uses the proved function as pinned. Retired with their hand-written copies:
+  # 001-004, 009, 010, 012-016, 024, 025, 028, 029, 031. The frame and budget limits
+  # have new entries, 052 and 055, for what is proved. See docs/proof-gaps.md.
 
   - id: PO-VERUS-005
-    description: "ValueStore arena cap enforcement: spec_value_store_cap + proof_arena_cap_enforced (INV-002)."
+    description: "One insert is admitted exactly when the value store has no cap or holds fewer entries than its cap, so a capped store never exceeds it. Counting the entries is outside the proof."
     verus: verification/verus/value_store_invariant.rs
-    production: crates/vb_core/src/value_store.rs
+    production: crates/vb_core/src/value_store/arena_cap.rs
 
   - id: PO-VERUS-006
-    description: "StepBudget remaining <= MAX_STEP_BUDGET invariant (INV-001)."
+    description: "StepBudget never exceeds MAX_STEP_BUDGET or the requested number of steps."
     verus: verification/verus/step_budget.rs
     production: crates/vb_core/src/engine/signals/budget.rs
 
   - id: PO-VERUS-007
-    description: "StepBudget::try_take monotonicity: remaining is monotonically non-increasing; never underflows (INV-006)."
+    description: "Taking a step lowers the remaining budget by exactly one, never below zero, and a refused take changes nothing."
     verus: verification/verus/step_budget.rs
     production: crates/vb_core/src/engine/signals/budget.rs
 
   - id: PO-VERUS-008
-    description: "StepIdx::checked_add arithmetic bound to production; checked_step_offset bounds checking (PO-015, PO-027)."
+    description: "checked_add on StepIdx, SlotIdx and ConstIdx returns the exact sum, or nothing when the sum does not fit. An index never wraps to an earlier one."
     verus: verification/verus/step_offset.rs
-    production: crates/vb_core/src/ids/mod.rs
-
-  - id: PO-VERUS-009
-    description: "CompiledWorkflow::try_from_parts validation: validate_parts and validate_budget bound to production decision surface (PO-021)."
-    verus: verification/verus/try_from_parts.rs
-    production: crates/vb_core/src/workflow/mod.rs
-
-  - id: PO-VERUS-010
-    description: "Accepted-artifact admission: WorkflowDigest, VerificationProof, AcceptedArtifact, prepared-proof shape (gate_count 0, bounded + idempotency claimed), proof_matches_prepared_shape (vb-qi37.4)."
-    verus: verification/verus/admission_artifact_model.rs
-    production: crates/vb_storage/src/admission.rs
+    production: crates/vb_core/src/ids/offset.rs
 
   - id: PO-VERUS-011
-    description: "Accepted-artifact capability proof: exact capability name/action matching, runtime cardinality, certificate profile count (VERUS-CAP-001, VERUS-CARD-003, VERUS-CERT-007)."
+    description: "Strict admission: the requested digest matches the artifact or its source, the stored proof names that artifact, the certificate is not older than the floor, and the run holds exactly the required capabilities. The caller finds each required capability among the grants and counts distinct ones."
     verus: verification/verus/capability_artifact_model.rs
-    production: crates/vb_runtime/src/admission.rs
-
-  - id: PO-VERUS-012
-    description: "Accepted-artifact admission decision lattice: ArtifactCase/AdmissionError mapped to Rust ArtifactEnvelopeError variants (PO-004)."
-    verus: verification/verus/accepted_artifact_admission_decision.rs
-    production: crates/vb_runtime/src/admission.rs
-
-  - id: PO-VERUS-013
-    description: "Atomic accepted-run admission: required families, coherent inputs, accepted_at_seq non-sentinel, strict compiled payloads, required index preconditions (VERUS-PRE-001..006)."
-    verus: verification/verus/accepted_run_atomic_admission.rs
-    production: crates/vb_runtime/src/admission.rs
-
-  - id: PO-VERUS-014
-    description: "Accepted-envelope v1 admission: prepared-proof shape (gate_count 0, durable false, bounded + idempotency claimed, every other proof flag false), digest binding, supported schema/status (VERUS-ENV-006 / PO-006)."
-    verus: verification/verus/accepted_envelope_model.rs
-    production: crates/vb_storage/src/admission.rs
-
-  - id: PO-VERUS-015
-    description: "CLI digest-binding: cli_digest matches accepted artifact pre/post conditions at production crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:156-173 (pre) and :215-221 (post) (VERUS-CLI-DIGEST-002 / PO-002)."
-    verus: verification/verus/accepted_cli_digest_binding.rs
-    production: crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs
-
-  - id: PO-VERUS-016
-    description: "Strict admission witness: prepared-proof shape (gate_count 0) invariant; model-level strict admission failure classification (PO-003)."
-    verus: verification/verus/strict_admission_witness.rs
-    production: crates/vb_runtime/src/admission.rs
+    production: crates/vb_runtime/src/admission/decision.rs
 
   - id: PO-VERUS-017
-    description: "Idempotency decision table (vb-ko29.2; VERUS-DECISION-001..005, VERUS-PARITY-003) bound to production is_contract_idempotency_accepted at crates/vb_storage/src/admission.rs:189-203 and is_statically_idempotent_contract at crates/vb_validate/src/idempotency_contract.rs:140-187."
+    description: "An artifact is admitted exactly when each of its actions has no outside effect, or allows retry and is idempotent outside. The mapping from the contract enums to the three facts is pinned, not proved."
     verus: verification/verus/idempotency_decision.rs
-    production: crates/vb_storage/src/admission.rs
+    production: crates/vb_storage/src/admission/repeat_safety.rs
 
   - id: PO-VERUS-018
-    description: "Recovery boundary verification: reject_unsupported_live_frame_state, check_compiled_ir_digest, check_workflow_source_digest, hydration/refusal classification bound to production recovery decision surfaces (PO-003A, PO-011..017, PO-019..020, PO-027..029); digest checks at crates/vb_storage/src/recovery/recover.rs:32-50 and :53-62, classification types in crates/vb_storage/src/recovery/types/ (mod.rs re-exports)."
+    description: "A recovered state is resumable exactly when none of the 13 refusal flags is set, and the reported reason is the first one that is set. Setting the flags from the journal is outside the proof."
     verus: verification/verus/recovery_verification.rs
-    production: crates/vb_storage/src/recovery/types/mod.rs
-
+    production: crates/vb_storage/src/recovery/types/cannot_resume_reason.rs
 
   - id: PO-VERUS-020
-    description: "ActionReplayTracker resolution is monotone under mark_completed and mark_failed within an attempt, assuming their contracts. A separate set model of retry_authority.rs::consume_retry preserves other keys and reopens only an authorized failed key. Ticket matching is an abstract input (VERUS-REPLAY-004)."
+    description: "An action may be issued again under a new ticket exactly when its last invocation is settled, the new ticket continues the old one with a later sequence, the plan dispatches it, and a loop around the step went back to its body after that invocation ended. The backward search through the history is proved exact. Reading journal rows into the kernel's rows is pinned, not proved."
     verus: verification/verus/idempotency_replay_tracker.rs
-    production: crates/vb_storage/src/recovery/types/replay.rs
+    production: crates/vb_storage/src/recovery/invocation_kernel.rs
 
   - id: PO-VERUS-021
     description: "Payload admission checks the inclusive byte limit and preserves both values on refusal. Kani checks nonzero capacity constructors. Crossbeam send linearization is an external contract; MemoryIngress replays the queue against it."
@@ -1018,19 +942,9 @@ verus_registry:
     verus: verification/verus/ipc_strict_admission.rs
     production: crates/vb_runtime/src/recovery/full/admission/identity.rs
 
-  - id: PO-VERUS-024
-    description: "lower_canonical_collect emission invariants: SpecCompileError::StepFieldShape match; StepIdx/SlotIdx checked bounds (PO-011)."
-    verus: verification/verus/collect_lowering.rs
-    production: crates/vb_compile/src/mod_compile_lowering/part_03.rs
-
-  - id: PO-VERUS-025
-    description: "lower_bounded_collect IR struct field refinement: CompiledCollect IR field shapes match production surface (PO-012)."
-    verus: verification/verus/collect_ir_structure.rs
-    production: crates/vb_compile/src/mod_compile_lowering/bounded_collect.rs
-
   - id: PO-VERUS-026
     description: "Live F1 generic-body shared calculations: keep_last retains the complete supplied slot/type pair on Some and the previous pair on None; checked_sum returns the exact usize sum or None precisely on overflow, with no input-domain restriction. Direct executable-source verification; native differential tests cover integration."
-    verus: verification/verus/emit_single_body_set.rs
+    verus: verification/verus/error_parity.rs
     production: crates/vb_compile/src/mod_compile_lowering/generic_body_values.rs
     note: "F1 explicitly permits multi-step bodies. The obsolete cfg(test) emit_single_body_set singleton-rejection invariant is superseded, not imposed on live compilation. Layout/names, width derivation, control preparation/completion, primitive lowering, type inference and complete builder-state semantics are native-tested here, not mathematically proved by these leaf contracts."
 
@@ -1040,26 +954,10 @@ verus_registry:
     production: crates/vb_compile/src/mod_compile_lowering/generic_body_values.rs
     note: "The proof covers result projection and supplied-pair retention, not compiler error emission, Display/category mapping or callee implementations. Native integration tests cover first propagated errors, prepass precedence, failed-step allocations, other partial builder effects and multi-step public YAML compilation. Legacy cfg(test) singleton-emitter tests remain unchanged and are not live proof closure."
 
-  - id: PO-VERUS-028
-    description: "v1 primitive source lowering: lower_set, lower_do, lower_choose, lower_for_each, lower_together, lower_collect, lower_reduce, lower_repeat, lower_wait, lower_ask, lower_finish spec/production parity (PRE-007, POST-003..005, POST-006-VERUS..012-VERUS, INV-001, INV-003..005). lower_collect is bound to lower_bounded_collect at bounded_collect.rs:225-242, not part_06.rs."
-    verus: verification/verus/v1_primitive_lowering.rs
-    production: crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs
-
-  - id: PO-VERUS-029
-    description: "Diagnostic envelope construction soundness: public CLI exit codes exactly bounded by 0..=9; schema version invariant (INV-001, INV-005)."
-    verus: verification/verus/diagnostic_envelope_verus.rs
-    production: crates/velvet_ballistics/src/exit_code.rs
-    note: "Resolved by #449: CliExitCode has 10 variants (0..=9) with LifecycleError = 9 (exit_code.rs:33), and the Verus spec now proves 0..=9 (diagnostic_envelope_verus.rs:4), matching production. The 0..=8 bound was superseded by the #449 merge."
-
   - id: PO-VERUS-030
     description: "Cancel/kill: only live runs may commit, an owned abandonment precedes the terminal row, and a foreign ticket refuses. A second command cannot win if successful publication replaces live membership with retained terminal membership. Atomic storage and cleanup are adapter obligations."
     verus: verification/verus/cancel_kill_lattice.rs
     production: crates/vb_runtime/src/shard/lifecycle/terminal.rs
-
-  - id: PO-VERUS-031
-    description: "The append_strict mirror assumes spec_fjall_commit_atomic_on_err in verification/verus/vb-6da68-append-strict-commit.rs. Under that assumption a failed commit returns Fjall without changing visible events, and a subsequent successful retry can insert the event. This does not establish WAL absence after reopen."
-    verus: verification/verus/vb-6da68-append-strict-commit.rs
-    production: crates/vb_storage/src/journal/append.rs
 
   - id: PO-VERUS-032
     description: "Verify production select_group for overflow, queue bounds and whole-group batch limits. Connect a first group with target one to the QueueCrash durable prefix proof. Assuming correct spans, a single writer, immutable distinct rows, atomic durable commit of missing rows and persistence across restart, prove durable key membership, replay idempotence and acknowledgement coverage. No proof of order, multiplicity, full flush refinement or liveness."
@@ -1095,6 +993,236 @@ verus_registry:
     description: "For an existing retry grant and schedule keyed by action and step, require failed and uncompleted status, the authorized attempt, identical run, incarnation, capacity, sequence, key and slots, and ABI equality. Digest equality and key validity are caller checks. A fresh fence is permitted."
     verus: verification/verus/retry_identity.rs
     production: crates/vb_storage/src/recovery/retry_identity_kernel.rs
+
+  - id: PO-VERUS-039
+    description: "An acknowledged delivery is dropped only when it was refused before anything reached the journal. Any other failure stops the shard."
+    verus: verification/verus/delivery_settlement.rs
+    production: crates/vb_runtime/src/shard/delivery.rs
+
+  - id: PO-VERUS-040
+    description: "A failed accept defers and never stops the listener. Only an unusable listener stops it."
+    verus: verification/verus/listener_policy.rs
+    production: crates/vb_ipc/src/server/listener_policy.rs
+
+  - id: PO-VERUS-041
+    description: "One run that cannot be resumed is set aside, unless its history changed during the refusal. Broken storage or engine state stops startup."
+    verus: verification/verus/startup_policy.rs
+    production: crates/velvet_ballistics/src/ipc_serve/startup_policy.rs
+
+  - id: PO-VERUS-042
+    description: "The count of open lanes is exact, and a history that closes more than it opened, or overflows, is refused."
+    verus: verification/verus/parallel_ledger.rs
+    production: crates/vb_runtime/src/recovery/full/parallel_ledger.rs
+
+  - id: PO-VERUS-043
+    description: "Which gate decision is allowed and which refusal is given first. Nobody approves their own request where separation applies."
+    verus: verification/verus/gate_authorization.rs
+    production: crates/vb_core/src/manual_gate/authorization.rs
+
+  - id: PO-VERUS-044
+    description: "A lane step is re-armed after success or a handled failure. An unhandled failure is refused. Whether a failure was handled is the caller's input."
+    verus: verification/verus/lane_rearm.rs
+    production: crates/vb_core/src/engine/signals/lane_rearm.rs
+
+  - id: PO-VERUS-045
+    description: "Resume drives a run only when it is resumable, owes no retry and has no live suspension."
+    verus: verification/verus/resume_decision.rs
+    production: crates/vb_runtime/src/shard/resume_decision.rs
+
+  - id: PO-VERUS-046
+    description: "Only the rows of admitted, unfinished runs count against the startup budget."
+    verus: verification/verus/startup_discovery_decision.rs
+    production: crates/vb_storage/src/journal/startup_discovery/decision.rs
+
+  - id: PO-VERUS-047
+    description: "Replay accepts a step only when it repeats the previous one or follows a control edge. Finding the edge is the caller's work."
+    verus: verification/verus/step_edge.rs
+    production: crates/vb_core/src/workflow/step_edge.rs
+
+  - id: PO-VERUS-048
+    description: "Replay accepts rows only of the asked run and with sequence numbers that rise by one from the first."
+    verus: verification/verus/replay_sequence.rs
+    production: crates/vb_storage/src/codec/sequence.rs
+
+  - id: PO-VERUS-049
+    description: "Which step state may follow which, for every pair, and that a refused mark changes nothing."
+    verus: verification/verus/frame_marks.rs
+    production: crates/vb_core/src/frame/transition.rs
+
+  - id: PO-VERUS-050
+    description: "The step state that each engine signal asks for, applied through the proved frame mark."
+    verus: verification/verus/step_state_machine.rs
+    production: crates/vb_core/src/engine/signals/outcome.rs
+
+  - id: PO-VERUS-051
+    description: "In any history of one action, completions never outnumber schedules: a completion is recorded only against its own schedule, once, and never after a failure. A retry is granted once, for the ticket that failed. Equality of tickets, slots and digests is the caller's input."
+    verus: verification/verus/action_record.rs
+    production: crates/vb_storage/src/recovery/action_record_kernel.rs
+
+  - id: PO-VERUS-052
+    description: "A frame has at least one step, starts inside its steps, and serves another run only when that run has the same number of steps and slots. Clearing the cells is tested, not proved."
+    verus: verification/verus/run_frame_invariant.rs
+    production: crates/vb_core/src/frame/dimensions.rs
+
+  - id: PO-VERUS-053
+    description: "A bounded replay never holds more rows than its limit and refuses only a longer journal."
+    verus: verification/verus/replay_push_limit.rs
+    production: crates/vb_storage/src/journal/replay/push_limit.rs
+
+  - id: PO-VERUS-054
+    description: "The size that a batch records is the exact size of the rows it took, and never passes its limit."
+    verus: verification/verus/batch_bytes.rs
+    production: crates/vb_storage/src/batch/stage_guard.rs
+
+  - id: PO-VERUS-055
+    description: "A budget counts every slot of its contract and takes the longest run time that the default policy allows."
+    verus: verification/verus/budget_finalize.rs
+    production: crates/vb_core/src/budget/finalize.rs
+
+  - id: PO-VERUS-056
+    description: "What a counted quota has in use is exactly what was taken and not given back, and it never passes its limit. Which tenant is charged, and the lock, are outside the proof."
+    verus: verification/verus/runtime_quota.rs
+    production: crates/vb_runtime/src/quota/account.rs
+
+  - id: PO-VERUS-057
+    description: "An action result is taken only for the run attempt and the action attempt that were scheduled last, the known attempt never goes back, and a result is called stale only when it lies behind the pending one. Key and fence checks are separate."
+    verus: verification/verus/ticket_authority.rs
+    production: crates/vb_runtime/src/shard/ticket_kernel.rs
+
+  - id: PO-VERUS-058
+    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. The size of one record is the caller's input."
+    verus: verification/verus/queue_room.rs
+    production: crates/vb_storage/src/queue/writer/pending_room.rs
+
+  - id: PO-VERUS-059
+    description: "A gate accepts a decision up to and including its deadline and times out only after it, so no moment allows both. A gate without a representable deadline accepts nothing."
+    verus: verification/verus/gate_window.rs
+    production: crates/vb_runtime/src/manual_gate/window.rs
+
+  - id: PO-VERUS-060
+    description: "A retry policy makes exactly its number of attempts, numbered one by one, and no delay passes the longest interval. Jitter is tested, not proved."
+    verus: verification/verus/retry_backoff.rs
+    production: crates/vb_runtime/src/engine/retry_math/backoff.rs
+
+  - id: PO-VERUS-061
+    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. The size of a batch is the caller's input."
+    verus: verification/verus/journal_ledger.rs
+    production: crates/vb_runtime/src/shard/journal_ledger.rs
+
+  - id: PO-VERUS-062
+    description: "A run goes on exactly while no budget dimension is overdrawn, an action runs one time more than its retries, and all ticks together make no more transitions than the budget. Counting what is used is outside the proof."
+    verus: verification/verus/run_limits.rs
+    production: crates/vb_runtime/src/shard/run_limits.rs
+
+  - id: PO-VERUS-063
+    description: "When a run moves between shards no waiting command is lost or invented, and no queue depth that any shard promised is broken."
+    verus: verification/verus/migration_merge.rs
+    production: crates/vb_runtime/src/shard/types/migration/merge_kernel.rs
+
+  - id: PO-VERUS-064
+    description: "The rows after a snapshot are accepted exactly when they continue it one by one, so recovery applies no row twice and skips none."
+    verus: verification/verus/snapshot_tail.rs
+    production: crates/vb_storage/src/recovery/hydrate/tail_kernel.rs
+
+  - id: PO-VERUS-065
+    description: "A run is over from the first moment past its limit, stays over, and is never ended early. The clock and the recorded start are the caller's inputs."
+    verus: verification/verus/run_lifetime.rs
+    production: crates/vb_core/src/budget/lifetime_kernel.rs
+
+  - id: PO-VERUS-066
+    description: "A step starts only when its worst case fits what is left of the tick, so a tick never writes more rows than the journal has room for, with the trailer rows kept free. The worst case of a step is the caller's input."
+    verus: verification/verus/tick_row_budget.rs
+    production: crates/vb_runtime/src/engine/drive/tick_rows.rs
+
+  - id: PO-VERUS-067
+    description: "A failure counts as recovered exactly when some handler down its chain succeeded, every handler before it failed, and all lie inside the region. The search ends within the number of steps."
+    verus: verification/verus/handler_chain.rs
+    production: crates/vb_core/src/engine/signals/handler_chain.rs
+
+  - id: PO-VERUS-068
+    description: "Commands, due timers and ready runs share a shard: none that waits is passed over more often than the patience allows."
+    verus: verification/verus/shard_turns.rs
+    production: crates/vb_runtime/src/shard/turn.rs
+
+  - id: PO-VERUS-069
+    description: "The server never holds more connections than it has places, a full server makes room only from clients of earlier turns, and the frame clock starts only on an empty buffer."
+    verus: verification/verus/connection_policy.rs
+    production: crates/vb_ipc/src/server/connection_policy.rs
+
+  - id: PO-VERUS-070
+    description: "The bytes charged to a value store never pass its limit, no charge wraps, and nesting stays within its depth."
+    verus: verification/verus/value_charge.rs
+    production: crates/vb_core/src/value_store/charge.rs
+
+  - id: PO-VERUS-071
+    description: "Idle frames stay within their count and byte limits after every release."
+    verus: verification/verus/frame_pool_keep.rs
+    production: crates/vb_runtime/src/frame_pool/keep.rs
+
+  - id: PO-VERUS-072
+    description: "Recovery accepts exactly the legal histories of run attempts: an attempt starts after a grant, a grant follows a failure with nothing in flight, and attempts rise by one."
+    verus: verification/verus/run_attempt.rs
+    production: crates/vb_storage/src/recovery/run_attempt_kernel.rs
+
+  - id: PO-VERUS-073
+    description: "Every new fence is one above the highest known, and recovery never lowers the counter."
+    verus: verification/verus/fencing_kernel.rs
+    production: crates/vb_runtime/src/shard/fencing_kernel.rs
+
+  - id: PO-VERUS-074
+    description: "What a failing run writes and whether a retry is offered, for every combination of budget, admission, attempt and step state."
+    verus: verification/verus/failure_kernel.rs
+    production: crates/vb_runtime/src/shard/failure_kernel.rs
+
+  - id: PO-VERUS-075
+    description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
+    verus: verification/verus/queue_depth.rs
+    production: crates/vb_runtime/src/shard/queue_depth.rs
+
+  - id: PO-VERUS-076
+    description: "A recovered run is on the attempt that its failures and checkpoints granted one by one"
+    verus: verification/verus/recovered_attempt.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/attempt_kernel.rs
+
+  - id: PO-VERUS-077
+    description: "Two shards of one runtime never issue the same timer generation"
+    verus: verification/verus/generation_range.rs
+    production: crates/vb_runtime/src/shard/generation_range.rs
+
+  - id: PO-VERUS-078
+    description: "One retry timer schedules at most one attempt, behind a complete start and wait"
+    verus: verification/verus/retry_tail.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/tail_kernel.rs
+
+  - id: PO-VERUS-079
+    description: "No append brings back a row that a trimmed run removed"
+    verus: verification/verus/append_baseline.rs
+    production: crates/vb_storage/src/journal/append_baseline.rs
+
+  - id: PO-VERUS-080
+    description: "Only the rows of the newest run attempt take effect in a replay, and their steps never go back"
+    verus: verification/verus/replay_attempt.rs
+    production: crates/vb_storage/src/recovery/replay/attempt_kernel.rs
+
+  - id: PO-VERUS-081
+    description: "Collect pages follow each other without gap or overlap and reach the last item"
+    verus: verification/verus/collect_pages.rs
+    production: crates/vb_runtime/src/primitives/collect/page_kernel.rs
+
+  - id: PO-VERUS-082
+    description: "A recovered run keeps the one start of its budget that stands before any work"
+    verus: verification/verus/budget_origin.rs
+    production: crates/vb_runtime/src/recovery/accounting/origin_kernel.rs
+
+  - id: PO-VERUS-083
+    description: "One question ends once, by its own answer or its own timeout"
+    verus: verification/verus/open_boundary.rs
+    production: crates/vb_runtime/src/shard/boundary_kernel.rs
+
+  - id: PO-VERUS-084
+    description: "A shard never holds more runs than its capacity, at rest or out for a step"
+    verus: verification/verus/run_table.rs
+    production: crates/vb_runtime/src/shard/run_table.rs
 
 evidence_schema:
   kind: ProofEvidence

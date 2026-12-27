@@ -140,12 +140,9 @@ impl RecoveryCannotResumeState {
 
     #[must_use]
     pub const fn unsupported_reason(self) -> &'static str {
-        match self.priority_class_first_half() {
+        match self.priority_class() {
             Some(class) => priority_reason(class),
-            None => match self.priority_class_second_half() {
-                Some(class) => priority_reason(class),
-                None => "resumable",
-            },
+            None => "resumable",
         }
     }
 }
