@@ -179,7 +179,10 @@ mod kani_capability_harnesses {
         assert!(check_artifact_ir_version(&artifact).is_ok());
     }
 
+    // One grant, and memcmp can inspect at most five bytes ("net.a" or
+    // "net.b"). A sixth guard evaluation exits the byte-comparison loop.
     #[kani::proof]
+    #[kani::unwind(6)]
     fn check_capability_harness() {
         let req_action: u16 = kani::any();
         let grant_action: u16 = kani::any();
