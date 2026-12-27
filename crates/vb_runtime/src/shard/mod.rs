@@ -20,6 +20,7 @@ pub(crate) mod queue_depth;
 mod resume_decision;
 pub(crate) mod run_failure;
 pub(crate) mod run_limits;
+pub(crate) mod run_table;
 mod secrets;
 pub mod snapshot;
 pub mod tests;

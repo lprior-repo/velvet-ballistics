@@ -39,3 +39,5 @@ mod authorization;
 mod connection_policy;
 #[path = "../../crates/vb_runtime/src/primitives/collect/page_kernel.rs"]
 mod page_kernel;
+#[path = "../../crates/vb_runtime/src/shard/run_table.rs"]
+mod run_table;

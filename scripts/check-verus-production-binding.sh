@@ -190,7 +190,7 @@ verify_kernel run_attempt vb_storage/src/recovery/mod.rs vb_storage/src/recovery
     run_attempt_kernel::start run_attempt_kernel::fail run_attempt_kernel::grant run_attempt_kernel::rewound \
     step legal_prefix replay rewind
 verify_kernel fencing_kernel vb_runtime/src/shard/mod.rs vb_runtime/src/shard/fencing_kernel.rs \
-    fencing_kernel::next_fence fencing_kernel::restored_counter next_fence_is_exact recovered_fence_exceeds_both
+    fencing_kernel::next_fence fencing_kernel::restored_counter fencing_kernel::may_act earlier_fences_are_refused next_fence_is_exact recovered_fence_exceeds_both
 verify_kernel failure_kernel vb_runtime/src/shard/mod.rs vb_runtime/src/shard/failure_kernel.rs \
     failure_kernel::failure_batch failure_kernel::retry_offer failure_kernel::retry_executed \
     failure_batch_is_exact retry_offer_is_exact
@@ -264,6 +264,8 @@ verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src
     origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
 verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \
     boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire settle no_question_waits_forever retry
+verify_kernel run_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_table.rs \
+    run_table::held run_table::has_room serve closed
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

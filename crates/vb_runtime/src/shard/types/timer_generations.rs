@@ -12,8 +12,7 @@ impl Shard {
         };
         let count = u64::try_from(count.get()).map_err(|_| invalid())?;
         let index = u64::try_from(index).map_err(|_| invalid())?;
-        let (base, limit) =
-            super::generation_range::of_shard(index, count).ok_or_else(invalid)?;
+        let (base, limit) = super::generation_range::of_shard(index, count).ok_or_else(invalid)?;
         self.run_aggregate.retired_generation = base;
         self.run_aggregate.generation_limit = limit;
         Ok(())

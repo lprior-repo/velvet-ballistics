@@ -78,8 +78,8 @@ impl Shard {
             invocation(ticket),
             invocation(pending),
         ) && self
-                .run_state_get(ticket.run)
-                .is_some_and(|state| state.run_attempt.get() == pending.run_attempt)
+            .run_state_get(ticket.run)
+            .is_some_and(|state| state.run_attempt.get() == pending.run_attempt)
             && vb_core::action::action_ticket_has_valid_key(ticket)
     }
 

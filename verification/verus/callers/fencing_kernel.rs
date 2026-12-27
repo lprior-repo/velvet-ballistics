@@ -1,4 +1,4 @@
-const CALLS: [&str; 2] = ["fencing_kernel::next_fence", "fencing_kernel::restored_counter"];
+const CALLS: [&str; 3] = ["fencing_kernel::next_fence", "fencing_kernel::restored_counter", "fencing_kernel::may_act"];
 
 #[path = "crates/vb_runtime/src/shard/fencing.rs"]
 mod fencing {
@@ -23,6 +23,29 @@ impl FencingTokens {
         }
         self.next = super::fencing_kernel::restored_counter(self.next, token);
         self.current.insert(run, token);
+    }
+
+    pub(crate) fn accepts(&self, run: RunId, token: FencingToken) -> bool {
+        super::fencing_kernel::may_act(self.current.get(&run).copied(), token)
+    }
+
+}
+}
+
+#[path = "crates/vb_runtime/src/shard/lifecycle/chunk_004.rs"]
+mod chunk_004 {
+impl Shard {
+    fn require_current_fencing_token(&self, ticket: ActionTicket) -> RuntimeResult<()> {
+        if self
+            .fencing_tokens
+            .accepts(ticket.run, ticket.fencing_token)
+        {
+            Ok(())
+        } else {
+            Err(RuntimeError::StaleFencingToken {
+                incoming: ticket.fencing_token,
+            })
+        }
     }
 
 }

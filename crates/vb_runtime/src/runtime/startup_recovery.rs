@@ -49,7 +49,10 @@ impl Runtime {
     /// Whether the shard of this run can hold one more run.
     pub fn has_place_for(&self, run: RunId) -> RuntimeResult<bool> {
         let shard = self.shard_for(run)?;
-        Ok(shard.active_run_count() < shard.max_active_runs)
+        Ok(crate::shard::run_table::has_room(
+            shard.active_run_count(),
+            shard.max_active_runs,
+        ))
     }
 
     #[must_use]

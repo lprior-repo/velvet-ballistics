@@ -296,6 +296,10 @@ kernel_mutant budget_origin vb_runtime/src/recovery/accounting/origin_kernel.rs 
     'if seq == at.next_seq && !at.closed && !at.origin => next,' 'if seq == at.next_seq && !at.origin => next,' 'a budget starts again behind work'
 kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
     'may_time_out && standing == named && matches!(pause, Pause::Asking)' 'may_time_out && standing == named' 'a timeout ends an answered question'
+kernel_mutant run_table vb_runtime/src/shard/run_table.rs \
+    '    held < capacity' '    held <= capacity' 'a shard takes one run too many'
+kernel_mutant fencing_kernel vb_runtime/src/shard/fencing_kernel.rs \
+    'Some(latest) => token == 0 || token == latest,' 'Some(latest) => token <= latest,' 'an earlier fence may still act'
 kernel_mutant budget_finalize vb_core/src/budget/finalize.rs \
     '(u64::from(slots), default_lifetime_seconds())' '(u64::from(slots), 0)' 'a workflow has no run time'
 kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_values.rs \
@@ -420,6 +424,10 @@ caller_mutant vb_runtime/src/recovery/accounting/origin.rs '(event.run_id() == s
     'Some(event.seq().get())' accept 'the budget origin of another run counts'
 caller_mutant vb_runtime/src/shard/helpers/timer.rs 'Ok(vb_core::StepState::Asking) => Pause::Asking,' \
     'Ok(_) => Pause::Asking,' pause_at 'an answered question stays open'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/submit_phases.rs 'run_table::has_room(shard.active_run_count(), shard.max_active_runs)' \
+    'run_table::has_room(0, shard.max_active_runs)' validate_capacity 'a full shard admits a run'
+caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.current.get(&run).copied(), token)' \
+    'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

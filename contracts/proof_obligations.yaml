@@ -1219,6 +1219,11 @@ verus_registry:
     verus: verification/verus/open_boundary.rs
     production: crates/vb_runtime/src/shard/boundary_kernel.rs
 
+  - id: PO-VERUS-084
+    description: "A shard never holds more runs than its capacity, at rest or out for a step"
+    verus: verification/verus/run_table.rs
+    production: crates/vb_runtime/src/shard/run_table.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

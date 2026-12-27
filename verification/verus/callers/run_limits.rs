@@ -172,7 +172,11 @@ impl Shard {
         let Some(budget) = admission.budget() else {
             return Ok(());
         };
-        require_within("incident_emissions", state.frame.executed(), budget.max_incident_emissions)
+        require_within(
+            "incident_emissions",
+            state.frame.executed(),
+            budget.max_incident_emissions,
+        )
     }
 
     fn check_timer_entry_budget(state: &RunState) -> RuntimeEngineResult<()> {
@@ -192,7 +196,11 @@ impl Shard {
                 timer_entries = timer_entries.saturating_add(1);
             }
         }
-        require_within("timer_entries", timer_entries, u64::from(budget.max_timer_entries))
+        require_within(
+            "timer_entries",
+            timer_entries,
+            u64::from(budget.max_timer_entries),
+        )
     }
 
     fn check_parallel_in_flight_budget(state: &RunState) -> RuntimeEngineResult<()> {
@@ -203,7 +211,11 @@ impl Shard {
             return Ok(());
         };
         let in_flight = u64::from(state.frame.parallel_in_flight());
-        require_within("parallel_in_flight", in_flight, u64::from(budget.max_parallel_in_flight))
+        require_within(
+            "parallel_in_flight",
+            in_flight,
+            u64::from(budget.max_parallel_in_flight),
+        )
     }
 
     fn check_total_slots_written_budget(state: &RunState) -> RuntimeEngineResult<()> {
@@ -214,7 +226,11 @@ impl Shard {
             return Ok(());
         };
         let written = state.frame.written_slot_count();
-        require_within("total_slots_written", written, u64::from(budget.max_total_slots_written))
+        require_within(
+            "total_slots_written",
+            written,
+            u64::from(budget.max_total_slots_written),
+        )
     }
 
     fn check_steps_executable_budget(state: &RunState) -> RuntimeEngineResult<()> {
@@ -224,7 +240,11 @@ impl Shard {
         let Some(budget) = admission.budget() else {
             return Ok(());
         };
-        require_within("steps_executable", state.frame.executed(), u64::from(budget.max_steps_executable))
+        require_within(
+            "steps_executable",
+            state.frame.executed(),
+            u64::from(budget.max_steps_executable),
+        )
     }
 
     fn check_gather_pages_budget(state: &RunState) -> RuntimeEngineResult<()> {
@@ -234,7 +254,11 @@ impl Shard {
         let Some(budget) = admission.budget() else {
             return Ok(());
         };
-        require_within("gather_pages", state.collect_states.total_pages_delivered(), u64::from(budget.max_gather_pages))
+        require_within(
+            "gather_pages",
+            state.collect_states.total_pages_delivered(),
+            u64::from(budget.max_gather_pages),
+        )
     }
 
 }

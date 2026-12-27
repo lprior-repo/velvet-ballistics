@@ -24,3 +24,16 @@ pub(crate) const fn restored_counter(counter: u64, journaled: u64) -> u64 {
         counter
     }
 }
+
+/// Whether a completion with `token` may act: only the latest fence of a run
+/// may. Zero stands for a caller without fences, and a run without a fence
+/// after a restart has nothing to compare with.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (token == 0 || latest is None || latest == Some(token)),
+))]
+pub(crate) const fn may_act(latest: Option<u64>, token: u64) -> bool {
+    match latest {
+        Some(latest) => token == 0 || token == latest,
+        None => true,
+    }
+}
