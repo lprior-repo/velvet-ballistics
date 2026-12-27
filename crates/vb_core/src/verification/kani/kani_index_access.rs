@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+
+#[path = "value_store_handles.rs"]
+mod value_store_handles;
 use crate::frame::RunFrame;
 use crate::ids::{RunId, SlotIdx, StepIdx};
 use crate::value::SlotValue;
