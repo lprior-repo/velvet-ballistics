@@ -42,6 +42,7 @@ pub struct AuthorizationInput {
     out == (high_risk || separation_distinct),
 ))]
 #[must_use]
+#[cfg_attr(flux, flux_rs::sig(fn(high: bool, distinct: bool) -> bool[high || distinct]))]
 pub(crate) const fn separation_applies(high_risk: bool, separation_distinct: bool) -> bool {
     high_risk || separation_distinct
 }

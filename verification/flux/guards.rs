@@ -30,3 +30,12 @@ mod run_limits;
 mod step_edge;
 #[path = "../../crates/vb_runtime/src/shard/ticket_kernel.rs"]
 mod ticket_kernel;
+
+#[path = "../../crates/vb_storage/src/journal/append_baseline.rs"]
+mod append_baseline;
+#[path = "../../crates/vb_core/src/manual_gate/authorization.rs"]
+mod authorization;
+#[path = "../../crates/vb_ipc/src/server/connection_policy.rs"]
+mod connection_policy;
+#[path = "../../crates/vb_runtime/src/primitives/collect/page_kernel.rs"]
+mod page_kernel;

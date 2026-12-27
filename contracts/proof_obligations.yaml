@@ -1174,6 +1174,51 @@ verus_registry:
     verus: verification/verus/failure_kernel.rs
     production: crates/vb_runtime/src/shard/failure_kernel.rs
 
+  - id: PO-VERUS-075
+    description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
+    verus: verification/verus/queue_depth.rs
+    production: crates/vb_runtime/src/shard/queue_depth.rs
+
+  - id: PO-VERUS-076
+    description: "A recovered run is on the attempt that its failures and checkpoints granted one by one"
+    verus: verification/verus/recovered_attempt.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/attempt_kernel.rs
+
+  - id: PO-VERUS-077
+    description: "Two shards of one runtime never issue the same timer generation"
+    verus: verification/verus/generation_range.rs
+    production: crates/vb_runtime/src/shard/generation_range.rs
+
+  - id: PO-VERUS-078
+    description: "One retry timer schedules at most one attempt, behind a complete start and wait"
+    verus: verification/verus/retry_tail.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/tail_kernel.rs
+
+  - id: PO-VERUS-079
+    description: "No append brings back a row that a trimmed run removed"
+    verus: verification/verus/append_baseline.rs
+    production: crates/vb_storage/src/journal/append_baseline.rs
+
+  - id: PO-VERUS-080
+    description: "Only the rows of the newest run attempt take effect in a replay, and their steps never go back"
+    verus: verification/verus/replay_attempt.rs
+    production: crates/vb_storage/src/recovery/replay/attempt_kernel.rs
+
+  - id: PO-VERUS-081
+    description: "Collect pages follow each other without gap or overlap and reach the last item"
+    verus: verification/verus/collect_pages.rs
+    production: crates/vb_runtime/src/primitives/collect/page_kernel.rs
+
+  - id: PO-VERUS-082
+    description: "A recovered run keeps the one start of its budget that stands before any work"
+    verus: verification/verus/budget_origin.rs
+    production: crates/vb_runtime/src/recovery/accounting/origin_kernel.rs
+
+  - id: PO-VERUS-083
+    description: "One question ends once, by its own answer or its own timeout"
+    verus: verification/verus/open_boundary.rs
+    production: crates/vb_runtime/src/shard/boundary_kernel.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

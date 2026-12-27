@@ -246,6 +246,24 @@ verify_kernel snapshot_tail vb_storage/src/recovery/hydrate/mod.rs vb_storage/sr
     tail_kernel::tail_row follows
 verify_kernel run_lifetime vb_core/src/budget/lifetime.rs vb_core/src/budget/lifetime_kernel.rs \
     lifetime_kernel::deadline lifetime_kernel::is_over first_overdue
+verify_kernel queue_depth vb_runtime/src/shard/mod.rs vb_runtime/src/shard/queue_depth.rs \
+    queue_depth::tighter queue_depth::one_more queue_depth::one_less serve order
+verify_kernel recovered_attempt vb_runtime/src/runtime/recovery_product.rs vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
+    attempt_kernel::first attempt_kernel::follow attempt_kernel::settled attempt_kernel::grant attempt_kernel::run_on attempt_kernel::complete read
+verify_kernel generation_range vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_range.rs \
+    generation_range::of_shard two_shards
+verify_kernel retry_tail vb_runtime/src/runtime/retry_recovery/validation.rs vb_runtime/src/runtime/retry_recovery/validation/tail_kernel.rs \
+    tail_kernel::after tail_kernel::may_run tail_kernel::is_next read
+verify_kernel append_baseline vb_storage/src/journal/mod.rs vb_storage/src/journal/append_baseline.rs \
+    append_baseline::baseline append_baseline::may_append append stays
+verify_kernel replay_attempt vb_storage/src/recovery/replay/mod.rs vb_storage/src/recovery/replay/attempt_kernel.rs \
+    attempt_kernel::or_first attempt_kernel::is_stale attempt_kernel::steps_back replay
+verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
+    page_kernel::page_end page_kernel::within collect
+verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
+    origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
+verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \
+    boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire settle no_question_waits_forever retry
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

@@ -278,6 +278,24 @@ kernel_mutant run_lifetime vb_core/src/budget/lifetime_kernel.rs \
     '    now > deadline
 ' '    now >= deadline
 ' 'a run ends a moment too early'
+kernel_mutant queue_depth vb_runtime/src/shard/queue_depth.rs \
+    'Some(limit) if waiting >= limit => None,' 'Some(limit) if waiting > limit => None,' 'a run gets one waiting command too many'
+kernel_mutant recovered_attempt vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
+    'if at.just_failed && attempt == next' 'if attempt == next' 'an attempt is granted without a failure'
+kernel_mutant generation_range vb_runtime/src/shard/generation_range.rs \
+    'Some((base, base.checked_add(width)?))' 'Some((base, base.checked_add(width)?.saturating_add(1)))' 'two shards share a timer generation'
+kernel_mutant retry_tail vb_runtime/src/runtime/retry_recovery/validation/tail_kernel.rs \
+    '(Phase::Waited, TailRow::ActionScheduled) => Some(Phase::Scheduled),' '(Phase::Waited | Phase::Scheduled, TailRow::ActionScheduled) => Some(Phase::Scheduled),' 'one timer schedules two attempts'
+kernel_mutant append_baseline vb_storage/src/journal/append_baseline.rs \
+    'Some(first) if first < snapshot => first,' 'Some(_) => 0,' 'a removed row can be written again'
+kernel_mutant replay_attempt vb_storage/src/recovery/replay/attempt_kernel.rs \
+    'or_first(attempt) < newest' 'or_first(attempt) <= newest' 'the rows of the running attempt are dropped'
+kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
+    'Some(left) if size <= left =>' 'Some(_) =>' 'a page ends behind the last item'
+kernel_mutant budget_origin vb_runtime/src/recovery/accounting/origin_kernel.rs \
+    'if seq == at.next_seq && !at.closed && !at.origin => next,' 'if seq == at.next_seq && !at.origin => next,' 'a budget starts again behind work'
+kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
+    'may_time_out && standing == named && matches!(pause, Pause::Asking)' 'may_time_out && standing == named' 'a timeout ends an answered question'
 kernel_mutant budget_finalize vb_core/src/budget/finalize.rs \
     '(u64::from(slots), default_lifetime_seconds())' '(u64::from(slots), 0)' 'a workflow has no run time'
 kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_values.rs \
@@ -384,6 +402,24 @@ caller_mutant vb_storage/src/recovery/hydrate/validate.rs 'TailRow::Next => prev
     validate_tail_events_after_snapshot 'the tail does not move on'
 caller_mutant vb_core/src/budget/lifetime.rs 'deadline_millis: deadline,' 'deadline_millis: u64::MAX,' \
     try_new 'a run has no deadline'
+caller_mutant vb_runtime/src/shard/types/command_queue_quota.rs 'let recorded = self.admitted.get(&run).copied();' \
+    'let recorded = None;' effective_limit 'the recorded queue depth of a run is forgotten'
+caller_mutant vb_runtime/src/runtime/recovery_product/attempts.rs 'JournalEvent::ActionFailedEvent { .. } => AttemptRow::Carries(None),' \
+    'JournalEvent::ActionFailedEvent { attempt, .. } => AttemptRow::Failed(*attempt),' attempt_row 'a failed action grants a run attempt'
+caller_mutant vb_runtime/src/shard/types/timer_generations.rs 'self.run_aggregate.generation_limit = limit;' \
+    'self.run_aggregate.generation_limit = u64::MAX;' partition_timer_generations 'a shard issues generations of the next one'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation/retry_tail.rs 'if *ticket == next => {' \
+    'if ticket.step == next.step => {' tail_row 'a foreign ticket ends the retry tail'
+caller_mutant vb_storage/src/journal/append.rs 'if !append_baseline::may_append(seq.get(), baseline) {' \
+    'if !append_baseline::may_append(u64::MAX, baseline) {' check_append_baseline 'the baseline of a trimmed run is not checked'
+caller_mutant vb_storage/src/recovery/replay/attempt.rs '    attempt_kernel::is_stale(attempt, max_attempt)' \
+    '    attempt_kernel::is_stale(attempt, 0)' replay_attempt_is_stale 'rows of an old attempt take effect'
+caller_mutant vb_runtime/src/primitives/collect/helpers.rs '.and_then(|end| items.get(start..end))' \
+    '.and_then(|end| items.get(0..end))' copy_page_range 'a page starts at the first item again'
+caller_mutant vb_runtime/src/recovery/accounting/origin.rs '(event.run_id() == self.run).then(|| event.seq().get())' \
+    'Some(event.seq().get())' accept 'the budget origin of another run counts'
+caller_mutant vb_runtime/src/shard/helpers/timer.rs 'Ok(vb_core::StepState::Asking) => Pause::Asking,' \
+    'Ok(_) => Pause::Asking,' pause_at 'an answered question stays open'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"
