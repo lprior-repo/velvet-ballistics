@@ -7,12 +7,18 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // Production lookups scan at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_zero_alloc_hot_path() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // A symbolic index covers all registered entries without nested scans.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let entry = &CODE_REGISTRY[i];
             let code = SymbolicCode::from_static(entry.symbolic);
-            assert!(code.is_some(), "Construction must succeed without alloc");
+            assert!(
+                code.is_some(),
+                "Registered code must borrow its static name"
+            );
             if let Some(code) = code {
                 let _copy = code;
 
@@ -28,7 +34,8 @@ mod harnesses {
                     assert!(dc.code() != 0, "DiagnosticCode should be non-zero");
                 }
 
-                let _num = code.numeric_code();
+                assert!(core::ptr::eq(s, entry.symbolic));
+                assert_eq!(code.numeric_code(), Some(entry.numeric));
             }
         }
     }
