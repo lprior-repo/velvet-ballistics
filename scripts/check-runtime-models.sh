@@ -44,6 +44,9 @@ CONSTANTS
 INVARIANT TypeOK
 INVARIANT PhaseCoherent
 INVARIANT GateSafety
+INVARIANT EndingIsJournaled
+INVARIANT ApprovalMatchesTheGate
+INVARIANT LateDecisionRefused
 PROPERTY FiniteProgress
 CFG
 
@@ -103,6 +106,7 @@ INVARIANTS
     CursorAndAttemptBound
     ControlCoherence
     BodyPendingAtEntry
+    EveryItemVisited
 PROPERTY
     FiniteProgress
 CFG
@@ -189,6 +193,7 @@ INVARIANT RefusalNoOp
 INVARIANT CancelDrains
 INVARIANT SubmissionAdmission
 INVARIANT ShutdownStops
+INVARIANT AcceptedNamesARun
 PROPERTY Progress
 CFG
 
@@ -351,6 +356,7 @@ INVARIANTS
     FrameDimensionsMatchJournal
     FrameAccountingMatchesJournal
     TailStateReplayMatchesJournal
+    UnknownTaintIsSecret
 PROPERTIES
     EventualHistoryCompletion
 CFG
@@ -363,7 +369,7 @@ CFG
 
 check_model JournalProjection 148 111 vb_storage/tests/fixtures/journal_projection.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK ProjectionPrefix
+INVARIANTS TypeOK ProjectionPrefix RunOutcomeEndsTheRun
 PROPERTY Progress
 CFG
 
@@ -374,6 +380,7 @@ INVARIANT InputSnapshot
 INVARIANT DecisionCorrectness
 INVARIANT RefusalAtomicity
 INVARIANT SuccessExactness
+INVARIANT RearmOnlyASettledLoop
 PROPERTY Progress
 CFG
 
@@ -486,7 +493,8 @@ check_model GateAuthorization 15360 7680 vb_runtime/tests/fixtures/gate_authoriz
 SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT NoSelfApproval
-INVARIANT OutcomeMatchesKernel
+INVARIANT AcceptIsEarned
+INVARIANT RefusalHasItsCause
 CFG
 
 check_model LaneRearm 1452 726 vb_core/tests/fixtures/lane_rearm.txt <<'CFG'
@@ -524,9 +532,11 @@ INVARIANTS TypeOK HealthyRunsAreServed StopNamesNoRun EveryRunIsNamed
 PROPERTY Progress
 CFG
 
-check_model ReplayOrder 5202 2801 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
+check_model ReplayOrder 7826 4180 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Agree
+INVARIANT SchedulesReplay
+INVARIANT OnlyTheLoopGoesBack
 CFG
 
 check_model DeliverySettlement 93 37 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
@@ -638,6 +648,83 @@ INVARIANTS
     BufferFits
 PROPERTY
     Finishes
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model AdmissionPrefix 972 530 vb_runtime/tests/fixtures/admission_prefix.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK WhatIsWrittenIsRead ActivatedRunsRecover NoDoubtfulRow
+CFG
+
+check_model AskLifecycle 713 705 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK OneOutcome AcknowledgedAnswerIsSettled OpenAskStaysAnswerable
+PROPERTY DueAskSettles
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model DelayedRetry 451 451 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK OneTicketPerResolution EveryDelayRunsOut GivesUpOnlyAtTheLimit EndsOnce
+PROPERTIES RefusedChangesNothing DueRetryRuns
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model EmergencyDeny 421 421 vb_runtime/tests/fixtures/emergency_deny.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK AllowedIsEarned EveryAnswerIsARow
+PROPERTY LatchHolds
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model JournalQueue 1805 1575 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StoppedIsDry
+PROPERTY ClosedStaysClosed
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model RunEpoch 2206 1089 vb_runtime/tests/fixtures/run_epoch.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK SchedulesAreRead EveryAttemptIsEarned AttemptsNeverFall
+CFG
+
+check_model RunIsolation 970 970 vb_runtime/tests/fixtures/run_isolation.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK OthersDoNotMatter AcceptedCommandIsServed
+PROPERTY EveryCommandedRunEnds
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model RunLifetime 356 276 vb_runtime/tests/fixtures/run_lifetime.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK OnlyAfterTheDeadline FailsOnce NoRunIsLost QuotaFollowsTheRun
+PROPERTY OverdueRunEnds
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model ShutdownCustody 740 627 vb_runtime/tests/fixtures/shutdown_custody.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK CustodyOutlivesTheJournal DownMeansDown AcceptedCancelRan
+PROPERTY StopReturns
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model StepState 5761 512 vb_core/tests/fixtures/step_state.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    StepId = {1, 2, 3}
+INVARIANTS
+    TypeInvariant
+    TerminalStateBlocksOutwardTransitions
+    SucceededReentryOnlyToPending
+    OpenStepCanFinish
+CFG
+
+check_model WriterLease 385 385 vb_storage/tests/fixtures/writer_lease.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NoWriterAfterDoubt GenerationsRise WithinTable
+PROPERTY FreshIsHighest
 CHECK_DEADLOCK FALSE
 CFG
 
