@@ -381,6 +381,56 @@ fn a_legal_repeat_history_replays_and_back_edges_are_judged_by_the_plan() -> Tes
     Ok(())
 }
 
+fn planless_run(
+    input_digest: vb_storage::RunInputBinding,
+) -> TestResult<(tempfile::TempDir, Arc<FjallJournal>, RunId)> {
+    let dir = tempfile::tempdir()?;
+    let journal = open(dir.path())?;
+    let run = RunId::new(1);
+    let workflow = WorkflowDigest::from_bytes([0x52; 32]);
+    journal.append_strict_batch(&[
+        JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::new(0),
+            workflow,
+        },
+        JournalEvent::RunAdmission {
+            input_digest,
+            run,
+            seq: EventSeq::new(1),
+            artifact_digest: workflow,
+            policy_pin: vb_storage::RunPolicyPin::Unverified,
+            granted_capabilities: CapabilitySet::empty(),
+            policy: RuntimePolicy::Strict,
+        },
+        JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(2),
+            step: StepIdx::ZERO,
+            attempt: 1,
+        },
+    ])?;
+    Ok((dir, journal, run))
+}
+
+#[test]
+fn a_run_from_before_plans_were_stored_still_replays() -> TestResult {
+    let (_dir, journal, run) = planless_run(vb_storage::RunInputBinding::LegacyUnbound)?;
+    check_assert_eq!(replay(&journal, run)?, 3);
+    Ok(())
+}
+
+#[test]
+fn a_bound_run_whose_plan_is_gone_is_refused() -> TestResult {
+    let bound = vb_storage::RunInputBinding::Digest(WorkflowDigest::from_bytes([7; 32]));
+    let (_dir, journal, run) = planless_run(bound)?;
+    check_condition!(matches!(
+        replay(&journal, run),
+        Err(RecoveryError::NoRecoveryData { .. })
+    ));
+    Ok(())
+}
+
 #[test]
 fn a_missing_row_inside_a_loop_is_refused_as_divergence() -> TestResult {
     // The row for step 3 is gone, so 2 -> 4 is not a control edge.

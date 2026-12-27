@@ -745,8 +745,15 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_when_terminal_trace_was_evict
     )?;
     try_assert_eq!(
         trace_events(&runtime, stale)?,
-        vec![TraceEvent::RunSubmitted { run: stale }]
+        vec![TraceEvent::RunFinished { run: stale }]
     )?;
+    // The trace holds one event, so the next run pushes the end of this one out.
+    try_assert_eq!(
+        runtime.submit_direct(RunId::new(3616), ask_then_finish_workflow()?),
+        Ok(())
+    )?;
+    run_one_tick(&mut runtime)?;
+    try_assert_eq!(trace_events(&runtime, stale)?, Vec::new())?;
     let unrelated_before = runtime.snapshot_run(unrelated, 617);
     let unrelated_events_before = trace_events(&runtime, unrelated)?;
     let active_before = runtime

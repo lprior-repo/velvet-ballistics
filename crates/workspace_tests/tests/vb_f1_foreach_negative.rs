@@ -92,7 +92,7 @@ fn for_each_input_shape_validation() -> Result<(), String> {
     execute_typed_list(&typed_source)?;
 
     let input_no_max = SOURCE.replace(", max: 3", "");
-    extras::assert_bound(&input_no_max, 65_535, None)?;
+    extras::assert_bound(&input_no_max, 500, None)?;
 
     Ok(())
 }

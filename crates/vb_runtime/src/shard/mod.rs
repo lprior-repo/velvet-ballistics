@@ -23,7 +23,8 @@ pub(crate) mod run_limits;
 pub(crate) mod run_table;
 mod secrets;
 pub mod snapshot;
-pub mod tests;
+#[cfg(test)]
+pub(crate) mod tests;
 pub(crate) mod ticket_kernel;
 mod timer_authority;
 pub mod timer_wheel;

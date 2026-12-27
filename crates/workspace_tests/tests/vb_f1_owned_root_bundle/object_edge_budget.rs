@@ -58,8 +58,50 @@ fn object_fixture(add_list: bool) -> TestResult<ObjectFixture> {
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
 
 #[test]
-fn owned_root_bundle_accepts_one_million_edges() -> TestResult<()> {
+fn one_million_object_fields_pass_the_edge_limit_but_not_the_byte_limit() -> TestResult<()> {
     let (wf, cp, roots) = object_fixture(false)?;
+    let refused = OwnedRootBundle::new(roots, cp, &wf);
+    ensure!(matches!(
+        refused,
+        Err(OwnedRootBundleError::Checkpoint(
+            vb_core::CoreError::BudgetExceeded {
+                budget: "value_store_bytes",
+                limit: 25_165_824
+            }
+        ))
+    ))?;
+    Ok(())
+}
+
+/// Sixteen lists of 62,500 numbers: one million references in 17 MB.
+fn list_fixture() -> TestResult<ObjectFixture> {
+    let mut cp = checkpoint(65535);
+    let mut roots = Vec::new();
+    let mut input_slots = Vec::new();
+    for list in 0_u16..16 {
+        cp.lists
+            .push(vec![SlotValue::I64(7); 62_500].into_boxed_slice());
+        cp.list_taints
+            .push(vec![Taint::Clean; 62_500].into_boxed_slice());
+        let slot = SlotIdx::new(list);
+        roots.push((
+            slot,
+            SlotValue::List(ListId::new(u32::from(list))),
+            Taint::Clean,
+        ));
+        input_slots.push(CompiledInputSlot {
+            slot,
+            kind: InputSlotKind::List,
+            constraint: CompiledInputConstraint::unconstrained(),
+        });
+    }
+    let wf = fixture(16, input_slots, 65535, 4)?;
+    Ok((wf, cp, roots.into_boxed_slice()))
+}
+
+#[test]
+fn owned_root_bundle_accepts_one_million_edges() -> TestResult<()> {
+    let (wf, cp, roots) = list_fixture()?;
     let cp_clone = cp.clone();
     let roots_clone = roots.clone();
     let bundle = OwnedRootBundle::new(roots_clone, cp_clone, &wf)?;
