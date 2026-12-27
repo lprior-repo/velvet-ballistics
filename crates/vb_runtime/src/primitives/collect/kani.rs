@@ -38,8 +38,8 @@ mod kani_collect_verification {
 
     // Keep the original zero-to-eight item domain. Arbitrary page sizes
     // cover empty, partial, exact and oversize requests, including usize::MAX.
-    // copy_prefix and the comparison each visit at most eight entries and
-    // evaluate the loop guard once more to exit.
+    // copy_prefix visits at most eight entries and tests the guard once
+    // more to exit. One arbitrary index checks every returned position.
     #[kani::proof]
     #[kani::unwind(9)]
     fn collect_prefix_preserves_order() {
@@ -62,8 +62,9 @@ mod kani_collect_verification {
             panic!("the bounded page must fit");
         };
         assert_eq!(page.len(), size.min(count));
-        for (index, value) in page.iter().enumerate() {
-            assert_eq!(input.get(index), Some(value));
+        let index: usize = kani::any();
+        if index < page.len() {
+            assert_eq!(page.get(index), input.get(index));
         }
     }
 }
