@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 use crate::primitives::together::{together_branch, together_join, together_start};
+use std::mem::ManuallyDrop;
 use vb_core::EngineSignal;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{BranchCount, BranchIdx, RunId, SlotIdx, StepIdx};
@@ -73,14 +74,34 @@ fn kani_together_branch_first_branch() {
     assert_eq!(run.pc(), entry);
 }
 
+// Together these two proofs cover every pair of u16 counters with the same
+// two accumulated results. Keep the longer error-string comparison bound
+// separate from the successful list and taint traversal.
 #[kani::proof]
-// memcmp can compare all 28 bytes of "parallel_in_flight underflow" plus its exit guard.
-#[kani::unwind(29)]
+#[kani::unwind(11)]
 fn kani_together_join_pif_reduction() {
-    let mut run = frame();
-    let mut store = ValueStore::new();
     let count: u16 = kani::any();
     let in_flight: u16 = kani::any();
+    if count <= in_flight {
+        check_join(count, in_flight);
+    }
+}
+
+// memcmp checks 28 bytes of "parallel_in_flight underflow" plus its exit guard.
+#[kani::proof]
+#[kani::unwind(29)]
+fn kani_together_join_underflow_preserves_state() {
+    let count: u16 = kani::any();
+    let in_flight: u16 = kani::any();
+    if count > in_flight {
+        check_join(count, in_flight);
+    }
+}
+
+fn check_join(count: u16, in_flight: u16) {
+    let mut run = frame();
+    // Keep the list and result alive until proof exit. No destructor claim.
+    let mut store = ManuallyDrop::new(ValueStore::new());
     assert!(run.add_parallel_in_flight(in_flight).is_ok());
     let Ok(list) = store.insert_list(Box::from([SlotValue::I64(1), SlotValue::I64(2)])) else {
         panic!("two results")
@@ -90,7 +111,7 @@ fn kani_together_join_pif_reduction() {
     assert!(run.write_slot(acc, SlotValue::List(list)).is_ok());
     assert!(run.write_slot(out, SlotValue::I64(99)).is_ok());
     let next = StepIdx::new(9);
-    let result = together_join(
+    let result = ManuallyDrop::new(together_join(
         &mut run,
         &mut store,
         BranchCount::new(count),
@@ -98,13 +119,13 @@ fn kani_together_join_pif_reduction() {
         Some(out),
         Some(next),
         StepIdx::new(8),
-    );
+    ));
     if count > in_flight {
         assert!(result.is_err());
         assert_eq!(run.parallel_in_flight(), in_flight);
         assert_eq!(run.pc(), StepIdx::ZERO);
     } else {
-        assert!(matches!(result, Ok(EngineSignal::Continue)));
+        assert!(matches!(&*result, Ok(EngineSignal::Continue)));
         assert_eq!(run.pc(), next);
         assert_eq!(run.parallel_in_flight(), in_flight - count);
     }
