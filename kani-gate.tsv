@@ -351,6 +351,7 @@ vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_all_attempt_c
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_attempt_comparison_panic_free	273.21	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_capacity_enforced	264.01	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_no_overflow	373.3	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_stale_attempt_rejected	190.16	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_stale_authority_no_mutation	490.32	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	122.41	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_zero_attempt_rejected	253.33	no	default
