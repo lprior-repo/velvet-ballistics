@@ -335,6 +335,7 @@ vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_wit
 vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_with_matching_fields	80.42	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	61.42	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no	default
+vb_runtime	shard::tests::kani_proofs::verify_shard_config_new_zero_capacity_always_rejected	66.02	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	172.67	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_path_coverage	114.21	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_before_insert	68.23	no	default
@@ -371,6 +372,7 @@ vb_runtime	verification::kani::kani_engine_signals::kani_drive_finished_signal_t
 vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_requires_capability_gate	80.07	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_action_replay_tracker_new_has_nothing_resolved	159.68	yes	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_accepts_exact_match	115.19	no	default
+vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_rejects_any_mismatch	131.06	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	103.16	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	146.52	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_before_drive	165.8	no	default
