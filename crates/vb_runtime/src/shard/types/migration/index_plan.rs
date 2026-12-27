@@ -1,12 +1,10 @@
 use crate::{RuntimeError, RuntimeResult};
 use vb_core::RunId;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct MigrationRunCounts {
-    pub(crate) pending: u32,
-    pub(crate) submissions: u32,
-    pub(crate) retained_depth: Option<u32>,
-}
+#[path = "merge_kernel.rs"]
+mod merge_kernel;
+use merge_kernel::Merge;
+pub(crate) use merge_kernel::MigrationRunCounts;
 
 pub(crate) fn plan_migration_run_counts(
     run: RunId,
@@ -14,67 +12,17 @@ pub(crate) fn plan_migration_run_counts(
     source: MigrationRunCounts,
     destination_depth: Option<u32>,
 ) -> RuntimeResult<MigrationRunCounts> {
-    validate_migration_run_counts(target, source)?;
-    let depth = [
-        target.retained_depth,
-        source.retained_depth,
-        destination_depth,
-    ]
-    .into_iter()
-    .flatten()
-    .min();
-    let pending = checked_migration_count(run, target.pending, source.pending)?;
-    check_migration_depth(run, target.pending, pending, depth)?;
-    let submissions = checked_migration_count(run, target.submissions, source.submissions)?;
-    Ok(MigrationRunCounts {
-        pending,
-        submissions,
-        retained_depth: depth,
-    })
-}
-
-fn check_migration_depth(
-    run: RunId,
-    target_pending: u32,
-    pending: u32,
-    depth: Option<u32>,
-) -> RuntimeResult<()> {
-    if let Some(limit) = depth
-        && pending > limit
-    {
-        return Err(RuntimeError::PerRunQueueDepthExceeded {
-            run,
-            pending: target_pending,
-            limit,
-        });
-    }
-    Ok(())
-}
-
-fn validate_migration_run_counts(
-    target: MigrationRunCounts,
-    source: MigrationRunCounts,
-) -> RuntimeResult<()> {
-    if source.pending == 0
-        || source.submissions > source.pending
-        || target.submissions > target.pending
-        || (target.pending == 0 && target.retained_depth.is_some())
-    {
-        return Err(RuntimeError::UnsupportedOperation {
+    match merge_kernel::merge(target, source, destination_depth) {
+        Merge::Merged(counts) => Ok(counts),
+        Merge::Broken => Err(RuntimeError::UnsupportedOperation {
             operation: "migration_queue_index_invariant",
-        });
-    }
-    Ok(())
-}
-
-fn checked_migration_count(run: RunId, target: u32, source: u32) -> RuntimeResult<u32> {
-    target
-        .checked_add(source)
-        .ok_or(RuntimeError::PerRunQueueDepthExceeded {
+        }),
+        Merge::TooDeep(limit) => Err(RuntimeError::PerRunQueueDepthExceeded {
             run,
-            pending: target,
-            limit: u32::MAX,
-        })
+            pending: target.pending,
+            limit,
+        }),
+    }
 }
 
 pub(crate) fn check_migration_queue_capacity(
@@ -82,9 +30,10 @@ pub(crate) fn check_migration_queue_capacity(
     source_len: usize,
     target_capacity: usize,
 ) -> RuntimeResult<()> {
-    match target_len.checked_add(source_len) {
-        Some(total) if total <= target_capacity => Ok(()),
-        _ => Err(RuntimeError::QueueFull),
+    if merge_kernel::queues_fit(target_len, source_len, target_capacity) {
+        Ok(())
+    } else {
+        Err(RuntimeError::QueueFull)
     }
 }
 
