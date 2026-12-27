@@ -235,3 +235,7 @@ mod kani_harnesses {
         core::mem::forget(result);
     }
 }
+
+#[cfg(kani)]
+#[path = "kani_overflow.rs"]
+mod kani_overflow;
