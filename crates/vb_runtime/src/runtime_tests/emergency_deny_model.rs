@@ -83,7 +83,6 @@ fn ask(server: &mut Server, taint: Taint, admission_pin: PinnedAdmissionPolicy) 
                 PolicyLayer::Emergency => "DeniedEmergency".to_owned(),
                 PolicyLayer::Live => "DeniedLive".to_owned(),
                 PolicyLayer::Admission => "DeniedAdmission".to_owned(),
-                other => return Err(format!("denied by {other:?}").into()),
             });
         }
         Err(error) => return Err(format!("{error:?}").into()),
