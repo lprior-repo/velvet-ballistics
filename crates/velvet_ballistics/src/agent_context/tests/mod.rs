@@ -1,5 +1,4 @@
-#[cfg(any())]
-mod kani_harnesses;
+mod schema_boundaries;
 #[cfg(test)]
 mod properties;
 #[cfg(test)]
