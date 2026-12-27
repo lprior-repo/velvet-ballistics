@@ -111,6 +111,12 @@ fn deliver([run, mode, settled, after, wrote]: [&str; 5]) -> Check {
         .filter(|event| !matches!(event, RuntimeJournalEvent::ActionAbandoned { .. }))
         .count();
     assert_eq!(rows, wrote.parse::<usize>()?, "{run} {mode}");
+    let noticed = shard.trace_ring_mut().take_dropped_command();
+    assert_eq!(
+        noticed.is_some(),
+        settled == "Refused" || run == "Retained",
+        "{run} {mode}: a dropped command is reported"
+    );
     if settled == "Refused" {
         assert_eq!(shard.tick(), Ok(true), "the shard must keep serving");
         assert_eq!(journal.accepted.snapshot()?.len(), before);

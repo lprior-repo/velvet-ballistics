@@ -1,4 +1,5 @@
 mod borrowed;
+mod callbacks;
 mod gate_sites;
 
 use super::super::source::{excluded, scan};
@@ -29,6 +30,7 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
         collect_methods(items, &mut methods)
     })?;
     check_schedule(&methods)?;
+    callbacks::check(&methods)?;
     let mut rows = BTreeSet::new();
     let mut pending = Vec::new();
     for route in routes.iter() {
@@ -54,24 +56,27 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
             ] => continue,
             _ => return Err(format!("invalid shard route: {route}")),
         };
-        let (model, replay) = obligation(command)?;
-        if !include_str!("../../required.txt")
-            .lines()
-            .any(|line| line == replay)
-        {
-            return Err(format!("{model} replay not required: {replay}"));
-        }
-        let replay = replay
-            .rsplit_once("::")
-            .ok_or("unqualified handler replay")?
-            .1;
         for method in [first, second] {
             if method == "None" {
                 continue;
             }
+            let (model, replay) = obligation(command, method)?;
+            if !include_str!("../../required.txt")
+                .lines()
+                .any(|line| line == replay)
+            {
+                return Err(format!("{model} replay not required: {replay}"));
+            }
+            let replay = replay
+                .rsplit_once("::")
+                .ok_or("unqualified handler replay")?
+                .1;
             let controls = if method == "SetShuttingDown" {
                 graph.insert("ShardHandlerNode\tset_shutting_down\tcontrol.shutting_down = true; return Ok(false)".into());
                 "set_shutting_down"
+            } else if matches!(method, "settle_delivery" | "deliver_bound_gate_decision") {
+                pending.push(method.to_owned());
+                "exact_body"
             } else {
                 pending.push(method.to_owned());
                 methods
@@ -121,6 +126,10 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
 
 fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
     for (name, effects) in [
+        (
+            "resume_and_drive",
+            "append_resumed_event__try__drive_run__observe_resume_drive_result__try__Resumed__ResumeResult__Ok",
+        ),
         ("apply_awaiting_action", "commit_awaiting_action"),
         (
             "commit_journaled_action",
@@ -145,10 +154,10 @@ fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
     ] {
         let actual = methods
             .get(name)
-            .ok_or_else(|| format!("missing JournalBeforeDispatch::{name}"))?;
+            .ok_or_else(|| format!("missing handler {name}"))?;
         if actual.controls != effects {
             return Err(format!(
-                "unbound JournalBeforeDispatch::{name}: {}",
+                "unbound order of effects in {name}: {}",
                 actual.controls
             ));
         }
@@ -159,7 +168,10 @@ fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
     Ok(())
 }
 
-fn obligation(command: &str) -> Result<(&'static str, &'static str), String> {
+fn obligation(command: &str, method: &str) -> Result<(&'static str, &'static str), String> {
+    if command == "IpcCancel" || method == "deliver_bound_gate_decision" {
+        return Ok(("DeliverySettlement", super::settlement::REPLAY));
+    }
     Ok(match command {
         "Submit"
         | "SubmitPrePersisted"
@@ -280,7 +292,10 @@ impl Method {
     fn from_fn(method: &syn::ImplItemFn) -> Self {
         let mut controls = Controls::default();
         controls.visit_block(&method.block);
-        let mut calls = Calls::default();
+        let mut calls = Calls {
+            callbacks: callbacks::parameters(&method.sig),
+            ..Calls::default()
+        };
         calls.visit_block(&method.block);
         Self {
             controls: controls.events.join("__"),
@@ -297,6 +312,7 @@ struct Calls {
     borrowed: Option<String>,
     aliases: Vec<String>,
     handoffs: BTreeSet<String>,
+    callbacks: Vec<callbacks::Callback>,
 }
 
 impl Calls {
@@ -331,13 +347,15 @@ impl Calls {
 
 impl<'ast> Visit<'ast> for Calls {
     fn visit_block(&mut self, block: &'ast syn::Block) {
-        let scope = self.aliases.len();
+        let scope = (self.aliases.len(), self.callbacks.len());
         visit::visit_block(self, block);
-        self.aliases.truncate(scope);
+        self.aliases.truncate(scope.0);
+        self.callbacks.truncate(scope.1);
     }
 
     fn visit_local(&mut self, local: &'ast syn::Local) {
         visit::visit_local(self, local);
+        self.local_closure(local);
         if let Some(init) = &local.init
             && self.shard(&init.expr)
         {
@@ -359,6 +377,7 @@ impl<'ast> Visit<'ast> for Calls {
                     Some(owner) => {
                         self.handoff(&format!("{}__{}", owner.ident, f.ident), &call.args)
                     }
+                    None if self.calls_back(&f.ident.to_string()) => {}
                     None => self.handoff(&f.ident.to_string(), &call.args),
                 }
             }
@@ -366,6 +385,13 @@ impl<'ast> Visit<'ast> for Calls {
             self.opaque = Some("indirect shard call".into());
         }
         visit::visit_expr_call(self, call);
+    }
+
+    fn visit_expr_closure(&mut self, closure: &'ast syn::ExprClosure) {
+        let scope = self.aliases.len();
+        self.closure_aliases(closure);
+        visit::visit_expr_closure(self, closure);
+        self.aliases.truncate(scope);
     }
 
     fn visit_expr_if(&mut self, branch: &'ast syn::ExprIf) {
@@ -377,14 +403,8 @@ impl<'ast> Visit<'ast> for Calls {
         let scope = self.aliases.len();
         if self.shard(&call.receiver) {
             self.targets.insert(call.method.to_string());
-            if call.method == "fail_gate_run" {
-                if let Some(Expr::Closure(c)) = call.args.last()
-                    && let Some(syn::Pat::Ident(i)) = c.inputs.first()
-                {
-                    self.aliases.push(i.ident.to_string());
-                } else {
-                    self.opaque = Some("unbound gate failure callback".into());
-                }
+            if callbacks::takes(&call.method.to_string()) {
+                self.callback_argument(call.args.last());
             }
         }
         self.handoff(&call.method.to_string(), &call.args);
@@ -452,6 +472,17 @@ struct Controls {
     in_guard: bool,
 }
 
+/// The words of a match pattern, so that two arms cannot change places unseen.
+fn arm_name(pattern: &syn::Pat) -> String {
+    pattern
+        .to_token_stream()
+        .to_string()
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join("_")
+}
+
 impl Controls {
     fn mark(&mut self, name: &str) {
         self.events.push(name.into());
@@ -482,13 +513,14 @@ impl<'ast> Visit<'ast> for Controls {
                 self.mark("match");
                 self.guard(&e.expr);
                 for arm in &e.arms {
-                    self.mark(if arm.pat == syn::parse_quote!(Some(pending)) {
-                        "some_pending"
-                    } else if arm.pat == syn::parse_quote!(Some(_) | None) {
-                        "other_or_missing"
-                    } else {
-                        "unsupported"
-                    });
+                    self.events
+                        .push(if arm.pat == syn::parse_quote!(Some(pending)) {
+                            "some_pending".into()
+                        } else if arm.pat == syn::parse_quote!(Some(_) | None) {
+                            "other_or_missing".into()
+                        } else {
+                            format!("arm_{}", arm_name(&arm.pat))
+                        });
                     if let Some((_, guard)) = &arm.guard {
                         self.guard(guard);
                         self.mark("then");
@@ -604,7 +636,7 @@ impl<'ast> Visit<'ast> for Controls {
             && pat.ident == "budget_exceeded"
         {
             let expected: syn::Stmt = syn::parse_quote! {
-                let budget_exceeded = self.append_action_failure_events(run, &preflight, retry_timer.as_ref())?;
+                let budget_exceeded = self.append_retryable_action_failure(run, &preflight, retry_timer.as_ref())?;
             };
             if !matches!(&expected, syn::Stmt::Local(binding) if binding == local) {
                 self.mark("unsupported");

@@ -37,7 +37,7 @@ Routes == {
     <<"SubmitGateDecision","dispatch_legacy_gate","Direct","submit_gate_decision","None">>,
     <<"EscalateGate","dispatch_legacy_gate","Direct","escalate_timed_out_gate","None">>,
     <<"OpenBoundGate","dispatch_bound_gate","Direct","open_bound_gate","None">>,
-    <<"SubmitBoundGateDecision","dispatch_bound_gate","Direct","submit_bound_gate_decision","None">>,
+    <<"SubmitBoundGateDecision","dispatch_bound_gate","Direct","deliver_bound_gate_decision","submit_bound_gate_decision">>,
     <<"EscalateBoundGate","dispatch_bound_gate","Direct","escalate_timed_out_bound_gate","None">>,
     <<"ActionCompleted","dispatch_action_completion","Direct","handle_action_completion","None">>,
     <<"RegisteredActionCompleted","dispatch_action_completion","Direct","handle_registered_action_completion","None">>,
@@ -51,6 +51,7 @@ Routes == {
     <<"ActivateOwnedSubmission","dispatch_activation","Direct","handle_owned_activation","None">>,
     <<"Recover","dispatch_activation","Direct","handle_recover","None">>,
     <<"Resume","dispatch_activation","Direct","handle_resume","drive_one_pending_run">>,
+    <<"IpcCancel","dispatch_ipc_delivery","Direct","settle_delivery","handle_cancel">>,
     <<"TimerFired","dispatch_lifecycle","Direct","handle_timer","None">>,
     <<"Cancel","dispatch_lifecycle","Direct","handle_cancel","None">>,
     <<"Kill","dispatch_lifecycle","Direct","handle_kill","None">>,
@@ -59,6 +60,8 @@ Routes == {
 }
 ShardCommands == {r[1] : r \in Routes}
 Route(c) == CHOOSE r \in Routes : r[1] = c
+(* The sender was already told "accepted": the command runs first, then its outcome is settled. *)
+Settled(r) == r[4] \in {"settle_delivery","deliver_bound_gate_decision"}
 Payload(c) ==
     CASE c \in {"Submit","SubmitPrePersisted"} -> "run__workflow__caps"
       [] c = "SubmitWithLifetimeCap" -> "run__workflow__caps__max_run_time_seconds"
@@ -78,7 +81,7 @@ Payload(c) ==
       [] c \in {"AskAnswered","IpcAskAnswered"} -> "answer"
       [] c = "ActivateOwnedSubmission" -> "run__expected_source_digest"
       [] c = "Recover" -> "command"
-      [] c = "Resume" -> "run"
+      [] c \in {"Resume","IpcCancel"} -> "run"
       [] c = "TimerFired" -> "run__generation__deadline__kind"
       [] c \in {"Cancel","Kill"} -> "run__reason"
       [] c = "Inspect" -> "run__correlation"
@@ -89,9 +92,13 @@ Disposition(c) ==
       [] c = "Resume" -> "ResumeOrDrive"
       [] c \in {"IpcActionCompleted","IpcActionFailed"} -> "CheckOwnership"
       [] c = "RuntimeActionFailed" -> "MapMissingRun"
+      [] c = "IpcCancel" -> "Settle"
+      [] c = "SubmitBoundGateDecision" -> "SettleFromSocket"
       [] OTHER -> "Propagate"
-Replay(c) ==
-    CASE Route(c)[2] \in {"dispatch_basic_submit","dispatch_tenant_submit","dispatch_input_submit"} ->
+Replay(c,h) ==
+    CASE c = "IpcCancel" \/ h = "deliver_bound_gate_decision" ->
+             <<"DeliverySettlement","delivery_model_replays_tlc_settlements">>
+      [] Route(c)[2] \in {"dispatch_basic_submit","dispatch_tenant_submit","dispatch_input_submit"} ->
              <<"SubmissionCommands","submission_model_replays_tlc_commands">>
       [] Route(c)[2] \in {"dispatch_legacy_gate","dispatch_bound_gate"} ->
              <<"GateLifecycle","gate_lifecycle_model_replays_tlc_decisions">>
@@ -123,7 +130,7 @@ Handler(h) ==
       [] h = "open_bound_gate" ->
              "if__var_self__var_run__run_state_contains__not__then__RunNotFound__Err__return__end__run_state_get__RunNotFound__ok_or__try__check_bound_binding__try__validate_bound_open__try__check_not_future__try__if__var_self__field_open_gates__var_gate__field_gate__field_id__ref__contains_key__or__var_self__field_bound_open_gates__var_gate__field_gate__field_id__ref__contains_key__then__GateAlreadyOpen__Err__return__end__check_bound_gate_suspendable__try__register_open_bound_gate"
       [] h = "submit_gate_decision" ->
-             "open_legacy_gate_for__try__as_ref__check_gate_delegate__try__evaluate_decision__GateEvaluationFailed__map_err__try__if__input_decision_Deny__then__fail_legacy_gate_run__try__else__clone__append_gate_decision_strict__try__apply_gate_decision_effects__try__end__Ok"
+             "submission_time__try__check_timestamp_not_future__try__open_legacy_gate_for__try__check_live_processing_window__GateEvaluationFailed__map_err__try__as_ref__check_gate_delegate__try__evaluate_decision__GateEvaluationFailed__map_err__try__if__input_decision_Deny__then__fail_legacy_gate_run__try__else__clone__append_gate_decision_strict__try__apply_gate_decision_effects__try__end__Ok"
       [] h = "submit_bound_gate_decision" ->
              "submission_time__try__check_timestamp_not_future__try__open_bound_gate_for_decision__try__check_processing_deadline__try__as_ref__check_bound_gate_submitter__try__evaluate_bound_gate_decision__try__verify_bound_gate_authority__try__if__decision_Deny__then__clone__fail_bound_gate_run__try__Ok__return__end__clone__append_gate_decision_bound_strict__try__apply_bound_gate_decision_effects__try__Ok"
       [] h = "escalate_timed_out_gate" ->
@@ -138,22 +145,23 @@ Handler(h) ==
       [] h = "handle_registered_action_completion" ->
              "registered_action_context__try__executor_catalog__InvalidActionCompletion__ok_or__try__validate_receipt__InvalidActionCompletion__map_err__try__if__var_output__ne__var_context__field_output__or__var_receipt__value__ne__var_context__field_value__then__InvalidActionCompletion__Err__return__end__apply_action_completion"
       [] h = "handle_action_failure" ->
-             "require_pending_action_ownership__try__ticket_with_retry_capacity__try__run_state_get__RunNotFound__ok_or__try__preflight_action_failure__try__if__var_preflight__field_outcome__eq__var_ActionFailureOutcome__var_RetryNow__then__can_retry__try__end__if__var_self__var_run__var_preflight__ref__var_code__commit_immediate_retry__try__then__Ok__return__end__prepare_retry_timer__try__as_ref__append_action_failure_events__try__if__var_budget_exceeded__then__fail_command_run_on_journal_budget__return__end__apply_action_failure_frame__try__record_action_failure__finish_action_failure"
+             "require_pending_action_ownership__try__ticket_with_retry_capacity__try__run_state_get__RunNotFound__ok_or__try__preflight_action_failure__try__if__var_preflight__field_outcome__eq__var_ActionFailureOutcome__var_RetryNow__then__can_retry__try__end__if__var_self__var_run__var_preflight__ref__var_code__commit_immediate_retry__try__then__Ok__return__end__if__var_preflight__field_outcome__eq__var_ActionFailureOutcome__var_FailRun__then__commit_terminal_action_failure__return__end__prepare_retry_timer__try__as_ref__append_retryable_action_failure__try__if__var_budget_exceeded__then__fail_command_run_on_journal_budget__return__end__apply_action_failure_frame__try__record_action_failure__finish_action_failure"
       [] h = "handle_ask_answer" -> "validate_ask_answer_request__try__validate_pending_ask_answer__try__commit_ask_answer"
-      [] h = "handle_ipc_ask_answer" -> "if__var_self__var_answer__owns_pending_ask_answer__not__then__Ok__return__end__validate_ask_answer_request__try__commit_ask_answer"
+      [] h = "handle_ipc_ask_answer" -> "if__var_self__var_answer__owns_pending_ask_answer__not__then__from__record_dropped_command__Ok__return__end__validate_ask_answer_request__try__commit_ask_answer"
       [] h = "handle_owned_activation" -> "validate_owned_activation_capacity__try__load__try__prepare_run_slots__try__prepare_owned_state__try__publish_owned_activation"
       [] h = "handle_recover" ->
              "if__var_self__var_command__field_run__run_state_contains__or__var_self__var_command__field_run__checked_out_run_contains__or__var_self__var_command__field_run__runtime_state_get__is_some__then__RunAlreadyExists__Err__return__end__restore_and_resume_unowned_recovery"
       [] h = "handle_resume" ->
-             "validate_run_exists__try__if__var_self__var_run__open_gate_for__some_gate__then__GateOpen__Err__return__end__get_runtime_state_or_running__if__var_current_state__eq__var_RuntimeState__var_Running__then__AlreadyRunning__current_timestamp__ResumeResult__Ok__return__end__if__var_current_state__ne__var_RuntimeState__var_Resumable__or__var_self__var_run__pending_retry_timer__then__NotResumable__Err__return__end__append_resumed_event__try__drive_run__observe_resume_drive_result__try__Resumed__ResumeResult__Ok"
+             "validate_run_exists__try__if__var_self__var_run__open_gate_for__some_gate__then__GateOpen__Err__return__end__get_runtime_state_or_running__eq__Running__eq__Resumable__pending_retry_timer__has_live_suspension__resume_decision__match__var_decision__arm_crate_shard_resume_decision_ResumeDecision_AlreadyRunning__AlreadyRunning__resume_receipt__Ok__arm_crate_shard_resume_decision_ResumeDecision_AlreadySuspended__gate_compat_for_resume__journal_append_failed_with_source__map_err__try__AlreadySuspended__resume_receipt__Ok__arm_crate_shard_resume_decision_ResumeDecision_NotResumable__NotResumable__Err__arm_crate_shard_resume_decision_ResumeDecision_Drive__resume_and_drive__end"
       [] h = "drive_one_pending_run" -> "next_pending_run__Ok__return__shift_remove_entry__RunNotFound__ok_or__try__insert__drive_run"
       [] h = "handle_timer" ->
-             "validate_timer_authority__try__if__var_kind__eq__var_PendingTimerKind__var_Ask__then__handle_ask_timeout__return__end__if__var_self__var_run__pending_retry_timer__then__handle_retry_timer__return__end__reserve_checked_out_run_slot__try__WaitResolved__if__var_self__var_run__var_resolved__array__append_command_journal_events__try__then__fail_command_run_on_journal_budget__return__end__take_run_state__try__drive_resolved_timer"
+             "match__var_self__var_run__var_generation__var_deadline__var_kind__validate_timer_authority__try__arm_TimerFireDisposition_Fire_timer__arm_TimerFireDisposition_FailWithoutSuccessor__fail_wait_without_successor__return__end__if__var_kind__eq__var_PendingTimerKind__var_Ask__then__handle_ask_timeout__return__end__if__var_self__var_run__pending_retry_timer__then__handle_retry_timer__return__end__reserve_checked_out_run_slot__try__WaitResolved__if__var_self__var_run__var_resolved__array__append_command_journal_events__try__then__fail_command_run_on_journal_budget__return__end__take_run_state__try__drive_resolved_timer"
       [] h = "handle_cancel" -> "Cancel__stop_run"
       [] h = "handle_kill" -> "Kill__stop_run"
       [] h = "handle_inspect" -> "snapshot_run__Some__set_inspect_response"
       [] h = "SetShuttingDown" -> "set_shutting_down"
-HandlerRow(c,h) == PrintT(<<"ShardHandler",c,h,Replay(c)[1],Replay(c)[2],Handler(h)>>)
+      [] h \in {"settle_delivery","deliver_bound_gate_decision"} -> "exact_body"
+HandlerRow(c,h) == PrintT(<<"ShardHandler",c,h,Replay(c,h)[1],Replay(c,h)[2],Handler(h)>>)
 AnswerFailures == {"NotAsk", "Resolved", "StaleBoundary", "MissingAdmission",
                    "ForeignWorkflow", "InvalidArtifact", "InvalidStep", "InvalidHistory"}
 VARIABLES layer, owner, live
@@ -197,9 +205,10 @@ DispatchEnds == {"Done","Error"}
 Decisions(r) == CASE r[4] = "require_pending_action_ownership" ->
                          {"Owned","Refused","OwnershipError"}
                   [] r[4] = "handle_resume" -> {"AlreadyRunning","Resumed","ResumeError"}
+                  [] Settled(r) -> {"Applied","Refused","RunEnded","Stop"}
                   [] OTHER -> {}
 Follow(r,d) == CASE d \in {"Owned","AlreadyRunning"} -> r[5]
-                 [] d \in {"OwnershipError","ResumeError"} -> "Error"
+                 [] d \in {"OwnershipError","ResumeError","Stop"} -> "Error"
                  [] OTHER -> "Done"
 RouteStep == /\ layer = "ShardDispatch"
              /\ LET r == Route(owner) IN
@@ -211,12 +220,14 @@ RouteStep == /\ layer = "ShardDispatch"
                 \/ /\ live = r[2] /\ live' = IF r[3] = "Direct" THEN r[4] ELSE r[3]
                 \/ /\ r[3] # "Direct" /\ live = r[3] /\ live' = r[4]
                 \/ /\ live = r[4]
-                   /\ live' \in IF r[5] = "None" THEN {"Done"} ELSE Decisions(r)
+                   /\ live' \in IF r[5] = "None" THEN {"Done"}
+                               ELSE IF Settled(r) THEN {r[5]} ELSE Decisions(r)
                    /\ HandlerRow(owner,r[4])
                 \/ /\ live \in Decisions(r)
                    /\ live' = Follow(r,live)
                    /\ PrintT(<<"ShardBranch",owner,r[4],live,live',r[5]>>)
-                \/ /\ r[5] # "None" /\ live = r[5] /\ live' \in DispatchEnds
+                \/ /\ r[5] # "None" /\ live = r[5]
+                   /\ live' \in IF Settled(r) THEN Decisions(r) ELSE DispatchEnds
                    /\ HandlerRow(owner,r[5])
                 \/ /\ live \in DispatchEnds /\ UNCHANGED live
 Next == /\ UNCHANGED <<layer,owner>>
@@ -239,13 +250,20 @@ Typed == IF layer = "ShardDispatch"
                  /\ live \in ({"Queued",r[2],r[3],r[4],r[5]} \ {"Direct","None"}) \cup Decisions(r) \cup DispatchEnds
          ELSE Init
 DispatchProgress == layer = "ShardDispatch" => <> (live \in DispatchEnds)
-GuardBeforeDelivery == [][layer = "ShardDispatch" =>
+GuardBeforeDelivery == [][layer = "ShardDispatch" /\ ~Settled(Route(owner)) =>
     LET r == Route(owner) IN
     /\ (live' = r[5] => live = IF owner = "Resume" THEN "AlreadyRunning" ELSE "Owned")
     /\ (live \in {"Owned","AlreadyRunning"} => live' = r[5])
     /\ (live \in {"Refused","Resumed"} => live' = "Done")
     /\ (live \in {"OwnershipError","ResumeError"} => live' = "Error")
     /\ (r[5] # "None" /\ live = r[4] => live' \in Decisions(r))]_vars
+(* No outcome of an acknowledged command reaches the tick loop unsettled, and only Stop ends it. *)
+SettledBeforeEnd == [][layer = "ShardDispatch" /\ Settled(Route(owner)) =>
+    LET r == Route(owner) IN
+    /\ (live' \in Decisions(r) => live = r[5])
+    /\ (live' \in DispatchEnds /\ live \notin DispatchEnds => live \in Decisions(r))
+    /\ (live = "Stop" => live' = "Error")
+    /\ (live \in Decisions(r) \ {"Stop"} => live' = "Done")]_vars
 OwnershipStable == [][UNCHANGED <<owner,layer>>]_vars
 TerminalStepStable == [][layer = "Step" /\ live \in {"Failed","Skipped","Cancelled"} => live' = live]_vars
 MissingStepStable == [][owner = "FrameMissingStep" => live' = live]_vars
