@@ -54,6 +54,7 @@ vb_core	kani_capability_harnesses::integration_cases::kani_capability_grants_mon
 vb_core	kani_capability_harnesses::integration_cases::kani_different_actions_no_cross_grant	234.59	no
 vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determinism	314.76	no
 vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no
+vb_core	kani_step_budget::kani_sub_dim_max_minus_max	227.32	no
 vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no
 vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no
 vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no
@@ -147,6 +148,7 @@ vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_event_kind_enumeration	90.3	no
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	71.7	no
 vb_runtime	kani_vt2f_runtime_facade::vt2f_runtime_facade_semantics	68.53	no
+vb_storage	codec::payload::kani_harness_digest_before_postcard	158.12	no
 vb_storage	kani_admission::admit_compiled_artifact_kani	52.2	no
 vb_storage	kani_admission::submit_artifact_kani	101.04	no
 vb_storage	kani_admission::submit_artifact_with_contracts_kani	64.45	no
@@ -170,6 +172,7 @@ vb_storage	kani_record_kind::check_replay_contiguity_with_killed	583.73	no
 vb_storage	kani_record_kind::check_replay_sequence_gap_detection	514.66	no
 vb_storage	kani_record_kind::check_runkilled_fields_preserved	140.16	no
 vb_storage	kani_record_schema::kani_record_schema_accepts_current_version	82.26	no
+vb_storage	kani_typed_partitioned_ids::vb_eepg_record_kind_contracts	95.43	no
 vb_storage	kani_typed_partitioned_ids::vb_eepg_unknown_record_kind_error_contract	69.28	no
 vb_storage	kani_vb_vzcuf_ps002::kani_overflow_ps002::check_max_encoded_fits_in_u64	129.31	no
 vb_storage	kani_vb_vzcuf_ps003::kani_errors_ps003::check_error_variants_distinct	146.24	no
