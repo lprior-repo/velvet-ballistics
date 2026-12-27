@@ -20,6 +20,10 @@ pub mod reentry_harnesses {
     const BODY: StepIdx = StepIdx::new(1);
     const DONE: StepIdx = StepIdx::new(2);
 
+    // A three-step frame uses three slots, and the iterator and page
+    // fixtures allocate at most three lists. Four iterations cover each
+    // traversal and its exit. The two-page fixture has four source items,
+    // so that fixture allows one extra iteration.
     fn frame() -> RunFrame {
         let Ok(run) = RunFrame::new(RunId::new(kani::any()), StepIdx::ZERO, 3, 3) else {
             panic!("three-step frame")
@@ -82,6 +86,7 @@ pub mod reentry_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(4)]
     fn for_each_next_reentry() {
         let (mut run, mut store) = iterator();
         let before = seed_body(&mut run);
@@ -91,6 +96,7 @@ pub mod reentry_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(4)]
     fn reduce_next_reentry() {
         let (mut run, mut store) = iterator();
         let before = seed_body(&mut run);
@@ -110,6 +116,7 @@ pub mod reentry_harnesses {
     // The existing CollectStates Kani configuration uses a BTreeMap.
     // Only one collector is addressed here, with no ordering assertions.
     #[kani::proof]
+    #[kani::unwind(5)]
     fn collect_next_reentry() {
         let mut run = frame();
         let mut store = ValueStore::new();
@@ -145,6 +152,7 @@ pub mod reentry_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(4)]
     fn collect_page_reentry() {
         let mut run = frame();
         let mut store = ValueStore::new();
@@ -174,6 +182,7 @@ pub mod reentry_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(4)]
     fn repeat_attempt_reentry() {
         let mut run = repeat_frame();
         let before = seed_body(&mut run);
@@ -182,6 +191,7 @@ pub mod reentry_harnesses {
     }
 
     #[kani::proof]
+    #[kani::unwind(4)]
     fn repeat_check_reentry() {
         let mut run = repeat_frame();
         let before = seed_body(&mut run);
