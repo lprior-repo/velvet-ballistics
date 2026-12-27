@@ -1403,6 +1403,9 @@ mod kani_harnesses {
     use super::*;
     use kani_support::fixed_random_state;
 
+    // Inspect the result by reference. Verification ends before fixture
+    // cleanup so CBMC need not expand drop glue for capability vectors
+    // in unreachable error variants.
     // Digests do not influence resource or graph validity. Vary every byte
     // so the contract covers the default fixture and arbitrary identities.
     fn with_digest(mut parts: WorkflowParts) -> WorkflowParts {
@@ -1410,7 +1413,10 @@ mod kani_harnesses {
         parts
     }
 
+    // The digest generator initializes 32 bytes. The fixture has at most
+    // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
+    #[kani::unwind(33)]
     // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
     #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn validation_compiled_workflow_is_deterministic() {
@@ -1420,11 +1426,15 @@ mod kani_harnesses {
         ]));
         let r1 = validate_compiled_workflow(&parts);
         let r2 = validate_compiled_workflow(&parts);
-        assert_eq!(r1, Ok(()));
-        assert_eq!(r1, r2);
+        // The only successful value is unit. Both calls must return it.
+        assert!(r1.is_ok() && r2.is_ok());
+        std::mem::forget((r1, r2, parts));
     }
 
+    // The digest generator initializes 32 bytes. The fixture has at most
+    // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
+    #[kani::unwind(33)]
     // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
     #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn validate_compiled_workflow_never_panics_on_valid_input() {
@@ -1432,7 +1442,10 @@ mod kani_harnesses {
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
     }
 
+    // The digest generator initializes 32 bytes. The fixture has at most
+    // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
+    #[kani::unwind(33)]
     fn validate_node_bounds_never_panics_valid_chain() {
         let parts = with_digest(valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
@@ -1441,7 +1454,10 @@ mod kani_harnesses {
         assert_eq!(validate_node_bounds(&parts), Ok(()));
     }
 
+    // The digest generator initializes 32 bytes. The fixture has at most
+    // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
+    #[kani::unwind(33)]
     fn validate_transition_target_never_panics_valid_chain() {
         let parts = with_digest(valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
@@ -1450,13 +1466,19 @@ mod kani_harnesses {
         assert_eq!(validate_transition_target(&parts), Ok(()));
     }
 
+    // The digest generator initializes 32 bytes. The fixture has at most
+    // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
+    #[kani::unwind(33)]
     fn validate_resource_contract_never_panics_default() {
         let parts = with_digest(valid_parts());
         assert_eq!(validate_resource_contract(&parts), Ok(()));
     }
 
+    // The digest generator initializes 32 bytes. The fixture has at most
+    // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
+    #[kani::unwind(33)]
     fn validate_node_bounds_is_deterministic() {
         let parts = with_digest(valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
@@ -1464,11 +1486,15 @@ mod kani_harnesses {
         ]));
         let r1 = validate_node_bounds(&parts);
         let r2 = validate_node_bounds(&parts);
-        assert_eq!(r1, Ok(()));
-        assert_eq!(r1, r2);
+        // The only successful value is unit. Both calls must return it.
+        assert!(r1.is_ok() && r2.is_ok());
+        std::mem::forget((r1, r2, parts));
     }
 
+    // The digest generator initializes 32 bytes. The fixture has at most
+    // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
+    #[kani::unwind(33)]
     fn validate_transition_target_is_deterministic() {
         let parts = with_digest(valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
@@ -1476,16 +1502,21 @@ mod kani_harnesses {
         ]));
         let r1 = validate_transition_target(&parts);
         let r2 = validate_transition_target(&parts);
-        assert_eq!(r1, Ok(()));
-        assert_eq!(r1, r2);
+        // The only successful value is unit. Both calls must return it.
+        assert!(r1.is_ok() && r2.is_ok());
+        std::mem::forget((r1, r2, parts));
     }
 
+    // The digest generator initializes 32 bytes. The fixture has at most
+    // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
+    #[kani::unwind(33)]
     fn validate_resource_contract_is_deterministic() {
         let parts = with_digest(valid_parts());
         let r1 = validate_resource_contract(&parts);
         let r2 = validate_resource_contract(&parts);
-        assert_eq!(r1, Ok(()));
-        assert_eq!(r1, r2);
+        // The only successful value is unit. Both calls must return it.
+        assert!(r1.is_ok() && r2.is_ok());
+        std::mem::forget((r1, r2, parts));
     }
 }
