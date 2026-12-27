@@ -94,16 +94,7 @@ impl<'a> ReplayEngine<'a> {
     /// target itself, stop before it; the caller can merge the target's writes.
     /// To pass an earlier suspension, the caller must supply its verified
     /// journal outcome. Replay never dispatches actions or starts timers.
-    pub fn replay_frame_at_boundary(
-        &self,
-        target_step: StepIdx,
-        store: &mut ValueStore,
-        outcome: impl FnMut(&CompiledNode) -> Option<ReplaySuspensionOutcome>,
-    ) -> Result<RunFrame, ReplayError> {
-        self.replay_frame_at_boundary_with_inputs(target_step, store, &[], outcome)
-    }
-
-    /// As in `replay_frame_at_boundary`, with caller-verified initial slots.
+    /// The caller verifies the initial slots.
     /// The store must resolve any handles used by the compiled plan or inputs.
     ///
     /// # Errors
