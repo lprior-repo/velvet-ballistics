@@ -43,3 +43,4 @@ workspace = true
 
 [target.'cfg(kani)'.dependencies]
 kani_support = { path = "../kani_support" }
+serde_json.workspace = true
