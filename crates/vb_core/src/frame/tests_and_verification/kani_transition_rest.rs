@@ -294,8 +294,8 @@ fn check_reset(step_count: u16, slot_count: u16) {
 }
 
 #[kani::proof]
-// Three states plus exit. Successful scalar updates cannot own heap-backed errors.
-#[kani::unwind(4)]
+// ok_or eagerly matches the 27-byte overflow label in InvariantKind, plus exit.
+#[kani::unwind(28)]
 fn add_parallel_in_flight_increases() {
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1);
     let Ok(mut frame) = frame else {
@@ -318,8 +318,8 @@ fn add_parallel_in_flight_increases() {
 }
 
 #[kani::proof]
-// Three states plus exit. Successful scalar updates cannot own heap-backed errors.
-#[kani::unwind(4)]
+// ok_or eagerly matches both InvariantKind labels (up to 28 bytes), plus exit.
+#[kani::unwind(29)]
 fn sub_parallel_in_flight_decreases() {
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1);
     let Ok(mut frame) = frame else {
