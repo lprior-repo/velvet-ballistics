@@ -35,6 +35,7 @@ pub(super) const fn room(held: usize, fresh: usize, places: usize) -> Room {
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (buffered == 0),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(buffered: usize) -> bool[buffered == 0]))]
 pub(super) const fn starts_clock(buffered: usize) -> bool {
     buffered == 0
 }

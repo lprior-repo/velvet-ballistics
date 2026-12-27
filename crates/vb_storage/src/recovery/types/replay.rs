@@ -1,7 +1,11 @@
 #![forbid(unsafe_code)]
 
+#[path = "../action_record_kernel.rs"]
+mod action_record_kernel;
+
 use super::{RecoveryError, RecoveryResult};
 use crate::EventSeq;
+use action_record_kernel::Verdict;
 use vb_core::{ActionId, ActionTicket, RunId, SlotIdx, StepIdx, Taint, WorkflowDigest};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -67,29 +71,23 @@ impl ActionReplayTracker {
     ) -> RecoveryResult<ActionReplayEffect> {
         let key = (ticket.action, ticket.step);
         self.consume_retry(ticket, input, output, action_abi_digest)?;
-        if self.is_resolved(ticket.action, ticket.step) {
-            return Err(RecoveryError::NonIdempotentActionBlocked {
-                action: ticket.action,
-                step: ticket.step,
-            });
-        }
         let evidence = ActionScheduleEvidence {
             ticket,
             input,
             output,
             action_abi_digest,
         };
-        match self.scheduled_tickets.get(&key).copied() {
-            Some(existing) if existing == evidence => Ok(ActionReplayEffect::Duplicate),
-            Some(_) => Err(RecoveryError::ReplayDivergence {
-                step: ticket.step,
-                detail: String::from("divergent action schedule ticket"),
-            }),
-            None => {
-                self.scheduled_tickets.insert(key, evidence);
-                Ok(ActionReplayEffect::Apply)
-            }
+        let held = action_record_kernel::compare(
+            self.scheduled_tickets
+                .get(&key)
+                .map(|existing| *existing == evidence),
+        );
+        let resolved = self.is_resolved(ticket.action, ticket.step);
+        let verdict = action_record_kernel::schedule(resolved, held);
+        if verdict == Verdict::Apply {
+            self.scheduled_tickets.insert(key, evidence);
         }
+        effect(verdict, ticket, "divergent action schedule ticket")
     }
 
     pub(crate) fn require_scheduled_ticket(
@@ -149,34 +147,24 @@ impl ActionReplayTracker {
             value_digest,
             action_abi_digest,
         };
-        if let Some(schedule) = self.scheduled_tickets.get(&key).copied()
-            && (schedule.ticket != ticket
-                || schedule.output != output
-                || schedule.action_abi_digest != action_abi_digest)
-        {
-            return Err(RecoveryError::ReplayDivergence {
-                step: ticket.step,
-                detail: String::from("action completion envelope does not match schedule ticket"),
-            });
+        let schedule =
+            action_record_kernel::compare(self.scheduled_tickets.get(&key).map(|held| {
+                held.ticket == ticket
+                    && held.output == output
+                    && held.action_abi_digest == action_abi_digest
+            }));
+        let completion = action_record_kernel::compare(
+            self.completed_envelopes
+                .get(&key)
+                .map(|existing| *existing == evidence),
+        );
+        let resolved = self.is_resolved(ticket.action, ticket.step);
+        let verdict = action_record_kernel::complete(schedule, completion, resolved);
+        if verdict == Verdict::Apply {
+            self.completed_envelopes.insert(key, evidence);
+            self.completed.insert(key);
         }
-        match self.completed_envelopes.get(&key).copied() {
-            Some(existing) if existing == evidence => Ok(ActionReplayEffect::Duplicate),
-            Some(_) => Err(RecoveryError::ReplayDivergence {
-                step: ticket.step,
-                detail: String::from("divergent action completion envelope"),
-            }),
-            None if self.completed.contains(&key) || self.failed.contains(&key) => {
-                Err(RecoveryError::NonIdempotentActionBlocked {
-                    action: ticket.action,
-                    step: ticket.step,
-                })
-            }
-            None => {
-                self.completed_envelopes.insert(key, evidence);
-                self.completed.insert(key);
-                Ok(ActionReplayEffect::Apply)
-            }
-        }
+        effect(verdict, ticket, "divergent action completion envelope")
     }
 
     pub fn mark_completed_envelope(
@@ -239,6 +227,30 @@ impl ActionReplayTracker {
     pub fn is_resolved(&self, action: ActionId, step: StepIdx) -> bool {
         self.completed.contains(&(action, step)) || self.failed.contains(&(action, step))
     }
+}
+
+/// Names a verdict the way that recovery reports it.
+fn effect(
+    verdict: Verdict,
+    ticket: ActionTicket,
+    divergence: &str,
+) -> RecoveryResult<ActionReplayEffect> {
+    let detail = match verdict {
+        Verdict::Apply => return Ok(ActionReplayEffect::Apply),
+        Verdict::Duplicate => return Ok(ActionReplayEffect::Duplicate),
+        Verdict::Blocked => {
+            return Err(RecoveryError::NonIdempotentActionBlocked {
+                action: ticket.action,
+                step: ticket.step,
+            });
+        }
+        Verdict::WrongSchedule => "action completion envelope does not match schedule ticket",
+        Verdict::Diverged => divergence,
+    };
+    Err(RecoveryError::ReplayDivergence {
+        step: ticket.step,
+        detail: String::from(detail),
+    })
 }
 
 impl Default for ActionReplayTracker {

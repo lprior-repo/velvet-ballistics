@@ -42,8 +42,7 @@ impl Shard {
     pub(crate) fn journal_sequence_after(seq: EventSeq, count: usize) -> RuntimeResult<EventSeq> {
         let count = u64::try_from(count)
             .map_err(|_| RuntimeError::from(vb_storage::JournalError::SequenceOverflow))?;
-        seq.get()
-            .checked_add(count)
+        crate::shard::journal_ledger::advance(seq.get(), count)
             .map(EventSeq::new)
             .ok_or_else(|| RuntimeError::from(vb_storage::JournalError::SequenceOverflow))
     }

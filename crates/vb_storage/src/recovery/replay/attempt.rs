@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use super::attempt_kernel;
 use crate::JournalEvent;
 use vb_core::StepIdx;
 
@@ -28,20 +29,17 @@ fn run_attempt_of(event: &JournalEvent) -> Option<u16> {
 
 #[must_use]
 pub const fn replay_attempt_or_default(attempt: Option<u16>) -> u16 {
-    match attempt {
-        Some(value) => value,
-        None => 1,
-    }
+    attempt_kernel::or_first(attempt)
 }
 
 #[must_use]
 pub const fn replay_attempt_is_current(attempt: Option<u16>, max_attempt: u16) -> bool {
-    replay_attempt_or_default(attempt) >= max_attempt
+    !attempt_kernel::is_stale(attempt, max_attempt)
 }
 
 #[must_use]
 pub const fn replay_attempt_is_stale(attempt: Option<u16>, max_attempt: u16) -> bool {
-    replay_attempt_or_default(attempt) < max_attempt
+    attempt_kernel::is_stale(attempt, max_attempt)
 }
 
 #[must_use]
@@ -64,8 +62,9 @@ pub fn replay_event_is_stale_state_effect(event: &JournalEvent, max_attempt: u16
 
 #[must_use]
 pub const fn replay_step_order_diverges(previous: Option<StepIdx>, current: StepIdx) -> bool {
-    match previous {
-        Some(step) => current.get() < step.get(),
-        None => false,
-    }
+    let previous = match previous {
+        Some(step) => Some(step.get()),
+        None => None,
+    };
+    attempt_kernel::steps_back(previous, current.get())
 }

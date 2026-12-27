@@ -4,7 +4,9 @@ use crate::budget::AggregateResourceBudget;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-const MILLIS_PER_SECOND: u64 = 1_000;
+#[path = "lifetime_kernel.rs"]
+mod lifetime_kernel;
+use lifetime_kernel::{Deadline, deadline, is_over};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "LifetimeBudgetWire", into = "LifetimeBudgetWire")]
@@ -42,12 +44,23 @@ impl RunLifetimeBudget {
         started_millis: u64,
         max_run_time_seconds: u64,
     ) -> Result<Self, LifetimeBudgetError> {
-        let limit_millis = max_run_time_seconds.checked_mul(MILLIS_PER_SECOND).ok_or(
-            LifetimeBudgetError::LimitOverflow {
+        match deadline(started_millis, max_run_time_seconds) {
+            Deadline::At {
+                limit_millis,
+                deadline,
+            } => Ok(Self {
+                started_millis,
+                limit_millis,
+                deadline_millis: deadline,
+            }),
+            Deadline::LimitTooLarge => Err(LifetimeBudgetError::LimitOverflow {
                 max_run_time_seconds,
-            },
-        )?;
-        Self::from_parts(started_millis, limit_millis)
+            }),
+            Deadline::TooLate(limit_millis) => Err(LifetimeBudgetError::DeadlineOverflow {
+                started_millis,
+                limit_millis,
+            }),
+        }
     }
 
     pub fn from_budget(
@@ -73,7 +86,7 @@ impl RunLifetimeBudget {
 
     #[must_use]
     pub const fn is_expired(&self, now_millis: u64) -> bool {
-        now_millis > self.deadline_millis
+        is_over(now_millis, self.deadline_millis)
     }
 
     pub fn check(&self, now_millis: u64) -> Result<(), LifetimeBudgetError> {

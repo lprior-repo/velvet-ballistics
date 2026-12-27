@@ -6,6 +6,7 @@ mod commit;
 mod emergency_deny;
 mod inputs;
 mod putters;
+mod stage_guard;
 mod types;
 mod writer_queue;
 pub use types::{DEFAULT_JOURNAL_BATCH_BYTE_LIMIT, JournalWriteBatch};

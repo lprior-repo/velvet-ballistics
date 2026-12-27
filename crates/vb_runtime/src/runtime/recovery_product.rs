@@ -1,3 +1,5 @@
+#[path = "recovery_product/attempt_kernel.rs"]
+mod attempt_kernel;
 #[path = "recovery_product/attempts.rs"]
 mod attempts;
 #[path = "recovery_product/immediate_retry.rs"]
@@ -398,7 +400,9 @@ impl Runtime {
             None => Self::recover_owned_seed_evidence(rows, &recovered.workflow, &inputs)?
                 .ok_or(RuntimeError::InvalidRecoveryHydration)?,
         };
-        Ok(vb_storage::recovery::summarize_replayed_events(&prefix.events))
+        Ok(vb_storage::recovery::summarize_replayed_events(
+            &prefix.events,
+        ))
     }
 }
 

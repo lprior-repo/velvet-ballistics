@@ -15,6 +15,8 @@ use vb_storage::RunInputBinding;
 use vb_storage::RunPolicyPin;
 use vb_storage::compat::CompatDecision;
 
+mod decision;
+
 pub fn admit_run_with_budget(
     store: &dyn ArtifactStore,
     policy: RuntimePolicy,

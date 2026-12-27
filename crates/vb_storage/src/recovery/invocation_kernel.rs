@@ -1,0 +1,171 @@
+#![forbid(unsafe_code)]
+
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+/// An action may be issued again under a new ticket only when its last
+/// invocation is over and a loop has gone round since. All four must hold.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (settled && continues && dispatches && crossed),
+))]
+pub(super) const fn may_issue_again(
+    settled: bool,
+    continues: bool,
+    dispatches: bool,
+    crossed: bool,
+) -> bool {
+    settled && continues && dispatches && crossed
+}
+
+/// The last invocation is over: it failed and no retry is owed, or it completed
+/// under the ticket that was scheduled.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (if failed { !completed && !retry_owed } else { completed_this_ticket }),
+))]
+pub(super) const fn settled(
+    failed: bool,
+    completed: bool,
+    retry_owed: bool,
+    completed_this_ticket: bool,
+) -> bool {
+    if failed {
+        !completed && !retry_owed
+    } else {
+        completed_this_ticket
+    }
+}
+
+#[derive(Clone, Copy)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+pub(super) struct Start {
+    pub(super) run: u64,
+    pub(super) step: u16,
+    pub(super) run_attempt: u16,
+    pub(super) row: u64,
+}
+
+#[derive(Clone, Copy)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+pub(super) struct Schedule {
+    pub(super) run: u64,
+    pub(super) step: u16,
+    pub(super) run_attempt: u16,
+    pub(super) attempt: u16,
+    pub(super) capacity: u16,
+    pub(super) sequence: u64,
+}
+
+/// The offered ticket follows the row that started its step, belongs to the
+/// same run and run attempt as the old one, keeps the attempt that the step had
+/// reached, and carries a later sequence number.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (same_payload
+        && start.row + 1 == row
+        && offered.run == start.run && offered.run == old.run
+        && offered.step == start.step
+        && offered.run_attempt == start.run_attempt && offered.run_attempt == old.run_attempt
+        && offered.attempt == (if old.attempt == 0 { 1 } else { old.attempt })
+        && offered.capacity == old.capacity
+        && offered.sequence > old.sequence),
+))]
+pub(super) fn continues(
+    start: Start,
+    row: u64,
+    offered: Schedule,
+    old: Schedule,
+    same_payload: bool,
+) -> bool {
+    let reached = if old.attempt == 0 { 1 } else { old.attempt };
+    let same_run = offered.run == start.run
+        && offered.run == old.run
+        && offered.run_attempt == start.run_attempt
+        && offered.run_attempt == old.run_attempt;
+    same_payload
+        && same_run
+        && start.row.checked_add(1) == Some(row)
+        && offered.step == start.step
+        && offered.attempt == reached
+        && offered.capacity == old.capacity
+        && offered.sequence > old.sequence
+}
+
+/// The plan sends exactly this action, with these slots, from this step.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (valid_key && same_action && same_input && same_output),
+))]
+pub(super) const fn dispatches(
+    valid_key: bool,
+    same_action: bool,
+    same_input: bool,
+    same_output: bool,
+) -> bool {
+    valid_key && same_action && same_input && same_output
+}
+
+/// One journal row, as the search back through a run's history sees it.
+#[derive(Clone, Copy)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+pub(super) enum Row {
+    /// The step's last invocation ended here, under the scheduled ticket or not.
+    Ended {
+        same_ticket: bool,
+    },
+    Started {
+        step: u16,
+        run_attempt: u16,
+    },
+    LoopControl {
+        body: u16,
+        control: u16,
+    },
+    Other,
+}
+
+#[derive(Clone, Copy)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+pub(super) struct Search {
+    pub(super) crossed: bool,
+    pub(super) next_start: Option<(u16, u16)>,
+}
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+pub(super) enum Look {
+    Further(Search),
+    Decided(bool),
+}
+
+/// Reads one row, newest first. `next_start` is the start that follows the row.
+/// A loop around the step went back to its body when its control row is
+/// followed by a start of that body in the same run attempt.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == match row {
+        Row::Ended { same_ticket } => Look::Decided(search.crossed && same_ticket),
+        Row::Started { step: started, run_attempt: at } => Look::Further(Search {
+            crossed: search.crossed, next_start: Some((started, at)) }),
+        Row::LoopControl { body, control } => Look::Further(Search {
+            crossed: search.crossed || (search.next_start == Some((body, run_attempt))
+                && body <= step && step < control),
+            next_start: search.next_start }),
+        Row::Other => Look::Further(search),
+    },
+))]
+pub(super) fn look_back(search: Search, row: Row, step: u16, run_attempt: u16) -> Look {
+    match row {
+        Row::Ended { same_ticket } => Look::Decided(search.crossed && same_ticket),
+        Row::Started { step, run_attempt } => Look::Further(Search {
+            crossed: search.crossed,
+            next_start: Some((step, run_attempt)),
+        }),
+        Row::LoopControl { body, control } => {
+            let restarted = match search.next_start {
+                Some((started, attempt)) => started == body && attempt == run_attempt,
+                None => false,
+            };
+            Look::Further(Search {
+                crossed: search.crossed || (restarted && body <= step && step < control),
+                next_start: search.next_start,
+            })
+        }
+        Row::Other => Look::Further(search),
+    }
+}
