@@ -62,17 +62,45 @@ macro_rules! original_cover {
     };
 }
 
+// In a graph of at most two nodes the other node is reachable exactly
+// when an outgoing edge of the entry reaches it. This does not require
+// traversing a work list or tracking visits like the production algorithm.
+fn expected_steps(nodes: &[crate::workflow::CompiledNode], entry: StepIdx) -> u64 {
+    let Some(first) = nodes.get(entry.as_usize()) else {
+        return 0;
+    };
+    let reaches_peer = |edge: Option<StepIdx>| edge.is_some_and(|step| step != entry);
+    1 + u64::from(
+        reaches_peer(first.routing.next.step()) || reaches_peer(first.routing.error.handler()),
+    )
+}
+
 macro_rules! budget_case {
     ($name:ident, $nodes:expr, $entry:expr, $outcome:ident, $label:literal, [$($cover:ident),*]) => {
         #[kani::proof]
+        // One entry and at most two edges per visited node, plus exit.
         #[kani::unwind(6)]
         fn $name() {
             let contract: ResourceContract = kani::any();
             let nodes = $nodes;
             let entry = $entry;
             assert!(domain::original_projection(&nodes, entry));
-            kani::assume(focused_slice_domain(&nodes, entry));
+            assert!(focused_slice_domain(&nodes, entry));
             let result = WholeWorkflowBudget::compute_budget_local(&nodes, entry, &contract);
+            let steps = expected_steps(&nodes, entry);
+            match &result {
+                Ok(budget) => {
+                    assert_ne!(steps, 0);
+                    assert_eq!(budget.max_total_steps, steps);
+                    assert_eq!(budget.max_trace_events, steps);
+                    assert_eq!(budget.max_transitions, steps * (1 + u64::from(contract.max_retry_attempts)));
+                    assert_eq!(budget.max_journal_bytes_total, steps * u64::from(contract.max_journal_batch_bytes));
+                }
+                Err(error) => {
+                    assert_eq!(steps, 0);
+                    assert!(matches!(error, crate::budget::BudgetTraversalError::EntryOutOfBounds {entry: invalid} if *invalid == entry));
+                }
+            }
             $(original_cover!($cover, nodes, result);)*
             kani::cover!(result.$outcome(), $label);
         }
