@@ -108,6 +108,8 @@ vb_core	kani_capability_harnesses::integration_cases::kani_different_actions_no_
 vb_core	kani_capability_harnesses::integration_cases::kani_empty_set_never_grants	114.24	no	default
 vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determinism	314.76	no	default
 vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no	default
+vb_core	kani_expr_bound::harness_all_binary_ops_valid	1447.66	no	default
+vb_core	kani_expr_bound::harness_all_unary_ops_valid	532.21	no	default
 vb_core	kani_expr_bound::harness_appendif_tracks_depth_correctly	230.51	no	default
 vb_core	kani_expr_bound::harness_binary_op_tracks_depth_correctly	185.35	no	default
 vb_core	kani_expr_bound::harness_checked_sub_underflow_detection	369.3	no	default
@@ -228,6 +230,8 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_ask::kani_harness_whole_workflow_budget_compute_two_ask_nop	524.54	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_ask::kani_harness_whole_workflow_budget_compute_two_ask_wait_event	461.36	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_ask::kani_harness_whole_workflow_budget_compute_two_ask_wait_until	624.53	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_do::kani_harness_whole_workflow_budget_compute_two_do_ask	492.43	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_do::kani_harness_whole_workflow_budget_compute_two_do_do	680.9	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_ask	593.23	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_do	438.98	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_finish	594.0	yes	default
@@ -355,7 +359,7 @@ vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_g
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no	default
 vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	170.54	no	default
 vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no	default
-vb_runtime	verification::kani::together_checks::kani_together_branch_first_branch	393.14	no	default
+vb_runtime	verification::kani::together_checks::kani_together_branch_first_branch	238.65	no	default
 vb_runtime	kani_vb_edvbj_propagation_strict_gate::kani_append_sequenced_propagation	127.19	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_action_layer_no_fabricate	89.83	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_boundary_layer_no_fabricate	70.39	no	default
