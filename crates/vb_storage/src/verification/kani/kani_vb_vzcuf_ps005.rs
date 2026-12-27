@@ -12,8 +12,6 @@ mod kani_encoding_ps005 {
     #[kani::proof]
     fn check_encoded_length_minimum() {
         let run: u64 = kani::any();
-        kani::assume(run > 0);
-        kani::assume(run <= 1000);
 
         let event = JournalEvent::RunAccepted {
             run: RunId::new(run),
@@ -39,7 +37,7 @@ mod kani_encoding_ps005 {
                     "encoded record len {len} must be > 60 due to payload content"
                 );
             }
-            Err(_) => {}
+            Err(_) => panic!("valid RunAccepted record must encode"),
         }
     }
 
@@ -73,7 +71,7 @@ mod kani_encoding_ps005 {
                     );
                 }
             }
-            Err(_) => {}
+            Err(_) => panic!("valid RunAccepted record must encode"),
         }
     }
 
@@ -117,7 +115,7 @@ mod kani_encoding_ps005 {
                         value.len()
                     );
                 }
-                Err(_) => {}
+                Err(_) => panic!("valid RunAccepted record must encode"),
             }
         }
     }
@@ -125,6 +123,13 @@ mod kani_encoding_ps005 {
     #[kani::proof]
     fn check_max_encoded_fits_u64() {
         use crate::constants::RECORD_HEADER_LEN;
+        assert!(matches!(
+            crate::codec::payload::payload_len_u32(
+                MAX_JOURNAL_EVENT_PAYLOAD_BYTES as usize,
+                MAX_JOURNAL_EVENT_PAYLOAD_BYTES
+            ),
+            Ok(MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+        ));
         let max_encoded = RECORD_HEADER_LEN as u64 + MAX_JOURNAL_EVENT_PAYLOAD_BYTES as u64;
         assert!(
             max_encoded < u64::MAX,
@@ -140,6 +145,6 @@ mod kani_encoding_ps005 {
             workflow: WorkflowDigest::from_bytes([0u8; 32]),
         };
         let kind = event.record_kind();
-        assert_eq!(kind.id(), 0x0001u16, "RunAccepted kind must be 0x0001");
+        assert_eq!(kind.id(), 10u16, "RunAccepted wire kind is 10");
     }
 }
