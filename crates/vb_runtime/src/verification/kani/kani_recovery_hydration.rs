@@ -48,12 +48,11 @@ fn verify_empty_events_returns_no_recovery_data() {
 
 #[kani::proof]
 fn verify_check_compiled_ir_digest_rejects_any_mismatch() {
-    let a_byte: u8 = kani::any();
-    let b_byte: u8 = kani::any();
-    kani::assume(a_byte != b_byte);
-
-    let expected = WorkflowDigest::from_bytes([a_byte; 32]);
-    let found = WorkflowDigest::from_bytes([b_byte; 32]);
+    let expected = WorkflowDigest::from_bytes(kani::any());
+    let found = WorkflowDigest::from_bytes(kani::any());
+    if expected == found {
+        return;
+    }
 
     let result = vb_storage::recovery::check_compiled_ir_digest(expected, found);
     let Err(RecoveryError::CompiledIrDigestMismatch {
