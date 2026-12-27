@@ -185,6 +185,8 @@ fn validate_workflow_schema_deterministic() {
 }
 
 #[kani::proof]
+// The longest field is "version" (7 bytes), plus the memcmp exit.
+#[kani::unwind(8)]
 fn workflow_doc_from_pairs_preserves_count() {
     let doc = WorkflowDoc::from_pairs(vec![
         ("version".to_owned(), FieldValue::String(VERSION.to_owned())),
@@ -218,6 +220,9 @@ fn validate_version_handles_empty_doc() {
 }
 
 #[kani::proof]
+// Only "name" has equal byte lengths on both sides of the comparison.
+// "missing" fails the length check. Include the memcmp exit after 4 bytes.
+#[kani::unwind(5)]
 fn workflow_doc_has_field_consistent() {
     let doc = single("name", FieldValue::String(version().to_owned()));
     assert!(doc.has_field("name"));
