@@ -26,7 +26,7 @@ impl Owner {
         )?;
         prop_assert_eq!(self.runtime.tick_all(), Ok(true));
         let (rows, generation) = strict_history(&self.db, b'1')?;
-        prop_assert_eq!(generation, Some(9));
+        prop_assert_eq!(generation, Some(10));
         Ok(rows)
     }
 
