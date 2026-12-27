@@ -145,10 +145,11 @@ include!("tests/helper_contract_recovery.rs");
 #[test]
 fn replay_reports_the_failing_step_and_keeps_an_overflow() -> Result<(), Box<dyn std::error::Error>>
 {
-    for (op, right, ordinary) in [
-        (ExprOp::Div, ConstValue::I64(0), true),
-        (ExprOp::Add, ConstValue::Bool(true), true),
-        (ExprOp::Add, ConstValue::I64(1), false),
+    for (left, op, right, ordinary) in [
+        (i64::MAX, ExprOp::Div, ConstValue::I64(0), true),
+        (i64::MAX, ExprOp::Add, ConstValue::Bool(true), true),
+        (i64::MAX, ExprOp::Add, ConstValue::I64(1), false),
+        (i64::MIN, ExprOp::Add, ConstValue::I64(-1), false),
     ] {
         let expression = make_expr_program(vec![
             ExprOp::LoadConst(ConstIdx::new(0)),
@@ -164,7 +165,7 @@ fn replay_reports_the_failing_step_and_keeps_an_overflow() -> Result<(), Box<dyn
             ),
             node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
         ];
-        let constants = vec![ConstValue::I64(i64::MAX), right];
+        let constants = vec![ConstValue::I64(left), right];
         let plan = make_plan(nodes, constants, vec![expression], vec![])?;
         for step in [StepIdx::new(1), StepIdx::ZERO] {
             let run = RunFrame::new(RunId::new(1), step, 2, 8)?;
