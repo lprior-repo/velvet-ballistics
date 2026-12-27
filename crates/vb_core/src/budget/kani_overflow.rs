@@ -50,6 +50,8 @@ fn kani_nested_mul_no_overflow_small_values() {
 }
 
 #[kani::proof]
+// The error label is exactly 20 bytes. Allow one further memcmp exit check.
+#[kani::unwind(21)]
 fn kani_aggregate_add_budget_overflow() {
     let usage = AggregateResourceUsage {
         max_steps_executable: u64::MAX,
@@ -66,6 +68,8 @@ fn kani_aggregate_add_budget_overflow() {
 }
 
 #[kani::proof]
+// The error label is exactly 20 bytes. Allow one further memcmp exit check.
+#[kani::unwind(21)]
 fn kani_aggregate_sub_budget_underflow() {
     let usage = AggregateResourceUsage {
         max_steps_executable: 5,
