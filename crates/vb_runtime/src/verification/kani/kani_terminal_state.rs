@@ -53,9 +53,10 @@ fn terminal_aggregate() -> (RunId, RunAggregate) {
 // Kani #5101 affects aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-// One run per index fits one control group: one key and an exit check.
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
 // Retain the empty RunState map to exclude recursive workflow drops.
-#[kani::unwind(2)]
+#[kani::unwind(17)]
 fn kani_terminal_state_rejects_runtime_state() {
     let (run, mut aggregate) = terminal_aggregate();
     let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
@@ -95,9 +96,10 @@ fn kani_terminal_state_rejects_runtime_state() {
 // Kani #5101 affects aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-// One run per index fits one control group: one key and an exit check.
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
 // Retain the empty RunState map to exclude recursive workflow drops.
-#[kani::unwind(2)]
+#[kani::unwind(17)]
 fn kani_terminal_state_rejects_pending() {
     let (run, mut aggregate) = terminal_aggregate();
     let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
