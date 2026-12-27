@@ -43,7 +43,7 @@ fn step_started(run: RunId, seq: EventSeq, step: StepIdx, attempt: u16) -> Journ
 
 #[kani::proof]
 fn kani_events_preconditions_non_empty() {
-    let run = RunId::new(42);
+    let run: RunId = kani::any();
     let step_idx = StepIdx::new(0);
 
     let event1 = JournalEvent::StepStarted {
@@ -75,8 +75,8 @@ fn kani_events_preconditions_empty() {
 
 #[kani::proof]
 fn kani_dimensions_positive_accepts_positive() {
-    let step_count = u16::from(kani::any::<u8>().saturating_add(1));
-    let slot_count = u16::from(kani::any::<u8>().saturating_add(1));
+    let step_count = kani::any::<u16>().max(1);
+    let slot_count = kani::any::<u16>().max(1);
 
     let result = hydrate_dimensions_positive(step_count, slot_count);
     kani::assert(result, "positive dimensions must be accepted");
@@ -85,7 +85,7 @@ fn kani_dimensions_positive_accepts_positive() {
 #[kani::proof]
 fn kani_dimensions_positive_rejects_zero_step() {
     let step_count = 0u16;
-    let slot_count = u16::from(kani::any::<u8>().saturating_add(1));
+    let slot_count = kani::any::<u16>().max(1);
 
     let result = hydrate_dimensions_positive(step_count, slot_count);
     kani::assert(!result, "zero step_count must be rejected");
@@ -93,7 +93,7 @@ fn kani_dimensions_positive_rejects_zero_step() {
 
 #[kani::proof]
 fn kani_dimensions_positive_rejects_zero_slot() {
-    let step_count = u16::from(kani::any::<u8>().saturating_add(1));
+    let step_count = kani::any::<u16>().max(1);
     let slot_count = 0u16;
 
     let result = hydrate_dimensions_positive(step_count, slot_count);
@@ -111,7 +111,7 @@ fn kani_dimensions_positive_rejects_both_zero() {
 
 #[kani::proof]
 fn kani_has_evidence_tail_non_empty() {
-    let run = RunId::new(42);
+    let run: RunId = kani::any();
     let step_idx = StepIdx::new(0);
 
     let event1 = step_started(run, EventSeq::new(1), step_idx, 1);
@@ -126,7 +126,7 @@ fn kani_has_evidence_tail_non_empty() {
 
 #[kani::proof]
 fn kani_has_evidence_slots_non_empty() {
-    let run = RunId::new(42);
+    let run: RunId = kani::any();
     let snapshot = snapshot_with_slots(run, EventSeq::new(0));
     let events: &[JournalEvent] = &[];
 
@@ -136,7 +136,7 @@ fn kani_has_evidence_slots_non_empty() {
 
 #[kani::proof]
 fn kani_has_evidence_all_empty() {
-    let run = RunId::new(42);
+    let run: RunId = kani::any();
     let snapshot = empty_snapshot(run, EventSeq::new(0));
     let events: &[JournalEvent] = &[];
 
@@ -146,7 +146,7 @@ fn kani_has_evidence_all_empty() {
 
 #[kani::proof]
 fn kani_run_matches_true() {
-    let run = RunId::new(42);
+    let run: RunId = kani::any();
     let step_idx = StepIdx::new(0);
 
     let event1 = step_started(run, EventSeq::new(1), step_idx, 1);
@@ -161,8 +161,11 @@ fn kani_run_matches_true() {
 
 #[kani::proof]
 fn kani_run_matches_snapshot_differs() {
-    let run_a = RunId::new(42);
-    let run_b = RunId::new(43);
+    let run_a: RunId = kani::any();
+    let run_b: RunId = kani::any();
+    if run_a == run_b {
+        return;
+    }
     let step_idx = StepIdx::new(0);
 
     let event1 = step_started(run_a, EventSeq::new(1), step_idx, 1);
@@ -177,11 +180,14 @@ fn kani_run_matches_snapshot_differs() {
 
 #[kani::proof]
 fn kani_run_matches_event_differs() {
-    let run_a = RunId::new(42);
-    let run_b = RunId::new(43);
+    let run_a: RunId = kani::any();
+    let run_b: RunId = kani::any();
+    if run_a == run_b {
+        return;
+    }
     let step_idx = StepIdx::new(0);
 
-    let event1 = step_started(run_b, EventSeq::new(1), step_idx, 1);
+    let event1 = step_started(kani::any(), EventSeq::new(1), step_idx, 1);
     let event2 = step_started(run_b, EventSeq::new(2), step_idx, 1);
 
     let snapshot = empty_snapshot(run_a, EventSeq::new(0));
@@ -193,23 +199,24 @@ fn kani_run_matches_event_differs() {
 
 #[kani::proof]
 fn kani_seq_after_true() {
-    let run = RunId::new(42);
-    let step_idx = StepIdx::new(0);
-    let snapshot_seq = EventSeq::new(5);
-
-    let event1 = step_started(run, EventSeq::new(6), step_idx, 1);
-    let event2 = step_started(run, EventSeq::new(7), step_idx, 1);
-
-    let snapshot = empty_snapshot(run, snapshot_seq);
-    let events = &[event1, event2];
-
-    let result = hydrate_snapshot_tail_seq_after_snapshot(&snapshot, events);
-    kani::assert(result, "seq after snapshot must return true");
+    let run = kani::any();
+    let prior = kani::any();
+    let first = kani::any();
+    let second = kani::any();
+    let snapshot = empty_snapshot(run, EventSeq::new(prior));
+    let events = [
+        step_started(run, EventSeq::new(first), StepIdx::ZERO, 1),
+        step_started(run, EventSeq::new(second), StepIdx::ZERO, 1),
+    ];
+    assert_eq!(
+        hydrate_snapshot_tail_seq_after_snapshot(&snapshot, &events),
+        first > prior && second > prior
+    );
 }
 
 #[kani::proof]
 fn kani_seq_after_false_before() {
-    let run = RunId::new(42);
+    let run: RunId = kani::any();
     let step_idx = StepIdx::new(0);
     let snapshot_seq = EventSeq::new(10);
 
@@ -225,7 +232,7 @@ fn kani_seq_after_false_before() {
 
 #[kani::proof]
 fn kani_seq_after_false_equal() {
-    let run = RunId::new(42);
+    let run: RunId = kani::any();
     let step_idx = StepIdx::new(0);
     let snapshot_seq = EventSeq::new(5);
 
@@ -241,7 +248,7 @@ fn kani_seq_after_false_equal() {
 
 #[kani::proof]
 fn kani_preconditions_all_met() {
-    let run = RunId::new(42);
+    let run: RunId = kani::any();
     let step_idx = StepIdx::new(0);
     let snapshot_seq = EventSeq::new(5);
 
@@ -257,8 +264,11 @@ fn kani_preconditions_all_met() {
 
 #[kani::proof]
 fn kani_preconditions_false_run_mismatch() {
-    let run_a = RunId::new(42);
-    let run_b = RunId::new(43);
+    let run_a: RunId = kani::any();
+    let run_b: RunId = kani::any();
+    if run_a == run_b {
+        return;
+    }
     let step_idx = StepIdx::new(0);
     let snapshot_seq = EventSeq::new(5);
 
