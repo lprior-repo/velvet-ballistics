@@ -250,24 +250,22 @@ fn owned_foreach_pending_wait_restores_timer_authority() -> TestResult {
     let timer = runtime
         .capture_timer_entry(RUN)
         .map_err(|error| format!("wait capture_timer_entry: {error:?}"))?;
-    let recovery_observed = std::time::Instant::now();
     let timeout = std::time::Duration::from_millis(60_000);
-    let earliest_deadline = recovery_started
+    let started_again = recovery_started
         .checked_add(timeout)
         .ok_or("recovery timeout deadline overflow")?;
-    let latest_deadline = recovery_observed
-        .checked_add(timeout)
-        .ok_or("recovery timeout deadline overflow")?;
+    let clock_reading = std::time::Duration::from_secs(1);
     try_assert_eq!(timer.run, RUN)?;
     try_assert_eq!(timer.kind, PendingTimerKind::Wait)?;
     ensure!(timer.generation > 0)?;
     ensure!(
-        timer.deadline > live_deadline,
-        "WaitScheduled has no durable deadline; recovery restores the configured timeout from the cold-reopen point"
+        timer.deadline < started_again,
+        "a restart must not start the 60-second wait again"
     )?;
     ensure!(
-        timer.deadline >= earliest_deadline && timer.deadline <= latest_deadline,
-        "recovered deadline must match the 60-second wait input within the observed recovery interval"
+        timer.deadline.saturating_duration_since(live_deadline) < clock_reading
+            && live_deadline.saturating_duration_since(timer.deadline) < clock_reading,
+        "the recovered wait must keep the deadline of the live one"
     )?;
     let recovered_events = journal.events_for_run_full(RUN)?;
     try_assert_eq!(recovered_events.iter().filter(|event| matches!(event, JournalEvent::WaitScheduledEvent { run, step, attempt: 1, .. } if *run == RUN && *step == wait)).count(), 1, "recovery must not duplicate scheduled wait")?;

@@ -99,8 +99,9 @@ fn left_after_restart(
 ) -> Result<Duration, proptest::test_runner::TestCaseError> {
     crate::shard::helpers::timer::with_test_time(instant, Some(wall_ms), || {
         let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(timer.path.path(), None)?);
-        let cold = strict_cold_timer_runtime(journal)?;
+        let mut cold = strict_cold_timer_runtime(journal)?;
         cold.recover_and_resume(DEADLINE_RUN)?;
+        proptest::prop_assert_eq!(cold.tick_all(), Ok(true));
         let entry = cold.capture_timer_entry(DEADLINE_RUN)?;
         proptest::prop_assert_eq!((entry.run, entry.kind), (DEADLINE_RUN, timer.kind));
         proptest::prop_assert_eq!(cold.inspect_run_state(DEADLINE_RUN)?.frame.pc(), timer.step);

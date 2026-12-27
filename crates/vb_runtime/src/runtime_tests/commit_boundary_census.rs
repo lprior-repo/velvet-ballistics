@@ -755,15 +755,15 @@ fn census(shape: Shape) -> TestCaseResult {
 const PINNED: [(&str, &[usize]); SHAPES.len()] = [
     ("ask", &[4, 9, 12, 17]),
     ("action", &[4, 9, 10, 13]),
-    ("wait_action", &[4, 9, 10, 12, 13, 16]),
+    ("wait_action", &[4, 10, 11, 13, 14, 17]),
     ("retry", &[4, 9, 11, 14, 15, 18]),
     ("pure", &[4, 13]),
     ("repeat", &[4, 15, 23]),
     ("input_action", &[4, 6, 7, 10]),
     ("input_ask", &[4, 6, 9, 14]),
-    ("input_wait", &[4, 9, 10, 13]),
+    ("input_wait", &[4, 10, 11, 14]),
     ("handler_action", &[4, 9, 10, 13]),
-    ("ask_deadline", &[4, 12, 15, 20]),
+    ("ask_deadline", &[4, 13, 16, 21]),
     ("handler_action_ask", &[4, 9, 10, 12, 15, 20]),
     ("retry_action_ask", &[4, 9, 11, 14, 15, 20, 23, 28]),
 ];
