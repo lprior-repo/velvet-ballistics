@@ -37,10 +37,25 @@ fn escaped_version_round_trips_without_changing_other_fields()
     for version in ["\0".repeat(64), "\"\\\n".repeat(21), "🦀".repeat(16)] {
         let context = build(&version);
         let bytes = serde_json::to_vec(&context)?;
-        assert!(bytes.len() <= 8192, "encoded {} bytes", bytes.len());
         assert_eq!(serde_json::from_slice::<Value>(&bytes)?, context);
         baseline["version"] = Value::String(version);
         assert_eq!(context, baseline);
+    }
+    Ok(())
+}
+
+#[test]
+fn agent_context_output_size_bounded() -> Result<(), serde_json::Error> {
+    // Preserve kani_output_size_bounded's limit, including its escaped input domain.
+    for version in [
+        env!("CARGO_PKG_VERSION"),
+        "",
+        &"\0".repeat(64),
+        &"\"\\\n".repeat(21),
+        &"🦀".repeat(16),
+    ] {
+        let size = serde_json::to_string(&build(version))?.len();
+        assert!(size <= 8192, "version {version:?} encoded {size} bytes");
     }
     Ok(())
 }
