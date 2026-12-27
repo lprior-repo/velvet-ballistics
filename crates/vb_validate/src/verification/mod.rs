@@ -26,3 +26,6 @@ mod kani_capability;
 
 #[cfg(kani)]
 mod gate_07_stack;
+
+#[cfg(kani)]
+mod gate_09_slots;
