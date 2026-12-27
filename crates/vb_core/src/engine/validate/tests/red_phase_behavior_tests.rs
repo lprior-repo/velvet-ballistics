@@ -1401,6 +1401,7 @@ mod determinism_idempotency_of_validation {
 #[cfg(kani)]
 mod kani_harnesses {
     use super::*;
+    use kani_support::fixed_random_state;
 
     // Digests do not influence resource or graph validity. Vary every byte
     // so the contract covers the default fixture and arbitrary identities.
@@ -1410,6 +1411,8 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn validation_compiled_workflow_is_deterministic() {
         let parts = with_digest(valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
@@ -1422,6 +1425,8 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn validate_compiled_workflow_never_panics_on_valid_input() {
         let parts = with_digest(valid_parts());
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
