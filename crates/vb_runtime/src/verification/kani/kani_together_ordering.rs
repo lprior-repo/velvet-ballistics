@@ -74,7 +74,8 @@ fn kani_together_branch_first_branch() {
 }
 
 #[kani::proof]
-#[kani::unwind(11)]
+// memcmp can compare all 28 bytes of "parallel_in_flight underflow" plus its exit guard.
+#[kani::unwind(29)]
 fn kani_together_join_pif_reduction() {
     let mut run = frame();
     let mut store = ValueStore::new();
