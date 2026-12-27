@@ -103,13 +103,18 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
     }
 }
 
+// Each field comparison covers at most eight big-endian bytes plus
+// the exit test. The key builders return only fixed arrays or flat errors.
 #[kani::proof]
+#[kani::unwind(9)]
 fn vb_eepg_typed_partitioned_ids() {
     let inputs: SymbolicKeyInputs = kani::any();
     assert_key_contracts(inputs);
 }
 
+// A zero run fails before key assembly or any byte comparison.
 #[kani::proof]
+#[kani::unwind(1)]
 fn vb_eepg_typed_partitioned_ids_zero_run_rejection() {
     let mut inputs: SymbolicKeyInputs = kani::any();
     inputs.run = 0;
