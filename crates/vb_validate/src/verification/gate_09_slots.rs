@@ -5,6 +5,13 @@ use crate::{ValidationError, gates::validate_gate_09_slot_references};
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind, node, node_with_handler};
 
+// A diagnostic's rendered text is outside the slot and target properties.
+// Formatting a rejected edge expands recursive std::fmt::PadAdapter calls
+// under CBMC. Keep all production checks and structured error data.
+pub(super) fn diagnostic_text(_: std::fmt::Arguments<'_>) -> String {
+    String::new()
+}
+
 // Each slot comparison depends only on this one reference and slot_count.
 fn check(slot: SlotIdx, kind: CompiledNodeKind, error_route: bool) {
     let count: u16 = kani::any();
@@ -26,14 +33,20 @@ fn check(slot: SlotIdx, kind: CompiledNodeKind, error_route: bool) {
     std::mem::forget(parts);
 }
 #[kani::proof]
+// Only diagnostic rendering is stubbed. See gate_09_slots::diagnostic_text.
+#[kani::stub(std::fmt::format, super::gate_09_slots::diagnostic_text)]
 fn kani_gate_09_output_bounds() {
     check(kani::any(), CompiledNodeKind::Nop, false);
 }
 #[kani::proof]
+// Only diagnostic rendering is stubbed. See gate_09_slots::diagnostic_text.
+#[kani::stub(std::fmt::format, super::gate_09_slots::diagnostic_text)]
 fn kani_gate_09_error_slot_bounds() {
     check(kani::any(), CompiledNodeKind::Nop, true);
 }
 #[kani::proof]
+// Only diagnostic rendering is stubbed. See gate_09_slots::diagnostic_text.
+#[kani::stub(std::fmt::format, super::gate_09_slots::diagnostic_text)]
 fn kani_gate_09_no_ub() {
     // One valid prefix makes a bad second read observable.
     let count: u16 = kani::any();
