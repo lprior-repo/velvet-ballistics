@@ -113,7 +113,15 @@ fn verify_eval_binary_op_div_never_panics() {
 fn verify_div_remaining_operand_pairs() {
     let left: SlotValue = kani::any();
     let right: SlotValue = kani::any();
-    if !matches!((left, right), (I64(_), I64(_))) {
+    // Kani 0.69 flags the intermediate NaN of floating zero / zero
+    // before production can map it to NonFiniteFloat. zero_division_operand_matrix
+    // covers every such pair explicitly. The integer proof covers all I64 pairs.
+    let zero = |operand| match operand {
+        I64(x) => x == 0,
+        SlotValue::F64(x) => x.get() == 0.0,
+        _ => false,
+    };
+    if !(matches!((left, right), (I64(_), I64(_))) || (zero(left) && zero(right))) {
         let result = eval_binary_op(BinaryOp::Div, left, right);
         if matches!(left, I64(_) | SlotValue::F64(_)) && matches!(right, I64(_) | SlotValue::F64(_))
         {
