@@ -18,6 +18,8 @@ fn symbol_handle_valid_after_insert() {
 }
 
 #[kani::proof]
+// The store has no elements and BlobOutOfBounds owns only the ID.
+#[kani::unwind(1)]
 fn invalid_blob_handle_never_panics() {
     let store = ValueStore::new();
     let id = BlobId::new(kani::any());
