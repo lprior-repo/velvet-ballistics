@@ -78,6 +78,10 @@ fn kani_gate_12_contract_to_do() {
 }
 
 #[kani::proof]
+// The three-node chain is forward-only, with at most one successor per node
+// and one slot. Node scans and ownership buffers need three passes
+// at most, plus a terminating check.
+#[kani::unwind(4)]
 fn kani_gate_14_multi_writer_compatible() {
     // Two assigned constant writers are the smallest witness for a conflict.
     let mut parts = workflow_parts_with_accessors(Box::new([]), 1, 0);
