@@ -51,11 +51,12 @@ fn validate_transition_terminal_blocks_all() {
 
 #[kani::proof]
 fn set_pc_no_panic() {
-    let step_count: u16 = kani::any();
-    kani::assume(step_count > 0);
+    // The frame decision reads only the step count. The matching assign_pc
+    // proof exercises all u16 counts without allocating a state vector.
+    let step_count = 2;
 
     let pc_raw: u16 = kani::any();
-    kani::assume(pc_raw < step_count);
+
     let pc = StepIdx::new(pc_raw);
 
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, 1);
@@ -64,13 +65,21 @@ fn set_pc_no_panic() {
     };
 
     let result = frame.set_pc(pc);
-    kani::assert(result.is_ok(), "set_pc with valid idx returns Ok");
+    if pc_raw < step_count {
+        assert!(result.is_ok());
+        assert_eq!(frame.pc(), pc);
+    } else {
+        assert!(
+            matches!(result, Err(crate::CoreError::InvalidProgramCounter {step}) if step == pc)
+        );
+        assert_eq!(frame.pc(), StepIdx::ZERO);
+    }
 }
 
 #[kani::proof]
 fn increment_executed_no_panic() {
-    let step_count: u16 = kani::any();
-    kani::assume(step_count > 0);
+    // increment_executed reads only the counter, initially zero for every frame.
+    let step_count = 2;
 
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, 1);
     let Ok(mut frame) = frame else {
@@ -83,11 +92,12 @@ fn increment_executed_no_panic() {
 
 #[kani::proof]
 fn set_pc_rejects_out_of_bounds() {
-    let step_count: u16 = kani::any();
-    kani::assume(step_count > 0);
+    // The frame decision reads only the step count. The matching assign_pc
+    // proof exercises all u16 counts without allocating a state vector.
+    let step_count = 1;
 
     let pc_raw: u16 = kani::any();
-    kani::assume(pc_raw >= step_count);
+
     let pc = StepIdx::new(pc_raw);
 
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, 1);
@@ -96,7 +106,15 @@ fn set_pc_rejects_out_of_bounds() {
     };
 
     let result = frame.set_pc(pc);
-    kani::assert(result.is_err(), "set_pc with out-of-bounds idx returns Err");
+    if pc_raw < step_count {
+        assert!(result.is_ok());
+        assert_eq!(frame.pc(), pc);
+    } else {
+        assert!(
+            matches!(result, Err(crate::CoreError::InvalidProgramCounter {step}) if step == pc)
+        );
+        assert_eq!(frame.pc(), StepIdx::ZERO);
+    }
 }
 
 #[kani::proof]
