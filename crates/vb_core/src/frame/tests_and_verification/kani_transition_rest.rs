@@ -118,6 +118,8 @@ fn set_pc_rejects_out_of_bounds() {
 }
 
 #[kani::proof]
+// Frame initialization visits at most 16 slots plus the loop exit.
+#[kani::unwind(17)]
 fn read_slot_no_panic() {
     let slot_count: u16 = kani::any();
     kani::assume(slot_count > 0);
@@ -138,6 +140,8 @@ fn read_slot_no_panic() {
 }
 
 #[kani::proof]
+// Frame initialization visits at most 16 slots plus the loop exit.
+#[kani::unwind(17)]
 fn write_slot_no_panic() {
     let slot_count: u16 = kani::any();
     kani::assume(slot_count > 0);
@@ -158,6 +162,8 @@ fn write_slot_no_panic() {
 }
 
 #[kani::proof]
+// Frame initialization visits at most 16 slots plus the loop exit.
+#[kani::unwind(17)]
 fn read_taint_no_panic() {
     let slot_count: u16 = kani::any();
     kani::assume(slot_count > 0);
@@ -178,6 +184,8 @@ fn read_taint_no_panic() {
 }
 
 #[kani::proof]
+// Frame initialization visits at most 16 slots plus the loop exit.
+#[kani::unwind(17)]
 fn write_taint_no_panic_initialized() {
     let slot_count: u16 = kani::any();
     kani::assume(slot_count > 0);
@@ -211,6 +219,8 @@ fn slot_count_edge_cases() {
 }
 
 #[kani::proof]
+// Frame initialization visits at most 16 slots plus the loop exit.
+#[kani::unwind(17)]
 fn write_slot_with_taint_atomic() {
     let slot_count: u16 = kani::any();
     kani::assume(slot_count > 0);
