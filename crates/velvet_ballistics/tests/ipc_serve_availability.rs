@@ -235,7 +235,7 @@ fn last_event(dir: &Path) -> TestResult<Option<JournalEvent>> {
         Ok::<(), vb_storage::JournalError>(())
     })?;
     let run = run.ok_or("the submission left no run")?;
-    Ok(journal.events_for_run(run)?.pop())
+    Ok(journal.events_for_run(run.run)?.pop())
 }
 
 fn signal(server: &Server, name: &str) -> TestResult {

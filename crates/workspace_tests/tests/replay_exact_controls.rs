@@ -1,7 +1,4 @@
-#[path = "../src/bin/dst/replay_exact.rs"]
-mod replay_exact;
-
-use replay_exact::{ActionBinding, StepRecord, compare};
+use velvet_ballistics_workspace_tests::replay_exact::{ActionBinding, StepRecord, compare};
 
 const MODEL: &str = "---- MODULE ReplayControl ----\nAdvance == TRUE\nOther == TRUE\n====";
 

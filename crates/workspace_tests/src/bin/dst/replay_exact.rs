@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ActionBinding {
-    pub(crate) action_id: &'static str,
-    pub(crate) tla_action: &'static str,
+pub struct ActionBinding {
+    pub action_id: &'static str,
+    pub tla_action: &'static str,
 }
 
-pub(crate) const IPC_ACTION_BINDINGS: &[ActionBinding] = &[
+pub const IPC_ACTION_BINDINGS: &[ActionBinding] = &[
     ActionBinding {
         action_id: "ipc.advance.mismatch",
         tla_action: "Advance",
@@ -53,7 +53,7 @@ pub(crate) const IPC_ACTION_BINDINGS: &[ActionBinding] = &[
     },
 ];
 
-pub(crate) const NETWORK_ACTION_BINDINGS: &[ActionBinding] = &[
+pub const NETWORK_ACTION_BINDINGS: &[ActionBinding] = &[
     ActionBinding {
         action_id: "network.partition",
         tla_action: "Advance",
@@ -109,22 +109,22 @@ pub(crate) const NETWORK_ACTION_BINDINGS: &[ActionBinding] = &[
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct StepRecord {
-    pub(crate) order: u64,
-    pub(crate) action_id: String,
-    pub(crate) tla_action: String,
-    pub(crate) pre_state: [u8; 32],
-    pub(crate) post_state: [u8; 32],
-    pub(crate) ordered_effects: Vec<String>,
-    pub(crate) durable_outcome: String,
-    pub(crate) virtual_time_ns: u64,
-    pub(crate) rng_seed: u64,
-    pub(crate) input_digest: [u8; 32],
-    pub(crate) io_completions: Vec<String>,
+pub struct StepRecord {
+    pub order: u64,
+    pub action_id: String,
+    pub tla_action: String,
+    pub pre_state: [u8; 32],
+    pub post_state: [u8; 32],
+    pub ordered_effects: Vec<String>,
+    pub durable_outcome: String,
+    pub virtual_time_ns: u64,
+    pub rng_seed: u64,
+    pub input_digest: [u8; 32],
+    pub io_completions: Vec<String>,
 }
 
 impl StepRecord {
-    pub(crate) fn observed(
+    pub fn observed(
         order: u64,
         action_id: impl Into<String>,
         tla_action: impl Into<String>,
@@ -154,7 +154,7 @@ impl StepRecord {
         ))
     }
 
-    pub(crate) fn new(
+    pub fn new(
         order: u64,
         action_id: impl Into<String>,
         tla_action: impl Into<String>,
@@ -183,7 +183,7 @@ impl StepRecord {
     }
 }
 
-pub(crate) fn record_step(
+pub fn record_step(
     bindings: &[ActionBinding],
     order: u64,
     action_id: &str,
@@ -215,7 +215,7 @@ pub(crate) fn record_step(
     )
 }
 
-pub(crate) fn ipc_step(
+pub fn ipc_step(
     order: u64,
     action_id: &str,
     pre_state: &[u8],
@@ -241,15 +241,15 @@ pub(crate) fn ipc_step(
         io_completions,
     )
 }
-pub(crate) fn digest(bytes: &[u8]) -> [u8; 32] {
+pub fn digest(bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(bytes).as_bytes()
 }
 
-pub(crate) fn check_bindings(tla_model: &str, bindings: &[ActionBinding]) -> Result<(), String> {
+pub fn check_bindings(tla_model: &str, bindings: &[ActionBinding]) -> Result<(), String> {
     checked_bindings(tla_model, bindings).map(|_| ())
 }
 
-pub(crate) fn compare(
+pub fn compare(
     tla_model: &str,
     bindings: &[ActionBinding],
     expected: &[StepRecord],

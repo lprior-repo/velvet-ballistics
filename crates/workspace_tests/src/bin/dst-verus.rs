@@ -640,14 +640,11 @@ fn failure(body: &str) -> Check {
         2
     } else if body.ends_with("/lifecycle/terminal.rs") {
         3
-    } else if body.ends_with("/dimension.rs")
-        || body.ends_with("/action/retry.rs")
-        || body.ends_with("/signals/budget.rs")
-    {
+    } else if body.ends_with("/dimension.rs") || body.ends_with("/action/retry.rs") {
         4
     } else if body.ends_with("/shard/timer_authority.rs") {
         5
-    } else if body.ends_with("/types/runtime_state.rs") {
+    } else if body.ends_with("/types/runtime_state.rs") || body.ends_with("/signals/budget.rs") {
         7
     } else if body.ends_with("/types/unsupported.rs") {
         19

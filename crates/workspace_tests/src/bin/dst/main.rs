@@ -2,7 +2,6 @@
 pub mod clock;
 mod control_binding;
 mod receipts;
-mod replay_exact;
 mod retry_journal;
 mod runner;
 pub mod seedplan;
