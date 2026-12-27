@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+// Each unwind(1) covers a loop-free codec check. Only unboxed errors can be
+// returned, so JournalError drop glue cannot recurse via TrimError.
+
 #[kani::proof]
 fn check_kind_28_known() {
     let kind: u16 = 28;
@@ -15,6 +18,7 @@ fn check_kind_29_known() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_28_journal_family() {
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let kind: u16 = 28;
@@ -32,6 +36,7 @@ fn check_kind_28_journal_family() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_29_journal_family() {
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let kind: u16 = 29;
@@ -49,6 +54,7 @@ fn check_ask_timed_out_kind_id() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_ask_timed_out_payload_kind_parity_accepts_kind_29() {
     let run_val: u64 = kani::any();
     let seq_val: u64 = kani::any();
@@ -73,6 +79,7 @@ fn check_ask_timed_out_payload_kind_parity_accepts_kind_29() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_ask_timed_out_payload_kind_parity_rejects_kind_18() {
     let run_val: u64 = kani::any();
     let seq_val: u64 = kani::any();
@@ -103,6 +110,7 @@ fn check_ask_timed_out_payload_kind_parity_rejects_kind_18() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_28_validate_known_kind() {
     let kind: u16 = 28;
     let result = crate::codec::validation::validate_known_kind(kind);
@@ -119,6 +127,7 @@ fn check_kind_28_validate_known_kind() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_28_snapshot_family_rejected() {
     let magic: u32 = crate::MAGIC_SNAPSHOT;
     let kind: u16 = 28;
@@ -130,6 +139,7 @@ fn check_kind_28_snapshot_family_rejected() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_28_blob_family_rejected() {
     let magic: u32 = crate::MAGIC_BLOB;
     let kind: u16 = 28;
@@ -141,6 +151,7 @@ fn check_kind_28_blob_family_rejected() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_unknown_kind_rejected() {
     // 36 is RunAdmissionBound. Exercise the entire unassigned wire space.
     let kind: u16 = kani::any();
@@ -156,6 +167,7 @@ fn check_unknown_kind_rejected() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_31_journal_family() {
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let kind: u16 = 31;
@@ -180,6 +192,7 @@ fn check_wait_resolved_kind_id() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_32_journal_family() {
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let kind: u16 = 32;
@@ -207,6 +220,7 @@ fn check_action_abandoned_kind_id() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_33_journal_family() {
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, 33);
     kani::assert(
@@ -216,6 +230,7 @@ fn check_kind_33_journal_family() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_34_journal_family() {
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, 34);
     kani::assert(
@@ -225,6 +240,7 @@ fn check_kind_34_journal_family() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_35_journal_family() {
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, 35);
     kani::assert(
@@ -241,6 +257,7 @@ fn check_kind_20_known() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_20_journal_family() {
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, 20);
     kani::assert(
@@ -265,6 +282,7 @@ fn check_all_existing_kinds_known() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_journal_family_exhaustive() {
     let kind: u16 = kani::any();
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, kind);
@@ -286,6 +304,7 @@ fn replay_killed(expected: u64, actual: u64) -> Result<(), crate::JournalError> 
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_replay_contiguity_with_killed() {
     let seq: u64 = kani::any();
     match crate::codec::next_seq(crate::EventSeq::new(seq)) {
@@ -299,6 +318,7 @@ fn check_replay_contiguity_with_killed() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_replay_sequence_gap_detection() {
     let expected: u64 = kani::any();
     let actual: u64 = kani::any();
@@ -312,6 +332,7 @@ fn check_replay_sequence_gap_detection() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_replay_duplicate_detection() {
     let expected: u64 = kani::any();
     let actual: u64 = kani::any();
