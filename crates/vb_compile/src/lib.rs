@@ -23,9 +23,9 @@ pub use vb_yaml::{yaml_ast, yaml_error, yaml_events, yaml_limits, yaml_profile, 
 mod control_flow;
 pub mod expression;
 mod expression_bytecode;
-mod limits;
 #[cfg(kani)]
 mod idempotency_gate_parity;
+mod limits;
 mod mod_compile_core;
 mod mod_compile_errors;
 pub mod mod_compile_lowering;
