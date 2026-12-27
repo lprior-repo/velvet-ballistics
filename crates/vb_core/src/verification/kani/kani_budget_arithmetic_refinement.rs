@@ -154,6 +154,9 @@ fn sub_word(left: Word, right: Word) -> Result<Word, WordError> {
 fn tla_word_round_trips_all_rust_u64_values() {
     let value: u64 = kani::any();
     let word = word_from_u64(value);
+    assert!(
+        matches!(crate::budget::add_dim(value, 0, "steps"), Ok(total) if total == word_to_u64(word))
+    );
 
     kani::assert(word_type_ok(word), "encoded word has four 16-bit limbs");
     kani::assert(
@@ -167,6 +170,10 @@ fn tla_word_order_matches_rust_u64_order() {
     let left: u64 = kani::any();
     let right: u64 = kani::any();
     let model_order = word_le(word_from_u64(left), word_from_u64(right));
+    assert_eq!(
+        crate::budget::check_capacity("steps", left, right).is_ok(),
+        model_order
+    );
 
     kani::assert(model_order == (left <= right), "TLA WordLE matches Rust <=");
 }
@@ -177,6 +184,10 @@ fn tla_add_word_matches_rust_checked_add_for_all_u64() {
     let requested: u64 = kani::any();
     let model = add_word(word_from_u64(current), word_from_u64(requested));
 
+    assert_eq!(
+        crate::budget::add_dim(current, requested, "steps").ok(),
+        current.checked_add(requested)
+    );
     match current.checked_add(requested) {
         Some(expected) => match model {
             Ok(actual) => {
@@ -209,6 +220,10 @@ fn tla_sub_word_matches_rust_checked_sub_for_all_u64() {
     let requested: u64 = kani::any();
     let model = sub_word(word_from_u64(current), word_from_u64(requested));
 
+    assert_eq!(
+        crate::budget::sub_dim(current, requested, "steps").ok(),
+        current.checked_sub(requested)
+    );
     match current.checked_sub(requested) {
         Some(expected) => match model {
             Ok(actual) => {
@@ -240,6 +255,11 @@ fn tla_sub_word_matches_rust_checked_sub_for_all_u64() {
 fn tla_budget_field_widths_match_rust_domains() {
     let u16_value: u16 = kani::any();
     let u32_value: u32 = kani::any();
+    let requested = u64::from(u32_value);
+    assert_eq!(
+        crate::budget::check_capacity("steps", requested, u64::from(u16::MAX)).is_ok(),
+        word_le(word_from_u64(requested), TLA_MAX_U16_WORD)
+    );
 
     kani::assert(
         word_from_u64(u64::from(u16::MAX)) == TLA_MAX_U16_WORD,
