@@ -12,6 +12,9 @@ impl Shard {
                         error: format!("artifact not found during recovery: {digest:?}"),
                     }
                 }
+                crate::admission::ArtifactEnvelopeError::StoreUnreadable { source, .. } => {
+                    source.into()
+                }
                 other => RuntimeError::Recovery {
                     error: format!("artifact load failed: {other}"),
                 },

@@ -22,6 +22,10 @@ pub enum YamlError {
     AmbiguousScalar {
         scalar: Box<str>,
     },
+    NonCanonicalScalar {
+        scalar: Box<str>,
+        accepted: Box<str>,
+    },
     SourceTooLarge {
         size: usize,
         max: usize,
@@ -80,6 +84,7 @@ impl YamlError {
             YamlError::BinaryScalar => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
             YamlError::MultipleDocuments { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
             YamlError::AmbiguousScalar { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
+            YamlError::NonCanonicalScalar { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
             YamlError::SourceTooLarge { .. } => SymbolicCode("PAYLOAD_TOO_LARGE"),
             YamlError::NestingTooDeep { .. } => SymbolicCode("LIMIT_EXCEEDED"),
             YamlError::NodeLimitExceeded { .. } => SymbolicCode("LIMIT_EXCEEDED"),
@@ -130,6 +135,10 @@ mod harnesses {
             },
             YamlError::BinaryScalar,
             YamlError::MultipleDocuments { count: 2 },
+            YamlError::NonCanonicalScalar {
+                scalar: Box::from("True"),
+                accepted: Box::from("true"),
+            },
             YamlError::AmbiguousScalar {
                 scalar: Box::from("yes"),
             },

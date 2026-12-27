@@ -400,7 +400,7 @@ fn deep_size_rejects_unresolvable_handle() -> Result<(), String> {
 }
 
 #[test]
-fn deep_size_terminates_on_checkpoint_restored_cycle() -> Result<(), String> {
+fn a_cycle_is_refused_by_restore_and_does_not_trap_deep_size() -> Result<(), String> {
     use crate::value_store::ValueStoreCheckpointV1;
     let checkpoint = ValueStoreCheckpointV1 {
         symbols: Vec::new(),
@@ -413,7 +413,15 @@ fn deep_size_terminates_on_checkpoint_restored_cycle() -> Result<(), String> {
         blobs: Vec::new(),
         max_arena_entries: 0,
     };
-    let store = ValueStore::from_checkpoint_v1(checkpoint).map_err(|e| format!("{e:?}"))?;
+    let mut store = ValueStore::new();
+    store.lists = checkpoint.lists.clone();
+    store.list_taints = checkpoint.list_taints.clone();
+    check_assert_eq!(
+        ValueStore::from_checkpoint_v1(checkpoint),
+        Err(CoreError::InternalInvariantViolation {
+            reason: "value_store_graph".into(),
+        })
+    );
     check_assert_eq!(
         store
             .deep_size(&SlotValue::List(ListId::new(0)))

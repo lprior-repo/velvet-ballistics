@@ -24,41 +24,16 @@ fn count_response(count: usize, kind: IpcResponseKind) -> IpcResponse {
     }
 }
 
-pub fn typed_events_response(events: &[TraceEvent], from_sequence: u64) -> IpcResponse {
-    let mut typed_events = Vec::with_capacity(events.len());
-    let mut index = 0usize;
-    while index < events.len() {
-        let Ok(sequence) = u64::try_from(index) else {
-            return IpcResponse::CountOutOfRange {
-                actual: index,
-                limit: u32::MAX,
-            };
-        };
-        if sequence >= from_sequence {
-            let Some(event) = events.get(index) else {
-                return IpcResponse::CountOutOfRange {
-                    actual: index,
-                    limit: u32::MAX,
-                };
-            };
-            typed_events.push(IpcTraceEvent {
-                sequence,
-                kind: trace_event_kind(event),
-            });
-        }
-        index = match index.checked_add(1) {
-            Some(next) => next,
-            None => {
-                return IpcResponse::CountOutOfRange {
-                    actual: index,
-                    limit: u32::MAX,
-                };
-            }
-        };
-    }
-    IpcResponse::Events {
-        events: typed_events,
-    }
+pub fn typed_events_response(events: &[(u64, TraceEvent)], from_sequence: u64) -> IpcResponse {
+    let events = events
+        .iter()
+        .filter(|(sequence, _)| *sequence >= from_sequence)
+        .map(|(sequence, event)| IpcTraceEvent {
+            sequence: *sequence,
+            kind: trace_event_kind(event),
+        })
+        .collect();
+    IpcResponse::Events { events }
 }
 
 pub fn trace_event_kind(event: &TraceEvent) -> IpcTraceEventKind {

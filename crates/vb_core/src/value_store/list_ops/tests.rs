@@ -53,3 +53,52 @@ fn append_payload_obeys_hard_limit_and_false_copy_preserves_all_items()
     );
     Ok(())
 }
+
+/// Every pair of values shares a key exactly when the values are equal.
+#[test]
+fn unique_keys_agree_with_value_equality() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::ids::{BlobId, ObjectId, SymbolId};
+    let number = |value| crate::value::FiniteF64::new(value).map(SlotValue::F64);
+    let values = [
+        SlotValue::Null,
+        SlotValue::Bool(false),
+        SlotValue::Bool(true),
+        SlotValue::I64(0),
+        SlotValue::I64(1),
+        SlotValue::I64(-1),
+        SlotValue::I64(i64::MIN),
+        number(0.0)?,
+        number(-0.0)?,
+        number(1.0)?,
+        number(-1.0)?,
+        number(5e-324)?,
+        SlotValue::Symbol(SymbolId::new(1)),
+        SlotValue::List(ListId::new(1)),
+        SlotValue::Object(ObjectId::new(1)),
+        SlotValue::Blob(BlobId::new(1)),
+    ];
+    for left in values {
+        for right in values {
+            let shared = identity(left) == identity(right);
+            assert_eq!(shared, left == right, "{left:?} {right:?}");
+        }
+    }
+    let mut store = ValueStore::new();
+    let taints = [
+        Taint::Clean,
+        Taint::Secret,
+        Taint::Clean,
+        Taint::DerivedFromSecret,
+    ];
+    let items = [
+        number(-0.0)?,
+        SlotValue::I64(3),
+        number(0.0)?,
+        SlotValue::I64(3),
+    ];
+    let list = store.insert_list_with_taint(Box::from(items), Box::from(taints))?;
+    let (kept, joined) = store.prepare_list_unique(list)?;
+    assert_eq!(kept.as_ref(), &items[..2]);
+    assert_eq!(joined.as_ref(), [Taint::Clean, Taint::Secret]);
+    Ok(())
+}

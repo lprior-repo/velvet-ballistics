@@ -1,4 +1,39 @@
 impl Shard {
+    /// Caps the tick's evidence rows by the journal's batch room, less the trailer rows, and returns the unit budget
+    /// that cannot write past that cap. A unit adds at most `ROWS_PER_UNIT` rows, so
+    /// `units * ROWS_PER_UNIT <= limit` holds for every unit, lane units included.
+    fn cap_tick_rows(
+        &self,
+        evidence: &mut EvidenceCollector,
+        step_budget_per_tick: u64,
+    ) -> RuntimeEngineResult<u64> {
+        use crate::engine::drive::loop_step::tick_rows::{
+            ROWS_PER_UNIT, TRAILER_ROWS, tick_row_limit, units_within,
+        };
+        let capacity = evidence.capacity();
+        let journal_capacity = self.journal.batch_capacity().unwrap_or(usize::MAX);
+        let static_limit = tick_row_limit(capacity, journal_capacity, TRAILER_ROWS);
+        if static_limit < ROWS_PER_UNIT {
+            return Err(crate::engine::types::RuntimeEngineError::Core(
+                vb_core::engine::EngineError::EvidenceCapacityExceeded {
+                    step: vb_core::ids::StepIdx::ZERO,
+                    slot: vb_core::ids::SlotIdx::ZERO,
+                    capacity: static_limit,
+                    len: 0,
+                    required: "one drive unit of evidence rows",
+                },
+            ));
+        }
+        // An unreadable room is treated as unknown; the batch append then reports the real error.
+        let room = self.journal.batch_room().ok().flatten().unwrap_or(usize::MAX);
+        let limit = tick_row_limit(capacity, room, TRAILER_ROWS);
+        evidence.limit_tick_rows(limit);
+        let units = units_within(limit, ROWS_PER_UNIT);
+        Ok(u64::try_from(units).map_or(step_budget_per_tick, |units| {
+            step_budget_per_tick.min(units)
+        }))
+    }
+
     fn drive_state(
         &self,
         run: RunId,
@@ -6,6 +41,7 @@ impl Shard {
         step_budget_per_tick: u64,
         evidence: &mut EvidenceCollector,
     ) -> RuntimeEngineResult<RuntimeSignal> {
+        let step_budget_per_tick = self.cap_tick_rows(evidence, step_budget_per_tick)?;
         if let Some(ticket) = self.pending_action_get(run)
             && evidence.is_empty()
             && state.frame.pc() == ticket.step
@@ -117,10 +153,14 @@ impl Shard {
             }
             Ok(RuntimeSignal::Finished(_)) => self.apply_terminal_finished(run, state, evidence),
             Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-                if let Some(state) = self.keep_duplicate_action(run, state, ticket, evidence)? {
-                    self.apply_awaiting_action(run, state, ticket, evidence)
-                } else {
-                    Ok(())
+                match self.keep_duplicate_action(run, state, ticket, evidence)? {
+                    None => Ok(()),
+                    Some(state)
+                        if crate::shard::helpers::scheduled_ticket(&state, ticket).is_err() =>
+                    {
+                        self.apply_terminal_failed(run, state, evidence)
+                    }
+                    Some(state) => self.apply_awaiting_action(run, state, ticket, evidence),
                 }
             }
             Ok(RuntimeSignal::AwaitingWait) => {

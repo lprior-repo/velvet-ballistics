@@ -167,7 +167,7 @@ fn append_result(
         .map_err(engine_to_replay_err)
 }
 
-pub fn replay_concurrent_trace_step(
+pub(super) fn replay_concurrent_trace_step(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -212,30 +212,4 @@ pub fn prepare_concurrent_trace_start(
         run.mark_pending(step).map_err(engine_to_replay_err)?;
     }
     Ok(())
-}
-
-pub fn finish_concurrent_trace_step(
-    plan: &CompiledWorkflow,
-    run: &mut RunFrame,
-    step: StepIdx,
-) -> Result<(), ReplayError> {
-    let Some(K::ConcurrentLaneEnd { owner, .. }) = plan.node(step).map(|node| &node.kind) else {
-        return Ok(());
-    };
-    let Some(K::ForEachConcurrentStart { body, .. }) = plan.node(*owner).map(|node| &node.kind)
-    else {
-        return Ok(());
-    };
-    if run.pc() != *body || *body > step {
-        return Ok(());
-    }
-    (body.get()..=step.get())
-        .map(StepIdx::new)
-        .filter(|candidate| candidate != body)
-        .try_for_each(|candidate| {
-            if run.step_state(candidate).map_err(engine_to_replay_err)? == StepState::Succeeded {
-                run.mark_pending(candidate).map_err(engine_to_replay_err)?;
-            }
-            Ok(())
-        })
 }

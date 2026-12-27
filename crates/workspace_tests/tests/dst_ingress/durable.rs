@@ -10,6 +10,10 @@ use vb_storage::{RunInputBinding, RunPolicyPin, admission::AcceptedArtifact, com
 
 const ROWS: &str = include_str!("../fixtures/ipc_durability.txt");
 
+/// Rows another run queues after the drive (`OtherRows` in IpcDurability.tla).
+const OTHER_ROWS: u64 = 8;
+const OTHER_RUN: RunId = RunId::new(0x0ff);
+
 struct Trace<'a> {
     adapter: &'a str,
     profile: DurabilityProfile,
@@ -19,6 +23,29 @@ struct Trace<'a> {
 }
 
 impl Trace<'_> {
+    /// Rows of the other run in the queue after turn `index` (`Held` in the model).
+    fn other_rows(&self, index: usize) -> TestResult<usize> {
+        let shared = self.adapter == "direct" && self.profile == DurabilityProfile::Journaled;
+        if shared && index < self.cut && (3..=5).contains(&index) {
+            Ok(usize::try_from(OTHER_ROWS)?)
+        } else {
+            Ok(0)
+        }
+    }
+
+    fn queue_other_run(&self, node: &Node, index: usize) -> TestResult {
+        if index != 3 || self.other_rows(index)? == 0 {
+            return Ok(());
+        }
+        let rows = (0..OTHER_ROWS).map(|seq| JournalEvent::StepStarted {
+            run: OTHER_RUN,
+            seq: EventSeq::new(seq),
+            step: StepIdx::ZERO,
+            attempt: 1,
+        });
+        Ok(node.queue.enqueue_journaled_batch(rows.collect())?)
+    }
+
     fn open(&self, path: &Path) -> TestResult<Node> {
         Node::open_bounded(path, self.profile, 1, self.capacity, self.capacity)
     }
@@ -175,6 +202,7 @@ impl Trace<'_> {
                 _ => return Err(format!("unknown IPC operation: {row}").into()),
             };
             try_assert_eq!(actual, result)?;
+            self.queue_other_run(&node, index)?;
             let state = node.runtime.pending_boundary_snapshot(1);
             try_assert_eq!(
                 (state.active_run_count(), state.command_queue_depth()),
@@ -207,7 +235,12 @@ impl Trace<'_> {
                 node.journal.run_inputs(RUN)?.as_ref(),
                 (!records.is_empty()).then_some(&inputs)
             )?;
-            node.check_queue_after(buffered.parse()?, records.len())?;
+            let other = self.other_rows(index)?;
+            let own = buffered
+                .parse::<usize>()?
+                .checked_sub(other)
+                .ok_or("rows of the other run missing")?;
+            node.check_shared_queue(own, other, records.len())?;
             prefix = records;
         }
         node.check_queue(0)?;

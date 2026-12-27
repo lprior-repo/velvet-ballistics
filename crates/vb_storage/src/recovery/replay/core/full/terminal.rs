@@ -1,5 +1,5 @@
 use crate::JournalEvent;
-use crate::recovery::replay::attempt::compute_max_attempt;
+use crate::recovery::replay::attempt::run_attempt;
 
 #[must_use]
 pub fn is_terminal_event(event: &JournalEvent) -> bool {
@@ -13,7 +13,7 @@ pub fn is_terminal_event(event: &JournalEvent) -> bool {
 }
 
 pub fn extract_terminal(events: &[JournalEvent]) -> Option<&JournalEvent> {
-    let max_attempt = compute_max_attempt(events);
+    let max_attempt = run_attempt(events);
     events
         .iter()
         .rev()

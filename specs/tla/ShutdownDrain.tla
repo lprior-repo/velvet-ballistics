@@ -1,99 +1,58 @@
 ---- MODULE ShutdownDrain ----
 EXTENDS Naturals, Sequences, TLC
 
-\* A graceful stop of a server with two shards. Each shard holds one run that
-\* waits on a timer and holds quota. Rows are accepted into a queue and reach the
-\* disk when the journal is flushed. The stop closes the shards in order, each
-\* after its queued commands, then flushes, then gives the quotas back, then drops
-\* the timers. Every phase can fail once; the caller may stop again.
-Shards == {0, 1}
-Faults == {"none", "append", "flush", "quota0", "quota1"}
-Attempts == 2
+(* A shard stops after its queued commands. Every command was accepted, and each
+   writes its rows into a journal queue of bounded room. Rows are written out
+   before each command, so the backlog can be larger than the journal queue.
+   A device fault can refuse one write-out; the operator then asks again. *)
+CONSTANTS Room, MaxCommands
+Rows == 0..Room
+Queues == UNION {[1..n -> Rows] : n \in 0..MaxCommands}
 
-VARIABLES live, timer, quota, queued, closed, asked, refused, backlog,
-          phase, fault, attempts, path, reply
-custody == <<live, timer, quota, queued, closed, asked, refused, backlog>>
-vars == <<custody, phase, fault, attempts, path, reply>>
+VARIABLES start, queue, used, stored, applied, phase, faults
+vars == <<start, queue, used, stored, applied, phase, faults>>
 
-Each(value) == [s \in Shards |-> value]
-Init == /\ live = Each(1) /\ timer = Each(1) /\ quota = Each(1) /\ queued = Each(0)
-        /\ closed = Each(FALSE) /\ asked = Each(FALSE) /\ refused = Each(FALSE)
-        /\ backlog = TRUE /\ phase = "Up" /\ fault = "none" /\ attempts = 0
-        /\ path = "" /\ reply = "-"
+RECURSIVE Text(_)
+Text(q) == IF Len(q) = 0 THEN "" ELSE ToString(Head(q)) \o Text(Tail(q))
 
-Bit(b) == IF b THEN "1" ELSE "0"
-Shard(s) == ToString(live'[s]) \o ToString(timer'[s]) \o ToString(quota'[s]) \o ToString(queued'[s])
-Emit == PrintT("VBROW:" \o path' \o "|" \o reply' \o "|" \o Shard(0) \o "|" \o Shard(1)
-               \o "|" \o Bit(backlog'))
-Join(op) == IF path = "" THEN op ELSE path \o "," \o op
+Init == /\ queue \in Queues /\ used \in Rows /\ start = <<used, queue>>
+        /\ stored = 0 /\ applied = 0 /\ phase = "Draining" /\ faults = 0
 
-\* A client cancels a run that is still there.
-Cancel(s) == /\ phase \in {"Up", "Down"} /\ live[s] = 1 /\ ~asked[s]
-             /\ IF closed[s]
-                THEN reply' = "Refused" /\ UNCHANGED <<queued, asked>> /\ reply # "Refused"
-                ELSE reply' = "Accepted" /\ queued' = [queued EXCEPT ![s] = 1]
-                     /\ asked' = [asked EXCEPT ![s] = TRUE]
-             /\ path' = Join("cancel" \o ToString(s))
-             /\ UNCHANGED <<live, timer, quota, closed, refused, backlog, phase, fault, attempts>>
-             /\ Emit
+Row(ending) == PrintT("VBROW:" \o ToString(start[1]) \o "|" \o Text(start[2]) \o "|" \o ToString(faults')
+                      \o "|" \o ending \o "|" \o ToString(applied') \o "|" \o ToString(stored') \o "|" \o ToString(Len(queue')))
 
-Stop(f) == /\ phase \in {"Up", "Down"} /\ attempts < Attempts /\ attempts' = attempts + 1
-           /\ f = "append" => \E s \in Shards : queued[s] = 1
-           /\ f \in {"quota0", "quota1"} => quota = Each(1) /\ queued = Each(0)
-           /\ phase' = "Close0" /\ fault' = f /\ path' = Join("stop-" \o f) /\ reply' = "-"
-           /\ UNCHANGED custody
+(* Write out, then take the next command and append its rows. *)
+Step ==
+    /\ phase = "Draining" /\ Len(queue) > 0
+    /\ stored' = stored + used
+    /\ IF Head(queue) <= Room
+       THEN used' = Head(queue) /\ applied' = applied + 1 /\ phase' = phase
+       ELSE used' = 0 /\ applied' = applied /\ phase' = "Failed"
+    /\ queue' = Tail(queue)
+    /\ UNCHANGED <<start, faults>>
+(* The write-out is refused before any command is taken. *)
+Fault ==
+    /\ phase = "Draining" /\ Len(queue) > 0 /\ used > 0 /\ faults = 0
+    /\ faults' = 1 /\ phase' = "Failed"
+    /\ UNCHANGED <<start, queue, used, stored, applied>>
+    /\ Row("Failed")
+AskAgain == /\ phase = "Failed" /\ phase' = "Draining"
+            /\ UNCHANGED <<start, queue, used, stored, applied, faults>>
+Stop == /\ phase = "Draining" /\ Len(queue) = 0 /\ phase' = "Stopped"
+        /\ stored' = stored + used /\ used' = 0
+        /\ UNCHANGED <<start, queue, applied, faults>>
+        /\ Row("Stopped")
 
-End(result, next) == /\ reply' = result /\ phase' = next /\ fault' = "none"
-                     /\ UNCHANGED path /\ Emit
-Go(next) == phase' = next /\ UNCHANGED <<fault, path, reply>>
+Next == Step \/ Fault \/ AskAgain \/ Stop \/ (phase = "Stopped" /\ UNCHANGED vars)
+Spec == Init /\ [][Next]_vars /\ WF_vars(Step) /\ WF_vars(AskAgain) /\ WF_vars(Stop)
 
-Close(s, here, next) ==
-    /\ phase = here /\ UNCHANGED <<asked, attempts>>
-    /\ queued' = [queued EXCEPT ![s] = 0]
-    /\ IF queued[s] = 1 /\ fault = "append"
-       THEN /\ refused' = [refused EXCEPT ![s] = TRUE]
-            /\ UNCHANGED <<live, timer, quota, closed, backlog>>
-            /\ End("Shard" \o ToString(s), "Up")
-       ELSE /\ closed' = [closed EXCEPT ![s] = TRUE] /\ UNCHANGED refused
-            /\ IF queued[s] = 1
-               THEN /\ live' = [live EXCEPT ![s] = 0] /\ timer' = [timer EXCEPT ![s] = 0]
-                    /\ quota' = [quota EXCEPT ![s] = 0] /\ backlog' = TRUE
-               ELSE UNCHANGED <<live, timer, quota, backlog>>
-            /\ Go(next)
-Flush == /\ phase = "Flush"
-         /\ IF fault = "flush"
-            THEN UNCHANGED custody /\ End("Journal", "Up")
-            ELSE backlog' = FALSE /\ Go("Quota0")
-                 /\ UNCHANGED <<live, timer, quota, queued, closed, asked, refused>>
-         /\ UNCHANGED attempts
-Release(s, here, next) ==
-    /\ phase = here /\ UNCHANGED attempts
-    /\ IF fault = here \/ (fault = "quota" \o ToString(s))
-       THEN UNCHANGED custody /\ End("Quota", "Up")
-       ELSE quota' = [quota EXCEPT ![s] = 0] /\ Go(next)
-            /\ UNCHANGED <<live, timer, queued, closed, asked, refused, backlog>>
-DropTimers == /\ phase = "Timers" /\ timer' = Each(0)
-              /\ UNCHANGED <<live, quota, queued, closed, asked, refused, backlog, attempts>>
-              /\ End("Down", "Down")
-
-Work == \/ Close(0, "Close0", "Close1") \/ Close(1, "Close1", "Flush") \/ Flush
-        \/ Release(0, "Quota0", "Quota1") \/ Release(1, "Quota1", "Timers") \/ DropTimers
-Next == Work \/ \E s \in Shards : Cancel(s) \/ \E f \in Faults : Stop(f)
-Spec == Init /\ [][Next]_vars /\ WF_vars(Work)
-
-TypeOK == /\ \A s \in Shards : live[s] \in 0..1 /\ timer[s] \in 0..1 /\ quota[s] \in 0..1 /\ queued[s] \in 0..1
-          /\ phase \in {"Up", "Down", "Close0", "Close1", "Flush", "Quota0", "Quota1", "Timers"}
-          /\ fault \in Faults /\ attempts \in 0..Attempts
-
-\* A run that still waits loses its quota or its timer only after every accepted
-\* row is on disk: until then a failed stop has to leave a server that can go on.
-CustodyOutlivesTheJournal ==
-    \A s \in Shards : live[s] = 1 /\ (quota[s] = 0 \/ timer[s] = 0) => ~backlog
-\* A stop that reports success leaves nothing behind.
-DownMeansDown == phase = "Down" =>
-    /\ ~backlog /\ \A s \in Shards : closed[s] /\ queued[s] = 0 /\ quota[s] = 0 /\ timer[s] = 0
-\* An accepted cancel has stopped its run by then, unless its row was refused and
-\* that stop attempt reported the shard.
-AcceptedCancelRan == phase = "Down" => \A s \in Shards : asked[s] /\ ~refused[s] => live[s] = 0
-StopReturns == phase # "Up" ~> phase \in {"Up", "Down"}
+RECURSIVE Sum(_)
+Sum(q) == IF Len(q) = 0 THEN 0 ELSE Head(q) + Sum(Tail(q))
+TypeOK == /\ used \in Rows /\ phase \in {"Draining", "Failed", "Stopped"} /\ faults \in 0..1
+          /\ applied \in 0..MaxCommands /\ stored \in 0..(Room * (MaxCommands + 1))
+(* Every accepted command has run or is still queued, and so have its rows. *)
+NoCommandIsLost == applied + Len(queue) = Len(start[2])
+NoRowIsLost == stored + used + Sum(queue) = start[1] + Sum(start[2])
+AllRanWhenStopped == phase = "Stopped" => applied = Len(start[2]) /\ used = 0
+Stops == <>(phase = "Stopped")
 ====

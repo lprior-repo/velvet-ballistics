@@ -70,6 +70,12 @@ impl RuntimeJournal for FaultyJournal {
     ) -> RuntimeResult<JournalEvent> {
         self.inner.convert_to_storage_event(event, seq)
     }
+    fn write_out_queued(&self) -> RuntimeResult<JournalWriterFlushReport> {
+        if self.refuse_flush.load(Ordering::SeqCst) {
+            return Err(disk_error());
+        }
+        self.inner.write_out_queued()
+    }
     fn drain_for_shutdown(&self) -> RuntimeResult<JournalWriterFlushReport> {
         if self.refuse_flush.load(Ordering::SeqCst) {
             return Err(disk_error());
@@ -219,8 +225,8 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 }
 
 #[test]
-fn shutdown_drain_replays_every_tlc_path() -> Check {
-    let rows = include_str!("../../tests/fixtures/shutdown_drain.txt");
-    assert_eq!(replay(rows, two_waiting_shards, step)?, 117);
+fn shutdown_custody_replays_every_tlc_path() -> Check {
+    let rows = include_str!("../../tests/fixtures/shutdown_custody.txt");
+    assert_eq!(replay(rows, two_waiting_shards, step)?, 123);
     Ok(())
 }

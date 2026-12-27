@@ -128,8 +128,11 @@ mod recovery_verifier_contract_tests {
         let pre_counters = runtime.counters_snapshot();
         let pre_pending = runtime.pending_boundary_snapshot(8);
 
-        let result =
-            runtime.load_recovery_artifact_and_workflow(Arc::clone(&journal), artifact.digest);
+        let result = runtime.load_recovery_artifact_and_workflow(
+            Arc::clone(&journal),
+            artifact.digest,
+            RuntimePolicy::Strict,
+        );
 
         proptest::prop_assert!(
             matches!(
@@ -220,8 +223,11 @@ mod recovery_verifier_contract_tests {
         let pre_counters = runtime.counters_snapshot();
         let pre_pending = runtime.pending_boundary_snapshot(8);
 
-        let result =
-            runtime.load_recovery_artifact_and_workflow(Arc::clone(&journal), artifact.digest);
+        let result = runtime.load_recovery_artifact_and_workflow(
+            Arc::clone(&journal),
+            artifact.digest,
+            RuntimePolicy::Journaled,
+        );
         let RecoveryArtifactWorkflow {
             artifact: loaded_artifact,
             workflow: loaded_workflow,

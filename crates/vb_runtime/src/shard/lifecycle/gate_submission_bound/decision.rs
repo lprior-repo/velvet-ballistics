@@ -90,7 +90,7 @@ impl Shard {
         match decision {
             GateDecision::Approve | GateDecision::BreakGlass => {
                 self.bound_open_gates.shift_remove(&gate);
-                self.handle_resume(run).map_err(RuntimeError::from)?;
+                self.resume_when_no_gate_is_open(run)?;
             }
             GateDecision::Deny => {
                 return Err(RuntimeError::UnsupportedOperation {
@@ -168,6 +168,24 @@ impl Shard {
             }
             None => Err(RuntimeError::GateNotOpen { gate: input.gate }),
         }
+    }
+
+    /// Refuses a decision that would be too large to journal while the caller can
+    /// still be told. Every other refusal is left to the shard.
+    pub(crate) fn check_bound_gate_decision_fits(
+        &self,
+        run: RunId,
+        input: &GateDecisionInput,
+        operator_trust: OperatorTrust,
+    ) -> RuntimeResult<()> {
+        let Some(open) = self.bound_open_gates.get(&input.gate) else {
+            return Ok(());
+        };
+        let Ok(record) = Self::evaluate_bound_gate_decision(open, operator_trust, input) else {
+            return Ok(());
+        };
+        let bytes = Self::gate_decision_bound_event_bytes(&record, self.journal_sequence_for(run))?;
+        Self::check_gate_decision_size(input.gate, bytes)
     }
 
     fn legacy_gate_without_binding(gate: GateId) -> RuntimeError {

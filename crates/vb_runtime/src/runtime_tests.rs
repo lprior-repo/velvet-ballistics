@@ -97,6 +97,11 @@ pub(crate) mod scenarios {
 
     include!("runtime_tests/scheduler_timers_and_snapshots.rs");
 
+    mod tick_turns {
+        use super::*;
+        include!("runtime_tests/tick_turns.rs");
+    }
+
     include!("runtime_tests/timer_dst.rs");
 
     mod ask_lifecycle_model {

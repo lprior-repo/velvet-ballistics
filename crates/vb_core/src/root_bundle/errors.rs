@@ -88,7 +88,10 @@ pub enum OwnedRootBundleError {
     #[error("graph cycle detected at node {node:?}")]
     GraphCycle { node: ArenaNode },
 
-    #[error("graph depth {depth} at node {node:?} exceeds limit 64")]
+    #[error(
+        "graph depth {depth} at node {node:?} exceeds limit {}",
+        crate::limits::MAX_VALUE_DEPTH
+    )]
     GraphDepth { node: ArenaNode, depth: u32 },
 
     #[error("graph edge work count overflowed u64")]

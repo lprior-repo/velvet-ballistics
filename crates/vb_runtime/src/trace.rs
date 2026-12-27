@@ -9,13 +9,25 @@ use std::collections::VecDeque;
 use rtrb::RingBuffer;
 use vb_core::ids::RunId;
 
+/// A command whose sender was told it was accepted and that was then dropped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DroppedCommand {
+    pub run: RunId,
+    pub reason: String,
+    /// Commands dropped since the server started, this one included.
+    pub total: u64,
+}
+
 #[derive(Debug)]
 pub struct TraceRing {
     producer: rtrb::Producer<TraceEvent>,
     consumer: rtrb::Consumer<TraceEvent>,
     capacity: usize,
     dropped: u64,
-    history: VecDeque<TraceEvent>,
+    history: VecDeque<(u64, TraceEvent)>,
+    recorded: u64,
+    commands_dropped: u64,
+    latest_dropped: Option<DroppedCommand>,
 }
 
 pub(crate) fn validate_trace_capacity(capacity: usize) -> crate::RuntimeResult<()> {
@@ -46,6 +58,9 @@ impl TraceRing {
             capacity: effective,
             dropped: 0,
             history: VecDeque::with_capacity(effective),
+            recorded: 0,
+            commands_dropped: 0,
+            latest_dropped: None,
         }
     }
 
@@ -81,15 +96,39 @@ impl TraceRing {
         self.history.is_empty()
     }
 
+    /// Records an event. Whether anybody drains the ring does not matter to the
+    /// history, which drops its oldest entry; the answer says if the ring took it.
     pub fn push(&mut self, event: TraceEvent) -> bool {
-        let remembered = event.clone();
-        if let Ok(()) = self.producer.push(event) {
-            self.remember(remembered);
-            true
-        } else {
+        self.remember(event.clone());
+        let queued = self.producer.push(event).is_ok();
+        if !queued {
             self.dropped = self.dropped.saturating_add(1);
-            false
         }
+        queued
+    }
+
+    pub(crate) fn record_dropped_command(&mut self, run: RunId, reason: String) {
+        self.push(TraceEvent::CommandDropped { run });
+        self.commands_dropped = self.commands_dropped.saturating_add(1);
+        self.latest_dropped = Some(DroppedCommand {
+            run,
+            reason,
+            total: self.commands_dropped,
+        });
+    }
+
+    pub(crate) fn take_dropped_command(&mut self) -> Option<DroppedCommand> {
+        self.latest_dropped.take()
+    }
+
+    /// Events of one run, each with the number it was recorded under.
+    #[must_use]
+    pub fn numbered(&self, target: RunId) -> Vec<(u64, TraceEvent)> {
+        self.history
+            .iter()
+            .filter(|(_, event)| event.run_id() == target)
+            .cloned()
+            .collect()
     }
 
     pub fn drain(&mut self) -> Vec<TraceEvent> {
@@ -148,7 +187,7 @@ impl TraceRing {
         let bounded_limit = limit.min(self.capacity);
         let mut events = Vec::with_capacity(bounded_limit);
         let mut inspected = 0usize;
-        for event in &self.history {
+        for (_, event) in &self.history {
             if inspected >= bounded_limit {
                 return events;
             }
@@ -166,7 +205,7 @@ impl TraceRing {
     #[must_use]
     pub fn has_terminal_event_for_run(&self, target: RunId) -> bool {
         let mut inspected = 0usize;
-        for event in &self.history {
+        for (_, event) in &self.history {
             if inspected >= self.capacity {
                 return false;
             }
@@ -187,7 +226,8 @@ impl TraceRing {
                 return;
             }
         }
-        self.history.push_back(event);
+        self.history.push_back((self.recorded, event));
+        self.recorded = self.recorded.saturating_add(1);
     }
 
     #[must_use]

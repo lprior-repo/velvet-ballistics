@@ -58,10 +58,7 @@ fn unknown_or_overwritten_reduce_origin_keeps_the_hard_cap() -> TestResult {
 fn canonical_reduce_emits_declared_bound_and_unknown_fallback() -> TestResult {
     for (schema, expected) in [
         ("is: list, of: number, max: 2", 2),
-        (
-            "is: list, of: number",
-            u32::try_from(vb_core::limits::MAX_LIST_ITEMS_PER_VALUE)?,
-        ),
+        ("is: list, of: number", 1_000),
     ] {
         let source = format!(
             "version: velvet-ballistics/v1\nname: reduce_limit\nwhen: {{manual: {{}}}}\ninputs: {{items: {{{schema}}}}}\nsteps:\n  - id: sum\n    reduce:\n      variable: accumulator\n      input: $input.items\n      initial: '0'\n      steps:\n        - id: increment\n          set: {{output: local_accumulator, value: '$accumulator + 1'}}\n  - id: done\n    finish: {{result: '$sum'}}\n"

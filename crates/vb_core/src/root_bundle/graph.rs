@@ -130,3 +130,36 @@ fn ensure_reachable(graph: &Graph) -> Result<(), OwnedRootBundleError> {
     }
     Ok(())
 }
+
+/// Bytes, edges and the height of every list and object of a stored value store.
+pub(crate) struct Measured {
+    pub(crate) bytes: u64,
+    pub(crate) edges: u64,
+    pub(crate) list_heights: Vec<u32>,
+    pub(crate) object_heights: Vec<u32>,
+}
+
+pub(super) fn measure(cp: &ValueStoreCheckpointV1) -> Result<Measured, OwnedRootBundleError> {
+    let graph = validate_runtime(cp)?;
+    let (bytes, edges) = precheck::usage(cp)?;
+    let mut list_heights = reserve(cp.lists.len(), 0)?;
+    let mut object_heights = reserve(cp.objects.len(), 0)?;
+    for (index, state) in graph.states.iter().enumerate() {
+        let slot = match graph.layout.node(index)? {
+            ArenaNode::List(id) => list_heights.get_mut(position(id.get())?),
+            ArenaNode::Object(id) => object_heights.get_mut(position(id.get())?),
+            ArenaNode::Symbol(_) | ArenaNode::Blob(_) => continue,
+        };
+        *slot.ok_or(invariant())? = state.height;
+    }
+    Ok(Measured {
+        bytes,
+        edges,
+        list_heights,
+        object_heights,
+    })
+}
+
+fn position(id: u32) -> Result<usize, OwnedRootBundleError> {
+    usize::try_from(id).map_err(|_| invariant())
+}

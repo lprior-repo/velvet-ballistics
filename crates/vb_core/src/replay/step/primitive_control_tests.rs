@@ -8,7 +8,7 @@ use crate::workflow::{
     CompiledNode, CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts,
 };
 
-use super::replay_step;
+use super::{ReplayAction, replay_step};
 
 fn make_plan(
     nodes: Vec<CompiledNode>,
@@ -78,6 +78,7 @@ fn replay_err_to_core(error: ReplayError) -> CoreError {
         ReplayError::Internal { reason } => CoreError::InternalInvariantViolation {
             reason: reason.into(),
         },
+        ReplayError::Engine(error) => error,
     }
 }
 
@@ -556,7 +557,7 @@ fn replay_ask_resume_missing_answer_errors() -> Result<(), CoreError> {
 }
 
 #[test]
-fn replay_ask_resume_missing_next_errors() -> Result<(), Box<dyn std::error::Error>> {
+fn replay_ask_resume_missing_next_follows_its_handler() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan_with_inputs(
         &[0],
         vec![
@@ -580,14 +581,15 @@ fn replay_ask_resume_missing_next_errors() -> Result<(), Box<dyn std::error::Err
 
     let result = replay_step(node_at(&plan, 0)?, &mut run, &mut store, &plan);
     check_condition!(
-        matches!(
-            result,
-            Err(ReplayError::Internal {
-                reason: "AskResume node missing next step"
-            })
-        ),
-        "AskResume without next must fail"
+        matches!(result, Ok(ReplayAction::Continue(step)) if step == StepIdx::new(1)),
+        "the engine sends this failure to the handler of the node"
     );
+    check_assert_eq!(
+        run.step_state(StepIdx::ZERO)?,
+        crate::frame::StepState::Failed
+    );
+    check_assert_eq!(run.pc(), StepIdx::new(1));
+    check_assert_eq!(run.executed(), 1);
     Ok(())
 }
 

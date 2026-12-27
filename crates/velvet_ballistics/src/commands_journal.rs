@@ -560,17 +560,33 @@ pub(crate) struct RetryAnalysis {
     pub reason: String,
 }
 
+/// The run attempt a row belongs to. An action row counts its own tries, and a
+/// checkpoint names an attempt that has not started.
+fn run_attempt(event: &JournalEvent) -> Option<u16> {
+    match event {
+        JournalEvent::ActionScheduled { .. }
+        | JournalEvent::ActionCompletedEvent { .. }
+        | JournalEvent::ActionFailedEvent { .. }
+        | JournalEvent::RetryCheckpoint { .. } => None,
+        _ => event.attempt(),
+    }
+}
+
+/// The rows from the start of an attempt. Rows without an attempt of their own
+/// belong to the one they stand in.
+fn rows_of_attempt(events: &[JournalEvent], attempt: u16) -> &[JournalEvent] {
+    let first = events
+        .iter()
+        .position(|event| run_attempt(event) == Some(attempt));
+    match first {
+        Some(first) if attempt > 1 => events.get(first..).unwrap_or_default(),
+        _ => events,
+    }
+}
+
 pub(crate) fn analyze_retry(events: &[JournalEvent]) -> RetryAnalysis {
-    let latest_attempt = events
-        .iter()
-        .filter(|event| !matches!(event, JournalEvent::RetryCheckpoint { .. }))
-        .filter_map(JournalEvent::attempt)
-        .max()
-        .unwrap_or(1);
-    let latest_events = events
-        .iter()
-        .filter(|event| event.attempt().unwrap_or(1) == latest_attempt);
-    let state = latest_events.fold(
+    let latest_attempt = events.iter().filter_map(run_attempt).max().unwrap_or(1);
+    let state = rows_of_attempt(events, latest_attempt).iter().fold(
         (None, None),
         |(last_successful, pending), event| match event {
             JournalEvent::StepStarted { step, .. } => (last_successful, Some(step.get())),

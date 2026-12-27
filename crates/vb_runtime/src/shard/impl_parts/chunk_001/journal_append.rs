@@ -11,7 +11,10 @@ impl Shard {
         let seq = self.journal_sequence_for(run);
         let next = Self::journal_sequence_after(seq, 1)?;
         self.reserve_journal_sequence_slot(run)?;
-        self.journal.append_sequenced(event, seq)?;
+        match self.journal_attempts.get(&run) {
+            Some(attempt) => self.journal.append_attempt_batch(&[event], seq, *attempt)?,
+            None => self.journal.append_sequenced(event, seq)?,
+        }
         let _previous = self.journal_sequences.insert(run, next);
         Ok(())
     }
@@ -46,7 +49,10 @@ impl Shard {
                 self.command_queue_len(),
             )));
         }
-        self.journal.append_sequenced_batch(events, seq)?;
+        match self.journal_attempts.get(&run) {
+            Some(attempt) => self.journal.append_attempt_batch(events, seq, *attempt)?,
+            None => self.journal.append_sequenced_batch(events, seq)?,
+        }
         let _previous = self.journal_sequences.insert(run, next);
         Ok(())
     }

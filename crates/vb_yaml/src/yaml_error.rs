@@ -43,6 +43,12 @@ pub enum YamlError {
     #[error("YAML 1.1 ambiguous scalar rejected: {scalar}")]
     AmbiguousScalar { scalar: Box<str> },
 
+    #[error("non-canonical scalar {scalar} rejected: write {accepted}")]
+    NonCanonicalScalar {
+        scalar: Box<str>,
+        accepted: Box<str>,
+    },
+
     #[error("source too large: {size} bytes, max {max}")]
     SourceTooLarge { size: usize, max: usize },
 
@@ -102,6 +108,7 @@ impl YamlError {
             | Self::UnsupportedEncoding
             | Self::MultipleDocuments { .. }
             | Self::AmbiguousScalar { .. }
+            | Self::NonCanonicalScalar { .. }
             | Self::UnsupportedFeature { .. }
             | Self::ParseError { .. }
             | Self::LegacyPrimitive { .. } => "FORBIDDEN_YAML_FEATURE",
@@ -135,6 +142,7 @@ impl HasSymbolicCode for YamlError {
             | YamlError::UnsupportedEncoding
             | YamlError::MultipleDocuments { .. }
             | YamlError::AmbiguousScalar { .. }
+            | YamlError::NonCanonicalScalar { .. }
             | YamlError::ParseError { .. }
             | YamlError::UnsupportedFeature { .. }
             | YamlError::LegacyPrimitive { .. } => "FORBIDDEN_YAML_FEATURE",
