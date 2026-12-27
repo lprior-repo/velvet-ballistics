@@ -1409,11 +1409,47 @@ mod kani_harnesses {
     // Digests do not influence resource or graph validity. Vary every byte
     // so the contract covers the default fixture and arbitrary identities.
     fn with_digest(mut parts: WorkflowParts) -> WorkflowParts {
-        parts.digest = WorkflowDigest::from_bytes(kani::any());
+        // Generate the full identity without a 32-iteration array loop, which
+        // would also expand every unreachable routing branch 32 times.
+        let byte = kani::any::<u8>;
+        parts.digest = WorkflowDigest::from_bytes([
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+            byte(),
+        ]);
         parts
     }
 
-    // The digest generator initializes 32 bytes. The fixture has at most
+    // The fixture has a 32-byte digest and at most
     // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
     #[kani::unwind(33)]
@@ -1431,7 +1467,7 @@ mod kani_harnesses {
         std::mem::forget((r1, r2, parts));
     }
 
-    // The digest generator initializes 32 bytes. The fixture has at most
+    // The fixture has a 32-byte digest and at most
     // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
     #[kani::unwind(33)]
@@ -1444,7 +1480,7 @@ mod kani_harnesses {
         std::mem::forget((result, parts));
     }
 
-    // The digest generator initializes 32 bytes. The fixture has at most
+    // The fixture has a 32-byte digest and at most
     // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
     #[kani::unwind(33)]
@@ -1458,10 +1494,10 @@ mod kani_harnesses {
         std::mem::forget((result, parts));
     }
 
-    // The digest generator initializes 32 bytes. The fixture has at most
-    // two nodes, one input and a four-byte name. Include the loop exit.
+    // Only the two-node slice is traversed. Neither node contains
+    // branches or a Together, so both successor scans are empty.
     #[kani::proof]
-    #[kani::unwind(33)]
+    #[kani::unwind(3)]
     fn validate_transition_target_never_panics_valid_chain() {
         let parts = with_digest(valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
@@ -1472,7 +1508,7 @@ mod kani_harnesses {
         std::mem::forget((result, parts));
     }
 
-    // The digest generator initializes 32 bytes. The fixture has at most
+    // The fixture has a 32-byte digest and at most
     // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
     #[kani::unwind(33)]
@@ -1483,7 +1519,7 @@ mod kani_harnesses {
         std::mem::forget((result, parts));
     }
 
-    // The digest generator initializes 32 bytes. The fixture has at most
+    // The fixture has a 32-byte digest and at most
     // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
     #[kani::unwind(33)]
@@ -1499,10 +1535,10 @@ mod kani_harnesses {
         std::mem::forget((r1, r2, parts));
     }
 
-    // The digest generator initializes 32 bytes. The fixture has at most
-    // two nodes, one input and a four-byte name. Include the loop exit.
+    // Only the two-node slice is traversed. Neither node contains
+    // branches or a Together, so both successor scans are empty.
     #[kani::proof]
-    #[kani::unwind(33)]
+    #[kani::unwind(3)]
     fn validate_transition_target_is_deterministic() {
         let parts = with_digest(valid_parts_with_nodes(vec![
             nop_node_with_next(0, 1),
@@ -1515,7 +1551,7 @@ mod kani_harnesses {
         std::mem::forget((r1, r2, parts));
     }
 
-    // The digest generator initializes 32 bytes. The fixture has at most
+    // The fixture has a 32-byte digest and at most
     // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
     #[kani::unwind(33)]
