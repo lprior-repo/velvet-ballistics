@@ -2,29 +2,11 @@
 mod kani_harnesses {
     use crate::budget::{
         AggregateBudgetError, AggregateResourceBudget, AggregateResourceCapacity,
-        AggregateResourceUsage,
+        AggregateResourceUsage, add_dim, sub_dim,
     };
 
     fn same_static_str(left: &'static str, right: &'static str) -> bool {
         left.len() == right.len() && core::ptr::eq(left.as_ptr(), right.as_ptr())
-    }
-
-    #[derive(Debug)]
-    enum LocalError {
-        Overflow { resource: &'static str },
-        Underflow { resource: &'static str },
-    }
-
-    fn add_dim(current: u64, requested: u64, resource: &'static str) -> Result<u64, LocalError> {
-        current
-            .checked_add(requested)
-            .ok_or(LocalError::Overflow { resource })
-    }
-
-    fn sub_dim(current: u64, requested: u64, resource: &'static str) -> Result<u64, LocalError> {
-        current
-            .checked_sub(requested)
-            .ok_or(LocalError::Underflow { resource })
     }
 
     #[kani::proof]
@@ -54,7 +36,7 @@ mod kani_harnesses {
         kani::assume(b > u64::MAX / 2);
         let result = add_dim(a, b, "cpu");
         match result {
-            Err(LocalError::Overflow { resource }) => kani::assert(
+            Err(AggregateBudgetError::Overflow { resource }) => kani::assert(
                 same_static_str(resource, "cpu"),
                 "overflow resource identifies cpu",
             ),
@@ -71,7 +53,10 @@ mod kani_harnesses {
         kani::assume(b <= u64::MAX / 2);
         let result = add_dim(a, b, "cpu");
         kani::assert(result.is_ok(), "bounded add must return Ok");
-        kani::assert(result.unwrap() == a + b, "add result must equal a + b");
+        kani::assert(
+            matches!(result, Ok(value) if value == a + b),
+            "add result must equal a + b",
+        );
     }
 
     #[kani::proof]
@@ -82,7 +67,7 @@ mod kani_harnesses {
         kani::assume(b > u64::MAX - a);
         let result = add_dim(a, b, "cpu");
         match result {
-            Err(LocalError::Overflow { resource }) => kani::assert(
+            Err(AggregateBudgetError::Overflow { resource }) => kani::assert(
                 same_static_str(resource, "cpu"),
                 "overflow resource identifies cpu",
             ),
@@ -98,7 +83,7 @@ mod kani_harnesses {
         kani::assume(current < requested);
         let result = sub_dim(current, requested, "disk");
         match result {
-            Err(LocalError::Underflow { resource }) => kani::assert(
+            Err(AggregateBudgetError::Underflow { resource }) => kani::assert(
                 same_static_str(resource, "disk"),
                 "underflow resource identifies disk",
             ),
@@ -115,7 +100,7 @@ mod kani_harnesses {
         let result = sub_dim(current, requested, "disk");
         kani::assert(result.is_ok(), "bounded sub must return Ok");
         kani::assert(
-            result.unwrap() == current - requested,
+            matches!(result, Ok(value) if value == current - requested),
             "sub result must equal current - requested",
         );
     }
@@ -128,7 +113,10 @@ mod kani_harnesses {
         kani::assume(b <= u64::MAX / 2);
         let result = add_dim(a, b, "mem");
         kani::assert(result.is_ok(), "bounded add must return Ok");
-        kani::assert(result.unwrap() == a + b, "add result must equal a + b");
+        kani::assert(
+            matches!(result, Ok(value) if value == a + b),
+            "add result must equal a + b",
+        );
     }
 
     #[kani::proof]
@@ -139,7 +127,7 @@ mod kani_harnesses {
         let result = sub_dim(current, requested, "net");
         kani::assert(result.is_ok(), "bounded sub must return Ok");
         kani::assert(
-            result.unwrap() == current - requested,
+            matches!(result, Ok(value) if value == current - requested),
             "sub result must equal current - requested",
         );
     }
@@ -149,89 +137,44 @@ mod kani_harnesses {
         let usage = kani::any::<AggregateResourceUsage>();
         let budget = kani::any::<AggregateResourceBudget>();
 
-        kani::assume(usage.max_steps_executable <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_steps_executable) <= u64::MAX / 2);
-        kani::assume(usage.max_action_tickets <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_action_tickets) <= u64::MAX / 2);
-        kani::assume(usage.max_parallel_in_flight <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_parallel_in_flight) <= u64::MAX / 2);
-        kani::assume(usage.max_gather_pages <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_gather_pages) <= u64::MAX / 2);
-        kani::assume(usage.max_gather_items <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_gather_items) <= u64::MAX / 2);
-        kani::assume(usage.max_result_bytes <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_result_bytes) <= u64::MAX / 2);
-        kani::assume(usage.max_total_slots_written <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_total_slots_written) <= u64::MAX / 2);
-        kani::assume(usage.max_active_runs <= u64::MAX / 2);
-        kani::assume(usage.max_queue_depth <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_queue_depth) <= u64::MAX / 2);
-        kani::assume(usage.max_journal_batch_bytes <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_journal_batch_bytes) <= u64::MAX / 2);
-        kani::assume(usage.max_step_budget_per_tick <= u64::MAX / 2);
-        kani::assume(budget.max_step_budget_per_tick <= u64::MAX / 2);
-        kani::assume(usage.max_transitions_per_tick <= u64::MAX / 2);
-        kani::assume(u64::from(budget.max_transitions_per_tick) <= u64::MAX / 2);
-
+        // Check each mathematical sum in a wider type. An overflow in any
+        // dimension invalidates the entire reservation.
         let result = usage.try_add_budget(&budget);
-        kani::assert(result.is_ok(), "bounded try_add_budget returns Ok");
-
-        let next = result.unwrap();
-        kani::assert(
-            next.max_steps_executable
-                == usage.max_steps_executable + u64::from(budget.max_steps_executable),
-            "max_steps_executable sum matches",
-        );
-        kani::assert(
-            next.max_action_tickets
-                == usage.max_action_tickets + u64::from(budget.max_action_tickets),
-            "max_action_tickets sum matches",
-        );
-        kani::assert(
-            next.max_parallel_in_flight
-                == usage.max_parallel_in_flight + u64::from(budget.max_parallel_in_flight),
-            "max_parallel_in_flight sum matches",
-        );
-        kani::assert(
-            next.max_gather_pages == usage.max_gather_pages + u64::from(budget.max_gather_pages),
-            "max_gather_pages sum matches",
-        );
-        kani::assert(
-            next.max_gather_items == usage.max_gather_items + u64::from(budget.max_gather_items),
-            "max_gather_items sum matches",
-        );
-        kani::assert(
-            next.max_result_bytes == usage.max_result_bytes + u64::from(budget.max_result_bytes),
-            "max_result_bytes sum matches",
-        );
-        kani::assert(
-            next.max_total_slots_written
-                == usage.max_total_slots_written + u64::from(budget.max_total_slots_written),
-            "max_total_slots_written sum matches",
-        );
-        kani::assert(
-            next.max_active_runs == usage.max_active_runs + 1,
-            "max_active_runs increments by one",
-        );
-        kani::assert(
-            next.max_queue_depth == usage.max_queue_depth + u64::from(budget.max_queue_depth),
-            "max_queue_depth sum matches",
-        );
-        kani::assert(
-            next.max_journal_batch_bytes
-                == usage.max_journal_batch_bytes + u64::from(budget.max_journal_batch_bytes),
-            "max_journal_batch_bytes sum matches",
-        );
-        kani::assert(
-            next.max_step_budget_per_tick
-                == usage.max_step_budget_per_tick + budget.max_step_budget_per_tick,
-            "max_step_budget_per_tick sum matches",
-        );
-        kani::assert(
-            next.max_transitions_per_tick
-                == usage.max_transitions_per_tick + u64::from(budget.max_transitions_per_tick),
-            "max_transitions_per_tick sum matches",
-        );
+        let mut fits = true;
+        macro_rules! dimension {
+            ($field:ident, $increment:expr) => {{
+                let sum = u128::from(usage.$field) + u128::from($increment);
+                fits &= sum <= u128::from(u64::MAX);
+                if let Ok(next) = &result {
+                    assert_eq!(u128::from(next.$field), sum);
+                }
+            }};
+        }
+        dimension!(max_steps_executable, budget.max_steps_executable);
+        dimension!(max_action_tickets, budget.max_action_tickets);
+        dimension!(max_parallel_in_flight, budget.max_parallel_in_flight);
+        dimension!(max_gather_pages, budget.max_gather_pages);
+        dimension!(max_gather_items, budget.max_gather_items);
+        dimension!(max_result_bytes, budget.max_result_bytes);
+        dimension!(max_total_slots_written, budget.max_total_slots_written);
+        dimension!(max_timer_entries, budget.max_timer_entries);
+        dimension!(max_trace_events, budget.max_trace_events);
+        dimension!(max_active_runs, 1u64);
+        dimension!(max_queue_depth, budget.max_queue_depth);
+        dimension!(max_journal_batch_bytes, budget.max_journal_batch_bytes);
+        dimension!(max_ipc_payload_bytes, budget.max_ipc_payload_bytes);
+        dimension!(max_blob_bytes, budget.max_blob_bytes);
+        dimension!(max_input_bytes, budget.max_input_bytes);
+        dimension!(max_step_budget_per_tick, budget.max_step_budget_per_tick);
+        dimension!(max_transitions_per_tick, budget.max_transitions_per_tick);
+        dimension!(max_open_gates, budget.max_open_gates);
+        dimension!(max_signal_subscriptions, budget.max_signal_subscriptions);
+        dimension!(max_incident_emissions, budget.max_incident_emissions);
+        dimension!(max_transitions, budget.max_transitions);
+        dimension!(max_journal_bytes_total, budget.max_journal_bytes_total);
+        dimension!(max_value_store_entries, budget.max_value_store_entries);
+        dimension!(max_cost_units, budget.max_cost_units);
+        assert_eq!(result.is_ok(), fits);
     }
 
     #[kani::proof]
