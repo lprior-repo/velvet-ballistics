@@ -36,7 +36,10 @@ vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_
 vb_core	frame::tests_and_verification::frame_kani_harnesses::read_slot_no_panic	363.5	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::read_taint_no_panic	263.35	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::reinitialize_resets_executed	280.51	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::set_pc_no_panic	231.8	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::set_pc_rejects_out_of_bounds	318.44	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::slot_count_edge_cases	174.76	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::sub_parallel_in_flight_decreases	412.93	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_idempotent	155.54	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_no_panic_random	144.91	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_running_to_all_valid_targets	153.6	no	default
@@ -54,6 +57,7 @@ vb_core	frame::set_pc_no_panic	241.34	no	default
 vb_core	frame::set_pc_rejects_out_of_bounds	160.19	no	default
 vb_core	kani_capability_harnesses::integration_cases::kani_capability_grants_monotonicity	165.88	no	default
 vb_core	kani_capability_harnesses::integration_cases::kani_different_actions_no_cross_grant	234.59	no	default
+vb_core	kani_capability_harnesses::integration_cases::kani_empty_set_never_grants	114.24	no	default
 vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determinism	314.76	no	default
 vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no	default
 vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no	default
@@ -87,6 +91,7 @@ vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_idempotent	109.28	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_monotonic	147.92	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_random_secret	126.31	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_time_top	138.96	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_max_equals_constant	146.43	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_above_max	135.98	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_idempotent	169.93	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_pass_through	140.4	no	default
@@ -170,7 +175,9 @@ vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_as
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	107.16	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_attempt_comparison_panic_free	273.21	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_capacity_enforced	264.01	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_no_overflow	373.3	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_stale_authority_no_mutation	490.32	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	122.41	no	default
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::check_capability_action_match_name_denies	75.17	no	default
@@ -248,6 +255,9 @@ vb_storage	kani_record_kind::check_kind_31_journal_family	354.29	no	default
 vb_storage	kani_record_kind::check_kind_31_known	76.29	no	default
 vb_storage	kani_record_kind::check_kind_32_journal_family	104.82	no	default
 vb_storage	kani_record_kind::check_kind_32_known	120.02	no	default
+vb_storage	kani_record_kind::check_kind_33_journal_family	101.66	no	default
+vb_storage	kani_record_kind::check_kind_34_journal_family	120.77	no	default
+vb_storage	kani_record_kind::check_kind_35_journal_family	113.3	no	default
 vb_storage	kani_record_kind::check_replay_contiguity_with_killed	583.73	no	default
 vb_storage	kani_record_kind::check_replay_duplicate_detection	105.01	no	default
 vb_storage	kani_record_kind::check_replay_sequence_gap_detection	514.66	no	default
@@ -266,12 +276,14 @@ vb_storage	kani_vb_vzcuf_ps005::kani_encoding_ps005::check_max_encoded_fits_u64	
 vb_storage	kani_vb_vzcuf_ps005::kani_encoding_ps005::check_record_kind_mapping	142.29	no	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_header_len_nonzero	137.08	no	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_max_batch_nonzero	77.67	no	default
+vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_max_payload_nonzero	188.9	no	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_multiple_events_within_limit	132.83	no	default
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_batch_total_byte_limit	107.64	no	default
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_bridge_accommodates_single_event	156.82	no	default
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_bridge_value_u32_safe	160.65	no	default
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_default_batch_byte_limit	200.97	no	default
 vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_encoding_before_admission_necessity	124.78	no	default
+vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_max_batch_count_reasonable	141.77	no	default
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	194.35	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_all_states	104.37	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_supported_constant	103.82	no	default
@@ -290,8 +302,10 @@ vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_valid_access
 vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	95.81	no	default
 vb_validate	verification::kani_gate_08_single::verify_index_sentinel_classification_is_complete	108.84	no	default
 vb_validate	verification::kani_gate_08_single::verify_root_before_path_error_precedence	206.5	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_all_node_kinds_no_panic	354.59	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_parts_index_sentinel_rejected	124.44	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_resource_contract	250.88	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_constants_with_symbols	64.41	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_empty_nodes_valid_accessors_pass	528.84	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_expressions_with_accessor_refs	118.82	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_step_names_independent_of_slots	153.98	no	default
