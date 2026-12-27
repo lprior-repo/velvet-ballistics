@@ -103,6 +103,7 @@ vb_core	kani_index_access::kani_read_slot_out_of_bounds	240.0	no	default
 vb_core	kani_index_access::kani_slot_idx_valid	107.64	no	default
 vb_core	kani_index_access::kani_step_idx_valid	161.62	no	default
 vb_core	kani_index_access::kani_write_slot_in_bounds	592.29	no	default
+vb_core	kani_index_access::kani_write_slot_out_of_bounds	239.98	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_overflow_rejection	258.34	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_underflow_rejection	250.85	no	default
 vb_core	kani_reduce_repeat_invariants::slotcell_discriminator_coherence	138.34	no	default
