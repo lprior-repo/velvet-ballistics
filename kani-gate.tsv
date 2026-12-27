@@ -3,3 +3,6 @@ vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no
 vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no
 vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no
 vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	153.88	no
+vb_core	action::retry::retry_boundaries	319.96	no
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	107.27	no
+vb_validate	verification::kani_idempotency_contract::kani_decision_001_all_combinations	50.89	no
