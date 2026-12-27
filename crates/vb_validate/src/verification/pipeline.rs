@@ -12,6 +12,8 @@ fn kani_pipeline_composition_soundness() {
     // A producer, one contracted action and a terminal consumer exercise
     // both data flow and the resume edge. Leave every entry ID reachable.
     let contract = contract();
+    // Gate 10 rejects the reserved Do action ID even when the contract matches.
+    let sentinel = contract.id.get() == u16::MAX;
     let mut parts = workflow_parts_with_accessors(Box::new([]), 2, 0);
     parts.entry = kani::any();
     parts.resource_contract.max_expr_stack = 1;
@@ -50,7 +52,12 @@ fn kani_pipeline_composition_soundness() {
             "entry must be valid when validation passes"
         );
     }
-    if parts.entry == StepIdx::ZERO {
+    if sentinel {
+        assert!(matches!(
+            result,
+            Err(crate::ValidationError::NodeKindConstraintViolation { node_index: 1, .. })
+        ));
+    } else if parts.entry == StepIdx::ZERO {
         assert!(result.is_ok());
     }
     std::mem::forget(parts);
