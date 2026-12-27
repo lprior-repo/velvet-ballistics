@@ -52,6 +52,10 @@ pub enum TraceEvent {
     RunKilled {
         run: RunId,
     },
+    /// A command for this run was accepted from a client and then dropped.
+    CommandDropped {
+        run: RunId,
+    },
 }
 
 impl TraceEvent {
@@ -69,7 +73,8 @@ impl TraceEvent {
             | Self::RunFinished { run }
             | Self::RunFailed { run }
             | Self::RunCancelled { run }
-            | Self::RunKilled { run } => *run,
+            | Self::RunKilled { run }
+            | Self::CommandDropped { run } => *run,
         }
     }
 
@@ -87,7 +92,8 @@ impl TraceEvent {
             | Self::ActionCompleted { .. }
             | Self::ActionFailed { .. }
             | Self::AskAnswered { .. }
-            | Self::RunSubmitted { .. } => false,
+            | Self::RunSubmitted { .. }
+            | Self::CommandDropped { .. } => false,
         }
     }
 }

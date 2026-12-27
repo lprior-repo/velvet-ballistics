@@ -32,7 +32,8 @@ pub(crate) fn check_artifact_ir_version(
 
 fn map_artifact_envelope_error(source: ArtifactEnvelopeError) -> AdmissionError {
     match source {
-        ArtifactEnvelopeError::ArtifactNotFound { digest } => {
+        ArtifactEnvelopeError::ArtifactNotFound { digest }
+        | ArtifactEnvelopeError::StoreUnreadable { digest, .. } => {
             AdmissionError::ArtifactNotFound { digest }
         }
         ArtifactEnvelopeError::PostcardDecodeFailed => AdmissionError::ArtifactEnvelopeDecodeFailed,

@@ -4,6 +4,7 @@ use super::{
 };
 use crate::value::join_taint;
 use crate::{CoreError, CoreResult, ListId, SlotValue, Taint};
+use std::collections::HashMap;
 
 type ListPayload = (Box<[SlotValue]>, Box<[Taint]>);
 
@@ -61,14 +62,12 @@ impl ValueStore {
         taints
             .try_reserve_exact(entries.len())
             .map_err(|_| CoreError::AllocationFailed)?;
+        let mut kept = HashMap::new();
+        kept.try_reserve(entries.len())
+            .map_err(|_| CoreError::AllocationFailed)?;
         for (value, taint) in entries {
-            if let Some(index) = values.iter().position(|existing| *existing == value) {
-                let target =
-                    taints
-                        .get_mut(index)
-                        .ok_or(CoreError::InternalInvariantViolation {
-                            reason: "unique item taint missing".into(),
-                        })?;
+            let position = *kept.entry(identity(value)).or_insert(values.len());
+            if let Some(target) = taints.get_mut(position) {
                 *target = join_taint(*target, taint);
             } else {
                 values.push(value);
@@ -90,6 +89,20 @@ impl ValueStore {
             }
         }
         Ok((false, taint))
+    }
+}
+
+/// Equal keys for equal values. Both zeros are equal as numbers, so they share one.
+fn identity(value: SlotValue) -> (u8, u64) {
+    match value {
+        SlotValue::Null => (0, 0),
+        SlotValue::Bool(flag) => (1, u64::from(flag)),
+        SlotValue::I64(number) => (2, u64::from_ne_bytes(number.to_ne_bytes())),
+        SlotValue::F64(number) => (3, (number.get() + 0.0).to_bits()),
+        SlotValue::Symbol(id) => (4, u64::from(id.get())),
+        SlotValue::List(id) => (5, u64::from(id.get())),
+        SlotValue::Object(id) => (6, u64::from(id.get())),
+        SlotValue::Blob(id) => (7, id.get()),
     }
 }
 

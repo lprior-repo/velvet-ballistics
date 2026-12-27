@@ -161,8 +161,14 @@ impl Node {
     }
 
     fn check_queue_after(&self, count: usize, stable: usize) -> TestResult {
+        self.check_shared_queue(count, 0, stable)
+    }
+
+    /// `count` rows of `RUN` and `other` rows of other runs wait in the queue.
+    fn check_shared_queue(&self, count: usize, other: usize, stable: usize) -> TestResult {
         let counts = self.queue.pending_profile_counts()?;
-        try_assert_eq!((counts.journaled, counts.strict), (count, 0))?;
+        let queued = count.checked_add(other).ok_or("queue count overflow")?;
+        try_assert_eq!((counts.journaled, counts.strict), (queued, 0))?;
         let high = if count == 0 {
             None
         } else {

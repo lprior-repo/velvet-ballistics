@@ -1,3 +1,4 @@
+use crate::workflow::CompiledNodeKind;
 use crate::{CoreResult, EngineError, RunFrame, SlotIdx, SlotValue};
 
 pub fn validate_ask_inputs(
@@ -19,6 +20,33 @@ pub fn validate_numeric(value: SlotValue, expected: &'static str) -> CoreResult<
             expected,
             found: other.type_name(),
         }),
+    }
+}
+
+/// The operand check the engine makes before a step suspends. Other nodes pass.
+///
+/// # Errors
+/// Returns the failure the engine reports for the operand.
+pub fn validate_suspension_inputs(frame: &RunFrame, kind: &CompiledNodeKind) -> CoreResult<()> {
+    match *kind {
+        CompiledNodeKind::Ask {
+            prompt,
+            timeout_slot,
+        } => validate_ask_inputs(frame, prompt, timeout_slot.slot()),
+        CompiledNodeKind::WaitUntil { deadline_slot } => {
+            validate_numeric(*frame.read_slot(deadline_slot)?, "deadline")
+        }
+        CompiledNodeKind::WaitEvent {
+            event,
+            timeout_slot,
+        } => {
+            validate_numeric(*frame.read_slot(event)?, "event")?;
+            match timeout_slot.slot() {
+                Some(slot) => validate_numeric(*frame.read_slot(slot)?, "timeout"),
+                None => Ok(()),
+            }
+        }
+        _ => Ok(()),
     }
 }
 

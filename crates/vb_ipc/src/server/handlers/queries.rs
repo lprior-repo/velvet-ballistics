@@ -73,7 +73,7 @@ pub fn handle_list_events(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
         return IpcResponse::BadRequest;
     };
 
-    match runtime.list_events(run_id) {
+    match runtime.numbered_events(run_id) {
         Ok(events) => typed_events_response(&events, from_sequence),
         Err(e) => IpcResponse::RuntimeError {
             message: sanitize_runtime_error(&e),

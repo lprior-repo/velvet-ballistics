@@ -43,7 +43,7 @@ fn retry_timer_schedule(
     Ok(((*seq, *step, *attempt), timer))
 }
 
-fn validate_checkpoint_admission(
+pub(super) fn validate_checkpoint_admission(
     run: RunId,
     prefix: &RecoveryPrefixEvidence,
     recovered: &RecoveryArtifactWorkflow,

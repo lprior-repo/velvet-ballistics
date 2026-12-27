@@ -6,6 +6,11 @@ pub(super) fn method(path: &Path, name: &str) -> Result<Vec<Stmt>, Box<dyn std::
     method_on(path, "Shard", name)
 }
 
+/// A comment changes nothing; any other attribute could replace or remove the method.
+fn only_documented(attributes: &[syn::Attribute]) -> bool {
+    attributes.iter().all(|item| item.path().is_ident("doc"))
+}
+
 pub(super) fn method_on(
     path: &Path,
     receiver: &str,
@@ -26,7 +31,7 @@ pub(super) fn method_on(
         })
         .flatten()
         .filter_map(|item| match item {
-            ImplItem::Fn(method) if method.attrs.is_empty() && method.sig.ident == name => {
+            ImplItem::Fn(method) if only_documented(&method.attrs) && method.sig.ident == name => {
                 Some(method.block.stmts)
             }
             _ => None,

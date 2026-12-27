@@ -43,6 +43,10 @@ impl Shard {
         Self::reserve_index_map_slot(&mut self.journal_sequences, run_id, self.max_active_runs)
     }
 
+    pub(crate) fn reserve_journal_attempt_slot(&mut self, run_id: RunId) -> RuntimeResult<()> {
+        Self::reserve_index_map_slot(&mut self.journal_attempts, run_id, self.max_active_runs)
+    }
+
     pub(crate) fn reserve_pending_timer_slot(&mut self, run_id: RunId) -> RuntimeResult<()> {
         self.run_aggregate
             .reserve_pending_timer_slot(run_id, self.max_active_runs)

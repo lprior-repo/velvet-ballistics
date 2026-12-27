@@ -11,11 +11,19 @@ impl Shard {
         self.drive_run(run)
     }
 
+    pub(crate) fn next_work(&self, now: std::time::Instant) -> Option<std::time::Instant> {
+        if !self.command_queue.is_empty() || self.next_pending_run().is_some() {
+            Some(now)
+        } else {
+            self.run_aggregate.next_timer_deadline()
+        }
+    }
+
     /// A run is ready when its runtime state says so. A suspended run is `Resumable` or
     /// `GateWaiting`, never `Running`, so the step state is no part of this: a run whose tick
     /// was cut short before a retry or a handler stands on a step that is not `Pending`, and
     /// skipping it would leave it active for ever with no error and no journal row.
-    fn next_pending_run(&self) -> Option<RunId> {
+    pub(super) fn next_pending_run(&self) -> Option<RunId> {
         self.active_runs_iter().find_map(|(&run, _)| {
             matches!(
                 self.runtime_state_get(run),

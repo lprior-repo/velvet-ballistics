@@ -63,8 +63,10 @@ impl Driver<'_> {
             | E::GateOpenedEvent { .. }
             | E::GateDecisionEvent { .. }
             | E::GateOpenedBoundEvent { .. }
-            | E::GateDecisionBoundEvent { .. }
-            | E::RetryCheckpoint { .. } => self.apply_admission_event(event),
+            | E::GateDecisionBoundEvent { .. } => self.apply_admission_event(event),
+            E::RetryCheckpoint { attempt, step, .. } if self.accepted => {
+                self.rewind(*attempt, *step, tail.is_empty())
+            }
             E::StepStarted { .. }
             | E::SlotWrittenEvent { .. }
             | E::StepSucceeded { .. }
@@ -108,7 +110,7 @@ impl Driver<'_> {
                 if self.accepted && self.admitted && *attempt > 0 =>
             {
                 self.started = true;
-                self.active_run_attempt = *attempt;
+                self.start_attempt(*step, *attempt)?;
                 self.start(*step)
             }
             E::SlotWrittenEvent {
@@ -130,9 +132,8 @@ impl Driver<'_> {
                 attempt,
                 ..
             } => self.action_failed(*step, *action, *attempt, tail),
-            E::RunFailedEvent { .. } if self.active.is_none() => {
-                self.terminal = true;
-                Ok(())
+            E::RunFailedEvent { attempt, .. } if self.active.is_none() => {
+                self.fail_attempt(*attempt)
             }
             _ => Err(self.unsupported_event(event)),
         }

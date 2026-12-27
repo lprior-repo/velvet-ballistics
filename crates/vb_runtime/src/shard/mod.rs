@@ -6,14 +6,18 @@ mod ask_authority;
 pub mod completion_watermark;
 pub mod contract_validation;
 mod delivery;
+pub(crate) use delivery::CancelRequest;
 pub mod directive;
+mod failure_kernel;
 mod fencing;
+mod fencing_kernel;
 mod fixed_timers;
 pub mod helpers;
 pub mod impl_;
 mod issued;
 pub mod lifecycle;
 mod resume_decision;
+pub(crate) mod run_failure;
 mod secrets;
 pub mod snapshot;
 pub mod tests;
@@ -21,12 +25,15 @@ mod timer_authority;
 pub mod timer_wheel;
 pub mod transitions;
 pub mod transitions_cleanup;
+pub(crate) mod turn;
 pub mod types;
+pub mod value_reservation;
 
 pub use completion_watermark::{CompletionDrain, CompletionWatermark, CompletionWatermarkError};
 pub use directive::ShardDirective;
 pub(crate) use fencing::issued_in;
 pub(crate) use issued::Issued;
+pub use run_failure::RetryWithheld;
 pub use snapshot::{
     PendingActionBoundarySnapshot, PendingAskBoundarySnapshot, PendingAskTimeoutBoundarySnapshot,
     PendingTimerBoundarySnapshot, ShardPendingBoundarySnapshot,

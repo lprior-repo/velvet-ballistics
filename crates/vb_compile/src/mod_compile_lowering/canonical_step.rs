@@ -113,6 +113,7 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_step(
                     parent,
                 },
                 inputs: for_each_inputs,
+                handled: step.on_error.is_some(),
             },
             builder,
         )

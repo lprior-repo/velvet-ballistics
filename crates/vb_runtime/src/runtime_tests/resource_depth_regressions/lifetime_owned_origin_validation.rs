@@ -93,7 +93,8 @@ impl Drop for RestoreOriginClock {
 }
 
 #[test]
-fn recovery_lifetime_boundary_rejects_future_origin() -> proptest::test_runner::TestCaseResult {
+fn recovery_lifetime_boundary_takes_a_future_origin_as_no_time_used()
+-> proptest::test_runner::TestCaseResult {
     let now = 1_000;
     let run = vb_core::RunId::new(916);
     let (_directory, journal, _) =
@@ -105,24 +106,10 @@ fn recovery_lifetime_boundary_rejects_future_origin() -> proptest::test_runner::
         })?;
     let _restore = RestoreOriginClock;
     crate::shard::helpers::timer::install_wall_clock_millis_for_test(now);
-    proptest::prop_assert!(
-        matches!(
-            crate::recovery::validate_recovered_lifetime_at_wall_clock(
-                Some(&admission),
-                now.checked_add(1),
-            ),
-            Err(RuntimeError::RecoveryCannotResume { reason })
-                if reason == "budget_origin_future"
-        ),
-        "assertion failed: {}",
-        stringify!(matches!(
-            crate::recovery::validate_recovered_lifetime_at_wall_clock(
-                Some(&admission),
-                now.checked_add(1),
-            ),
-            Err(RuntimeError::RecoveryCannotResume { reason })
-                if reason == "budget_origin_future"
-        ))
+    let origin = now.checked_add(1);
+    proptest::prop_assert_eq!(
+        crate::recovery::validate_recovered_lifetime_at_wall_clock(Some(&admission), origin),
+        Ok(origin)
     );
     Ok(())
 }

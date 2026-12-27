@@ -6,7 +6,7 @@ use crate::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow};
 
 use super::super::{ReplayError, engine_to_replay_err};
 use super::concurrent_validation::check_for_each_capacity;
-use super::dispatch::replay_step_with_collect;
+use super::route::replay_step_with_collect;
 use super::types::{ReplayAction, ReplayCollectStates};
 
 fn first_success_can_continue(node: Option<&CompiledNode>, error: &ReplayError) -> bool {

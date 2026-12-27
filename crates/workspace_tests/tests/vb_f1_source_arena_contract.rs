@@ -147,19 +147,15 @@ fn full_prefix_and_numeric_loop_refuse_runtime_growth_at_capacity() -> TestResul
     };
     use vb_runtime::primitives::collect::CollectStates;
     let numeric = "version: velvet-ballistics/v1\nname: numeric_capacity\nwhen: {manual: {}}\nvars: {xs: [1, 2]}\nsteps:\n  - id: loop\n    repeat:\n      max_attempts: 1024\n      steps:\n        - id: work\n          set: {output: result, value: 'unique($vars.xs)'}\n  - id: done\n    finish: {result: '$vars.xs'}\n";
-    for (source, expected) in [
-        (
-            source_fields(512),
-            CoreError::BudgetExceeded {
-                budget: "max_slots",
-                limit: 1024,
-            },
-        ),
-        (numeric.to_owned(), CoreError::AllocationFailed),
-    ] {
+    let full = CoreError::BudgetExceeded {
+        budget: "max_slots",
+        limit: 1024,
+    };
+    for source in [source_fields(512), numeric.to_owned()] {
         let workflow = compile_workflow(source.as_bytes())?;
         let mut frame = new_run_frame(RunId::new(1), &workflow)?;
-        let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
+        // The compiler gives the numeric loop room for all its values, so hold it to the default.
+        let mut store = ValueStore::with_max_slots(vb_core::ResourceContract::DEFAULT.max_slots);
         if let Some(metadata) = workflow.source_metadata() {
             vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut store)?;
         }
@@ -185,7 +181,7 @@ fn full_prefix_and_numeric_loop_refuse_runtime_growth_at_capacity() -> TestResul
                 break;
             }
         }
-        try_assert_eq!(terminal, Some(Err(RuntimeEngineError::Core(expected))))?;
+        try_assert_eq!(terminal, Some(Err(RuntimeEngineError::Core(full.clone()))))?;
         try_assert_eq!(store.total_arena_count(), 1024)?;
         let before = store.checkpoint_v1();
         try_assert_eq!(

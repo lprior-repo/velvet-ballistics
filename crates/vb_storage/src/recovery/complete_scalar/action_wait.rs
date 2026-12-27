@@ -91,7 +91,7 @@ impl Driver<'_> {
             || input != *expected_input
             || node.output.slot() != Some(output)
             || ticket.attempt == 0
-            || ticket.run_attempt != self.active_run_attempt
+            || ticket.run_attempt != self.run_attempt()
             || ticket.capacity != expected_capacity
             || self.settled_retry_fence.is_some_and(|previous| {
                 ticket.seq.get() != self.frame.executed() || ticket.fencing_token <= previous
@@ -251,6 +251,7 @@ impl Driver<'_> {
             .and_then(|()| self.frame.mark_failed(step))
             .map_err(|e| invalid(step, e.to_string()))?;
         self.ask = None;
+        self.expired_ask = Some(step);
         self.active = None;
         Ok(())
     }

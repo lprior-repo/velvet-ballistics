@@ -25,7 +25,6 @@ fn at_once_rejection(errors: &crate::CompileErrors) -> bool {
             e,
             CompileError::StepFieldShape {
                 field: "for_each.at_once",
-                expected: "a positive concurrency upper bound",
                 ..
             }
         )
@@ -72,6 +71,12 @@ proptest! {
     ]) {
         let result = compile_workflow(for_each_source(at_once).as_bytes());
         match at_once {
+            Some(value) if value > 64 => {
+                let Err(errors) = result else {
+                    return Err(proptest::test_runner::TestCaseError::fail("at_once above the fanout limit must be refused"));
+                };
+                prop_assert!(at_once_rejection(&errors), "at_once {at_once:?} wrong diagnostic: {errors:?}");
+            }
             value if value != Some(0) => match result {
                 Ok(workflow) => prop_assert!(workflow.node_count() > 0),
                 Err(errors) => return Err(proptest::test_runner::TestCaseError::fail(format!(

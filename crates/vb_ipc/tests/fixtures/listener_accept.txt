@@ -1,5 +1,10 @@
-Accepted|Admit
-Broken|Stop
-Failed|Defer
-Interrupted|Again
-WouldBlock|Idle
+Accepted|0|Continue
+Accepted|1|Soon
+Broken|0|Stop
+Broken|1|Stop
+Failed|0|Later
+Failed|1|Later
+Interrupted|0|Continue
+Interrupted|1|Soon
+WouldBlock|0|Listen
+WouldBlock|1|Listen

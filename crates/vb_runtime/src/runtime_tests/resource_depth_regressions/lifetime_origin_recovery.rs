@@ -156,9 +156,6 @@ fn assert_public_origin_refusal(
     let reopened = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
     let _restore_clock = RestoreOriginClock;
     let recovery_clock = match expected_reason {
-        "budget_origin_future" => now
-            .checked_sub(1)
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("clock underflow"))?,
         "run_lifetime_expired" => now
             .checked_add(31 * 24 * 60 * 60 * 1_000)
             .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expired clock overflow"))?,

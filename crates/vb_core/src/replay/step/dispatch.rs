@@ -16,6 +16,7 @@ use super::reduce::{replay_reduce_finish, replay_reduce_next, replay_reduce_star
 use super::repeat::{
     replay_repeat_attempt, replay_repeat_check, replay_repeat_finish, replay_repeat_start,
 };
+use super::route::replay_step_with_collect;
 use super::together::{replay_together_branch, replay_together_join, replay_together_start};
 use super::types::{ReplayAction, ReplayCollectStartArgs, ReplayCollectStates, SuspensionKind};
 
@@ -28,7 +29,7 @@ pub fn replay_step(
     replay_step_with_collect(node, run, store, plan, &mut ReplayCollectStates::new())
 }
 
-pub fn replay_step_with_collect(
+pub(super) fn replay_node(
     node: &CompiledNode,
     run: &mut RunFrame,
     store: &mut ValueStore,

@@ -59,7 +59,8 @@ impl Shard {
         state: crate::shard::RunState,
         next_seq: vb_storage::EventSeq,
     ) -> RuntimeResult<()> {
-        if let Err(error) = self.reserve_run_budget(run, state.admission.as_ref()) {
+        if let Err(error) = self.reserve_run_budget(run, state.admission.as_ref(), &state.workflow)
+        {
             self.release_frame(state.frame);
             return Err(error);
         }

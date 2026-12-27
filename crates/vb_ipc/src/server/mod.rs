@@ -10,6 +10,7 @@ use vb_runtime::shard::{AskAnswer, AskTicket};
 use vb_runtime::trace::TraceEvent;
 
 mod connection_io;
+mod connection_policy;
 pub mod dispatch;
 pub mod error;
 pub mod handlers;
@@ -26,6 +27,9 @@ mod dispatch_model;
 
 #[cfg(test)]
 mod impl_tests;
+
+#[cfg(test)]
+mod event_tests;
 
 #[cfg(test)]
 mod reactor_tests;
@@ -57,7 +61,7 @@ pub struct IpcServer {
     socket_path: std::path::PathBuf,
     socket_identity: (u64, u64),
     poll: mio::Poll,
-    listener: mio::net::UnixListener,
+    listener: std::os::unix::net::UnixListener,
     events: mio::Events,
     clients: std::collections::HashMap<usize, ClientConnection>,
     next_token: usize,
@@ -66,6 +70,7 @@ pub struct IpcServer {
     shutdown_requested: bool,
     idle_timeout: std::time::Duration,
     rejected_clients: u64,
+    displaced_clients: u64,
     last_client_error: Option<IpcServerError>,
     #[cfg(test)]
     test_poll_result: Option<Result<bool, IpcServerError>>,

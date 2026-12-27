@@ -82,20 +82,18 @@ pub(super) fn failure_handler(
     (handler == *started).then_some(handler)
 }
 
-pub(super) fn wait_failure_handler(
+pub(super) fn routes_wait_failure(
     plan: &CompiledWorkflow,
     step: StepIdx,
     failed_at: EventSeq,
     next: Option<&E>,
-) -> Option<StepIdx> {
-    let node = plan.node(step)?;
-    if !matches!(node.kind, K::WaitUntil { .. } | K::WaitEvent { .. }) {
-        return None;
-    }
-    let handler = node.routing.error.handler()?;
-    matches!(next?, E::StepStarted { step: started, attempt: 1, seq, .. }
-        if *started == handler && adjacent(failed_at, *seq))
-    .then_some(handler)
+) -> bool {
+    let handler = plan
+        .node(step)
+        .filter(|node| matches!(node.kind, K::WaitUntil { .. } | K::WaitEvent { .. }))
+        .and_then(|node| node.routing.error.handler());
+    matches!(next, Some(E::StepStarted { step: started, attempt: 1, seq, .. })
+        if Some(*started) == handler && adjacent(failed_at, *seq))
 }
 
 pub(super) fn is_timed_wait(plan: &CompiledWorkflow, step: StepIdx) -> bool {

@@ -8,7 +8,7 @@ impl Shard {
         if let Some(tenant) = recovered_tenant {
             attach_recovered_tenant(state, tenant);
         }
-        self.reserve_run_budget(run, state.admission.as_ref())
+        self.reserve_run_budget(run, state.admission.as_ref(), &state.workflow)
     }
 }
 

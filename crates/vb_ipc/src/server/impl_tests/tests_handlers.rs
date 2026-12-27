@@ -1,7 +1,7 @@
 use super::impl_::MAX_CLIENTS;
 
 #[test]
-fn poll_rejects_extra_client_without_stopping_when_at_capacity()
+fn poll_admits_extra_client_without_stopping_when_at_capacity()
 -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("max_clients");
     let _cleanup = CleanupPath(&path);
@@ -18,8 +18,12 @@ fn poll_rejects_extra_client_without_stopping_when_at_capacity()
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
     proptest::prop_assert_eq!(result, Ok(true));
     proptest::prop_assert_eq!(server.client_count(), MAX_CLIENTS);
-    proptest::prop_assert_eq!(server.rejected_clients(), 1);
-    proptest::prop_assert_eq!(extra.read(&mut [0; 1])?, 0);
+    proptest::prop_assert_eq!(server.rejected_clients(), 0);
+    proptest::prop_assert_eq!(server.displaced_clients(), 1);
+    let waiting = extra.read(&mut [0; 1]);
+    proptest::prop_assert!(waiting.is_err_and(|e| e.kind() == std::io::ErrorKind::WouldBlock));
+    let idlest = clients.swap_remove(0);
+    proptest::prop_assert_eq!(idlest?.read(&mut [0; 1])?, 0);
     Ok(())
 }
 

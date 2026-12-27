@@ -14,6 +14,9 @@ use vb_runtime::{runtime::Runtime, shard::ShardConfig};
 
 type Check<T = ()> = Result<T, TestCaseError>;
 
+#[path = "connection_tests.rs"]
+mod connection_tests;
+
 mod reactor_model {
     include!("reactor_model.rs");
 }
@@ -163,21 +166,21 @@ fn fragmented_prefix(clock: &Clock<'_>, reactor: &mut Reactor, magic: &[u8]) -> 
     let (prefix, rest) = magic
         .split_at_checked(2)
         .ok_or_else(|| TestCaseError::fail("missing magic prefix"))?;
-    active.write_all(prefix)?;
-    reactor.turn(Some(1))?;
-    reactor.partial(prefix, MagicValidationState::AwaitingMagic, now())?;
+    reactor.turn(None)?;
     reactor.remaining(10)?;
 
     clock.advance_to(9)?;
-    let progress = now();
-    active.write_all(rest)?;
+    let begun = now();
+    active.write_all(prefix)?;
     reactor.turn(Some(1))?;
-    reactor.partial(magic, MagicValidationState::MagicValidated, progress)?;
+    reactor.partial(prefix, MagicValidationState::AwaitingMagic, begun)?;
     reactor.remaining(1)?;
 
     clock.advance_to(10)?;
     reactor.remaining(0)?;
-    reactor.turn(None)?;
+    active.write_all(rest)?;
+    reactor.turn(Some(1))?;
+    reactor.partial(magic, MagicValidationState::MagicValidated, begun)?;
     prop_assert_eq!(
         reactor.server.client_count(),
         1,
@@ -188,7 +191,7 @@ fn fragmented_prefix(clock: &Clock<'_>, reactor: &mut Reactor, magic: &[u8]) -> 
 
     clock.advance_to(18)?;
     reactor.turn(Some(1))?;
-    reactor.partial(magic, MagicValidationState::MagicValidated, progress)?;
+    reactor.partial(magic, MagicValidationState::MagicValidated, begun)?;
     reactor.remaining(1)?;
     no_reply(&mut active)?;
     Ok(active)

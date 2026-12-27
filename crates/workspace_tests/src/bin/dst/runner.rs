@@ -22,6 +22,8 @@ const RUNTIME_ARGS: &[&str] = &[
     "timer_wheel_dst",
     "--test",
     "aggregate_admission_dst",
+    "--test",
+    "durable_retry_attempt_resume",
 ];
 pub(super) fn root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
@@ -409,6 +411,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "--test=dst_ingress",
             "--test=runtime_fjall_pending_action_recovery",
             "--test=quality_labs_replay",
+            "--test=handled_failure_crash_matrix",
         ],
         &[],
     )?;
@@ -430,6 +433,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "engine::run_loop::tests::",
             "frame::slot_model::frame_slots_replay_tlc_edges",
             "frame::reuse_model::frame_reuse_replays_tlc_edges",
+            "lane_rearm_replays_tlc_decisions",
             "engine::step::tests_state::step_once_signal_maps_to_correct_state",
             "frame::tests_and_verification::tests::checked_state_writes_only_change_the_requested_cell_on_success",
             "frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges",
@@ -470,6 +474,12 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "handle_ask_answer_batch_append_failures_leave_no_partial_rows",
             "commit_boundary_census_",
             "retry_dst::",
+            "terminal_commit_replays_tlc_commits",
+            "delivery_model_replays_tlc_settlements",
+            "tick_turns_replay_every_tlc_tick_on_a_real_shard",
+            "tick_row_budget_replays_tlc_rows",
+            "value_ledger_replays_tlc_rows",
+            "shutdown_drain_replays_every_tlc_ending",
             "await_deadline_tests::",
             "private_timer_registration_append_refusal_preserves_old_and_peer_then_retries_once",
         ],
@@ -493,7 +503,11 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
     run.passed.record(&wait_sim.log);
     run.test(
         "vb_storage",
-        &["--test=stale_batch", "--test=frame_hydration_model"],
+        &[
+            "--test=stale_batch",
+            "--test=frame_hydration_model",
+            "--test=startup_discovery_replay",
+        ],
         &[],
     )?;
     run.test(
@@ -550,6 +564,8 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         &[
             "ipc_restart_tests::ask_boundary::",
             "ipc_authority_replays_all_tlc_service_decisions",
+            "startup_decisions_match_the_tlc_rows",
+            "replay_accepts_exactly_the_histories_the_repeat_plan_produces",
         ],
     )?;
     run.test(
@@ -569,6 +585,8 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "reactor_model_replays_tlc_io",
             "header_model_replays_tlc_precedence",
             "ipc_dispatch_replays_tlc_inputs",
+            "accept_decisions_match_the_tlc_rows",
+            "connection_decisions_match_the_tlc_rows",
             "ingress::model::memory_ingress_replays_tlc_edges",
         ],
     )?;

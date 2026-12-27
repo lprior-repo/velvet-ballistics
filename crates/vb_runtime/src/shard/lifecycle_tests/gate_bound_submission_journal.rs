@@ -104,7 +104,7 @@ impl RuntimeJournal for BoundJournal {
         &self,
         record: BoundGateOutcomeRecord,
         _seq: vb_storage::EventSeq,
-        run_failed: RuntimeJournalEvent,
+        failure: &[RuntimeJournalEvent],
     ) -> RuntimeResult<()> {
         if self.reject_failing_run.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(RuntimeError::UnsupportedOperation {
@@ -115,7 +115,7 @@ impl RuntimeJournal for BoundJournal {
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?
             .push(record);
-        self.append(run_failed)
+        self.append_sequenced_batch(failure, _seq)
     }
 
     fn append_gate_opened_bound_strict(

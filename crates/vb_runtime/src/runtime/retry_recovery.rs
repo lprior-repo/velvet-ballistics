@@ -4,12 +4,38 @@ use crate::run_checkpoint::RunCheckpointV1;
 use vb_storage::{JournalEvent, retry_timer::RetryTimerV1};
 #[path = "retry_recovery/validation.rs"]
 mod validation;
-use validation::{retry_action_boundary, validate_checkpoint_binding, validate_failed_prefix};
+use validation::{
+    retry_action_boundary, validate_checkpoint_admission, validate_checkpoint_binding,
+    validate_failed_prefix,
+};
 
 fn invalid(reason: &str) -> RuntimeError {
     RuntimeError::Recovery {
         error: format!("retry timer: {reason}"),
     }
+}
+
+/// Binds an operator retry checkpoint to the plan and the admission of its run.
+pub(super) fn validate_operator_checkpoint(
+    run: RunId,
+    checkpoint: &RunCheckpointV1,
+    prefix: &RecoveryPrefixEvidence,
+    recovered: &RecoveryArtifactWorkflow,
+) -> RuntimeResult<()> {
+    checkpoint
+        .validate_against(
+            &recovered.workflow,
+            prefix.admission.artifact_digest(),
+            &recovered.artifact.action_contracts,
+        )
+        .map_err(|error| RuntimeError::Recovery {
+            error: format!("retry checkpoint: {error}"),
+        })?;
+    let admission = checkpoint
+        .admission
+        .as_ref()
+        .ok_or_else(|| invalid("admission missing"))?;
+    validate_checkpoint_admission(run, prefix, recovered, admission)
 }
 
 pub(super) enum TimerRecovery {
@@ -104,7 +130,7 @@ impl Runtime {
         }
         Ok(Some(
             crate::recovery::RuntimeRecoveryProduct::cannot_resume_with_reason(
-                retry_checkpoint_summary(&prefix.events, &recovered.workflow)?,
+                retry_checkpoint_summary(prefix, &recovered.workflow)?,
                 "execution_accounting_unproven",
             ),
         ))
@@ -295,6 +321,7 @@ fn build_retry_timer_parts(
         next_seq: context.prefix.next_seq,
         collect_states: context.restored.collect_states,
         boundary: context.boundary,
+        run_attempt: context.restored.checkpoint.run_attempt,
         retry_checkpoint: Some(context.restored.checkpoint),
         restored_store: None,
         open_gates: context.restored.open_gates,
@@ -305,13 +332,20 @@ fn build_retry_timer_parts(
         recovered_journal_bytes_written: Some(context.metadata.journal_bytes),
         recovered_issued: crate::shard::issued_in(&context.prefix.events),
         recovered_tenant: context.metadata.tenant,
+        recovered_fencing_token: Some(crate::recovery::recover_highest_fencing_token(
+            &context.prefix.events,
+        )),
     })
 }
 
 fn retry_checkpoint_summary(
-    events: &[JournalEvent],
+    prefix: &RecoveryPrefixEvidence,
     workflow: &CompiledWorkflow,
 ) -> RuntimeResult<vb_storage::recovery::RecoveryRuntimeSummary> {
+    let events = prefix.events.as_slice();
+    if prefix.timer_rows_replayed {
+        return Ok(vb_storage::recovery::summarize_replayed_events(events));
+    }
     vb_storage::recovery::replay::summary::derive::recover_checkpoint_prefix_summary(
         events, workflow,
     )
@@ -325,18 +359,29 @@ fn retry_timer_metadata(
     workflow: &CompiledWorkflow,
 ) -> RuntimeResult<RetryTimerMetadata> {
     Ok(RetryTimerMetadata {
-        summary: retry_checkpoint_summary(&prefix.events, workflow)?,
+        summary: retry_checkpoint_summary(prefix, workflow)?,
         journal_bytes: crate::recovery::recover_journal_bytes_written(&prefix.events)?,
         tenant: crate::recovery::hydrate_run_tenant(&prefix.events),
     })
+}
+
+/// The rows before the failure that the latest retry timer waits on.
+pub(super) fn rows_before_timer(prefix: &RecoveryPrefixEvidence) -> Option<&[JournalEvent]> {
+    let failure = latest_retry_timer_index(prefix)?.checked_sub(1)?;
+    prefix.events.get(..failure)
 }
 
 fn latest_retry_timer_index(prefix: &RecoveryPrefixEvidence) -> Option<usize> {
     if crate::recovery::run_is_currently_terminal(&prefix.events) {
         return None;
     }
+    // An operator retry retires the timers of the attempt before it.
     prefix
         .events
         .iter()
-        .rposition(|event| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
+        .enumerate()
+        .rev()
+        .take_while(|(_, event)| !matches!(event, JournalEvent::RetryCheckpoint { .. }))
+        .find(|(_, event)| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
+        .map(|(index, _)| index)
 }

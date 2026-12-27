@@ -123,20 +123,25 @@ fn at_once_two_selects_concurrent_profile_and_geometry() -> Result<(), String> {
     Ok(())
 }
 
+/// A bound the engine cannot honour is refused, never lowered in silence.
 #[test]
-fn raw_at_once_stays_in_digest_while_capacity_clamps_to_contract() -> Result<(), String> {
-    let trimmed = compile(&source(Some("65"))).map_err(|errors| format!("{errors:?}"))?;
-    let raw_max = compile(&source(Some("4294967295"))).map_err(|errors| format!("{errors:?}"))?;
-
-    check_assert_ne!(trimmed.digest(), raw_max.digest());
-    for workflow in [&trimmed, &raw_max] {
-        check_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-        let start = find(workflow, |kind| {
-            matches!(kind, CompiledNodeKind::ForEachConcurrentStart { .. })
-        })
-        .ok_or("missing concurrent start")?;
-        let (_, at_once, _, _) = concurrent_start(start).ok_or("start kind")?;
-        check_assert_eq!(at_once, 64);
+fn at_once_above_the_limit_is_refused_and_the_limit_itself_is_kept() -> Result<(), String> {
+    let largest = compile(&source(Some("64"))).map_err(|errors| format!("{errors:?}"))?;
+    let start = find(&largest, |kind| {
+        matches!(kind, CompiledNodeKind::ForEachConcurrentStart { .. })
+    })
+    .ok_or("missing concurrent start")?;
+    let (_, at_once, _, _) = concurrent_start(start).ok_or("start kind")?;
+    check_assert_eq!(at_once, 64);
+    for refused in ["65", "4294967295"] {
+        let Err(errors) = compile(&source(Some(refused))) else {
+            return Err(format!("at_once {refused} must be refused"));
+        };
+        check_condition!(matches!(
+            errors.0.as_slice(),
+            [vb_compile::CompileError::StepFieldShape { field, .. }]
+                if *field == "for_each.at_once"
+        ));
     }
     Ok(())
 }

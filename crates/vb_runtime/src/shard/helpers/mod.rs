@@ -126,6 +126,7 @@ pub use action::{
     normalize_scheduled_ticket, record_scheduled_attempt, validate_action_completion,
 };
 pub use error_handler::find_error_handler_for_failure;
+pub(crate) use retry::scheduled_ticket;
 pub use retry::{record_retry_attempt, retry_metadata_exists, retry_policy_after_action};
 pub use timer::{
     advance_after_timer_fire, submission_time, timer_registration_required, validate_timer_fire,
