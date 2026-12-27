@@ -199,11 +199,13 @@ fn write_taint_no_panic_initialized() {
 
 #[kani::proof]
 fn slot_count_edge_cases() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count <= 1);
-
-    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, slot_count);
-    kani::assert(frame.is_ok(), "slot_count 0 and 1 are valid");
+    // Enumerate both edge lengths so frame allocation has a concrete size.
+    let empty = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 0);
+    let single = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1);
+    kani::assert(
+        empty.is_ok() && single.is_ok(),
+        "slot_count 0 and 1 are valid",
+    );
 }
 
 #[kani::proof]
@@ -228,6 +230,8 @@ fn write_slot_with_taint_atomic() {
         result.is_ok(),
         "write_slot_with_taint succeeds for valid slot",
     );
+    assert!(matches!(frame.read_slot(slot), Ok(actual) if *actual == value));
+    assert!(matches!(frame.read_taint(slot), Ok(actual) if actual == taint));
 }
 
 #[kani::proof]
