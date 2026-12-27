@@ -13,9 +13,27 @@ use vb_core::value::SlotValue;
 use crate::error::RuntimeError;
 use crate::runtime::Runtime;
 use crate::shard::timer_wheel::TimerEntry;
-use crate::shard::{AskAnswer, AskTicket, PendingTimerKind, ShardConfig};
+use crate::shard::{AskAnswer, AskTicket, PendingTimerKind, Shard, ShardConfig};
 use vb_core::ids::StepIdx;
 use vb_core::value::Taint;
+
+// Selecting the artifact backend reaches Fjall's crossbeam_epoch::HANDLE
+// thread-local during Kani code generation (#5101), even with a volatile
+// journal. Inject the relaxed in-memory store directly into the real shard
+// constructor. These routing checks never load an artifact or drive a run.
+fn build_in_memory_shard(
+    config: ShardConfig,
+    journal: crate::journal::SharedRuntimeJournal,
+    quota: crate::quota::SharedQuotaLedger,
+) -> crate::RuntimeResult<Shard> {
+    assert!(matches!(config.policy, vb_core::RuntimePolicy::Relaxed));
+    Shard::new_with_shared_quota(
+        config,
+        journal,
+        crate::admission::AlwaysPresentArtifactStore::shared(),
+        quota,
+    )
+}
 
 // Exercise single and multiple shards, including non-power-of-two routing.
 // No command is queued before a lookup. One queue slot suffices for the
@@ -69,6 +87,7 @@ fn make_answer(run: RunId) -> AskAnswer {
 // Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
 #[kani::unwind(8)]
 fn kani_sxkz6_answer_ask_unknown_run_returns_not_found() {
     let (runtime, _) = small_runtime();
@@ -85,6 +104,7 @@ fn kani_sxkz6_answer_ask_unknown_run_returns_not_found() {
 // Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
 #[kani::unwind(8)]
 fn kani_sxkz6_list_events_unknown_run_returns_not_found() {
     let (runtime, _) = small_runtime();
@@ -100,6 +120,7 @@ fn kani_sxkz6_list_events_unknown_run_returns_not_found() {
 // Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
 #[kani::unwind(8)]
 fn kani_sxkz6_take_inspect_unknown_run_returns_not_found() {
     let (mut runtime, _) = small_runtime();
@@ -115,6 +136,7 @@ fn kani_sxkz6_take_inspect_unknown_run_returns_not_found() {
 // Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
 #[kani::unwind(8)]
 fn kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found() {
     let (runtime, _) = small_runtime();
@@ -130,6 +152,7 @@ fn kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found() {
 // Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
 #[kani::unwind(8)]
 fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
     let (runtime, _) = small_runtime();
@@ -151,6 +174,7 @@ fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
 // Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
 #[kani::unwind(8)]
 fn kani_sxkz6_shard_index_bounded() {
     let (runtime, count) = small_runtime();
@@ -185,6 +209,7 @@ fn observed_home(runtime: &Runtime, count: u32, run: RunId) -> u32 {
 // Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
 #[kani::unwind(8)]
 fn kani_sxkz6_shard_index_determinism() {
     let count = u32::from(kani::any::<u8>() % 4) + 1;
