@@ -17,6 +17,7 @@ vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	153.88	no
 vb_core	kani_taint::join_taint_commutative	155.46	no
 vb_core	kani_taint::join_taint_ge_first_arg	246.9	no
 vb_core	kani_taint::join_taint_ge_second_arg	88.65	no
+vb_core	kani_taint::join_taint_idempotent	284.68	no
 vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	149	no
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds	146.59	no
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_zero_returns_non_finite_float	287.35	no
@@ -30,7 +31,14 @@ vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_eq_never_panics	80.73	no
 vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_neg_never_panics	416.39	no
 vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_not_never_panics	349.14	no
 vb_ipc	bounded::capacity_contract	119.78	no
+vb_ipc	kani_flag_validation::differential_model_matches_production	215.6	no
+vb_ipc	kani_flag_validation::differential_zero_mask_consistency	120.48	no
+vb_ipc	kani_flag_validation::flag_validate_small_mask	134.92	no
+vb_ipc	kani_flag_validation::flag_validate_zero_mask	70.27	no
+vb_ipc	kani_flag_validation::reserved_bits_all_commands	174.25	no
 vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no
+vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	61.42	no
+vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no
 vb_runtime	kani_admission_store::missing_store_preserves_lookup_digest	210.53	no
 vb_runtime	kani_admission_store::presence_only_store_carries_no_verified_evidence	432.99	no
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::check_capability_harness	309.51	no
@@ -40,6 +48,7 @@ vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_ru
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_failure_rollback	63.16	no
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	59.61	no
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	68.34	no
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no
 vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no
 vb_storage	kani_record_kind::check_all_existing_kinds_known	160.76	no
 vb_storage	kani_record_kind::check_ask_timed_out_kind_id	173.09	no
@@ -48,6 +57,9 @@ vb_storage	kani_record_kind::check_journal_family_exhaustive	433.96	no
 vb_storage	kani_record_kind::check_kind_28_validate_known_kind	193.35	no
 vb_storage	kani_record_kind::check_kind_29_journal_family	161.86	no
 vb_storage	kani_record_kind::check_kind_29_known	121.93	no
+vb_storage	kani_record_kind::check_replay_contiguity_with_killed	583.73	no
+vb_storage	kani_record_kind::check_replay_sequence_gap_detection	514.66	no
+vb_storage	kani_record_kind::check_runkilled_fields_preserved	140.16	no
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	88.55	no
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	107.27	no
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_root_oob_rejected	191.27	no
@@ -57,6 +69,7 @@ vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_parts_
 vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	45.93	no
 vb_validate	verification::kani_idempotency_contract::decision_table_ok_branch	71.56	no
 vb_validate	verification::kani_idempotency_contract::kani_decision_001_all_combinations	50.89	no
+vb_validate	verification::kani_schema::step_doc_field_names_matches_input	43.3	no
 vb_validate	verification::kani_schema::validate_trigger_deterministic	519.69	no
 vb_validate	verification::kani_schema::validate_version_handles_empty_doc	88.72	no
 vb_validate	verification::kani_schema::workflow_doc_from_pairs_preserves_count	37.13	no
