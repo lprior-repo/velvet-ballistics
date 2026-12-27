@@ -95,9 +95,12 @@ impl RuntimeJournal for SingleEventPort {
 fn kani_ask_answer_slot_written_failure_skip_ask_answered() {
     let answer = answer();
     let events = Shard::ask_answer_journal_events(answer.ticket.run(), answer, Vec::new());
-    let result = SingleEventPort.append_sequenced_batch(&events, EventSeq::new(kani::any()));
+    // Retain the result instead of traversing recursive storage error destructors.
+    let result = std::mem::ManuallyDrop::new(
+        SingleEventPort.append_sequenced_batch(&events, EventSeq::new(kani::any())),
+    );
     assert!(matches!(
-        result,
+        &*result,
         Err(RuntimeError::UnsupportedOperation {
             operation: "runtime_journal_batch_append"
         })
