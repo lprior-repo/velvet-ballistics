@@ -14,6 +14,9 @@ use vb_core::value::ConstValue;
 use vb_core::workflow::{CompiledNodeKind as Kind, node};
 
 #[kani::proof]
+// Two nodes plus the loop exit. The contract and collected Do ID
+// slices contain at most one entry and the capability slice is empty.
+#[kani::unwind(3)]
 fn kani_gate_12_do_to_contract() {
     let contract = contract();
     let action: ActionId = kani::any();
@@ -43,13 +46,17 @@ fn kani_gate_12_do_to_contract() {
         assert!(result.is_ok());
     } else {
         assert!(
-            matches!(result,Err(ValidationError::ActionContractMissing {action_id,node_index:0}) if action_id==usize::from(action.get()))
+            matches!(result, Err(ValidationError::ActionContractMissing { action_id, node_index: 0 })
+                if action_id == usize::from(action.get()))
         );
     }
     std::mem::forget(parts);
 }
 
 #[kani::proof]
+// One node and one contract, each with its final iterator check.
+// Both the Do ID and capability slices are empty.
+#[kani::unwind(2)]
 fn kani_gate_12_contract_to_do() {
     let contract = contract();
     let mut parts = workflow_parts_with_accessors(Box::new([]), 1, 0);
@@ -64,7 +71,8 @@ fn kani_gate_12_contract_to_do() {
     let result =
         validate_gate_12_action_contract_completeness(&parts, std::slice::from_ref(&contract));
     assert!(
-        matches!(result,Err(ValidationError::ActionContractOrphan{action_id}) if action_id==usize::from(contract.id.get()))
+        matches!(result, Err(ValidationError::ActionContractOrphan { action_id })
+            if action_id == usize::from(contract.id.get()))
     );
     std::mem::forget(parts);
 }
