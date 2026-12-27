@@ -162,6 +162,39 @@ fn reservation(source: &str, proof: &str) -> Check {
     Ok(())
 }
 
+/// The walk over handlers asks the proved `chain_step`; the write puts the step to Pending.
+fn handler_walk_is_bound(rearm: &Path) -> Result<bool, Box<dyn std::error::Error>> {
+    let walk: syn::Block = syn::parse_quote!({
+        let mut current = failed;
+        for _ in 0..plan.node_count() {
+            let Some(handler) = plan
+                .node(current)
+                .and_then(|node| node.routing.error.handler())
+            else {
+                return Ok(false);
+            };
+            match chain_step(owns(current, handler), self.step_state(handler)?) {
+                ChainStep::Recovered => return Ok(true),
+                ChainStep::Follow => current = handler,
+                ChainStep::Unrecovered => return Ok(false),
+            }
+        }
+        Ok(false)
+    });
+    let write: syn::Block = syn::parse_quote!({
+        let state = self
+            .states
+            .get_mut(step.as_usize())
+            .ok_or(CoreError::StepStateOutOfBounds { step })?;
+        *state = StepState::Pending;
+        Ok(())
+    });
+    Ok(
+        terminal::method_on(rearm, "RunFrame", "recovered_by_handler")? == walk.stmts
+            && terminal::method_on(rearm, "RunFrame", "rearm")? == write.stmts,
+    )
+}
+
 fn frame(caller: &Path, proof: &str) -> Check {
     let parent = syn::parse_file(&fs::read_to_string(caller)?)?;
     let include: syn::Item = syn::parse_quote!(include!("frame/parts/impl_004_state_machines.rs"););
@@ -188,42 +221,28 @@ fn frame(caller: &Path, proof: &str) -> Check {
             return Err(unauthorized());
         }
     };
-    let advance: syn::Stmt = syn::parse_quote! {
-        if !super::rearm_bounds::advances(current.get(), handler.get(), control.get()) {
-            return Err(unauthorized());
-        }
-    };
     let expected_validation: syn::Block = syn::parse_quote!({
         let Some(region) = plan.loop_region(control) else {
             return Err(unauthorized());
         };
         #owner
-        let mut current = failed;
-        for _ in 0..plan.node_count() {
-            let Some(handler) = plan.node(current).and_then(|node| node.routing.error.handler()) else {
-                return Err(unauthorized());
-            };
-            #advance
-            match self.step_state(handler)? {
-                StepState::Succeeded => return Ok(()),
-                StepState::Failed => current = handler,
-                _ => return Err(unauthorized()),
-            }
+        let recovered = self.recovered_by_handler(plan, failed, |step, handler| {
+            super::rearm_bounds::advances(step.get(), handler.get(), control.get())
+        })?;
+        if recovered {
+            Ok(())
+        } else {
+            Err(unauthorized())
         }
-        Err(unauthorized())
     });
     let expected_mutation: syn::Block = syn::parse_quote!({
         self.validate_handled_failure_rearm(plan, control, failed)?;
-        let state = self
-            .states
-            .get_mut(failed.as_usize())
-            .ok_or(CoreError::StepStateOutOfBounds { step: failed })?;
-        *state = StepState::Pending;
-        Ok(())
+        self.rearm(failed)
     });
     if validation != expected_validation.stmts
         || terminal::method_on(&rearm, "RunFrame", "rearm_handled_failure")?
             != expected_mutation.stmts
+        || !handler_walk_is_bound(&rearm)?
     {
         return Err("ERROR: frame rearm guard wiring mismatch".into());
     }
