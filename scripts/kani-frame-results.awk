@@ -122,14 +122,14 @@ $1 == "-" && $2 == "Description:" {
 }
 /^VERIFICATION:-/ { if ($0 != "VERIFICATION:- SUCCESSFUL") bad = 1; passed[harness]++ }
 /^Complete - / {
-    count = length(expected)
+    count = 1
     if ($0 != "Complete - " count " successfully verified harnesses, 0 failures, " count " total.") bad = 1
     complete++
 }
 END {
     for (key in required) if (seen[key] != 1) bad = 1
     for (h in headers) if (headers[h] != 1 || passed[h] != 1) bad = 1
-    if (length(headers) != length(expected) || complete != 1) bad = 1
+    if (length(headers) != length(expected) || complete != length(expected)) bad = 1
     if (bad) print "Incomplete or unsuccessful Kani transition properties" > "/dev/stderr"
     exit bad
 }

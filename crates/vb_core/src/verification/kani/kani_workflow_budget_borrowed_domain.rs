@@ -38,6 +38,9 @@ fn slice_step_valid(step: Option<StepIdx>, count: usize) -> bool {
 }
 
 #[kani::proof]
+// Kani #5101. The traversal uses fixed map seeds and proves no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+// The focused domain has at most two nodes and two outgoing edges per node.
 #[kani::unwind(6)]
 fn focused_domain_enum_and_slice_are_equivalent() {
     let nodes = match kani::any::<u8>() {
@@ -55,6 +58,9 @@ fn focused_domain_enum_and_slice_are_equivalent() {
     let borrowed = focused_slice_domain(nodes, inputs.entry());
     assert_eq!(old, borrowed, "enum and borrowed-slice domains must agree");
 
+    if borrowed {
+        check_admission(nodes, inputs.entry(), inputs.contract());
+    }
     kani::cover!(nodes.is_empty(), "equivalence includes zero nodes");
     kani::cover!(nodes.len() == 1, "equivalence includes one node");
     kani::cover!(nodes.len() == 2, "equivalence includes two nodes");
@@ -135,4 +141,23 @@ fn focused_domain_enum_and_slice_are_equivalent() {
             .any(|node| matches!(node.kind, CompiledNodeKind::SetConst { .. })),
         "unsupported kind rejection is reachable"
     );
+}
+
+pub(super) fn check_admission(
+    nodes: &[CompiledNode],
+    entry: StepIdx,
+    contract: &crate::workflow::ResourceContract,
+) {
+    use crate::budget::{BudgetTraversalError, WholeWorkflowBudget};
+    let result = WholeWorkflowBudget::compute_budget_local(nodes, entry, contract);
+    if nodes.is_empty() {
+        assert!(
+            matches!(result, Err(BudgetTraversalError::EntryOutOfBounds {entry: invalid}) if invalid==entry)
+        );
+    } else {
+        assert!(
+            result.is_ok(),
+            "focused nonempty workflow has a valid entry and bounded edges"
+        );
+    }
 }

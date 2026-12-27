@@ -1,175 +1,133 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-
-use vb_core::engine::EngineSignal;
-use vb_core::errors::EngineError;
+use crate::primitives::together::{together_branch, together_join, together_start};
+use std::mem::ManuallyDrop;
+use vb_core::EngineSignal;
 use vb_core::frame::RunFrame;
-use vb_core::ids::{RunId, SlotIdx, StepIdx};
+use vb_core::ids::{BranchCount, BranchIdx, RunId, SlotIdx, StepIdx};
 use vb_core::value::SlotValue;
 use vb_core::value_store::ValueStore;
 
-use crate::primitives::together::{together_branch, together_join, together_start};
-
-fn make_test_frame(slots: u16) -> Result<RunFrame, EngineError> {
-    RunFrame::new(RunId::new(0), StepIdx::new(0), 10, slots).map(|mut f| {
-        f.set_max_parallel_in_flight(256);
-        f
-    })
+// All proofs use ten steps, up to eight branches, and two slots. The
+// eleven-iteration bound includes the exit guard for the longest loop.
+fn frame() -> RunFrame {
+    let Ok(mut run) = RunFrame::new(RunId::new(kani::any()), StepIdx::ZERO, 10, 2) else {
+        panic!("ten-step frame")
+    };
+    run.set_max_parallel_in_flight(u16::MAX);
+    run
 }
 
-
 #[kani::proof]
-#[kani::unwind(30)]
+#[kani::unwind(11)]
 fn kani_together_ordering() {
-    let branch_count: u8 = kani::any();
-    kani::assume(branch_count >= 1);
-    kani::assume(branch_count <= 8);
-
+    let mut run = frame();
     let mut store = ValueStore::new();
-    let mut run = match make_test_frame(5) {
-        Ok(r) => r,
-        Err(_) => return,
+    // The ten-step fixture has eight branch entries between start and join.
+    let branches = [
+        StepIdx::new(1),
+        StepIdx::new(2),
+        StepIdx::new(3),
+        StepIdx::new(4),
+        StepIdx::new(5),
+        StepIdx::new(6),
+        StepIdx::new(7),
+        StepIdx::new(8),
+    ];
+    let count = kani::any::<u8>() % 9;
+    let Some(slice) = branches.get(..usize::from(count)) else {
+        panic!("bounded branch count")
     };
-
-    let mut branches: Vec<StepIdx> = Vec::with_capacity(branch_count as usize);
-    for i in 0..branch_count {
-        branches.push(StepIdx::new((i + 1) as u16));
-    }
-
-    let join_step = StepIdx::new(0);
-    let output_slot = SlotIdx::new(4);
-
-    match together_start(
+    let result = together_start(
         &mut run,
         &mut store,
-        &branches,
-        join_step,
-        Some(output_slot),
-    ) {
-        Ok(signal) => match signal {
-            EngineSignal::Continue => {
-                assert_eq!(
-                    run.pc(),
-                    branches[0],
-                    "together_start must jump to first branch (declaration order)"
-                );
-            }
-            _ => {
-            }
-        },
-        Err(_) => {
-        }
-    }
-
-    kani::cover!(branch_count == 1);
-    kani::cover!(branch_count > 1);
-    kani::cover!(branch_count == 8);
-}
-
-#[kani::proof]
-fn kani_together_branch_first_branch() {
-    let mut store = ValueStore::new();
-    let mut run = match make_test_frame(5) {
-        Ok(r) => r,
-        Err(_) => return,
-    };
-
-    let accumulator = SlotIdx::new(3);
-    let output_slot = SlotIdx::new(4);
-    let entry = StepIdx::new(1);
-    let join_step = StepIdx::new(9);
-
-    match together_branch(
-        &mut run,
-        &mut store,
-        vb_core::ids::BranchIdx::new(0),
-        entry,
-        join_step,
-        accumulator,
-        Some(output_slot),
-    ) {
-        Ok(signal) => match signal {
-            EngineSignal::Continue => {
-                assert_eq!(
-                    run.pc(),
-                    entry,
-                    "first branch must jump to entry without accumulation"
-                );
-            }
-            _ => {}
-        },
-        Err(_) => {}
-    }
-
-    kani::cover!(true, "first_branch_without_accumulation_path");
-    kani::cover!(run.pc() == entry, "first_branch_jumps_to_entry");
-}
-
-#[kani::proof]
-fn kani_together_join_pif_reduction() {
-    let mut store = ValueStore::new();
-    let mut run = match make_test_frame(5) {
-        Ok(r) => r,
-        Err(_) => return,
-    };
-
-    run.set_max_parallel_in_flight(256);
-    let initial_pif: u16 = kani::any();
-    kani::assume(initial_pif >= 1);
-    kani::assume(initial_pif <= 8);
-
-    let acc_list = vec![SlotValue::I64(1), SlotValue::I64(2)];
-    let acc_list_id = store
-        .insert_list(acc_list.into_boxed_slice())
-        .expect("insert acc list");
-    let accumulator = SlotIdx::new(3);
-    run.write_slot(accumulator, SlotValue::List(acc_list_id))
-        .expect("write accumulator");
-
-    let output_slot = SlotIdx::new(4);
-    let next_step = StepIdx::new(9);
-    let step = StepIdx::new(8);
-
-    run.write_slot(output_slot, SlotValue::I64(99))
-        .expect("write output");
-
-    let branch_count: u16 = kani::any();
-    kani::assume(branch_count >= 1);
-    kani::assume(branch_count <= 8);
-
-    let _ = run.add_parallel_in_flight(branch_count);
-    let pif_before = run.parallel_in_flight();
-
-    match together_join(
-        &mut run,
-        &mut store,
-        vb_core::ids::BranchCount::new(branch_count),
-        accumulator,
-        Some(output_slot),
-        Some(next_step),
-        step,
-    ) {
-        Ok(signal) => match signal {
-            EngineSignal::Continue => {
-                assert_eq!(run.pc(), next_step, "join must continue to next step");
-                if pif_before >= branch_count {
-                    assert_eq!(
-                        run.parallel_in_flight(),
-                        pif_before - branch_count,
-                        "PIF must decrease by branch_count after join"
-                    );
-                }
-            }
-            _ => {}
-        },
-        Err(_) => {}
-    }
-
-    kani::cover!(true, "join_pif_reduction_path");
-    kani::cover!(run.pc() == next_step, "join_advances_to_next_step");
-    kani::cover!(
-        run.parallel_in_flight() < pif_before,
-        "pif_decreased_after_join"
+        slice,
+        StepIdx::new(9),
+        Some(SlotIdx::new(0)),
     );
+    if count == 0 {
+        assert!(result.is_err());
+        assert_eq!(run.pc(), StepIdx::ZERO);
+    } else {
+        assert!(matches!(result, Ok(EngineSignal::Continue)));
+        assert_eq!(run.pc(), StepIdx::new(1));
+    }
+    assert_eq!(run.parallel_in_flight(), u16::from(count));
+}
+
+#[kani::proof]
+#[kani::unwind(11)]
+fn kani_together_branch_first_branch() {
+    let mut run = frame();
+    let entry = StepIdx::new(kani::any::<u16>() % 8 + 1);
+    let result = together_branch(
+        &mut run,
+        &mut ValueStore::new(),
+        BranchIdx::new(0),
+        entry,
+        StepIdx::new(9),
+        SlotIdx::new(0),
+        Some(SlotIdx::new(1)),
+    );
+    assert!(matches!(result, Ok(EngineSignal::Continue)));
+    assert_eq!(run.pc(), entry);
+}
+
+// Together these two proofs cover every pair of u16 counters with the same
+// two accumulated results. RunFrame uses eager ok_or, so even success
+// compares the 27-byte overflow label and the 28-byte underflow label.
+// Count the final memcmp exit check as well.
+#[kani::proof]
+#[kani::unwind(29)]
+fn kani_together_join_pif_reduction() {
+    let count: u16 = kani::any();
+    let in_flight: u16 = kani::any();
+    if count <= in_flight {
+        check_join(count, in_flight);
+    }
+}
+
+// memcmp checks 28 bytes of "parallel_in_flight underflow" plus its exit guard.
+#[kani::proof]
+#[kani::unwind(29)]
+fn kani_together_join_underflow_preserves_state() {
+    let count: u16 = kani::any();
+    let in_flight: u16 = kani::any();
+    if count > in_flight {
+        check_join(count, in_flight);
+    }
+}
+
+fn check_join(count: u16, in_flight: u16) {
+    let mut run = frame();
+    // Keep the list and result alive until proof exit. No destructor claim.
+    let mut store = ManuallyDrop::new(ValueStore::new());
+    assert!(ManuallyDrop::new(run.add_parallel_in_flight(in_flight)).is_ok());
+    let Ok(list) = store.insert_list(Box::from([SlotValue::I64(1), SlotValue::I64(2)])) else {
+        panic!("two results")
+    };
+    let acc = SlotIdx::new(0);
+    let out = SlotIdx::new(1);
+    assert!(ManuallyDrop::new(run.write_slot(acc, SlotValue::List(list))).is_ok());
+    assert!(ManuallyDrop::new(run.write_slot(out, SlotValue::I64(99))).is_ok());
+    let next = StepIdx::new(9);
+    let result = ManuallyDrop::new(together_join(
+        &mut run,
+        &mut store,
+        BranchCount::new(count),
+        acc,
+        Some(out),
+        Some(next),
+        StepIdx::new(8),
+    ));
+    if count > in_flight {
+        assert!(result.is_err());
+        assert_eq!(run.parallel_in_flight(), in_flight);
+        assert_eq!(run.pc(), StepIdx::ZERO);
+    } else {
+        assert!(matches!(&*result, Ok(EngineSignal::Continue)));
+        assert_eq!(run.pc(), next);
+        assert_eq!(run.parallel_in_flight(), in_flight - count);
+    }
 }

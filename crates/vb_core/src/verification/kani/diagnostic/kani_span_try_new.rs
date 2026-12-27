@@ -22,7 +22,9 @@ mod harnesses {
                 s,
                 e,
             );
-            let span = result.expect("Ok branch above");
+            let Ok(span) = result else {
+                panic!("ordered span rejected")
+            };
             assert_eq!(span.start, s, "Ok branch must preserve start");
             assert_eq!(span.end, e, "Ok branch must preserve end");
         } else {
@@ -34,7 +36,9 @@ mod harnesses {
                 s,
                 e,
             );
-            let err = result.expect_err("Err branch above");
+            let Err(err) = result else {
+                panic!("inverted span accepted")
+            };
             match err {
                 SpanError::StartGreaterThanEnd { start, end } => {
                     assert_eq!(start, s, "Err must carry the original start");
@@ -51,7 +55,9 @@ mod harnesses {
         kani::assume(s > e);
 
         let result = Span::try_new(s, e);
-        let err = result.expect_err("inverted pair must produce Err");
+        let Err(err) = result else {
+            panic!("inverted span accepted")
+        };
 
         assert_eq!(
             err,
@@ -79,7 +85,9 @@ mod harnesses {
         let e: u32 = kani::any();
         kani::assume(s <= e);
 
-        let span = Span::try_new(s, e).expect("try_new must accept start <= end");
+        let Ok(span) = Span::try_new(s, e) else {
+            panic!("ordered span rejected")
+        };
         assert_eq!(
             span.is_empty(),
             s == e,

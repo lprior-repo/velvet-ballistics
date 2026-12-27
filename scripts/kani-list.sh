@@ -16,7 +16,7 @@ if [ "$#" -eq 0 ]; then
   exit 2
 fi
 
-if ! cargo kani --version >/dev/null 2>&1; then
+if ! "$SCRIPT_DIR/kani-checked.sh" --version >/dev/null 2>&1; then
   printf 'cargo kani is required on PATH.\n' >&2
   exit 1
 fi
@@ -37,21 +37,13 @@ for package in "$@"; do
   target_file="$OUTPUT_DIR/$package.json"
 
   printf '[kani-list] package=%s dir=%s output=%s\n' "$package" "$package_dir" "$target_file"
-  rm -f -- "$package_dir/kani-list.json"
-  (
-    cd "$package_dir"
-    kani_args=()
-    if [ -n "${KANI_FEATURES:-}" ]; then
-      kani_args+=(--features "$KANI_FEATURES")
-    fi
-    cargo kani "${kani_args[@]}" list --format json
-  )
-  if [ ! -s "$package_dir/kani-list.json" ]; then
-    printf 'cargo kani list did not produce %s\n' "$package_dir/kani-list.json" >&2
+  temporary="$(mktemp "$OUTPUT_DIR/.inventory.XXXXXXXX")"
+  if ! python3 "$SCRIPT_DIR/kani-source.py" "$package_dir" >"$temporary" ||
+     ! "$helper_bin" validate-json "$temporary"; then
+    rm -f -- "$temporary"
     exit 1
   fi
-  mv -f -- "$package_dir/kani-list.json" "$target_file"
-  "$helper_bin" validate-json "$target_file"
+  mv -f -- "$temporary" "$target_file"
 done
 
 printf 'KANI_LIST_OK output_dir=%s packages=%s\n' "$OUTPUT_DIR" "$*"

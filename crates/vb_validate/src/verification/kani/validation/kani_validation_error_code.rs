@@ -1,429 +1,293 @@
 #![forbid(unsafe_code)]
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ValidationError {
-    DuplicateKey,
-    ForbiddenYamlFeature,
-    UnknownTopLevelField,
-    UnknownStepField,
-    MissingRequiredField {
-        field: &'static str,
-    },
-    InvalidVersion {
-        version: &'static str,
-    },
-    InvalidId {
-        id: &'static str,
-    },
-    ReservedId {
-        id: &'static str,
-    },
-    DuplicateId {
-        id: &'static str,
-    },
-    MultipleStepPrimitives,
-    MissingStepPrimitive,
-    UnknownReference {
-        reference: &'static str,
-    },
-    FutureReference {
-        reference: &'static str,
-    },
-    SecretNotDeclared {
-        secret: &'static str,
-    },
-    DirectRuntimeReference,
-    InvalidThenTarget,
-    ControlFlowCycle,
-    UnreachableStep {
-        step: &'static str,
-    },
-    InvalidChoose,
-    InvalidForEach,
-    InvalidTogether,
-    InvalidCollect,
-    InvalidReduce,
-    InvalidRepeat,
-    InvalidWait,
-    InvalidAsk,
-    InvalidFinish,
-    InvalidRetry,
-    InvalidOnError,
-    SecretResultLeak,
-    TypeMismatch {
-        expected: &'static str,
-        found: &'static str,
-    },
-    PayloadTooLarge,
-    LimitRequired {
-        resource: &'static str,
-    },
-    LimitExceeded {
-        resource: &'static str,
-    },
-    UnsupportedTrigger {
-        trigger: &'static str,
-    },
-    HttpTriggerOutOfCore,
-    ExpressionStackExceeded {
-        declared: u32,
-        limit: u32,
-    },
-    ExpressionStackMismatch {
-        expr_index: u32,
-        declared: u32,
-        computed: u32,
-    },
-    AccessorSlotOutOfRange {
-        accessor_index: u32,
-        slot: u16,
-        slot_count: u16,
-    },
-    AccessorPathInvalid {
-        accessor_index: u32,
-        segment_index: u32,
-    },
-    SlotReferenceOutOfRange {
-        slot: u16,
-        slot_count: u16,
-        context: &'static str,
-    },
-    LoopBodyStepOutOfRange {
-        step: &'static str,
-        node_count: u32,
-        source_node: &'static str,
-        label: &'static str,
-    },
-    SlotDependencyCycle,
-    NodeKindConstraintViolation {
-        node_kind: &'static str,
-    },
-    ActionContractMissing {
-        action: &'static str,
-    },
-    ActionContractOrphan {
-        action: &'static str,
-    },
-    SlotTypeInconsistency {
-        slot_name: &'static str,
-    },
-    NonDeterministicPath,
-    CapabilityNameEmpty,
-    CapabilityNameTooLong {
-        name: &'static str,
-    },
-    CapabilityNameInvalid {
-        name: &'static str,
-    },
-    CapabilityActionMismatch {
-        capability: &'static str,
-        action: &'static str,
-    },
-    CapabilityDuplicate {
-        name: &'static str,
-    },
-    AccessorPathTooDeep {
-        accessor_index: u32,
-        depth: u32,
-        max: u32,
-    },
-    AccessorSymbolOutOfBounds {
-        accessor_index: u32,
-        segment_index: u32,
-        symbol: u32,
-        symbols_count: u32,
-    },
-    MissingSchemaVersion,
-    CueVetFailed {
-        file: &'static str,
-    },
-    VersionMonotonicityBreach {
-        expected: &'static str,
-        actual: &'static str,
-    },
-}
+use crate::ValidationError;
+use vb_core::diagnostic::is_registered_symbolic;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SymbolicCode(&'static str);
-
-impl ValidationError {
-    #[must_use]
-    pub fn code(&self) -> SymbolicCode {
-        match self {
-            ValidationError::DuplicateKey => SymbolicCode("DUPLICATE_KEY"),
-            ValidationError::ForbiddenYamlFeature => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            ValidationError::UnknownTopLevelField => SymbolicCode("UNKNOWN_TOP_LEVEL_FIELD"),
-            ValidationError::UnknownStepField => SymbolicCode("UNKNOWN_STEP_FIELD"),
-            ValidationError::MissingRequiredField { .. } => SymbolicCode("MISSING_REQUIRED_FIELD"),
-            ValidationError::InvalidVersion { .. } => SymbolicCode("INVALID_VERSION"),
-            ValidationError::InvalidId { .. } => SymbolicCode("INVALID_ID"),
-            ValidationError::ReservedId { .. } => SymbolicCode("RESERVED_ID"),
-            ValidationError::DuplicateId { .. } => SymbolicCode("DUPLICATE_ID"),
-            ValidationError::MultipleStepPrimitives => SymbolicCode("MULTIPLE_STEP_PRIMITIVES"),
-            ValidationError::MissingStepPrimitive => SymbolicCode("MISSING_STEP_PRIMITIVE"),
-            ValidationError::UnknownReference { .. } => SymbolicCode("UNKNOWN_REFERENCE"),
-            ValidationError::FutureReference { .. } => SymbolicCode("FUTURE_REFERENCE"),
-            ValidationError::SecretNotDeclared { .. } => SymbolicCode("SECRET_NOT_DECLARED"),
-            ValidationError::DirectRuntimeReference => SymbolicCode("DIRECT_RUNTIME_REFERENCE"),
-            ValidationError::InvalidThenTarget => SymbolicCode("INVALID_THEN_TARGET"),
-            ValidationError::ControlFlowCycle => SymbolicCode("CONTROL_FLOW_CYCLE"),
-            ValidationError::UnreachableStep { .. } => SymbolicCode("UNREACHABLE_STEP"),
-            ValidationError::InvalidChoose => SymbolicCode("INVALID_CHOOSE"),
-            ValidationError::InvalidForEach => SymbolicCode("INVALID_FOR_EACH"),
-            ValidationError::InvalidTogether => SymbolicCode("INVALID_TOGETHER"),
-            ValidationError::InvalidCollect => SymbolicCode("INVALID_COLLECT"),
-            ValidationError::InvalidReduce => SymbolicCode("INVALID_REDUCE"),
-            ValidationError::InvalidRepeat => SymbolicCode("INVALID_REPEAT"),
-            ValidationError::InvalidWait => SymbolicCode("INVALID_WAIT"),
-            ValidationError::InvalidAsk => SymbolicCode("INVALID_ASK"),
-            ValidationError::InvalidFinish => SymbolicCode("INVALID_FINISH"),
-            ValidationError::InvalidRetry => SymbolicCode("INVALID_RETRY"),
-            ValidationError::InvalidOnError => SymbolicCode("INVALID_ON_ERROR"),
-            ValidationError::SecretResultLeak => SymbolicCode("SECRET_RESULT_LEAK"),
-            ValidationError::TypeMismatch { .. } => SymbolicCode("TYPE_MISMATCH"),
-            ValidationError::PayloadTooLarge => SymbolicCode("PAYLOAD_TOO_LARGE"),
-            ValidationError::LimitRequired { .. } => SymbolicCode("LIMIT_REQUIRED"),
-            ValidationError::LimitExceeded { .. } => SymbolicCode("LIMIT_EXCEEDED"),
-            ValidationError::UnsupportedTrigger { .. } => SymbolicCode("UNSUPPORTED_TRIGGER"),
-            ValidationError::HttpTriggerOutOfCore => SymbolicCode("HTTP_TRIGGER_OUT_OF_CORE"),
-            ValidationError::ExpressionStackExceeded { .. } => {
-                SymbolicCode("EXPRESSION_STACK_EXCEEDED")
-            }
-            ValidationError::ExpressionStackMismatch { .. } => {
-                SymbolicCode("EXPRESSION_STACK_MISMATCH")
-            }
-            ValidationError::AccessorSlotOutOfRange { .. } => {
-                SymbolicCode("ACCESSOR_SLOT_OUT_OF_RANGE")
-            }
-            ValidationError::AccessorPathInvalid { .. } => SymbolicCode("ACCESSOR_PATH_INVALID"),
-            ValidationError::SlotReferenceOutOfRange { .. } => {
-                SymbolicCode("SLOT_REFERENCE_OUT_OF_RANGE")
-            }
-            ValidationError::LoopBodyStepOutOfRange { .. } => {
-                SymbolicCode("LOOP_BODY_STEP_OUT_OF_RANGE")
-            }
-            ValidationError::SlotDependencyCycle => SymbolicCode("SLOT_DEPENDENCY_CYCLE"),
-            ValidationError::NodeKindConstraintViolation { .. } => {
-                SymbolicCode("NODE_KIND_CONSTRAINT_VIOLATION")
-            }
-            ValidationError::ActionContractMissing { .. } => {
-                SymbolicCode("ACTION_CONTRACT_MISSING")
-            }
-            ValidationError::ActionContractOrphan { .. } => SymbolicCode("ACTION_CONTRACT_ORPHAN"),
-            ValidationError::SlotTypeInconsistency { .. } => {
-                SymbolicCode("SLOT_TYPE_INCONSISTENCY")
-            }
-            ValidationError::NonDeterministicPath => SymbolicCode("NON_DETERMINISTIC_PATH"),
-            ValidationError::CapabilityNameEmpty => SymbolicCode("CAPABILITY_NAME_EMPTY"),
-            ValidationError::CapabilityNameTooLong { .. } => {
-                SymbolicCode("CAPABILITY_NAME_TOO_LONG")
-            }
-            ValidationError::CapabilityNameInvalid { .. } => {
-                SymbolicCode("CAPABILITY_NAME_INVALID")
-            }
-            ValidationError::CapabilityActionMismatch { .. } => {
-                SymbolicCode("CAPABILITY_ACTION_MISMATCH")
-            }
-            ValidationError::CapabilityDuplicate { .. } => SymbolicCode("CAPABILITY_DUPLICATE"),
-            ValidationError::AccessorPathTooDeep { .. } => SymbolicCode("ACCESSOR_PATH_TOO_DEEP"),
-            ValidationError::AccessorSymbolOutOfBounds { .. } => {
-                SymbolicCode("ACCESSOR_SYMBOL_OUT_OF_BOUNDS")
-            }
-            ValidationError::MissingSchemaVersion => SymbolicCode("MISSING_SCHEMA_VERSION"),
-            ValidationError::CueVetFailed { .. } => SymbolicCode("CUE_VET_FAILED"),
-            ValidationError::VersionMonotonicityBreach { .. } => {
-                SymbolicCode("VERSION_MONOTONICITY_BREACH")
-            }
-        }
-    }
-}
-
-const REGISTERED_CODES: &[&str] = &[
-    "DUPLICATE_KEY",
-    "FORBIDDEN_YAML_FEATURE",
-    "UNKNOWN_TOP_LEVEL_FIELD",
-    "UNKNOWN_STEP_FIELD",
-    "MISSING_REQUIRED_FIELD",
-    "INVALID_VERSION",
-    "INVALID_ID",
-    "RESERVED_ID",
-    "DUPLICATE_ID",
-    "MULTIPLE_STEP_PRIMITIVES",
-    "MISSING_STEP_PRIMITIVE",
-    "UNKNOWN_REFERENCE",
-    "FUTURE_REFERENCE",
-    "SECRET_NOT_DECLARED",
-    "DIRECT_RUNTIME_REFERENCE",
-    "INVALID_THEN_TARGET",
-    "CONTROL_FLOW_CYCLE",
-    "UNREACHABLE_STEP",
-    "INVALID_CHOOSE",
-    "INVALID_FOR_EACH",
-    "INVALID_TOGETHER",
-    "INVALID_COLLECT",
-    "INVALID_REDUCE",
-    "INVALID_REPEAT",
-    "INVALID_WAIT",
-    "INVALID_ASK",
-    "INVALID_FINISH",
-    "INVALID_RETRY",
-    "INVALID_ON_ERROR",
-    "SECRET_RESULT_LEAK",
-    "TYPE_MISMATCH",
-    "PAYLOAD_TOO_LARGE",
-    "LIMIT_REQUIRED",
-    "LIMIT_EXCEEDED",
-    "UNSUPPORTED_TRIGGER",
-    "HTTP_TRIGGER_OUT_OF_CORE",
-    "EXPRESSION_STACK_EXCEEDED",
-    "EXPRESSION_STACK_MISMATCH",
-    "ACCESSOR_SLOT_OUT_OF_RANGE",
-    "ACCESSOR_PATH_INVALID",
-    "SLOT_REFERENCE_OUT_OF_RANGE",
-    "LOOP_BODY_STEP_OUT_OF_RANGE",
-    "SLOT_DEPENDENCY_CYCLE",
-    "NODE_KIND_CONSTRAINT_VIOLATION",
-    "ACTION_CONTRACT_MISSING",
-    "ACTION_CONTRACT_ORPHAN",
-    "SLOT_TYPE_INCONSISTENCY",
-    "NON_DETERMINISTIC_PATH",
-    "CAPABILITY_NAME_EMPTY",
-    "CAPABILITY_NAME_TOO_LONG",
-    "CAPABILITY_NAME_INVALID",
-    "CAPABILITY_ACTION_MISMATCH",
-    "CAPABILITY_DUPLICATE",
-    "ACCESSOR_PATH_TOO_DEEP",
-    "ACCESSOR_SYMBOL_OUT_OF_BOUNDS",
-    "MISSING_SCHEMA_VERSION",
-    "CUE_VET_FAILED",
-    "VERSION_MONOTONICITY_BREACH",
-];
-
-fn is_registered(name: &str) -> bool {
-    REGISTERED_CODES.iter().any(|&r| r == name)
-}
-
-#[cfg(kani)]
-mod harnesses {
-    use super::*;
-
-    #[kani::proof]
-    #[kani::unwind(60)]
-    fn kani_validation_error_code_registered() {
-        let variants: [ValidationError; 58] = [
-            ValidationError::DuplicateKey,
+// ValidationError::code dispatches only on the variant. Empty payloads cover
+// each branch without constructing an array of every error at once.
+#[kani::proof]
+// The last validation code, VERSION_MONOTONICITY_BREACH, is the 59th
+// CODE_REGISTRY entry. Include one exit check. Moving any code beyond
+// this prefix fails an unwind assertion instead of silently skipping it.
+#[kani::unwind(60)]
+fn kani_validation_error_code_registered() {
+    let (error, expected) = match kani::any::<u8>() {
+        0 => (ValidationError::DuplicateKey, "DUPLICATE_KEY"),
+        1 => (
             ValidationError::ForbiddenYamlFeature,
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+        2 => (
             ValidationError::UnknownTopLevelField,
-            ValidationError::UnknownStepField,
-            ValidationError::MissingRequiredField { field: "test" },
-            ValidationError::InvalidVersion { version: "v0" },
-            ValidationError::InvalidId { id: "test" },
-            ValidationError::ReservedId { id: "test" },
-            ValidationError::DuplicateId { id: "test" },
+            "UNKNOWN_TOP_LEVEL_FIELD",
+        ),
+        3 => (ValidationError::UnknownStepField, "UNKNOWN_STEP_FIELD"),
+        4 => (
+            ValidationError::MissingRequiredField {
+                field: String::new(),
+            },
+            "MISSING_REQUIRED_FIELD",
+        ),
+        5 => (
+            ValidationError::InvalidVersion {
+                version: String::new(),
+            },
+            "INVALID_VERSION",
+        ),
+        6 => (
+            ValidationError::InvalidId { id: String::new() },
+            "INVALID_ID",
+        ),
+        7 => (
+            ValidationError::ReservedId { id: String::new() },
+            "RESERVED_ID",
+        ),
+        8 => (
+            ValidationError::DuplicateId { id: String::new() },
+            "DUPLICATE_ID",
+        ),
+        9 => (
             ValidationError::MultipleStepPrimitives,
+            "MULTIPLE_STEP_PRIMITIVES",
+        ),
+        10 => (
             ValidationError::MissingStepPrimitive,
-            ValidationError::UnknownReference { reference: "test" },
-            ValidationError::FutureReference { reference: "test" },
-            ValidationError::SecretNotDeclared { secret: "test" },
+            "MISSING_STEP_PRIMITIVE",
+        ),
+        11 => (
+            ValidationError::UnknownReference {
+                reference: String::new(),
+            },
+            "UNKNOWN_REFERENCE",
+        ),
+        12 => (
+            ValidationError::FutureReference {
+                reference: String::new(),
+            },
+            "FUTURE_REFERENCE",
+        ),
+        13 => (
+            ValidationError::SecretNotDeclared {
+                secret: String::new(),
+            },
+            "SECRET_NOT_DECLARED",
+        ),
+        14 => (
             ValidationError::DirectRuntimeReference,
-            ValidationError::InvalidThenTarget,
-            ValidationError::ControlFlowCycle,
-            ValidationError::UnreachableStep { step: "test" },
-            ValidationError::InvalidChoose,
-            ValidationError::InvalidForEach,
-            ValidationError::InvalidTogether,
-            ValidationError::InvalidCollect,
-            ValidationError::InvalidReduce,
-            ValidationError::InvalidRepeat,
-            ValidationError::InvalidWait,
-            ValidationError::InvalidAsk,
-            ValidationError::InvalidFinish,
-            ValidationError::InvalidRetry,
-            ValidationError::InvalidOnError,
-            ValidationError::SecretResultLeak,
+            "DIRECT_RUNTIME_REFERENCE",
+        ),
+        15 => (ValidationError::InvalidThenTarget, "INVALID_THEN_TARGET"),
+        16 => (ValidationError::ControlFlowCycle, "CONTROL_FLOW_CYCLE"),
+        17 => (
+            ValidationError::UnreachableStep {
+                step: String::new(),
+            },
+            "UNREACHABLE_STEP",
+        ),
+        18 => (ValidationError::InvalidChoose, "INVALID_CHOOSE"),
+        19 => (ValidationError::InvalidForEach, "INVALID_FOR_EACH"),
+        20 => (ValidationError::InvalidTogether, "INVALID_TOGETHER"),
+        21 => (ValidationError::InvalidCollect, "INVALID_COLLECT"),
+        22 => (ValidationError::InvalidReduce, "INVALID_REDUCE"),
+        23 => (ValidationError::InvalidRepeat, "INVALID_REPEAT"),
+        24 => (ValidationError::InvalidWait, "INVALID_WAIT"),
+        25 => (ValidationError::InvalidAsk, "INVALID_ASK"),
+        26 => (ValidationError::InvalidFinish, "INVALID_FINISH"),
+        27 => (ValidationError::InvalidRetry, "INVALID_RETRY"),
+        28 => (ValidationError::InvalidOnError, "INVALID_ON_ERROR"),
+        29 => (ValidationError::SecretResultLeak, "SECRET_RESULT_LEAK"),
+        30 => (
             ValidationError::TypeMismatch {
-                expected: "int",
-                found: "str",
+                expected: String::new(),
+                found: String::new(),
             },
-            ValidationError::PayloadTooLarge,
-            ValidationError::LimitRequired { resource: "cpu" },
-            ValidationError::LimitExceeded { resource: "cpu" },
-            ValidationError::UnsupportedTrigger { trigger: "test" },
+            "TYPE_MISMATCH",
+        ),
+        31 => (ValidationError::PayloadTooLarge, "PAYLOAD_TOO_LARGE"),
+        32 => (
+            ValidationError::LimitRequired {
+                resource: String::new(),
+            },
+            "LIMIT_REQUIRED",
+        ),
+        33 => (
+            ValidationError::LimitExceeded {
+                resource: String::new(),
+            },
+            "LIMIT_EXCEEDED",
+        ),
+        34 => (
+            ValidationError::UnsupportedTrigger {
+                trigger: String::new(),
+            },
+            "UNSUPPORTED_TRIGGER",
+        ),
+        35 => (
             ValidationError::HttpTriggerOutOfCore,
+            "HTTP_TRIGGER_OUT_OF_CORE",
+        ),
+        36 => (
             ValidationError::ExpressionStackExceeded {
-                declared: 10,
-                limit: 5,
+                declared: 0,
+                limit: 0,
             },
+            "EXPRESSION_STACK_EXCEEDED",
+        ),
+        37 => (
             ValidationError::ExpressionStackMismatch {
                 expr_index: 0,
-                declared: 5,
-                computed: 10,
+                declared: 0,
+                computed: 0,
             },
+            "EXPRESSION_STACK_MISMATCH",
+        ),
+        38 => (
             ValidationError::AccessorSlotOutOfRange {
                 accessor_index: 0,
-                slot: 99,
-                slot_count: 5,
+                slot: 0,
+                slot_count: 0,
             },
+            "ACCESSOR_SLOT_OUT_OF_RANGE",
+        ),
+        39 => (
             ValidationError::AccessorPathInvalid {
                 accessor_index: 0,
                 segment_index: 0,
             },
-            ValidationError::SlotReferenceOutOfRange {
-                slot: 99,
-                slot_count: 5,
-                context: "test",
-            },
-            ValidationError::LoopBodyStepOutOfRange {
-                step: "test",
-                node_count: 10,
-                source_node: "n0",
-                label: "l0",
-            },
-            ValidationError::SlotDependencyCycle,
-            ValidationError::NodeKindConstraintViolation { node_kind: "test" },
-            ValidationError::ActionContractMissing { action: "test" },
-            ValidationError::ActionContractOrphan { action: "test" },
-            ValidationError::SlotTypeInconsistency { slot_name: "test" },
-            ValidationError::NonDeterministicPath,
-            ValidationError::CapabilityNameEmpty,
-            ValidationError::CapabilityNameTooLong { name: "too_long" },
-            ValidationError::CapabilityNameInvalid { name: "invalid" },
-            ValidationError::CapabilityActionMismatch {
-                capability: "c",
-                action: "a",
-            },
-            ValidationError::CapabilityDuplicate { name: "dup" },
+            "ACCESSOR_PATH_INVALID",
+        ),
+        40 => (
             ValidationError::AccessorPathTooDeep {
                 accessor_index: 0,
-                depth: 10,
-                max: 5,
+                depth: 0,
+                max: 0,
             },
+            "ACCESSOR_PATH_TOO_DEEP",
+        ),
+        41 => (
             ValidationError::AccessorSymbolOutOfBounds {
                 accessor_index: 0,
                 segment_index: 0,
-                symbol: 99,
-                symbols_count: 10,
+                symbol: 0,
+                symbols_count: 0,
             },
+            "ACCESSOR_SYMBOL_OUT_OF_BOUNDS",
+        ),
+        42 => (
+            ValidationError::SlotReferenceOutOfRange {
+                slot: 0,
+                slot_count: 0,
+                context: String::new(),
+            },
+            "SLOT_REFERENCE_OUT_OF_RANGE",
+        ),
+        43 => (
+            ValidationError::LoopBodyStepOutOfRange {
+                step: 0,
+                node_count: 0,
+                source_node: 0,
+                label: String::new(),
+            },
+            "LOOP_BODY_STEP_OUT_OF_RANGE",
+        ),
+        44 => (
+            ValidationError::SlotDependencyCycle {
+                slot: 0,
+                chain: String::new(),
+            },
+            "SLOT_DEPENDENCY_CYCLE",
+        ),
+        45 => (
+            ValidationError::NodeKindConstraintViolation {
+                node_index: 0,
+                detail: String::new(),
+            },
+            "NODE_KIND_CONSTRAINT_VIOLATION",
+        ),
+        46 => (
+            ValidationError::ActionContractMissing {
+                action_id: 0,
+                node_index: 0,
+            },
+            "ACTION_CONTRACT_MISSING",
+        ),
+        47 => (
+            ValidationError::ActionContractOrphan { action_id: 0 },
+            "ACTION_CONTRACT_ORPHAN",
+        ),
+        48 => (
+            ValidationError::CapabilityNameEmpty {
+                action_id: 0,
+                capability_index: 0,
+            },
+            "CAPABILITY_NAME_EMPTY",
+        ),
+        49 => (
+            ValidationError::CapabilityNameTooLong {
+                action_id: 0,
+                capability_index: 0,
+                len: 0,
+                max: 0,
+            },
+            "CAPABILITY_NAME_TOO_LONG",
+        ),
+        50 => (
+            ValidationError::CapabilityNameInvalid {
+                action_id: 0,
+                capability_index: 0,
+                name: String::new(),
+            },
+            "CAPABILITY_NAME_INVALID",
+        ),
+        51 => (
+            ValidationError::CapabilityActionMismatch {
+                contract_action_id: 0,
+                capability_action_id: 0,
+                capability_index: 0,
+            },
+            "CAPABILITY_ACTION_MISMATCH",
+        ),
+        52 => (
+            ValidationError::CapabilityDuplicate {
+                action_id: 0,
+                first_index: 0,
+                duplicate_index: 0,
+                name: String::new(),
+            },
+            "CAPABILITY_DUPLICATE",
+        ),
+        53 => (
+            ValidationError::SlotTypeInconsistency { slot: 0 },
+            "SLOT_TYPE_INCONSISTENCY",
+        ),
+        54 => (
+            ValidationError::NonDeterministicPath {
+                from_node: 0,
+                to_node: 0,
+            },
+            "NON_DETERMINISTIC_PATH",
+        ),
+        55 => (
             ValidationError::MissingSchemaVersion,
-            ValidationError::CueVetFailed { file: "test.cue" },
-            ValidationError::VersionMonotonicityBreach {
-                expected: "v2",
-                actual: "v1",
+            "MISSING_SCHEMA_VERSION",
+        ),
+        56 => (
+            ValidationError::CueVetFailed {
+                file: String::new(),
             },
-        ];
-
-        for (i, variant) in variants.iter().enumerate() {
-            let code = variant.code();
-            let name = code.0;
-
-            assert!(
-                is_registered(name),
-                "Variant {}: code '{}' must be registered",
-                i,
-                name
-            );
-
-            assert!(!name.is_empty(), "Variant {}: code must not be empty", i);
-        }
-    }
+            "CUE_VET_FAILED",
+        ),
+        _ => (
+            ValidationError::VersionMonotonicityBreach {
+                file: String::new(),
+                expected: String::new(),
+                actual: String::new(),
+            },
+            "VERSION_MONOTONICITY_BREACH",
+        ),
+    };
+    let name = error.code().as_str();
+    assert_eq!(name, expected);
+    assert!(!name.is_empty());
+    assert!(is_registered_symbolic(name));
 }

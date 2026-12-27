@@ -566,8 +566,14 @@ impl kani::Arbitrary for RetrySafety {
 
 impl kani::Arbitrary for Capability {
     fn any() -> Self {
+        // Same sixteen names as cap_{0..15} without bringing integer
+        // formatting and its padding loops into every contract proof.
+        let names = [
+            "cap_0", "cap_1", "cap_2", "cap_3", "cap_4", "cap_5", "cap_6", "cap_7", "cap_8",
+            "cap_9", "cap_10", "cap_11", "cap_12", "cap_13", "cap_14", "cap_15",
+        ];
         Capability::new(
-            format!("cap_{}", kani::any::<u8>().wrapping_rem(16)).into_boxed_str(),
+            names[usize::from(kani::any::<u8>() % 16)].into(),
             kani::any(),
         )
     }
@@ -600,3 +606,8 @@ impl kani::Arbitrary for ActionContract {
         }
     }
 }
+
+// The unit-test parent is absent from the Kani library target.
+#[cfg(not(test))]
+#[path = "../../engine/validate/tests/red_phase_behavior_tests.rs"]
+mod validation_cases;

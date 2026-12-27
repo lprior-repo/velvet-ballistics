@@ -196,3 +196,7 @@ mod verification {
 #[cfg(test)]
 #[path = "replay_kani_bridge_tests.rs"]
 mod fixture_tests;
+
+#[cfg(kani)]
+#[path = "kani_choose_replay.rs"]
+mod choose_cases;

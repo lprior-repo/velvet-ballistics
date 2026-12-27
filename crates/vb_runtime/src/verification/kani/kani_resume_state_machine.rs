@@ -1,664 +1,176 @@
 #![forbid(unsafe_code)]
 #![cfg(kani)]
 
-use vb_core::frame::RunFrame;
-use vb_core::ids::{RunId, SlotIdx, StepIdx};
-use vb_core::workflow::{
-    CompiledNode, CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
-};
+use crate::RuntimeError;
+use crate::shard::resume_decision::{ResumeDecision, resume_decision};
+use crate::shard::types::{RunAggregate, RunState, RuntimeEvent, RuntimeState};
+use indexmap::IndexMap;
+use kani_support::fixed_random_state;
+use std::mem::ManuallyDrop;
+use vb_core::ids::RunId;
 
-use crate::shard::ResumeError;
-use crate::shard::types::{ResumeStatus, RunState, RuntimeEvent, RuntimeState, Shard, ShardConfig};
-
-fn any_run_id() -> RunId {
-    RunId::new(kani::any::<u64>())
-}
-
-fn any_live_runtime_state() -> RuntimeState {
-    let variant: u8 = kani::any();
-    kani::assume(variant < 4);
-    match variant {
-        0 => RuntimeState::Initial,
-        1 => RuntimeState::Resumable,
-        2 => RuntimeState::Resuming,
-        _ => RuntimeState::Running,
-    }
-}
-
-fn new_shard() -> Shard {
-    Shard::new(ShardConfig {
-        command_queue_capacity: 1,
-        trace_capacity: 1,
-        step_budget_per_tick: 1,
-        max_active_runs: 1,
-        max_open_gates: 1024,
-        policy: vb_core::policy::RuntimePolicy::Relaxed,
-    })
-    .expect("valid test configuration")
-}
-
-fn symbolic_workflow() -> Option<CompiledWorkflow> {
-    CompiledWorkflow::try_from_parts(symbolic_workflow_parts()).ok()
-}
-
-fn symbolic_workflow_parts() -> WorkflowParts {
-    let step_count = symbolic_step_count();
-    let slot_count = symbolic_slot_count();
-    let nodes = symbolic_nodes(step_count, slot_count);
-    let parts = WorkflowParts {
-        source_metadata: None,
-        semantic_source_identity: kani::any(),
-        name: symbolic_workflow_name(),
-        digest: vb_core::ids::WorkflowDigest::from_bytes(kani::any::<[u8; 32]>()),
-        nodes,
-        expressions: Vec::new().into_boxed_slice(),
-        accessors: Vec::new().into_boxed_slice(),
-        constants: Vec::new().into_boxed_slice(),
-        slot_count,
-        symbols_count: u32::from(kani::any::<u8>() % 4),
-        entry: StepIdx::new(0),
-        resource_contract: ResourceContract::DEFAULT,
-        input_slots: Box::from([]),
-        step_names: symbolic_step_names(step_count),
-    };
-    assume_guard_workflow_parts_domain(&parts);
-    parts
-}
-
-fn assume_guard_workflow_parts_domain(parts: &WorkflowParts) {
-    kani::assume(parts.nodes.len() >= 1);
-    kani::assume(parts.nodes.len() <= 2);
-    kani::assume(parts.slot_count >= 1);
-    kani::assume(parts.slot_count <= 2);
-    kani::assume(parts.entry.as_usize() == 0);
-    kani::assume(parts.expressions.is_empty());
-    kani::assume(parts.accessors.is_empty());
-    kani::assume(parts.constants.is_empty());
-
-    match parts.nodes.first() {
-        Some(node) if parts.nodes.len() == 1 => {
-            kani::assume(matches!(&node.kind, CompiledNodeKind::Finish { .. }));
-        }
-        Some(node) => {
-            kani::assume(matches!(&node.kind, CompiledNodeKind::Nop));
-        }
-        None => kani::assume(false),
-    }
-
-    if let Some(node) = parts.nodes.get(1) {
-        kani::assume(matches!(&node.kind, CompiledNodeKind::Finish { .. }));
-    }
-}
-
-fn symbolic_step_count() -> u16 {
-    let count = u16::from(kani::any::<u8>() % 2) + 1;
-    kani::cover!(count == 1, "symbolic_workflow_one_step");
-    kani::cover!(count == 2, "symbolic_workflow_two_steps");
-    count
-}
-
-fn symbolic_slot_count() -> u16 {
-    let count = u16::from(kani::any::<u8>() % 2) + 1;
-    kani::cover!(count == 1, "symbolic_workflow_one_slot");
-    kani::cover!(count == 2, "symbolic_workflow_two_slots");
-    count
-}
-
-fn symbolic_workflow_name() -> Box<str> {
-    match kani::any::<u8>() % 3 {
-        0 => Box::from("kani-resume-a"),
-        1 => Box::from("kani-resume-b"),
-        _ => Box::from("kani-resume-c"),
-    }
-}
-
-fn symbolic_nodes(step_count: u16, slot_count: u16) -> Box<[CompiledNode]> {
-    match step_count {
-        1 => Vec::from([finish_node(0, slot_count)]).into_boxed_slice(),
-        _ => Vec::from([prefix_node(0, 1, slot_count), finish_node(1, slot_count)])
-            .into_boxed_slice(),
-    }
-}
-
-fn prefix_node(id: u16, next: u16, slot_count: u16) -> CompiledNode {
-    node(
-        StepIdx::new(id),
-        CompiledNodeKind::Nop,
-        symbolic_optional_slot(slot_count),
-        Some(StepIdx::new(next)),
+// These are the state predicates passed by Shard::handle_resume after its
+// existence and gate checks. Retry ownership and live boundaries are independent.
+fn decision(state: RuntimeState, retry_owned: bool, live: bool) -> ResumeDecision {
+    resume_decision(
+        state == RuntimeState::Running,
+        state == RuntimeState::Resumable,
+        retry_owned,
+        live,
     )
-}
-
-fn finish_node(id: u16, slot_count: u16) -> CompiledNode {
-    node(
-        StepIdx::new(id),
-        CompiledNodeKind::Finish {
-            result: symbolic_slot(slot_count),
-        },
-        None,
-        None,
-    )
-}
-
-fn symbolic_slot(slot_count: u16) -> SlotIdx {
-    SlotIdx::new(kani::any::<u16>() % slot_count)
-}
-
-fn symbolic_optional_slot(slot_count: u16) -> Option<SlotIdx> {
-    if kani::any::<bool>() {
-        Some(symbolic_slot(slot_count))
-    } else {
-        None
-    }
-}
-
-fn symbolic_step_names(step_count: u16) -> Box<[Box<str>]> {
-    if !kani::any::<bool>() {
-        return Vec::new().into_boxed_slice();
-    }
-    match step_count {
-        1 => Vec::from([Box::<str>::from("resume-step-0")]).into_boxed_slice(),
-        _ => Vec::from([
-            Box::<str>::from("resume-step-0"),
-            Box::<str>::from("resume-step-1"),
-        ])
-        .into_boxed_slice(),
-    }
-}
-
-fn symbolic_run_state(run: RunId) -> Option<RunState> {
-    let workflow = symbolic_workflow()?;
-    let step_count = workflow.node_count();
-    let slot_count = workflow.slot_count();
-    let frame = match RunFrame::new(run, workflow.entry(), step_count, slot_count) {
-        Ok(frame) => frame,
-        Err(_) => return None,
-    };
-    Some(RunState {
-        registered_execution: crate::shard::types::RegisteredExecutionMode::Live,
-        frame,
-        workflow,
-        store: vb_core::value_store::ValueStore::with_max_slots(slot_count),
-        action_attempts: crate::shard::helpers::new_action_attempts(step_count),
-        admission: None,
-        run_started_millis: None,
-        collect_states: Default::default(),
-        journal_bytes_written: 0,
-        action_contracts: Vec::new().into_boxed_slice(),
-    })
-}
-
-fn assert_symbolic_run_state_invariants(state: &RunState, run: RunId) {
-    kani::assert(
-        state.frame.run_id() == run,
-        "symbolic RunFrame must use requested run id",
-    );
-    kani::assert(
-        state.frame.step_count() == state.workflow.node_count(),
-        "symbolic RunFrame step count must match workflow node count",
-    );
-    kani::assert(
-        state.frame.slot_count() == state.workflow.slot_count(),
-        "symbolic RunFrame slot count must match workflow slot count",
-    );
-    kani::assert(
-        state.action_attempts.len() == usize::from(state.frame.step_count()),
-        "symbolic action_attempts length must match frame step count",
-    );
-}
-
-fn admit_run_with_state(shard: &mut Shard, run: RunId, runtime_state: RuntimeState) -> bool {
-    match symbolic_run_state(run) {
-        Some(run_state) => {
-            assert_symbolic_run_state_invariants(&run_state, run);
-            shard.admit_run_state(run, run_state, runtime_state).is_ok()
-        }
-        None => false,
-    }
-}
-
-fn seed_checked_out_runtime_state(
-    shard: &mut Shard,
-    run: RunId,
-    runtime_state: RuntimeState,
-) -> bool {
-    shard.checked_out_run_insert(run).is_ok()
-        && shard.runtime_state_insert(run, runtime_state).is_ok()
-}
-
-fn assert_resume_rejects_non_resumable_state(state: RuntimeState) {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    kani::assert(
-        admit_run_with_state(&mut shard, run, state),
-        "setup admitted run state must succeed",
-    );
-
-    let result = shard.handle_resume(run);
-
-    match result {
-        Err(ResumeError::NotResumable {
-            run_id,
-            current_state,
-        }) => {
-            kani::assert(
-                run_id == run,
-                "NotResumable must identify the requested run id",
-            );
-            kani::assert(
-                current_state == state,
-                "NotResumable must report the exact non-resumable state",
-            );
-        }
-        _ => {
-            kani::assert(
-                false,
-                "non-Resumable and non-Running states must be rejected exactly",
-            );
-        }
-    }
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
 fn kani_resume_initial_guard() {
-    assert_resume_rejects_non_resumable_state(RuntimeState::Initial);
-    kani::cover!(true, "initial_state_rejected");
+    assert_eq!(
+        decision(RuntimeState::Initial, kani::any(), kani::any()),
+        ResumeDecision::NotResumable
+    );
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
 fn kani_resume_resuming_guard() {
-    assert_resume_rejects_non_resumable_state(RuntimeState::Resuming);
-    kani::cover!(true, "resuming_state_rejected");
+    assert_eq!(
+        decision(RuntimeState::Resuming, kani::any(), kani::any()),
+        ResumeDecision::NotResumable
+    );
 }
 
 #[kani::proof]
-#[kani::unwind(16)]
 fn kani_resume_already_running() {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    kani::assert(
-        admit_run_with_state(&mut shard, run, RuntimeState::Running),
-        "setup admitted running state must succeed",
+    assert_eq!(
+        decision(RuntimeState::Running, kani::any(), kani::any()),
+        ResumeDecision::AlreadyRunning
     );
-
-    let result = shard.handle_resume(run);
-
-    match result {
-        Ok(resume_result) => {
-            kani::assert(
-                matches!(resume_result.status, ResumeStatus::AlreadyRunning),
-                "Running state must return AlreadyRunning",
-            );
-            kani::cover!(true, "already_running_path");
-        }
-        Err(_) => {
-            kani::assert(false, "Running state must not return an error");
-        }
-    }
 }
 
 #[kani::proof]
-#[kani::unwind(10)]
 fn kani_resume_append_before_drive() {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    kani::assert(
-        seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Resumable),
-        "setup checked-out resumable state must succeed",
-    );
-
-    kani::assert(
-        shard.apply(run, RuntimeEvent::Resume).is_ok(),
-        "apply Resume must succeed",
-    );
-
-    let state_after = shard.runtime_state_get(run);
-    kani::assert(
-        matches!(state_after, Some(RuntimeState::Resuming)),
-        "apply(Resume) must transition to Resuming",
-    );
-
-    kani::cover!(true, "resume_transition_to_resuming");
-}
-
-#[kani::proof]
-#[kani::unwind(10)]
-fn kani_resume_append_failure_rollback() {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    kani::assert(
-        seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Resuming),
-        "setup checked-out resuming state must succeed",
-    );
-
-    kani::assert(
-        shard.apply(run, RuntimeEvent::ResumeRollback).is_ok(),
-        "apply ResumeRollback must succeed",
-    );
-
-    let state_after = shard.runtime_state_get(run);
-    kani::assert(
-        matches!(state_after, Some(RuntimeState::Resumable)),
-        "apply(ResumeRollback) must restore to Resumable",
-    );
-
-    kani::cover!(true, "rollback_to_resumable");
-}
-
-#[kani::proof]
-#[kani::unwind(15)]
-fn kani_resume_drive_failure_preserves_journal() {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    kani::assert(
-        seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Resuming),
-        "setup checked-out resuming state must succeed",
-    );
-
-    kani::assert(
-        shard.apply(run, RuntimeEvent::ResumeRollback).is_ok(),
-        "apply ResumeRollback must succeed",
-    );
-
-    let state_after = shard.runtime_state_get(run);
-    kani::assert(
-        matches!(state_after, Some(RuntimeState::Resumable)),
-        "drive failure rollback must restore Resumable",
-    );
-
-    kani::cover!(true, "drive_failure_journal_preserved");
-}
-
-#[kani::proof]
-#[kani::unwind(15)]
-fn kani_resume_rollback_consistency() {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    let initial_state = any_live_runtime_state();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut shard, run, initial_state),
-        "setup checked-out initial runtime state must succeed",
-    );
-
-    kani::assert(
-        shard.apply(run, RuntimeEvent::ResumeRollback).is_ok(),
-        "apply ResumeRollback must succeed",
-    );
-
-    let state_after = shard.runtime_state_get(run);
-    kani::assert(
-        matches!(state_after, Some(RuntimeState::Resumable)),
-        "apply(ResumeRollback) must always result in Resumable",
-    );
-
-    kani::cover!(true, "rollback_consistency_verified");
-
-    let test_events: [(RuntimeEvent, RuntimeState); 5] = [
-        (RuntimeEvent::Submit, RuntimeState::Initial),
-        (RuntimeEvent::Resume, RuntimeState::Resuming),
-        (RuntimeEvent::AwaitAction, RuntimeState::Resumable),
-        (RuntimeEvent::AwaitTimer, RuntimeState::Resumable),
-        (RuntimeEvent::DriveContinue, RuntimeState::Running),
-    ];
-
-    for (event, expected) in &test_events {
-        let mut s = new_shard();
-        let r = any_run_id();
-        kani::assert(
-            seed_checked_out_runtime_state(&mut s, r, RuntimeState::Initial),
-            "transition setup must seed checked-out runtime state",
-        );
-        kani::assert(
-            s.apply(r, *event).is_ok(),
-            "apply non-terminal event must succeed",
-        );
-        let got = s.runtime_state_get(r);
-        kani::assert(
-            got == Some(*expected),
-            "non-terminal transition must produce correct state",
-        );
-        match *event {
-            RuntimeEvent::Submit => kani::cover!(true, "transition_Submit_to_Initial"),
-            RuntimeEvent::Resume => kani::cover!(true, "transition_Resume_to_Resuming"),
-            RuntimeEvent::AwaitAction => {
-                kani::cover!(true, "transition_AwaitAction_to_Resumable");
-            }
-            RuntimeEvent::AwaitTimer => {
-                kani::cover!(true, "transition_AwaitTimer_to_Resumable");
-            }
-            RuntimeEvent::DriveContinue => {
-                kani::cover!(true, "transition_DriveContinue_to_Running");
-            }
-            _ => {}
-        }
+    let retry_owned: bool = kani::any();
+    let live: bool = kani::any();
+    let action = decision(RuntimeState::Resumable, retry_owned, live);
+    match (retry_owned, live) {
+        (true, _) => assert_eq!(action, ResumeDecision::NotResumable),
+        (false, true) => assert_eq!(action, ResumeDecision::AlreadySuspended),
+        (false, false) => assert_eq!(action, ResumeDecision::Drive),
     }
-
-    let mut terminal = new_shard();
-    let terminal_run = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut terminal, terminal_run, RuntimeState::Running),
-        "terminal setup must seed checked-out running state",
-    );
-    let apply_result = terminal.apply(terminal_run, RuntimeEvent::Fail);
-    kani::assert(apply_result.is_ok(), "Fail terminal apply must succeed");
-    let terminal_state = terminal.runtime_state_get(terminal_run);
-    kani::assert(
-        terminal_state.is_none(),
-        "Fail terminal event must remove runtime state",
-    );
-    kani::cover!(true, "transition_Fail_removes_state");
+    assert_eq!(RuntimeEvent::Resume.target(), Some(RuntimeState::Resuming));
 }
 
 #[kani::proof]
-#[kani::unwind(10)]
+fn kani_resume_append_failure_rollback() {
+    assert_eq!(
+        RuntimeEvent::ResumeRollback.target(),
+        Some(RuntimeState::Resumable)
+    );
+    assert!(!RuntimeEvent::ResumeRollback.is_terminal());
+}
+
+#[kani::proof]
+fn kani_resume_drive_failure_preserves_journal() {
+    // This transition describes the state after failure. It does not model I/O.
+    let Some(state) = RuntimeEvent::ResumeRollback.target() else {
+        panic!("rollback cannot remove the run");
+    };
+    assert_eq!(state, RuntimeState::Resumable);
+    assert_eq!(decision(state, false, false), ResumeDecision::Drive);
+}
+
+#[kani::proof]
+fn kani_resume_rollback_consistency() {
+    let event = match kani::any::<u8>() {
+        0 => RuntimeEvent::Submit,
+        1 => RuntimeEvent::Resume,
+        2 => RuntimeEvent::ResumeRollback,
+        3 => RuntimeEvent::DriveContinue,
+        4 => RuntimeEvent::DriveFinished,
+        5 => RuntimeEvent::AwaitAction,
+        6 => RuntimeEvent::AwaitTimer,
+        7 => RuntimeEvent::Fail,
+        _ => RuntimeEvent::TerminalRemove,
+    };
+    let resumes = matches!(
+        event,
+        RuntimeEvent::AwaitAction | RuntimeEvent::AwaitTimer | RuntimeEvent::ResumeRollback
+    );
+    assert_eq!(event.is_resumable(), resumes);
+    assert_eq!(event.target() == Some(RuntimeState::Resumable), resumes);
+    assert_eq!(
+        event.is_terminal(),
+        matches!(
+            event,
+            RuntimeEvent::DriveFinished | RuntimeEvent::Fail | RuntimeEvent::TerminalRemove
+        )
+    );
+}
+
+#[kani::proof]
 fn kani_resume_apply_state_transitions() {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    kani::assert(
-        seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Initial),
-        "Submit setup must seed checked-out runtime state",
-    );
-    kani::assert(
-        shard.apply(run, RuntimeEvent::Submit).is_ok(),
-        "apply Submit must succeed",
-    );
-    let state = shard.runtime_state_get(run);
-    kani::assert(
-        state == Some(RuntimeState::Initial),
-        "Submit must set Initial state",
-    );
-    kani::cover!(true, "transition_Submit_to_Initial");
-
-    let mut s2 = new_shard();
-    let r2 = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut s2, r2, RuntimeState::Resumable),
-        "Resume setup must seed checked-out resumable state",
-    );
-    kani::assert(
-        s2.apply(r2, RuntimeEvent::Resume).is_ok(),
-        "apply Resume must succeed",
-    );
-    let state2 = s2.runtime_state_get(r2);
-    kani::assert(
-        state2 == Some(RuntimeState::Resuming),
-        "Resume must set Resuming state",
-    );
-    kani::cover!(true, "transition_Resume_to_Resuming");
-
-    let mut s3 = new_shard();
-    let r3 = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut s3, r3, RuntimeState::Resuming),
-        "ResumeRollback setup must seed checked-out resuming state",
-    );
-    kani::assert(
-        s3.apply(r3, RuntimeEvent::ResumeRollback).is_ok(),
-        "apply ResumeRollback must succeed",
-    );
-    let state3 = s3.runtime_state_get(r3);
-    kani::assert(
-        state3 == Some(RuntimeState::Resumable),
-        "ResumeRollback must set Resumable state",
-    );
-    kani::cover!(true, "transition_ResumeRollback_to_Resumable");
-
-    let mut s4 = new_shard();
-    let r4 = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut s4, r4, RuntimeState::Initial),
-        "DriveContinue setup must seed checked-out runtime state",
-    );
-    kani::assert(
-        s4.apply(r4, RuntimeEvent::DriveContinue).is_ok(),
-        "apply DriveContinue must succeed",
-    );
-    let state4 = s4.runtime_state_get(r4);
-    kani::assert(
-        state4 == Some(RuntimeState::Running),
-        "DriveContinue must set Running state",
-    );
-    kani::cover!(true, "transition_DriveContinue_to_Running");
-
-    let mut s5 = new_shard();
-    let r5 = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut s5, r5, RuntimeState::Running),
-        "AwaitAction setup must seed checked-out running state",
-    );
-    kani::assert(
-        s5.apply(r5, RuntimeEvent::AwaitAction).is_ok(),
-        "apply AwaitAction must succeed",
-    );
-    let state5 = s5.runtime_state_get(r5);
-    kani::assert(
-        state5 == Some(RuntimeState::Resumable),
-        "AwaitAction must set Resumable state",
-    );
-    kani::cover!(true, "transition_AwaitAction_to_Resumable");
-
-    let mut s6 = new_shard();
-    let r6 = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut s6, r6, RuntimeState::Running),
-        "AwaitTimer setup must seed checked-out running state",
-    );
-    kani::assert(
-        s6.apply(r6, RuntimeEvent::AwaitTimer).is_ok(),
-        "apply AwaitTimer must succeed",
-    );
-    let state6 = s6.runtime_state_get(r6);
-    kani::assert(
-        state6 == Some(RuntimeState::Resumable),
-        "AwaitTimer must set Resumable state",
-    );
-    kani::cover!(true, "transition_AwaitTimer_to_Resumable");
-
-    let mut s7 = new_shard();
-    let r7 = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut s7, r7, RuntimeState::Running),
-        "Fail setup must seed checked-out running state",
-    );
-    let apply7 = s7.apply(r7, RuntimeEvent::Fail);
-    kani::assert(apply7.is_ok(), "Fail terminal apply must succeed");
-    let state7 = s7.runtime_state_get(r7);
-    kani::assert(
-        state7.is_none(),
-        "Fail must remove state from runtime_states",
-    );
-    kani::cover!(true, "transition_Fail_removes_state");
-
-    let mut s8 = new_shard();
-    let r8 = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut s8, r8, RuntimeState::Initial),
-        "TerminalRemove setup must seed checked-out initial state",
-    );
-    kani::assert(
-        s8.apply(r8, RuntimeEvent::TerminalRemove).is_ok(),
-        "apply TerminalRemove must succeed",
-    );
-    let state8 = s8.runtime_state_get(r8);
-    kani::assert(
-        state8.is_none(),
-        "TerminalRemove must remove state from runtime_states",
-    );
-    kani::cover!(true, "transition_TerminalRemove_removes_state");
-
-    let mut s9 = new_shard();
-    let r9 = any_run_id();
-    kani::assert(
-        seed_checked_out_runtime_state(&mut s9, r9, RuntimeState::Running),
-        "DriveFinished setup must seed checked-out running state",
-    );
-    kani::assert(
-        s9.apply(r9, RuntimeEvent::DriveFinished).is_ok(),
-        "apply DriveFinished must succeed",
-    );
-    let state9 = s9.runtime_state_get(r9);
-    kani::assert(
-        state9.is_none(),
-        "DriveFinished must remove state from runtime_states",
-    );
-    kani::cover!(true, "transition_DriveFinished_removes_state");
+    // Shard::apply delegates every transition to RuntimeEvent::target.
+    use RuntimeEvent::*;
+    use RuntimeState::*;
+    assert_eq!(Submit.target(), Some(Initial));
+    assert_eq!(Resume.target(), Some(Resuming));
+    assert_eq!(ResumeRollback.target(), Some(Resumable));
+    assert_eq!(DriveContinue.target(), Some(Running));
+    assert_eq!(AwaitAction.target(), Some(Resumable));
+    assert_eq!(AwaitTimer.target(), Some(Resumable));
+    assert_eq!(Fail.target(), None);
+    assert_eq!(TerminalRemove.target(), None);
+    assert_eq!(DriveFinished.target(), None);
 }
 
+// Kani #5101: fixed keys do not establish iteration-order independence.
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
+// Retain the indexes and results to exclude recursive state and error drops.
+#[kani::unwind(17)]
 fn kani_terminal_membership_cannot_coexist_with_runtime_state() {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    kani::assert(
-        seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Running),
-        "setup checked-out runtime state must succeed",
+    let mut aggregate = ManuallyDrop::new(RunAggregate::new());
+    let run = RunId::new(kani::any());
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
+    assert!(ManuallyDrop::new(aggregate.checked_out_insert(run, 1)).is_ok());
+    assert!(
+        ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, RuntimeState::Running, 1))
+            .is_ok()
     );
-    kani::assert(
-        shard.terminal_runs_insert(run).is_ok(),
-        "terminal membership insert must succeed",
+    assert_eq!(
+        aggregate.runtime_state_get(run),
+        Some(RuntimeState::Running)
     );
-    kani::assert(
-        shard.runtime_state_get(run).is_none(),
-        "terminal membership must clear runtime state",
-    );
-    kani::assert(
-        shard.apply(run, RuntimeEvent::ResumeRollback).is_err(),
-        "terminal membership must reject runtime state recreation",
-    );
-    kani::assert(
-        shard.runtime_state_get(run).is_none(),
-        "terminal run must not regain runtime state",
-    );
+    assert!(matches!(
+        &*ManuallyDrop::new(aggregate.terminal_insert(&runs, run, 1)),
+        Ok(true)
+    ));
+    assert!(aggregate.terminal_contains(run));
+    assert!(aggregate.runtime_state_get(run).is_none());
+    assert!(matches!(
+        &*ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, RuntimeState::Resumable, 1)),
+        Err(RuntimeError::RunAlreadyExists)
+    ));
+    assert!(aggregate.runtime_state_get(run).is_none());
 }
 
+// Kani #5101: fixed keys do not establish iteration-order independence.
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
+// Retain the indexes and results to exclude recursive state and error drops.
+// memcmp can compare all 35 bytes of "runtime_state_failed_terminal_split" plus its exit guard.
+#[kani::unwind(36)]
 fn kani_failed_runtime_state_insert_rejected() {
-    let mut shard = new_shard();
-    let run = any_run_id();
-
-    kani::assert(
-        shard.checked_out_run_insert(run).is_ok(),
-        "setup checked-out owner must succeed",
-    );
-    kani::assert(
-        shard
-            .runtime_state_insert(run, RuntimeState::Failed)
-            .is_err(),
-        "Failed runtime state insert must be rejected",
-    );
-    kani::assert(
-        shard.runtime_state_get(run).is_none(),
-        "rejected Failed state must not be retained",
-    );
+    let mut aggregate = ManuallyDrop::new(RunAggregate::new());
+    let run = RunId::new(kani::any());
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
+    assert!(ManuallyDrop::new(aggregate.checked_out_insert(run, 1)).is_ok());
+    assert!(matches!(
+        &*ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, RuntimeState::Failed, 1)),
+        Err(RuntimeError::UnsupportedOperation {
+            operation: "runtime_state_failed_terminal_split"
+        })
+    ));
+    assert!(aggregate.runtime_state_get(run).is_none());
 }

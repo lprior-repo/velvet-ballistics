@@ -2,113 +2,100 @@
 
 use crate::codec::header::decode_record_header;
 use crate::constants::{
-    CRC_OFFSET, CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES, RECORD_HEADER_LEN,
+    CRC_OFFSET, CURRENT_SCHEMA_VERSION, MAGIC_WORKFLOW_SOURCE, RECORD_HEADER_BYTES,
+    RECORD_HEADER_LEN,
 };
 use crate::error::JournalError;
-use crate::records::RecordKind;
 
+fn sealed_header(fill: u8) -> [u8; RECORD_HEADER_BYTES] {
+    let mut bytes = [fill; RECORD_HEADER_BYTES];
+    // Keep the routing fields valid so the decoder actually reaches CRC verification.
+    bytes[..4].copy_from_slice(&MAGIC_WORKFLOW_SOURCE.to_le_bytes());
+    bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
+    bytes[6..8].copy_from_slice(&crate::RecordKind::WorkflowSource.id().to_le_bytes());
+    bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
+    let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
+    bytes[CRC_OFFSET..].copy_from_slice(&checksum.to_le_bytes());
+    bytes
+}
+
+fn assert_mismatch(bytes: &[u8]) {
+    assert!(matches!(
+        decode_record_header(bytes, MAGIC_WORKFLOW_SOURCE, u32::MAX),
+        Err(JournalError::HeaderChecksumMismatch)
+    ));
+}
+
+// The 56-byte CRC input splits into at most seven leading bytes,
+// seven aligned u64 words and seven trailing bytes. Each loop
+// needs at most seven visits plus its exit check.
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_accepts_matching() {
-    let expected_magic: u32 = 0x5650424Cu32;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    match result {
-        Ok(_) => kani::assert(true, "matching CRC accepted"),
-        Err(JournalError::HeaderChecksumMismatch) => {
-            kani::assert(false, "matching CRC should not be rejected")
-        }
-        Err(_) => kani::assert(true, "matching CRC passes checksum check"),
-    }
+    let bytes = sealed_header(0);
+    assert!(decode_record_header(&bytes, MAGIC_WORKFLOW_SOURCE, u32::MAX).is_ok());
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_rejects_mismatch() {
-    let expected_magic: u32 = 0x5650424Cu32;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&0xDEADBEEFu32.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    kani::assert(result.is_err(), "mismatched CRC should return error");
-
-    if let Err(JournalError::HeaderChecksumMismatch) = result {
-        kani::assert(true, "correct error type returned");
+    let mut bytes = sealed_header(0);
+    let incorrect: [u8; 4] = kani::any();
+    if bytes[CRC_OFFSET..] != incorrect {
+        bytes[CRC_OFFSET..].copy_from_slice(&incorrect);
+        assert_mismatch(&bytes);
     }
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_rejects_zero() {
-    let expected_magic: u32 = 0x5650424Cu32;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let correct_crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&0u32.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    kani::assert(
-        result.is_err(),
-        "zero CRC should return error when correct is non-zero",
-    );
+    let mut bytes = sealed_header(0);
+    assert_ne!(bytes[CRC_OFFSET..], [0; 4]);
+    bytes[CRC_OFFSET..].copy_from_slice(&[0; 4]);
+    assert_mismatch(&bytes);
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_all_ones_header() {
-    let expected_magic: u32 = 0xFFFFFFFFu32;
-
-    let mut header_bytes = [0xFFu8; RECORD_HEADER_BYTES];
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    match result {
-        Ok(_) => kani::assert(true, "CRC check passes for all-ones header"),
-        Err(JournalError::HeaderChecksumMismatch) => kani::assert(false, "CRC should match"),
-        Err(_) => kani::assert(true, "CRC check passes"),
-    }
+    let bytes = sealed_header(0xff);
+    assert!(decode_record_header(&bytes, MAGIC_WORKFLOW_SOURCE, u32::MAX).is_ok());
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_crc_detects_single_bit_flip() {
-    let expected_magic: u32 = 0x5650424Cu32;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let correct_crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&correct_crc.to_le_bytes());
-
-    header_bytes[10] ^= 0x01;
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    kani::assert(result.is_err(), "single bit flip should be detected by CRC");
+    let mut bytes = sealed_header(0);
+    // Perturb the sequence or digest, where no earlier field validation can mask a CRC fault.
+    let bit: usize = kani::any();
+    if bit < (CRC_OFFSET - 16) * 8 {
+        bytes[16 + bit / 8] ^= 1 << (bit % 8);
+        assert_mismatch(&bytes);
+    }
 }

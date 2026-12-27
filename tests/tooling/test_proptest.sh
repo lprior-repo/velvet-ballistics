@@ -59,7 +59,7 @@ test_p04() {
   local s="$ROOT/scripts/kani-list.sh"
   [ -f "$s" ] || { printf 'SKIP: no kani-list.sh\n'; return 0; }
   if ! command -v cargo >/dev/null 2>&1; then printf 'SKIP: no cargo\n'; return 0; fi
-  if ! cargo kani --version >/dev/null 2>&1; then printf 'SKIP: no cargo kani\n'; return 0; fi
+  if ! "$ROOT/scripts/kani-checked.sh" --version >/dev/null 2>&1; then printf 'SKIP: no cargo kani\n'; return 0; fi
   source "$ROOT/scripts/kani-json-helper.sh"
   local helper_bin; helper_bin="$(kani_json_helper_build)"
 

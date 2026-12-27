@@ -40,38 +40,46 @@ fn zero_budget() -> AggregateResourceBudget {
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_budget_add_dim_zero() {
-    let result = 0u64.checked_add(0u64);
-    match result {
-        Some(v) => kani::assert(v == 0, "0+0=0"),
-        None => kani::assert(false, "0+0 cannot overflow"),
+    let current: u64 = kani::any();
+    let requested: u64 = kani::any();
+    let sum = u128::from(current) + u128::from(requested);
+    match crate::budget::add_dim(current, requested, "steps") {
+        Ok(value) => assert_eq!(u128::from(value), sum),
+        Err(crate::budget::AggregateBudgetError::Overflow { .. }) => {
+            assert!(sum > u128::from(u64::MAX));
+        }
+        Err(_) => panic!("unexpected addition error"),
     }
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_budget_sub_dim_zero() {
-    let result = 0u64.checked_sub(0u64);
-    match result {
-        Some(v) => kani::assert(v == 0, "0-0=0"),
-        None => kani::assert(false, "0-0 cannot underflow"),
+    let current: u64 = kani::any();
+    let requested: u64 = kani::any();
+    match crate::budget::sub_dim(current, requested, "steps") {
+        Ok(value) => assert_eq!(
+            u128::from(value) + u128::from(requested),
+            u128::from(current)
+        ),
+        Err(crate::budget::AggregateBudgetError::Underflow { .. }) => {
+            assert!(requested > current);
+        }
+        Err(_) => panic!("unexpected subtraction error"),
     }
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_aggregate_usage_zero() {
     let usage = zero_usage();
 
     let budget = zero_budget();
 
     let result = usage.try_add_budget(&budget);
-    kani::assert(result.is_ok(), "adding zero budgets succeeds");
+    assert!(matches!(result, Ok(value) if value.max_steps_executable == 0));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_try_add_budget_zero_current() {
     let usage = zero_usage();
 
@@ -81,5 +89,5 @@ fn kani_try_add_budget_zero_current() {
     };
 
     let result = usage.try_add_budget(&budget);
-    kani::assert(result.is_ok(), "adding budget to zero usage succeeds");
+    assert!(matches!(result, Ok(value) if value.max_steps_executable == 1));
 }

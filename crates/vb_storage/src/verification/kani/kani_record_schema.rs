@@ -1,109 +1,47 @@
 #![forbid(unsafe_code)]
 
-use crate::codec::header::decode_record_header;
-use crate::constants::{
-    CRC_OFFSET, CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES, RECORD_HEADER_LEN,
-};
+use crate::codec::validation::validate_schema_version;
+use crate::constants::CURRENT_SCHEMA_VERSION;
 use crate::error::JournalError;
-use crate::records::RecordKind;
+
+// These checks inspect only scalar or borrowed fields. The codec cannot
+// return an owning error here, so skip drop glue for unrelated errors.
+use core::mem::ManuallyDrop;
 
 #[kani::proof]
 fn kani_record_schema_accepts_current_version() {
-    let expected_magic: u32 = 0x5650424Cu32;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    match result {
-        Ok(_) => kani::assert(true, "current schema version accepted"),
-        Err(JournalError::MigrationRequired { .. }) => {
-            kani::assert(false, "current schema should not require migration")
-        }
-        Err(JournalError::UnsupportedSchemaVersion { .. }) => {
-            kani::assert(false, "current schema should not be unsupported")
-        }
-        Err(_) => kani::assert(true, "current schema passes version check"),
-    }
+    assert!(ManuallyDrop::new(validate_schema_version(CURRENT_SCHEMA_VERSION)).is_ok());
 }
 
 #[kani::proof]
 fn kani_record_schema_rejects_future_version() {
-    let expected_magic: u32 = 0x5650424Cu32;
-    let future_version: u16 = CURRENT_SCHEMA_VERSION + 1;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&future_version.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    kani::assert(result.is_err(), "future schema version should return error");
-
-    if let Err(JournalError::UnsupportedSchemaVersion { version }) = result {
-        kani::assert(version == future_version, "future version in error");
+    let version: u16 = kani::any();
+    if version > CURRENT_SCHEMA_VERSION {
+        assert!(matches!(
+            *ManuallyDrop::new(validate_schema_version(version)),
+            Err(JournalError::UnsupportedSchemaVersion { version: actual }) if actual == version
+        ));
     }
 }
 
 #[kani::proof]
 fn kani_record_schema_rejects_old_version() {
-    let expected_magic: u32 = 0x5650424Cu32;
-    let old_version: u16 = 0;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&old_version.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    kani::assert(result.is_err(), "old schema version should return error");
-
-    match result {
-        Err(JournalError::MigrationRequired { .. })
-        | Err(JournalError::UnsupportedSchemaVersion { .. }) => {}
-        _ => kani::assert(
-            false,
-            "old version should return migration or unsupported error",
-        ),
+    let version: u16 = kani::any();
+    if version < CURRENT_SCHEMA_VERSION {
+        assert!(matches!(
+            *ManuallyDrop::new(validate_schema_version(version)),
+            Err(JournalError::MigrationRequired { from, to: CURRENT_SCHEMA_VERSION }) if from == version
+        ));
     }
 }
 
 #[kani::proof]
 fn kani_record_schema_zero_returns_migration_required() {
-    let expected_magic: u32 = 0x5650424Cu32;
-    let old_version: u16 = 0;
-
-    let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
-    header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
-    header_bytes[4..6].copy_from_slice(&old_version.to_le_bytes());
-    header_bytes[6..8].copy_from_slice(&RecordKind::WorkflowSource.id().to_le_bytes());
-    header_bytes[8..12].copy_from_slice(&RECORD_HEADER_LEN.to_le_bytes());
-    header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
-    header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
-
-    let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
-
-    let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    kani::assert(result.is_err(), "version 0 should return error");
+    assert!(matches!(
+        *ManuallyDrop::new(validate_schema_version(0)),
+        Err(JournalError::MigrationRequired {
+            from: 0,
+            to: CURRENT_SCHEMA_VERSION
+        })
+    ));
 }

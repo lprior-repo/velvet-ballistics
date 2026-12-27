@@ -1,169 +1,89 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
+use crate::engine::{RetryCursor, RetryPolicy, RetryPolicyLimits, RetryPolicyMathError};
 
-use crate::engine::retry_math::{RetryCursor, RetryPolicyLimits};
-use crate::engine::types::RetryPolicy;
-
-
-impl kani::Arbitrary for RetryPolicy {
-    fn any() -> Self {
-        let max_attempts: u16 = kani::any();
-        kani::assume(max_attempts >= 1);
-        kani::assume(max_attempts <= 10);
-        Self {
-            max_attempts,
-            base_delay_ms: kani::any(),
-            exponential_backoff: kani::any(),
-        }
-    }
-}
-
-impl kani::Arbitrary for RetryCursor {
-    fn any() -> Self {
-        let attempt: u16 = kani::any();
-        kani::assume(attempt >= 1);
-        kani::assume(attempt <= 10);
-        let remaining: u16 = kani::any();
-        kani::assume(remaining <= 10);
-        Self {
-            attempt,
-            remaining,
-            delay_ms: kani::any(),
-            exhausted: kani::any(),
-        }
-    }
-}
-
-impl kani::Arbitrary for RetryPolicyLimits {
-    fn any() -> Self {
-        Self {
-            max_attempts: 10,
-            max_interval_ms: u64::MAX,
-        }
-    }
-}
-
-
+// Retain the original ten-attempt policy limit. validate_against rejects
+// larger policies. The doubling loop visits at most nine delays and exits
+// on the tenth guard. The single fast-forward step has a smaller bound.
 #[kani::proof]
-#[kani::unwind(20)]
+#[kani::unwind(10)]
 fn kani_retry_cursor_bounds() {
-    let policy: RetryPolicy = kani::any();
+    let policy = RetryPolicy {
+        max_attempts: kani::any(),
+        base_delay_ms: kani::any(),
+        exponential_backoff: kani::any(),
+    };
     let limits = RetryPolicyLimits {
         max_attempts: 10,
         max_interval_ms: u64::MAX,
     };
-
-    let validated = policy.validate_against(limits);
-    if let Err(_) = validated {
+    if policy.validate_against(limits).is_err() {
+        assert!(policy.max_attempts == 0 || policy.max_attempts > 10);
         return;
     }
-
-    match policy.initial_cursor() {
-        Ok(initial) => {
-            assert_eq!(initial.attempt, 1);
-            assert_eq!(initial.remaining, policy.max_attempts);
-            assert_eq!(initial.delay_ms, 0);
-            assert!(
-                !initial.exhausted,
-                "initial cursor for valid policy (max_attempts >= 1) must not be exhausted",
-            );
-            kani::cover!(!initial.exhausted);
+    assert!((1..=10).contains(&policy.max_attempts));
+    let Ok(initial) = policy.initial_cursor() else {
+        panic!("validated attempts")
+    };
+    assert_eq!(
+        initial,
+        RetryCursor {
+            attempt: 1,
+            remaining: policy.max_attempts,
+            delay_ms: 0,
+            exhausted: false
         }
-        Err(error) => {
-            assert!(
-                false,
-                "initial_cursor must succeed for valid policy, got {error:?}"
-            );
-        }
-    }
-
-    let cursor: RetryCursor = kani::any();
-    kani::assume(cursor.attempt >= 1);
-    kani::assume(cursor.attempt <= policy.max_attempts);
-    kani::assume(cursor.remaining <= policy.max_attempts);
-    kani::assume(cursor.delay_ms <= limits.max_interval_ms);
-
-    let max_interval = limits.max_interval_ms;
-
-    match policy.next_cursor(max_interval, cursor) {
+    );
+    let max_interval = kani::any();
+    let cursor = RetryCursor {
+        attempt: kani::any(),
+        remaining: kani::any(),
+        delay_ms: kani::any(),
+        exhausted: kani::any(),
+    };
+    let next = policy.next_cursor(max_interval, cursor);
+    let valid = cursor.delay_ms <= max_interval
+        && cursor.remaining <= policy.max_attempts
+        && (cursor.exhausted
+            || (cursor.attempt > 0
+                && cursor.remaining > 0
+                && u32::from(cursor.attempt) + u32::from(cursor.remaining)
+                    <= u32::from(policy.max_attempts) + 1));
+    assert_eq!(next.is_ok(), valid);
+    match next {
         Ok(next) => {
-            assert_eq!(
-                next.exhausted,
-                next.remaining == 0,
-                "exhausted must be true iff remaining is 0"
-            );
-
+            assert_eq!(next.exhausted, next.remaining == 0);
+            assert_eq!(next.exhausted, cursor.exhausted || cursor.remaining == 1);
+            assert!(next.delay_ms <= max_interval);
             if !next.exhausted {
-                assert!(
-                    next.attempt <= policy.max_attempts,
-                    "next cursor attempt {} must not exceed max_attempts {}",
-                    next.attempt,
-                    policy.max_attempts
+                assert_eq!(next.attempt, cursor.attempt + 1);
+                assert!(next.attempt <= policy.max_attempts);
+                assert_eq!(next.remaining, cursor.remaining - 1);
+                assert_eq!(
+                    policy.fast_forward_cursor(max_interval, cursor, 1),
+                    Ok(next)
                 );
-                assert!(
-                    next.delay_ms <= max_interval,
-                    "next cursor delay {} must not exceed max_interval {}",
-                    next.delay_ms,
-                    max_interval
-                );
-                if cursor.remaining > 1 {
-                    assert_eq!(
-                        next.remaining,
-                        cursor.remaining - 1,
-                        "remaining must decrease by 1"
-                    );
-                }
             }
-            kani::cover!(next.exhausted == true);
-            kani::cover!(next.exhausted == false);
-            kani::cover!(next.delay_ms == max_interval);
-            kani::cover!(next.remaining == 0);
-            kani::cover!(next.remaining > 0);
         }
-        Err(e) => {
-            let msg = format!("{:?}", e);
-            assert!(
-                msg.contains("exceeded") || msg.contains("nonzero") || msg.contains("zero"),
-                "only expected validation errors"
-            );
-        }
+        Err(
+            RetryPolicyMathError::InconsistentCursor
+            | RetryPolicyMathError::CursorDelayExceeded
+            | RetryPolicyMathError::RemainingExceeded
+            | RetryPolicyMathError::ZeroAttempt,
+        ) => {}
+        Err(_) => panic!("unexpected cursor validation error"),
     }
-
-    let count: u16 = kani::any();
-    kani::assume(count <= 5);
-    let ff_cursor: RetryCursor = kani::any();
-    kani::assume(ff_cursor.attempt >= 1);
-    kani::assume(ff_cursor.attempt <= policy.max_attempts);
-    kani::assume(ff_cursor.remaining <= policy.max_attempts);
-    kani::assume(ff_cursor.delay_ms <= max_interval);
-
-    let _ = policy.fast_forward_cursor(max_interval, ff_cursor, count);
-
-    let attempt: u16 = kani::any();
-    kani::assume(attempt >= 1);
-    kani::assume(attempt <= policy.max_attempts);
-    if let Ok(delay) = policy.delay_for_attempt(max_interval, attempt) {
-        assert!(
-            delay <= max_interval,
-            "delay_for_attempt must not exceed max_interval"
-        );
+    let attempt = kani::any();
+    let delay = policy.delay_for_attempt(max_interval, attempt);
+    assert_eq!(delay.is_ok(), (1..=policy.max_attempts).contains(&attempt));
+    if let Ok(delay) = delay {
+        assert!(delay <= max_interval);
     }
-
     assert!(policy.delay_for_attempt(max_interval, 0).is_err());
-
-    if policy.max_attempts < 10 {
-        assert!(
-            policy
-                .delay_for_attempt(max_interval, policy.max_attempts + 1)
-                .is_err()
-        );
-    }
-
-    kani::cover!(policy.max_attempts == 1);
-    kani::cover!(policy.max_attempts == 10);
-    kani::cover!(policy.exponential_backoff == true);
-    kani::cover!(policy.exponential_backoff == false);
-    kani::cover!(policy.base_delay_ms == 0);
-    kani::cover!(policy.base_delay_ms > 0);
+    assert!(
+        policy
+            .delay_for_attempt(max_interval, policy.max_attempts + 1)
+            .is_err()
+    );
 }

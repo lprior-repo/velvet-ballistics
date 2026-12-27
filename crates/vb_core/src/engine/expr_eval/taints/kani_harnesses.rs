@@ -10,9 +10,13 @@ impl kani::Arbitrary for OperandTaints {
 }
 
 #[kani::proof]
+// Arbitrary array construction visits all 64 entries and checks termination.
 #[kani::unwind(66)]
 fn kani_operand_taints_put_peek_preserve_other_entries_and_pending() {
     let mut state: OperandTaints = kani::any();
+    // Independent of the operation index, so every array position is
+    // checked for every input state, including writes to another position.
+    let position = kani::any::<usize>() % MAX_EXPRESSION_STACK_USIZE;
     let before = state.entries;
     let pending = state.pending;
     let index: usize = kani::any();
@@ -22,7 +26,10 @@ fn kani_operand_taints_put_peek_preserve_other_entries_and_pending() {
         state.peek(index) == expected,
         "peek returns the exact original entry",
     );
-    kani::assert(state.entries == before, "peek preserves every entry");
+    kani::assert(
+        state.entries[position] == before[position],
+        "peek preserves every entry",
+    );
     kani::assert(
         state.pending() == pending,
         "peek preserves pending provenance",
@@ -32,7 +39,8 @@ fn kani_operand_taints_put_peek_preserve_other_entries_and_pending() {
         result == (index < MAX_EXPRESSION_STACK_USIZE).then_some(()),
         "put reports the exact index validity",
     );
-    for (position, previous) in before.into_iter().enumerate() {
+    {
+        let previous = before[position];
         let expected = if position == index {
             Some(taint)
         } else {
@@ -84,9 +92,13 @@ fn kani_operand_taints_put_peek_preserve_other_entries_and_pending() {
 }
 
 #[kani::proof]
+// Arbitrary array construction visits all 64 entries and checks termination.
 #[kani::unwind(66)]
 fn kani_operand_taints_take_preserves_other_entries_and_pending() {
     let mut state: OperandTaints = kani::any();
+    // Independent of the operation index, so every array position is
+    // checked for every input state, including writes to another position.
+    let position = kani::any::<usize>() % MAX_EXPRESSION_STACK_USIZE;
     let before = state.entries;
     let pending = state.pending;
     let index: usize = kani::any();
@@ -95,7 +107,8 @@ fn kani_operand_taints_take_preserves_other_entries_and_pending() {
         state.take(index) == expected,
         "take returns the exact original optional tag",
     );
-    for (position, previous) in before.into_iter().enumerate() {
+    {
+        let previous = before[position];
         let expected = if position == index { None } else { previous };
         kani::assert(
             state.entries.get(position).copied() == Some(expected),
@@ -117,7 +130,7 @@ fn kani_operand_taints_take_preserves_other_entries_and_pending() {
     );
     kani::assert(state.take(index) == None, "repeated take returns None");
     kani::assert(
-        state.entries == after,
+        state.entries[position] == after[position],
         "repeated take preserves all post-take entries",
     );
     kani::assert(
@@ -143,9 +156,13 @@ fn kani_operand_taints_take_preserves_other_entries_and_pending() {
 }
 
 #[kani::proof]
+// Arbitrary array construction visits all 64 entries and checks termination.
 #[kani::unwind(66)]
 fn kani_operand_taints_reset_preserves_all_entries() {
     let mut state: OperandTaints = kani::any();
+    // Independent of the operation index, so every array position is
+    // checked for every input state, including writes to another position.
+    let position = kani::any::<usize>() % MAX_EXPRESSION_STACK_USIZE;
     let before = state.entries;
     let pending = state.pending;
     state.reset();
@@ -154,10 +171,11 @@ fn kani_operand_taints_reset_preserves_all_entries() {
         "reset clears pending provenance",
     );
     kani::assert(
-        state.entries == before,
+        state.entries[position] == before[position],
         "reset preserves every optional entry",
     );
-    for (position, previous) in before.into_iter().enumerate() {
+    {
+        let previous = before[position];
         kani::assert(
             state.peek(position) == previous,
             "peek preserves each entry after reset",
@@ -169,7 +187,7 @@ fn kani_operand_taints_reset_preserves_all_entries() {
         "repeated reset stays Clean",
     );
     kani::assert(
-        state.entries == before,
+        state.entries[position] == before[position],
         "repeated reset preserves every entry",
     );
     kani::cover!(pending == Taint::Clean, "reset Clean");

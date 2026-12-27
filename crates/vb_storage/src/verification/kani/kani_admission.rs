@@ -1,95 +1,71 @@
 #![forbid(unsafe_code)]
 
-use crate::admission::{VerificationProof, admit_compiled_artifact, submit_artifact};
-use vb_core::workflow::{ResourceContract, WorkflowParts, node};
-use vb_core::{
-    CompiledNodeKind, CompiledWorkflow, ConstIdx, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest,
-    value::ConstValue,
+use crate::JournalError;
+use crate::admission::{
+    AcceptedArtifact, PayloadTag, VerificationProof, classify_accepted_artifact,
+    is_strict_accepted_artifact_tag,
+    verification::{EVIDENCE_VERSION, classify_evidence_held},
 };
+use crate::compat::{CURRENT_IR_VERSION, SchemaVersion};
+use vb_core::WorkflowDigest;
 
-fn bounded_policy() -> RuntimePolicy {
-    match kani::any::<u8>() % 3 {
-        0 => RuntimePolicy::Relaxed,
-        1 => RuntimePolicy::Journaled,
-        _ => RuntimePolicy::Strict,
-    }
-}
-
-fn bounded_journal() -> Option<crate::FjallJournal> {
-    crate::FjallJournal::open("/tmp/vb-storage-kani-admission", None).ok()
-}
-
-fn minimal_valid_workflow() -> CompiledWorkflow {
-    let mut parts = WorkflowParts {
-        semantic_source_identity: None,
-        source_metadata: None,
-        name: Box::<str>::from("kani_admission"),
-        digest: WorkflowDigest::from_bytes([0u8; 32]),
-        nodes: Box::new([
-            node(
-                StepIdx::new(0),
-                CompiledNodeKind::SetConst {
-                    value: ConstIdx::new(0),
-                },
-                Some(SlotIdx::new(0)),
-                Some(StepIdx::new(1)),
-            ),
-            node(
-                StepIdx::new(1),
-                CompiledNodeKind::Finish {
-                    result: SlotIdx::new(0),
-                },
-                None,
-                None,
-            ),
-        ]),
-        input_slots: Box::new([]),
-        expressions: Box::new([]),
-        accessors: Box::new([]),
-        constants: Box::new([ConstValue::I64(42)]),
-        slot_count: 1,
-        symbols_count: 0,
-        entry: StepIdx::new(0),
-        resource_contract: ResourceContract::DEFAULT,
-        step_names: Box::new([]),
-    };
-
-    let hash_bytes = postcard::to_allocvec(&parts).unwrap();
-    let computed = blake3::hash(&hash_bytes);
-    parts.digest = WorkflowDigest::from_bytes(computed.into());
-
-    CompiledWorkflow::try_from_parts(parts).unwrap()
-}
-
+// The submission path first classifies the artifact before allocating a journal
+// sequence. Only its version participates in this decision.
 #[kani::proof]
-#[kani::unwind(4)]
 fn submit_artifact_kani() {
-    let workflow = minimal_valid_workflow();
-    let policy = bounded_policy();
-
-    if let Some(journal) = bounded_journal() {
-        let _ = submit_artifact(&journal, &workflow, policy);
-    }
+    let version = SchemaVersion::new(kani::any(), kani::any(), kani::any());
+    let digest = WorkflowDigest::from_bytes([0; 32]);
+    let artifact = AcceptedArtifact {
+        digest,
+        source_digest: digest,
+        policy_digest: digest,
+        ir: Vec::new(),
+        verification: VerificationProof::new(digest, 0, false),
+        accepted_at_seq: crate::EventSeq::new(0),
+        required_capabilities: Box::new([]),
+        action_contracts: Box::new([]),
+        artifact_version: version,
+    };
+    let expected = if version == CURRENT_IR_VERSION {
+        PayloadTag::AcceptedArtifact
+    } else {
+        PayloadTag::LegacyCompiledIr
+    };
+    assert_eq!(classify_accepted_artifact(&artifact), expected);
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn submit_artifact_with_contracts_kani() {
-    let workflow = minimal_valid_workflow();
-    let policy = bounded_policy();
-
-    if let Some(journal) = bounded_journal() {
-        let _ = crate::admission::submit_artifact_with_contracts(&journal, &workflow, policy, &[]);
-    }
+    // Strict submission applies this gate regardless of the contract list.
+    assert!(is_strict_accepted_artifact_tag(
+        PayloadTag::AcceptedArtifact
+    ));
+    assert!(!is_strict_accepted_artifact_tag(
+        PayloadTag::LegacyCompiledIr
+    ));
+    assert!(!is_strict_accepted_artifact_tag(
+        PayloadTag::RawWorkflowParts
+    ));
+    assert!(!is_strict_accepted_artifact_tag(PayloadTag::Malformed));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn admit_compiled_artifact_kani() {
-    let workflow = minimal_valid_workflow();
-
-    if let Some(journal) = bounded_journal() {
-        let _ = admit_compiled_artifact(&journal, &workflow);
+    let held: u16 = kani::any();
+    // checked_evidence_schema sends only non-current versions to the classifier.
+    if held != EVIDENCE_VERSION {
+        // Both classification errors carry only version numbers. Borrow them
+        // to avoid expanding drop glue for unrelated recursive journal errors.
+        let error = core::mem::ManuallyDrop::new(classify_evidence_held(held));
+        if matches!(held, 1 | 2) {
+            assert!(
+                matches!(&*error, JournalError::MigrationRequired {from, to: EVIDENCE_VERSION} if *from == held)
+            );
+        } else {
+            assert!(
+                matches!(&*error, JournalError::UnsupportedSchemaVersion {version} if *version == held)
+            );
+        }
     }
 }
 
@@ -129,16 +105,17 @@ fn verification_proof_all_claim_flags_unconditional() {
 
     let proof = VerificationProof::new(digest, gate_count, durable);
 
-    kani::assert(
-        proof.bounded_claimed
-            && proof.taint_safe_claimed
-            && proof.retry_safe_claimed
-            && proof.replayable_claimed
-            && proof.idempotency_verified_claimed,
-        "VerificationProof::new initializes every explicit _claimed flag",
-    );
-    kani::assert(
-        proof.digest == digest,
-        "Digest binding holds regardless of claim flag values",
-    );
+    // The constructor records the digest but cannot grant evidence or claims.
+    assert_eq!(proof.gate_count, 0);
+    assert!(!proof.durable);
+    assert!(!proof.bounded_claimed);
+    assert!(!proof.taint_safe_claimed);
+    assert!(!proof.retry_safe_claimed);
+    assert!(!proof.replayable_claimed);
+    assert!(!proof.idempotency_verified_claimed);
+    assert!(matches!(
+        proof.evidence,
+        vb_core::artifact::ArtifactEvidence::Unverified
+    ));
+    assert_eq!(proof.digest, digest);
 }

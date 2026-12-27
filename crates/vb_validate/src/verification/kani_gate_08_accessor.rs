@@ -3,40 +3,50 @@
 
 use crate::{ValidationError, gates::validate_gate_08_accessor_path_segments};
 use vb_core::ids::{SlotIdx, StepIdx, SymbolId, WorkflowDigest};
-use vb_core::workflow::{
-    AccessorProgram, CompiledNode, CompiledNodeKind, ExprProgram, PathSegment, ResourceContract,
-    WorkflowParts, node,
-};
+use vb_core::workflow::{AccessorProgram, PathSegment, ResourceContract, WorkflowParts};
+
+// Gate 8 projects only accessors and the two counts. Match vb_core's original
+// 0..=3 table and path bounds (empty, singleton, interior and final entries)
+// without generating unrelated recursive workflow values. This is a bounded
+// table proof, not a claim about the separate path depth limit of 16.
+pub(super) fn bounded_parts() -> WorkflowParts {
+    let accessors: Box<[AccessorProgram]> = match kani::any::<u8>() {
+        0 => Box::new([]),
+        1 => Box::new([kani::any()]),
+        2 => Box::new([kani::any(), kani::any()]),
+        _ => Box::new([kani::any(), kani::any(), kani::any()]),
+    };
+    workflow_parts_with_accessors(accessors, kani::any(), kani::any())
+}
+
+pub(super) fn valid_paths(parts: &WorkflowParts) -> bool {
+    parts.accessors.iter().all(|accessor| {
+        accessor.root.get() < parts.slot_count
+            && accessor.path.iter().all(|segment| match segment {
+                PathSegment::Field(symbol) => symbol.get() < parts.symbols_count,
+                PathSegment::Index(index) => *index != u32::MAX,
+                _ => false,
+            })
+    })
+}
 
 #[kani::proof]
-#[kani::unwind(5)]
+// Both nested iterators take at most three steps plus their final check.
+#[kani::unwind(4)]
 fn kani_gate_08_valid_bounded_parts_pass() {
-    let parts: WorkflowParts = kani::any();
-    kani::assume(parts.slot_count > 0);
-    kani::assume(parts.slot_count <= 256);
-    kani::assume(parts.symbols_count > 0);
-    kani::assume(parts.symbols_count <= 1024);
-
-    for accessor in parts.accessors.iter() {
-        kani::assume(accessor.root.get() < parts.slot_count);
-        for segment in accessor.path.iter() {
-            match segment {
-                PathSegment::Field(symbol) => kani::assume(symbol.get() < parts.symbols_count),
-                PathSegment::Index(index) => kani::assume(*index != u32::MAX),
-                _ => kani::assume(false),
-            }
-        }
-    }
-
+    let parts = bounded_parts();
+    let valid = valid_paths(&parts);
     let result = validate_gate_08_accessor_path_segments(&parts);
-    kani::assert(result.is_ok(), "bounded valid accessors pass Gate 8");
+    kani::assert(
+        result.is_ok() == valid,
+        "Gate 8 accepts exactly the valid bounded paths",
+    );
     std::mem::forget(parts);
 }
 
 #[kani::proof]
 fn kani_gate_08_valid_index_without_symbols_pass() {
     let index: u32 = kani::any();
-    kani::assume(index != u32::MAX);
 
     let parts = workflow_parts_with_accessors(
         Box::new([AccessorProgram {
@@ -49,18 +59,17 @@ fn kani_gate_08_valid_index_without_symbols_pass() {
 
     let result = validate_gate_08_accessor_path_segments(&parts);
     kani::assert(
-        result.is_ok(),
+        result.is_ok() == (index != u32::MAX),
         "index-only accessor does not require symbols",
     );
     std::mem::forget(parts);
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+// Three accessors/segments plus a terminating iterator check.
+#[kani::unwind(4)]
 fn kani_gate_08_no_panic_bounded_inputs() {
-    let parts: WorkflowParts = kani::any();
-    kani::assume(parts.slot_count <= 256);
-    kani::assume(parts.symbols_count <= 1024);
+    let parts = bounded_parts();
 
     kani::cover(parts.accessors.is_empty(), "zero accessors covered");
     kani::cover(parts.accessors.len() == 3, "three accessors covered");
@@ -72,18 +81,15 @@ fn kani_gate_08_no_panic_bounded_inputs() {
         "three path segments covered",
     );
 
-    let _result = validate_gate_08_accessor_path_segments(&parts);
+    let result = validate_gate_08_accessor_path_segments(&parts);
+    assert_eq!(result.is_ok(), valid_paths(&parts));
     std::mem::forget(parts);
 }
 
 #[kani::proof]
 fn kani_gate_08_field_symbol_oob_rejected() {
-    let symbols_count = bounded_u32_1024();
-    let delta = bounded_u32_4();
-    let field_id = match symbols_count.checked_add(delta) {
-        Some(value) => value,
-        None => symbols_count,
-    };
+    let symbols_count: u32 = kani::any();
+    let field_id = kani::any::<u32>().max(symbols_count);
 
     let parts = workflow_parts_with_accessors(
         Box::new([AccessorProgram {
@@ -98,7 +104,7 @@ fn kani_gate_08_field_symbol_oob_rejected() {
     kani::assert(
         matches!(
             result,
-            Err(ValidationError::AccessorSymbolOutOfBounds { .. })
+            Err(ValidationError::AccessorSymbolOutOfBounds { accessor_index: 0, segment_index: 0, symbol, symbols_count: count }) if symbol == field_id && count == symbols_count
         ),
         "field symbol >= symbols_count is rejected",
     );
@@ -127,10 +133,7 @@ fn kani_gate_08_index_u32_max_rejected() {
 #[kani::proof]
 fn kani_gate_08_root_oob_rejected() {
     let slot_count: u16 = kani::any();
-    let root: u16 = kani::any();
-    kani::assume(slot_count <= 8);
-    kani::assume(root >= slot_count);
-    kani::assume(root <= 10);
+    let root = kani::any::<u16>().max(slot_count);
 
     let parts = workflow_parts_with_accessors(
         Box::new([AccessorProgram {
@@ -149,19 +152,7 @@ fn kani_gate_08_root_oob_rejected() {
     std::mem::forget(parts);
 }
 
-fn bounded_u32_1024() -> u32 {
-    let value: u32 = kani::any();
-    kani::assume(value <= 1024);
-    value
-}
-
-fn bounded_u32_4() -> u32 {
-    let value: u32 = kani::any();
-    kani::assume(value <= 4);
-    value
-}
-
-fn workflow_parts_with_accessors(
+pub(super) fn workflow_parts_with_accessors(
     accessors: Box<[AccessorProgram]>,
     slot_count: u16,
     symbols_count: u32,
@@ -169,71 +160,17 @@ fn workflow_parts_with_accessors(
     WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        name: Box::from("kani_workflow"),
-        digest: WorkflowDigest::from_bytes(kani::any()),
-        nodes: bounded_nodes(),
-        expressions: bounded_expressions(),
+        name: Box::from(""),
+        digest: WorkflowDigest::from_bytes([0; 32]),
+        nodes: Box::new([]),
+        expressions: Box::new([]),
         accessors,
-        constants: bounded_constants(),
+        constants: Box::new([]),
         slot_count,
         symbols_count,
-        entry: kani::any(),
+        entry: StepIdx::ZERO,
         resource_contract: kani::any::<ResourceContract>(),
-        step_names: bounded_step_names(),
+        step_names: Box::new([]),
         input_slots: Box::new([]),
-    }
-}
-
-fn bounded_nodes() -> Box<[CompiledNode]> {
-    if kani::any::<bool>() {
-        let result: SlotIdx = kani::any();
-        Box::new([node(
-            kani::any::<StepIdx>(),
-            CompiledNodeKind::Finish { result },
-            if kani::any::<bool>() {
-                Some(kani::any::<SlotIdx>())
-            } else {
-                None
-            },
-            if kani::any::<bool>() {
-                Some(kani::any::<StepIdx>())
-            } else {
-                None
-            },
-        )])
-    } else {
-        Box::new([])
-    }
-}
-
-fn bounded_expressions() -> Box<[ExprProgram]> {
-    if kani::any::<bool>() {
-        let ops: Box<[vb_core::workflow::ExprOp]> = if kani::any::<bool>() {
-            Box::new([kani::any::<vb_core::workflow::ExprOp>()])
-        } else {
-            Box::new([])
-        };
-        Box::new([ExprProgram {
-            ops,
-            max_stack: kani::any(),
-        }])
-    } else {
-        Box::new([])
-    }
-}
-
-fn bounded_constants() -> Box<[vb_core::value::ConstValue]> {
-    if kani::any::<bool>() {
-        Box::new([kani::any::<vb_core::value::ConstValue>()])
-    } else {
-        Box::new([])
-    }
-}
-
-fn bounded_step_names() -> Box<[Box<str>]> {
-    if kani::any::<bool>() {
-        Box::new([Box::from("kani_step")])
-    } else {
-        Box::new([])
     }
 }

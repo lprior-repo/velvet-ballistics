@@ -9,9 +9,12 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // Production lookups scan at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_from_static_validation() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // A symbolic index covers all registered entries without nested scans.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let entry = &CODE_REGISTRY[i];
             let result = SymbolicCode::from_static(entry.symbolic);
             assert!(result.is_some(), "Registered code should return Some");
@@ -26,7 +29,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // Production lookups scan at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_from_static_rejects_unknown() {
         let result = SymbolicCode::from_static("__DEFINITELY_NOT_REGISTERED__");
         assert!(result.is_none(), "Unregistered string must return None");
@@ -34,7 +38,9 @@ mod harnesses {
         let empty_result = SymbolicCode::from_static("");
         assert!(empty_result.is_none(), "Empty string must return None");
 
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // A symbolic index covers all registered entries without nested scans.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let entry = &CODE_REGISTRY[i];
             let result = SymbolicCode::from_static(entry.symbolic);
             assert!(result.is_some());
@@ -42,7 +48,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // Production lookups scan at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_arbitrary_symbolic_code_registered() {
         let code: SymbolicCode = kani::any();
         assert!(
@@ -52,7 +59,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // Production lookups scan at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_arbitrary_diagnostic_code_agreement() {
         let raw: u16 = kani::any();
         let dc = DiagnosticCode::new(raw);

@@ -53,3 +53,6 @@ vb-y9d3v-flux-refinements = []
 
 [lints]
 workspace = true
+
+[target.'cfg(kani)'.dependencies]
+kani_support = { path = "../kani_support" }

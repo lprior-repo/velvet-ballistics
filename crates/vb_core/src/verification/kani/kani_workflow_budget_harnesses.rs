@@ -210,6 +210,15 @@ fn kani_harness_try_add_budget_no_overflow() {
     let usage: AggregateResourceUsage = kani::any();
     let budget: AggregateResourceBudget = kani::any();
     let result = usage.try_add_budget(&budget);
+    let expected = usage
+        .max_steps_executable
+        .checked_add(u64::from(budget.max_steps_executable));
+    if let Ok(total) = &result {
+        assert_eq!(Some(total.max_steps_executable), expected);
+    }
+    if expected.is_none() {
+        assert!(result.is_err());
+    }
     kani::cover!(result.is_ok(), "try_add_budget returns Ok");
     kani::cover!(result.is_err(), "try_add_budget returns Err");
 }

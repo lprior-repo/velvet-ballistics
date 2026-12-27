@@ -1,216 +1,105 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-
-use vb_core::engine::EngineSignal;
-use vb_core::errors::EngineError;
+use crate::primitives::for_each::{for_each_join, for_each_next, for_each_start};
+use vb_core::EngineSignal;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{FanoutLimit, RunId, SlotIdx, StepIdx};
-use vb_core::value::SlotValue;
+use vb_core::value::{SlotValue, Taint};
 use vb_core::value_store::ValueStore;
 
-use crate::primitives::for_each::{for_each_join, for_each_next, for_each_start};
+const INPUT: SlotIdx = SlotIdx::new(0);
+const ITEM: SlotIdx = SlotIdx::new(1);
+const ITER: SlotIdx = SlotIdx::new(2);
+const BODY: StepIdx = StepIdx::new(1);
+const DONE: StepIdx = StepIdx::new(2);
 
-fn make_test_frame(slots: u16) -> Result<RunFrame, EngineError> {
-    RunFrame::new(RunId::new(0), StepIdx::new(0), 10, slots)
+fn frame() -> RunFrame {
+    let Ok(run) = RunFrame::new(RunId::new(kani::any()), StepIdx::ZERO, 3, 3) else {
+        panic!("three-step frame")
+    };
+    run
 }
 
-fn insert_test_list(store: &mut ValueStore, items: &[SlotValue]) -> Result<SlotValue, EngineError> {
-    let list_id = store
-        .insert_list(items.to_vec().into_boxed_slice())
-        .map_err(|_| EngineError::InternalInvariantViolation {
-            reason: "list insert failed".into(),
-        })?;
-    Ok(SlotValue::List(list_id))
+fn start(count: u8) -> (RunFrame, ValueStore) {
+    let mut run = frame();
+    let mut store = ValueStore::new();
+    let mut items = Vec::with_capacity(usize::from(count));
+    for index in 0..count {
+        items.push(SlotValue::I64(i64::from(index)));
+    }
+    let Ok(source) = store.insert_list(items.into_boxed_slice()) else {
+        panic!("bounded source list")
+    };
+    assert!(run.write_slot(INPUT, SlotValue::List(source)).is_ok());
+    let result = for_each_start(
+        &mut run,
+        &mut store,
+        INPUT,
+        ITEM,
+        FanoutLimit::new(256),
+        BODY,
+        DONE,
+        Some(ITER),
+    );
+    assert!(matches!(result, Ok(EngineSignal::Continue)));
+    (run, store)
 }
 
-
+// Original start domain includes 0..=16 elements, then the exit guard.
 #[kani::proof]
-#[kani::unwind(30)]
+#[kani::unwind(17)]
 fn kani_for_each_ordering() {
-    let item_count: u8 = kani::any();
-    kani::assume(item_count <= 16);
-
-    let mut store = ValueStore::new();
-    let mut run = match make_test_frame(5) {
-        Ok(r) => r,
-        Err(_) => return,
-    };
-
-    let mut items: Vec<SlotValue> = Vec::with_capacity(item_count as usize);
-    for i in 0..item_count {
-        items.push(SlotValue::I64(i as i64));
+    let count = kani::any::<u8>() % 17;
+    let (run, _) = start(count);
+    if count == 0 {
+        assert_eq!(run.pc(), DONE);
+    } else {
+        assert_eq!(run.pc(), BODY);
+        assert!(matches!(run.read_slot(ITEM), Ok(SlotValue::I64(0))));
     }
-    let input_value = match insert_test_list(&mut store, &items) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
-
-    let input_slot = SlotIdx::new(0);
-    run.write_slot(input_slot, input_value)
-        .expect("write input slot");
-
-    let item_slot = SlotIdx::new(1);
-    let body_step = StepIdx::new(1);
-    let done_step = StepIdx::new(2);
-
-    match for_each_start(
-        &mut run,
-        &mut store,
-        input_slot,
-        item_slot,
-        FanoutLimit::new(256),
-        body_step,
-        done_step,
-        Some(SlotIdx::new(4)),
-    ) {
-        Ok(signal) => match signal {
-            EngineSignal::Continue => {
-                if item_count == 0 {
-                    assert_eq!(run.pc(), done_step, "empty list must jump to done");
-                } else {
-                    assert_eq!(run.pc(), body_step, "non-empty list must jump to body");
-
-                    let bound = run.read_slot(item_slot).expect("read item_slot");
-                    assert_eq!(*bound, SlotValue::I64(0), "first item must be I64(0)");
-                }
-            }
-            _ => {
-            }
-        },
-        Err(_e) => {
-        }
-    }
-
-    kani::cover!(item_count == 0);
-    kani::cover!(item_count == 1);
-    kani::cover!(item_count > 1);
 }
 
+// At most eight items plus iterator states and the final done transition.
+// The list arena stores one source and up to eight cursors before teardown.
 #[kani::proof]
-#[kani::unwind(30)]
+#[kani::unwind(10)]
 fn kani_for_each_next_progression() {
-    let item_count: u8 = kani::any();
-    kani::assume(item_count >= 2);
-    kani::assume(item_count <= 8);
-
-    let mut store = ValueStore::new();
-    let mut run = match make_test_frame(5) {
-        Ok(r) => r,
-        Err(_) => return,
-    };
-
-    let mut items: Vec<SlotValue> = Vec::with_capacity(item_count as usize);
-    for i in 0..item_count {
-        items.push(SlotValue::I64(i as i64));
+    let count = kani::any::<u8>() % 8 + 1;
+    let (mut run, mut store) = start(count);
+    for index in 0..count {
+        assert_eq!(run.pc(), BODY);
+        assert!(
+            matches!(run.read_slot(ITEM),Ok(SlotValue::I64(value)) if *value == i64::from(index))
+        );
+        assert!(matches!(
+            for_each_next(&mut run, &mut store, ITER, BODY, DONE, Some(ITEM)),
+            Ok(EngineSignal::Continue)
+        ));
     }
-    let input_value = match insert_test_list(&mut store, &items) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
-
-    let input_slot = SlotIdx::new(0);
-    run.write_slot(input_slot, input_value)
-        .expect("write input slot");
-
-    let item_slot = SlotIdx::new(1);
-    let body_step = StepIdx::new(1);
-    let done_step = StepIdx::new(2);
-    let iterator_slot = SlotIdx::new(4);
-
-    let _ = for_each_start(
-        &mut run,
-        &mut store,
-        input_slot,
-        item_slot,
-        FanoutLimit::new(256),
-        body_step,
-        done_step,
-        Some(iterator_slot),
-    );
-
-    let mut expected_item: i64 = 1;
-    let mut remaining = (item_count - 1) as usize;
-
-    for _ in 0..(item_count as usize).min(7) {
-        if remaining == 0 {
-            break;
-        }
-        match for_each_next(
-            &mut run,
-            &mut store,
-            iterator_slot,
-            body_step,
-            done_step,
-            Some(item_slot),
-        ) {
-            Ok(signal) => match signal {
-                EngineSignal::Continue => {
-                    if remaining > 0 {
-                        let bound = run.read_slot(item_slot).expect("read item_slot");
-                        assert_eq!(
-                            *bound,
-                            SlotValue::I64(expected_item),
-                            "for_each_next must bind item {} in order",
-                            expected_item
-                        );
-                        expected_item += 1;
-                        remaining -= 1;
-                    }
-                }
-                _ => {
-                    break;
-                }
-            },
-            Err(_) => {
-                break;
-            }
-        }
-    }
+    assert_eq!(run.pc(), DONE);
 }
 
 #[kani::proof]
+// Three steps and slots, two list entries, and one loop exit.
+#[kani::unwind(4)]
 fn kani_for_each_join_passthrough() {
+    let mut run = frame();
     let mut store = ValueStore::new();
-    let mut run = match make_test_frame(5) {
-        Ok(r) => r,
-        Err(_) => return,
+    let Ok(id) = store.insert_list([SlotValue::I64(kani::any()), SlotValue::I64(kani::any())])
+    else {
+        panic!("bounded result list")
     };
-
-    let result_list = vec![SlotValue::I64(42), SlotValue::I64(7)];
-    let output_value = insert_test_list(&mut store, &result_list).expect("insert result");
-    let materialized_slot = SlotIdx::new(3);
-    run.write_slot(materialized_slot, output_value)
-        .expect("write materialized");
-
-    let output_slot = SlotIdx::new(4);
-    let next_step = StepIdx::new(9);
-
-    match for_each_join(
-        &mut run,
-        materialized_slot,
-        Some(output_slot),
-        Some(next_step),
-        StepIdx::new(8),
-    ) {
-        Ok(signal) => match signal {
-            EngineSignal::Continue => {
-                assert_eq!(run.pc(), next_step, "join must continue to next step");
-                let output = run.read_slot(output_slot).expect("read output");
-                assert_eq!(
-                    *output, output_value,
-                    "join must pass through the materialized list"
-                );
-            }
-            _ => {
-            }
-        },
-        Err(_) => {}
-    }
-
-    kani::cover!(true, "join_passthrough_path");
-    kani::cover!(
-        run.read_slot(output_slot).is_ok(),
-        "join_output_slot_readable"
+    let value = SlotValue::List(id);
+    assert!(
+        run.write_slot_with_taint(INPUT, value, Taint::Secret)
+            .is_ok()
     );
+    assert!(matches!(
+        for_each_join(&mut run, INPUT, Some(ITEM), Some(DONE), BODY),
+        Ok(EngineSignal::Continue)
+    ));
+    assert_eq!(run.pc(), DONE);
+    assert!(matches!(run.read_slot(ITEM),Ok(actual) if *actual == value));
+    assert!(matches!(run.read_taint(ITEM), Ok(Taint::Secret)));
 }

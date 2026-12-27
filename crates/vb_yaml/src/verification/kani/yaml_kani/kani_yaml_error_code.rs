@@ -1,204 +1,127 @@
 #![forbid(unsafe_code)]
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SymbolicCode(&'static str);
+use crate::YamlError;
+use vb_core::diagnostic::is_registered_symbolic;
 
-#[derive(Debug, Clone)]
-pub enum YamlError {
-    DuplicateKey {
-        key: Box<str>,
-    },
-    ForbiddenFeature {
-        detail: &'static str,
-    },
-    AnchorAliasMerge,
-    CustomTag {
-        tag: Box<str>,
-    },
-    BinaryScalar,
-    MultipleDocuments {
-        count: usize,
-    },
-    AmbiguousScalar {
-        scalar: Box<str>,
-    },
-    NonCanonicalScalar {
-        scalar: Box<str>,
-        accepted: Box<str>,
-    },
-    SourceTooLarge {
-        size: usize,
-        max: usize,
-    },
-    NestingTooDeep {
-        depth: u16,
-        max: u16,
-    },
-    NodeLimitExceeded {
-        count: u32,
-        max: u32,
-    },
-    ScalarTooLong {
-        len: usize,
-        max: usize,
-    },
-    SequenceTooLong {
-        len: usize,
-        max: usize,
-    },
-    MappingTooLarge {
-        count: usize,
-        max: usize,
-    },
-    UnknownField {
-        field: Box<str>,
-    },
-    EmptySource,
-    MissingField {
-        field: &'static str,
-    },
-    FieldShape {
-        field: &'static str,
-        expected: &'static str,
-    },
-    ParseError {
-        line: usize,
-        reason: Box<str>,
-    },
-    UnsupportedFeature {
-        feature: &'static str,
-    },
-    UnsupportedTrigger {
-        trigger: &'static str,
-    },
-}
-
-impl YamlError {
-    #[must_use]
-    pub fn code(&self) -> SymbolicCode {
-        match self {
-            YamlError::DuplicateKey { .. } => SymbolicCode("DUPLICATE_KEY"),
-            YamlError::ForbiddenFeature { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::AnchorAliasMerge => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::CustomTag { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::BinaryScalar => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::MultipleDocuments { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::AmbiguousScalar { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::NonCanonicalScalar { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::SourceTooLarge { .. } => SymbolicCode("PAYLOAD_TOO_LARGE"),
-            YamlError::NestingTooDeep { .. } => SymbolicCode("LIMIT_EXCEEDED"),
-            YamlError::NodeLimitExceeded { .. } => SymbolicCode("LIMIT_EXCEEDED"),
-            YamlError::ScalarTooLong { .. } => SymbolicCode("LIMIT_EXCEEDED"),
-            YamlError::SequenceTooLong { .. } => SymbolicCode("LIMIT_EXCEEDED"),
-            YamlError::MappingTooLarge { .. } => SymbolicCode("LIMIT_EXCEEDED"),
-            YamlError::UnknownField { .. } => SymbolicCode("UNKNOWN_TOP_LEVEL_FIELD"),
-            YamlError::EmptySource => SymbolicCode("MISSING_REQUIRED_FIELD"),
-            YamlError::MissingField { .. } => SymbolicCode("MISSING_REQUIRED_FIELD"),
-            YamlError::FieldShape { .. } => SymbolicCode("TYPE_MISMATCH"),
-            YamlError::ParseError { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::UnsupportedFeature { .. } => SymbolicCode("FORBIDDEN_YAML_FEATURE"),
-            YamlError::UnsupportedTrigger { .. } => SymbolicCode("UNSUPPORTED_TRIGGER"),
-        }
-    }
-}
-
-const REGISTERED_CODES: &[&str] = &[
-    "DUPLICATE_KEY",
-    "FORBIDDEN_YAML_FEATURE",
-    "UNSUPPORTED_TRIGGER",
-    "PAYLOAD_TOO_LARGE",
-    "LIMIT_EXCEEDED",
-    "UNKNOWN_TOP_LEVEL_FIELD",
-    "MISSING_REQUIRED_FIELD",
-    "TYPE_MISMATCH",
-];
-
-fn is_registered(name: &str) -> bool {
-    REGISTERED_CODES.iter().any(|&r| r == name)
-}
-
-#[cfg(kani)]
-mod harnesses {
-    use super::*;
-
-    #[kani::proof]
-    #[kani::unwind(20)]
-    fn kani_yaml_error_code_registered() {
-        let variants: [YamlError; 20] = [
+#[kani::proof]
+// The last YAML code is UNSUPPORTED_TRIGGER, entry 36 of CODE_REGISTRY.
+// Allow all 36 iterations and the exit check. A missing code cannot pass
+// silently because Kani checks unwinding assertions as well.
+#[kani::unwind(37)]
+fn kani_yaml_error_code_registered() {
+    // The production match dispatches only on the discriminant. Choose a
+    // representative of each of the 24 variants without an outer array loop.
+    let (error, expected) = match kani::any::<u8>() {
+        0 => (
             YamlError::DuplicateKey {
-                key: Box::from("test_key"),
+                key: Box::from("k"),
             },
-            YamlError::ForbiddenFeature { detail: "test" },
-            YamlError::AnchorAliasMerge,
+            "DUPLICATE_KEY",
+        ),
+        1 => (
+            YamlError::DuplicateKeyAt {
+                key: Box::from("k"),
+                line: 1,
+                column: 1,
+            },
+            "DUPLICATE_KEY",
+        ),
+        2 => (
+            YamlError::ForbiddenFeature { detail: "x" },
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+        3 => (YamlError::AnchorAliasMerge, "FORBIDDEN_YAML_FEATURE"),
+        4 => (
             YamlError::CustomTag {
-                tag: Box::from("!test"),
+                tag: Box::from("!x"),
             },
-            YamlError::BinaryScalar,
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+        5 => (YamlError::BinaryScalar, "FORBIDDEN_YAML_FEATURE"),
+        6 => (
             YamlError::MultipleDocuments { count: 2 },
-            YamlError::NonCanonicalScalar {
-                scalar: Box::from("True"),
-                accepted: Box::from("true"),
-            },
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+        7 => (
             YamlError::AmbiguousScalar {
                 scalar: Box::from("yes"),
             },
-            YamlError::SourceTooLarge {
-                size: 9999,
-                max: 1000,
-            },
-            YamlError::NestingTooDeep {
-                depth: 100,
-                max: 50,
-            },
-            YamlError::NodeLimitExceeded {
-                count: 9999,
-                max: 1000,
-            },
-            YamlError::ScalarTooLong {
-                len: 9999,
-                max: 1000,
-            },
-            YamlError::SequenceTooLong {
-                len: 9999,
-                max: 1000,
-            },
-            YamlError::MappingTooLarge {
-                count: 9999,
-                max: 1000,
-            },
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+        8 => (
+            YamlError::SourceTooLarge { size: 2, max: 1 },
+            "PAYLOAD_TOO_LARGE",
+        ),
+        9 => (
+            YamlError::NestingTooDeep { depth: 2, max: 1 },
+            "LIMIT_EXCEEDED",
+        ),
+        10 => (
+            YamlError::NodeLimitExceeded { count: 2, max: 1 },
+            "LIMIT_EXCEEDED",
+        ),
+        11 => (
+            YamlError::ScalarTooLong { len: 2, max: 1 },
+            "LIMIT_EXCEEDED",
+        ),
+        12 => (
+            YamlError::SequenceTooLong { len: 2, max: 1 },
+            "LIMIT_EXCEEDED",
+        ),
+        13 => (
+            YamlError::MappingTooLarge { count: 2, max: 1 },
+            "LIMIT_EXCEEDED",
+        ),
+        14 => (
             YamlError::UnknownField {
-                field: Box::from("unknown"),
+                field: Box::from("x"),
             },
-            YamlError::EmptySource,
-            YamlError::MissingField {
-                field: "required_field",
-            },
+            "UNKNOWN_TOP_LEVEL_FIELD",
+        ),
+        15 => (YamlError::EmptySource, "MISSING_REQUIRED_FIELD"),
+        16 => (
+            YamlError::MissingField { field: "id" },
+            "MISSING_REQUIRED_FIELD",
+        ),
+        17 => (
             YamlError::FieldShape {
-                field: "test",
-                expected: "mapping",
+                field: "id",
+                expected: "str",
             },
+            "TYPE_MISMATCH",
+        ),
+        18 => (
             YamlError::ParseError {
                 line: 1,
-                reason: Box::from("syntax error"),
+                reason: Box::from("x"),
             },
-            YamlError::UnsupportedFeature { feature: "legacy" },
-            YamlError::UnsupportedTrigger { trigger: "unknown" },
-        ];
-
-        for (i, variant) in variants.iter().enumerate() {
-            let code = variant.code();
-            let name = code.0;
-            assert!(
-                is_registered(name),
-                "YamlError variant {}: code '{}' must be registered",
-                i,
-                name
-            );
-            assert!(
-                !name.is_empty(),
-                "YamlError variant {}: code must not be empty",
-                i
-            );
-        }
-    }
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+        19 => (
+            YamlError::UnsupportedFeature { feature: "x" },
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+        20 => (
+            YamlError::UnsupportedTrigger { trigger: "x" },
+            "UNSUPPORTED_TRIGGER",
+        ),
+        21 => (
+            YamlError::MergeKeyForbidden { line: 1, column: 1 },
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+        22 => (YamlError::UnsupportedEncoding, "FORBIDDEN_YAML_FEATURE"),
+        _ => (
+            YamlError::LegacyPrimitive {
+                primitive: "parallel",
+                canonical: "together",
+            },
+            "FORBIDDEN_YAML_FEATURE",
+        ),
+    };
+    let name = error.code().as_str();
+    // The fallback INTERNAL_INVARIANT is also registered. Require the actual
+    // public diagnostic for this variant as well as a registered nonempty name.
+    assert_eq!(name, expected);
+    assert!(!name.is_empty());
+    assert!(is_registered_symbolic(name));
 }

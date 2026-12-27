@@ -5,50 +5,60 @@ use crate::ids::SlotIdx;
 use crate::limits::{MAX_EXPRESSION_OPS, MAX_EXPRESSION_STACK};
 use crate::workflow::{ExprOp, check_expr_stack_bound};
 
+// At most 0 iterations in the longest loop, plus its exit check.
 #[kani::proof]
-fn harness_empty_ops_returns_zero() {
+#[kani::unwind(1)]
+fn harness_empty_ops_rejects_missing_result() {
     let ops: [ExprOp; 0] = [];
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
-    kani::assert(result.is_ok(), "empty ops should return Ok");
-    kani::assert(result.unwrap() == 0, "empty ops should require 0 stack");
+    // validate_expr_final_depth requires one result, even for an empty program.
+    assert!(matches!(result, Err(CoreError::ExpressionStackUnderflow)));
 }
 
+// At most 1 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(2)]
 fn harness_single_loadslot_returns_one() {
     let ops = [ExprOp::LoadSlot(SlotIdx::new(0))];
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "single LoadSlot should return Ok");
     kani::assert(
-        result.unwrap() == 1,
+        matches!(result, Ok(1)),
         "single LoadSlot should require stack of 1",
     );
 }
 
+// At most 1 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(2)]
 fn harness_single_loadconst_returns_one() {
     use crate::ids::ConstIdx;
     let ops = [ExprOp::LoadConst(ConstIdx::new(0))];
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "single LoadConst should return Ok");
     kani::assert(
-        result.unwrap() == 1,
+        matches!(result, Ok(1)),
         "single LoadConst should require stack of 1",
     );
 }
 
+// At most 1 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(2)]
 fn harness_single_loadaccessor_returns_one() {
     use crate::ids::AccessorIdx;
     let ops = [ExprOp::LoadAccessor(AccessorIdx::new(0))];
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "single LoadAccessor should return Ok");
     kani::assert(
-        result.unwrap() == 1,
+        matches!(result, Ok(1)),
         "single LoadAccessor should require stack of 1",
     );
 }
 
+// At most 3 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(4)]
 fn harness_binary_op_tracks_depth_correctly() {
     let ops = [
         ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -58,23 +68,27 @@ fn harness_binary_op_tracks_depth_correctly() {
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "binary op sequence should return Ok");
     kani::assert(
-        result.unwrap() == 2,
+        matches!(result, Ok(2)),
         "Add consumes 2, pushes 1, max depth is 2",
     );
 }
 
+// At most 2 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(3)]
 fn harness_unary_op_tracks_depth_correctly() {
     let ops = [ExprOp::LoadSlot(SlotIdx::new(0)), ExprOp::Not];
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "unary op sequence should return Ok");
     kani::assert(
-        result.unwrap() == 1,
+        matches!(result, Ok(1)),
         "Not consumes 1, pushes 1, max depth is 1",
     );
 }
 
+// At most 4 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(5)]
 fn harness_appendif_tracks_depth_correctly() {
     let ops = [
         ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -85,27 +99,30 @@ fn harness_appendif_tracks_depth_correctly() {
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "AppendIf sequence should return Ok");
     kani::assert(
-        result.unwrap() == 3,
+        matches!(result, Ok(3)),
         "AppendIf consumes 3, pushes 1, max depth is 3",
     );
 }
 
+// At most 5 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(6)]
 fn harness_nested_binary_ops_tracks_max_depth() {
     let ops = [
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
         ExprOp::LoadSlot(SlotIdx::new(2)),
-        ExprOp::LoadSlot(SlotIdx::new(3)),
         ExprOp::Add,
         ExprOp::Add,
     ];
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "nested binary ops should return Ok");
-    kani::assert(result.unwrap() == 3, "max depth after nested Add is 3");
+    kani::assert(matches!(result, Ok(3)), "max depth after nested Add is 3");
 }
 
+// At most 7 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(8)]
 fn harness_all_unary_ops_valid() {
     let unary_ops = [
         ExprOp::Not,
@@ -120,11 +137,16 @@ fn harness_all_unary_ops_valid() {
         let ops = [ExprOp::LoadSlot(SlotIdx::new(0)), op];
         let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
         kani::assert(result.is_ok(), "unary op should be valid");
-        kani::assert(result.unwrap() == 1, "unary op should require stack of 1");
+        kani::assert(
+            matches!(result, Ok(1)),
+            "unary op should require stack of 1",
+        );
     }
 }
 
+// At most 18 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(19)]
 fn harness_all_binary_ops_valid() {
     let binary_ops = [
         ExprOp::Eq,
@@ -154,11 +176,16 @@ fn harness_all_binary_ops_valid() {
         ];
         let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
         kani::assert(result.is_ok(), "binary op should be valid");
-        kani::assert(result.unwrap() == 2, "binary op should require stack of 2");
+        kani::assert(
+            matches!(result, Ok(2)),
+            "binary op should require stack of 2",
+        );
     }
 }
 
+// At most 3 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(4)]
 fn harness_no_overflow_within_capacity() {
     for op in [
         ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -170,14 +197,18 @@ fn harness_no_overflow_within_capacity() {
     }
 }
 
+// At most 2 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(3)]
 fn harness_checked_sub_underflow_detection() {
     let ops = [ExprOp::Not, ExprOp::LoadSlot(SlotIdx::new(0))];
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
-    kani::assert(result.is_err(), "Not with empty stack should error");
+    assert!(matches!(result, Err(CoreError::ExpressionStackUnderflow)));
 }
 
+// At most 6 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(7)]
 fn harness_complex_expression_correct() {
     let ops = [
         ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -190,12 +221,32 @@ fn harness_complex_expression_correct() {
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "complex expression should be valid");
     kani::assert(
-        result.unwrap() == 2,
+        matches!(result, Ok(2)),
         "complex expression max depth should be 2",
     );
 }
 
+// At most 6 iterations in the longest loop, plus its exit check.
 #[kani::proof]
+#[kani::unwind(7)]
+fn harness_extra_results_are_rejected() {
+    // Preserve the original incomplete reductions as rejection cases.
+    let load = ExprOp::LoadSlot(SlotIdx::new(0));
+    let ops = [load, load, load, load, ExprOp::Add, ExprOp::Add];
+    // Both concrete slices avoid merging different iteration counts in CBMC.
+    for input in [&ops[..5], &ops[..6]] {
+        assert!(matches!(
+            check_expr_stack_bound(input, MAX_EXPRESSION_STACK),
+            Err(CoreError::InvalidCompiledWorkflow {
+                reason: "expression leaves non-single result"
+            })
+        ));
+    }
+}
+
+// At most 7 iterations in the longest loop, plus its exit check.
+#[kani::proof]
+#[kani::unwind(8)]
 fn harness_multiple_loads_max_correct() {
     let ops = [
         ExprOp::LoadSlot(SlotIdx::new(0)),
@@ -203,10 +254,12 @@ fn harness_multiple_loads_max_correct() {
         ExprOp::LoadSlot(SlotIdx::new(2)),
         ExprOp::LoadSlot(SlotIdx::new(3)),
         ExprOp::Add,
+        ExprOp::Add,
+        ExprOp::Add,
     ];
     let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
     kani::assert(result.is_ok(), "multiple loads should be valid");
-    kani::assert(result.unwrap() == 4, "max depth before Add is 4");
+    kani::assert(matches!(result, Ok(4)), "max depth before Add is 4");
 }
 
 const fn chain_ops<const N: usize>() -> [ExprOp; N] {
@@ -228,7 +281,8 @@ const fn chain_ops<const N: usize>() -> [ExprOp; N] {
 const OVER_BOUND_OPS: [ExprOp; MAX_EXPRESSION_OPS + 1] = chain_ops::<{ MAX_EXPRESSION_OPS + 1 }>();
 
 #[kani::proof]
-#[kani::unwind(2)]
+// The operation-count check rejects before traversing the array.
+#[kani::unwind(1)]
 fn harness_expr_ops_over_bound_rejected() {
     let result = check_expr_stack_bound(&OVER_BOUND_OPS, MAX_EXPRESSION_STACK);
     kani::assert(
