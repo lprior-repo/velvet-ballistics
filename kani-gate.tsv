@@ -179,6 +179,7 @@ vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no	default
 vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no	default
 vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	153.88	no	default
 vb_core	kani_step_harnesses::kani_boundedness::step_state_transition_predicate_never_panics	106.99	no	default
+vb_core	kani_step_state_transition::kani_step_state_transition_matches_contract	115.21	no	default
 vb_core	kani_taint::join_taint_commutative	155.46	no	default
 vb_core	kani_taint::join_taint_ge_first_arg	246.9	no	default
 vb_core	kani_taint::join_taint_ge_second_arg	88.65	no	default
@@ -213,6 +214,7 @@ vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_zero_returns_false	115.56	no	
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_empty	478.29	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_one_ask	428.72	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_one_do	570.03	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_one_finish	501.32	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_one_nop	475.9	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_one_wait_event	404.34	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_one_wait_until	500.66	yes	default
@@ -227,6 +229,7 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_event::kani_harness_whole_workflow_budget_compute_two_wait_event_nop	501.58	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_event::kani_harness_whole_workflow_budget_compute_two_wait_event_wait_until	426.33	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_ask	386.09	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_wait_until	396.53	yes	default
 vb_core	shard::partition::kani_key_range_properties::key_range_adjacent_correctness	93.18	no	default
 vb_core	shard::partition::kani_key_range_properties::key_range_contains_correct	117.82	no	default
 vb_core	shard::partition::kani_key_range_properties::key_range_disjoint_consistent	160.55	no	default
