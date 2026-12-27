@@ -20,3 +20,6 @@ mod kani_gate_08_single;
 
 #[cfg(kani)]
 mod kani_schema;
+
+#[cfg(kani)]
+mod kani_capability;
