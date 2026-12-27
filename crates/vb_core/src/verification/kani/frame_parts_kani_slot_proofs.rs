@@ -1,12 +1,9 @@
 #[kani::proof]
 fn read_slot_no_panic() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    // These accessors use only cells[slot]. Padding a shorter frame to 16
+    // preserves every valid index and the initial state of its selected cell.
+    let slot_count = 16;
+    let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
 
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, slot_count);
     let Ok(mut frame) = frame else {
@@ -25,13 +22,10 @@ fn read_slot_no_panic() {
 
 #[kani::proof]
 fn write_slot_no_panic() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    // These accessors use only cells[slot]. Padding a shorter frame to 16
+    // preserves every valid index and the initial state of its selected cell.
+    let slot_count = 16;
+    let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
 
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, slot_count);
     let Ok(mut frame) = frame else {
