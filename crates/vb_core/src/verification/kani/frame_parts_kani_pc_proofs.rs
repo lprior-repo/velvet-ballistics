@@ -10,6 +10,8 @@ fn set_pc_no_panic() {
     }
 }
 #[kani::proof]
+// Two states plus loop exit.
+#[kani::unwind(3)]
 fn checked_pc_assignment() {
     let initial = StepIdx::new(u16::from(kani::any::<bool>()));
     let Ok(mut frame) = RunFrame::new(RunId::new(1), initial, 2, 0) else {
@@ -57,6 +59,8 @@ fn checked_pc_assignment() {
 }
 
 #[kani::proof]
+// One state plus loop exit.
+#[kani::unwind(2)]
 fn execution_charge() {
     let Ok(mut frame) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 0) else {
         unreachable!("valid frame dimensions");
