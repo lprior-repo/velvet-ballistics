@@ -198,17 +198,6 @@ pub fn recover_raw_runtime_frame_seed(
     crate::recovery::replay::summary::recover_raw_runtime_frame_seed_from_events(&events)
 }
 
-pub fn recover_run_admission(
-    journal: &FjallJournal,
-    run: RunId,
-) -> RecoveryResult<Option<crate::recovery::types::RecoveredRunAdmission>> {
-    let events = journal.events_for_run_full(run)?;
-    if events.is_empty() {
-        return Err(RecoveryError::NoRecoveryData { run });
-    }
-    Ok(crate::recovery::replay::summary::recover_run_admission_from_events(&events))
-}
-
 pub fn recover_all_incomplete_runs(
     journal: &FjallJournal,
 ) -> RecoveryResult<Vec<RecoveryHydration>> {

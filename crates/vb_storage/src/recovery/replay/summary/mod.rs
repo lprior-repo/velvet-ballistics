@@ -17,7 +17,6 @@ pub mod accumulator;
 pub mod apply;
 pub mod derive;
 pub mod derive_entries;
-pub mod dimensions;
 pub mod hydrate;
 
 #[cfg(test)]
@@ -29,10 +28,6 @@ pub use derive::{
     RecoveryFrameSeedBuilder, recover_raw_runtime_frame_seed_from_events,
     recover_raw_runtime_frame_seed_from_events_with_workflow, recover_run_admission_from_events,
     recover_runtime_frame_seed_from_events, recover_runtime_frame_seed_from_events_with_workflow,
-};
-pub use dimensions::{
-    recovery_dimension_count_from_index, recovery_observed_dimension_is_positive,
-    recovery_seed_dimensions_positive,
 };
 #[cfg(test)]
 pub(crate) use hydrate::legacy_slot_taint;

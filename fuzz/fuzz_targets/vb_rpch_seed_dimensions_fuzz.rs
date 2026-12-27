@@ -2,14 +2,25 @@
 #![forbid(unsafe_code)]
 
 use libfuzzer_sys::fuzz_target;
-use vb_core::RunId;
-use vb_storage::recovery::RecoveryError;
-use vb_storage::recovery::replay::summary::recovery_dimension_count_from_index;
+use vb_core::{RunId, StepIdx, WorkflowDigest};
+use vb_storage::recovery::{RecoveryError, recover_raw_runtime_frame_seed_from_events};
+use vb_storage::{EventSeq, JournalEvent};
 
 fuzz_target!(|data: &[u8]| {
     let run = RunId::new(1);
     let max_index = max_index_from_data(data);
-    let result = recovery_dimension_count_from_index(max_index, run);
+    let mut events = vec![JournalEvent::RunAccepted {
+        run,
+        seq: EventSeq::new(0),
+        workflow: WorkflowDigest::from_bytes([1; 32]),
+    }];
+    events.extend(max_index.map(|step| JournalEvent::StepStarted {
+        run,
+        seq: EventSeq::new(1),
+        step: StepIdx::new(step),
+        attempt: 1,
+    }));
+    let result = recover_raw_runtime_frame_seed_from_events(&events).map(|seed| seed.step_count);
     match (max_index, result) {
         (None, Ok(0)) => {}
         (Some(u16::MAX), Err(RecoveryError::FrameDimensionOverflow { run: error_run })) => {

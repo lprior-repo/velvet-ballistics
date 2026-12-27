@@ -27,14 +27,6 @@ impl RecoveryHydration {
             Self::FrameSeed(product) => product.summary(),
         }
     }
-
-    #[must_use]
-    pub const fn frame_seed_product(&self) -> Option<&RecoveryFrameSeedProduct> {
-        match self {
-            Self::FrameSeed(product) => Some(product),
-            Self::Summary(_) => None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,14 +84,6 @@ impl RecoveryFrameSeedProduct {
         match self {
             Self::CannotResume(product) => &product.seed,
             Self::Resumable(product) => &product.seed,
-        }
-    }
-
-    #[must_use]
-    pub const fn cannot_resume_product(&self) -> Option<&NonResumableRecoveryFrameSeedProduct> {
-        match self {
-            Self::CannotResume(product) => Some(product),
-            Self::Resumable(_) => None,
         }
     }
 }
