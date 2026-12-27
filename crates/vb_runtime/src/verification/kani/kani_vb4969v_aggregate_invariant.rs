@@ -30,30 +30,34 @@ fn symbolic_live_runtime_state() -> RuntimeState {
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 // Each index has at most one key. Kani models hashbrown’s SIMD
 // control group with a loop over 16 lanes plus an exit check.
-// Retain the empty RunState map to exclude recursive workflow drops.
+// Retain the indexes and results to exclude recursive state and error drops.
 #[kani::unwind(17)]
 fn kani_vb4969v_terminal_membership_excludes_runtime_state_minimal() {
     let run = RunId::new(kani::any());
     let live_state = symbolic_live_runtime_state();
     let post_terminal_state = symbolic_live_runtime_state();
-    let mut aggregate = RunAggregate::new();
+    let mut aggregate = ManuallyDrop::new(RunAggregate::new());
     let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
-    assert!(aggregate.checked_out_insert(run, ACTIVE_CAPACITY).is_ok());
+    assert!(ManuallyDrop::new(aggregate.checked_out_insert(run, ACTIVE_CAPACITY)).is_ok());
     assert!(
-        aggregate
-            .runtime_state_insert(&runs, run, live_state, ACTIVE_CAPACITY)
+        ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, live_state, ACTIVE_CAPACITY))
             .is_ok()
     );
     assert_eq!(aggregate.runtime_state_get(run), Some(live_state));
     assert!(matches!(
-        aggregate.terminal_insert(&runs, run, ACTIVE_CAPACITY),
+        &*ManuallyDrop::new(aggregate.terminal_insert(&runs, run, ACTIVE_CAPACITY)),
         Ok(true)
     ));
     assert!(aggregate.terminal_contains(run));
     assert!(!aggregate.checked_out_contains(run));
     assert!(aggregate.runtime_state_get(run).is_none());
     assert!(matches!(
-        aggregate.runtime_state_insert(&runs, run, post_terminal_state, ACTIVE_CAPACITY),
+        &*ManuallyDrop::new(aggregate.runtime_state_insert(
+            &runs,
+            run,
+            post_terminal_state,
+            ACTIVE_CAPACITY
+        )),
         Err(crate::RuntimeError::RunAlreadyExists)
     ));
     assert!(aggregate.runtime_state_get(run).is_none());
