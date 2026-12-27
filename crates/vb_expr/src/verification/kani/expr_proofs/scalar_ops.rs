@@ -75,14 +75,34 @@ fn verify_eval_binary_op_mul_never_panics() {
 // variants with collection drop loops are unreachable for scalar arithmetic.
 #[kani::unwind(1)]
 fn verify_eval_binary_op_div_never_panics() {
+    // The companion proof covers every other pair, including mixed promotion.
+    let x: i64 = kani::any();
+    let y: i64 = kani::any();
+    let result = eval_binary_op(BinaryOp::Div, I64(x), I64(y));
+    match x.checked_div(y) {
+        Some(expected) => assert!(matches!(result, Ok(I64(z)) if z == expected)),
+        None if y == 0 => assert!(matches!(result, Err(ExprError::DivisionByZero))),
+        None => assert!(matches!(result, Err(ExprError::IntegerOverflow))),
+    }
+}
+
+// Keep non-integer pairs separate so IEEE arithmetic and integer overflow
+// are solved independently. Only scalar errors are reachable (no vector drops).
+#[kani::proof]
+#[kani::unwind(1)]
+fn verify_div_remaining_operand_pairs() {
     let left: SlotValue = kani::any();
     let right: SlotValue = kani::any();
-    let result = eval_binary_op(BinaryOp::Div, left, right);
-    if let (I64(x), I64(y)) = (left, right) {
-        match x.checked_div(y) {
-            Some(expected) => assert!(matches!(result, Ok(I64(z)) if z == expected)),
-            None if y == 0 => assert!(matches!(result, Err(ExprError::DivisionByZero))),
-            None => assert!(matches!(result, Err(ExprError::IntegerOverflow))),
+    if !matches!((left, right), (I64(_), I64(_))) {
+        let result = eval_binary_op(BinaryOp::Div, left, right);
+        if matches!(left, I64(_) | SlotValue::F64(_)) && matches!(right, I64(_) | SlotValue::F64(_))
+        {
+            assert!(matches!(
+                result,
+                Ok(SlotValue::F64(_)) | Err(ExprError::NonFiniteFloat)
+            ));
+        } else {
+            assert!(matches!(result, Err(ExprError::TypeMismatch { .. })));
         }
     }
 }
