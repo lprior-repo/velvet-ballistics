@@ -100,12 +100,18 @@ fn input_list_bound_moves_the_resource_contract_limit() -> TestResult {
     let report = diff_texts(&for_each(4, None), &for_each(1100, None))?;
     check_assert_eq!(
         messages(&report, "resource_contract"),
-        ["limit max_collect_items changed: 1024 -> 1100"]
+        [
+            "limit max_collect_items changed: 1024 -> 1100",
+            "limit max_slots changed: 1024 -> 3304",
+        ]
     );
     let reverse = diff_texts(&for_each(1100, None), &for_each(4, None))?;
     check_assert_eq!(
         messages(&reverse, "resource_contract"),
-        ["limit max_collect_items changed: 1100 -> 1024"]
+        [
+            "limit max_collect_items changed: 1100 -> 1024",
+            "limit max_slots changed: 3304 -> 1024",
+        ]
     );
     Ok(())
 }

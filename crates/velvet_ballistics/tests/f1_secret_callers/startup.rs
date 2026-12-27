@@ -161,7 +161,7 @@ fn actual_startup_sets_a_run_without_its_secret_aside_until_the_name_is_there() 
         )?,
         vb_ipc::server::IpcResponse::Healthy
     );
-    without.stop()?;
+    without.stop_after_warning("run 87 was not resumed and stays as it is in the journal: SECRET_UNAVAILABLE: secret requirement unavailable\n")?;
     check_assert_eq!(journal_events(directory.path(), run)?, before);
 
     let (with, mut stream) = Server::start(directory.path(), &[KEY_A])?;
