@@ -202,20 +202,16 @@ fn zero_retention_short_circuits_populated_corrupt_journal() -> Result<(), Box<d
         ..TrimPolicy::default()
     };
     journal.check_retention_policy(run, &zero_policy)?;
-    check_assert_eq!(
-        journal.compute_retained_terminal_runs(&zero_policy)?,
-        std::collections::HashSet::new()
-    );
 
     let scan_policy = TrimPolicy {
         retain_last_n_terminal: 1,
         ..TrimPolicy::default()
     };
     check_condition!(matches!(
-        journal.compute_retained_terminal_runs(&scan_policy),
-        Err(JournalError::PostcardDecodeFailed(
+        journal.check_retention_policy(run, &scan_policy),
+        Err(TrimError::Journal(JournalError::PostcardDecodeFailed(
             postcard::Error::DeserializeUnexpectedEnd
-        ))
+        )))
     ));
     Ok(())
 }

@@ -26,15 +26,13 @@ fn batch_trim_skips_retained_and_destructive_runs_without_changing_history()
         journal.events_for_run_full(older)?,
         journal.events_for_run_full(retained)?,
     );
-    check_assert_eq!(
-        journal.trim_all_eligible_runs(policy)?,
-        vec![TrimmedRunResult {
-            run: noop,
-            deleted_count: 0,
-            cutoff_seq: EventSeq::ZERO,
-            status: TrimStatus::NoOp,
-        }]
-    );
+    let diagnostic = journal.trim_eligibility_diagnostic(policy)?;
+    check_condition!(diagnostic.runs.contains(&TrimEligibility::Eligible {
+        run: noop,
+        safe_point: EventSeq::ZERO,
+        events_trimmable: 0,
+    }));
+    check_assert_eq!(diagnostic.eligible_runs, 1);
     check_assert_eq!(
         (
             journal.events_for_run_full(older)?,
@@ -42,7 +40,6 @@ fn batch_trim_skips_retained_and_destructive_runs_without_changing_history()
         ),
         before
     );
-    let diagnostic = journal.trim_eligibility_diagnostic(policy)?;
     check_condition!(diagnostic.runs.contains(&TrimEligibility::Blocked {
         run: older,
         blocker: TrimBlocker::DestructiveTrimDisabled,

@@ -38,30 +38,6 @@ impl FjallJournal {
         })
     }
 
-    /// Reports no-op results for eligible runs. Runs blocked by policy, missing
-    /// snapshots, or full-journal recovery requirements are skipped.
-    ///
-    /// # Errors
-    /// Returns storage or validation errors encountered while inspecting runs.
-    pub fn trim_all_eligible_runs(&self, policy: TrimPolicy) -> TrimResult<Vec<TrimmedRunResult>> {
-        let headers = self.run_headers()?;
-        let mut results = Vec::new();
-
-        for header in headers {
-            match self.trim_events_for_run(header.run, policy) {
-                Ok(result) => results.push(result),
-                Err(
-                    TrimError::NoDurableSnapshot { .. }
-                    | TrimError::RetentionPolicyBlocks { .. }
-                    | TrimError::DestructiveTrimDisabled { .. },
-                ) => continue,
-                Err(e) => return Err(e),
-            }
-        }
-
-        Ok(results)
-    }
-
     /// Reports runs that would be no-ops and why other runs cannot be trimmed.
     ///
     /// # Errors
