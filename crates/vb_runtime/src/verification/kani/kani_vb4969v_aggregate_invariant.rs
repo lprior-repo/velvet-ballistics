@@ -28,9 +28,10 @@ fn symbolic_live_runtime_state() -> RuntimeState {
 // Kani #5101 affects the aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-// One run per index fits one control group: one key and an exit check.
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
 // Retain the empty RunState map to exclude recursive workflow drops.
-#[kani::unwind(2)]
+#[kani::unwind(17)]
 fn kani_vb4969v_terminal_membership_excludes_runtime_state_minimal() {
     let run = RunId::new(kani::any());
     let live_state = symbolic_live_runtime_state();
