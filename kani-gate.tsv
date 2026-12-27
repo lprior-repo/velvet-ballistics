@@ -69,10 +69,13 @@ vb_core	kani_taint::join_taint_ge_second_arg	88.65	no
 vb_core	kani_taint::join_taint_idempotent	284.68	no
 vb_core	kani_taint::read_taint_no_panic	128.59	no
 vb_core	kani_taint::write_taint_no_panic	163.33	no
+vb_core	kani_taint_propagation::kani_join_taint_associative	172.35	no
 vb_core	kani_taint_propagation::kani_join_taint_commutative	167.57	no
 vb_core	kani_taint_propagation::kani_join_taint_ge_first_arg	167.2	no
 vb_core	kani_taint_propagation::kani_join_taint_ge_second_arg	134.92	no
 vb_core	kani_taint_propagation::kani_join_taint_idempotent	140.55	no
+vb_core	kani_taint_propagation::kani_join_taint_monotonic	172.38	no
+vb_core	kani_taint_propagation::kani_taint_lattice_transitive	140.86	no
 vb_core	kani_index_access::value_store_handles::invalid_blob_handle_never_panics	187.59	no
 vb_core	kani_idempotency_gates::verify_idempotency_all_clean::verify_idempotency_all_clean	518.52	no
 vb_core	kani_idempotency_gates::verify_idempotency_missing_key::verify_idempotency_missing_key	132.16	no
@@ -216,6 +219,7 @@ vb_validate	verification::kani_schema::validate_single_primitive_deterministic	2
 vb_validate	verification::kani_schema::validate_trigger_deterministic	519.69	no
 vb_validate	verification::kani_schema::validate_version_deterministic	267.73	no
 vb_validate	verification::kani_schema::validate_version_handles_empty_doc	88.72	no
+vb_validate	verification::kani_schema::validate_version_no_panic	67.44	no
 vb_validate	verification::kani_schema::workflow_doc_from_pairs_preserves_count	37.13	no
 vb_validate	verification::kani_schema::workflow_doc_has_field_consistent	17.09	no
 vb_validate	verification::kani_step_primitives::step_primitives_no_parallel_harness	108.97	no
