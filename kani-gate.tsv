@@ -27,6 +27,8 @@ vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_never_panics_valid_chain	205.24	no
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_is_deterministic	139.12	no
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_never_panics_default	239.19	no
+vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determinism	314.76	no
+vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no
 vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no
 vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no
 vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no
@@ -102,11 +104,14 @@ vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_c
 vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	170.54	no
 vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no
 vb_storage	kani_admission::admit_compiled_artifact_kani	52.2	no
+vb_storage	kani_admission::submit_artifact_with_contracts_kani	64.45	no
 vb_storage	kani_admission::verification_proof_digest_binding	105.13	no
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	146.39	no
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	111.7	no
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	159.68	no
+vb_storage	kani_hydrate_proofs::kani_events_preconditions_non_empty	147.07	no
 vb_storage	kani_hydrate_proofs::kani_run_matches_true	51.27	no
+vb_storage	kani_hydrate_proofs::kani_seq_after_true	176.2	no
 vb_storage	kani_record_kind::check_all_existing_kinds_known	160.76	no
 vb_storage	kani_record_kind::check_ask_timed_out_kind_id	173.09	no
 vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_rejects_kind_18	457.76	no
@@ -132,5 +137,6 @@ vb_validate	verification::kani_schema::step_doc_field_names_matches_input	43.3	n
 vb_validate	verification::kani_schema::validate_trigger_deterministic	519.69	no
 vb_validate	verification::kani_schema::validate_version_handles_empty_doc	88.72	no
 vb_validate	verification::kani_schema::workflow_doc_from_pairs_preserves_count	37.13	no
+vb_validate	verification::kani_schema::workflow_doc_has_field_consistent	17.09	no
 vb_validate	verification::kani_step_primitives::step_primitives_no_parallel_harness	108.97	no
 vb_yaml	yaml_kani::kani_yaml_error_code::kani_yaml_error_code_registered	560.01	no
