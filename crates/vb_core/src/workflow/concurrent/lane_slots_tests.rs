@@ -24,10 +24,14 @@ fn set(id: u16, slot: u16) -> CompiledNode {
 
 /// The parent sets slot 1, a lane sets `lane`, the parent sets `after` behind the join.
 fn plan(lane: u16, after: u16) -> WorkflowParts {
+    frames([1, lane, 5, 2, after])
+}
+
+fn frames([before, first, second, output, after]: [u16; 5]) -> WorkflowParts {
     let mut parts = build_parts();
     let owner = StepIdx::new(1);
     parts.nodes = Box::new([
-        set(0, 1),
+        set(0, before),
         n(
             1,
             K::TogetherConcurrentStart {
@@ -37,7 +41,7 @@ fn plan(lane: u16, after: u16) -> WorkflowParts {
             None,
             None,
         ),
-        set(2, lane),
+        set(2, first),
         n(
             3,
             K::ConcurrentLaneEnd {
@@ -47,7 +51,7 @@ fn plan(lane: u16, after: u16) -> WorkflowParts {
             None,
             Some(6),
         ),
-        set(4, 5),
+        set(4, second),
         n(
             5,
             K::ConcurrentLaneEnd {
@@ -57,12 +61,12 @@ fn plan(lane: u16, after: u16) -> WorkflowParts {
             None,
             Some(6),
         ),
-        n(6, K::ConcurrentGroupJoin { owner }, Some(2), Some(7)),
+        n(6, K::ConcurrentGroupJoin { owner }, Some(output), Some(7)),
         set(7, after),
         n(
             8,
             K::Finish {
-                result: SlotIdx::new(1),
+                result: SlotIdx::new(before),
             },
             None,
             None,
@@ -143,5 +147,28 @@ fn a_parallel_loop_may_not_put_its_results_over_its_list() -> Result<(), Box<dyn
             output == 2
         );
     }
+    Ok(())
+}
+
+/// Every plan of `specs/tla/LaneFrames.tla`: the parent keeps its slots exactly when the
+/// constructor accepts the plan.
+#[test]
+fn lane_frames_replay_tlc_plans() -> Result<(), Box<dyn std::error::Error>> {
+    let mut rows = 0;
+    for line in include_str!("../../../tests/fixtures/lane_frames.txt").lines() {
+        let (slots, verdict) = line.rsplit_once('|').ok_or("short row")?;
+        let slots = slots
+            .split('|')
+            .map(str::parse)
+            .collect::<Result<Vec<u16>, _>>()?;
+        let parts = frames(slots.try_into().map_err(|_| "five slots")?);
+        let result = CompiledWorkflow::try_from_concurrent_parts(parts.clone());
+        match verdict {
+            "Accepted" => check_condition!(result.is_ok(), "{line}: {result:?}"),
+            _ => check_condition!(refused(parts).is_some(), "{line}: {result:?}"),
+        }
+        rows += 1;
+    }
+    check_assert_eq!(rows, 243);
     Ok(())
 }
