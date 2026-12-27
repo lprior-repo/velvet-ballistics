@@ -716,6 +716,8 @@ check_mutant EmergencyDeny LatchHolds 'a restart forgets the latch' \
     "s/latch' = (latch \\\\\/ op/latch' = ((latch \/\\\\ op # \"restart\") \\\\\/ op/"
 check_mutant AdmissionPrefix ActivatedRunsRecover 'activation takes an admission row after the origin' \
     's/^Activate(r, kind) == .*/Activate(r, kind) == IF ~r.ok \\\/ kind = "S" THEN Refuse(r) ELSE IF kind \\in {"C", "T"} \\ r.seen THEN [r EXCEPT !.seen = @ \\cup {kind}] ELSE Common(r, kind)/'
+check_mutant WriterLease NoWriterAfterDoubt 'giving a lease back clears the doubt about its run' \
+    "s/seated' = (IF r \\\\in doubt THEN seated ELSE/seated' = (IF FALSE THEN seated ELSE/"
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
