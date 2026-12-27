@@ -19,6 +19,9 @@ pub(super) struct ForEachLowering<'a> {
     pub(super) next: Option<StepIdx>,
     pub(super) scope: CanonicalScope<'a>,
     pub(super) inputs: &'a ForEachInputs,
+    /// The step has an `on_error` handler. The concurrent lowering cannot route a lane to a
+    /// handler outside its region, so such a loop always takes the serial lowering.
+    pub(super) handled: bool,
 }
 
 fn offset(id: StepIdx, distance: usize, field: &'static str) -> Result<StepIdx, CompileErrors> {
@@ -147,12 +150,13 @@ pub(super) fn lower_bounded_for_each(
     let (input, init, limit) = resolve_input(index, id, &config, builder)?;
     let width = super::super::part_14::iteration_body_width(config.body)
         .map_err(|e| CompileErrors(vec![e]))?;
-    match emitted_at_once(
+    let concurrent = emitted_at_once(
         index,
         config.at_once,
         builder.resource_contract.max_fanout,
         config.body,
-    )? {
+    )?;
+    match concurrent.filter(|_| !config.handled) {
         Some(at_once) => emit_concurrent(&config, init, input, limit, at_once, width, builder),
         None => emit_serial(&config, init, input, limit, width, builder),
     }
