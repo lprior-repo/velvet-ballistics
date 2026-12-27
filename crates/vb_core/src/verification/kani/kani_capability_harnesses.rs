@@ -112,8 +112,8 @@ mod kani_capability_harnesses {
 
 mod integration_cases {
     use crate::action::{
-        ActionContract, IdempotencyViolation, RetrySafety, SideEffect,
-        validate_idempotency_key_ingredients, verify_idempotency,
+        IdempotencyViolation, RetrySafety, SideEffect, validate_idempotency_key_ingredients,
+        verify_idempotency,
     };
     use crate::capability::{Capability, CapabilitySet};
     use crate::frame::RunFrame;
@@ -121,9 +121,11 @@ mod integration_cases {
     use crate::value::{SlotValue, Taint};
 
     #[kani::proof]
-    #[kani::unwind(4)]
+    // Two frame entries plus loop exit. Empty keys never read frame contents.
+    #[kani::unwind(3)]
     fn kani_idempotency_determinism() {
-        let contract = kani::any::<ActionContract>();
+        // verify_idempotency reads only side_effect and retry_safety. Both remain symbolic.
+        let contract = crate::kani_idempotency_gates::symbolic_contract_no_caps();
 
         let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
         let frame = match frame {
