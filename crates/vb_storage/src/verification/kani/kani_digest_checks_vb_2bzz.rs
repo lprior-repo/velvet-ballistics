@@ -13,9 +13,10 @@ fn differing_digest() -> WorkflowDigest {
     WorkflowDigest::from_bytes(if bytes == [1; 32] { [0; 32] } else { bytes })
 }
 
-// Each slice traversal needs one iteration per entry and one final exit test.
+// Nonempty checks compare 32 digest bytes via memcmp. Its 32 iterations
+// plus the exit check also cover the longest 19-entry slice traversal.
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(33)]
 fn kani_check_action_abi_fail_fast() {
     use crate::recovery::recover::check_action_abi_digests;
     use crate::recovery::types::RecoveryError;
@@ -43,7 +44,7 @@ fn kani_check_action_abi_fail_fast() {
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(33)]
 fn kani_check_policy_fail_fast() {
     use crate::recovery::recover::check_policy_digests;
     use crate::recovery::types::RecoveryError;
@@ -91,7 +92,7 @@ fn kani_check_policy_empty() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(33)]
 fn kani_check_action_abi_all_match() {
     use crate::recovery::recover::check_action_abi_digests;
 
@@ -108,7 +109,7 @@ fn kani_check_action_abi_all_match() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(33)]
 fn kani_check_policy_all_match() {
     use crate::recovery::recover::check_policy_digests;
 
@@ -125,7 +126,7 @@ fn kani_check_policy_all_match() {
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(33)]
 fn kani_check_action_abi_mismatch_last() {
     use crate::recovery::recover::check_action_abi_digests;
     use crate::recovery::types::RecoveryError;
@@ -153,7 +154,7 @@ fn kani_check_action_abi_mismatch_last() {
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(33)]
 fn kani_check_policy_mismatch_last() {
     use crate::recovery::recover::check_policy_digests;
     use crate::recovery::types::RecoveryError;
@@ -181,9 +182,9 @@ fn kani_check_policy_mismatch_last() {
 }
 
 // The original generator covers lengths 0..=19. The array avoids growing a
-// symbolic Vec and 20 iterations cover every element plus the exit check.
+// symbolic Vec and the digest bound above covers every element plus the exit check.
 #[kani::proof]
-#[kani::unwind(20)]
+#[kani::unwind(33)]
 fn kani_check_action_abi_no_panic() {
     use crate::recovery::recover::check_action_abi_digests;
     use crate::recovery::types::RecoveryError;
@@ -205,9 +206,9 @@ fn kani_check_action_abi_no_panic() {
 }
 
 // The original generator covers lengths 0..=19. The array avoids growing a
-// symbolic Vec and 20 iterations cover every element plus the exit check.
+// symbolic Vec and the digest bound above covers every element plus the exit check.
 #[kani::proof]
-#[kani::unwind(20)]
+#[kani::unwind(33)]
 fn kani_check_policy_no_panic() {
     use crate::recovery::recover::check_policy_digests;
     use crate::recovery::types::RecoveryError;
