@@ -29,3 +29,6 @@ workspace = true
 [[bench]]
 name = "capability_schema"
 harness = false
+
+[target.'cfg(kani)'.dependencies]
+kani_support = { path = "../kani_support" }

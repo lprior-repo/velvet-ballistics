@@ -26,3 +26,6 @@ default = []
 
 [lints]
 workspace = true
+
+[target.'cfg(kani)'.dependencies]
+kani_support = { path = "../kani_support" }
