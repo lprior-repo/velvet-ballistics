@@ -59,9 +59,11 @@ vb_core	engine::expr_eval::kani_div_zero::kani_div_i64_min_neg_one	594.48	yes	de
 vb_core	engine::expr_eval::kani_stack::harness_new_invalid_capacity	222.26	no	default
 vb_core	engine::expr_eval::kani_stack::harness_new_valid_capacity	141.29	no	default
 vb_core	engine::expr_eval::kani_stack::harness_pop_empty_returns_underflow	239.75	no	default
+vb_core	engine::expr_eval::kani_stack::harness_pop_pair_underflow	499.13	no	default
 vb_core	engine::expr_eval::kani_stack::harness_pop_with_items	466.17	no	default
 vb_core	engine::expr_eval::kani_stack::harness_push_overflow_returns_error	218.4	no	default
 vb_core	engine::expr_eval::kani_stack::harness_push_with_room	366.07	no	default
+vb_core	engine::expr_eval::kani_stack_bounds::expr_stack_rejects_oversized_capacity	190.81	no	default
 vb_core	frame::validate_transition_exhaustive_64	154.71	no	default
 vb_core	frame::validate_transition_idempotent	188.47	no	default
 vb_core	frame::validate_transition_no_panic_random	156.65	no	default
@@ -104,6 +106,7 @@ vb_core	kani_expr_bound::harness_appendif_tracks_depth_correctly	230.51	no	defau
 vb_core	kani_expr_bound::harness_binary_op_tracks_depth_correctly	185.35	no	default
 vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no	default
 vb_core	kani_expr_bound::harness_nested_binary_ops_tracks_max_depth	370.61	no	default
+vb_core	kani_expr_bound::harness_no_overflow_within_capacity	238.39	no	default
 vb_core	kani_expr_bound::harness_single_loadaccessor_returns_one	169.93	no	default
 vb_core	kani_expr_bound::harness_single_loadconst_returns_one	143.54	no	default
 vb_core	kani_expr_bound::harness_single_loadslot_returns_one	179.99	no	default
@@ -129,8 +132,12 @@ vb_core	kani_step_budget::kani_add_dim_half_plus_half_no_overflow	170.72	no	defa
 vb_core	kani_step_budget::kani_add_dim_max_minus_one_plus_one	166.15	no	default
 vb_core	kani_step_budget::kani_add_dim_max_plus_max_overflow	155.34	no	default
 vb_core	kani_step_budget::kani_add_dim_max_plus_one_overflow	88.87	no	default
+vb_core	kani_step_budget::kani_checked_mul_boundaries	459.84	no	default
 vb_core	kani_step_budget::kani_sub_dim_max_minus_max	227.32	no	default
+vb_core	kani_step_budget::kani_sub_dim_max_minus_max_minus_one	175.3	no	default
 vb_core	kani_step_budget::kani_sub_dim_zero_minus_one_underflow	179.91	no	default
+vb_core	kani_step_budget_one::kani_budget_add_one_plus_zero	143.03	no	default
+vb_core	kani_step_budget_one::kani_budget_add_zero_plus_one	136.53	no	default
 vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no	default
 vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no	default
 vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no	default
