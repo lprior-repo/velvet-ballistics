@@ -1,6 +1,8 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
+use std::mem::ManuallyDrop;
+
 use vb_core::action::ActionTicket;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
@@ -37,7 +39,9 @@ fn ticket() -> ActionTicket {
 // The two-iteration bound covers the single node, step, slot or attempt
 // and an exit guard. The other collections are empty. No RuntimeError
 // variant returned by the fence contains a recursive journal error.
-fn running(current_attempt: u16) -> RunState {
+// Retain the state and results until proof exit. The claims concern the fence
+// and returned fields, excluding unrelated workflow and recursive error drops.
+fn running(current_attempt: u16) -> ManuallyDrop<RunState> {
     let step_count = 1;
     let do_node = node(
         StepIdx::ZERO,
@@ -87,20 +91,20 @@ fn running(current_attempt: u16) -> RunState {
         panic!("missing attempt")
     };
     *slot = current_attempt;
-    state
+    ManuallyDrop::new(state)
 }
 
 fn check_schedule(current: u16, input: ActionTicket) {
     let state = running(current);
-    let result = normalize_scheduled_ticket(&state, input);
+    let result = ManuallyDrop::new(normalize_scheduled_ticket(&state, input));
     let floor = current.max(input.attempt).max(1);
     if floor > input.capacity {
         assert!(
-            matches!(result, Err(RuntimeError::AttemptBeyondMax { attempt, max }) if attempt == floor && max == input.capacity)
+            matches!(&*result, Err(RuntimeError::AttemptBeyondMax { attempt, max }) if *attempt == floor && *max == input.capacity)
         );
     } else {
         assert!(
-            matches!(result, Ok(normalized) if normalized == ActionTicket { attempt: floor, ..input })
+            matches!(&*result, Ok(normalized) if *normalized == ActionTicket { attempt: floor, ..input })
         );
     }
 }
@@ -112,18 +116,18 @@ fn check_retry(current: u16, input: ActionTicket, limit: u16) {
         base_delay_ms: kani::any(),
         exponential_backoff: kani::any(),
     };
-    let result = record_retry_attempt(&mut state, input, policy);
+    let result = ManuallyDrop::new(record_retry_attempt(&mut state, input, policy));
     let Some(&after) = state.action_attempts.first() else {
         panic!("missing attempt")
     };
     if input.attempt == 0 || input.attempt > limit {
         assert!(
-            matches!(result, Err(RuntimeError::AttemptBeyondMax { attempt, max }) if attempt == input.attempt && max == limit)
+            matches!(&*result, Err(RuntimeError::AttemptBeyondMax { attempt, max }) if *attempt == input.attempt && *max == limit)
         );
         assert_eq!(after, current);
     } else {
         let baseline = current.max(input.attempt);
-        assert!(matches!(result, Ok(retry) if retry == (baseline < limit)));
+        assert!(matches!(&*result, Ok(retry) if *retry == (baseline < limit)));
         assert_eq!(
             u32::from(after),
             u32::from(baseline) + u32::from(baseline < limit)
@@ -138,7 +142,7 @@ fn proof_stale_attempt_rejected() {
     let input = ticket();
     if input.attempt != 0 && input.attempt <= input.capacity && input.attempt < current {
         assert!(
-            matches!(validate_action_completion(&running(current),input), Err(RuntimeError::StaleAttempt{incoming, current: recorded}) if incoming == input.attempt && recorded == current)
+            matches!(&*ManuallyDrop::new(validate_action_completion(&running(current),input)), Err(RuntimeError::StaleAttempt{incoming, current: recorded}) if *incoming == input.attempt && *recorded == current)
         );
     }
 }
@@ -150,7 +154,7 @@ fn proof_future_attempt_rejected_or_normalized() {
     let input = ticket();
     if input.attempt > current {
         check_schedule(current, input);
-        assert!(validate_action_completion(&running(current), input).is_err());
+        assert!(ManuallyDrop::new(validate_action_completion(&running(current), input)).is_err());
     }
 }
 
@@ -171,7 +175,7 @@ fn proof_stale_authority_no_mutation() {
     };
     if input.run_attempt != 1 {
         assert!(
-            matches!(validate_action_completion(&state, input), Err(RuntimeError::StaleAttempt{incoming, current: 1}) if incoming == input.run_attempt)
+            matches!(&*ManuallyDrop::new(validate_action_completion(&state, input)), Err(RuntimeError::StaleAttempt{incoming, current: 1}) if *incoming == input.run_attempt)
         );
         assert_eq!(state.action_attempts.first(), Some(&current));
     }
@@ -189,7 +193,7 @@ fn proof_single_terminal_event_invariant() {
         ..ticket()
     };
     assert_eq!(
-        validate_action_completion(&state, input).is_ok(),
+        ManuallyDrop::new(validate_action_completion(&state, input)).is_ok(),
         input.step == StepIdx::ZERO
             && input.action == ActionId::new(0)
             && current != 0
@@ -232,7 +236,7 @@ fn proof_action_ticket_fields_non_overflow() {
     let state = running(kani::any());
     if input.step != StepIdx::ZERO {
         assert!(matches!(
-            normalize_scheduled_ticket(&state, input),
+            &*ManuallyDrop::new(normalize_scheduled_ticket(&state, input)),
             Err(RuntimeError::InvalidActionCompletion)
         ));
     } else {
@@ -266,7 +270,7 @@ fn proof_zero_attempt_rejected() {
     record_scheduled_attempt(&mut state, input);
     assert_eq!(state.action_attempts.first(), Some(&current));
     assert!(matches!(
-        validate_action_completion(&state, input),
+        &*ManuallyDrop::new(validate_action_completion(&state, input)),
         Err(RuntimeError::AttemptBeyondMax { attempt: 0, .. })
     ));
 }
