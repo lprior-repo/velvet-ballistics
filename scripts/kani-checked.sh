@@ -19,9 +19,11 @@ while (($#)); do
     esac
 done
 (("${#proofs[@]}" > 0)) || exit 2
+limit=${KANI_TIMEOUT_SECONDS:-600}
+[[ $limit =~ ^[1-9][0-9]*$ ]] || { echo "Invalid KANI_TIMEOUT_SECONDS" >&2; exit 2; }
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 for proof in "${proofs[@]}"; do
-    timeout 600 cargo kani "${args[@]}" --harness "$proof" 2>&1 | tee "$log"
+    timeout "$limit" cargo kani "${args[@]}" --harness "$proof" 2>&1 | tee "$log"
     grep -Fxq 'Complete - 1 successfully verified harnesses, 0 failures, 1 total.' "$log" || exit 1
 done

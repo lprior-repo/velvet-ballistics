@@ -1,5 +1,6 @@
 """Run only measured, mutation-tested proofs. Require exact module paths."""
 import csv
+import os
 import math
 from pathlib import Path
 import subprocess
@@ -32,5 +33,8 @@ with Path("kani-gate.tsv").open() as manifest:
         selected.append(args)
 if not selected:
     sys.exit(f"missing {sys.argv[1]} Kani gate entries")
+env = os.environ.copy()
+if sys.argv[1] == "nightly":
+    env.setdefault("KANI_TIMEOUT_SECONDS", "1800")
 for args in selected:
-    subprocess.run(args, check=True)
+    subprocess.run(args, check=True, env=env)
