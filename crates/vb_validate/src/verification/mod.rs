@@ -35,3 +35,6 @@ mod gate_10_node;
 
 #[cfg(kani)]
 mod gate_11_loop;
+
+#[cfg(kani)]
+mod gate_12_14_15;
