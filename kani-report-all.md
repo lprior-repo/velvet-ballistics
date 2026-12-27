@@ -8,12 +8,12 @@ The ledger has 816 rows including standalone sources, macro cases, test-only dec
 |---|---:|
 | pass | 538 |
 | fail | 0 |
-| timeout | 187 |
+| timeout | 191 |
 | out of memory | 12 |
 | crash 5101 | 0 |
-| does not compile | 2 |
+| does not compile | 1 |
 | deleted | 71 |
-| not run | 6 |
+| not run | 3 |
 
 The manifest currently lists 23 fast and 515 nightly proofs. First runs use 600 seconds. Extended retries and the nightly gate allow 1,800 seconds. Rows marked z3 require Z3 on PATH (tested with z3-solver 5.5.0.0). Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
 
