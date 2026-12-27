@@ -4,6 +4,7 @@ use crate::admission::{
     AcceptedArtifactStore, AdmissionError, AlwaysPresentArtifactStore, ArtifactEnvelopeError,
     admit_artifact_run, check_capability,
 };
+use kani_support::fixed_random_state;
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, RunId, WorkflowDigest};
 use vb_core::policy::RuntimePolicy;
@@ -25,7 +26,9 @@ fn digest(byte: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([byte; 32])
 }
 
+// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(64)]
 fn engine_yaml_admission_rejects_raw_ir() {
     let artifact_digest = digest(0x11);
@@ -63,7 +66,9 @@ fn engine_yaml_admission_rejects_dummy_proof() {
     ));
 }
 
+// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(64)]
 fn engine_yaml_admission_rejects_digest_mismatch() {
     let requested_digest = digest(0x33);
