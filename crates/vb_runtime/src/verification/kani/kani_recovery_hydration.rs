@@ -41,7 +41,9 @@ fn verify_summary_recovery_deterministic_on_same_input() {
     assert!(summary_run.get() == run_id);
 }
 
+// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn verify_empty_events_returns_no_recovery_data() {
     let requested = RunId::new(kani::any());
     let result = ManuallyDrop::new(hydrate_run_frame_from_events(&[], requested));
@@ -126,7 +128,9 @@ fn verify_action_replay_tracker_mark_failed_marks_resolved() {
     assert!(resolved);
 }
 
+// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn verify_corrupt_snapshot_with_mismatched_run_is_rejected() {
     let wrong_run_id: u64 = kani::any();
     let correct_run_id: u64 = kani::any();
@@ -157,7 +161,9 @@ fn verify_corrupt_snapshot_with_mismatched_run_is_rejected() {
     assert!(result.is_err());
 }
 
+// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn verify_empty_snapshot_and_tail_rejected() {
     let snapshot = RunSnapshot {
         run: RunId::new(1),
