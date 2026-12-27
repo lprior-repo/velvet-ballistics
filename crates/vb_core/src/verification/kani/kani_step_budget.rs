@@ -2,106 +2,96 @@
 
 #[kani::proof]
 fn kani_add_dim_max_plus_max_overflow() {
-    let result = u64::MAX.checked_add(u64::MAX);
-    match result {
-        Some(_) => kani::assert(false, "MAX+MAX must overflow"),
-        None => kani::assert(true, "MAX+MAX correctly overflows"),
-    }
+    assert!(matches!(
+        crate::budget::add_dim(u64::MAX, u64::MAX, "steps"),
+        Err(crate::budget::AggregateBudgetError::Overflow { resource: "steps" })
+    ));
 }
 
 #[kani::proof]
 fn kani_add_dim_half_plus_half_no_overflow() {
     let half = u64::MAX / 2;
-    let result = half.checked_add(half);
-    match result {
-        Some(v) => kani::assert(v <= u64::MAX, "half+half within bounds"),
-        None => kani::assert(false, "half+half should not overflow"),
-    }
+    assert!(matches!(crate::budget::add_dim(half, half, "steps"), Ok(v) if v == u64::MAX - 1));
 }
 
 #[kani::proof]
 fn kani_add_dim_max_minus_one_plus_one() {
-    let result = (u64::MAX - 1).checked_add(1u64);
-    match result {
-        Some(v) => kani::assert(v == u64::MAX, "MAX-1+1 = MAX"),
-        None => kani::assert(false, "MAX-1+1 should not overflow"),
-    }
+    assert!(
+        matches!(crate::budget::add_dim((u64::MAX - 1), 1u64, "steps"), Ok(v) if v == u64::MAX)
+    );
 }
 
 #[kani::proof]
 fn kani_add_dim_max_plus_one_overflow() {
-    let result = u64::MAX.checked_add(1u64);
-    match result {
-        Some(_) => kani::assert(false, "MAX+1 must overflow"),
-        None => kani::assert(true, "MAX+1 correctly overflows"),
-    }
+    assert!(matches!(
+        crate::budget::add_dim(u64::MAX, 1u64, "steps"),
+        Err(crate::budget::AggregateBudgetError::Overflow { resource: "steps" })
+    ));
 }
 
 #[kani::proof]
 fn kani_sub_dim_zero_minus_one_underflow() {
-    let result = 0u64.checked_sub(1u64);
-    match result {
-        Some(_) => kani::assert(false, "0-1 must underflow"),
-        None => kani::assert(true, "0-1 correctly underflows"),
-    }
+    assert!(matches!(
+        crate::budget::sub_dim(0u64, 1u64, "steps"),
+        Err(crate::budget::AggregateBudgetError::Underflow { resource: "steps" })
+    ));
 }
 
 #[kani::proof]
 fn kani_sub_dim_max_minus_max() {
-    let result = u64::MAX.checked_sub(u64::MAX);
-    match result {
-        Some(v) => kani::assert(v == 0, "MAX-MAX=0"),
-        None => kani::assert(false, "MAX-MAX cannot underflow"),
-    }
+    assert!(matches!(crate::budget::sub_dim(u64::MAX, u64::MAX, "steps"), Ok(v) if v == 0));
 }
 
 #[kani::proof]
 fn kani_sub_dim_max_minus_max_minus_one() {
-    let result = u64::MAX.checked_sub(u64::MAX - 1);
-    match result {
-        Some(v) => kani::assert(v == 1, "MAX-(MAX-1)=1"),
-        None => kani::assert(false, "MAX-(MAX-1) cannot underflow"),
-    }
+    assert!(matches!(crate::budget::sub_dim(u64::MAX, u64::MAX - 1, "steps"), Ok(v) if v == 1));
 }
 
 #[kani::proof]
-#[kani::unwind(8)]
 fn kani_checked_mul_boundaries() {
-    let vals: &[u64] = &[0, 1, 2, 100, u64::MAX / 2, u64::MAX - 1, u64::MAX];
-    let mut overflow_count = 0u64;
-    let mut ok_count = 0u64;
-
-    for &a in vals {
-        for &b in vals {
-            match a.checked_mul(b) {
-                Some(_) => ok_count += 1,
-                None => overflow_count += 1,
-            }
+    use crate::budget::{LifetimeBudgetError, RunLifetimeBudget};
+    let start: u64 = kani::any();
+    let seconds: u64 = kani::any();
+    let now: u64 = kani::any();
+    let limit = u128::from(seconds) * 1000;
+    let deadline = u128::from(start) + limit;
+    let max = u128::from(u64::MAX);
+    match RunLifetimeBudget::try_new(start, seconds) {
+        Ok(budget) => {
+            assert!(deadline <= max);
+            assert_eq!(budget.is_expired(now), u128::from(now) > deadline);
         }
+        Err(LifetimeBudgetError::LimitOverflow {
+            max_run_time_seconds,
+        }) => {
+            assert!(limit > max);
+            assert_eq!(max_run_time_seconds, seconds);
+        }
+        Err(LifetimeBudgetError::DeadlineOverflow {
+            started_millis,
+            limit_millis,
+        }) => {
+            assert_eq!(started_millis, start);
+            assert_eq!(u128::from(limit_millis), limit);
+            assert!(deadline > max);
+        }
+        Err(_) => panic!("unexpected lifetime error"),
     }
-
-    let total = (vals.len() as u64) * (vals.len() as u64);
-    kani::assert(ok_count + overflow_count == total, "full cartesian product");
-    kani::cover!(overflow_count > 0, "at least one overflow detected");
+    kani::cover!(limit > max, "milliseconds overflow");
 }
 
 #[kani::proof]
-#[kani::unwind(8)]
 fn kani_checked_add_boundaries() {
-    let vals: &[u64] = &[0, 1, 100, u64::MAX / 2, u64::MAX - 1, u64::MAX];
-    let mut overflow_count = 0u64;
-    let mut ok_count = 0u64;
-
-    for &a in vals {
-        for &b in vals {
-            match a.checked_add(b) {
-                Some(_) => ok_count += 1,
-                None => overflow_count += 1,
-            }
+    let left: u64 = kani::any();
+    let right: u64 = kani::any();
+    let sum = u128::from(left) + u128::from(right);
+    match crate::budget::add_dim(left, right, "steps") {
+        Ok(value) => assert_eq!(u128::from(value), sum),
+        Err(crate::budget::AggregateBudgetError::Overflow { resource }) => {
+            assert!(sum > u128::from(u64::MAX));
+            assert_eq!(resource, "steps");
         }
+        Err(_) => panic!("unexpected addition error"),
     }
-
-    let total = (vals.len() as u64) * (vals.len() as u64);
-    kani::assert(ok_count + overflow_count == total, "full cartesian product");
-    kani::cover!(overflow_count > 0, "at least one overflow detected");
+    kani::cover!(sum > u128::from(u64::MAX), "overflow occurs");
 }
