@@ -6,3 +6,8 @@ vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	153.88	no
 vb_core	action::retry::retry_boundaries	319.96	no
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	107.27	no
 vb_validate	verification::kani_idempotency_contract::kani_decision_001_all_combinations	50.89	no
+vb_core	budget::tests_and_verification::kani_harnesses::add_dim_no_panic	384.08	no
+vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	95.81	no
+vb_storage	kani_record_kind::check_all_existing_kinds_known	160.76	no
+vb_storage	kani_record_kind::check_kind_29_known	121.93	no
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_parts_index_sentinel_rejected	124.44	no
