@@ -180,4 +180,3 @@ pub(super) fn validate_branch_route(
         Ok(())
     }
 }
-

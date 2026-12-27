@@ -151,8 +151,38 @@ fn doctor_leaves_a_healthy_database_servable() -> TestResult {
 #[test]
 fn a_submission_without_durability_leaves_the_database_servable() -> TestResult {
     let dir = tempfile::tempdir()?;
-    submit(dir.path(), &chain(1), "none")?;
+    store_without_durability(&dir.path().join("db"), &chain(1))?;
     drop(Server::start(dir.path(), "a")?);
+    Ok(())
+}
+
+/// `submit --durability none` is refused now. Databases written before that still hold such rows.
+fn store_without_durability(db: &Path, text: &str) -> TestResult {
+    let run = vb_core::RunId::new(1);
+    let workflow = vb_compile::compile_workflow(text.as_bytes()).map_err(|e| format!("{e:?}"))?;
+    let source = vb_storage::WorkflowSourceRecord {
+        digest: vb_core::WorkflowDigest::from_bytes(blake3::hash(text.as_bytes()).into()),
+        source: text.as_bytes().to_vec(),
+    };
+    let policy = vb_core::RuntimePolicy::Relaxed;
+    let artifact = vb_storage::admission::prepare_compiled_artifact(&workflow, policy, &[])?;
+    let inputs = vb_storage::RunInputsRecord::new(
+        run,
+        artifact.digest,
+        source.digest,
+        &workflow,
+        Box::default(),
+    )?;
+    let header = vb_storage::RunHeaderRecord {
+        run,
+        workflow_id: vb_core::WorkflowId::new(0),
+        compiled_digest: workflow.digest(),
+        status: 0,
+        accepted_at_ms: 1,
+    };
+    let journal = vb_storage::FjallJournal::open(db, None)?;
+    let submission = vb_storage::RunSubmission::new(source, artifact, inputs, header)?;
+    journal.commit_run_submission(&submission, policy)?;
     Ok(())
 }
 

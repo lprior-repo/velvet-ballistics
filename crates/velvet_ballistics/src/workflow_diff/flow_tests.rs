@@ -97,15 +97,15 @@ fn concurrency_width_change_is_a_semantic_change() -> TestResult {
 
 #[test]
 fn input_list_bound_moves_the_resource_contract_limit() -> TestResult {
-    let report = diff_texts(&for_each(4, None), &for_each(9000, None))?;
+    let report = diff_texts(&for_each(4, None), &for_each(1100, None))?;
     check_assert_eq!(
         messages(&report, "resource_contract"),
-        ["limit max_collect_items changed: 1024 -> 9000"]
+        ["limit max_collect_items changed: 1024 -> 1100"]
     );
-    let reverse = diff_texts(&for_each(9000, None), &for_each(4, None))?;
+    let reverse = diff_texts(&for_each(1100, None), &for_each(4, None))?;
     check_assert_eq!(
         messages(&reverse, "resource_contract"),
-        ["limit max_collect_items changed: 9000 -> 1024"]
+        ["limit max_collect_items changed: 1100 -> 1024"]
     );
     Ok(())
 }
