@@ -49,7 +49,10 @@ fn kani_record_payload_len_within_max() {
     }
 }
 
+// Over-limit inputs fail immediately after fixed-size field reads, before
+// CRC traversal. PayloadTooLarge contains only the two scalar lengths.
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_record_payload_len_exceeds_max() {
     let len: u32 = kani::any();
     let max: u32 = kani::any();
@@ -59,6 +62,7 @@ fn kani_record_payload_len_exceeds_max() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_record_payload_len_exactly_over_max() {
     let max: u32 = kani::any();
     if let Some(len) = max.checked_add(1) {
