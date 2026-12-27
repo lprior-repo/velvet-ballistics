@@ -14,7 +14,9 @@ fn harness_new_valid_capacity() {
     let result = ExprStack::new(capacity);
     assert!(result.is_ok());
 
-    let stack = result.unwrap();
+    let Ok(stack) = result else {
+        panic!("valid stack operation failed")
+    };
     assert_eq!(stack.len(), 0);
 }
 
@@ -42,7 +44,9 @@ fn harness_push_with_room() {
     kani::assume(usize::from(capacity) <= MAX_EXPRESSION_STACK_USIZE);
     kani::assume(capacity > 0);
 
-    let mut stack = ExprStack::new(capacity).unwrap();
+    let Ok(mut stack) = ExprStack::new(capacity) else {
+        panic!("valid stack operation failed")
+    };
 
     let result = stack.push(SlotValue::Null);
     assert!(result.is_ok());
@@ -52,8 +56,10 @@ fn harness_push_with_room() {
 #[kani::proof]
 #[kani::unwind(4)]
 fn harness_push_overflow_returns_error() {
-    let mut stack = ExprStack::new(1).unwrap();
-    stack.push(SlotValue::Null).unwrap();
+    let Ok(mut stack) = ExprStack::new(1) else {
+        panic!("valid stack operation failed")
+    };
+    assert!(stack.push(SlotValue::Null).is_ok());
     assert_eq!(stack.len(), 1);
 
     let result = stack.push(SlotValue::Null);
@@ -68,15 +74,17 @@ fn harness_push_overflow_returns_error() {
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
+// Four pushes plus loop exit.
+#[kani::unwind(5)]
 fn harness_pop_with_items() {
-    let initial_len: u8 = kani::any();
-    kani::assume(initial_len >= 1);
-    kani::assume(initial_len <= 3);
+    // All nonempty lengths of the four-slot fixture.
+    let initial_len = 1 + kani::any::<u8>() % 4;
 
-    let mut stack = ExprStack::new(4).unwrap();
+    let Ok(mut stack) = ExprStack::new(4) else {
+        panic!("valid stack operation failed")
+    };
     for _ in 0..initial_len {
-        stack.push(SlotValue::Null).unwrap();
+        assert!(stack.push(SlotValue::Null).is_ok());
     }
 
     let result = stack.pop();
@@ -87,7 +95,9 @@ fn harness_pop_with_items() {
 #[kani::proof]
 #[kani::unwind(4)]
 fn harness_pop_empty_returns_underflow() {
-    let stack = ExprStack::new(4).unwrap();
+    let Ok(stack) = ExprStack::new(4) else {
+        panic!("valid stack operation failed")
+    };
     assert_eq!(stack.len(), 0);
     let mut stack = stack;
 
@@ -107,18 +117,24 @@ fn harness_push_pop_roundtrip() {
     kani::assume(usize::from(capacity) <= MAX_EXPRESSION_STACK_USIZE);
     kani::assume(capacity > 0);
 
-    let mut stack = ExprStack::new(capacity).unwrap();
+    let Ok(mut stack) = ExprStack::new(capacity) else {
+        panic!("valid stack operation failed")
+    };
 
-    push_value(&mut stack, SlotValue::Null).unwrap();
-    let popped = pop_value(&mut stack).unwrap();
+    assert!(push_value(&mut stack, SlotValue::Null).is_ok());
+    let Ok(popped) = pop_value(&mut stack) else {
+        panic!("valid stack operation failed")
+    };
     assert_eq!(popped, SlotValue::Null);
 }
 
 #[kani::proof]
 #[kani::unwind(4)]
 fn harness_pop_pair_underflow() {
-    let mut stack = ExprStack::new(4).unwrap();
-    stack.push(SlotValue::I64(42)).unwrap();
+    let Ok(mut stack) = ExprStack::new(4) else {
+        panic!("valid stack operation failed")
+    };
+    assert!(stack.push(SlotValue::I64(42)).is_ok());
     assert_eq!(stack.len(), 1);
 
     let result = pop_value(&mut stack);
@@ -134,22 +150,20 @@ fn harness_pop_pair_underflow() {
 }
 
 #[kani::proof]
+// All valid positive capacities, plus the loop exit at the 64-slot limit.
+#[kani::unwind(65)]
 fn harness_push_to_capacity_then_overflow() {
     let capacity: u8 = kani::any();
     kani::assume(usize::from(capacity) <= MAX_EXPRESSION_STACK_USIZE);
     kani::assume(capacity > 0);
-    kani::assume(capacity <= 3);
 
-    let mut stack = ExprStack::new(capacity).unwrap();
+    let Ok(mut stack) = ExprStack::new(capacity) else {
+        panic!("valid stack operation failed")
+    };
 
-    stack.push(SlotValue::I64(1)).unwrap();
-    if capacity >= 2 {
-        stack.push(SlotValue::I64(2)).unwrap();
+    for n in 1..=capacity {
+        assert!(stack.push(SlotValue::I64(i64::from(n))).is_ok());
     }
-    if capacity >= 3 {
-        stack.push(SlotValue::I64(3)).unwrap();
-    }
-
     let result = stack.push(SlotValue::Null);
     assert!(result.is_err());
 }
