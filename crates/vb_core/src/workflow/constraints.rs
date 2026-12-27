@@ -33,11 +33,6 @@ impl Bound {
     }
 
     #[must_use]
-    pub const fn is_unbounded(self) -> bool {
-        self.min.is_none() && self.max.is_none()
-    }
-
-    #[must_use]
     pub const fn contains(self, value: i64) -> bool {
         match self.min {
             Some(min) if value < min => return false,
@@ -67,11 +62,6 @@ pub enum ExtraFields {
 }
 
 impl ExtraFields {
-    #[must_use]
-    pub const fn allows_extra(self) -> bool {
-        matches!(self, Self::Allow)
-    }
-
     #[must_use]
     pub const fn rejects_extra(self) -> bool {
         matches!(self, Self::Reject)

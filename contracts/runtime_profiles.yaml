@@ -32,12 +32,5 @@ fjall_config_default:
   values:
     cache_size_bytes: 268435456
 
-partition_config_default:
-  source: crates/vb_core/src/shard/partition/plan.rs
-  impl: Default for PartitionConfig
-  values:
-    shard_count: "ShardCount(1)"
-    keyspace: "KeyRange { start: 0, end: u64::MAX }"
-
 not_transcribed:
   - DurabilityProfile default: no Default impl or #[default] attribute found in the crates searched; not asserted.

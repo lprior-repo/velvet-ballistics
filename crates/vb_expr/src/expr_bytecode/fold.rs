@@ -14,10 +14,6 @@ pub fn fold_literal(lit: &crate::parser::ExprLiteral) -> Option<ConstValue> {
     }
 }
 
-pub fn fold_unary(op: UnaryOp, inner: &ExprAst) -> Option<ConstValue> {
-    fold_unary_depth(op, inner, 0)
-}
-
 pub(super) fn fold_unary_depth(op: UnaryOp, inner: &ExprAst, depth: usize) -> Option<ConstValue> {
     let value = super::const_fold_expr_depth(inner, depth.saturating_add(1))?;
     match op {
@@ -30,10 +26,6 @@ pub(super) fn fold_unary_depth(op: UnaryOp, inner: &ExprAst, depth: usize) -> Op
             _ => None,
         },
     }
-}
-
-pub fn fold_binary(op: BinaryOp, left: &ExprAst, right: &ExprAst) -> Option<ConstValue> {
-    fold_binary_depth(op, left, right, 0)
 }
 
 pub(super) fn fold_binary_depth(
