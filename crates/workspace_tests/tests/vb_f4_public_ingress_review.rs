@@ -84,7 +84,7 @@ fn invalid_ipc() -> vb_ipc::server::IpcResponse {
 fn every_direct_runtime_submit_checks_inputs_before_using_queue_capacity() -> TestResult {
     let workflow = workflow("{is: number, min: 3, max: 5}")?;
     let slot = workflow.input_slots().first().ok_or("input")?.slot;
-    for method in 0..8 {
+    for method in 0..7 {
         let (mut runtime, journal) = runtime()?;
         let run = RunId::new(702);
         let invalid = Box::from([(slot, SlotValue::I64(2))]);
@@ -92,15 +92,14 @@ fn every_direct_runtime_submit_checks_inputs_before_using_queue_capacity() -> Te
             0 => runtime.submit_direct(run, workflow.clone()),
             1 => runtime.submit_direct_with_grants(run, workflow.clone(), CapabilitySet::empty()),
             2 => runtime.submit_compiled(run, workflow.clone()),
-            3 => runtime.submit_compiled_with_grants(run, workflow.clone(), CapabilitySet::empty()),
-            4 => runtime.submit_compiled_with_inputs(run, workflow.clone(), invalid),
-            5 => runtime.submit_compiled_with_inputs_and_grants(
+            3 => runtime.submit_compiled_with_inputs(run, workflow.clone(), invalid),
+            4 => runtime.submit_compiled_with_inputs_and_grants(
                 run,
                 workflow.clone(),
                 invalid,
                 CapabilitySet::empty(),
             ),
-            6 => runtime.submit_direct_with_inputs_grants_and_contracts(
+            5 => runtime.submit_direct_with_inputs_grants_and_contracts(
                 run,
                 workflow.clone(),
                 invalid,

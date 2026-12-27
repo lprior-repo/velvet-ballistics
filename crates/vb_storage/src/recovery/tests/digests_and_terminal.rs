@@ -293,7 +293,7 @@ fn verify_digests_returns_ok_when_all_match() -> crate::test_assertions::TestRes
             digest,
             sample_digest(8),
             sample_digest(8),
-            FullDigestEvidence::no_contracts(),
+            FullDigestEvidence::new(&[], &[]),
         ),
     )?;
     Ok(())
@@ -358,7 +358,7 @@ fn verify_digests_full_rejects_mismatched_action_abi_digest() -> crate::test_ass
             source,
             ir,
             ir,
-            FullDigestEvidence::action_abi_only(&action_evidence),
+            FullDigestEvidence::new(&action_evidence, &[]),
         ),
     );
 
@@ -404,7 +404,7 @@ fn verify_digests_full_rejects_mismatched_policy_digest() -> crate::test_asserti
             source,
             ir,
             ir,
-            FullDigestEvidence::policy_only(&policy_evidence),
+            FullDigestEvidence::new(&[], &policy_evidence),
         ),
     );
 
@@ -453,7 +453,7 @@ fn verify_digests_full_zero_digest_corruption_is_not_silently_equal()
             source,
             ir,
             ir,
-            FullDigestEvidence::action_abi_only(&action_evidence),
+            FullDigestEvidence::new(&action_evidence, &[]),
         ),
     );
     check_condition!(
@@ -473,7 +473,7 @@ fn verify_digests_full_zero_digest_corruption_is_not_silently_equal()
             source,
             ir,
             ir,
-            FullDigestEvidence::policy_only(&policy_evidence),
+            FullDigestEvidence::new(&[], &policy_evidence),
         ),
     );
     check_condition!(

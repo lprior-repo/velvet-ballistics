@@ -19,9 +19,9 @@ mod cases {
         PREFIX_RUN_HEADER, PREFIX_RUN_SNAPSHOT, PREFIX_WORKFLOW_SOURCE, RECORD_HEADER_BYTES,
         RECORD_HEADER_LEN, RecordKind, RunHeaderRecord, StorageKey, StorageLimits,
         WorkflowSourceRecord, append_journal_event, decode_record, decode_record_header,
-        encode_record, encode_record_header, flush_profile, init_keyspaces, keyspace_options_for,
-        open_store, put_blob, put_compiled_ir, put_run_header, put_workflow_source, read_blob,
-        read_run_events, replay_journal, verify_digest_match, write_snapshot,
+        encode_record, encode_record_header, flush_profile, keyspace_options_for, open_store,
+        put_blob, put_compiled_ir, put_run_header, put_workflow_source, read_blob, read_run_events,
+        replay_journal, verify_digest_match, write_snapshot,
     };
     use vb_core::{
         ActionId, ActionTicket, CapabilitySet, ConstValue, DiagnosticCode, RunId, RuntimePolicy,
