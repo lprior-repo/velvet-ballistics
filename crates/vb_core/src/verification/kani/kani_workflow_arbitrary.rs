@@ -600,3 +600,8 @@ impl kani::Arbitrary for ActionContract {
         }
     }
 }
+
+// The unit-test parent is absent from the Kani library target.
+#[cfg(not(test))]
+#[path = "../../engine/validate/tests/red_phase_behavior_tests.rs"]
+mod validation_cases;
