@@ -175,6 +175,8 @@ fn frame_out_of_bounds_is_error() {
 
 #[kani::proof]
 #[kani::unwind(8)]
+// Kani #5101. Fixed workflow map seeds prove no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
 fn loop_region_ordering() {
     let parts: WorkflowParts = kani::any();
     let plan = match CompiledWorkflow::try_from_parts(parts) {
@@ -208,6 +210,8 @@ fn loop_region_ordering() {
 
 #[kani::proof]
 #[kani::unwind(8)]
+// Kani #5101. Fixed workflow map seeds prove no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
 fn loop_regions_disjoint_or_nested() {
     let parts: WorkflowParts = kani::any();
     let plan = match CompiledWorkflow::try_from_parts(parts) {
@@ -248,6 +252,8 @@ fn loop_regions_disjoint_or_nested() {
 
 #[kani::proof]
 #[kani::unwind(8)]
+// Kani #5101. Fixed workflow map seeds prove no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
 fn reduce_repeat_kinds_observe_bounds() {
     let parts: WorkflowParts = kani::any();
     let plan = match CompiledWorkflow::try_from_parts(parts) {
