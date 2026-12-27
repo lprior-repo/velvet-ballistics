@@ -81,6 +81,8 @@ fn kani_for_each_next_progression() {
 }
 
 #[kani::proof]
+// Three steps and slots, two list entries, and one loop exit.
+#[kani::unwind(4)]
 fn kani_for_each_join_passthrough() {
     let mut run = frame();
     let mut store = ValueStore::new();
