@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 #![cfg(kani)]
 
+use kani_support::fixed_random_state;
 use std::num::NonZeroUsize;
 use std::time::Instant;
 
@@ -15,16 +16,33 @@ use crate::shard::{AskAnswer, AskTicket, PendingTimerKind, ShardConfig};
 use vb_core::ids::StepIdx;
 use vb_core::value::Taint;
 
-fn any_run_id_bounded() -> RunId {
-    let raw: u64 = kani::any();
-    kani::assume(raw < 8);
-    RunId::new(raw)
+// Exercise single and multiple shards, including non-power-of-two routing.
+// No command is queued before a lookup. One queue slot suffices for the
+// single cancellation used to observe where a previously unseen run lands.
+fn small_runtime() -> (Runtime, u32) {
+    let shard_count = u32::from(kani::any::<u8>() % 4) + 1;
+    (runtime_with_count(shard_count), shard_count)
 }
 
-fn small_runtime(shard_count: usize) -> Runtime {
-    let count = NonZeroUsize::new(shard_count).expect("shard_count >= 1");
-    Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default())
-        .expect("valid test configuration")
+fn runtime_with_count(shard_count: u32) -> Runtime {
+    let Some(count) = usize::try_from(shard_count)
+        .ok()
+        .and_then(NonZeroUsize::new)
+    else {
+        panic!("one to four shards fit usize");
+    };
+    let config = ShardConfig {
+        command_queue_capacity: 1,
+        trace_capacity: 1,
+        step_budget_per_tick: 1,
+        max_active_runs: 1,
+        max_open_gates: 1,
+        policy: vb_core::RuntimePolicy::Relaxed,
+    };
+    let Ok(runtime) = Runtime::new_for_tests_and_benchmarks_only(count, config) else {
+        panic!("bounded shard configuration must be valid");
+    };
+    runtime
 }
 
 fn make_answer(run: RunId) -> AskAnswer {
@@ -44,14 +62,13 @@ fn make_answer(run: RunId) -> AskAnswer {
     }
 }
 
+// Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(8)]
 fn kani_sxkz6_answer_ask_unknown_run_returns_not_found() {
-    let shard_count: usize = kani::any();
-    kani::assume(shard_count >= 1 && shard_count <= 4);
-
-    let runtime = small_runtime(shard_count);
-    let run = any_run_id_bounded();
+    let (runtime, _) = small_runtime();
+    let run = RunId::new(kani::any());
     let answer = make_answer(run);
 
     let result = runtime.answer_ask(answer);
@@ -61,14 +78,13 @@ fn kani_sxkz6_answer_ask_unknown_run_returns_not_found() {
     );
 }
 
+// Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(8)]
 fn kani_sxkz6_list_events_unknown_run_returns_not_found() {
-    let shard_count: usize = kani::any();
-    kani::assume(shard_count >= 1 && shard_count <= 4);
-
-    let runtime = small_runtime(shard_count);
-    let run = any_run_id_bounded();
+    let (runtime, _) = small_runtime();
+    let run = RunId::new(kani::any());
 
     let result = runtime.list_events(run);
     kani::assert(
@@ -77,14 +93,13 @@ fn kani_sxkz6_list_events_unknown_run_returns_not_found() {
     );
 }
 
+// Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(8)]
 fn kani_sxkz6_take_inspect_unknown_run_returns_not_found() {
-    let shard_count: usize = kani::any();
-    kani::assume(shard_count >= 1 && shard_count <= 4);
-
-    let mut runtime = small_runtime(shard_count);
-    let run = any_run_id_bounded();
+    let (mut runtime, _) = small_runtime();
+    let run = RunId::new(kani::any());
 
     let result = runtime.take_inspect_response(run);
     kani::assert(
@@ -93,14 +108,13 @@ fn kani_sxkz6_take_inspect_unknown_run_returns_not_found() {
     );
 }
 
+// Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(8)]
 fn kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found() {
-    let shard_count: usize = kani::any();
-    kani::assume(shard_count >= 1 && shard_count <= 4);
-
-    let runtime = small_runtime(shard_count);
-    let run = any_run_id_bounded();
+    let (runtime, _) = small_runtime();
+    let run = RunId::new(kani::any());
 
     let result = runtime.capture_timer_entry(run);
     kani::assert(
@@ -109,16 +123,14 @@ fn kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found() {
     );
 }
 
+// Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(8)]
 fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
-    let shard_count: usize = kani::any();
-    kani::assume(shard_count >= 1 && shard_count <= 4);
+    let (runtime, _) = small_runtime();
+    let run = RunId::new(kani::any());
 
-    let runtime = small_runtime(shard_count);
-    let run = any_run_id_bounded();
-
-    use crate::shard::timer_wheel::TimerEntry;
     let entry = TimerEntry {
         run,
         generation: 0,
@@ -132,28 +144,51 @@ fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
     );
 }
 
+// Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(8)]
 fn kani_sxkz6_shard_index_bounded() {
-    let shard_count: u64 = kani::any();
-    kani::assume(shard_count >= 1 && shard_count <= 4);
-
-    let run_raw: u64 = kani::any();
-    kani::assume(run_raw < 16);
-
-    let remainder = run_raw.checked_rem(shard_count).expect("nonzero divisor");
-    kani::assert(remainder < shard_count, "remainder must be < shard_count");
+    let (runtime, count) = small_runtime();
+    let run = RunId::new(kani::any());
+    let index = observed_home(&runtime, count, run);
+    assert!(index < count);
+    assert_eq!(u64::from(index), run.get() % u64::from(count));
 }
 
+// An empty runtime has neither an owner nor a pending route, so cancel_run
+// falls back to the private Runtime::shard_index. Observe the production
+// routing choice by inspecting which queue received the cancellation.
+fn observed_home(runtime: &Runtime, count: u32, run: RunId) -> u32 {
+    assert!(runtime.cancel_run(run).is_ok());
+    let mut home = None;
+    for index in 0..count {
+        let Ok(status) = runtime.shard_status(index) else {
+            panic!("shard index within construction count");
+        };
+        match status.command_queue_depth {
+            0 => {}
+            1 => assert!(home.replace(index).is_none()),
+            _ => panic!("one cancellation cannot append multiple commands"),
+        }
+    }
+    let Some(index) = home else {
+        panic!("cancellation must reach one shard");
+    };
+    index
+}
+
+// Kani #5101: fixed keys leave map iteration order outside this proof.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(8)]
 fn kani_sxkz6_shard_index_determinism() {
-    let shard_count: u8 = kani::any();
-    kani::assume(shard_count >= 1);
-
-    let run_raw: u8 = kani::any();
-
-    let r1 = (run_raw as u64).checked_rem(shard_count as u64);
-    let r2 = (run_raw as u64).checked_rem(shard_count as u64);
-    assert!(r1 == r2, "shard_index must be deterministic");
+    let count = u32::from(kani::any::<u8>() % 4) + 1;
+    let run = RunId::new(kani::any());
+    let first = runtime_with_count(count);
+    let second = runtime_with_count(count);
+    assert_eq!(
+        observed_home(&first, count, run),
+        observed_home(&second, count, run)
+    );
 }
