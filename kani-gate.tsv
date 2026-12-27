@@ -1,226 +1,242 @@
-crate	harness	seconds	stubbing
-vb_compile	idempotency_gate_parity::idempotency_gate_parity	499.39	no
-vb_core	action::retry::retry_boundaries	319.96	no
-vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_add_budget_overflow	226.78	no
-vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_sub_budget_underflow	203.92	no
-vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_max_times_two_overflow	301.44	no
-vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_no_overflow_small_values	517.53	no
-vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_overflow_u64_max	253.66	no
-vb_core	budget::tests_and_verification::kani_overflow::kani_total_plus_product_overflow	461.19	no
-vb_core	budget::tests_and_verification::kani_harnesses::add_dim_max_plus_max_overflow	113.4	no
-vb_core	budget::tests_and_verification::kani_harnesses::add_dim_no_panic	384.08	no
-vb_core	budget::tests_and_verification::kani_harnesses::add_dim_non_overflow	110.01	no
-vb_core	budget::tests_and_verification::kani_harnesses::add_dim_one_plus_max_overflow	380.51	no
-vb_core	budget::tests_and_verification::kani_harnesses::add_dim_zero_plus_zero	351.68	no
-vb_core	budget::tests_and_verification::kani_harnesses::aggregate_usage_fits_within_rejects_over_capacity_fields	113.39	no
-vb_core	budget::tests_and_verification::kani_harnesses::aggregate_usage_try_add_budget_no_overflow_symbolic	415.1	no
-vb_core	budget::tests_and_verification::kani_harnesses::aggregate_usage_try_add_budget_overflow_symbolic	60.01	no
-vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_hundred_minus_fifty	147.75	no
-vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_no_panic	436.69	no
-vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_non_underflow	93.82	no
-vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_zero_minus_one_underflow	116.65	no
-vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_put_peek_preserve_other_entries_and_pending	280.24	no
-vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_reset_preserves_all_entries	508.44	no
-vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_take_preserves_other_entries_and_pending	390.15	no
-vb_core	engine::run_loop::bounded_step_dispatch	472.85	no
-vb_core	engine::signals::step_budget_transition	151.91	no
-vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_is_deterministic	511.71	no
-vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_never_panics_valid_chain	205.24	no
-vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_is_deterministic	139.12	no
-vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_never_panics_default	239.19	no
-vb_core	frame::rearm_bounds::handler_progress	99.85	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64	115.2	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::executed_starts_at_zero	206.67	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_advances	448.84	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_no_panic	286.29	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::read_slot_no_panic	363.5	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::read_taint_no_panic	263.35	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::reinitialize_resets_executed	280.51	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::slot_count_edge_cases	174.76	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_idempotent	155.54	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_no_panic_random	144.91	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_running_to_all_valid_targets	153.6	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_terminal_blocks_all	117.96	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_no_panic	900.45	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_with_taint_atomic	1073.28	no
-vb_core	frame::tests_and_verification::frame_kani_harnesses::write_taint_no_panic_initialized	259.46	no
-vb_core	value_store::kani_harnesses::value_store_cap_rejects_insert_with_budget_exceeded_max_slots	285.49	no
-vb_core	frame::validate_transition_exhaustive_64	154.71	no
-vb_core	frame::validate_transition_idempotent	188.47	no
-vb_core	frame::validate_transition_no_panic_random	156.65	no
-vb_core	frame::validate_transition_running_to_all_valid_targets	149.31	no
-vb_core	frame::validate_transition_terminal_blocks_all	117.68	no
-vb_core	frame::set_pc_no_panic	241.34	no
-vb_core	frame::set_pc_rejects_out_of_bounds	160.19	no
-vb_core	kani_capability_harnesses::integration_cases::kani_capability_grants_monotonicity	165.88	no
-vb_core	kani_capability_harnesses::integration_cases::kani_different_actions_no_cross_grant	234.59	no
-vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determinism	314.76	no
-vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no
-vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no
-vb_core	kani_step_budget::kani_sub_dim_max_minus_max	227.32	no
-vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no
-vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no
-vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no
-vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	153.88	no
-vb_core	kani_step_harnesses::kani_boundedness::step_state_transition_predicate_never_panics	106.99	no
-vb_core	kani_taint::join_taint_commutative	155.46	no
-vb_core	kani_taint::join_taint_ge_first_arg	246.9	no
-vb_core	kani_taint::join_taint_ge_second_arg	88.65	no
-vb_core	kani_taint::join_taint_idempotent	284.68	no
-vb_core	kani_taint::read_taint_no_panic	128.59	no
-vb_core	kani_taint::write_taint_no_panic	163.33	no
-vb_core	kani_taint_propagation::kani_join_taint_associative	172.35	no
-vb_core	kani_taint_propagation::kani_join_taint_commutative	167.57	no
-vb_core	kani_taint_propagation::kani_join_taint_ge_first_arg	167.2	no
-vb_core	kani_taint_propagation::kani_join_taint_ge_second_arg	134.92	no
-vb_core	kani_taint_propagation::kani_join_taint_idempotent	140.55	no
-vb_core	kani_taint_propagation::kani_join_taint_monotonic	172.38	no
-vb_core	kani_taint_propagation::kani_taint_lattice_transitive	140.86	no
-vb_core	kani_index_access::value_store_handles::invalid_blob_handle_never_panics	187.59	no
-vb_core	kani_idempotency_gates::verify_idempotency_all_clean::verify_idempotency_all_clean	518.52	no
-vb_core	kani_idempotency_gates::verify_idempotency_missing_key::verify_idempotency_missing_key	132.16	no
-vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempotency_random_in_key	171.21	no
-vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	190.04	no
-vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	149	no
-vb_core	kani_idempotency_gates::verify_idempotency_time_in_key::verify_idempotency_time_in_key	140.92	no
-vb_expr	expr_proofs::bytecode::verify_const_fold_literal_never_panics	77.67	no
-vb_expr	expr_proofs::bytecode::verify_push_constant_never_panics	187.2	no
-vb_expr	expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds	146.59	no
-vb_expr	expr_proofs::f64_div::kani_f64_div_by_zero_returns_non_finite_float	287.35	no
-vb_expr	expr_proofs::f64_div::kani_i64_div_by_zero_returns_division_by_zero	22.47	no
-vb_expr	expr_proofs::f64_ops::kani_f64_add_preserves_finiteness	93.9	no
-vb_expr	expr_proofs::f64_ops::kani_f64_mul_preserves_finiteness	290.41	no
-vb_expr	expr_proofs::f64_ops::kani_f64_neg_preserves_finiteness	196.57	no
-vb_expr	expr_proofs::f64_ops::kani_f64_sub_preserves_finiteness	124.16	no
-vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_add_never_panics	108.15	no
-vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_and_never_panics	65.21	no
-vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_cmp_never_panics	294.12	no
-vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_eq_never_panics	80.73	no
-vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_or_never_panics	55.81	no
-vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_sub_never_panics	94.75	no
-vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_neg_never_panics	416.39	no
-vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_not_never_panics	349.14	no
-vb_ipc	bounded::capacity_contract	119.78	no
-vb_ipc	kani_flag_validation::differential_model_matches_production	215.6	no
-vb_ipc	kani_flag_validation::differential_zero_mask_consistency	120.48	no
-vb_ipc	kani_flag_validation::flag_roundtrip_small_masks	316.01	no
-vb_ipc	kani_flag_validation::flag_validate_small_mask	134.92	no
-vb_ipc	kani_flag_validation::flag_validate_zero_mask	70.27	no
-vb_ipc	kani_flag_validation::reserved_bits_all_commands	174.25	no
-vb_ipc	kani_flag_validation::decode_integration::decode_rejects_invalid_flags	226.76	no
-vb_ipc	kani_flag_validation::decode_integration::decode_roundtrip_valid_flags	261.92	no
-vb_ipc	kani_flag_validation::decode_integration::model_flag_validation_no_panic	308.37	no
-vb_ipc	kani_flag_validation::decode_integration::model_invariant_disjoint_masks	126.4	no
-vb_ipc	kani_flag_validation::decode_integration::model_zero_flags_always_valid	286.32	no
-vb_ipc	kani_flag_validation::decode_integration::production_impl_no_panic	375.37	no
-vb_ipc	kani_ipc_decode_order::kani_harness_ipc_decode_order	471.68	no
-vb_ipc	kani_ipc_decode_order::kani_harness_ipc_magic_before_version	469.99	no
-vb_ipc	kani_ipc_decode_order::kani_harness_ipc_reserved_nonzero_before_payload_len	597.91	no
-vb_ipc	kani_ipc_header::kani_ipc_header_decode_valid	159.6	no
-vb_ipc	kani_ipc_header::kani_ipc_header_decode_various_commands	176.38	no
-vb_ipc	kani_ipc_header::kani_ipc_header_preserves_all_fields	164.48	no
-vb_ipc	kani_ipc_header::kani_ipc_header_rejects_bad_magic	397.87	no
-vb_ipc	kani_ipc_header::kani_ipc_header_rejects_bad_version	66.24	no
-vb_ipc	kani_ipc_header::kani_ipc_header_rejects_reserved_nonzero	80.08	no
-vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_exactly_at_limit	87.42	no
-vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_large_with_large_max	92.83	no
-vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_within_bound	74.87	no
-vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_any_payload_when_max_zero	84.52	no
-vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_exactly_over_limit	104.49	no
-vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_oversize_payload	89.5	no
-vb_runtime	primitives::collect::kani_collect_verification::collect_page_bound_includes_limit	86.55	no
-vb_runtime	primitives::collect::kani_collect_verification::collect_page_pagination_bounds	137.3	no
-vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_page_reentry	441.25	no
-vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	112.29	no
-vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	122.04	no
-vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no
-vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_with_matching_fields	80.42	no
-vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	61.42	no
-vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no
-vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	172.67	no
-vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_failure	141.1	no
-vb_runtime	kani_admission_store::missing_store_preserves_lookup_digest	210.53	no
-vb_runtime	kani_admission_store::presence_only_store_carries_no_verified_evidence	432.99	no
-vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no
-vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no
-vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	122.41	no
-vb_runtime	kani_capability_harnesses::kani_capability_harnesses::check_capability_harness	309.51	no
-vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admission_current_ir_version_admits	249.09	no
-vb_runtime	verification::kani::kani_engine_signals::kani_drive_finished_signal_terminates_loop	168.47	no
-vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_requires_capability_gate	80.07	no
-vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_accepts_exact_match	115.19	no
-vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	103.16	no
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	146.52	no
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_failure_rollback	63.16	no
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	59.61	no
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	68.34	no
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no
-vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	170.54	no
-vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no
-vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_event_kind_enumeration	90.3	no
-vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	71.7	no
-vb_runtime	kani_vt2f_runtime_facade::vt2f_runtime_facade_semantics	68.53	no
-vb_storage	codec::payload::kani_harness_digest_before_postcard	158.12	no
-vb_storage	kani_admission::admit_compiled_artifact_kani	52.2	no
-vb_storage	kani_admission::submit_artifact_kani	101.04	no
-vb_storage	kani_admission::submit_artifact_with_contracts_kani	64.45	no
-vb_storage	kani_admission::verification_proof_digest_binding	105.13	no
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	146.39	no
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	111.7	no
-vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	159.68	no
-vb_storage	kani_hydrate_proofs::kani_events_preconditions_non_empty	147.07	no
-vb_storage	kani_hydrate_proofs::kani_has_evidence_tail_non_empty	136.69	no
-vb_storage	kani_hydrate_proofs::kani_preconditions_all_met	146.82	no
-vb_storage	kani_hydrate_proofs::kani_run_matches_true	51.27	no
-vb_storage	kani_hydrate_proofs::kani_seq_after_true	176.2	no
-vb_storage	kani_record_kind::check_all_existing_kinds_known	160.76	no
-vb_storage	kani_record_kind::check_ask_timed_out_kind_id	173.09	no
-vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_rejects_kind_18	457.76	no
-vb_storage	kani_record_kind::check_journal_family_exhaustive	433.96	no
-vb_storage	kani_record_kind::check_kind_28_validate_known_kind	193.35	no
-vb_storage	kani_record_kind::check_kind_29_journal_family	161.86	no
-vb_storage	kani_record_kind::check_kind_29_known	121.93	no
-vb_storage	kani_record_kind::check_replay_contiguity_with_killed	583.73	no
-vb_storage	kani_record_kind::check_replay_sequence_gap_detection	514.66	no
-vb_storage	kani_record_kind::check_runkilled_fields_preserved	140.16	no
-vb_storage	kani_record_schema::kani_record_schema_accepts_current_version	82.26	no
-vb_storage	kani_typed_partitioned_ids::vb_eepg_record_kind_contracts	95.43	no
-vb_storage	kani_typed_partitioned_ids::vb_eepg_unknown_record_kind_error_contract	69.28	no
-vb_storage	kani_vb_vzcuf_ps002::kani_overflow_ps002::check_max_encoded_fits_in_u64	129.31	no
-vb_storage	kani_vb_vzcuf_ps003::kani_errors_ps003::check_error_variants_distinct	146.24	no
-vb_storage	kani_vb_vzcuf_ps004::kani_batch_state_ps004::check_new_batch_is_empty	79.59	no
-vb_storage	kani_vb_vzcuf_ps004::kani_batch_state_ps004::check_queue_full_is_idempotent	147.09	no
-vb_storage	kani_vb_vzcuf_ps005::kani_encoding_ps005::check_record_kind_mapping	142.29	no
-vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_header_len_nonzero	137.08	no
-vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_max_batch_nonzero	77.67	no
-vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	194.35	no
-vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_all_states	104.37	no
-vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_all_combos	129.57	no
-vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	143.92	no
-vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	155.91	no
-vb_validate	verification::gate_12_14_15::kani_gate_12_contract_to_do	59.24	no
-vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	88.55	no
-vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	107.27	no
-vb_validate	verification::kani_gate_08_accessor::kani_gate_08_root_oob_rejected	191.27	no
-vb_validate	verification::kani_gate_08_accessor::kani_gate_08_valid_index_without_symbols_pass	169.25	no
-vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_root_oob_rejected	82.84	no
-vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_symbol_oob_rejected	106.93	no
-vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_valid_accessors_pass	347.33	no
-vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	95.81	no
-vb_validate	verification::kani_gate_08_single::verify_root_before_path_error_precedence	206.5	no
-vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_parts_index_sentinel_rejected	124.44	no
-vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	45.93	no
-vb_validate	verification::kani_idempotency_contract::decision_table_deterministic_rejected	25.48	no
-vb_validate	verification::kani_idempotency_contract::decision_table_ok_branch	71.56	no
-vb_validate	verification::kani_idempotency_contract::decision_table_unsafe_rejected	13.52	no
-vb_validate	verification::kani_idempotency_contract::kani_decision_001_all_combinations	50.89	no
-vb_validate	verification::kani_schema::step_doc_field_names_matches_input	43.3	no
-vb_validate	verification::kani_schema::validate_single_primitive_deterministic	265.69	no
-vb_validate	verification::kani_schema::validate_trigger_deterministic	519.69	no
-vb_validate	verification::kani_schema::validate_version_deterministic	267.73	no
-vb_validate	verification::kani_schema::validate_version_handles_empty_doc	88.72	no
-vb_validate	verification::kani_schema::validate_version_no_panic	67.44	no
-vb_validate	verification::kani_schema::workflow_doc_from_pairs_preserves_count	37.13	no
-vb_validate	verification::kani_schema::workflow_doc_has_field_consistent	17.09	no
-vb_validate	verification::kani_step_primitives::step_primitives_no_parallel_harness	108.97	no
-vb_yaml	yaml_kani::kani_yaml_error_code::kani_yaml_error_code_registered	560.01	no
+crate	harness	seconds	stubbing	solver
+vb_compile	idempotency_gate_parity::idempotency_gate_parity	499.39	no	default
+vb_core	action::retry::retry_boundaries	319.96	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_add_budget_overflow	226.78	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_sub_budget_underflow	203.92	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_max_times_two_overflow	301.44	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_no_overflow_small_values	517.53	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_overflow_u64_max	253.66	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_total_plus_product_overflow	461.19	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::add_dim_max_plus_max_overflow	113.4	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::add_dim_no_panic	384.08	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::add_dim_non_overflow	110.01	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::add_dim_one_plus_max_overflow	380.51	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::add_dim_zero_plus_zero	351.68	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::aggregate_usage_fits_within_rejects_over_capacity_fields	113.39	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::aggregate_usage_try_add_budget_no_overflow_symbolic	415.1	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::aggregate_usage_try_add_budget_overflow_symbolic	60.01	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_hundred_minus_fifty	147.75	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_no_panic	436.69	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_non_underflow	93.82	no	default
+vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_zero_minus_one_underflow	116.65	no	default
+vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_put_peek_preserve_other_entries_and_pending	280.24	no	default
+vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_reset_preserves_all_entries	508.44	no	default
+vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_take_preserves_other_entries_and_pending	390.15	no	default
+vb_core	engine::run_loop::bounded_step_dispatch	472.85	no	default
+vb_core	engine::signals::step_budget_transition	151.91	no	default
+vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_is_deterministic	511.71	no	default
+vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_never_panics_valid_chain	205.24	no	default
+vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_is_deterministic	139.12	no	default
+vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_never_panics_default	239.19	no	default
+vb_core	frame::rearm_bounds::handler_progress	99.85	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64	115.2	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::executed_starts_at_zero	206.67	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_advances	448.84	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_no_panic	286.29	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::read_slot_no_panic	363.5	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::read_taint_no_panic	263.35	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::reinitialize_resets_executed	280.51	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::slot_count_edge_cases	174.76	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_idempotent	155.54	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_no_panic_random	144.91	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_running_to_all_valid_targets	153.6	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_terminal_blocks_all	117.96	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_no_panic	900.45	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_with_taint_atomic	1073.28	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::write_taint_no_panic_initialized	259.46	no	default
+vb_core	value_store::kani_harnesses::value_store_cap_rejects_insert_with_budget_exceeded_max_slots	285.49	no	default
+vb_core	frame::validate_transition_exhaustive_64	154.71	no	default
+vb_core	frame::validate_transition_idempotent	188.47	no	default
+vb_core	frame::validate_transition_no_panic_random	156.65	no	default
+vb_core	frame::validate_transition_running_to_all_valid_targets	149.31	no	default
+vb_core	frame::validate_transition_terminal_blocks_all	117.68	no	default
+vb_core	frame::set_pc_no_panic	241.34	no	default
+vb_core	frame::set_pc_rejects_out_of_bounds	160.19	no	default
+vb_core	kani_capability_harnesses::integration_cases::kani_capability_grants_monotonicity	165.88	no	default
+vb_core	kani_capability_harnesses::integration_cases::kani_different_actions_no_cross_grant	234.59	no	default
+vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determinism	314.76	no	default
+vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no	default
+vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no	default
+vb_core	kani_step_budget::kani_sub_dim_max_minus_max	227.32	no	default
+vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no	default
+vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no	default
+vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no	default
+vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	153.88	no	default
+vb_core	kani_step_harnesses::kani_boundedness::step_state_transition_predicate_never_panics	106.99	no	default
+vb_core	kani_taint::join_taint_commutative	155.46	no	default
+vb_core	kani_taint::join_taint_ge_first_arg	246.9	no	default
+vb_core	kani_taint::join_taint_ge_second_arg	88.65	no	default
+vb_core	kani_taint::join_taint_idempotent	284.68	no	default
+vb_core	kani_taint::read_taint_no_panic	128.59	no	default
+vb_core	kani_taint::write_taint_no_panic	163.33	no	default
+vb_core	kani_taint_propagation::kani_clean_is_lattice_bottom	136.26	no	default
+vb_core	kani_taint_propagation::kani_join_taint_associative	172.35	no	default
+vb_core	kani_taint_propagation::kani_join_taint_commutative	167.57	no	default
+vb_core	kani_taint_propagation::kani_join_taint_ge_first_arg	167.2	no	default
+vb_core	kani_taint_propagation::kani_join_taint_ge_second_arg	134.92	no	default
+vb_core	kani_taint_propagation::kani_join_taint_idempotent	140.55	no	default
+vb_core	kani_taint_propagation::kani_join_taint_monotonic	172.38	no	default
+vb_core	kani_taint_propagation::kani_random_below_time_dependent	83.79	no	default
+vb_core	kani_taint_propagation::kani_taint_lattice_transitive	140.86	no	default
+vb_core	kani_taint_propagation::kani_time_dependent_is_lattice_top	129.55	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_above_max	135.98	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_pass_through	140.4	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_positive_decrements	193.43	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_remaining_bounded	116.34	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_try_take_no_panic	132.3	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_zero_returns_false	115.56	no	default
+vb_core	kani_index_access::value_store_handles::invalid_blob_handle_never_panics	187.59	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_all_clean::verify_idempotency_all_clean	518.52	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_missing_key::verify_idempotency_missing_key	132.16	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempotency_random_in_key	171.21	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	190.04	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	149	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_time_in_key::verify_idempotency_time_in_key	140.92	no	default
+vb_expr	expr_proofs::bytecode::verify_const_fold_literal_never_panics	77.67	no	default
+vb_expr	expr_proofs::bytecode::verify_push_constant_never_panics	187.2	no	default
+vb_expr	expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds	146.59	no	default
+vb_expr	expr_proofs::f64_div::kani_f64_div_by_zero_returns_non_finite_float	287.35	no	default
+vb_expr	expr_proofs::f64_div::kani_i64_div_by_zero_returns_division_by_zero	22.47	no	default
+vb_expr	expr_proofs::f64_ops::kani_f64_add_preserves_finiteness	93.9	no	default
+vb_expr	expr_proofs::f64_ops::kani_f64_mul_preserves_finiteness	290.41	no	default
+vb_expr	expr_proofs::f64_ops::kani_f64_neg_preserves_finiteness	196.57	no	default
+vb_expr	expr_proofs::f64_ops::kani_f64_sub_preserves_finiteness	124.16	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_add_never_panics	108.15	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_and_never_panics	65.21	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_cmp_never_panics	294.12	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_div_never_panics	227.78	no	z3
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_eq_never_panics	80.73	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_mul_never_panics	64.65	no	z3
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_or_never_panics	55.81	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_sub_never_panics	94.75	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_neg_never_panics	416.39	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_not_never_panics	349.14	no	default
+vb_ipc	bounded::capacity_contract	119.78	no	default
+vb_ipc	kani_flag_validation::differential_model_matches_production	215.6	no	default
+vb_ipc	kani_flag_validation::differential_zero_mask_consistency	120.48	no	default
+vb_ipc	kani_flag_validation::flag_roundtrip_small_masks	316.01	no	default
+vb_ipc	kani_flag_validation::flag_validate_small_mask	134.92	no	default
+vb_ipc	kani_flag_validation::flag_validate_zero_mask	70.27	no	default
+vb_ipc	kani_flag_validation::reserved_bits_all_commands	174.25	no	default
+vb_ipc	kani_flag_validation::decode_integration::decode_rejects_invalid_flags	226.76	no	default
+vb_ipc	kani_flag_validation::decode_integration::decode_roundtrip_valid_flags	261.92	no	default
+vb_ipc	kani_flag_validation::decode_integration::model_flag_validation_no_panic	308.37	no	default
+vb_ipc	kani_flag_validation::decode_integration::model_invariant_disjoint_masks	126.4	no	default
+vb_ipc	kani_flag_validation::decode_integration::model_zero_flags_always_valid	286.32	no	default
+vb_ipc	kani_flag_validation::decode_integration::production_impl_no_panic	375.37	no	default
+vb_ipc	kani_ipc_decode_order::kani_harness_ipc_decode_order	471.68	no	default
+vb_ipc	kani_ipc_decode_order::kani_harness_ipc_magic_before_version	469.99	no	default
+vb_ipc	kani_ipc_decode_order::kani_harness_ipc_reserved_nonzero_before_payload_len	597.91	no	default
+vb_ipc	kani_ipc_header::kani_ipc_header_decode_valid	159.6	no	default
+vb_ipc	kani_ipc_header::kani_ipc_header_decode_various_commands	176.38	no	default
+vb_ipc	kani_ipc_header::kani_ipc_header_preserves_all_fields	164.48	no	default
+vb_ipc	kani_ipc_header::kani_ipc_header_rejects_bad_magic	397.87	no	default
+vb_ipc	kani_ipc_header::kani_ipc_header_rejects_bad_version	66.24	no	default
+vb_ipc	kani_ipc_header::kani_ipc_header_rejects_reserved_nonzero	80.08	no	default
+vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_exactly_at_limit	87.42	no	default
+vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_large_with_large_max	92.83	no	default
+vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_within_bound	74.87	no	default
+vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_any_payload_when_max_zero	84.52	no	default
+vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_exactly_over_limit	104.49	no	default
+vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_oversize_payload	89.5	no	default
+vb_runtime	primitives::collect::kani_collect_verification::collect_page_bound_includes_limit	86.55	no	default
+vb_runtime	primitives::collect::kani_collect_verification::collect_page_pagination_bounds	137.3	no	default
+vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_page_reentry	441.25	no	default
+vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	112.29	no	default
+vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	122.04	no	default
+vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no	default
+vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_with_matching_fields	80.42	no	default
+vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	61.42	no	default
+vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no	default
+vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	172.67	no	default
+vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_failure	141.1	no	default
+vb_runtime	kani_admission_store::missing_store_preserves_lookup_digest	210.53	no	default
+vb_runtime	kani_admission_store::presence_only_store_carries_no_verified_evidence	432.99	no	default
+vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
+vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no	default
+vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	107.16	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	122.41	no	default
+vb_runtime	kani_capability_harnesses::kani_capability_harnesses::check_capability_harness	309.51	no	default
+vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admission_current_ir_version_admits	249.09	no	default
+vb_runtime	verification::kani::kani_engine_signals::kani_drive_finished_signal_terminates_loop	168.47	no	default
+vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_requires_capability_gate	80.07	no	default
+vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_accepts_exact_match	115.19	no	default
+vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	103.16	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	146.52	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_failure_rollback	63.16	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	59.61	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	68.34	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no	default
+vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	170.54	no	default
+vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no	default
+vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_event_kind_enumeration	90.3	no	default
+vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	71.7	no	default
+vb_runtime	kani_vt2f_runtime_facade::vt2f_runtime_facade_semantics	68.53	no	default
+vb_storage	codec::payload::kani_harness_digest_before_postcard	158.12	no	default
+vb_storage	kani_admission::admit_compiled_artifact_kani	52.2	no	default
+vb_storage	kani_admission::submit_artifact_kani	101.04	no	default
+vb_storage	kani_admission::submit_artifact_with_contracts_kani	64.45	no	default
+vb_storage	kani_admission::verification_proof_digest_binding	105.13	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	146.39	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	111.7	no	default
+vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	159.68	no	default
+vb_storage	kani_hydrate_proofs::kani_events_preconditions_non_empty	147.07	no	default
+vb_storage	kani_hydrate_proofs::kani_has_evidence_tail_non_empty	136.69	no	default
+vb_storage	kani_hydrate_proofs::kani_preconditions_all_met	146.82	no	default
+vb_storage	kani_hydrate_proofs::kani_run_matches_true	51.27	no	default
+vb_storage	kani_hydrate_proofs::kani_seq_after_true	176.2	no	default
+vb_storage	kani_record_kind::check_all_existing_kinds_known	160.76	no	default
+vb_storage	kani_record_kind::check_ask_timed_out_kind_id	173.09	no	default
+vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_rejects_kind_18	457.76	no	default
+vb_storage	kani_record_kind::check_journal_family_exhaustive	433.96	no	default
+vb_storage	kani_record_kind::check_kind_28_validate_known_kind	193.35	no	default
+vb_storage	kani_record_kind::check_kind_29_journal_family	161.86	no	default
+vb_storage	kani_record_kind::check_kind_29_known	121.93	no	default
+vb_storage	kani_record_kind::check_replay_contiguity_with_killed	583.73	no	default
+vb_storage	kani_record_kind::check_replay_sequence_gap_detection	514.66	no	default
+vb_storage	kani_record_kind::check_runkilled_fields_preserved	140.16	no	default
+vb_storage	kani_record_schema::kani_record_schema_accepts_current_version	82.26	no	default
+vb_storage	kani_typed_partitioned_ids::vb_eepg_record_kind_contracts	95.43	no	default
+vb_storage	kani_typed_partitioned_ids::vb_eepg_unknown_record_kind_error_contract	69.28	no	default
+vb_storage	kani_vb_vzcuf_ps002::kani_overflow_ps002::check_max_encoded_fits_in_u64	129.31	no	default
+vb_storage	kani_vb_vzcuf_ps003::kani_errors_ps003::check_error_variants_distinct	146.24	no	default
+vb_storage	kani_vb_vzcuf_ps004::kani_batch_state_ps004::check_new_batch_is_empty	79.59	no	default
+vb_storage	kani_vb_vzcuf_ps004::kani_batch_state_ps004::check_queue_full_is_idempotent	147.09	no	default
+vb_storage	kani_vb_vzcuf_ps005::kani_encoding_ps005::check_record_kind_mapping	142.29	no	default
+vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_header_len_nonzero	137.08	no	default
+vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_max_batch_nonzero	77.67	no	default
+vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	194.35	no	default
+vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_all_states	104.37	no	default
+vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_all_combos	129.57	no	default
+vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	143.92	no	default
+vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	155.91	no	default
+vb_validate	verification::gate_12_14_15::kani_gate_12_contract_to_do	59.24	no	default
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	88.55	no	default
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	107.27	no	default
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_root_oob_rejected	191.27	no	default
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_valid_index_without_symbols_pass	169.25	no	default
+vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_root_oob_rejected	82.84	no	default
+vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_symbol_oob_rejected	106.93	no	default
+vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_valid_accessors_pass	347.33	no	default
+vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	95.81	no	default
+vb_validate	verification::kani_gate_08_single::verify_root_before_path_error_precedence	206.5	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_parts_index_sentinel_rejected	124.44	no	default
+vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	45.93	no	default
+vb_validate	verification::kani_idempotency_contract::decision_table_deterministic_rejected	25.48	no	default
+vb_validate	verification::kani_idempotency_contract::decision_table_ok_branch	71.56	no	default
+vb_validate	verification::kani_idempotency_contract::decision_table_unsafe_rejected	13.52	no	default
+vb_validate	verification::kani_idempotency_contract::kani_decision_001_all_combinations	50.89	no	default
+vb_validate	verification::kani_schema::step_doc_field_names_matches_input	43.3	no	default
+vb_validate	verification::kani_schema::validate_single_primitive_deterministic	265.69	no	default
+vb_validate	verification::kani_schema::validate_trigger_deterministic	519.69	no	default
+vb_validate	verification::kani_schema::validate_trigger_no_panic	178.67	no	default
+vb_validate	verification::kani_schema::validate_version_deterministic	267.73	no	default
+vb_validate	verification::kani_schema::validate_version_handles_empty_doc	88.72	no	default
+vb_validate	verification::kani_schema::validate_version_no_panic	67.44	no	default
+vb_validate	verification::kani_schema::workflow_doc_from_pairs_preserves_count	37.13	no	default
+vb_validate	verification::kani_schema::workflow_doc_has_field_consistent	17.09	no	default
+vb_validate	verification::kani_step_primitives::step_primitives_contains_reduce_harness	25.69	no	default
+vb_validate	verification::kani_step_primitives::step_primitives_contains_together_harness	20.2	no	default
+vb_validate	verification::kani_step_primitives::step_primitives_no_aggregate_harness	38.19	no	default
+vb_validate	verification::kani_step_primitives::step_primitives_no_parallel_harness	108.97	no	default
+vb_yaml	yaml_kani::kani_yaml_error_code::kani_yaml_error_code_registered	560.01	no	default
