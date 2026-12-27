@@ -54,14 +54,16 @@ fn admit_compiled_artifact_kani() {
     let held: u16 = kani::any();
     // checked_evidence_schema sends only non-current versions to the classifier.
     if held != EVIDENCE_VERSION {
-        let error = classify_evidence_held(held);
+        // Both classification errors carry only version numbers. Borrow them
+        // to avoid expanding drop glue for unrelated recursive journal errors.
+        let error = core::mem::ManuallyDrop::new(classify_evidence_held(held));
         if matches!(held, 1 | 2) {
             assert!(
-                matches!(error, JournalError::MigrationRequired {from, to: EVIDENCE_VERSION} if from == held)
+                matches!(&*error, JournalError::MigrationRequired {from, to: EVIDENCE_VERSION} if *from == held)
             );
         } else {
             assert!(
-                matches!(error, JournalError::UnsupportedSchemaVersion {version} if version == held)
+                matches!(&*error, JournalError::UnsupportedSchemaVersion {version} if *version == held)
             );
         }
     }
