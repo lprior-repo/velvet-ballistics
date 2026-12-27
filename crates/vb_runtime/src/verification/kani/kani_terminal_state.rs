@@ -36,17 +36,13 @@ fn any_action_ticket(run: RunId) -> ActionTicket {
 
 const TERMINAL_CAPACITY: usize = 4;
 
-fn terminal_aggregate() -> (RunId, RunAggregate) {
+fn terminal_aggregate() -> (RunId, ManuallyDrop<RunAggregate>) {
     let raw: u64 = kani::any();
     let run = RunId::new(raw);
     let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
-    let mut aggregate = RunAggregate::new();
-    assert!(aggregate.checked_out_insert(run, TERMINAL_CAPACITY).is_ok());
-    assert!(
-        aggregate
-            .terminal_insert(&runs, run, TERMINAL_CAPACITY)
-            .is_ok(),
-    );
+    let mut aggregate = ManuallyDrop::new(RunAggregate::new());
+    assert!(ManuallyDrop::new(aggregate.checked_out_insert(run, TERMINAL_CAPACITY)).is_ok());
+    assert!(ManuallyDrop::new(aggregate.terminal_insert(&runs, run, TERMINAL_CAPACITY)).is_ok(),);
     (run, aggregate)
 }
 
@@ -55,7 +51,7 @@ fn terminal_aggregate() -> (RunId, RunAggregate) {
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 // Each index has at most one key. Kani models hashbrown’s SIMD
 // control group with a loop over 16 lanes plus an exit check.
-// Retain the empty RunState map to exclude recursive workflow drops.
+// Retain the indexes and results to exclude recursive state and error drops.
 #[kani::unwind(17)]
 fn kani_terminal_state_rejects_runtime_state() {
     let (run, mut aggregate) = terminal_aggregate();
@@ -73,13 +69,15 @@ fn kani_terminal_state_rejects_runtime_state() {
         "terminal run is not live for boundaries",
     );
     kani::assert(
-        aggregate.terminal_insert(&runs, run, TERMINAL_CAPACITY) == Ok(false),
+        matches!(
+            &*ManuallyDrop::new(aggregate.terminal_insert(&runs, run, TERMINAL_CAPACITY)),
+            Ok(false)
+        ),
         "re-marking a terminal run is a no-op",
     );
     let state = any_runtime_state();
     kani::assert(
-        aggregate
-            .runtime_state_insert(&runs, run, state, TERMINAL_CAPACITY)
+        ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, state, TERMINAL_CAPACITY))
             .is_err(),
         "terminal run rejects runtime-state insert",
     );
@@ -98,7 +96,7 @@ fn kani_terminal_state_rejects_runtime_state() {
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 // Each index has at most one key. Kani models hashbrown’s SIMD
 // control group with a loop over 16 lanes plus an exit check.
-// Retain the empty RunState map to exclude recursive workflow drops.
+// Retain the indexes and results to exclude recursive state and error drops.
 #[kani::unwind(17)]
 fn kani_terminal_state_rejects_pending() {
     let (run, mut aggregate) = terminal_aggregate();
@@ -107,9 +105,13 @@ fn kani_terminal_state_rejects_pending() {
     // reading a deadline. Check that guard without asking the host for time.
     assert!(!aggregate.run_is_live_for_boundary(&runs, run));
     kani::assert(
-        aggregate
-            .pending_action_insert(&runs, TERMINAL_CAPACITY, run, any_action_ticket(run))
-            .is_err(),
+        ManuallyDrop::new(aggregate.pending_action_insert(
+            &runs,
+            TERMINAL_CAPACITY,
+            run,
+            any_action_ticket(run),
+        ))
+        .is_err(),
         "terminal run rejects pending actions",
     );
     kani::assert(
