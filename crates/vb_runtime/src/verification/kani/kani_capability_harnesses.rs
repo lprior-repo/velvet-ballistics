@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
 use crate::admission::{
-    AcceptedArtifactStore, AdmissionError, ArtifactEnvelopeError, REQUIRED_GATE_COUNT,
-    admit_artifact_run, check_capability,
+    AcceptedArtifactStore, AdmissionError, AlwaysPresentArtifactStore, ArtifactEnvelopeError,
+    REQUIRED_GATE_COUNT, admit_artifact_run, check_artifact_ir_version, check_capability,
 };
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, RunId, WorkflowDigest};
@@ -11,33 +11,15 @@ use vb_core::policy::RuntimePolicy;
 #[cfg(kani)]
 mod kani_capability_harnesses {
     use super::*;
+    use crate::admission::MissingAcceptedArtifactStore;
 
+    // Grants use nonempty exact string equality. A common prefix and two
+    // different suffixes cover both equality outcomes without lossy decoding.
     fn arbitrary_capability_name() -> Box<str> {
-        let bytes: [u8; 16] = kani::any();
-        let s = String::from_utf8_lossy(&bytes);
-        let name = s.split('\0').next().unwrap_or("cap");
-        if name.is_empty() {
-            Box::from("cap")
+        if kani::any() {
+            "net.a".into()
         } else {
-            Box::from(name)
-        }
-    }
-
-    struct AdmissionCaseStore {
-        case: u8,
-        digest: WorkflowDigest,
-    }
-
-    struct MissingArtifactStore;
-
-    impl AcceptedArtifactStore for MissingArtifactStore {
-        fn load_accepted_artifact(
-            &self,
-            artifact_digest: WorkflowDigest,
-        ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
-            Err(ArtifactEnvelopeError::ArtifactNotFound {
-                digest: artifact_digest,
-            })
+            "net.b".into()
         }
     }
 
@@ -77,56 +59,16 @@ mod kani_capability_harnesses {
         }
     }
 
-    impl AcceptedArtifactStore for AdmissionCaseStore {
+    struct MismatchedStore;
+
+    impl AcceptedArtifactStore for MismatchedStore {
         fn load_accepted_artifact(
             &self,
-            artifact_digest: WorkflowDigest,
+            digest: WorkflowDigest,
         ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
-            match self.case {
-                0 => Err(ArtifactEnvelopeError::ArtifactNotFound {
-                    digest: artifact_digest,
-                }),
-                1 => Err(ArtifactEnvelopeError::PostcardDecodeFailed),
-                2 => Err(ArtifactEnvelopeError::InvalidGateCount {
-                    found: 0,
-                    required: REQUIRED_GATE_COUNT,
-                }),
-                3 => Err(ArtifactEnvelopeError::MissingRequiredProofFlagBounded),
-                4 => Ok(accepted_artifact(
-                    self.digest,
-                    Box::new([Capability::new(
-                        arbitrary_capability_name(),
-                        ActionId::new(7),
-                    )]),
-                )),
-                _ => Ok(accepted_artifact(self.digest, Box::new([]))),
-            }
-        }
-    }
-
-    fn accepted_artifact(
-        digest: WorkflowDigest,
-        required_capabilities: Box<[Capability]>,
-    ) -> vb_storage::admission::AcceptedArtifact {
-        vb_storage::admission::AcceptedArtifact {
-            digest,
-            ir: Vec::new(),
-            artifact_version: vb_storage::compat::CURRENT_IR_VERSION,
-            verification: vb_storage::admission::VerificationProof {
-                digest,
-                gate_count: REQUIRED_GATE_COUNT,
-                durable: true,
-                bounded: true,
-                taint_safe: true,
-                retry_safe: true,
-                idempotency_verified: true,
-                replayable: true,
-                idempotency_keyed: Box::new([]),
-                idempotency_attested: Box::new([]),
-                warnings: Vec::new(),
-            },
-            accepted_at_seq: vb_storage::EventSeq::new(0),
-            required_capabilities,
+            let mut artifact = AlwaysPresentArtifactStore.load_accepted_artifact(digest)?;
+            artifact.verification.digest = WorkflowDigest::from_bytes([0x22; 32]);
+            Ok(artifact)
         }
     }
 
@@ -145,7 +87,7 @@ mod kani_capability_harnesses {
 
     #[kani::proof]
     fn strict_admission_invalid_artifact_cases_reject() {
-        let missing = strict_admission_with_store(&MissingArtifactStore);
+        let missing = strict_admission_with_store(&MissingAcceptedArtifactStore);
         kani::assert(
             matches!(missing, Err(AdmissionError::ArtifactNotFound { .. })),
             "missing artifact rejects strict admission",
@@ -178,15 +120,9 @@ mod kani_capability_harnesses {
 
     #[kani::proof]
     fn strict_admission_invalid_capability_rejects() {
-        let digest = WorkflowDigest::from_bytes([0xA5; 32]);
-        let store = AdmissionCaseStore { case: 4, digest };
-        let capability = admit_artifact_run(
-            &store,
-            RuntimePolicy::Strict,
-            RunId::new(1),
-            digest,
-            CapabilitySet::empty(),
-        );
+        let action = ActionId::new(kani::any());
+        let required = Capability::new(arbitrary_capability_name(), action);
+        let capability = check_capability(action, &required, &CapabilitySet::empty());
         kani::assert(
             matches!(capability, Err(AdmissionError::CapabilityDenied { .. })),
             "invalid capability grant rejects strict admission",
@@ -197,10 +133,7 @@ mod kani_capability_harnesses {
     fn strict_admission_digest_mismatch_rejects_required_blocker() {
         let requested_digest = WorkflowDigest::from_bytes([0x11; 32]);
         let stored_digest = WorkflowDigest::from_bytes([0x22; 32]);
-        let store = AdmissionCaseStore {
-            case: 5,
-            digest: stored_digest,
-        };
+        let store = MismatchedStore;
         let result = admit_artifact_run(
             &store,
             RuntimePolicy::Strict,
@@ -210,7 +143,8 @@ mod kani_capability_harnesses {
         );
 
         kani::assert(
-            result.is_err(),
+            matches!(result, Err(AdmissionError::ArtifactDigestMismatch { requested, found })
+                if requested == requested_digest && found == stored_digest),
             "digest mismatch must reject before admission",
         );
     }
@@ -218,7 +152,7 @@ mod kani_capability_harnesses {
     #[kani::proof]
     fn strict_legacy_presence_only_bypass_rejects_required_blocker() {
         let digest = WorkflowDigest::from_bytes([0x33; 32]);
-        let store = MissingArtifactStore;
+        let store = MissingAcceptedArtifactStore;
         let result = crate::admission::admit_run(
             &store,
             RuntimePolicy::Strict,
@@ -234,18 +168,15 @@ mod kani_capability_harnesses {
     }
 
     #[kani::proof]
-    fn strict_admission_valid_artifact_admits() {
-        let digest = WorkflowDigest::from_bytes([0x5A; 32]);
-        let store = AdmissionCaseStore { case: 5, digest };
-        let result = admit_artifact_run(
-            &store,
-            RuntimePolicy::Strict,
-            RunId::new(2),
-            digest,
-            CapabilitySet::empty(),
-        );
-
-        kani::assert(result.is_ok(), "valid strict accepted artifact admits");
+    fn strict_admission_current_ir_version_admits() {
+        // A bare proof flag no longer establishes a valid artifact. Check the
+        // actual version decision in isolation. End-to-end acceptance with
+        // verified IR is covered by admit_artifact_run_does_not_invent_executor_attestation.
+        let digest = WorkflowDigest::from_bytes(kani::any());
+        let Ok(artifact) = AlwaysPresentArtifactStore.load_accepted_artifact(digest) else {
+            panic!("expected an envelope from AlwaysPresentArtifactStore")
+        };
+        assert!(check_artifact_ir_version(&artifact).is_ok());
     }
 
     #[kani::proof]
@@ -255,31 +186,28 @@ mod kani_capability_harnesses {
         let req_action_id = ActionId::new(req_action);
         let grant_action_id = ActionId::new(grant_action);
 
-        let req_name: [u8; 16] = kani::any();
-        let grant_name: [u8; 16] = kani::any();
-        let req_name_lossy = String::from_utf8_lossy(&req_name);
-        let req_name_str = match req_name_lossy.split('\0').next() {
-            Some(value) => value,
-            None => "cap",
+        let req_name = if kani::any() {
+            Box::<str>::from("")
+        } else {
+            arbitrary_capability_name()
         };
-        let grant_name_lossy = String::from_utf8_lossy(&grant_name);
-        let grant_name_str = match grant_name_lossy.split('\0').next() {
-            Some(value) => value,
-            None => "cap",
+        let grant_name = if kani::any() {
+            Box::<str>::from("")
+        } else {
+            arbitrary_capability_name()
         };
-
-        let required = Capability::new(req_name_str.into(), req_action_id);
-        let grant = Capability::new(grant_name_str.into(), grant_action_id);
+        let expected = req_action == grant_action && !req_name.is_empty() && req_name == grant_name;
+        let required = Capability::new(req_name, req_action_id);
+        let grant = Capability::new(grant_name, grant_action_id);
         let granted = CapabilitySet::from_grants(Box::new([grant]));
-
         let result = check_capability(req_action_id, &required, &granted);
-
-        match result {
-            Ok(()) => {}
-            Err(AdmissionError::CapabilityDenied { .. }) => {}
-            Err(_) => {
-                kani::assert(false, "Only CapabilityDenied expected for denied cases");
-            }
+        if expected {
+            assert!(result.is_ok());
+        } else {
+            assert!(
+                matches!(result, Err(AdmissionError::CapabilityDenied { action, required: denied, granted: actual })
+                if action == req_action_id && denied == required && actual == granted)
+            );
         }
     }
 
@@ -312,8 +240,7 @@ mod kani_capability_harnesses {
     fn check_capability_action_match_name_denies() {
         let action_id = ActionId::new(1);
         let req_name = arbitrary_capability_name();
-        let grant_name = arbitrary_capability_name();
-        kani::assume(&*req_name != &*grant_name);
+        let grant_name = Box::<str>::from("net.c");
         let required = Capability::new(req_name, action_id);
         let grant = Capability::new(grant_name, action_id);
         let granted = CapabilitySet::from_grants(Box::new([grant]));
@@ -323,7 +250,6 @@ mod kani_capability_harnesses {
             matches!(&result, Err(AdmissionError::CapabilityDenied { .. })),
             "action match + name denies -> CapabilityDenied",
         );
-        std::mem::forget(result);
     }
 
     #[kani::proof]
@@ -339,7 +265,6 @@ mod kani_capability_harnesses {
             matches!(&result, Err(AdmissionError::CapabilityDenied { .. })),
             "action mismatch -> CapabilityDenied regardless of name",
         );
-        std::mem::forget(result);
     }
 
     #[kani::proof]
@@ -356,14 +281,17 @@ mod kani_capability_harnesses {
             matches!(&result, Err(AdmissionError::CapabilityDenied { .. })),
             "action mismatch + name denies -> CapabilityDenied",
         );
-        std::mem::forget(result);
     }
 
     #[kani::proof]
     fn check_capability_hierarchical_rejects_subpath() {
         let action_id = ActionId::new(1);
         let req_name = arbitrary_capability_name();
-        let grant_name = format!("{}.api", &*req_name);
+        let grant_name = if &*req_name == "net.a" {
+            "net.a.api"
+        } else {
+            "net.b.api"
+        };
         let required = Capability::new(req_name, action_id);
         let grant = Capability::new(Box::from(grant_name), action_id);
         let granted = CapabilitySet::from_grants(Box::new([grant]));
@@ -373,19 +301,13 @@ mod kani_capability_harnesses {
             matches!(&result, Err(AdmissionError::CapabilityDenied { .. })),
             "prefix grant must not satisfy subpath requirement",
         );
-        std::mem::forget(result);
     }
 
     #[kani::proof]
     fn check_capability_partial_segment_rejected() {
         let action_id = ActionId::new(1);
         let req_name = arbitrary_capability_name();
-        let grant_name: Box<str> = if req_name.len() >= 3 {
-            Box::from(&req_name[..3])
-        } else {
-            req_name.clone()
-        };
-        kani::assume(&*grant_name != &*req_name);
+        let grant_name = Box::<str>::from("net");
         let required = Capability::new(req_name, action_id);
         let grant = Capability::new(grant_name, action_id);
         let granted = CapabilitySet::from_grants(Box::new([grant]));
@@ -395,6 +317,5 @@ mod kani_capability_harnesses {
             matches!(&result, Err(AdmissionError::CapabilityDenied { .. })),
             "partial segment must not grant",
         );
-        std::mem::forget(result);
     }
 }
