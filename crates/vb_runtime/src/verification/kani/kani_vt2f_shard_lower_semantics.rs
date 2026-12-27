@@ -8,7 +8,10 @@ use vb_core::value::SlotValue;
 
 // The old shard, store and action-failure replicas never called the runtime.
 // Exercise the actual suspension boundary with a prompt and optional timeout.
+// A single step has two slots and no capabilities. The longest frame
+// initialization or teardown loop visits both slots plus its exit guard.
 #[kani::proof]
+#[kani::unwind(3)]
 fn vt2f_shard_lower_semantics() {
     let Ok(mut frame) = RunFrame::new(RunId::new(kani::any()), StepIdx::ZERO, 1, 2) else {
         panic!("single-step frame");
