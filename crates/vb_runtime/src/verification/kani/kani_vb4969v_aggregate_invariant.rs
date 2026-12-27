@@ -3,6 +3,7 @@
 
 use indexmap::IndexMap;
 use kani_support::fixed_random_state;
+use std::mem::ManuallyDrop;
 use vb_core::ids::RunId;
 
 use crate::shard::types::{RunAggregate, RunState, RuntimeState};
@@ -27,12 +28,15 @@ fn symbolic_live_runtime_state() -> RuntimeState {
 // Kani #5101 affects the aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// One run per index fits one control group: one key and an exit check.
+// Retain the empty RunState map to exclude recursive workflow drops.
+#[kani::unwind(2)]
 fn kani_vb4969v_terminal_membership_excludes_runtime_state_minimal() {
     let run = RunId::new(kani::any());
     let live_state = symbolic_live_runtime_state();
     let post_terminal_state = symbolic_live_runtime_state();
     let mut aggregate = RunAggregate::new();
-    let runs = IndexMap::<RunId, RunState>::new();
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
     assert!(aggregate.checked_out_insert(run, ACTIVE_CAPACITY).is_ok());
     assert!(
         aggregate
