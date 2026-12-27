@@ -1439,7 +1439,9 @@ mod kani_harnesses {
     #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn validate_compiled_workflow_never_panics_on_valid_input() {
         let parts = with_digest(valid_parts());
-        assert_eq!(validate_compiled_workflow(&parts), Ok(()));
+        let result = validate_compiled_workflow(&parts);
+        assert!(result.is_ok());
+        std::mem::forget((result, parts));
     }
 
     // The digest generator initializes 32 bytes. The fixture has at most
@@ -1451,7 +1453,9 @@ mod kani_harnesses {
             nop_node_with_next(0, 1),
             finish_node(1, 0),
         ]));
-        assert_eq!(validate_node_bounds(&parts), Ok(()));
+        let result = validate_node_bounds(&parts);
+        assert!(result.is_ok());
+        std::mem::forget((result, parts));
     }
 
     // The digest generator initializes 32 bytes. The fixture has at most
@@ -1463,7 +1467,9 @@ mod kani_harnesses {
             nop_node_with_next(0, 1),
             finish_node(1, 0),
         ]));
-        assert_eq!(validate_transition_target(&parts), Ok(()));
+        let result = validate_transition_target(&parts);
+        assert!(result.is_ok());
+        std::mem::forget((result, parts));
     }
 
     // The digest generator initializes 32 bytes. The fixture has at most
@@ -1472,7 +1478,9 @@ mod kani_harnesses {
     #[kani::unwind(33)]
     fn validate_resource_contract_never_panics_default() {
         let parts = with_digest(valid_parts());
-        assert_eq!(validate_resource_contract(&parts), Ok(()));
+        let result = validate_resource_contract(&parts);
+        assert!(result.is_ok());
+        std::mem::forget((result, parts));
     }
 
     // The digest generator initializes 32 bytes. The fixture has at most
