@@ -240,6 +240,8 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_ask	593.23	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_do	438.98	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_finish	594.0	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_nop	483.25	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_wait_event	474.57	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_wait_until	592.11	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_nop::kani_harness_whole_workflow_budget_compute_two_nop_ask	445.89	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_nop::kani_harness_whole_workflow_budget_compute_two_nop_wait_until	521.99	yes	default
@@ -369,6 +371,7 @@ vb_runtime	verification::kani::together_checks::kani_together_branch_first_branc
 vb_runtime	kani_vb_edvbj_propagation_strict_gate::kani_append_sequenced_propagation	127.19	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_action_layer_no_fabricate	89.83	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_boundary_layer_no_fabricate	70.39	no	default
+vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_dispatch_no_fabricate	144.76	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_event_kind_enumeration	90.3	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_layer_consistency	117.02	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	71.7	no	default
