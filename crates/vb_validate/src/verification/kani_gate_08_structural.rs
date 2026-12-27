@@ -5,42 +5,102 @@ use crate::{ValidationError, gates::validate_gate_08_accessor_path_segments};
 use vb_core::ids::{SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::{AccessorProgram, CompiledNodeKind, PathSegment, WorkflowParts, node};
 
-#[kani::proof]
-#[kani::unwind(5)]
-fn kani_gate_08_arbitrary_parts_index_sentinel_rejected() {
-    let mut parts: WorkflowParts = kani::any();
+use super::kani_gate_08_accessor::{bounded_parts, valid_paths, workflow_parts_with_accessors};
 
-    if !parts.accessors.is_empty() {
-        for segment in parts.accessors[0].path.iter_mut() {
-            if matches!(segment, PathSegment::Index(_)) {
-                *segment = PathSegment::Index(u32::MAX);
-                break;
-            }
-        }
+// Gate 8 ignores the rest of the workflow. Empty and singleton witnesses
+// exercise both sides of each coverage goal without recursive schema values.
+fn structural_parts() -> WorkflowParts {
+    let mut parts = bounded_parts();
+    if kani::any() {
+        parts.nodes = Box::new([node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None)]);
     }
+    if kani::any() {
+        parts.expressions = Box::new([vb_core::workflow::ExprProgram {
+            ops: Box::new([]),
+            max_stack: 0,
+        }]);
+    }
+    if kani::any() {
+        parts.constants = Box::new([vb_core::value::ConstValue::I64(kani::any())]);
+    }
+    if kani::any() {
+        parts.step_names = Box::new([Box::from("x")]);
+    }
+    parts
+}
 
+fn check_projection(parts: WorkflowParts) {
+    let result = validate_gate_08_accessor_path_segments(&parts);
+    assert_eq!(result.is_ok(), valid_paths(&parts));
+    std::mem::forget(parts);
+}
+
+#[kani::proof]
+fn kani_gate_08_arbitrary_parts_index_sentinel_rejected() {
+    // Put the sentinel behind a valid root and prefix. An empty table or
+    // earlier root error cannot witness rejection of an invalid index.
+    let parts = workflow_parts_with_accessors(
+        Box::new([AccessorProgram {
+            root: SlotIdx::ZERO,
+            path: Box::new([PathSegment::Index(0), PathSegment::Index(u32::MAX)]),
+        }]),
+        kani::any::<u16>().max(1),
+        kani::any(),
+    );
     let result = validate_gate_08_accessor_path_segments(&parts);
     kani::assert(
-        matches!(result, Err(ValidationError::AccessorPathInvalid { .. })),
+        matches!(
+            result,
+            Err(ValidationError::AccessorPathInvalid {
+                accessor_index: 0,
+                segment_index: 1
+            })
+        ),
         "arbitrary parts with u32::MAX index sentinel is rejected",
     );
     std::mem::forget(parts);
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+// The gate accepts up to 16 segments. The seventeenth triggers the
+// length check before iteration, so only 16 segments and the exit are read.
+#[kani::unwind(17)]
 fn kani_gate_08_full_structure_no_panic() {
-    let parts: WorkflowParts = kani::any();
-
-    let _result = validate_gate_08_accessor_path_segments(&parts);
+    let too_deep: bool = kani::any();
+    let path: Box<[PathSegment]> = if too_deep {
+        Box::new([PathSegment::Index(0); 17])
+    } else {
+        Box::new([PathSegment::Index(0); 16])
+    };
+    let parts = workflow_parts_with_accessors(
+        Box::new([AccessorProgram {
+            root: SlotIdx::ZERO,
+            path,
+        }]),
+        1,
+        kani::any(),
+    );
+    let result = validate_gate_08_accessor_path_segments(&parts);
+    if too_deep {
+        assert!(matches!(
+            result,
+            Err(ValidationError::AccessorPathTooDeep {
+                accessor_index: 0,
+                depth: 17,
+                max: 16
+            })
+        ));
+    } else {
+        assert!(result.is_ok());
+    }
     std::mem::forget(parts);
 }
 
 #[kani::proof]
+// Three entries/segments and a terminating iterator check.
+#[kani::unwind(4)]
 fn kani_gate_08_structure_coverage() {
-    let parts: WorkflowParts = kani::any();
-    kani::assume(parts.slot_count <= 256);
-    kani::assume(parts.symbols_count <= 1024);
+    let parts = structural_parts();
 
     kani::cover(parts.nodes.is_empty(), "empty nodes covered");
     kani::cover(!parts.nodes.is_empty(), "non-empty nodes covered");
@@ -60,77 +120,55 @@ fn kani_gate_08_structure_coverage() {
         "accessors with path covered",
     );
 
-    let _result = validate_gate_08_accessor_path_segments(&parts);
-    std::mem::forget(parts);
+    check_projection(parts);
 }
 
 #[kani::proof]
-#[kani::unwind(3)]
+// Three entries/segments and a terminating iterator check.
+#[kani::unwind(4)]
 fn kani_gate_08_arbitrary_resource_contract() {
-    let parts: WorkflowParts = kani::any();
-    kani::assume(parts.slot_count > 0);
-    kani::assume(parts.slot_count <= 16);
-
-    let _result = validate_gate_08_accessor_path_segments(&parts);
-    std::mem::forget(parts);
+    // Every field of ResourceContract is symbolic in bounded_parts.
+    check_projection(bounded_parts());
 }
 
 #[kani::proof]
-#[kani::unwind(3)]
+// Three entries/segments and a terminating iterator check.
+#[kani::unwind(4)]
 fn kani_gate_08_step_names_independent_of_slots() {
-    let parts: WorkflowParts = kani::any();
-    let _result = validate_gate_08_accessor_path_segments(&parts);
-    std::mem::forget(parts);
+    let mut parts = bounded_parts();
+    parts.step_names = Box::new([Box::from("a"), Box::from("b")]);
+    check_projection(parts);
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+// Three entries/segments and a terminating iterator check.
+#[kani::unwind(4)]
 fn kani_gate_08_empty_nodes_valid_accessors_pass() {
-    let parts: WorkflowParts = kani::any();
-
-    kani::assume(parts.nodes.is_empty());
-
-    let has_valid_accessor = parts.accessors.iter().any(|acc| {
-        acc.root.get() < parts.slot_count
-            && acc.path.iter().all(|s| match s {
-                PathSegment::Field(fid) => fid.get() < parts.symbols_count,
-                PathSegment::Index(idx) => *idx != u32::MAX,
-                _ => false,
-            })
-    });
-    kani::assume(has_valid_accessor);
-
+    let parts = bounded_parts();
+    // One valid accessor is insufficient: the gate checks the entire table.
+    let valid = valid_paths(&parts);
     let result = validate_gate_08_accessor_path_segments(&parts);
     kani::assert(
-        result.is_ok(),
+        result.is_ok() == valid,
         "empty nodes with valid accessors pass Gate 8",
     );
     std::mem::forget(parts);
 }
 
 #[kani::proof]
+// Two accessors plus a terminating iterator check.
 #[kani::unwind(3)]
 fn kani_gate_08_expressions_with_accessor_refs() {
-    let expr_idx: vb_core::ids::ExprIdx = kani::any();
-    let acc_idx: vb_core::ids::AccessorIdx = kani::any();
-    let sym0: SymbolId = kani::any();
-    let sym1: SymbolId = kani::any();
-    let slot0: SlotIdx = kani::any();
+    let expr_idx = kani::any();
+    let acc_idx = vb_core::ids::AccessorIdx::new(kani::any::<u16>().min(1));
     let step0: StepIdx = kani::any();
     let step1: StepIdx = kani::any();
+    let slot_count = kani::any::<u16>().max(1);
+    let symbols_count = kani::any::<u32>().max(1);
+    let slot0 = SlotIdx::new(kani::any::<u16>().min(slot_count - 1));
+    let sym0 = SymbolId::new(kani::any::<u32>().min(symbols_count - 1));
 
-    let slot_count: u16 = kani::any();
-    let symbols_count: u32 = kani::any();
-    kani::assume(slot_count >= 2);
-    kani::assume(symbols_count >= 2);
-    kani::assume(slot0.get() < slot_count);
-    kani::assume(step0.get() < u16::MAX);
-    kani::assume(step1.get() < u16::MAX);
-    kani::assume(sym0.get() < symbols_count);
-    kani::assume(sym1.get() < symbols_count);
-    kani::assume(acc_idx.get() < 2);
-
-    let mut parts: WorkflowParts = kani::any();
+    let mut parts = workflow_parts_with_accessors(Box::new([]), slot_count, symbols_count);
     parts.nodes = Box::new([
         node(
             step0,
@@ -163,8 +201,6 @@ fn kani_gate_08_expressions_with_accessor_refs() {
         },
     ]);
     parts.constants = Box::new([vb_core::value::ConstValue::Null]);
-    parts.slot_count = slot_count;
-    parts.symbols_count = symbols_count;
     parts.entry = step0;
     parts.step_names = Box::new([Box::from("eval"), Box::from("finish")]);
 
@@ -174,33 +210,18 @@ fn kani_gate_08_expressions_with_accessor_refs() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+// Six accessors, at most five segments and the final iterator check.
+#[kani::unwind(7)]
 fn kani_gate_08_mixed_accessor_paths() {
-    let sym0: SymbolId = kani::any();
-    let sym1: SymbolId = kani::any();
-    let idx0: u32 = kani::any();
-    let idx1: u32 = kani::any();
-    let idx2: u32 = kani::any();
-    let idx3: u32 = kani::any();
-    let idx4: u32 = kani::any();
-    let idx100: u32 = kani::any();
+    let slot_count = kani::any::<u16>().max(3);
+    let symbols_count = kani::any::<u32>().max(1);
+    let sym0 = SymbolId::new(kani::any::<u32>().min(symbols_count - 1));
+    let sym1 = SymbolId::new(kani::any::<u32>().min(symbols_count - 1));
+    let index = || kani::any::<u32>().min(u32::MAX - 1);
+    let [idx0, idx1, idx2, idx3, idx4, idx100] =
+        [index(), index(), index(), index(), index(), index()];
 
-    let slot_count: u16 = kani::any();
-    let symbols_count: u32 = kani::any();
-    kani::assume(slot_count >= 3);
-    kani::assume(symbols_count >= 2);
-    kani::assume(sym0.get() < symbols_count);
-    kani::assume(sym1.get() < symbols_count);
-    kani::assume(
-        idx0 != u32::MAX
-            && idx1 != u32::MAX
-            && idx2 != u32::MAX
-            && idx3 != u32::MAX
-            && idx4 != u32::MAX
-            && idx100 != u32::MAX,
-    );
-
-    let mut parts: WorkflowParts = kani::any();
+    let mut parts = workflow_parts_with_accessors(Box::new([]), slot_count, symbols_count);
     parts.nodes = Box::new([node(
         StepIdx::ZERO,
         CompiledNodeKind::Finish {
@@ -247,43 +268,46 @@ fn kani_gate_08_mixed_accessor_paths() {
         },
     ]);
     parts.constants = Box::new([]);
-    parts.slot_count = slot_count;
-    parts.symbols_count = symbols_count;
     parts.entry = StepIdx::ZERO;
     parts.step_names = Box::new([Box::from("root")]);
 
     let result = validate_gate_08_accessor_path_segments(&parts);
     kani::assert(result.is_ok(), "mixed accessor paths pass Gate 8");
-}
-
-#[kani::proof]
-#[kani::unwind(5)]
-fn kani_gate_08_all_node_kinds_no_panic() {
-    let parts: WorkflowParts = kani::any();
-
-    let _result = validate_gate_08_accessor_path_segments(&parts);
+    parts.accessors[3].path[1] = PathSegment::Index(u32::MAX);
+    parts.accessors[4].root = SlotIdx::new(slot_count);
+    assert!(matches!(
+        validate_gate_08_accessor_path_segments(&parts),
+        Err(ValidationError::AccessorPathInvalid {
+            accessor_index: 3,
+            segment_index: 1
+        })
+    ));
     std::mem::forget(parts);
 }
 
 #[kani::proof]
-#[kani::unwind(3)]
+// Three entries/segments and a terminating iterator check.
+#[kani::unwind(4)]
+fn kani_gate_08_all_node_kinds_no_panic() {
+    let mut parts = bounded_parts();
+    // A single arbitrary kind suffices because Gate 8 never traverses nodes.
+    parts.nodes = Box::new([node(StepIdx::ZERO, kani::any(), None, None)]);
+    check_projection(parts);
+}
+
+#[kani::proof]
+// One accessor plus a terminating iterator check.
+#[kani::unwind(2)]
 fn kani_gate_08_constants_with_symbols() {
-    let const_idx: vb_core::ids::ConstIdx = kani::any();
-    let sym0: SymbolId = kani::any();
-    let slot0: SlotIdx = kani::any();
+    let const_idx = kani::any();
     let step0: StepIdx = kani::any();
     let step1: StepIdx = kani::any();
+    let slot_count = kani::any::<u16>().max(1);
+    let symbols_count = kani::any::<u32>().max(1);
+    let slot0 = SlotIdx::new(kani::any::<u16>().min(slot_count - 1));
+    let sym0 = SymbolId::new(kani::any::<u32>().min(symbols_count - 1));
 
-    let slot_count: u16 = kani::any();
-    let symbols_count: u32 = kani::any();
-    kani::assume(slot_count >= 1);
-    kani::assume(symbols_count >= 1);
-    kani::assume(sym0.get() < symbols_count);
-    kani::assume(slot0.get() < slot_count);
-    kani::assume(step0.get() < u16::MAX);
-    kani::assume(step1.get() < u16::MAX);
-
-    let mut parts: WorkflowParts = kani::any();
+    let mut parts = workflow_parts_with_accessors(Box::new([]), slot_count, symbols_count);
     parts.nodes = Box::new([
         node(
             step0,
@@ -309,8 +333,6 @@ fn kani_gate_08_constants_with_symbols() {
         vb_core::value::ConstValue::I64(42),
         vb_core::value::ConstValue::Symbol(sym0),
     ]);
-    parts.slot_count = slot_count;
-    parts.symbols_count = symbols_count;
     parts.entry = step0;
     parts.step_names = Box::new([Box::from("set"), Box::from("finish")]);
 
@@ -320,33 +342,18 @@ fn kani_gate_08_constants_with_symbols() {
 }
 
 #[kani::proof]
-#[kani::unwind(10)]
+// Six accessors, at most five segments and the final iterator check.
+#[kani::unwind(7)]
 fn kani_gate_08_many_accessors_varied_depths() {
-    let sym0: SymbolId = kani::any();
-    let sym1: SymbolId = kani::any();
-    let idx0: u32 = kani::any();
-    let idx1: u32 = kani::any();
-    let idx2: u32 = kani::any();
-    let idx3: u32 = kani::any();
-    let idx4: u32 = kani::any();
-    let idx100: u32 = kani::any();
+    let slot_count = kani::any::<u16>().max(3);
+    let symbols_count = kani::any::<u32>().max(1);
+    let sym0 = SymbolId::new(kani::any::<u32>().min(symbols_count - 1));
+    let sym1 = SymbolId::new(kani::any::<u32>().min(symbols_count - 1));
+    let index = || kani::any::<u32>().min(u32::MAX - 1);
+    let [idx0, idx1, idx2, idx3, idx4, idx100] =
+        [index(), index(), index(), index(), index(), index()];
 
-    let slot_count: u16 = kani::any();
-    let symbols_count: u32 = kani::any();
-    kani::assume(slot_count >= 3);
-    kani::assume(symbols_count >= 2);
-    kani::assume(sym0.get() < symbols_count);
-    kani::assume(sym1.get() < symbols_count);
-    kani::assume(
-        idx0 != u32::MAX
-            && idx1 != u32::MAX
-            && idx2 != u32::MAX
-            && idx3 != u32::MAX
-            && idx4 != u32::MAX
-            && idx100 != u32::MAX,
-    );
-
-    let mut parts: WorkflowParts = kani::any();
+    let mut parts = workflow_parts_with_accessors(Box::new([]), slot_count, symbols_count);
     parts.nodes = Box::new([node(
         StepIdx::ZERO,
         CompiledNodeKind::Finish {
@@ -393,8 +400,6 @@ fn kani_gate_08_many_accessors_varied_depths() {
         },
     ]);
     parts.constants = Box::new([]);
-    parts.slot_count = slot_count;
-    parts.symbols_count = symbols_count;
     parts.entry = StepIdx::ZERO;
     parts.step_names = Box::new([Box::from("root")]);
 
