@@ -40,7 +40,10 @@ fn arbitrary_trace_event(run: RunId, variant_selector: u8) -> crate::TraceEvent 
     }
 }
 
+// Eight pushes, at most eight history entries and eight payload bytes.
+// Capacity reserves uninitialized storage. Count one extra exit check.
 #[kani::proof]
+#[kani::unwind(9)]
 fn verify_trace_ring_bounds() {
     let capacity: usize = usize::from(kani::any::<u8>() % 65);
     let mut ring = crate::TraceRing::new(capacity);
@@ -64,7 +67,10 @@ fn verify_trace_ring_bounds() {
     }
 }
 
+// Sixteen pushes, at most sixteen retained events and eight payload bytes.
+// Capacity reserves uninitialized storage. Count one extra exit check.
 #[kani::proof]
+#[kani::unwind(17)]
 fn verify_trace_ring_dropped_monotonic() {
     let capacity: usize = usize::from(kani::any::<u8>() % 65);
     let mut ring = crate::TraceRing::new(capacity);
@@ -88,7 +94,10 @@ fn verify_trace_ring_dropped_monotonic() {
     assert_eq!(after_dropped, 16u64.saturating_sub(capacity.max(1) as u64));
 }
 
+// Four events can be inspected or restored, each with up to eight bytes.
+// Capacity reserves uninitialized storage. Count one extra exit check.
 #[kani::proof]
+#[kani::unwind(9)]
 fn verify_drain_for_run_correctness() {
     let capacity: usize = 4 + usize::from(kani::any::<u8>() % 13);
     let mut ring = crate::TraceRing::new(capacity);
@@ -126,7 +135,10 @@ fn verify_drain_for_run_correctness() {
     assert_eq!(ring.dropped(), 0);
 }
 
+// No ring receives more than three events. None has a byte payload.
+// Capacity reserves uninitialized storage. Count one extra exit check.
 #[kani::proof]
+#[kani::unwind(4)]
 fn verify_terminal_event_detection() {
     let capacity: usize = usize::from(kani::any::<u8>() % 65);
     let mut ring = crate::TraceRing::new(capacity);
