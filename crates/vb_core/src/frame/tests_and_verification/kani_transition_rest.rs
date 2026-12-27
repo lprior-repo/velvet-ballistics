@@ -93,8 +93,8 @@ fn increment_executed_no_panic() {
 }
 
 #[kani::proof]
-// Two states plus exit. InvalidProgramCounter contains only a StepIdx.
-#[kani::unwind(3)]
+// One state and one slot plus exit. InvalidProgramCounter contains only a StepIdx.
+#[kani::unwind(2)]
 fn set_pc_rejects_out_of_bounds() {
     // The frame decision reads only the step count. The matching assign_pc
     // proof exercises all u16 counts without allocating a state vector.
