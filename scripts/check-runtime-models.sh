@@ -718,6 +718,10 @@ check_mutant AdmissionPrefix ActivatedRunsRecover 'activation takes an admission
     's/^Activate(r, kind) == .*/Activate(r, kind) == IF ~r.ok \\\/ kind = "S" THEN Refuse(r) ELSE IF kind \\in {"C", "T"} \\ r.seen THEN [r EXCEPT !.seen = @ \\cup {kind}] ELSE Common(r, kind)/'
 check_mutant WriterLease NoWriterAfterDoubt 'giving a lease back clears the doubt about its run' \
     "s/seated' = (IF r \\\\in doubt THEN seated ELSE/seated' = (IF FALSE THEN seated ELSE/"
+check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch uses up the due timer' \
+    "s/^Refuse(op, enabled) == \/\\\\ enabled/Refuse(op, enabled) == \/\\\\ enabled \/\\\\ due' = FALSE/; s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ UNCHANGED <<phase, attempt, rows>> \/\\\\ Step(op)/"
+check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
+    "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = FALSE/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

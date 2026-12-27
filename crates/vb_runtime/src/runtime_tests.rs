@@ -114,6 +114,11 @@ pub(crate) mod scenarios {
         include!("runtime_tests/emergency_deny_model.rs");
     }
 
+    mod delayed_retry_model {
+        use super::*;
+        include!("runtime_tests/delayed_retry_model.rs");
+    }
+
     mod run_isolation_model {
         use super::*;
         include!("runtime_tests/run_isolation_model.rs");
