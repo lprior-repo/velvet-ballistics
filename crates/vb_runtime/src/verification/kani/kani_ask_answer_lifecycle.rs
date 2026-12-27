@@ -109,9 +109,11 @@ fn kani_ask_answer_journal_monotonicity() {
     let answer = answer();
     let events = Shard::ask_answer_journal_events(answer.ticket.run(), answer, Vec::new());
     let seq = EventSeq::new(kani::any());
-    let result = Shard::journal_sequence_after(seq, events.len());
+    // Only inspect sequence arithmetic. Dropping storage errors can recurse
+    // through unrelated JournalError and TrimError variants.
+    let result = std::mem::ManuallyDrop::new(Shard::journal_sequence_after(seq, events.len()));
     match seq.get().checked_add(3) {
-        Some(next) => assert!(matches!(result,Ok(after) if after.get()==next)),
+        Some(next) => assert!(matches!(&*result,Ok(after) if after.get()==next)),
         None => assert!(result.is_err()),
     }
 }
