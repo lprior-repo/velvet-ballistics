@@ -23,6 +23,10 @@ with Path("kani-gate.tsv").open() as manifest:
             continue
         args = ["scripts/kani-checked.sh", "--lib", "-p", crate, "--all-features",
                 "--exact", "--harness", name]
+        if (crate, name) == ("vb_core", "engine::signals::step_budget_transition"):
+            # try_take returns only a scalar or StepCounterOverflow. An owned
+            # vector in any other error variant cannot have a drop iteration.
+            args.extend(["--unwind", "1"])
         if row["stubbing"] == "yes":
             args.extend(["-Z", "stubbing"])
         selected.append(args)
