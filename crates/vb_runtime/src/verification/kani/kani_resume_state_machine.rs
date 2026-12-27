@@ -125,27 +125,29 @@ fn kani_resume_apply_state_transitions() {
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 // Each index has at most one key. Kani models hashbrown’s SIMD
 // control group with a loop over 16 lanes plus an exit check.
-// Retain the empty RunState map to exclude recursive workflow drops.
+// Retain the indexes and results to exclude recursive state and error drops.
 #[kani::unwind(17)]
 fn kani_terminal_membership_cannot_coexist_with_runtime_state() {
-    let mut aggregate = RunAggregate::new();
+    let mut aggregate = ManuallyDrop::new(RunAggregate::new());
     let run = RunId::new(kani::any());
     let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
-    assert!(aggregate.checked_out_insert(run, 1).is_ok());
+    assert!(ManuallyDrop::new(aggregate.checked_out_insert(run, 1)).is_ok());
     assert!(
-        aggregate
-            .runtime_state_insert(&runs, run, RuntimeState::Running, 1)
+        ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, RuntimeState::Running, 1))
             .is_ok()
     );
     assert_eq!(
         aggregate.runtime_state_get(run),
         Some(RuntimeState::Running)
     );
-    assert!(matches!(aggregate.terminal_insert(&runs, run, 1), Ok(true)));
+    assert!(matches!(
+        &*ManuallyDrop::new(aggregate.terminal_insert(&runs, run, 1)),
+        Ok(true)
+    ));
     assert!(aggregate.terminal_contains(run));
     assert!(aggregate.runtime_state_get(run).is_none());
     assert!(matches!(
-        aggregate.runtime_state_insert(&runs, run, RuntimeState::Resumable, 1),
+        &*ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, RuntimeState::Resumable, 1)),
         Err(RuntimeError::RunAlreadyExists)
     ));
     assert!(aggregate.runtime_state_get(run).is_none());
@@ -156,16 +158,16 @@ fn kani_terminal_membership_cannot_coexist_with_runtime_state() {
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 // Each index has at most one key. Kani models hashbrown’s SIMD
 // control group with a loop over 16 lanes plus an exit check.
-// Retain the empty RunState map to exclude recursive workflow drops.
+// Retain the indexes and results to exclude recursive state and error drops.
 // memcmp can compare all 35 bytes of "runtime_state_failed_terminal_split" plus its exit guard.
 #[kani::unwind(36)]
 fn kani_failed_runtime_state_insert_rejected() {
-    let mut aggregate = RunAggregate::new();
+    let mut aggregate = ManuallyDrop::new(RunAggregate::new());
     let run = RunId::new(kani::any());
     let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
-    assert!(aggregate.checked_out_insert(run, 1).is_ok());
+    assert!(ManuallyDrop::new(aggregate.checked_out_insert(run, 1)).is_ok());
     assert!(matches!(
-        aggregate.runtime_state_insert(&runs, run, RuntimeState::Failed, 1),
+        &*ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, RuntimeState::Failed, 1)),
         Err(RuntimeError::UnsupportedOperation {
             operation: "runtime_state_failed_terminal_split"
         })
