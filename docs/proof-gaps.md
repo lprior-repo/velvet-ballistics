@@ -14,6 +14,8 @@ For current bounds and commands, use the [replay matrix](deterministic-simulatio
 
 A pin fixes the text of the caller. It does not prove that the caller computes the inputs correctly. Counting, map lookups, digest comparison and reading journal rows stay outside the proofs.
 
+A kernel is small on purpose, so a proof covers a decision and not the code around it. On 27 December 2026 the proofs covered 157 production functions in 66 files. `verification/flux/guards.rs` also refines 23 functions that compare or choose numbers.
+
 These claims were registered as proved and rested on copies or on contracts that contradicted the code. Nothing proves them now:
 
 | Former claim | What remains |
@@ -29,7 +31,7 @@ These claims were registered as proved and rested on copies or on contracts that
 
 ## What the census says
 
-`census.tsv` has three classes. `bound` names a model and a replay. `uncovered` changes state and has no replay of a model that describes it. `excluded` changes no run state. Inside a bound row, only the functions in `census_executed.tsv` count as covered. That ledger was measured at `68f2b6d63`. `cargo dst census-counts` prints the totals. On 25 December 2026 they were 354 covered, 1048 uncovered and 507 excluded. `scripts/measure-census-coverage.sh` measures again and fails on an entry that its replay does not run.
+`census.tsv` has four classes. `bound` names a model and a replay. `uncovered` changes state and has no replay of a model that describes it. `unmeasured` names a model and a replay, but nobody has measured which of its functions the replay runs, so it counts as uncovered. `excluded` changes no run state. Inside a bound row, only the functions in `census_executed.tsv` count as covered. That ledger was measured at `68f2b6d63`. `cargo dst census-counts` prints the totals. On 27 December 2026 they were 352 covered, 1087 uncovered (70 of them unmeasured) and 489 excluded. `scripts/measure-census-coverage.sh` measures again and fails on an entry that its replay does not run.
 
 The ledger shows that a function ran. It does not show that the model describes that function: every function of a model still shares one action from `transition_actions.tsv`. The scanner finds `&mut`, locks, atomics, commits, sends and writes to a field of `&self`. A wrapper that only calls such a function is not listed.
 
