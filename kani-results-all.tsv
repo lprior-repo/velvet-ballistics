@@ -83,7 +83,7 @@ vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_diagnostic_construc
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_diagnostic_constructor.rs	kani_diagnostic_no_mismatch	Diagnostic::new	timeout	600.16				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_agrees_with_registry	DiagnosticCode::from_str	timeout	600.12				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_backward_compat	DiagnosticCode::from_str	timeout	600.14				—
-vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_rejects_unsupported	DiagnosticCode::from_str	not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_rejects_unsupported	DiagnosticCode::from_str	timeout	600.12				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_all_constants	is_supported_code	not run					—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_boundary_anchors	is_supported_code	not run					—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_matches_registry	is_supported_code	not run					—
@@ -281,8 +281,8 @@ vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	write_taint_no_panic	
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_clean_is_lattice_bottom	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_associative	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_commutative	join_taint	not run					read-only per branch coordination
-vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_ge_first_arg	join_taint	not run					read-only per branch coordination
-vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_ge_second_arg	join_taint	not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_ge_first_arg	join_taint	pass	167.2	673.4	return left operand	yes	read-only proof; caught by join_taint_commutative
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_ge_second_arg	join_taint	pass	134.92	673.2	return left operand	yes	read-only proof; caught by join_taint_commutative
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_idempotent	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_monotonic	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_random_below_time_dependent	join_taint	not run					read-only per branch coordination
@@ -313,7 +313,7 @@ vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_harnesses.rs	k
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/bridge.rs	kani_harness_whole_workflow_budget_compute_domain_case_to_original		not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/bridge.rs	kani_harness_whole_workflow_budget_compute_domain_original_to_case		not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/bridge.rs	kani_harness_whole_workflow_budget_compute_domain_original_words_covered		not run					—
-vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_empty	WholeWorkflowBudget::compute_budget_local	crash 5101	220.62	705.1			Review kani_harness_whole_workflow_budget_compute_empty
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_empty	WholeWorkflowBudget::compute_budget_local	pass	478.29	1467.3			Kani #5101 fixed seed; iteration order unverified
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_ask	WholeWorkflowBudget::compute_budget_local	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_do	WholeWorkflowBudget::compute_budget_local	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_finish	WholeWorkflowBudget::compute_budget_local	not run					—
@@ -432,7 +432,7 @@ vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_page_bound_i
 vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_page_pagination_bounds	page_size_from	pass	137.3	585.6	Reject one instead of zero	yes	Initial all-features call blocked by 17 crate errors before edits Previous 600s timeout.
 vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_prefix_preserves_order	copy_prefix	timeout	602.15				Eight-item source fixture with symbolic length and page size. First run timed out. Retry checks arbitrary returned index. Previous 600s timeout.
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_next_reentry	collect_next	timeout	602.04				Existing cfg(kani) collector uses BTreeMap. Only a single collector is addressed.
-vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_page_reentry	collect_page	not run					—
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_page_reentry	collect_page	pass	441.25	1204.2	Skip page body	yes	—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	for_each_next_reentry	for_each_next	timeout	600.97				—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	reduce_next_reentry	reduce_next	timeout	601.51				—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	repeat_attempt_reentry	repeat_attempt	not run					—
