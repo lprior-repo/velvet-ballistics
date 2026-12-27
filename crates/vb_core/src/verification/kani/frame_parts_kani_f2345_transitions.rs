@@ -1,4 +1,6 @@
 #[kani::proof]
+// Two states plus loop exit.
+#[kani::unwind(3)]
 fn checked_frame_write() {
     let Ok(mut frame) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 0) else {
         unreachable!("valid frame dimensions");
