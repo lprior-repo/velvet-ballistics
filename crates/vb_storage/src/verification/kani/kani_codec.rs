@@ -10,7 +10,11 @@ use crate::{
 const MAX_PAYLOAD_LEN: u32 = 1024;
 const EXPECTED_MAGIC: u32 = 0x5642_4A45;
 
+// Truncation, bad magic and incompatible schema all fail before the CRC.
+// These paths only use fixed-size reads and return flat errors, so a single
+// unwind suffices even though other JournalError variants own recursive data.
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_truncated_header_zero_bytes() {
     let header: &[u8] = &[];
     let result = decode_record_header(header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
@@ -18,6 +22,7 @@ fn kani_truncated_header_zero_bytes() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_truncated_header_30_bytes() {
     let header: [u8; 30] = kani::any();
     let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
@@ -25,6 +30,7 @@ fn kani_truncated_header_30_bytes() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_truncated_header_59_bytes() {
     let header: [u8; 59] = kani::any();
     let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
@@ -32,6 +38,7 @@ fn kani_truncated_header_59_bytes() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_bad_magic_bytes() {
     let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
     header[0..4].copy_from_slice(&0xDEADBEEFu32.to_le_bytes());
@@ -40,6 +47,7 @@ fn kani_bad_magic_bytes() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_wrong_magic_any_value() {
     let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
     let wrong_magic: u32 = kani::any();
@@ -56,6 +64,7 @@ fn kani_wrong_magic_any_value() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_future_schema_version() {
     let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
     header[0..4].copy_from_slice(&EXPECTED_MAGIC.to_le_bytes());
@@ -72,6 +81,7 @@ fn kani_future_schema_version() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_past_schema_version() {
     let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
     header[0..4].copy_from_slice(&EXPECTED_MAGIC.to_le_bytes());
