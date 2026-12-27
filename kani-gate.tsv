@@ -16,3 +16,13 @@ vb_validate	verification::kani_schema::validate_version_handles_empty_doc	88.72	
 vb_validate	verification::kani_step_primitives::step_primitives_no_parallel_harness	108.97	no
 vb_core	budget::tests_and_verification::kani_harnesses::sub_dim_no_panic	436.69	no
 vb_storage	kani_record_kind::check_ask_timed_out_kind_id	173.09	no
+vb_core	budget::tests_and_verification::kani_harnesses::add_dim_zero_plus_zero	351.68	no
+vb_storage	kani_record_kind::check_kind_28_validate_known_kind	193.35	no
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	88.55	no
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_root_oob_rejected	191.27	no
+vb_validate	verification::kani_gate_08_single::verify_root_before_path_error_precedence	206.5	no
+vb_validate	verification::kani_idempotency_contract::decision_table_ok_branch	71.56	no
+vb_core	budget::tests_and_verification::kani_harnesses::add_dim_one_plus_max_overflow	380.51	no
+vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_not_never_panics	349.14	no
+vb_runtime	kani_capability_harnesses::kani_capability_harnesses::check_capability_harness	309.51	no
+vb_storage	kani_record_kind::check_journal_family_exhaustive	433.96	no
