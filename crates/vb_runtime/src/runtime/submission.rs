@@ -84,24 +84,6 @@ impl Runtime {
         })
     }
 
-    pub fn submit_direct_with_tenant_and_contracts(
-        &self,
-        run: RunId,
-        workflow: CompiledWorkflow,
-        caps: CapabilitySet,
-        action_contracts: Box<[ActionContract]>,
-        tenant: vb_core::ids::TenantId,
-    ) -> RuntimeResult<()> {
-        self.submit_direct_with_tenant_inputs_grants_and_contracts(
-            run,
-            workflow,
-            Box::default(),
-            caps,
-            action_contracts,
-            tenant,
-        )
-    }
-
     pub fn submit_direct_with_tenant_inputs_grants_and_contracts(
         &self,
         run: RunId,
@@ -176,15 +158,6 @@ impl Runtime {
 
     pub fn submit_compiled(&self, run: RunId, workflow: CompiledWorkflow) -> RuntimeResult<()> {
         self.submit_direct(run, workflow)
-    }
-
-    pub fn submit_compiled_with_grants(
-        &self,
-        run: RunId,
-        workflow: CompiledWorkflow,
-        caps: CapabilitySet,
-    ) -> RuntimeResult<()> {
-        self.submit_direct_with_grants(run, workflow, caps)
     }
 
     pub fn submit_compiled_with_inputs(
