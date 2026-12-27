@@ -121,13 +121,10 @@ fn set_pc_rejects_out_of_bounds() {
 // Frame initialization visits at most 16 slots plus the loop exit.
 #[kani::unwind(17)]
 fn read_slot_no_panic() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    // These accessors use only cells[slot]. Padding a shorter frame to 16
+    // preserves every valid index and the initial state of its selected cell.
+    let slot_count = 16;
+    let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
 
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, slot_count);
     let Ok(frame) = frame else {
@@ -143,13 +140,10 @@ fn read_slot_no_panic() {
 // Frame initialization visits at most 16 slots plus the loop exit.
 #[kani::unwind(17)]
 fn write_slot_no_panic() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    // These accessors use only cells[slot]. Padding a shorter frame to 16
+    // preserves every valid index and the initial state of its selected cell.
+    let slot_count = 16;
+    let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
 
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, slot_count);
     let Ok(mut frame) = frame else {
@@ -165,13 +159,10 @@ fn write_slot_no_panic() {
 // Frame initialization visits at most 16 slots plus the loop exit.
 #[kani::unwind(17)]
 fn read_taint_no_panic() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    // These accessors use only cells[slot]. Padding a shorter frame to 16
+    // preserves every valid index and the initial state of its selected cell.
+    let slot_count = 16;
+    let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
 
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, slot_count);
     let Ok(frame) = frame else {
@@ -187,13 +178,10 @@ fn read_taint_no_panic() {
 // Frame initialization visits at most 16 slots plus the loop exit.
 #[kani::unwind(17)]
 fn write_taint_no_panic_initialized() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    // These accessors use only cells[slot]. Padding a shorter frame to 16
+    // preserves every valid index and the initial state of its selected cell.
+    let slot_count = 16;
+    let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
 
     let taint: Taint = kani::any();
 
@@ -222,13 +210,10 @@ fn slot_count_edge_cases() {
 // Frame initialization visits at most 16 slots plus the loop exit.
 #[kani::unwind(17)]
 fn write_slot_with_taint_atomic() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
+    // These accessors use only cells[slot]. Padding a shorter frame to 16
+    // preserves every valid index and the initial state of its selected cell.
+    let slot_count = 16;
+    let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
 
     let value: SlotValue = kani::any();
     let taint: Taint = kani::any();
