@@ -5,46 +5,24 @@ standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_error_taxonomy_totalit
 standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_sentinel_sequence_rejected	none	deleted					Local classifier over constants, no admission call
 standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_sequence_binding_truth	none	deleted					Local classifier over constants, no admission call
 standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_single_missing_family_not_accepted	none	deleted					Local classifier over constants, no admission call
-standalone	kani/decision_table_at_least_once_rejected.rs	decision_table_at_least_once_rejected	is_statically_idempotent_contract	not run					standalone source; crate linkage unconfirmed
-standalone	kani/decision_table_deterministic_rejected.rs	decision_table_deterministic_rejected	is_statically_idempotent_contract	not run					standalone source; crate linkage unconfirmed
-standalone	kani/decision_table_ok_branch.rs	decision_table_ok_branch	is_statically_idempotent_contract	not run					standalone source; crate linkage unconfirmed
-standalone	kani/decision_table_unsafe_rejected.rs	decision_table_unsafe_rejected	is_statically_idempotent_contract	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_07_stack.rs	kani_gate_07_depth_bounded	validate_gate_07_expression_stack_depth	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_07_stack.rs	kani_gate_07_no_overflow	validate_gate_07_expression_stack_depth	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_09_slots.rs	kani_gate_09_error_slot_bounds	validate_gate_09_slot_references	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_09_slots.rs	kani_gate_09_no_ub	validate_gate_09_slot_references	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_09_slots.rs	kani_gate_09_output_bounds	validate_gate_09_slot_references	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_10_node.rs	kani_gate_10_collect_start_matches	validate_gate_10_node_kind_specific	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_10_node.rs	kani_gate_10_foreach_start_matches	validate_gate_10_node_kind_specific	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_10_node.rs	kani_gate_10_reduce_start_matches	validate_gate_10_node_kind_specific	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_10_node.rs	kani_gate_10_together_start_matches	validate_gate_10_node_kind_specific	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_11_loop.rs	kani_gate_11_foreach_body_well_formed	validate_gate_11_loop_body_graph	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_11_loop.rs	kani_gate_11_together_body_well_formed	validate_gate_11_loop_body_graph	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_12_14_15.rs	kani_gate_12_contract_to_do	validate_gate_12_action_contract_completeness	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_12_14_15.rs	kani_gate_12_do_to_contract	validate_gate_12_action_contract_completeness	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_12_14_15.rs	kani_gate_14_multi_writer_compatible	validate_gate_14_slot_type_consistency	not run					standalone source; crate linkage unconfirmed
-standalone	kani/gate_12_14_15.rs	kani_gate_15_nd_nodes_separated	validate_gate_15_determinism_proof	not run					standalone source; crate linkage unconfirmed
-standalone	kani/idempotency_gate_parity.rs	idempotency_gate_parity	is_statically_idempotent_contract; check_idempotency_gates	not run					standalone source; crate linkage unconfirmed
-standalone	kani/is_statically_idempotent_contract.rs	is_statically_idempotent_contract	is_statically_idempotent_contract	not run					standalone source; crate linkage unconfirmed
-standalone	kani/pipeline.rs	kani_pipeline_composition_soundness	validate_with_contracts	not run					standalone source; crate linkage unconfirmed
-standalone	kani/vb-qi37.14.1/step_once_bounds_harness.rs	step_once_bounds_harness	step_once	not run					standalone source; crate linkage unconfirmed
-standalone	kani/vb-qi37.14.1/step_once_error_harness.rs	step_once_error_harness	step_once	not run					standalone source; crate linkage unconfirmed
-standalone	kani/vb-qi37.14.1/step_once_pc_bounds_harness.rs	step_once_pc_bounds_harness	step_once	not run					standalone source; crate linkage unconfirmed
-standalone	kani/vb-qi37.14.1/step_once_slot_init_harness.rs	step_once_slot_init_harness	step_once	not run					standalone source; crate linkage unconfirmed
-standalone	kani/vb-qi37.14.1/step_once_state_mapping_harness.rs	step_once_state_mapping_harness	step_once	not run					standalone source; crate linkage unconfirmed
-standalone	kani/vb-qi37.14.1/taint_validity_harness.rs	taint_validity_harness	write_slot_with_taint; read_taint	not run					standalone source; crate linkage unconfirmed
+standalone	kani/decision_table_at_least_once_rejected.rs	decision_table_at_least_once_rejected	idempotency_contract::is_statically_idempotent_contract	deleted					Detached duplicate, covered by vb_validate::decision_table_at_least_once_rejected
+standalone	kani/decision_table_deterministic_rejected.rs	decision_table_deterministic_rejected	idempotency_contract::is_statically_idempotent_contract	deleted					Detached duplicate, covered by vb_validate::decision_table_deterministic_rejected
+standalone	kani/decision_table_ok_branch.rs	decision_table_ok_branch	idempotency_contract::is_statically_idempotent_contract	deleted					Detached duplicate, covered by vb_validate::decision_table_ok_branch
+standalone	kani/decision_table_unsafe_rejected.rs	decision_table_unsafe_rejected	idempotency_contract::is_statically_idempotent_contract	deleted					Detached duplicate, covered by vb_validate::decision_table_unsafe_rejected
+standalone	kani/is_statically_idempotent_contract.rs	is_statically_idempotent_contract	idempotency_contract::is_statically_idempotent_contract	deleted					Detached duplicate, covered by vb_validate::kani_decision_001_all_combinations
+standalone	kani/vb-qi37.14.1/step_once_bounds_harness.rs	step_once_bounds_harness	none	deleted					Detached duplicate of vb_core::kani_step_harnesses::step_once_bounds_harness
+standalone	kani/vb-qi37.14.1/step_once_error_harness.rs	step_once_error_harness	none	deleted					Detached duplicate of vb_core::kani_step_harnesses::step_once_error_harness
+standalone	kani/vb-qi37.14.1/step_once_pc_bounds_harness.rs	step_once_pc_bounds_harness	none	deleted					Detached duplicate of vb_core::kani_step_harnesses::step_once_pc_bounds_harness
+standalone	kani/vb-qi37.14.1/step_once_slot_init_harness.rs	step_once_slot_init_harness	none	deleted					Detached duplicate of vb_core::kani_step_harnesses::step_once_slot_init_harness
+standalone	kani/vb-qi37.14.1/step_once_state_mapping_harness.rs	step_once_state_mapping_harness	none	deleted					Detached duplicate of vb_core::kani_step_harnesses::step_once_state_mapping_harness
+standalone	kani/vb-qi37.14.1/taint_validity_harness.rs	taint_validity_harness	none	deleted					Detached duplicate of vb_core::kani_step_harnesses::taint_validity_harness
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_accessor_symbol_error_exact	none	deleted					Only a kani::skip template
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_gate_08_symbol_bounds	none	deleted					Only a kani::skip template
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_pipeline_deterministic	none	deleted					Only a kani::skip template
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_pipeline_gate_order	none	deleted					Only a kani::skip template
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_resource_contract_exceeded	none	deleted					Only a kani::skip template
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_resource_contract_too_large	none	deleted					Only a kani::skip template
-standalone	kani/verify_idempotency_all_clean.rs	verify_idempotency_all_clean	write_slot_with_taint; verify_idempotency	not run					standalone source; crate linkage unconfirmed
-standalone	kani/verify_idempotency_missing_key.rs	verify_idempotency_missing_key	verify_idempotency	not run					standalone source; crate linkage unconfirmed
-standalone	kani/verify_idempotency_random_in_key.rs	verify_idempotency_random_in_key	write_slot_with_taint; verify_idempotency	not run					standalone source; crate linkage unconfirmed
-standalone	kani/verify_idempotency_secret_in_key.rs	verify_idempotency_secret_in_key	write_slot_with_taint; verify_idempotency	not run					standalone source; crate linkage unconfirmed
-standalone	kani/verify_idempotency_single_error.rs	verify_idempotency_single_error	write_slot_with_taint; verify_idempotency	not run					standalone source; crate linkage unconfirmed
-standalone	kani/verify_idempotency_time_in_key.rs	verify_idempotency_time_in_key	write_slot_with_taint; verify_idempotency	not run					standalone source; crate linkage unconfirmed
+vb_compile	crates/vb_compile/src/idempotency_gate_parity.rs	idempotency_gate_parity	check_idempotency_gates + is_statically_idempotent_contract	not run					Compiler and validator agree over all 45 policy combinations
 vb_core	crates/vb_core/src/action/retry.rs	retry_boundaries	action::retry::{valid_ticket,can_advance,next_attempt}	pass	319.96	655.3	exclude limit, permit advance at limit, take min (separate runs)	yes	—
 vb_core	crates/vb_core/src/budget/kani_overflow.rs	kani_aggregate_add_budget_overflow	try_add_budget	not run					—
 vb_core	crates/vb_core/src/budget/kani_overflow.rs	kani_aggregate_sub_budget_underflow	try_subtract_budget	not run					—
@@ -57,17 +35,17 @@ vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_no_panic	bud
 vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_non_overflow	budget::add_dim	pass	110.01	656.4	add 1 instead of requested	yes	caught by kani_budget_add_dim_zero on same production function
 vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_one_plus_max_overflow	budget::add_dim	pass	380.51	657.0	add 1 instead of requested	yes	caught by kani_budget_add_dim_zero on same production function
 vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_zero_plus_zero	budget::add_dim	pass	351.68	657.1	add 1 instead of requested	yes	caught by kani_budget_add_dim_zero on same production function
-vb_core	crates/vb_core/src/budget/tests_and_verification.rs	aggregate_usage_fits_within_rejects_over_capacity_fields	AggregateResourceUsage::fits_within	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	aggregate_usage_fits_within_rejects_over_capacity_fields	AggregateResourceUsage::fits_within	pass	113.39	656.8			—
 vb_core	crates/vb_core/src/budget/tests_and_verification.rs	aggregate_usage_try_add_budget_no_overflow_symbolic	AggregateResourceUsage::try_add_budget	pass	415.1	666.8	replace current steps with 1	yes	caught by kani_aggregate_usage_zero on same production function
-vb_core	crates/vb_core/src/budget/tests_and_verification.rs	aggregate_usage_try_add_budget_overflow_symbolic	AggregateResourceUsage::try_add_budget	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	aggregate_usage_try_add_budget_overflow_symbolic	AggregateResourceUsage::try_add_budget	pass	60.01	474.4	replace current steps with 1	yes	caught by kani_aggregate_usage_zero on same production function
 vb_core	crates/vb_core/src/budget/tests_and_verification.rs	sub_dim_hundred_minus_fifty	budget::sub_dim	pass	147.75	657.1	subtract 1 instead of requested	yes	caught by kani_budget_sub_dim_zero on same production function
 vb_core	crates/vb_core/src/budget/tests_and_verification.rs	sub_dim_no_panic	budget::sub_dim	pass	436.69	656.6	subtract 1 instead of requested	yes	caught by kani_budget_sub_dim_zero on same production function
 vb_core	crates/vb_core/src/budget/tests_and_verification.rs	sub_dim_non_underflow	budget::sub_dim	pass	93.82	656.7	subtract 1 instead of requested	yes	caught by kani_budget_sub_dim_zero on same production function
 vb_core	crates/vb_core/src/budget/tests_and_verification.rs	sub_dim_zero_minus_one_underflow	budget::sub_dim	not run					—
 vb_core	crates/vb_core/src/budget/vb_qi37_2_4_state8_tests.rs	kani_collect_zero_limit_uses_min_one	none	deleted					Computed max(0,1) on constants without invoking the production loop traversal
-vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_put_peek_preserve_other_entries_and_pending		not run					—
-vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_reset_preserves_all_entries		not run					—
-vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_take_preserves_other_entries_and_pending		not run					—
+vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_put_peek_preserve_other_entries_and_pending	OperandTaints::put; OperandTaints::peek	not run					—
+vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_reset_preserves_all_entries	OperandTaints::reset	not run					—
+vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_take_preserves_other_entries_and_pending	OperandTaints::take	not run					—
 vb_core	crates/vb_core/src/engine/run_loop.rs	bounded_step_dispatch	drive_steps	not run					—
 vb_core	crates/vb_core/src/engine/signals.rs	step_budget_transition	StepBudget::new; StepBudget::try_take	not run					—
 vb_core	crates/vb_core/src/engine/tests/integration_capability_behavior.rs	kani_capability_grants_monotonicity	grants	not run					—
@@ -296,7 +274,7 @@ vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	step_once_pc
 vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	step_once_slot_init_harness	step_once	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	step_once_state_mapping_harness	step_once	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	taint_validity_harness	read_taint	not run					—
-vb_core	crates/vb_core/src/verification/kani/kani_step_state_transition.rs	kani_step_state_transition_matches_contract		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_state_transition.rs	kani_step_state_transition_matches_contract	frame::is_valid_step_state_transition	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	join_taint_commutative	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	join_taint_ge_first_arg	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	join_taint_ge_second_arg	join_taint	not run					read-only per branch coordination
@@ -393,17 +371,23 @@ vb_core	crates/vb_core/src/verification/kani/replay_choose_kani/kani_choose_no_o
 vb_core	crates/vb_core/src/verification/kani/replay_kani_harnesses.rs	verify_choose_slot_output_in_input_set		not run					—
 vb_core	crates/vb_core/src/verification/kani/replay_kani_harnesses.rs	verify_replay_choose_slot_two_branches_no_panic		not run					—
 vb_core	crates/vb_core/src/verification/kani/replay_kani_harnesses.rs	verify_replay_deterministic_for_same_input		not run					—
+vb_core	crates/vb_core/src/verification/kani/verify_idempotency_all_clean.rs	verify_idempotency_all_clean	verify_idempotency	not run					—
+vb_core	crates/vb_core/src/verification/kani/verify_idempotency_missing_key.rs	verify_idempotency_missing_key	verify_idempotency	not run					—
+vb_core	crates/vb_core/src/verification/kani/verify_idempotency_random_in_key.rs	verify_idempotency_random_in_key	verify_idempotency	not run					—
+vb_core	crates/vb_core/src/verification/kani/verify_idempotency_secret_in_key.rs	verify_idempotency_secret_in_key	verify_idempotency	not run					—
+vb_core	crates/vb_core/src/verification/kani/verify_idempotency_single_error.rs	verify_idempotency_single_error	verify_idempotency	pass	149				Wall time from log timestamps; peak memory unavailable
+vb_core	crates/vb_core/src/verification/kani/verify_idempotency_time_in_key.rs	verify_idempotency_time_in_key	verify_idempotency	not run					—
 vb_core	crates/vb_core/src/workflow/lifecycle.rs	workflow_commands	check_lifecycle_transition	not run					—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_check_expr_stack_bound_never_panics	check_expr_stack_bound	not run					—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_const_fold_literal_never_panics	const_fold_expr	not run					—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_push_constant_never_panics	push_constant	not run					—
-vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_f64_div_by_nonzero_finite_succeeds	eval_binary_op	pass	146.59	589.5			—
-vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_f64_div_by_zero_returns_non_finite_float	eval_binary_op	pass	287.35	588.6			—
-vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_i64_div_by_zero_returns_division_by_zero	eval_binary_op	not run					—
-vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_add_preserves_finiteness	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_f64_div_by_nonzero_finite_succeeds	eval_binary_op	pass	146.59	589.5	invert equality	yes	same production function, caught by verify_eval_binary_op_eq_never_panics
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_f64_div_by_zero_returns_non_finite_float	eval_binary_op	pass	287.35	588.6	invert equality	yes	same production function, caught by verify_eval_binary_op_eq_never_panics
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_i64_div_by_zero_returns_division_by_zero	eval_binary_op	pass	22.47	288.6	invert equality	yes	same production function, caught by verify_eval_binary_op_eq_never_panics
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_add_preserves_finiteness	eval_binary_op	pass	93.9	589.1	invert equality	yes	same production function, caught by verify_eval_binary_op_eq_never_panics
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_mul_preserves_finiteness	eval_binary_op	not run					—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_neg_preserves_finiteness	eval_unary_op	not run					—
-vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_sub_preserves_finiteness	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_sub_preserves_finiteness	eval_binary_op	pass	124.16	589.9	invert equality	yes	same production function, caught by verify_eval_binary_op_eq_never_panics
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_add_never_panics	eval_binary_op	not run					—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_and_never_panics	eval_binary_op	not run					—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_cmp_never_panics	eval_binary_op	pass	294.12	1023.6	reverse less-than comparison	yes	—
@@ -442,7 +426,9 @@ vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	k
 vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_rejects_any_payload_when_max_zero	IpcFrameHeader::decode	not run					—
 vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_rejects_exactly_over_limit	IpcFrameHeader::decode	not run					—
 vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_rejects_oversize_payload	IpcFrameHeader::decode	not run					—
+vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_page_bound_includes_limit	validate_page_bound	not run					—
 vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_page_pagination_bounds	page_size_from	does not compile					Initial build had 17 errors; edited since, rerun pending
+vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_prefix_preserves_order	copy_prefix	not run					—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_next_reentry	collect_next	not run					—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_page_reentry	collect_page	not run					—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	for_each_next_reentry	for_each_next	not run					—
@@ -452,12 +438,12 @@ vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	repeat_check_reent
 vb_runtime	crates/vb_runtime/src/shard/lifecycle/chunk_003_chunks/completion_taint_checks.rs	completion_taint_guard_exact_typed_domain	validate_completion_taint	not run					—
 vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_command_queue_capacity_never_exceeded	Shard::command_queue_capacity	not run					—
 vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_is_queue_full_consistent_with_length	Shard::is_queue_full	not run					—
-vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_is_valid_command_queue_capacity_within_domain	is_valid_command_queue_capacity	not run	26.36	26.9			Interrupted for stop rule before a verifier verdict
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_is_valid_command_queue_capacity_within_domain	is_valid_command_queue_capacity	pass	30.96	585.7			—
 vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_pending_timer_matches_authority_with_matching_fields	PendingTimer::matches_authority	not run					—
 vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_queue_remaining_capacity_never_overflows	Shard::remaining_capacity	not run					—
 vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_runtime_event_terminal_state_produces_correct_classification	RuntimeEvent::is_terminal	not run					—
 vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_runtime_state_transitions_produce_valid_states	RuntimeState::is_resumable	not run					—
-vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_shard_config_new_zero_capacity_always_rejected	Shard::new	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_shard_config_new_zero_capacity_always_rejected	ShardConfig::new	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_error_conversion	RuntimeError::admission_header_persistence_failed	not run					Not wired into the active verification/mod.rs module
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_error_path_coverage	RuntimeError::admission_header_persistence_failed	not run					Not wired into the active verification/mod.rs module
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_no_live_state_on_failure	Shard::run_state_contains	not run					Not wired into the active verification/mod.rs module
@@ -486,7 +472,7 @@ vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_single_terminal_event_invariant	validate_action_completion	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_stale_attempt_rejected	validate_action_completion	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_stale_authority_no_mutation	validate_action_completion	not run					—
-vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_typed_missing_run_error	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_typed_missing_run_error	RuntimeError::from	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_zero_attempt_rejected	record_scheduled_attempt	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_zero_capacity_rejected	normalize_scheduled_ticket	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_zero_policy_max_rejected	record_retry_attempt	not run					—
@@ -520,8 +506,8 @@ vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_append_failure_rollback	RuntimeEvent::target	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_apply_state_transitions	RuntimeEvent::target	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_drive_failure_preserves_journal	RuntimeEvent::target	not run					—
-vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_initial_guard	resume_decision	not run					—
-vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_resuming_guard	resume_decision	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_initial_guard	resume_decision	pass	59.61	584.8			—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_resuming_guard	resume_decision	pass	68.34	584.9			—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_rollback_consistency	RuntimeEvent::is_resumable	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_terminal_membership_cannot_coexist_with_runtime_state	RunAggregate::terminal_insert	not run					—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_retry_math.rs	kani_retry_cursor_bounds	RetryPolicy::next_cursor	not run					Not wired into the active verification/mod.rs module
@@ -640,7 +626,7 @@ vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kin
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_33_journal_family	codec::validation::validate_kind_family	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_34_journal_family	codec::validation::validate_kind_family	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_35_journal_family	codec::validation::validate_kind_family	not run					—
-vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_replay_contiguity_with_killed	codec::validate_replayed_event + codec::next_seq	not run					Original timed out after 600.07s. Revised run interrupted per stop rule.
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_replay_contiguity_with_killed	codec::validate_replayed_event + codec::next_seq	not run	10.95	26.8			Before borrowed inspection of scalar results, CBMC exceeded 600s.
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_replay_duplicate_detection	codec::validate_replayed_event	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_replay_sequence_gap_detection	codec::validate_replayed_event	pass	514.66	2546.7	Invert replay sequence comparison		Mutant interrupted per stop rule, outcome unknown.
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_runkilled_fields_preserved	JournalEvent::is_valid + JournalEvent::{run_id,seq,attempt,record_kind}	not run					—
@@ -736,6 +722,21 @@ vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_
 vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_precond_snapshot_digest_mismatch	recovery::replay::summary::derive::reject_workflow_digest_mismatch	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_precond_tail_run_mismatch	recovery::hydrate::hydrate_snapshot_tail_run_matches	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_precond_tail_seq_gap	recovery::hydrate::hydrate_run_frame	not run					Use -Z stubbing for Kani #5101. Fixed keys exclude iteration-order conclusions.
+vb_validate	crates/vb_validate/src/verification/gate_07_stack.rs	kani_gate_07_depth_bounded	gates::validate_gate_07_expression_stack_depth	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_07_stack.rs	kani_gate_07_no_overflow	gates::compute_stack_depth	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_09_slots.rs	kani_gate_09_error_slot_bounds	gates::validate_gate_09_slot_references	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_09_slots.rs	kani_gate_09_no_ub	gates::validate_gate_09_slot_references	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_09_slots.rs	kani_gate_09_output_bounds	gates::validate_gate_09_slot_references	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_10_node.rs	kani_gate_10_collect_start_matches	gates::validate_gate_10_node_kind_specific	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_10_node.rs	kani_gate_10_foreach_start_matches	gates::validate_gate_10_node_kind_specific	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_10_node.rs	kani_gate_10_reduce_start_matches	gates::validate_gate_10_node_kind_specific	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_10_node.rs	kani_gate_10_together_start_matches	gates::validate_gate_10_node_kind_specific	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_11_loop.rs	kani_gate_11_foreach_body_well_formed	gates::validate_gate_11_loop_body_graph	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_11_loop.rs	kani_gate_11_together_body_well_formed	gates::validate_gate_11_loop_body_graph	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_12_contract_to_do	gates::validate_gate_12_action_contract_completeness	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_12_do_to_contract	gates::validate_gate_12_action_contract_completeness	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_14_multi_writer_compatible	gates::validate_gate_14_slot_type_consistency	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_15_nd_nodes_separated	gates::validate_gate_15_determinism_proof	not run					—
 vb_validate	crates/vb_validate/src/verification/kani/validation/kani_validation_error_code.rs	kani_validation_error_code_registered	ValidationError::code	not run					—
 vb_validate	crates/vb_validate/src/verification/kani_capability.rs	capability_name_length_boundary_is_ordered	gates::validate_gate_12_action_contract_completeness	not run					—
 vb_validate	crates/vb_validate/src/verification/kani_capability.rs	capability_name_length_bounds_are_exhaustive	gates::validate_gate_12_action_contract_completeness	not run					—
@@ -780,12 +781,13 @@ vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_handles_empty_doc	schema::validate_version	pass	88.72	523.1	validate_version returns Ok immediately	yes	—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_no_panic	schema::validate_version	not run					—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_workflow_schema_deterministic	schema::validate_workflow_schema	not run					—
-vb_validate	crates/vb_validate/src/verification/kani_schema.rs	workflow_doc_from_pairs_preserves_count	schema::WorkflowDoc::field_names	not run					—
-vb_validate	crates/vb_validate/src/verification/kani_schema.rs	workflow_doc_has_field_consistent	schema::WorkflowDoc::has_field	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	workflow_doc_from_pairs_preserves_count	schema::WorkflowDoc::field_names	pass	37.13	521.8			—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	workflow_doc_has_field_consistent	schema::WorkflowDoc::has_field	pass	17.09	276.1			—
 vb_validate	crates/vb_validate/src/verification/kani_step_primitives.rs	step_primitives_contains_reduce_harness	schema::validate_single_primitive	not run					—
 vb_validate	crates/vb_validate/src/verification/kani_step_primitives.rs	step_primitives_contains_together_harness	schema::validate_single_primitive	not run					—
 vb_validate	crates/vb_validate/src/verification/kani_step_primitives.rs	step_primitives_no_aggregate_harness	schema::validate_single_primitive	not run					—
 vb_validate	crates/vb_validate/src/verification/kani_step_primitives.rs	step_primitives_no_parallel_harness	schema::validate_single_primitive	pass	108.97	459.3	validate_single_primitive returns Ok immediately	yes	—
+vb_validate	crates/vb_validate/src/verification/pipeline.rs	kani_pipeline_composition_soundness	shared::ValidationPipeline::validate_with_contracts	not run					—
 vb_yaml	crates/vb_yaml/src/verification/kani/yaml_kani/kani_yaml_error_code.rs	kani_yaml_error_code_registered	YamlError::code	pass	560.01	878.1	map DuplicateKey to FORBIDDEN_YAML_FEATURE	yes	24 production variants; validates exact symbolic code and registry membership
 velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_agent_contract_booleans_are_bools	agent_context::build	deleted					Retired cfg(any()) duplication. Active schema and property tests plus registry and escaping checks.
 velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_all_commands_have_summary	agent_context::build	deleted					Retired cfg(any()) duplication. Active schema and property tests plus registry and escaping checks.

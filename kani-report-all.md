@@ -2,24 +2,24 @@
 
 Base `0f11e5058` · branch `slice/kani-all` · **incomplete**
 
-The ledger has 812 rows including standalone sources, macro cases, test-only declarations and retired checks. This is broader than the original estimate of 681. A declaration alone does not establish crate linkage or verification.
+The ledger has 814 rows including standalone sources, macro cases, test-only declarations and retired checks. This is broader than the original estimate of 681. A declaration alone does not establish crate linkage or verification.
 
 | Result | Count |
 |---|---:|
-| pass | 49 |
+| pass | 60 |
 | fail | 0 |
 | timeout | 4 |
 | out of memory | 0 |
 | crash 5101 | 0 |
 | does not compile | 1 |
-| deleted | 53 |
-| not run | 705 |
+| deleted | 64 |
+| not run | 685 |
 
-The manifest currently lists 5 fast and 37 nightly proofs. Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. The runtime compilation error records the initial run. Kani later compiled the repaired library with a different selector.
+The manifest currently lists 6 fast and 42 nightly proofs. Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. The runtime compilation error records the initial run. Kani later compiled the repaired library with a different selector.
 
-**Stop condition.** The disabled `kani_output_size_bounded` required at most 8,192 compact JSON bytes. Production `agent_context::build("0.1.0")` yields 8,638, an empty version 8,633 and 64 NULs 9,017. The production contract requests bounded output but no independent 8 KiB specification was located. Confirm whether that ceiling is current. Reproduce with `cargo test --locked -p velvet-ballistics --lib agent_context_output_size_bounded`. This is a failing Rust regression, excluded from Kani verdicts. No production fix.
+**Stop condition.** The disabled `kani_output_size_bounded` required at most 8,192 compact JSON bytes. Production `agent_context::build("0.1.0")` yields 8,638, an empty version 8,633 and 64 NULs 9,017. The production contract requests bounded output but no independent 8 KiB specification was located. Confirm whether that ceiling is current. Reproduce with `cargo test --locked -p velvet-ballistics --lib agent_context_output_size_bounded`. This is a failing Rust regression, excluded from Kani verdicts. No production fix. Verification resumed at the user’s request.
 
-**Retirements.** Five runtime proofs used invalid admission evidence, modeled disk access or tested trait bounds tautologically. Decision proofs, real Fjall tests or compile-time checks replaced them. Storage deletions tested local arithmetic, casts, hypothetical counters or constant guard ordering. Five workspace checks searched source text and one checked synthetic error codes. Six standalone skip templates, six local admission models and one constant-only collect check were also retired. The TSV records individual reasons.
+**Retirements.** Six detached step fixtures and five decision-table files duplicated linked checks. Five runtime proofs used invalid admission evidence, modeled disk access or tested trait bounds tautologically. Decision proofs, real Fjall tests or compile-time checks replaced them. Storage deletions tested local arithmetic, casts, hypothetical counters or constant guard ordering. Five workspace checks searched source text and one checked synthetic error codes. Six standalone skip templates, six local admission models and one constant-only collect check were also retired. The TSV records individual reasons.
 
 **Coverage gaps.** Audit examples include runtime `sequence_at_offset`, `retry_policy_attempts`, `load_accepted_artifact`, expression `next_index`, IPC `read_payload_bytes`, concurrent budget `branch_count` and `scale`, storage `decode_run_event_key`, `decode_snapshot_seq`, `decode_event_seq_for_trim`, `reserve_pending_bytes` and inline batch accounting, validation `compute_stack_depth`, `check_slot`, `check_loop_span`, and YAML depth and mapping counters. This is a partial audit. The three protected core files remain unchanged.
 
