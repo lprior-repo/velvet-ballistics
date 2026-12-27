@@ -56,8 +56,9 @@ mod kani_harnesses {
     }
 
     // The first RunAccepted determines the outcome. A single event covers both branches.
+    // Digest comparisons traverse up to 32 bytes plus the exit check.
     #[kani::proof]
-    #[kani::unwind(2)]
+    #[kani::unwind(33)]
     fn hydrate_run_frame_precond_snapshot_digest_mismatch() {
         let expected: WorkflowDigest = kani::any();
         let workflow: WorkflowDigest = kani::any();
@@ -66,12 +67,15 @@ mod kani_harnesses {
             seq: EventSeq::new(2),
             workflow,
         };
-        let result = reject_workflow_digest_mismatch(&[event], expected);
+        // RunAccepted can only yield () or a pair of digests. Borrow the
+        // result to avoid expanding recursive, unrelated RecoveryError drops.
+        let result =
+            core::mem::ManuallyDrop::new(reject_workflow_digest_mismatch(&[event], expected));
         if expected == workflow {
             assert!(result.is_ok());
         } else {
             assert!(
-                matches!(result, Err(RecoveryError::CompiledIrDigestMismatch {expected: e, found: f}) if e == expected && f == workflow)
+                matches!(*result, Err(RecoveryError::CompiledIrDigestMismatch {expected: e, found: f}) if e == expected && f == workflow)
             );
         }
     }
