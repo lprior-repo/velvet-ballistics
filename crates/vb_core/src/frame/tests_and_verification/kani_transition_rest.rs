@@ -50,6 +50,8 @@ fn validate_transition_terminal_blocks_all() {
 }
 
 #[kani::proof]
+// Two states plus exit. InvalidProgramCounter contains only a StepIdx.
+#[kani::unwind(3)]
 fn set_pc_no_panic() {
     // The frame decision reads only the step count. The matching assign_pc
     // proof exercises all u16 counts without allocating a state vector.
@@ -91,6 +93,8 @@ fn increment_executed_no_panic() {
 }
 
 #[kani::proof]
+// Two states plus exit. InvalidProgramCounter contains only a StepIdx.
+#[kani::unwind(3)]
 fn set_pc_rejects_out_of_bounds() {
     // The frame decision reads only the step count. The matching assign_pc
     // proof exercises all u16 counts without allocating a state vector.
@@ -290,6 +294,8 @@ fn check_reset(step_count: u16, slot_count: u16) {
 }
 
 #[kani::proof]
+// Three states plus exit. Successful scalar updates cannot own heap-backed errors.
+#[kani::unwind(4)]
 fn add_parallel_in_flight_increases() {
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1);
     let Ok(mut frame) = frame else {
@@ -312,6 +318,8 @@ fn add_parallel_in_flight_increases() {
 }
 
 #[kani::proof]
+// Three states plus exit. Successful scalar updates cannot own heap-backed errors.
+#[kani::unwind(4)]
 fn sub_parallel_in_flight_decreases() {
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1);
     let Ok(mut frame) = frame else {
