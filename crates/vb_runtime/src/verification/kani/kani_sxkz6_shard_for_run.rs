@@ -35,6 +35,17 @@ fn build_in_memory_shard(
     )
 }
 
+// Enqueue also compiles the Fjall-backed activation preflight (#5101).
+// These fixtures only cancel, answer or fire a timer. Fail the proof if
+// any of them reaches the unrelated ActivateOwnedSubmission arm.
+fn reject_owned_activation(
+    _: &Shard,
+    _: RunId,
+    _: vb_core::WorkflowDigest,
+) -> crate::RuntimeResult<crate::shard::lifecycle::owned_activation::VerifiedOwnedQueueDepth> {
+    panic!("unexpected owned activation during routing")
+}
+
 // Exercise single and multiple shards, including non-power-of-two routing.
 // No command is queued before a lookup. One queue slot suffices for the
 // single cancellation used to observe where a previously unseen run lands.
@@ -88,6 +99,7 @@ fn make_answer(run: RunId) -> AskAnswer {
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
+#[kani::stub(Shard::preflight_owned_activation, reject_owned_activation)]
 #[kani::unwind(8)]
 fn kani_sxkz6_answer_ask_unknown_run_returns_not_found() {
     let (runtime, _) = small_runtime();
@@ -153,6 +165,7 @@ fn kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found() {
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
+#[kani::stub(Shard::preflight_owned_activation, reject_owned_activation)]
 #[kani::unwind(8)]
 fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
     let (runtime, _) = small_runtime();
@@ -175,6 +188,7 @@ fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
+#[kani::stub(Shard::preflight_owned_activation, reject_owned_activation)]
 #[kani::unwind(8)]
 fn kani_sxkz6_shard_index_bounded() {
     let (runtime, count) = small_runtime();
@@ -210,6 +224,7 @@ fn observed_home(runtime: &Runtime, count: u32, run: RunId) -> u32 {
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
+#[kani::stub(Shard::preflight_owned_activation, reject_owned_activation)]
 #[kani::unwind(8)]
 fn kani_sxkz6_shard_index_determinism() {
     let count = u32::from(kani::any::<u8>() % 4) + 1;
