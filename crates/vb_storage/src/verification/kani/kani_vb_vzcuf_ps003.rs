@@ -12,31 +12,23 @@ mod kani_errors_ps003 {
 
     #[kani::proof]
     fn check_error_variants_distinct() {
-        let qf = JournalError::QueueFull;
-        match qf {
-            JournalError::QueueFull => {}
-            _ => panic!("QueueFull must match QueueFull"),
+        let queue = JournalError::QueueFull.diagnostic_code();
+        let payload = JournalError::PayloadTooLarge {
+            len: kani::any(),
+            max: kani::any(),
         }
-
-        let ptl = JournalError::PayloadTooLarge { len: 100, max: 50 };
-        match ptl {
-            JournalError::PayloadTooLarge { len, max } => {
-                assert_eq!(len, 100);
-                assert_eq!(max, 50);
-            }
-            _ => panic!("PayloadTooLarge must match PayloadTooLarge"),
+        .diagnostic_code();
+        let duplicate = JournalError::DuplicateEvent {
+            run: RunId::new(kani::any()),
+            seq: EventSeq::new(kani::any()),
         }
-
-        let run = RunId::new(1);
-        let seq = EventSeq::new(0);
-        let dup = JournalError::DuplicateEvent { run, seq };
-        match dup {
-            JournalError::DuplicateEvent { run: r, seq: s } => {
-                assert_eq!(r, run);
-                assert_eq!(s, seq);
-            }
-            _ => panic!("DuplicateEvent must match DuplicateEvent"),
-        }
+        .diagnostic_code();
+        assert_eq!(queue, JournalError::QUEUE_FULL_CODE);
+        assert_eq!(payload, JournalError::PAYLOAD_TOO_LARGE_CODE);
+        assert_eq!(duplicate, JournalError::DUPLICATE_EVENT_CODE);
+        assert_ne!(queue, payload);
+        assert_ne!(queue, duplicate);
+        assert_ne!(payload, duplicate);
     }
 
     #[kani::proof]
@@ -63,8 +55,6 @@ mod kani_errors_ps003 {
     #[kani::proof]
     fn check_valid_encode_produces_ok() {
         let run: u64 = kani::any();
-        kani::assume(run > 0);
-        kani::assume(run < 1_000);
 
         let event = JournalEvent::RunAccepted {
             run: RunId::new(run),
@@ -84,7 +74,7 @@ mod kani_errors_ps003 {
             Ok(value) => {
                 assert!(value.len() >= RECORD_HEADER_LEN as usize);
             }
-            Err(_) => {}
+            Err(_) => panic!("valid RunAccepted record must encode"),
         }
     }
 
