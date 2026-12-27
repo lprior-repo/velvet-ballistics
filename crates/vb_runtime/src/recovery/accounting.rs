@@ -2,6 +2,8 @@ use crate::{RuntimeError, RuntimeResult};
 
 #[path = "accounting/origin.rs"]
 mod origin;
+#[path = "accounting/origin_kernel.rs"]
+mod origin_kernel;
 
 #[cfg(test)]
 pub(crate) use origin::hydrate_run_budget_origin;
