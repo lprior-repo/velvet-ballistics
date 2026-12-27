@@ -58,7 +58,10 @@ mod kani_collect_verification {
         let Some(input) = items.get(..count) else {
             panic!("bounded input length");
         };
-        let Ok(page) = copy_prefix(input, size) else {
+        // Inspect the returned prefix throughout the proof. Destruction of
+        // unrelated EngineError variants is outside this page-order property.
+        let result = std::mem::ManuallyDrop::new(copy_prefix(input, size));
+        let Ok(page) = &*result else {
             panic!("the bounded page must fit");
         };
         assert_eq!(page.len(), size.min(count));
