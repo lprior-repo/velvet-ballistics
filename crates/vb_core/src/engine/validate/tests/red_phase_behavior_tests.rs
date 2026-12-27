@@ -1411,7 +1411,10 @@ mod kani_harnesses {
 
     #[kani::proof]
     fn validation_compiled_workflow_is_deterministic() {
-        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
+        let parts = with_digest(valid_parts_with_nodes(vec![
+            nop_node_with_next(0, 1),
+            finish_node(1, 0),
+        ]));
         let r1 = validate_compiled_workflow(&parts);
         let r2 = validate_compiled_workflow(&parts);
         assert_eq!(r1, Ok(()));
@@ -1426,13 +1429,19 @@ mod kani_harnesses {
 
     #[kani::proof]
     fn validate_node_bounds_never_panics_valid_chain() {
-        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
+        let parts = with_digest(valid_parts_with_nodes(vec![
+            nop_node_with_next(0, 1),
+            finish_node(1, 0),
+        ]));
         assert_eq!(validate_node_bounds(&parts), Ok(()));
     }
 
     #[kani::proof]
     fn validate_transition_target_never_panics_valid_chain() {
-        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
+        let parts = with_digest(valid_parts_with_nodes(vec![
+            nop_node_with_next(0, 1),
+            finish_node(1, 0),
+        ]));
         assert_eq!(validate_transition_target(&parts), Ok(()));
     }
 
@@ -1444,7 +1453,10 @@ mod kani_harnesses {
 
     #[kani::proof]
     fn validate_node_bounds_is_deterministic() {
-        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
+        let parts = with_digest(valid_parts_with_nodes(vec![
+            nop_node_with_next(0, 1),
+            finish_node(1, 0),
+        ]));
         let r1 = validate_node_bounds(&parts);
         let r2 = validate_node_bounds(&parts);
         assert_eq!(r1, Ok(()));
@@ -1453,7 +1465,10 @@ mod kani_harnesses {
 
     #[kani::proof]
     fn validate_transition_target_is_deterministic() {
-        let parts = with_digest(valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]));
+        let parts = with_digest(valid_parts_with_nodes(vec![
+            nop_node_with_next(0, 1),
+            finish_node(1, 0),
+        ]));
         let r1 = validate_transition_target(&parts);
         let r2 = validate_transition_target(&parts);
         assert_eq!(r1, Ok(()));
