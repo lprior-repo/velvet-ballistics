@@ -79,6 +79,9 @@ mod kani_errors_ps003 {
     }
 
     #[kani::proof]
+    // The fixed values format to 37 ASCII bytes. Include one exit check
+    // for searches through the complete diagnostic.
+    #[kani::unwind(38)]
     fn check_payload_too_large_carries_fields() {
         let err = JournalError::PayloadTooLarge {
             len: 5000,
@@ -90,6 +93,9 @@ mod kani_errors_ps003 {
     }
 
     #[kani::proof]
+    // QueueFull has one fixed 28-byte ASCII diagnostic. A full search
+    // traverses at most those bytes plus its exit check.
+    #[kani::unwind(29)]
     fn check_queue_full_error_message() {
         let err = JournalError::QueueFull;
         let msg = format!("{err}");
