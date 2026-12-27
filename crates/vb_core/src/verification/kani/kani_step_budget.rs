@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
 #[kani::proof]
+// The error label is exactly 5 bytes. Allow one further memcmp exit check.
+#[kani::unwind(6)]
 fn kani_add_dim_max_plus_max_overflow() {
     assert!(matches!(
         crate::budget::add_dim(u64::MAX, u64::MAX, "steps"),
@@ -20,6 +22,8 @@ fn kani_add_dim_max_minus_one_plus_one() {
 }
 
 #[kani::proof]
+// The error label is exactly 5 bytes. Allow one further memcmp exit check.
+#[kani::unwind(6)]
 fn kani_add_dim_max_plus_one_overflow() {
     assert!(matches!(
         crate::budget::add_dim(u64::MAX, 1u64, "steps"),
@@ -28,6 +32,8 @@ fn kani_add_dim_max_plus_one_overflow() {
 }
 
 #[kani::proof]
+// The error label is exactly 5 bytes. Allow one further memcmp exit check.
+#[kani::unwind(6)]
 fn kani_sub_dim_zero_minus_one_underflow() {
     assert!(matches!(
         crate::budget::sub_dim(0u64, 1u64, "steps"),
