@@ -34,6 +34,9 @@ fn ticket() -> ActionTicket {
 
 // The attempt fence reads only the current Do node and the corresponding
 // frame and attempt slots. It does not validate the workflow or drive it.
+// The two-iteration bound covers the single node, step, slot or attempt
+// and an exit guard. The other collections are empty. No RuntimeError
+// variant returned by the fence contains a recursive journal error.
 fn running(current_attempt: u16) -> RunState {
     let step_count = 1;
     let do_node = node(
@@ -86,6 +89,7 @@ fn running(current_attempt: u16) -> RunState {
     *slot = current_attempt;
     state
 }
+
 fn check_schedule(current: u16, input: ActionTicket) {
     let state = running(current);
     let result = normalize_scheduled_ticket(&state, input);
@@ -128,6 +132,7 @@ fn check_retry(current: u16, input: ActionTicket, limit: u16) {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_stale_attempt_rejected() {
     let current: u16 = kani::any();
     let input = ticket();
@@ -139,6 +144,7 @@ fn proof_stale_attempt_rejected() {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_future_attempt_rejected_or_normalized() {
     let current = kani::any();
     let input = ticket();
@@ -149,11 +155,13 @@ fn proof_future_attempt_rejected_or_normalized() {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_retry_fence_capacity_enforced() {
     check_retry(kani::any(), ticket(), kani::any());
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_stale_authority_no_mutation() {
     let current: u16 = kani::any();
     let state = running(current);
@@ -170,6 +178,7 @@ fn proof_stale_authority_no_mutation() {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_single_terminal_event_invariant() {
     let current = kani::any();
     let state = running(current);
@@ -202,16 +211,19 @@ fn proof_typed_missing_run_error() {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_attempt_comparison_panic_free() {
     check_schedule(kani::any(), ticket());
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_retry_fence_no_overflow() {
     check_retry(kani::any(), ticket(), u16::MAX);
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_action_ticket_fields_non_overflow() {
     let input = ActionTicket {
         step: StepIdx::new(kani::any()),
@@ -229,6 +241,7 @@ fn proof_action_ticket_fields_non_overflow() {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_all_attempt_combinations_handled() {
     let current = kani::any();
     let input = ticket();
@@ -242,6 +255,7 @@ fn proof_all_attempt_combinations_handled() {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_zero_attempt_rejected() {
     let current = kani::any();
     let mut state = running(current);
@@ -258,6 +272,7 @@ fn proof_zero_attempt_rejected() {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_zero_capacity_rejected() {
     check_schedule(
         kani::any(),
@@ -269,6 +284,7 @@ fn proof_zero_capacity_rejected() {
 }
 
 #[kani::proof]
+#[kani::unwind(2)]
 fn proof_zero_policy_max_rejected() {
     check_retry(kani::any(), ticket(), 0);
 }
