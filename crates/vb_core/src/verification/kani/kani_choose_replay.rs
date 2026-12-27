@@ -82,9 +82,9 @@ fn kani_choose_replay_no_match() {
     assert_eq!(run.executed(), 0);
 }
 
-// Three step states, two slots and one branch, plus exit.
+// The exact error comparison reads 36 bytes plus loop exit.
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(37)]
 fn kani_choose_replay_non_bool_condition() {
     let mut run = frame();
     assert!(
