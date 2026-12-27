@@ -2,17 +2,16 @@
 
 use vb_core::{ActionId, StepIdx, WorkflowDigest};
 
-fn arbitrary_nonzero_digest() -> WorkflowDigest {
-    loop {
-        let bytes: [u8; 32] = kani::any();
-        if bytes != [0u8; 32] {
-            return WorkflowDigest::from_bytes(bytes);
-        }
-    }
+// A mismatch must differ from [1; 32], not just from zero. Remapping the
+// one equal value to zero preserves every possible mismatching digest.
+fn differing_digest() -> WorkflowDigest {
+    let bytes: [u8; 32] = kani::any();
+    WorkflowDigest::from_bytes(if bytes == [1; 32] { [0; 32] } else { bytes })
 }
 
+// Each slice traversal needs one iteration per entry and one final exit test.
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(4)]
 fn kani_check_action_abi_fail_fast() {
     use crate::recovery::recover::check_action_abi_digests;
     use crate::recovery::types::RecoveryError;
@@ -21,7 +20,7 @@ fn kani_check_action_abi_fail_fast() {
     let a2 = ActionId::new(2);
     let a3 = ActionId::new(3);
     let d_ok = WorkflowDigest::from_bytes([1u8; 32]);
-    let d_bad = arbitrary_nonzero_digest();
+    let d_bad = differing_digest();
 
     let entries: [(ActionId, WorkflowDigest, WorkflowDigest); 3] =
         [(a1, d_ok, d_ok), (a2, d_ok, d_bad), (a3, d_ok, d_bad)];
@@ -40,7 +39,7 @@ fn kani_check_action_abi_fail_fast() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(4)]
 fn kani_check_policy_fail_fast() {
     use crate::recovery::recover::check_policy_digests;
     use crate::recovery::types::RecoveryError;
@@ -49,7 +48,7 @@ fn kani_check_policy_fail_fast() {
     let s2 = StepIdx::new(2);
     let s3 = StepIdx::new(3);
     let d_ok = WorkflowDigest::from_bytes([1u8; 32]);
-    let d_bad = arbitrary_nonzero_digest();
+    let d_bad = differing_digest();
 
     let entries: [(StepIdx, WorkflowDigest, WorkflowDigest); 3] =
         [(s1, d_ok, d_ok), (s2, d_ok, d_bad), (s3, d_ok, d_bad)];
@@ -68,7 +67,7 @@ fn kani_check_policy_fail_fast() {
 }
 
 #[kani::proof]
-#[kani::unwind(3)]
+#[kani::unwind(1)]
 fn kani_check_action_abi_empty() {
     use crate::recovery::recover::check_action_abi_digests;
 
@@ -78,7 +77,7 @@ fn kani_check_action_abi_empty() {
 }
 
 #[kani::proof]
-#[kani::unwind(3)]
+#[kani::unwind(1)]
 fn kani_check_policy_empty() {
     use crate::recovery::recover::check_policy_digests;
 
@@ -122,13 +121,13 @@ fn kani_check_policy_all_match() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(4)]
 fn kani_check_action_abi_mismatch_last() {
     use crate::recovery::recover::check_action_abi_digests;
     use crate::recovery::types::RecoveryError;
 
     let d_ok = WorkflowDigest::from_bytes([1u8; 32]);
-    let d_bad = arbitrary_nonzero_digest();
+    let d_bad = differing_digest();
 
     let entries: [(ActionId, WorkflowDigest, WorkflowDigest); 3] = [
         (ActionId::new(1), d_ok, d_ok),
@@ -150,13 +149,13 @@ fn kani_check_action_abi_mismatch_last() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(4)]
 fn kani_check_policy_mismatch_last() {
     use crate::recovery::recover::check_policy_digests;
     use crate::recovery::types::RecoveryError;
 
     let d_ok = WorkflowDigest::from_bytes([1u8; 32]);
-    let d_bad = arbitrary_nonzero_digest();
+    let d_bad = differing_digest();
 
     let entries: [(StepIdx, WorkflowDigest, WorkflowDigest); 3] = [
         (StepIdx::new(1), d_ok, d_ok),
@@ -177,36 +176,48 @@ fn kani_check_policy_mismatch_last() {
     }
 }
 
+// The original generator covers lengths 0..=19. The array avoids growing a
+// symbolic Vec and 20 iterations cover every element plus the exit check.
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(20)]
 fn kani_check_action_abi_no_panic() {
     use crate::recovery::recover::check_action_abi_digests;
+    use crate::recovery::types::RecoveryError;
 
-    let count: usize = kani::any();
-    let count = count % 20;
-    let mut entries = Vec::new();
-    for _ in 0..count {
-        let action = ActionId::new(kani::any());
-        let expected = arbitrary_nonzero_digest();
-        let found = arbitrary_nonzero_digest();
-        entries.push((action, expected, found));
+    let entries: [(ActionId, WorkflowDigest, WorkflowDigest); 19] = kani::any();
+    let count = kani::any::<usize>() % 20;
+    let slice = &entries[..count];
+    let first = slice
+        .iter()
+        .find(|(_, expected, actual)| expected != actual);
+    match (first, check_action_abi_digests(slice)) {
+        (None, Ok(())) => {}
+        (Some((id, _, _)), Err(RecoveryError::ActionAbiMismatch { action_id })) => {
+            assert_eq!(*id, action_id)
+        }
+        _ => panic!("unexpected first-mismatch decision"),
     }
-    let _ = check_action_abi_digests(&entries);
 }
 
+// The original generator covers lengths 0..=19. The array avoids growing a
+// symbolic Vec and 20 iterations cover every element plus the exit check.
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(20)]
 fn kani_check_policy_no_panic() {
     use crate::recovery::recover::check_policy_digests;
+    use crate::recovery::types::RecoveryError;
 
-    let count: usize = kani::any();
-    let count = count % 20;
-    let mut entries = Vec::new();
-    for _ in 0..count {
-        let step = StepIdx::new(kani::any());
-        let expected = arbitrary_nonzero_digest();
-        let found = arbitrary_nonzero_digest();
-        entries.push((step, expected, found));
+    let entries: [(StepIdx, WorkflowDigest, WorkflowDigest); 19] = kani::any();
+    let count = kani::any::<usize>() % 20;
+    let slice = &entries[..count];
+    let first = slice
+        .iter()
+        .find(|(_, expected, actual)| expected != actual);
+    match (first, check_policy_digests(slice)) {
+        (None, Ok(())) => {}
+        (Some((id, _, _)), Err(RecoveryError::PolicyDigestMismatch { step })) => {
+            assert_eq!(*id, step)
+        }
+        _ => panic!("unexpected first-mismatch decision"),
     }
-    let _ = check_policy_digests(&entries);
 }
