@@ -13,7 +13,7 @@ mod kani_byte_limit_ps006 {
     #[kani::proof]
     fn check_max_payload_nonzero() {
         assert!(matches!(
-            (*ManuallyDrop::new(payload_len_u32(1, MAX_JOURNAL_EVENT_PAYLOAD_BYTES))),
+            *ManuallyDrop::new(payload_len_u32(1, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)),
             Ok(1)
         ));
         assert!(
@@ -28,7 +28,7 @@ mod kani_byte_limit_ps006 {
     fn check_header_len_nonzero() {
         let bytes = [0; crate::constants::RECORD_HEADER_BYTES];
         assert!(
-            matches!((*ManuallyDrop::new(crate::codec::header::header_prefix_for_crc(&bytes))), Ok(prefix) if prefix.len() + 4 == RECORD_HEADER_LEN as usize)
+            matches!(*ManuallyDrop::new(crate::codec::header::header_prefix_for_crc(&bytes)), Ok(prefix) if prefix.len() + 4 == RECORD_HEADER_LEN as usize)
         );
         assert!(
             RECORD_HEADER_LEN > 0,
@@ -68,10 +68,10 @@ mod kani_byte_limit_ps006 {
             panic!("batch limit must fit the wire length")
         };
         assert!(
-            matches!((*ManuallyDrop::new(payload_len_u32(limit as usize, limit))), Ok(n) if n == limit)
+            matches!(*ManuallyDrop::new(payload_len_u32(limit as usize, limit)), Ok(n) if n == limit)
         );
         assert!(matches!(
-            (*ManuallyDrop::new(payload_len_u32(limit as usize + 1, limit))),
+            *ManuallyDrop::new(payload_len_u32(limit as usize + 1, limit)),
             Err(JournalError::PayloadTooLarge { .. })
         ));
         assert_eq!(
