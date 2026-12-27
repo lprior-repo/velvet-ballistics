@@ -1,7 +1,7 @@
 """Run only measured, mutation-tested proofs. Require exact module paths."""
 import csv
-import os
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -20,6 +20,9 @@ with Path("kani-gate.tsv").open() as manifest:
         duration = float(row["seconds"])
         if not math.isfinite(duration) or duration < 0 or row["stubbing"] not in {"yes", "no"}:
             sys.exit(f"invalid proof metadata for {crate} {name}")
+        solver = row["solver"]
+        if solver not in {"default", "z3"}:
+            sys.exit(f"invalid solver for {crate} {name}")
         if (duration < 60) != (sys.argv[1] == "fast"):
             continue
         args = ["scripts/kani-checked.sh", "--lib", "-p", crate, "--all-features",
@@ -28,6 +31,8 @@ with Path("kani-gate.tsv").open() as manifest:
             # try_take returns only a scalar or StepCounterOverflow. An owned
             # vector in any other error variant cannot have a drop iteration.
             args.extend(["--unwind", "1"])
+        if solver == "z3":
+            args.extend(["--solver", "z3"])
         if row["stubbing"] == "yes":
             args.extend(["-Z", "stubbing"])
         selected.append(args)

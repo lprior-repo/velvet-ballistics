@@ -162,13 +162,13 @@ fi
 FAKE
   chmod +x cargo
   export PATH="$tmp:$PATH"
-  printf 'crate\tharness\tseconds\tstubbing\nvb_core\tproof::quick\t59.99\tno\nvb_storage\tproof::slow\t60\tyes\n' > kani-gate.tsv
+  printf 'crate\tharness\tseconds\tstubbing\tsolver\nvb_core\tproof::quick\t59.99\tno\tdefault\nvb_storage\tproof::slow\t60\tyes\tz3\n' > kani-gate.tsv
   python3 "$ROOT/scripts/kani-gate.py" fast || return 1
   python3 "$ROOT/scripts/kani-gate.py" nightly || return 1
-  diff -u <(printf '%s\n' 'kani --lib -p vb_core --all-features --exact --harness proof::quick' 'kani --lib -p vb_storage --all-features --exact -Z stubbing --harness proof::slow') trace || return 1
-  printf 'vb_core\tmissing\t12\tno\n' >> kani-gate.tsv
+  diff -u <(printf '%s\n' 'kani --lib -p vb_core --all-features --exact --harness proof::quick' 'kani --lib -p vb_storage --all-features --exact --solver z3 -Z stubbing --harness proof::slow') trace || return 1
+  printf 'vb_core\tmissing\t12\tno\tdefault\n' >> kani-gate.tsv
   if python3 "$ROOT/scripts/kani-gate.py" fast; then return 1; fi
-  printf 'vb_core\tproof::quick\t59.99\tno\n' >> kani-gate.tsv
+  printf 'vb_core\tproof::quick\t59.99\tno\tdefault\n' >> kani-gate.tsv
   if python3 "$ROOT/scripts/kani-gate.py" nightly; then return 1; fi
   cd "$ROOT" || return 1
   rm -rf "$tmp"
