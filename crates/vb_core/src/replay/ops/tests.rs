@@ -5,7 +5,7 @@ use crate::ids::{
     AccessorIdx, ConstIdx, ExprIdx, ListId, RunId, SlotIdx, StepIdx, SymbolId, WorkflowDigest,
 };
 use crate::limits::MAX_EXPRESSION_STACK;
-use crate::replay::{ReplayError, ReplayExprStack, eval_expr_for_replay};
+use crate::replay::{ReplayError, eval_expr_for_replay};
 use crate::value::{ConstValue, FiniteF64, SlotValue, Taint};
 use crate::value_store::ValueStore;
 use crate::workflow::{
@@ -14,7 +14,8 @@ use crate::workflow::{
     check_expr_stack_bound, node,
 };
 
-use super::{eval_replay_op, pop_i64_pair, pop_pair};
+use super::core::eval_expr_op;
+use super::stack::ExprStack;
 
 fn make_plan(
     nodes: Vec<CompiledNode>,
@@ -98,8 +99,88 @@ fn replay_err_to_core(e: ReplayError) -> CoreError {
     }
 }
 
-include!("tests/expr_stack_and_pop.rs");
-include!("tests/arith_compare_logic.rs");
+/// The production operand stack, with the error type these tests compare.
+struct ReplayExprStack(ExprStack);
+
+impl ReplayExprStack {
+    fn new(capacity: u8) -> Result<Self, ReplayError> {
+        ExprStack::new(capacity)
+            .map(Self)
+            .map_err(ReplayError::Engine)
+    }
+    fn push(&mut self, value: SlotValue) -> Result<(), ReplayError> {
+        self.0.push(value).map_err(ReplayError::Engine)
+    }
+    fn pop(&mut self) -> Result<SlotValue, ReplayError> {
+        self.0.pop().map_err(ReplayError::Engine)
+    }
+    fn push_tainted(&mut self, value: SlotValue, taint: Taint) -> Result<(), ReplayError> {
+        self.0
+            .push_tainted(value, taint)
+            .map_err(ReplayError::Engine)
+    }
+    fn pop_tainted(&mut self) -> Result<(SlotValue, Taint), ReplayError> {
+        self.0.pop_tainted().map_err(ReplayError::Engine)
+    }
+}
+
+/// One operation of the production evaluator. The shared tests below only ask
+/// that a failing operation fails; exact errors are compared on `forward`.
+fn eval_replay_op(
+    plan: &crate::workflow::CompiledWorkflow,
+    run: &RunFrame,
+    store: &mut ValueStore,
+    op: ExprOp,
+    stack: &mut ReplayExprStack,
+    taint: &mut Taint,
+) -> Result<(), ReplayError> {
+    eval_expr_op(plan, run, store, op, &mut stack.0, taint)
+        .map_err(|_| ReplayError::ExpressionEvalFailed { step: run.pc() })
+}
+
 include!("tests/load_and_eval_expr.rs");
 include!("tests/blackhat_mixed_ce003.rs");
 include!("tests/helper_contract_recovery.rs");
+
+#[test]
+fn replay_reports_the_failing_step_and_keeps_an_overflow() -> Result<(), Box<dyn std::error::Error>>
+{
+    for (op, right, ordinary) in [
+        (ExprOp::Div, ConstValue::I64(0), true),
+        (ExprOp::Add, ConstValue::Bool(true), true),
+        (ExprOp::Add, ConstValue::I64(1), false),
+    ] {
+        let expression = make_expr_program(vec![
+            ExprOp::LoadConst(ConstIdx::new(0)),
+            ExprOp::LoadConst(ConstIdx::new(1)),
+            op,
+        ])?;
+        let nodes = vec![
+            node(
+                StepIdx::ZERO,
+                CompiledNodeKind::Nop,
+                None,
+                Some(StepIdx::new(1)),
+            ),
+            node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+        ];
+        let constants = vec![ConstValue::I64(i64::MAX), right];
+        let plan = make_plan(nodes, constants, vec![expression], vec![])?;
+        for step in [StepIdx::new(1), StepIdx::ZERO] {
+            let run = RunFrame::new(RunId::new(1), step, 2, 8)?;
+            let mut store = ValueStore::new();
+            let expected = if ordinary {
+                ReplayError::ExpressionEvalFailed { step }
+            } else {
+                ReplayError::Engine(CoreError::InvalidCompiledWorkflow {
+                    reason: "integer arithmetic overflow",
+                })
+            };
+            check_assert_eq!(
+                eval_expr_for_replay(&plan, &run, &mut store, ExprIdx::new(0)),
+                Err(expected)
+            );
+        }
+    }
+    Ok(())
+}

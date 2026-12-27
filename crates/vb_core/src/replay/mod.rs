@@ -8,13 +8,9 @@ use crate::value_store::ValueStore;
 use crate::workflow::{CompiledNode, CompiledWorkflow};
 
 pub mod choose;
-pub mod expr_stack;
-pub mod helpers;
-pub mod ops;
 pub mod step;
 mod suspension;
 
-pub use expr_stack::ReplayExprStack;
 pub use step::{ReplayAction, SuspensionKind};
 pub use suspension::ReplaySuspensionOutcome;
 
@@ -268,8 +264,6 @@ pub(crate) fn eval_expr_for_replay(
     })
 }
 
-pub use ops::pop_i64_pair;
-pub use ops::pop_pair;
 pub use step::replay_step;
 
 #[cfg(test)]
