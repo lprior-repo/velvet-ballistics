@@ -250,6 +250,7 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_nop::kani_harness_whole_workflow_budget_compute_two_nop_wait_event	507.88	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_nop::kani_harness_whole_workflow_budget_compute_two_nop_wait_until	521.99	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_event::kani_harness_whole_workflow_budget_compute_two_wait_event_ask	369.11	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_event::kani_harness_whole_workflow_budget_compute_two_wait_event_do	657.92	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_event::kani_harness_whole_workflow_budget_compute_two_wait_event_finish	524.68	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_event::kani_harness_whole_workflow_budget_compute_two_wait_event_nop	501.58	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_event::kani_harness_whole_workflow_budget_compute_two_wait_event_wait_until	426.33	yes	default
