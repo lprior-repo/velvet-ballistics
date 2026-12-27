@@ -76,8 +76,11 @@ vb_core	ids::kani_id_bounds::step_idx_as_usize_returns_usize_from_u16	110.27	no	
 vb_core	ids::kani_shard_index_bounds::shard_index_bounded	316.48	no	default
 vb_core	ids::kani_shard_index_bounds::shard_index_cover_boundaries	144.67	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_add_word_matches_rust_checked_add_for_all_u64	232.55	no	default
+vb_core	kani_budget_arithmetic_refinement::tla_budget_field_widths_match_rust_domains	196.8	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_sub_word_matches_rust_checked_sub_for_all_u64	194.84	no	default
+vb_core	kani_budget_arithmetic_refinement::tla_word_order_matches_rust_u64_order	191.58	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_word_round_trips_all_rust_u64_values	180.13	no	default
+vb_core	kani_capability_harnesses::kani_capability_harnesses::capability_name_action_mismatch_rejected	145.35	no	default
 vb_core	kani_capability_harnesses::kani_capability_harnesses::capability_name_empty_grant_rejected	124.54	no	default
 vb_core	kani_capability_harnesses::kani_capability_harnesses::capability_name_grants_exact_match_case	143.24	no	default
 vb_core	kani_capability_harnesses::kani_capability_harnesses::capability_name_grants_harness	168.38	no	default
@@ -92,6 +95,8 @@ vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_e
 vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no	default
 vb_core	kani_idempotency_gates::kani_verify_idempotency_missing_key	216.3	no	default
 vb_core	kani_index_access::kani_read_slot_out_of_bounds	240.0	no	default
+vb_core	kani_index_access::kani_slot_idx_valid	107.64	no	default
+vb_core	kani_index_access::kani_step_idx_valid	161.62	no	default
 vb_core	kani_step_budget::kani_sub_dim_max_minus_max	227.32	no	default
 vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no	default
 vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no	default
@@ -266,6 +271,7 @@ vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_mismatch_last	224.5
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_all_match	117.32	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_empty	551.02	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	111.7	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_mismatch_last	182.42	no	default
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	159.68	no	default
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_zero_step	57.3	no	default
 vb_storage	kani_hydrate_proofs::kani_events_preconditions_empty	84.38	no	default
