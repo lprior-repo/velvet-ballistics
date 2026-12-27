@@ -5,6 +5,7 @@ use crate::RuntimeError;
 use crate::shard::tests::{ResumeDecision, resume_decision};
 use crate::shard::types::{RunAggregate, RunState, RuntimeEvent, RuntimeState};
 use indexmap::IndexMap;
+use kani_support::fixed_random_state;
 use vb_core::ids::RunId;
 
 // These are the state predicates passed by Shard::handle_resume after its
@@ -120,7 +121,7 @@ fn kani_resume_apply_state_transitions() {
 
 // Kani #5101: fixed keys do not establish iteration-order independence.
 #[kani::proof]
-#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn kani_terminal_membership_cannot_coexist_with_runtime_state() {
     let mut aggregate = RunAggregate::new();
     let run = RunId::new(kani::any());
@@ -147,7 +148,7 @@ fn kani_terminal_membership_cannot_coexist_with_runtime_state() {
 
 // Kani #5101: fixed keys do not establish iteration-order independence.
 #[kani::proof]
-#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn kani_failed_runtime_state_insert_rejected() {
     let mut aggregate = RunAggregate::new();
     let run = RunId::new(kani::any());
