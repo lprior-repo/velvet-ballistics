@@ -17,3 +17,6 @@ pub mod gate_08_verus_proof;
 
 #[cfg(kani)]
 mod kani_gate_08_single;
+
+#[cfg(kani)]
+mod kani_schema;
