@@ -19,7 +19,7 @@ use vb_ipc::{IpcCommand, IpcPayload, SubmitRunPayload};
 use vb_storage::{FjallJournal, JournalEvent};
 
 const TWO_LOOPS: &str = "version: velvet-ballistics/v1
-name: parallel
+name: parallel_sums
 when: {manual: {}}
 vars: {xs: [3, 5, 7, 11]}
 steps:
@@ -37,12 +37,12 @@ steps:
     ask: {prompt: '$subtotal'}
   - id: second
     for_each:
-      input: '$step.first'
+      input: '$vars.xs'
       variable: again
       at_once: 3
       steps:
         - id: add
-          set: {output: added, value: '$again + 1'}
+          set: {output: added, value: '$again + $step.subtotal'}
   - id: total
     set: {output: total, value: 'sum($step.second)'}
   - id: done
@@ -50,7 +50,7 @@ steps:
 ";
 
 const ONE_LOOP: &str = "version: velvet-ballistics/v1
-name: parallel
+name: parallel_sums
 when: {manual: {}}
 vars: {xs: [3, 5, 7, 11]}
 steps:
@@ -175,8 +175,8 @@ fn parallel_loops_run_over_the_socket_and_survive_a_kill_between_them() -> TestR
     check_condition!(finished.starts_with(&crashed));
     check_condition!(result(&crashed).is_err());
     check_condition!(started(&finished) > started(&crashed));
-    // (3 + 5 + 7 + 11) * 2 and one more for each of the four items.
-    check_assert_eq!(result(&finished)?, SlotValue::I64(56));
+    // The first loop gives (3 + 5 + 7 + 11) * 2 = 52, the second 26 + 4 * 52.
+    check_assert_eq!(result(&finished)?, SlotValue::I64(234));
     fixture.finish()
 }
 
@@ -213,7 +213,9 @@ fn run_compiled_runs_a_parallel_loop() -> TestResult {
         "--input-bin".as_ref(),
         input.as_ref(),
         "--durability".as_ref(),
-        "none".as_ref(),
+        "strict".as_ref(),
+        "--db".as_ref(),
+        dir.path().join("compiled.db").as_ref(),
     ])?;
     let expected = vb(&[
         "run".as_ref(),
@@ -221,9 +223,15 @@ fn run_compiled_runs_a_parallel_loop() -> TestResult {
         "--input-bin".as_ref(),
         input.as_ref(),
         "--durability".as_ref(),
-        "none".as_ref(),
+        "strict".as_ref(),
+        "--db".as_ref(),
+        dir.path().join("source.db").as_ref(),
     ])?;
     check_assert_eq!(printed, expected);
-    check_condition!(printed.contains("52"), "{printed}");
+    for name in ["compiled.db", "source.db"] {
+        let journal = FjallJournal::open(&dir.path().join(name), None)?;
+        let events = journal.events_for_run_full(RunId::new(1))?;
+        check_assert_eq!(result(&events)?, SlotValue::I64(52));
+    }
     Ok(())
 }

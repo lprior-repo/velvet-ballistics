@@ -164,6 +164,12 @@ fn an_action_in_an_error_handler_does_not_repeat_the_key_of_the_failed_action() 
         submit(&mut runtime, workflow)?;
         let failed = ticket(&runtime)?;
         fail(&mut runtime, ActionFailureCode::Timeout)?;
+        for _ in 0..8 {
+            if runtime.lookup_pending_action_ticket(RUN, 1).is_some() {
+                break;
+            }
+            runtime.tick_all()?;
+        }
         let backup = ticket(&runtime)?;
         try_assert_eq!(
             (backup.action, backup.seq, backup.run_attempt),
