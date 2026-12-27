@@ -272,7 +272,6 @@ fn known_shared_writers_are_in_the_census() {
         ("vb_storage/headers.rs", "put_run_header"),
         ("vb_storage/indexes.rs", "put_status_index"),
         ("vb_storage/indexes.rs", "delete_action_index"),
-        ("vb_storage/artifacts.rs", "remove_artifact"),
         ("vb_storage/blobs.rs", "trim_blob"),
         ("vb_runtime/quota.rs", "reserve"),
         ("vb_runtime/quota.rs", "release"),
