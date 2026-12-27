@@ -31,7 +31,16 @@ fn check_length(len: u32, max: u32) {
     }
 }
 
+// The 56-byte CRC input splits into at most seven leading bytes,
+// seven aligned u64 words and seven trailing bytes. Each loop
+// needs at most seven visits plus its exit check.
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_payload_len_within_max() {
     let len: u32 = kani::any();
     let max: u32 = kani::any();
@@ -57,13 +66,25 @@ fn kani_record_payload_len_exactly_over_max() {
     }
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_payload_len_exactly_at_max() {
     let max = kani::any();
     check_length(max, max);
 }
 
+// Kani #2. Select software CRC32C without executing CPUID assembly.
 #[kani::proof]
+#[cfg_attr(
+    target_arch = "x86_64",
+    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+)]
+#[kani::unwind(8)]
 fn kani_record_payload_len_rejects_nonzero_when_max_zero() {
     check_length(kani::any(), 0);
 }
