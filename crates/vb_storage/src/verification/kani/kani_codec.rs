@@ -10,7 +10,16 @@ use crate::{
 const MAX_PAYLOAD_LEN: u32 = 1024;
 const EXPECTED_MAGIC: u32 = 0x5642_4A45;
 
+// An incomplete header must fail before CRC32C hardware dispatch. A call
+// fails the proof. Checksum and successful decode proofs use the real CRC.
+fn unexpected_checksum(_: &[u8]) -> u32 {
+    panic!("CRC32C reached before header validation completed")
+}
+
 #[kani::proof]
+#[kani::stub(crc32c::crc32c, unexpected_checksum)]
+// The empty input fails at slice.get(), before any loop or owned error.
+#[kani::unwind(1)]
 fn kani_truncated_header_zero_bytes() {
     let header: &[u8] = &[];
     let result = decode_record_header(header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
