@@ -50,6 +50,12 @@ impl<'a> Executed<'a> {
                     row.key, row.test
                 ));
             }
+            if row.is_unmeasured() && functions.iter().any(|f| self.ran(&row.test, f)) {
+                return Err(format!(
+                    "census row {} was measured, so it is bound",
+                    row.key
+                ));
+            }
             used = used.saturating_add(ran);
         }
         let listed: usize = self.by_replay.values().map(BTreeSet::len).sum();

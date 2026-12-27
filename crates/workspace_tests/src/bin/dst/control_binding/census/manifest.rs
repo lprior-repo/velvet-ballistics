@@ -6,6 +6,9 @@ use std::path::Path;
 pub(super) enum Class {
     /// A model describes these functions and a replay runs some of them.
     Bound,
+    /// A row names a model and a replay, and nobody has measured yet which of these
+    /// functions the replay runs. They count as uncovered until then.
+    Unmeasured,
     /// No state of a run changes here; the reason says why.
     Excluded,
     /// State changes here and nothing checks it against a model.
@@ -27,6 +30,15 @@ impl Row {
         self.class == Class::Bound
     }
 
+    /// Whether the row names a model and a replay.
+    pub(super) fn claims_a_replay(&self) -> bool {
+        matches!(self.class, Class::Bound | Class::Unmeasured)
+    }
+
+    pub(super) fn is_unmeasured(&self) -> bool {
+        self.class == Class::Unmeasured
+    }
+
     pub(super) fn is_excluded(&self) -> bool {
         self.class == Class::Excluded
     }
@@ -45,6 +57,7 @@ pub(super) fn parse(text: &str) -> Result<Vec<Row>, String> {
         };
         let class = match class {
             "bound" => Class::Bound,
+            "unmeasured" => Class::Unmeasured,
             "excluded" => Class::Excluded,
             "uncovered" => Class::Uncovered,
             other => return Err(format!("census row {key} has unknown class {other}")),
@@ -69,7 +82,7 @@ pub(super) fn parse(text: &str) -> Result<Vec<Row>, String> {
 
 pub(super) fn validate(root: &Path, rows: &[Row], required: &str) -> Result<(), String> {
     for row in rows {
-        if row.bound() {
+        if row.claims_a_replay() {
             let known = ["specs/tla", "specs"]
                 .iter()
                 .any(|dir| root.join(dir).join(format!("{}.tla", row.tla)).is_file());
@@ -193,8 +206,9 @@ pub(super) fn mutators(root: &Path) -> Result<Vec<(String, String)>, String> {
 pub(super) fn render(rows: &[Row], assigned: &[Vec<&str>]) -> String {
     let mut text = String::new();
     for (row, ids) in rows.iter().zip(assigned) {
-        let (class, tla, test, reason) = if row.bound() {
-            ("bound", row.tla.as_str(), row.test.as_str(), "-")
+        let (class, tla, test, reason) = if row.claims_a_replay() {
+            let class = if row.bound() { "bound" } else { "unmeasured" };
+            (class, row.tla.as_str(), row.test.as_str(), "-")
         } else {
             (
                 if row.is_excluded() {

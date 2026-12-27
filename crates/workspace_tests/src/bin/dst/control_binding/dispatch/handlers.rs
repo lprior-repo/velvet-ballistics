@@ -1,4 +1,5 @@
 mod borrowed;
+mod callbacks;
 mod gate_sites;
 
 use super::super::source::{excluded, scan};
@@ -11,14 +12,6 @@ use syn::{
     BinOp, Expr, ImplItem, Item, Type,
     visit::{self, Visit},
 };
-
-/// Methods that run a closure of their caller on the shard, and the name of that
-/// parameter. The calls in the closure count for the caller.
-const APPENDERS: [(&str, &str); 3] = [
-    ("settle_delivery", "apply"),
-    ("fail_gate_run", "append_failure"),
-    ("commit_failure_plan", "append"),
-];
 
 pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSet<String>, String> {
     let mut methods = BTreeMap::new();
@@ -37,6 +30,7 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
         collect_methods(items, &mut methods)
     })?;
     check_schedule(&methods)?;
+    callbacks::check(&methods)?;
     let mut rows = BTreeSet::new();
     let mut pending = Vec::new();
     for route in routes.iter() {
@@ -62,24 +56,27 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
             ] => continue,
             _ => return Err(format!("invalid shard route: {route}")),
         };
-        let (model, replay) = obligation(command)?;
-        if !include_str!("../../required.txt")
-            .lines()
-            .any(|line| line == replay)
-        {
-            return Err(format!("{model} replay not required: {replay}"));
-        }
-        let replay = replay
-            .rsplit_once("::")
-            .ok_or("unqualified handler replay")?
-            .1;
         for method in [first, second] {
             if method == "None" {
                 continue;
             }
+            let (model, replay) = obligation(command, method)?;
+            if !include_str!("../../required.txt")
+                .lines()
+                .any(|line| line == replay)
+            {
+                return Err(format!("{model} replay not required: {replay}"));
+            }
+            let replay = replay
+                .rsplit_once("::")
+                .ok_or("unqualified handler replay")?
+                .1;
             let controls = if method == "SetShuttingDown" {
                 graph.insert("ShardHandlerNode\tset_shutting_down\tcontrol.shutting_down = true; return Ok(false)".into());
                 "set_shutting_down"
+            } else if matches!(method, "settle_delivery" | "deliver_bound_gate_decision") {
+                pending.push(method.to_owned());
+                "exact_body"
             } else {
                 pending.push(method.to_owned());
                 methods
@@ -109,7 +106,7 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
         }
         graph.insert(format!("ShardHandlerNode\t{caller}\t{}", method.digest));
         for handoff in &method.calls.handoffs {
-            if APPENDERS.contains(&(caller.as_str(), handoff.as_str())) {
+            if caller == "commit_gate_failure" && handoff == "append_pair" {
                 continue;
             }
             let callee = helpers.resolve(handoff)?;
@@ -129,6 +126,10 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
 
 fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
     for (name, effects) in [
+        (
+            "resume_and_drive",
+            "append_resumed_event__try__drive_run__observe_resume_drive_result__try__Resumed__ResumeResult__Ok",
+        ),
         ("apply_awaiting_action", "commit_awaiting_action"),
         (
             "commit_journaled_action",
@@ -153,10 +154,10 @@ fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
     ] {
         let actual = methods
             .get(name)
-            .ok_or_else(|| format!("missing JournalBeforeDispatch::{name}"))?;
+            .ok_or_else(|| format!("missing handler {name}"))?;
         if actual.controls != effects {
             return Err(format!(
-                "unbound JournalBeforeDispatch::{name}: {}",
+                "unbound order of effects in {name}: {}",
                 actual.controls
             ));
         }
@@ -167,7 +168,10 @@ fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
     Ok(())
 }
 
-fn obligation(command: &str) -> Result<(&'static str, &'static str), String> {
+fn obligation(command: &str, method: &str) -> Result<(&'static str, &'static str), String> {
+    if command == "IpcCancel" || method == "deliver_bound_gate_decision" {
+        return Ok(("DeliverySettlement", super::settlement::REPLAY));
+    }
     Ok(match command {
         "Submit"
         | "SubmitPrePersisted"
@@ -204,10 +208,6 @@ fn obligation(command: &str) -> Result<(&'static str, &'static str), String> {
         "AskAnswered" | "IpcAskAnswered" => (
             "AskCommit",
             "shard::lifecycle::tests::handle_ask_answer_batch_append_failures_leave_no_partial_rows",
-        ),
-        "IpcCancel" => (
-            "DeliverySettlement",
-            "shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements",
         ),
         "ActivateOwnedSubmission" => (
             "OwnedActivation",
@@ -292,7 +292,10 @@ impl Method {
     fn from_fn(method: &syn::ImplItemFn) -> Self {
         let mut controls = Controls::default();
         controls.visit_block(&method.block);
-        let mut calls = Calls::default();
+        let mut calls = Calls {
+            callbacks: callbacks::parameters(&method.sig),
+            ..Calls::default()
+        };
         calls.visit_block(&method.block);
         Self {
             controls: controls.events.join("__"),
@@ -308,8 +311,8 @@ struct Calls {
     opaque: Option<String>,
     borrowed: Option<String>,
     aliases: Vec<String>,
-    closures: Vec<String>,
     handoffs: BTreeSet<String>,
+    callbacks: Vec<callbacks::Callback>,
 }
 
 impl Calls {
@@ -344,18 +347,15 @@ impl Calls {
 
 impl<'ast> Visit<'ast> for Calls {
     fn visit_block(&mut self, block: &'ast syn::Block) {
-        let scope = self.aliases.len();
+        let scope = (self.aliases.len(), self.callbacks.len());
         visit::visit_block(self, block);
-        self.aliases.truncate(scope);
+        self.aliases.truncate(scope.0);
+        self.callbacks.truncate(scope.1);
     }
 
     fn visit_local(&mut self, local: &'ast syn::Local) {
         visit::visit_local(self, local);
-        if let (Some(init), syn::Pat::Ident(name)) = (&local.init, &local.pat)
-            && matches!(&*init.expr, Expr::Closure(_))
-        {
-            self.closures.push(name.ident.to_string());
-        }
+        self.local_closure(local);
         if let Some(init) = &local.init
             && self.shard(&init.expr)
         {
@@ -377,7 +377,7 @@ impl<'ast> Visit<'ast> for Calls {
                     Some(owner) => {
                         self.handoff(&format!("{}__{}", owner.ident, f.ident), &call.args)
                     }
-                    None if self.closures.iter().any(|name| f.ident == name) => {}
+                    None if self.calls_back(&f.ident.to_string()) => {}
                     None => self.handoff(&f.ident.to_string(), &call.args),
                 }
             }
@@ -387,42 +387,24 @@ impl<'ast> Visit<'ast> for Calls {
         visit::visit_expr_call(self, call);
     }
 
+    fn visit_expr_closure(&mut self, closure: &'ast syn::ExprClosure) {
+        let scope = self.aliases.len();
+        self.closure_aliases(closure);
+        visit::visit_expr_closure(self, closure);
+        self.aliases.truncate(scope);
+    }
+
     fn visit_expr_if(&mut self, branch: &'ast syn::ExprIf) {
         if !excluded(&branch.attrs) {
             visit::visit_expr_if(self, branch);
         }
     }
-
-    /// A closure that takes the shard itself: what it calls on it counts here.
-    fn visit_expr_closure(&mut self, closure: &'ast syn::ExprClosure) {
-        let scope = self.aliases.len();
-        if let Some(syn::Pat::Type(shard)) = closure.inputs.first()
-            && (*shard.ty == syn::parse_quote!(&mut Self)
-                || *shard.ty == syn::parse_quote!(&mut Shard))
-        {
-            match &*shard.pat {
-                syn::Pat::Ident(name) => self.aliases.push(name.ident.to_string()),
-                _ => self.opaque = Some("destructured shard closure".into()),
-            }
-        }
-        visit::visit_expr_closure(self, closure);
-        self.aliases.truncate(scope);
-    }
-
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         let scope = self.aliases.len();
         if self.shard(&call.receiver) {
             self.targets.insert(call.method.to_string());
-            if APPENDERS.iter().any(|(owner, _)| call.method == *owner) {
-                if let Some(Expr::Closure(c)) = call.args.last()
-                    && let Some(syn::Pat::Ident(i)) = c.inputs.first()
-                {
-                    self.aliases.push(i.ident.to_string());
-                } else if !matches!(call.args.last(), Some(Expr::Path(p))
-                    if self.closures.iter().any(|name| p.path.is_ident(name)))
-                {
-                    self.opaque = Some("unbound failure append".into());
-                }
+            if callbacks::takes(&call.method.to_string()) {
+                self.callback_argument(call.args.last());
             }
         }
         self.handoff(&call.method.to_string(), &call.args);
@@ -484,23 +466,21 @@ impl<'ast> Visit<'ast> for Calls {
     }
 }
 
-/// The whole pattern of a match arm as one word, so that an arm which moves,
-/// changes or disappears changes the row.
-fn case_name(pattern: &syn::Pat) -> String {
-    let text = pattern.to_token_stream().to_string();
-    let words = text
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|word| !word.is_empty());
-    std::iter::once("case")
-        .chain(words)
-        .collect::<Vec<_>>()
-        .join("_")
-}
-
 #[derive(Default)]
 struct Controls {
     events: Vec<String>,
     in_guard: bool,
+}
+
+/// The words of a match pattern, so that two arms cannot change places unseen.
+fn arm_name(pattern: &syn::Pat) -> String {
+    pattern
+        .to_token_stream()
+        .to_string()
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join("_")
 }
 
 impl Controls {
@@ -539,7 +519,7 @@ impl<'ast> Visit<'ast> for Controls {
                         } else if arm.pat == syn::parse_quote!(Some(_) | None) {
                             "other_or_missing".into()
                         } else {
-                            case_name(&arm.pat)
+                            format!("arm_{}", arm_name(&arm.pat))
                         });
                     if let Some((_, guard)) = &arm.guard {
                         self.guard(guard);

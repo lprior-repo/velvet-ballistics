@@ -149,7 +149,7 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     decoder::check(root)?;
     body::check(root)?;
     let bindings = census::bindings(root)?;
-    transition_ids::check(root, &bindings)?;
+    transition_ids::check(root, &bindings, &census::unmeasured_models()?)?;
     let fixture = fs::read_to_string(&fixture_path)
         .map_err(|error| format!("cannot read {}: {error}", fixture_path.display()))?;
     let expected = expected_domain(&domains)?;

@@ -170,7 +170,6 @@ recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_
 recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	vb_storage/recovery/replay/core.rs::replay_events_with_schedule_requirement
 runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/runtime.rs::RuntimePendingBoundaryTotals::add_shard
 runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::tick
-runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::tick_inner
 runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/types/command_queue.rs::ShardCommandQueue::lock_or_recover
 runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/types/command_queue_quota.rs::PendingQueueIndexes < '_ >::remove_command
 runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/types/command_queue_quota.rs::PendingQueueIndexes < '_ >::remove_pending

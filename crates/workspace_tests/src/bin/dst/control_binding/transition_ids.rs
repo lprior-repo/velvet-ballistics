@@ -156,8 +156,24 @@ fn validate(
     Ok(())
 }
 
-pub(super) fn check(root: &Path, production: &[Binding]) -> Result<(), String> {
-    let actions = parse_action_bindings(ACTION_BINDINGS)?;
+/// `unmeasured` names models that a census row claims and nobody measured yet.
+/// Their actions must exist, but no transition is bound to them.
+pub(super) fn check(
+    root: &Path,
+    production: &[Binding],
+    unmeasured: &BTreeSet<String>,
+) -> Result<(), String> {
+    let mut actions = parse_action_bindings(ACTION_BINDINGS)?;
+    let measured: BTreeSet<&str> = production.iter().map(|b| b.model.as_str()).collect();
+    for model in unmeasured {
+        if measured.contains(model.as_str()) {
+            continue;
+        }
+        let action = actions
+            .remove(model)
+            .ok_or_else(|| format!("unmeasured model {model} has no TLA action binding"))?;
+        require_next_action(root, model, &action)?;
+    }
     let entries = registry(root, production, &actions)?;
     validate(root, production, &entries, &actions, VERIFICATION_SET)
 }

@@ -52,8 +52,17 @@ pub(super) fn bindings(root: &Path) -> Result<Vec<Binding>, String> {
     Ok(bindings)
 }
 
+/// The models that rows name whose replays nobody has measured yet.
+pub(super) fn unmeasured_models() -> Result<BTreeSet<String>, String> {
+    Ok(parse(CENSUS)?
+        .into_iter()
+        .filter(manifest::Row::is_unmeasured)
+        .map(|row| row.tla)
+        .collect())
+}
+
 /// How many state-changing functions have a replay that runs them, how many
-/// have none, and how many are excluded with a reason.
+/// have none or none that was measured, and how many are excluded with a reason.
 pub(super) fn counts(root: &Path) -> Result<String, String> {
     let bound = bindings(root)?;
     let covered: BTreeSet<&str> = bound.iter().map(|b| b.source_id.as_str()).collect();
@@ -65,12 +74,18 @@ pub(super) fn counts(root: &Path) -> Result<String, String> {
         .filter(|(row, _)| row.is_excluded())
         .map(|(_, functions)| functions.len())
         .sum();
+    let unmeasured: usize = rows
+        .iter()
+        .zip(assign(&rows, &ids)?)
+        .filter(|(row, _)| row.is_unmeasured())
+        .map(|(_, functions)| functions.len())
+        .sum();
     let uncovered = ids
         .len()
         .saturating_sub(covered.len())
         .saturating_sub(excluded);
     Ok(format!(
-        "covered\t{}\nuncovered\t{uncovered}\nexcluded\t{excluded}\n",
+        "covered\t{}\nuncovered\t{uncovered}\nof these unmeasured\t{unmeasured}\nexcluded\t{excluded}\n",
         covered.len()
     ))
 }
@@ -82,7 +97,7 @@ pub(super) fn claims(root: &Path) -> Result<String, String> {
     let ids = mutators(root)?;
     let mut text = String::new();
     for (row, functions) in rows.iter().zip(assign(&rows, &ids)?) {
-        for function in functions.into_iter().filter(|_| row.bound()) {
+        for function in functions.into_iter().filter(|_| row.claims_a_replay()) {
             text.push_str(&format!("{}\t{function}\n", row.test));
         }
     }

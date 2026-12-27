@@ -285,7 +285,9 @@ kernel_mutant recovered_attempt vb_runtime/src/runtime/recovery_product/attempt_
 kernel_mutant generation_range vb_runtime/src/shard/generation_range.rs \
     'Some((base, base.checked_add(width)?))' 'Some((base, base.checked_add(width)?.saturating_add(1)))' 'two shards share a timer generation'
 kernel_mutant retry_tail vb_runtime/src/runtime/retry_recovery/validation/tail_kernel.rs \
-    '(Phase::Waited, TailRow::ActionScheduled) => Some(Phase::Scheduled),' '(Phase::Waited | Phase::Scheduled, TailRow::ActionScheduled) => Some(Phase::Scheduled),' 'one timer schedules two attempts'
+    $'(Phase::Waited, TailRow::ActionScheduled) => Some(Phase::Scheduled),\n        _ => None,\n    }\n}' \
+    $'(Phase::Waited | Phase::Scheduled, TailRow::ActionScheduled) => Some(Phase::Scheduled),\n        _ => None,\n    }\n}' \
+    'one timer schedules two attempts'
 kernel_mutant append_baseline vb_storage/src/journal/append_baseline.rs \
     'Some(first) if first < snapshot => first,' 'Some(_) => 0,' 'a removed row can be written again'
 kernel_mutant replay_attempt vb_storage/src/recovery/replay/attempt_kernel.rs \

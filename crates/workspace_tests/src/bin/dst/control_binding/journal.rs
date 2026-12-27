@@ -7,6 +7,18 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     let events = enum_variants(&parse_source(root, path)?, "JournalEvent", &root.join(path))?;
     let replay = parse_source(root, "crates/vb_storage/src/recovery/replay/core.rs")?;
     let routes = dispatch(&replay, &events)?;
+    step_order(&replay)?;
+    let mut loose = replay.clone();
+    for item in &mut loose.items {
+        if let Item::Fn(f) = item
+            && f.sig.ident == "replay_step_started_event"
+        {
+            f.block.stmts.remove(1);
+        }
+    }
+    if step_order(&loose).is_ok() {
+        return Err("a step outside the plan was not refused and escaped detection".into());
+    }
     let path = root.join("crates/vb_storage/tests/fixtures/journal_projection.txt");
     let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     compare(&text, &routes)?;
@@ -21,6 +33,34 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
         return Err("missing ticket or ignored completion escaped detection".into());
     }
     Ok(())
+}
+
+/// The order of steps follows specs/tla/ReplayOrder.tla.
+fn step_order(file: &syn::File) -> Result<(), String> {
+    let expected: syn::Block = parse_quote!({
+        let diverges = match (order, last_step) {
+            (StepOrder::Monotonic, None) => false,
+            (StepOrder::Plan(plan), None) => step != plan.entry(),
+            (StepOrder::Monotonic, Some(_)) => replay_step_order_diverges(last_step, step),
+            (StepOrder::Plan(plan), Some(previous)) => {
+                !plan_step_transition_allowed(plan, previous, step)
+            }
+        };
+        if diverges {
+            let detail = step_divergence_detail(step, last_step);
+            return Err(RecoveryError::ReplayDivergence { step, detail });
+        }
+        Ok(Some(step))
+    });
+    let found = file.items.iter().any(|item| {
+        matches!(item, Item::Fn(f)
+        if f.sig.ident == "replay_step_started_event" && f.attrs.is_empty() && *f.block == expected)
+    });
+    if found {
+        Ok(())
+    } else {
+        Err("unbound step order in replay_step_started_event".into())
+    }
 }
 
 fn compare(text: &str, routes: &BTreeMap<&str, &str>) -> Result<(), String> {

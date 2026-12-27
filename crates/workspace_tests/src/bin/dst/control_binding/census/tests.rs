@@ -171,6 +171,20 @@ fn a_bound_row_needs_a_function_that_its_replay_was_seen_to_run() {
 }
 
 #[test]
+fn an_unmeasured_row_names_a_model_and_covers_nothing() {
+    let text = "vb_a/x.rs\tunmeasured\tScalarDrive\treplay\t-\t1\t0";
+    let rows = rows(text);
+    let assigned = vec![vec!["vb_a/x.rs::f"]];
+    assert!(rows.iter().all(|row| row.is_unmeasured() && !row.bound()));
+    let ledger = format!("measured\t{COMMIT}\n");
+    let none = Executed::parse(&ledger).expect("ledger");
+    assert_eq!(none.verify(&rows, &assigned), Ok(()));
+    let ledger = format!("{ledger}replay\tvb_a/x.rs::f\n");
+    let some = Executed::parse(&ledger).expect("ledger");
+    assert!(some.verify(&rows, &assigned).is_err());
+}
+
+#[test]
 fn a_ledger_names_its_commit_and_repeats_nothing() {
     assert!(Executed::parse("replay\ta/x.rs::f\n").is_err());
     assert!(Executed::parse("measured\tmain\n").is_err());
