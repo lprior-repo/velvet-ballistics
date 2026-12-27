@@ -8,9 +8,12 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_diagnostic_constructor_consistency() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // Every registered entry is reachable without a second registry traversal.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let entry = &CODE_REGISTRY[i];
             if let Some(sym) = SymbolicCode::from_static(entry.symbolic) {
                 let diagnostic = Diagnostic::new(
@@ -46,9 +49,12 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_diagnostic_no_mismatch() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // Every registered entry is reachable without a second registry traversal.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let entry = &CODE_REGISTRY[i];
             if let Some(sym) = SymbolicCode::from_static(entry.symbolic) {
                 let diagnostic = Diagnostic::new(
