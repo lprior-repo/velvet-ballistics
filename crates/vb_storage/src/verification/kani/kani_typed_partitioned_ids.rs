@@ -12,38 +12,28 @@ use vb_core::{ActionId, RunId, SeqNo, StepIdx, WorkflowId};
 
 #[derive(Clone, Copy, kani::Arbitrary)]
 struct SymbolicKeyInputs {
-    run_hi: u16,
-    run_lo: u16,
-    seq_hi: u16,
-    seq_lo: u16,
-    workflow_raw: u16,
-    action_raw: u8,
-    step_raw: u8,
+    run: u64,
+    seq: u64,
+    workflow_raw: u32,
+    action_raw: u16,
+    step_raw: u16,
 }
 
 #[derive(Clone, Copy, kani::Arbitrary)]
 struct SymbolicRecordKindInput {
-    record_kind_raw: u8,
+    record_kind_raw: u16,
 }
 
 fn unknown_record_kind(kind: u16) -> bool {
-    !matches!(kind, 1 | 2 | 3 | 10..=29 | 30..=35 | 40 | 50)
-}
-
-fn run_raw(inputs: SymbolicKeyInputs) -> u64 {
-    (u64::from(inputs.run_hi) << 16) | u64::from(inputs.run_lo)
-}
-
-fn seq_raw(inputs: SymbolicKeyInputs) -> u64 {
-    (u64::from(inputs.seq_hi) << 16) | u64::from(inputs.seq_lo)
+    !matches!(kind, 1..=4 | 10..=51 | 54..=56)
 }
 
 fn assert_key_contracts(inputs: SymbolicKeyInputs) {
-    let run_value = run_raw(inputs);
-    let seq_value = seq_raw(inputs);
-    let workflow_value = u32::from(inputs.workflow_raw);
-    let action_value = u16::from(inputs.action_raw);
-    let step_value = u16::from(inputs.step_raw);
+    let run_value = inputs.run;
+    let seq_value = inputs.seq;
+    let workflow_value = inputs.workflow_raw;
+    let action_value = inputs.action_raw;
+    let step_value = inputs.step_raw;
 
     let run = RunId::new(run_value);
     let seq = EventSeq::new(seq_value);
@@ -81,10 +71,12 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
     }
     match keys::run_event_key(run, seq) {
         Ok(key) => {
+            assert_ne!(seq_value, u64::MAX);
             assert!(key[0] == PREFIX_RUN_EVENT);
             assert!(key[1..9] == run_value.to_be_bytes());
             assert!(key[9..17] == seq_value.to_be_bytes());
         }
+        Err(crate::JournalError::SequenceOverflow) => assert_eq!(seq_value, u64::MAX),
         Err(_) => assert!(false),
     }
     match keys::index_workflow_key(workflow, run) {
@@ -114,20 +106,18 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
 #[kani::proof]
 fn vb_eepg_typed_partitioned_ids() {
     let inputs: SymbolicKeyInputs = kani::any();
-    kani::assume(run_raw(inputs) != 0);
     assert_key_contracts(inputs);
 }
 
 #[kani::proof]
 fn vb_eepg_typed_partitioned_ids_zero_run_rejection() {
     let mut inputs: SymbolicKeyInputs = kani::any();
-    inputs.run_hi = 0;
-    inputs.run_lo = 0;
+    inputs.run = 0;
     assert_key_contracts(inputs);
 }
 
 fn assert_record_kind_contract(input: SymbolicRecordKindInput) {
-    let kind = u16::from(input.record_kind_raw);
+    let kind = input.record_kind_raw;
     assert!(is_known_record_kind(kind) != unknown_record_kind(kind));
     if unknown_record_kind(kind) {
         assert!(unknown_record_kind_value(kind) == Some(kind));
@@ -151,7 +141,11 @@ fn vb_eepg_record_kind_contracts() {
 #[kani::proof]
 fn vb_eepg_unknown_record_kind_error_contract() {
     let input: SymbolicRecordKindInput = kani::any();
-    let kind = u16::from(input.record_kind_raw);
-    kani::assume(unknown_record_kind(kind));
-    assert!(unknown_record_kind_value(kind) == Some(kind));
+    let kind = input.record_kind_raw;
+    let result = unknown_record_kind_value(kind);
+    if unknown_record_kind(kind) {
+        assert_eq!(result, Some(kind));
+    } else {
+        assert!(result.is_none());
+    }
 }
