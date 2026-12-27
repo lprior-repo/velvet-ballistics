@@ -72,9 +72,10 @@ fn check(tamper: &StaleTamper, delivery: &Delivery) -> proptest::test_runner::Te
         StaleTamper::Action => {
             stale.action = ActionId::new(99);
             stale.action = ActionId::new(99);
-            stale.idempotency_key = vb_core::action::compute_action_idempotency_key(
+            stale.idempotency_key = vb_core::action::compute_step_action_key(
                 stale.run,
                 stale.run_attempt,
+                stale.step,
                 stale.seq,
                 stale.action,
             );
@@ -96,9 +97,10 @@ fn check(tamper: &StaleTamper, delivery: &Delivery) -> proptest::test_runner::Te
                 .ok_or_else(|| proptest::test_runner::TestCaseError::fail("seq overflow"))?;
             stale.seq = SeqNo::new(seq_plus);
             stale.seq = SeqNo::new(seq_plus);
-            stale.idempotency_key = vb_core::action::compute_action_idempotency_key(
+            stale.idempotency_key = vb_core::action::compute_step_action_key(
                 stale.run,
                 stale.run_attempt,
+                stale.step,
                 stale.seq,
                 stale.action,
             );
