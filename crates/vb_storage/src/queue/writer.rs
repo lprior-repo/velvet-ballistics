@@ -14,10 +14,12 @@ use crate::{
 
 mod flush;
 mod group;
+mod pending_room;
 mod shutdown;
 mod stage;
 
 use self::group::{QueuedJournalGroup, count_profile};
+use self::pending_room::{Places, Room};
 
 #[derive(Debug, Clone)]
 struct QueuedJournalEvent {
@@ -142,9 +144,7 @@ impl JournalWriterQueue {
             return Err(JournalError::QueueShutdown);
         }
         let record_bytes = check_event_payload_size(&event, self.max_event_payload_bytes)?;
-        if state.pending.len() >= self.capacity {
-            return Err(JournalError::QueueFull);
-        }
+        require_places(state.pending.len(), 1, self.capacity)?;
         let pending_bytes =
             reserve_pending_bytes(state.pending_bytes, record_bytes, self.max_pending_bytes)?;
         state.pending_bytes = pending_bytes;
@@ -261,25 +261,30 @@ pub(super) fn check_event_payload_size(
         .ok_or(JournalError::SequenceOverflow)
 }
 
+pub(super) fn require_places(
+    held: usize,
+    wanted: usize,
+    capacity: usize,
+) -> Result<(), JournalError> {
+    match pending_room::places(held, wanted, capacity) {
+        Places::Free => Ok(()),
+        Places::Full => Err(JournalError::QueueFull),
+        Places::Broken => Err(JournalError::QueueCapacity),
+    }
+}
+
 pub(super) fn reserve_pending_bytes(
     pending_bytes: u64,
     record_bytes: u64,
     max_pending_bytes: u64,
 ) -> Result<u64, JournalError> {
-    let attempted =
-        pending_bytes
-            .checked_add(record_bytes)
-            .ok_or(JournalError::JournalBatchBytesExceeded {
-                attempted: u64::MAX,
-                limit: max_pending_bytes,
-            })?;
-    if attempted > max_pending_bytes {
-        return Err(JournalError::JournalBatchBytesExceeded {
+    match pending_room::hold(pending_bytes, record_bytes, max_pending_bytes) {
+        Room::Fits(total) => Ok(total),
+        Room::TooMany(attempted) => Err(JournalError::JournalBatchBytesExceeded {
             attempted,
             limit: max_pending_bytes,
-        });
+        }),
     }
-    Ok(attempted)
 }
 
 #[cfg(test)]
