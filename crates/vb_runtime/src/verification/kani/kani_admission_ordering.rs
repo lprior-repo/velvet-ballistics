@@ -22,7 +22,10 @@ fn source() -> Arc<JournalError> {
     })
 }
 
+// Each generated source is a leaf. Drop glue may visit one JournalError,
+// but no boxed TrimError and hence no recursive JournalError.
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_admission_error_conversion() {
     let original = source();
     let input = RuntimeError::StorageJournalAppend {
@@ -51,7 +54,10 @@ fn kani_admission_run_submitted_before_insert() {
 
 // Actual append-failure rollback is exercised by both reject-header fixtures
 // in shard/tests/chunk_013.rs. Verify sequence exhaustion independently here.
+// The only error is the leaf JournalError::SequenceOverflow. Drop glue
+// cannot recurse into a boxed trim error on any input.
 #[kani::proof]
+#[kani::unwind(1)]
 fn kani_admission_run_submitted_failure() {
     let first = EventSeq::new(kani::any());
     let count: usize = kani::any();
