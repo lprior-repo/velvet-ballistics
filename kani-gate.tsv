@@ -49,6 +49,7 @@ vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempot
 vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	190.04	no
 vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	149	no
 vb_core	kani_idempotency_gates::verify_idempotency_time_in_key::verify_idempotency_time_in_key	140.92	no
+vb_expr	expr_proofs::bytecode::verify_const_fold_literal_never_panics	77.67	no
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds	146.59	no
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_zero_returns_non_finite_float	287.35	no
 vb_expr	expr_proofs::f64_div::kani_i64_div_by_zero_returns_division_by_zero	22.47	no
@@ -102,6 +103,8 @@ vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_con
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_failure	141.1	no
 vb_runtime	kani_admission_store::missing_store_preserves_lookup_digest	210.53	no
 vb_runtime	kani_admission_store::presence_only_store_carries_no_verified_evidence	432.99	no
+vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no
+vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	122.41	no
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::check_capability_harness	309.51	no
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admission_current_ir_version_admits	249.09	no
@@ -150,6 +153,7 @@ vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	155.91	no
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	88.55	no
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	107.27	no
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_root_oob_rejected	191.27	no
+vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_valid_accessors_pass	347.33	no
 vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	95.81	no
 vb_validate	verification::kani_gate_08_single::verify_root_before_path_error_precedence	206.5	no
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_parts_index_sentinel_rejected	124.44	no
