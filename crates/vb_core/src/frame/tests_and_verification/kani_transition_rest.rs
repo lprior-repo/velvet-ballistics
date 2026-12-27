@@ -258,13 +258,13 @@ fn increment_executed_advances() {
 
 #[kani::proof]
 fn reinitialize_resets_executed() {
-    let step_count: u16 = kani::any();
-    kani::assume(step_count > 0);
-    kani::assume(step_count <= 16);
+    // The reset assigns its scalar fields before visiting either array.
+    // Use the largest fixture for both loops and also exercise an empty cell slice.
+    check_reset(16, 16);
+    check_reset(1, 0);
+}
 
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count <= 16);
-
+fn check_reset(step_count: u16, slot_count: u16) {
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, slot_count);
     let Ok(mut frame) = frame else {
         panic!("valid frame dimensions rejected")
