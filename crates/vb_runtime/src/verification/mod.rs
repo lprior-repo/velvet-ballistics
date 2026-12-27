@@ -14,6 +14,7 @@ pub mod verus {
 #[cfg(kani)]
 pub(crate) mod kani {
     pub(crate) mod kani_ask_answer_lifecycle;
+    pub(crate) mod kani_engine_signals;
     pub(crate) mod kani_for_each_ordering;
     pub(crate) mod kani_retry_math;
     #[cfg(feature = "vb-y9d3v-attempt-fence")]
