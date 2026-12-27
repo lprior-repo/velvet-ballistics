@@ -102,6 +102,9 @@ impl Bindings {
 }
 
 fn policy(command: &str, body: &Expr, expected: &[String]) -> Result<&'static str, String> {
+    if command == "IpcCancel" && *body == super::cancel_delivery() {
+        return Ok("SettleDelivery");
+    }
     let body = match body {
         Expr::Block(block) => match block.block.stmts.as_slice() {
             [Stmt::Expr(one, _)] => one,
@@ -151,14 +154,35 @@ fn tick(source: &syn::File) -> Result<(), String> {
         self.control.completion_capture.reset();
         self.tick_inner()
     });
-    let consume: syn::Block = parse_quote!({
+    let choose: syn::Block = parse_quote!({
         self.command_queue.require_unfenced()?;
         if self.control.shutting_down {
             return Ok(false);
         }
         self.expire_overdue_run_lifetime()?;
+        let due = self.due_timer();
+        let waiting = Waiting {
+            command: !self.command_queue.is_empty(),
+            timer: due.is_some(),
+            run: self.next_pending_run().is_some(),
+        };
+        let class = next_class(self.control.passed, waiting, PATIENCE);
+        self.control.passed = passed_after(self.control.passed, waiting, class);
+        match class {
+            Some(WorkClass::Command) => self.serve_command(),
+            Some(WorkClass::Timer) => self.serve_due_timer().map(|()| true),
+            Some(WorkClass::Run) => self.drive_one_pending_run().map(|()| true),
+            None => Ok(true),
+        }
+    });
+    let fire: syn::Block = parse_quote!({
+        let Some(timer) = self.due_timer() else {
+            return Ok(());
+        };
+        self.handle_timer(timer.run, timer.generation, timer.deadline, timer.kind)
+    });
+    let consume: syn::Block = parse_quote!({
         let Some(queued) = self.command_queue.pop_queued() else {
-            self.drive_one_ready_run()?;
             return Ok(true);
         };
         let pending_run = queued.command.run_id();
@@ -179,7 +203,9 @@ fn tick(source: &syn::File) -> Result<(), String> {
     });
     let mut expected = BTreeMap::from([
         ("tick", entry),
-        ("tick_inner", consume),
+        ("tick_inner", choose),
+        ("serve_due_timer", fire),
+        ("serve_command", consume),
         ("runtime_action_failure_error", failure),
     ]);
     for item in &source.items {
@@ -195,7 +221,8 @@ fn tick(source: &syn::File) -> Result<(), String> {
                 continue;
             };
             if let Some(body) = expected.remove(method.sig.ident.to_string().as_str())
-                && (!method.attrs.is_empty() || method.block != body)
+                && (method.attrs.iter().any(|attr| !attr.path().is_ident("doc"))
+                    || method.block != body)
             {
                 return Err(format!("unbound queue transition in {}", method.sig.ident));
             }

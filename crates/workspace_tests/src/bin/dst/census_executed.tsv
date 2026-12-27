@@ -98,7 +98,6 @@ engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/en
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/drive/reduce_evidence.rs::reduce_evidence
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/drive/timers.rs::try_consume_step_budget
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/drive/transitions.rs::begin_drive_step
-engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/drive/transitions.rs::concurrent_lane_rearm
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/drive/transitions.rs::finish_drive_step
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/drive/transitions.rs::owned_continuation_rearm
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/drive/transitions.rs::rearm_after_success

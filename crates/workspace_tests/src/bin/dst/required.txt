@@ -186,6 +186,7 @@ runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration
 runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes
 shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes
 shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts
+shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements
 runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect
 runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes
 engine::drive::tests::cat_handled_rearm::handler_rearm_replays_tlc_ownership

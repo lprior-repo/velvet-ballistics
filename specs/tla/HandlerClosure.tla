@@ -16,8 +16,8 @@ Bound == /\ reached \subseteq DOMAIN Children
          /\ Entry(command) \subseteq reached
          /\ CI!Replay(command)[1] # ""
          /\ CI!Replay(command)[2] # ""
-StopOnly == /\ ("stop_run" \in reached => command \in {"Cancel", "Kill"})
-            /\ (command \in {"Cancel", "Kill"} /\ Closed =>
+StopOnly == /\ ("stop_run" \in reached => command \in {"Cancel", "IpcCancel", "Kill"})
+            /\ (command \in {"Cancel", "IpcCancel", "Kill"} /\ Closed =>
                    {"stop_run", "reserve_cancel_kill_terminalization", "append_cancel_terminal_events",
                     "append_kill_terminal_events", "retire_run_gates"} \subseteq reached)
 Only(h, commands) == /\ (h \in reached => command \in commands)
@@ -62,7 +62,8 @@ Restricted == /\ Handoffs
               /\ (command = "Shutdown" => reached = {"set_shutting_down"})
               /\ (command = "Inspect" => reached \subseteq {"handle_inspect", "snapshot_run", "run_state_get"})
 Parents == /\ \A h \in reached : "publish_awaiting_action_plan" \in Children[h] => h = "commit_awaiting_action_plan"
-           /\ \A h \in reached : "append_resumed_event" \in Children[h] => h = "handle_resume"
+           /\ \A h \in reached : "append_resumed_event" \in Children[h] => h = "resume_and_drive"
+           /\ \A h \in reached : "resume_and_drive" \in Children[h] => h = "handle_resume"
            /\ \A h \in reached : "reserve_cancel_kill_terminalization" \in Children[h] => h = "stop_run"
 Progress == <>Closed
 ====

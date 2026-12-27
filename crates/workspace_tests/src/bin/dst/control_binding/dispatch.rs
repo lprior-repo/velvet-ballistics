@@ -19,6 +19,7 @@ pub(super) fn graph(root: &Path, commands: &[String]) -> Result<BTreeSet<String>
         "dispatch_submit",
         "dispatch_gates",
         "dispatch_control",
+        "dispatch_delivery",
     ] {
         let relative = format!("impl_parts/chunk_001/{name}.rs");
         require_include(&module, &relative)?;
@@ -68,8 +69,8 @@ pub(super) fn graph(root: &Path, commands: &[String]) -> Result<BTreeSet<String>
         1,
     );
     let premature = fixture.replacen(
-        "append_resumed_event__try__drive_run",
-        "drive_run__append_resumed_event__try",
+        "append_gate_decision_strict__try__apply_gate_decision_effects",
+        "apply_gate_decision_effects__append_gate_decision_strict__try",
         1,
     );
     let budget = fixture.replacen("if__var_budget_exceeded", "if__unsupported", 1);
@@ -207,7 +208,7 @@ fn cases(method: &syn::ImplItemFn, name: &str) -> Result<Cases, String> {
         _ => return Err(format!("{name}: unmodeled outer control flow")),
     };
     if !named(&dispatch.expr, "cmd")
-        || !method.attrs.is_empty()
+        || method.attrs.iter().any(|attr| !attr.path().is_ident("doc"))
         || !dispatch.attrs.is_empty()
         || method.sig.asyncness.is_some()
     {
@@ -297,6 +298,9 @@ fn arm_calls(body: &Expr, name: &str) -> Result<Vec<String>, String> {
         {
             return Ok(vec!["SetShuttingDown".into()]);
         }
+        if *body == cancel_delivery() {
+            return Ok(vec!["handle_cancel".into()]);
+        }
         return Err("unmodeled dispatch block".into());
     }
     if let Expr::Match(m) = body {
@@ -362,7 +366,7 @@ fn ownership_calls(m: &syn::ExprMatch) -> Result<Vec<String>, String> {
         || !success.attrs.is_empty()
         || success.guard.is_some()
         || success.pat != syn::parse_quote!(Ok(()))
-        || *refusal != syn::parse_quote!(Err(error) if error.is_action_ownership_refusal() => {})
+        || *refusal != ownership_refusal()
         || *fatal != syn::parse_quote!(Err(error) => return Err(error),)
     {
         return Err("unmodeled ownership decision".into());
@@ -379,6 +383,25 @@ fn ownership_calls(m: &syn::ExprMatch) -> Result<Vec<String>, String> {
         "require_pending_action_ownership".into(),
         handler.into(),
     ])
+}
+
+/// A cancel that a client was told is accepted. A refusal must not stop the shard,
+/// so the handler runs inside the settlement, and a cancel of a finished run is noted.
+pub(super) fn cancel_delivery() -> Expr {
+    syn::parse_quote!({
+        let over = !self.run_state_contains(run) && self.terminal_runs_contains(run);
+        self.settle_delivery(run, |shard| shard.handle_cancel(run, None))?;
+        if over {
+            let reason = String::from("the run was already over");
+            self.trace_ring.record_dropped_command(run, reason);
+        }
+    })
+}
+
+fn ownership_refusal() -> syn::Arm {
+    syn::parse_quote!(Err(error) if error.is_action_ownership_refusal() => {
+        self.trace_ring.record_dropped_command(ticket.run, error.to_string());
+    })
 }
 
 fn reject_wrong_branches() -> Result<(), String> {

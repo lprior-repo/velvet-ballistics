@@ -27,7 +27,7 @@ handlers="$root/crates/vb_runtime/tests/fixtures/shard_handlers.tsv"
 (cd "$root" && cargo dst handler-graph) > production.tsv
 diff -u "$handlers" production.tsv
 awk -f "$root/scripts/handler-graph.awk" production.tsv > ShardGraph.tla
-check HandlerClosure 335 304 <<'CFG'
+check HandlerClosure 363 331 <<'CFG'
 SPECIFICATION Spec
 INVARIANTS Bound StopOnly Restricted Parents GateRegistry
 PROPERTY Progress
@@ -68,7 +68,7 @@ TypeInvariant
 TerminalStateBlocksOutwardTransitions
 SucceededReentryOnlyToPending
 CFG
-check ControlInventory 631 199 all_rows <<'CFG'
+check ControlInventory 636 203 all_rows <<'CFG'
 SPECIFICATION Spec
 INVARIANT Typed
 PROPERTY OwnershipStable TerminalStepStable MissingStepStable GuardBeforeDelivery DispatchProgress JournalClosed AnswerGuardStable

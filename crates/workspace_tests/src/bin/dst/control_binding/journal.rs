@@ -60,7 +60,7 @@ fn dispatch<'a>(
         return Err("conditional or ambiguous replay dispatcher".into());
     }
     let mut routes = BTreeMap::new();
-    let step: Expr = parse_quote!(replay_step_started_event(*step, last_step));
+    let step: Expr = parse_quote!({ replay_step_started_event(*step, last_step, order) });
     let envelope: Expr = parse_quote!({
         replay_action_completed_envelope_event(
             event,

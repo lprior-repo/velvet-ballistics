@@ -156,7 +156,13 @@ fn socket(root: &Path) -> Result<(), String> {
             super::frame_total_len(&request.header)?,
         )?;
         let response = dispatch_external_command(&request.header, &payload, runtime, resolver)?;
-        let close = queue_response(client, registry, request.token, &request.header, &response)?;
+        let close = queue_response(
+            client,
+            self.poll.registry(),
+            request.token,
+            &request.header,
+            &response,
+        )?;
         self.shutdown_requested |= matches!(response, IpcResponse::ShuttingDown);
         Ok(close)
     });

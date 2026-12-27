@@ -12,6 +12,14 @@ use syn::{
     visit::{self, Visit},
 };
 
+/// Methods that run a closure of their caller on the shard, and the name of that
+/// parameter. The calls in the closure count for the caller.
+const APPENDERS: [(&str, &str); 3] = [
+    ("settle_delivery", "apply"),
+    ("fail_gate_run", "append_failure"),
+    ("commit_failure_plan", "append"),
+];
+
 pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSet<String>, String> {
     let mut methods = BTreeMap::new();
     let base = root.join("crates/vb_runtime/src/shard");
@@ -101,7 +109,7 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
         }
         graph.insert(format!("ShardHandlerNode\t{caller}\t{}", method.digest));
         for handoff in &method.calls.handoffs {
-            if caller == "commit_gate_failure" && handoff == "append_pair" {
+            if APPENDERS.contains(&(caller.as_str(), handoff.as_str())) {
                 continue;
             }
             let callee = helpers.resolve(handoff)?;
@@ -196,6 +204,10 @@ fn obligation(command: &str) -> Result<(&'static str, &'static str), String> {
         "AskAnswered" | "IpcAskAnswered" => (
             "AskCommit",
             "shard::lifecycle::tests::handle_ask_answer_batch_append_failures_leave_no_partial_rows",
+        ),
+        "IpcCancel" => (
+            "DeliverySettlement",
+            "shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements",
         ),
         "ActivateOwnedSubmission" => (
             "OwnedActivation",
@@ -296,6 +308,7 @@ struct Calls {
     opaque: Option<String>,
     borrowed: Option<String>,
     aliases: Vec<String>,
+    closures: Vec<String>,
     handoffs: BTreeSet<String>,
 }
 
@@ -338,6 +351,11 @@ impl<'ast> Visit<'ast> for Calls {
 
     fn visit_local(&mut self, local: &'ast syn::Local) {
         visit::visit_local(self, local);
+        if let (Some(init), syn::Pat::Ident(name)) = (&local.init, &local.pat)
+            && matches!(&*init.expr, Expr::Closure(_))
+        {
+            self.closures.push(name.ident.to_string());
+        }
         if let Some(init) = &local.init
             && self.shard(&init.expr)
         {
@@ -359,6 +377,7 @@ impl<'ast> Visit<'ast> for Calls {
                     Some(owner) => {
                         self.handoff(&format!("{}__{}", owner.ident, f.ident), &call.args)
                     }
+                    None if self.closures.iter().any(|name| f.ident == name) => {}
                     None => self.handoff(&f.ident.to_string(), &call.args),
                 }
             }
@@ -373,17 +392,36 @@ impl<'ast> Visit<'ast> for Calls {
             visit::visit_expr_if(self, branch);
         }
     }
+
+    /// A closure that takes the shard itself: what it calls on it counts here.
+    fn visit_expr_closure(&mut self, closure: &'ast syn::ExprClosure) {
+        let scope = self.aliases.len();
+        if let Some(syn::Pat::Type(shard)) = closure.inputs.first()
+            && (*shard.ty == syn::parse_quote!(&mut Self)
+                || *shard.ty == syn::parse_quote!(&mut Shard))
+        {
+            match &*shard.pat {
+                syn::Pat::Ident(name) => self.aliases.push(name.ident.to_string()),
+                _ => self.opaque = Some("destructured shard closure".into()),
+            }
+        }
+        visit::visit_expr_closure(self, closure);
+        self.aliases.truncate(scope);
+    }
+
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         let scope = self.aliases.len();
         if self.shard(&call.receiver) {
             self.targets.insert(call.method.to_string());
-            if call.method == "fail_gate_run" {
+            if APPENDERS.iter().any(|(owner, _)| call.method == *owner) {
                 if let Some(Expr::Closure(c)) = call.args.last()
                     && let Some(syn::Pat::Ident(i)) = c.inputs.first()
                 {
                     self.aliases.push(i.ident.to_string());
-                } else {
-                    self.opaque = Some("unbound gate failure callback".into());
+                } else if !matches!(call.args.last(), Some(Expr::Path(p))
+                    if self.closures.iter().any(|name| p.path.is_ident(name)))
+                {
+                    self.opaque = Some("unbound failure append".into());
                 }
             }
         }
@@ -446,6 +484,19 @@ impl<'ast> Visit<'ast> for Calls {
     }
 }
 
+/// The whole pattern of a match arm as one word, so that an arm which moves,
+/// changes or disappears changes the row.
+fn case_name(pattern: &syn::Pat) -> String {
+    let text = pattern.to_token_stream().to_string();
+    let words = text
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty());
+    std::iter::once("case")
+        .chain(words)
+        .collect::<Vec<_>>()
+        .join("_")
+}
+
 #[derive(Default)]
 struct Controls {
     events: Vec<String>,
@@ -482,13 +533,14 @@ impl<'ast> Visit<'ast> for Controls {
                 self.mark("match");
                 self.guard(&e.expr);
                 for arm in &e.arms {
-                    self.mark(if arm.pat == syn::parse_quote!(Some(pending)) {
-                        "some_pending"
-                    } else if arm.pat == syn::parse_quote!(Some(_) | None) {
-                        "other_or_missing"
-                    } else {
-                        "unsupported"
-                    });
+                    self.events
+                        .push(if arm.pat == syn::parse_quote!(Some(pending)) {
+                            "some_pending".into()
+                        } else if arm.pat == syn::parse_quote!(Some(_) | None) {
+                            "other_or_missing".into()
+                        } else {
+                            case_name(&arm.pat)
+                        });
                     if let Some((_, guard)) = &arm.guard {
                         self.guard(guard);
                         self.mark("then");
@@ -604,7 +656,7 @@ impl<'ast> Visit<'ast> for Controls {
             && pat.ident == "budget_exceeded"
         {
             let expected: syn::Stmt = syn::parse_quote! {
-                let budget_exceeded = self.append_action_failure_events(run, &preflight, retry_timer.as_ref())?;
+                let budget_exceeded = self.append_retryable_action_failure(run, &preflight, retry_timer.as_ref())?;
             };
             if !matches!(&expected, syn::Stmt::Local(binding) if binding == local) {
                 self.mark("unsupported");
