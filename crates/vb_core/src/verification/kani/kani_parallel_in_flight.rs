@@ -4,23 +4,24 @@
 use crate::frame::RunFrame;
 use crate::ids::{RunId, StepIdx};
 
-fn make_test_frame(slots: u16, max_pif: u16) -> Result<RunFrame, crate::errors::CoreError> {
-    RunFrame::new(RunId::new(0), StepIdx::new(0), 1, slots).map(|mut frame: RunFrame| {
+// Neither counter update reads slots. One slot exercises the real constructor.
+fn make_test_frame(max_pif: u16) -> Result<RunFrame, crate::errors::CoreError> {
+    RunFrame::new(RunId::new(0), StepIdx::new(0), 1, 1).map(|mut frame: RunFrame| {
         frame.set_max_parallel_in_flight(max_pif);
         frame
     })
 }
 
 #[kani::proof]
-#[kani::unwind(20)]
+// The longest eager invariant label is 28 bytes plus loop exit.
+// This also covers the ten-operation trace and one-slot initialization.
+#[kani::unwind(29)]
 fn kani_parallel_in_flight_lifecycle() {
     let max_pif: u16 = kani::any();
-    kani::assume(max_pif >= 1);
-    kani::assume(max_pif <= 256);
 
-    let mut frame = match make_test_frame(max_pif, max_pif) {
+    let mut frame = match make_test_frame(max_pif) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => panic!("valid frame dimensions rejected"),
     };
 
     assert_eq!(frame.parallel_in_flight(), 0, "PIF must start at 0");
@@ -33,14 +34,12 @@ fn kani_parallel_in_flight_lifecycle() {
     kani::cover!(frame.parallel_in_flight() == 0);
     kani::cover!(frame.max_parallel_in_flight() == max_pif);
 
-    let ops_count: u8 = kani::any();
-    kani::assume(ops_count <= 10);
+    // Preserve every trace length from zero through ten.
+    let ops_count = kani::any::<u8>() % 11;
 
     for _ in 0..ops_count {
         let op: u8 = kani::any();
         let count: u16 = kani::any();
-        kani::assume(count >= 1);
-        kani::assume(count <= 8);
 
         match op % 2 {
             0 => match frame.add_parallel_in_flight(count) {
@@ -88,14 +87,16 @@ fn kani_parallel_in_flight_lifecycle() {
 }
 
 #[kani::proof]
+// The overflow label comparison reads 27 bytes plus loop exit.
+#[kani::unwind(28)]
 fn kani_parallel_in_flight_overflow_rejection() {
-    let mut frame = match make_test_frame(1, u16::MAX) {
+    let mut frame = match make_test_frame(u16::MAX) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => panic!("valid frame dimensions rejected"),
     };
 
     frame.set_max_parallel_in_flight(u16::MAX);
-    let _ = frame.add_parallel_in_flight(u16::MAX - 10);
+    assert!(frame.add_parallel_in_flight(u16::MAX - 10).is_ok());
     let pif_before = frame.parallel_in_flight();
 
     let result = frame.add_parallel_in_flight(20);
@@ -113,15 +114,17 @@ fn kani_parallel_in_flight_overflow_rejection() {
         }
     }
 
-    kani::cover!(result.is_ok());
+    assert!(result.is_err(), "overflow must be rejected");
     kani::cover!(result.is_err());
 }
 
 #[kani::proof]
+// The underflow label comparison reads 28 bytes plus loop exit.
+#[kani::unwind(29)]
 fn kani_parallel_in_flight_underflow_rejection() {
-    let mut frame = match make_test_frame(1, 256) {
+    let mut frame = match make_test_frame(256) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(_) => panic!("valid frame dimensions rejected"),
     };
 
     let result = frame.sub_parallel_in_flight(1);
