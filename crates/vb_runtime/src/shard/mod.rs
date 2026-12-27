@@ -17,7 +17,8 @@ mod resume_decision;
 pub(crate) mod run_failure;
 mod secrets;
 pub mod snapshot;
-pub mod tests;
+#[cfg(test)]
+pub(crate) mod tests;
 mod timer_authority;
 pub mod timer_wheel;
 pub mod transitions;
