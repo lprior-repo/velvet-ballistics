@@ -65,10 +65,13 @@ vb_core	engine::expr_eval::kani_stack::harness_push_overflow_returns_error	218.4
 vb_core	engine::expr_eval::kani_stack::harness_push_with_room	366.07	no	default
 vb_core	engine::expr_eval::kani_stack_bounds::expr_stack_rejects_oversized_capacity	190.81	no	default
 vb_core	frame::validate_transition_exhaustive_64	154.71	no	default
+vb_core	frame::checked_frame_write	248.6	no	default
 vb_core	frame::validate_transition_idempotent	188.47	no	default
 vb_core	frame::validate_transition_no_panic_random	156.65	no	default
 vb_core	frame::validate_transition_running_to_all_valid_targets	149.31	no	default
 vb_core	frame::validate_transition_terminal_blocks_all	117.68	no	default
+vb_core	frame::parallel_in_flight_kani::add_parallel_in_flight_no_panic	412.73	no	default
+vb_core	frame::parallel_in_flight_kani::sub_parallel_in_flight_no_panic	301.68	no	default
 vb_core	frame::set_pc_no_panic	241.34	no	default
 vb_core	frame::set_pc_rejects_out_of_bounds	160.19	no	default
 vb_core	ids::kani_id_bounds::accessor_idx_as_usize_never_panics	208.88	no	default
@@ -107,6 +110,7 @@ vb_core	kani_expr_bound::harness_binary_op_tracks_depth_correctly	185.35	no	defa
 vb_core	kani_expr_bound::harness_checked_sub_underflow_detection	369.3	no	default
 vb_core	kani_expr_bound::harness_complex_expression_correct	252.3	no	default
 vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no	default
+vb_core	kani_expr_bound::harness_expr_ops_over_bound_rejected	180.85	no	default
 vb_core	kani_expr_bound::harness_multiple_loads_max_correct	427.98	no	default
 vb_core	kani_expr_bound::harness_nested_binary_ops_tracks_max_depth	370.61	no	default
 vb_core	kani_expr_bound::harness_no_overflow_within_capacity	238.39	no	default

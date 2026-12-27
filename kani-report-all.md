@@ -6,16 +6,16 @@ The ledger has 816 rows including standalone sources, macro cases, test-only dec
 
 | Result | Count |
 |---|---:|
-| pass | 456 |
+| pass | 460 |
 | fail | 2 |
-| timeout | 148 |
+| timeout | 156 |
 | out of memory | 5 |
 | crash 5101 | 4 |
-| does not compile | 2 |
+| does not compile | 4 |
 | deleted | 70 |
-| not run | 129 |
+| not run | 115 |
 
-The manifest currently lists 23 fast and 432 nightly proofs. First runs use 600 seconds. Extended retries and the nightly gate allow 1,800 seconds. Rows marked z3 require Z3 on PATH (tested with z3-solver 5.5.0.0). Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
+The manifest currently lists 23 fast and 436 nightly proofs. First runs use 600 seconds. Extended retries and the nightly gate allow 1,800 seconds. Rows marked z3 require Z3 on PATH (tested with z3-solver 5.5.0.0). Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
 
 **Stop condition.** The disabled `kani_output_size_bounded` required at most 8,192 compact JSON bytes. Production `agent_context::build("0.1.0")` yields 8,638, an empty version 8,633 and 64 NULs 9,017. The production contract requests bounded output but no independent 8 KiB specification was located. Confirm whether that ceiling is current. Reproduce with `cargo test --locked -p velvet-ballistics --lib agent_context_output_size_bounded`. This is a failing Rust regression, excluded from Kani verdicts. No production fix. Verification resumed at the user’s request.
 
