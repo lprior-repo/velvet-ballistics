@@ -58,17 +58,17 @@ vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	val
 vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validation_compiled_workflow_is_deterministic	validate_compiled_workflow	timeout	601.94				Original Kani #5101 crash. Fixed seed added, no iteration-order coverage. Review validation_compiled_workflow_is_deterministic
 vb_core	crates/vb_core/src/frame/rearm_bounds.rs	handler_progress	rearm_bounds::{owns_failure,advances}	pass	99.85	670.4	exclude first step; allow handler to stay put (2 runs)	yes	—
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_exhaustive.rs	validate_transition_exhaustive_64	frame::is_valid_step_state_transition	pass	115.2	670.4	allow Running to Pending	yes	caught by frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64
-vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	add_parallel_in_flight_increases	add_parallel_in_flight	timeout	605.33				Review add_parallel_in_flight_increases
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	add_parallel_in_flight_increases	add_parallel_in_flight	fail	224.7	718.7			Review frame::tests_and_verification::frame_kani_harnesses::add_parallel_in_flight_increases
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	executed_starts_at_zero	RunFrame::{new,executed}	pass	206.67	719.1	start at one; return one	yes	—
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	increment_executed_advances	RunFrame::increment_executed	pass	448.84	721.3	add two instead of one, caught by increment_executed_no_panic	yes	—
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	increment_executed_no_panic	RunFrame::increment_executed	pass	286.29	717.5	add two instead of one	yes	—
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	read_slot_no_panic	RunFrame::read_slot	pass	363.5	2271.9	report empty cell as out of bounds	yes	—
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	read_taint_no_panic	RunFrame::read_taint	pass	263.35	721.8	index at usize::MAX	yes	—
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	reinitialize_resets_executed	RunFrame::reinitialize	pass	280.51	724.3	reset counter to one	yes	—
-vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	set_pc_no_panic	set_pc	timeout	603.75				Review frame::tests_and_verification::frame_kani_harnesses::set_pc_no_panic
-vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	set_pc_rejects_out_of_bounds	set_pc	timeout	604.05				Review frame::tests_and_verification::frame_kani_harnesses::set_pc_rejects_out_of_bounds
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	set_pc_no_panic	set_pc	pass	231.8	711.6			600s timeout; retry with 1800s limit
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	set_pc_rejects_out_of_bounds	set_pc	pass	318.44	710.6			600s timeout; retry with 1800s limit
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	slot_count_edge_cases	RunFrame::new	pass	174.76	719.8	start at one, caught by executed_starts_at_zero	yes	—
-vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	sub_parallel_in_flight_decreases	sub_parallel_in_flight	timeout	600.16				—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	sub_parallel_in_flight_decreases	sub_parallel_in_flight	fail	444.86	700.4			Review frame::tests_and_verification::frame_kani_harnesses::sub_parallel_in_flight_decreases
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_idempotent	frame::is_valid_step_state_transition	pass	155.54	670.6	allow Running to Pending	yes	caught by frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_no_panic_random	frame::is_valid_step_state_transition	pass	144.91	671.3	allow Running to Pending	yes	caught by frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64
 vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_running_to_all_valid_targets	frame::is_valid_step_state_transition	pass	153.6	673.2	allow Running to Pending	yes	caught by frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64
@@ -84,9 +84,9 @@ vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_diagnostic_construc
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_agrees_with_registry	DiagnosticCode::from_str	timeout	600.12				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_backward_compat	DiagnosticCode::from_str	timeout	600.14				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_rejects_unsupported	DiagnosticCode::from_str	timeout	600.12				—
-vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_all_constants	is_supported_code	not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_all_constants	is_supported_code	timeout	600.09				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_boundary_anchors	is_supported_code	not run					—
-vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_matches_registry	is_supported_code	not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_matches_registry	is_supported_code	timeout	600.22				—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_bijection.rs	kani_registry_bijection	diagnostic::{symbolic_to_numeric,numeric_to_symbolic}	timeout	602.04				Review kani::kani_registry_bijection::harnesses::kani_registry_bijection
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_bijection.rs	kani_registry_bijection_roundtrip_symbolic_to_numeric	diagnostic::{symbolic_to_numeric,numeric_to_symbolic}	not run					—
 vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_bijection.rs	kani_registry_bijection_unique_numeric	diagnostic::numeric_to_symbolic	not run					—
@@ -280,13 +280,13 @@ vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	read_taint_no_panic	r
 vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	write_taint_no_panic	write_taint_cell	pass	163.33	663.3	always write Clean	yes	—
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_clean_is_lattice_bottom	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_associative	join_taint	not run					read-only per branch coordination
-vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_commutative	join_taint	not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_commutative	join_taint	pass	167.57	662.0	return left operand	yes	read-only proof; caught by join_taint_commutative
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_ge_first_arg	join_taint	pass	167.2	673.4	return left operand	yes	read-only proof; caught by join_taint_commutative
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_ge_second_arg	join_taint	pass	134.92	673.2	return left operand	yes	read-only proof; caught by join_taint_commutative
-vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_idempotent	join_taint	not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_idempotent	join_taint	pass	140.55	643.3	return left operand	yes	read-only proof; caught by join_taint_commutative
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_monotonic	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_random_below_time_dependent	join_taint	not run					read-only per branch coordination
-vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_read_taint_no_panic	read_taint	not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_read_taint_no_panic	read_taint	timeout	600.17				read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_taint_lattice_transitive	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_time_dependent_is_lattice_top	join_taint	not run					read-only per branch coordination
 vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_write_taint_no_panic	write_taint	not run					read-only per branch coordination
@@ -314,8 +314,8 @@ vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/brid
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/bridge.rs	kani_harness_whole_workflow_budget_compute_domain_original_to_case		not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/bridge.rs	kani_harness_whole_workflow_budget_compute_domain_original_words_covered		not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_empty	WholeWorkflowBudget::compute_budget_local	pass	478.29	1467.3			Kani #5101 fixed seed; iteration order unverified
-vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_ask	WholeWorkflowBudget::compute_budget_local	not run					—
-vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_ask	WholeWorkflowBudget::compute_budget_local	pass	428.72	1431.2			Kani #5101 fixed seed; iteration order unverified
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_do	WholeWorkflowBudget::compute_budget_local	pass	570.03	1457.0			Kani #5101 fixed seed; iteration order unverified
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_finish	WholeWorkflowBudget::compute_budget_local	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_nop	WholeWorkflowBudget::compute_budget_local	not run					—
 vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
@@ -378,7 +378,7 @@ vb_core	crates/vb_core/src/verification/kani/verify_idempotency_secret_in_key.rs
 vb_core	crates/vb_core/src/verification/kani/verify_idempotency_single_error.rs	verify_idempotency_single_error	verify_idempotency	pass	149		invert the side-effect exemption	yes	Wall time from log timestamps; peak memory unavailable
 vb_core	crates/vb_core/src/verification/kani/verify_idempotency_time_in_key.rs	verify_idempotency_time_in_key	verify_idempotency	pass	140.92	745.8	invert the side-effect exemption	yes	caught by verify_idempotency_single_error
 vb_core	crates/vb_core/src/workflow/lifecycle.rs	workflow_commands	check_lifecycle_transition	not run					—
-vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_check_expr_stack_bound_never_panics	check_expr_stack_bound	timeout	609.0				Review verify_check_expr_stack_bound_never_panics
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_check_expr_stack_bound_never_panics	check_expr_stack_bound	timeout	1843.88				600s timeout; retry with 1800s limit
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_const_fold_literal_never_panics	const_fold_expr	pass	77.67	537.5	return None on literals	yes	—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_push_constant_never_panics	push_constant	pass	187.2	592.2	return zero for every index	yes	—
 vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_f64_div_by_nonzero_finite_succeeds	eval_binary_op	pass	146.59	589.5	invert equality	yes	same production function, caught by verify_eval_binary_op_eq_never_panics
@@ -435,8 +435,8 @@ vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_next_reent
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_page_reentry	collect_page	pass	441.25	1204.2	Skip page body	yes	—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	for_each_next_reentry	for_each_next	timeout	600.97				—
 vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	reduce_next_reentry	reduce_next	timeout	601.51				—
-vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	repeat_attempt_reentry	repeat_attempt	not run					—
-vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	repeat_check_reentry	repeat_check	not run					—
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	repeat_attempt_reentry	repeat_attempt	timeout	600.73				—
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	repeat_check_reentry	repeat_check	timeout	601.7				—
 vb_runtime	crates/vb_runtime/src/shard/lifecycle/chunk_003_chunks/completion_taint_checks.rs	completion_taint_guard_exact_typed_domain	validate_completion_taint	pass	112.29	597.7	Reverse completion taint authorization	yes	—
 vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_command_queue_capacity_never_exceeded	ShardConfig::new	pass	122.04	583.8	Bypass capacity check	yes	—
 vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_is_queue_full_consistent_with_length	ShardCommandQueue::is_full	not run					—
@@ -615,14 +615,14 @@ vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kin
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_20_known	codec::validation::is_known_record_kind	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_20_step_failed_id	RecordKind::id	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_blob_family_rejected	codec::validation::validate_kind_family	not run					—
-vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_journal_family	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_journal_family	codec::validation::validate_kind_family	pass	166.98	554.8			Mutation caught separately by check_kind_29_journal_family.
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_known	codec::validation::is_known_record_kind	pass	119.16	543.4			Mutation caught separately by check_kind_29_known.
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_snapshot_family_rejected	codec::validation::validate_kind_family	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_validate_known_kind	codec::validation::validate_known_kind	pass	193.35	563.9	Reject known IDs in validate_known_kind	yes	—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_29_journal_family	codec::validation::validate_kind_family	pass	161.86	564.5	Negate belongs_to_magic in validate_kind_family	yes	—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_29_known	codec::validation::is_known_record_kind	pass	121.93	538.6	Invert RecordKind::from_id(kind).is_some() in is_known_record_kind	yes	Initial cold build timed out after 600.11s before verification.
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_31_journal_family	codec::validation::validate_kind_family	not run					—
-vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_31_known	codec::validation::is_known_record_kind	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_31_known	codec::validation::is_known_record_kind	pass	76.29	532.0			Mutation caught separately by check_kind_29_known.
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_32_journal_family	codec::validation::validate_kind_family	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_32_known	codec::validation::is_known_record_kind	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_33_journal_family	codec::validation::validate_kind_family	not run					—
@@ -674,15 +674,15 @@ vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps002.rs	check_
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps002.rs	check_usize_to_u64_safe		deleted					Only standard-library checked_add or integer casts, no production code or byte admission.
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_encode_record_error_is_payload_too_large	codec::encode_record	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_error_variants_distinct	JournalError::diagnostic_code	pass	146.24	564.2	Self::QueueFull => Self::QUEUE_FULL_CODE -> Self::QueueFull => Self::PAYLOAD_TOO_LARGE_CODE	yes	—
-vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_payload_too_large_carries_fields	JournalError::fmt	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_payload_too_large_carries_fields	JournalError::fmt	timeout	600.99				—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_queue_full_error_message	JournalError::fmt	timeout	601.12				Original timed out after 601.12s at memcmp iteration 1196. Revised search bound 29.
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_valid_encode_produces_ok	codec::encode_record	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_encode_record_deterministic	codec::encode_record	not run					—
-vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_error_variants_for_state_preservation	queue::BatchBuilder::push	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_error_variants_for_state_preservation	queue::BatchBuilder::push	timeout	600.39				600.39s timeout expanding unreachable Capability destructors. Revised one-entry drop bound 2.
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_new_batch_is_empty	queue::BatchBuilder::new	pass	79.59	550.6	Self::default() -> Self::with_capacity(0)	yes	—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_queue_full_is_idempotent	queue::BatchBuilder::push	pass	147.09	601.4	if self.events.len() >= self.cap -> if self.events.len() > self.cap	yes	—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_encoded_length_minimum	codec::encode_record	not run					—
-vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_max_encoded_fits_u64	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_max_encoded_fits_u64	codec::payload::payload_len_u32	pass	199.81	552.6			Mutation caught separately by check_max_encoded_fits_in_u64.
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_multiple_event_kinds_encode	codec::encode_record	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_payload_only_underestimates	codec::encode_record	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_record_kind_mapping	JournalEvent::record_kind + RecordKind::id	pass	142.29	550.3	Self::RunAccepted { .. } => RecordKind::RunAccepted, -> Self::RunAccepted { .. } => RecordKind::RunKilled,	yes	—
@@ -690,7 +690,7 @@ vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_header_len_nonzero	codec::header::header_prefix_for_crc	pass	137.08	565.6	header.get(..CRC_OFFSET) -> header.get(..CRC_OFFSET - 1)	yes	—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_max_batch_nonzero	queue::BatchBuilder::cap	pass	77.67	549.9	self.cap -> 0	yes	—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_max_payload_nonzero	codec::payload::payload_len_u32	not run					—
-vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_multiple_events_within_limit	queue::BatchBuilder::cap	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_multiple_events_within_limit	queue::BatchBuilder::cap	pass	132.83	536.8			Mutation caught separately by check_max_batch_nonzero.
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_single_event_fits_default_limit	codec::payload::payload_len_u32	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_zero_limit_rejects_all	codec::payload::payload_len_u32	not run					—
 vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps007.rs	check_batch_total_byte_limit	queue::BatchBuilder::cap	not run					—
@@ -735,10 +735,10 @@ vb_validate	crates/vb_validate/src/verification/gate_10_node.rs	kani_gate_10_red
 vb_validate	crates/vb_validate/src/verification/gate_10_node.rs	kani_gate_10_together_start_matches	gates::validate_gate_10_node_kind_specific	timeout	600.1				600s with std::fmt diagnostic rendering on the CBMC trace
 vb_validate	crates/vb_validate/src/verification/gate_11_loop.rs	kani_gate_11_foreach_body_well_formed	gates::validate_gate_11_loop_body_graph	timeout	600.08				600s, no Kani verdict
 vb_validate	crates/vb_validate/src/verification/gate_11_loop.rs	kani_gate_11_together_body_well_formed	gates::validate_gate_11_loop_body_graph	timeout	600.09				600s, no Kani verdict
-vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_12_contract_to_do	gates::validate_gate_12_action_contract_completeness	pass	59.24	354.0			—
+vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_12_contract_to_do	gates::validate_gate_12_action_contract_completeness	pass	59.24	354.0	validate_gate_12_action_contract_completeness returns Ok immediately	yes	—
 vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_12_do_to_contract	gates::validate_gate_12_action_contract_completeness	timeout	600.08				600s, no Kani verdict / original unbounded slice_contains reached 895 iterations, unwind 3 added
-vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_14_multi_writer_compatible	gates::validate_gate_14_slot_type_consistency	not run					—
-vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_15_nd_nodes_separated	gates::validate_gate_15_determinism_proof	not run					—
+vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_14_multi_writer_compatible	gates::validate_gate_14_slot_type_consistency	timeout	600.06				600s, no Kani verdict / original ownership buffer expansion reached 222 iterations, unwind 4 added
+vb_validate	crates/vb_validate/src/verification/gate_12_14_15.rs	kani_gate_15_nd_nodes_separated	gates::validate_gate_15_determinism_proof	timeout	600.08				600s with std::fmt diagnostic rendering on the CBMC trace
 vb_validate	crates/vb_validate/src/verification/kani/validation/kani_validation_error_code.rs	kani_validation_error_code_registered	ValidationError::code	timeout	600.1				600s with memcmp unwinding on the CBMC trace
 vb_validate	crates/vb_validate/src/verification/kani_capability.rs	capability_name_length_boundary_is_ordered	gates::validate_gate_12_action_contract_completeness	timeout	600.15				Initial CBMC status 139 in alloc::slice::repeat, fixture now uses ASCII prefixes / 600s with capability grammar traversal on the CBMC trace
 vb_validate	crates/vb_validate/src/verification/kani_capability.rs	capability_name_length_bounds_are_exhaustive	gates::validate_gate_12_action_contract_completeness	timeout	600.11				600s with capability grammar traversal on the CBMC trace
@@ -778,7 +778,7 @@ vb_validate	crates/vb_validate/src/verification/kani_schema.rs	step_doc_field_na
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_single_primitive_deterministic	schema::validate_single_primitive	pass	265.69	1425.4	validate_single_primitive returns Ok immediately	yes	—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_single_primitive_no_panic	schema::validate_single_primitive	not run					—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_trigger_deterministic	schema::validate_trigger	pass	519.69	1289.5	validate_trigger returns Ok immediately	yes	—
-vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_trigger_no_panic	schema::validate_trigger	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_trigger_no_panic	schema::validate_trigger	pass	178.67	546.7			—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_deterministic	schema::validate_version	pass	267.73	1416.2	validate_version returns Ok immediately	yes	—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_handles_empty_doc	schema::validate_version	pass	88.72	523.1	validate_version returns Ok immediately	yes	—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_no_panic	schema::validate_version	pass	67.44	413.6			—
