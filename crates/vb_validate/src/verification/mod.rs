@@ -23,3 +23,6 @@ mod kani_schema;
 
 #[cfg(kani)]
 mod kani_capability;
+
+#[cfg(kani)]
+mod gate_07_stack;
