@@ -7,9 +7,12 @@ use crate::ids::{RunId, SlotIdx, StepIdx};
 use crate::value::{SlotValue, Taint};
 use crate::value_store::ValueStore;
 use crate::workflow::{CompiledWorkflow, WorkflowParts};
+use kani_support::fixed_random_state;
 
 #[kani::proof]
 #[kani::unwind(4)]
+// Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_bounds_harness() {
     let parts: WorkflowParts = kani::any();
 
@@ -104,6 +107,8 @@ fn step_once_bounds_harness() {
 
 #[kani::proof]
 #[kani::unwind(4)]
+// Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_state_mapping_harness() {
     let parts: WorkflowParts = kani::any();
     let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -167,6 +172,8 @@ fn step_once_state_mapping_harness() {
 
 #[kani::proof]
 #[kani::unwind(4)]
+// Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_slot_init_harness() {
     let parts: WorkflowParts = kani::any();
     let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -218,6 +225,8 @@ fn step_once_slot_init_harness() {
 
 #[kani::proof]
 #[kani::unwind(4)]
+// Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_pc_bounds_harness() {
     let parts: WorkflowParts = kani::any();
     let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -333,6 +342,8 @@ fn taint_validity_harness() {
 
 #[kani::proof]
 #[kani::unwind(4)]
+// Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_error_harness() {
     let parts: WorkflowParts = kani::any();
     let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -394,9 +405,12 @@ mod kani_boundedness {
     use crate::value::{ConstValue, SlotValue, Taint};
     use crate::value_store::ValueStore;
     use crate::workflow::{CompiledNodeKind, CompiledWorkflow, WorkflowParts, node};
+    use kani_support::fixed_random_state;
 
     #[kani::proof]
     #[kani::unwind(4)]
+    // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn step_once_panic_freedom_bounded() {
         let slot_val = kani::any::<i64>();
         let plan = match CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -457,6 +471,8 @@ mod kani_boundedness {
 
     #[kani::proof]
     #[kani::unwind(4)]
+    // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn resume_action_completion_panic_freedom_bounded() {
         let plan = match CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
