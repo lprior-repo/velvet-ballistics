@@ -166,6 +166,7 @@ vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_as
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	107.16	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_capacity_enforced	264.01	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_stale_authority_no_mutation	490.32	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	122.41	no	default
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::check_capability_harness	309.51	no	default
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admission_current_ir_version_admits	249.09	no	default
@@ -233,6 +234,8 @@ vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	95
 vb_validate	verification::kani_gate_08_single::verify_index_sentinel_classification_is_complete	108.84	no	default
 vb_validate	verification::kani_gate_08_single::verify_root_before_path_error_precedence	206.5	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_parts_index_sentinel_rejected	124.44	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_resource_contract	250.88	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_step_names_independent_of_slots	153.98	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	45.93	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_deterministic_rejected	25.48	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_ok_branch	71.56	no	default
