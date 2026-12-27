@@ -77,6 +77,8 @@ fn decision_table_ok_branch() {
 }
 
 #[kani::proof]
+// memcmp compares the 24 bytes of this exact reason and checks for exit.
+#[kani::unwind(25)]
 fn decision_table_unsafe_rejected() {
     let mut input = contract();
     input.side_effect = effectful();
@@ -86,6 +88,8 @@ fn decision_table_unsafe_rejected() {
 }
 
 #[kani::proof]
+// memcmp compares the 34 bytes of this exact reason and checks for exit.
+#[kani::unwind(35)]
 fn decision_table_at_least_once_rejected() {
     let mut input = contract();
     input.side_effect = effectful();
@@ -96,6 +100,8 @@ fn decision_table_at_least_once_rejected() {
 }
 
 #[kani::proof]
+// memcmp compares the 45 bytes of this exact reason and checks for exit.
+#[kani::unwind(46)]
 fn decision_table_deterministic_rejected() {
     let mut input = contract();
     input.side_effect = effectful();
