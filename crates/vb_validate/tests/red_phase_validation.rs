@@ -199,7 +199,17 @@ fn pipeline_validate_all_gates_disabled_accepts_anything() {
     let mut parts = make_parts(1, 0);
     parts.accessors = Box::new([accessor(99, vec![])]);
 
-    let pipeline = ValidationPipeline::no_gates();
+    let pipeline = ValidationPipeline {
+        gate_07_expression_stack: false,
+        gate_08_accessor_paths: false,
+        gate_09_slot_references: false,
+        gate_10_node_kind_specific: false,
+        gate_11_loop_body_graph: false,
+        gate_12_action_contracts: false,
+        gate_13_no_slot_cycles: false,
+        gate_14_slot_type_consistency: false,
+        gate_15_determinism_proof: false,
+    };
     assert!(
         pipeline.validate(&parts).is_ok(),
         "pipeline with no gates should return Ok even for malformed parts"

@@ -11,7 +11,7 @@ mod cases {
         let entries: Vec<(Vec<u8>, Vec<u8>)> = vec![];
         let mut scratch: Vec<u8> = Vec::new();
         let result = preview_keyspace(
-            KeyspaceScanPolicy::default_doctor(),
+            KeyspaceScanPolicy::SkipMalformed,
             config,
             &entries,
             &mut scratch,
@@ -30,7 +30,7 @@ mod cases {
             .collect();
         let mut scratch: Vec<u8> = Vec::new();
         let result = preview_keyspace(
-            KeyspaceScanPolicy::default_doctor(),
+            KeyspaceScanPolicy::SkipMalformed,
             config,
             &entries,
             &mut scratch,
@@ -48,7 +48,7 @@ mod cases {
             .collect();
         let mut scratch: Vec<u8> = Vec::new();
         let result = preview_keyspace(
-            KeyspaceScanPolicy::default_doctor(),
+            KeyspaceScanPolicy::SkipMalformed,
             config,
             &entries,
             &mut scratch,
@@ -80,7 +80,7 @@ mod cases {
         ];
         let mut scratch: Vec<u8> = Vec::new();
         let result = preview_keyspace(
-            KeyspaceScanPolicy::default_doctor(),
+            KeyspaceScanPolicy::SkipMalformed,
             config,
             &entries,
             &mut scratch,
@@ -113,7 +113,7 @@ mod cases {
         ];
         let mut scratch: Vec<u8> = Vec::new();
         let err = preview_keyspace(
-            KeyspaceScanPolicy::default_production(),
+            KeyspaceScanPolicy::FailClosed,
             config,
             &entries,
             &mut scratch,
@@ -141,7 +141,7 @@ mod cases {
         let entries: Vec<(Vec<u8>, Vec<u8>)> = vec![(vec![0xFF, 0x01, 0x02, 0x03], vec![0u8; 4])];
         let mut scratch: Vec<u8> = Vec::new();
         let err = preview_keyspace(
-            KeyspaceScanPolicy::default_production(),
+            KeyspaceScanPolicy::FailClosed,
             config,
             &entries,
             &mut scratch,

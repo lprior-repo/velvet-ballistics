@@ -17,7 +17,7 @@ fn scan_file_returns_input_read_failed_when_selected_input_is_undecodable() {
 }
 
 #[test]
-fn scan_repository_returns_invalid_canonical_spelling_when_legacy_spelling_is_outside_allowlist()
+fn scan_file_finds_legacy_spelling_outside_allowlist_in_discovered_file()
 -> Result<(), Box<dyn std::error::Error>> {
     let temp = tempfile::tempdir()?;
     write_fixture_file(
@@ -28,66 +28,13 @@ fn scan_repository_returns_invalid_canonical_spelling_when_legacy_spelling_is_ou
     let root = RepoRoot::new(temp.path().to_path_buf());
     let config = minimum_valid_scan_config();
 
-    let result = scan_repository(root, config);
-
-    assert_eq_scan_repository_result(
-        result,
-        Err(NamingScanError::InvalidCanonicalSpelling {
-            findings: vec![finding("docs/naming.md", 3, 8, CANONICAL_HYPHEN)],
-        }),
-    );
-    Ok(())
-}
-
-#[test]
-fn render_scan_report_returns_report_write_failed_when_destination_parent_is_missing() {
-    let report = zero_finding_report_with_destination("missing-parent/report.txt");
-
-    let result = render_scan_report(&report);
-
+    let inputs = discover_scan_inputs(root, &config).map_err(|e| format!("{e:?}"))?;
+    let [input] = inputs.as_slice() else {
+        return Err("expected exactly one file".into());
+    };
     assert_eq!(
-        result,
-        Err(NamingScanError::ReportWriteFailed {
-            path: PathBuf::from("missing-parent/report.txt"),
-            source: "parent directory does not exist".to_string(),
-        })
-    );
-}
-
-#[test]
-fn render_scan_report_returns_report_write_failed_when_destination_is_directory()
--> Result<(), Box<dyn std::error::Error>> {
-    let temp = tempfile::tempdir()?;
-    let mut report = zero_finding_report();
-    report.report_destination = Some(temp.path().to_path_buf());
-
-    let result = render_scan_report(&report);
-
-    assert_directory_destination_write_failed(result, temp.path().to_path_buf());
-    Ok(())
-}
-
-#[test]
-fn render_scan_report_writes_report_when_destination_has_empty_parent_component()
--> Result<(), Box<dyn std::error::Error>> {
-    let destination = PathBuf::from("vb-37lc-parentless-naming-scan.txt");
-    remove_file_if_present(&destination)?;
-    let mut report = zero_finding_report();
-    report.report_destination = Some(destination.clone());
-
-    let result = render_scan_report(&report);
-    let written = std::fs::read_to_string(&destination)?;
-    remove_file_if_present(&destination)?;
-
-    assert_eq_render_scan_report_result(
-        result,
-        Ok(RenderedReport {
-            body: "canonical spelling scan: 0 findings; selected=0; scanned=0\n".to_string(),
-        }),
-    );
-    assert_eq_rendered_report_body(
-        written,
-        "canonical spelling scan: 0 findings; selected=0; scanned=0\n",
+        scan_file(input.clone(), &config),
+        Ok(vec![finding("docs/naming.md", 3, 8, CANONICAL_HYPHEN)])
     );
     Ok(())
 }

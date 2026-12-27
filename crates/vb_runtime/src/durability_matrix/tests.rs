@@ -2,42 +2,31 @@ use super::*;
 
 #[test]
 fn matrix_has_row_for_every_primitive() {
-    let result = verify_matrix_completeness();
-    assert!(
-        result.is_ok(),
-        "Expected all primitives to have rows, got: {:?}",
-        result
-    );
+    for &primitive in REQUIRED_PRIMITIVES {
+        assert!(
+            DURABILITY_MATRIX
+                .iter()
+                .any(|row| row.primitive == primitive),
+            "missing primitive {primitive}"
+        );
+    }
 }
 
 #[test]
 fn every_row_has_replay_proof() {
-    let result = verify_matrix_replay_proofs();
-    assert!(
-        result.is_ok(),
-        "Expected all rows to have replay proof, got: {:?}",
-        result
-    );
+    for row in DURABILITY_MATRIX {
+        assert!(
+            !row.test_evidence.is_empty(),
+            "missing evidence for {row:?}"
+        );
+    }
 }
 
 #[test]
 fn no_row_claims_ack_before_persist() {
-    let result = verify_ack_after_persist();
-    assert!(
-        result.is_ok(),
-        "Expected all rows to ack after persist, got: {:?}",
-        result
-    );
-}
-
-#[test]
-fn full_matrix_verification_passes() {
-    let result = verify_matrix();
-    assert!(
-        result.is_ok(),
-        "Expected full matrix to pass, got: {:?}",
-        result
-    );
+    for row in DURABILITY_MATRIX {
+        assert_ne!(row.ack_point, AckPoint::BeforeJournalAppend, "{row:?}");
+    }
 }
 
 #[test]

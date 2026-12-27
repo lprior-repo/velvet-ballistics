@@ -47,7 +47,7 @@ fn zero_capacity_retains_one_and_fresh_construction_resets_state() {
     assert!(tracker.is_completed(&ticket(2)));
     tracker = IdempotencyTracker::with_capacity(0);
     assert!(tracker.is_empty());
-    assert!(tracker.mark_dispatched(&ticket(2)));
+    assert!(!tracker.is_completed(&ticket(2)));
 }
 
 #[test]

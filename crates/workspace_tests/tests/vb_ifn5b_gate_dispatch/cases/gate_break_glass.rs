@@ -103,7 +103,10 @@ fn matching_break_glass_receipt_authorizes_one_registered_effect() -> TestResult
         run,
         u64::from(ticket.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]).with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&scoped, &dispatch, &[])
+        },
     )?;
     try_assert_eq!(receipt.value(), 42)?;
     try_assert_eq!(adapter.effect_count()?, 1)?;

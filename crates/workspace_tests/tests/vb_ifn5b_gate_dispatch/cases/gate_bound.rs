@@ -134,8 +134,10 @@ fn gate_dispatch_requires_immutable_origin_and_durable_receipt() -> TestResult {
         run,
         u64::from(ticket.step.get()),
         &register_grant,
-        vb_core::ScopedDispatch::new(&wrong_opening_grant, &dispatch, &[])
-            .with_gate_approval(&wrong_opening),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&wrong_opening),
+            ..vb_core::ScopedDispatch::new(&wrong_opening_grant, &dispatch, &[])
+        },
     );
     if !matches!(
         wrong_opening_result,
@@ -167,8 +169,10 @@ fn gate_dispatch_requires_immutable_origin_and_durable_receipt() -> TestResult {
         run,
         u64::from(ticket.step.get()),
         &register_grant,
-        vb_core::ScopedDispatch::new(&wrong_input_grant, &dispatch, &[])
-            .with_gate_approval(&wrong_input),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&wrong_input),
+            ..vb_core::ScopedDispatch::new(&wrong_input_grant, &dispatch, &[])
+        },
     );
     if !matches!(
         wrong_input_result,
@@ -267,7 +271,10 @@ fn gate_dispatch_requires_immutable_origin_and_durable_receipt() -> TestResult {
         run,
         u64::from(ticket.step.get()),
         &register_grant,
-        vb_core::ScopedDispatch::new(&decoded, &dispatch, &[]).with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&decoded, &dispatch, &[])
+        },
     );
     if !matches!(
         decoded_result,
@@ -285,7 +292,10 @@ fn gate_dispatch_requires_immutable_origin_and_durable_receipt() -> TestResult {
         run,
         u64::from(ticket.step.get()),
         &register_grant,
-        vb_core::ScopedDispatch::new(&bound, &dispatch, &[]).with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&bound, &dispatch, &[])
+        },
     )?;
     try_assert_eq!(receipt.value(), 42)?;
     try_assert_eq!(adapter.effect_count()?, 1)?;

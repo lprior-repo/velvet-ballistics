@@ -17,8 +17,15 @@ use routing_support::{finish_node, make_parts_full as make_parts};
 
 fn validate_gate_11_only(parts: &WorkflowParts) -> Result<(), ValidationError> {
     ValidationPipeline {
+        gate_07_expression_stack: false,
+        gate_08_accessor_paths: false,
+        gate_09_slot_references: false,
+        gate_10_node_kind_specific: false,
         gate_11_loop_body_graph: true,
-        ..ValidationPipeline::no_gates()
+        gate_12_action_contracts: false,
+        gate_13_no_slot_cycles: false,
+        gate_14_slot_type_consistency: false,
+        gate_15_determinism_proof: false,
     }
     .validate(parts)
 }

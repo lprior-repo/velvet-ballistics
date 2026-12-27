@@ -89,8 +89,8 @@ fn scan_file_returns_legacy_language_version_finding_when_legacy_language_versio
 }
 
 #[test]
-fn scan_repository_returns_invalid_canonical_spelling_when_legacy_crate_module_is_in_real_file()
--> Result<(), Box<dyn std::error::Error>> {
+fn scan_file_finds_legacy_crate_module_in_discovered_file() -> Result<(), Box<dyn std::error::Error>>
+{
     let temp = tempfile::tempdir()?;
     write_fixture_file(
         temp.path(),
@@ -100,14 +100,25 @@ fn scan_repository_returns_invalid_canonical_spelling_when_legacy_crate_module_i
     let root = RepoRoot::new(temp.path().to_path_buf());
     let config = maximum_bounded_scan_config();
 
-    let result = scan_repository(root, config);
-
-    assert_legacy_crate_module_repository_result(result);
+    let inputs = discover_scan_inputs(root, &config).map_err(|e| format!("{e:?}"))?;
+    let [input] = inputs.as_slice() else {
+        return Err("expected exactly one file".into());
+    };
+    assert_eq!(
+        scan_file(input.clone(), &config),
+        Ok(vec![finding_with_class(
+            "crates/legacy/src/lib.rs",
+            1,
+            9,
+            SpellingClass::LegacyCrateModuleSpelling,
+            CANONICAL_UNDERSCORE,
+        )])
+    );
     Ok(())
 }
 
 #[test]
-fn scan_repository_returns_invalid_canonical_spelling_when_legacy_language_version_is_in_real_file()
+fn scan_file_finds_legacy_language_version_in_discovered_file()
 -> Result<(), Box<dyn std::error::Error>> {
     let temp = tempfile::tempdir()?;
     write_fixture_file(
@@ -119,9 +130,20 @@ fn scan_repository_returns_invalid_canonical_spelling_when_legacy_language_versi
     let mut config = maximum_bounded_scan_config();
     config.scan_patterns = vec![LEGACY_LANGUAGE_VERSION.to_string()];
 
-    let result = scan_repository(root, config);
-
-    assert_legacy_language_version_repository_result(result);
+    let inputs = discover_scan_inputs(root, &config).map_err(|e| format!("{e:?}"))?;
+    let [input] = inputs.as_slice() else {
+        return Err("expected exactly one file".into());
+    };
+    assert_eq!(
+        scan_file(input.clone(), &config),
+        Ok(vec![finding_with_class(
+            "fixtures/workflow.yaml",
+            1,
+            11,
+            SpellingClass::LegacyLanguageVersionSpelling,
+            CANONICAL_LANGUAGE_VERSION,
+        )])
+    );
     Ok(())
 }
 
@@ -184,29 +206,18 @@ fn scan_file_finding_kernel_returns_all_occurrences_when_many_tokens_share_one_l
 }
 
 #[test]
-fn scan_repository_report_kernel_returns_zero_findings_with_exact_input_count_when_inputs_are_empty()
+fn discover_scan_inputs_returns_no_files_for_empty_directory()
 -> Result<(), Box<dyn std::error::Error>> {
     let temp = tempfile::tempdir()?;
     let root = RepoRoot::new(temp.path().to_path_buf());
     let config = minimum_valid_scan_config();
-    let expected = ScanReport {
-        root: root.clone(),
-        config_fingerprint: "vb-37lc-minimum-config".to_string(),
-        selected_input_count: 0,
-        scanned_text_input_count: 0,
-        findings: Vec::new(),
-        report_destination: None,
-    };
-
-    let result = scan_repository(root, config);
-
-    assert_eq_scan_repository_result(result, Ok(expected));
+    assert_eq!(discover_scan_inputs(root, &config), Ok(Vec::new()));
     Ok(())
 }
 
 #[test]
-fn scan_repository_report_kernel_preserves_config_identity_when_report_is_successful()
--> Result<(), Box<dyn std::error::Error>> {
+fn scan_file_finds_no_violations_in_clean_discovered_file() -> Result<(), Box<dyn std::error::Error>>
+{
     let temp = tempfile::tempdir()?;
     write_fixture_file(
         temp.path(),
@@ -215,17 +226,10 @@ fn scan_repository_report_kernel_preserves_config_identity_when_report_is_succes
     )?;
     let root = RepoRoot::new(temp.path().to_path_buf());
     let config = minimum_valid_scan_config();
-    let expected = ScanReport {
-        root: root.clone(),
-        config_fingerprint: "vb-37lc-minimum-config".to_string(),
-        selected_input_count: 1,
-        scanned_text_input_count: 1,
-        findings: Vec::new(),
-        report_destination: None,
+    let inputs = discover_scan_inputs(root, &config).map_err(|e| format!("{e:?}"))?;
+    let [input] = inputs.as_slice() else {
+        return Err("expected exactly one file".into());
     };
-
-    let result = scan_repository(root, config);
-
-    assert_eq_scan_repository_result(result, Ok(expected));
+    assert_eq!(scan_file(input.clone(), &config), Ok(Vec::new()));
     Ok(())
 }

@@ -90,7 +90,7 @@ fn policy_layer_discriminants() -> Result<(), Box<dyn std::error::Error>> {
 fn current_live_policy_unconfigured_has_no_digest() {
     let live = CurrentLivePolicy::Unconfigured;
     assert_eq!(live.digest(), None);
-    assert_eq!(live.rule(), None);
+    assert_eq!(live.identity(), CurrentPolicyIdentity::Unconfigured);
 }
 
 #[test]
@@ -104,7 +104,10 @@ fn current_live_policy_configured_has_digest() {
         },
     };
     assert_eq!(live.digest(), Some(digest));
-    assert!(matches!(live.rule(), Some(rule) if rule.action == ActionId::new(0)));
+    assert!(matches!(
+        &live,
+        CurrentLivePolicy::Configured { rule, .. } if rule.action == ActionId::new(0)
+    ));
     let identity = live.identity();
     assert!(
         matches!(identity, CurrentPolicyIdentity::Configured { digest: id_digest } if id_digest == digest)

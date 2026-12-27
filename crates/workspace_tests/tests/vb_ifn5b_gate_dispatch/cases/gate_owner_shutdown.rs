@@ -145,7 +145,10 @@ fn stopped_owner_refuses_valid_registered_grant_without_policy_effect_or_receipt
         run,
         u64::from(ticket.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]).with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&scoped, &dispatch, &[])
+        },
     );
     ensure!(matches!(
         refused,

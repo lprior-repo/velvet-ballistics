@@ -3,11 +3,10 @@
 pub(crate) use std::path::PathBuf;
 
 pub(crate) use velvet_ballistics::naming_scan::{
-    AllowlistPolicy, CanonicalEntry, CanonicalNameKind, CanonicalSpellingTable, ColumnNumber,
-    LegacyAllowRule, LegacyException, LineNumber, NamingFinding, NamingScanError, OccurrenceClass,
-    RawScanConfig, RenderedReport, RepoPath, RepoRoot, ScanConfig, ScanInput, ScanReport,
-    SpellingClass, canonical_spelling_table, classify_occurrence, discover_scan_inputs,
-    render_scan_report, scan_file, scan_repository, validate_scan_config,
+    AllowlistPolicy, CanonicalNameKind, CanonicalSpellingTable, ColumnNumber, LegacyAllowRule,
+    LegacyException, LineNumber, NamingFinding, NamingScanError, OccurrenceClass, RepoPath,
+    RepoRoot, ScanConfig, ScanInput, SpellingClass, classify_occurrence, discover_scan_inputs,
+    scan_file,
 };
 
 pub(crate) const CANONICAL_HYPHEN: &str = "velvet-ballistics";
