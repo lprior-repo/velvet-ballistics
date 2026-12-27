@@ -264,3 +264,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "attempts_model.rs"]
+mod model;

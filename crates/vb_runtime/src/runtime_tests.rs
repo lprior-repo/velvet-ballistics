@@ -109,6 +109,11 @@ pub(crate) mod scenarios {
         include!("runtime_tests/ask_lifecycle_model.rs");
     }
 
+    mod emergency_deny_model {
+        use super::*;
+        include!("runtime_tests/emergency_deny_model.rs");
+    }
+
     mod run_isolation_model {
         use super::*;
         include!("runtime_tests/run_isolation_model.rs");
