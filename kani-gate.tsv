@@ -104,7 +104,10 @@ vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determini
 vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no	default
 vb_core	kani_expr_bound::harness_appendif_tracks_depth_correctly	230.51	no	default
 vb_core	kani_expr_bound::harness_binary_op_tracks_depth_correctly	185.35	no	default
+vb_core	kani_expr_bound::harness_checked_sub_underflow_detection	369.3	no	default
+vb_core	kani_expr_bound::harness_complex_expression_correct	252.3	no	default
 vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no	default
+vb_core	kani_expr_bound::harness_multiple_loads_max_correct	427.98	no	default
 vb_core	kani_expr_bound::harness_nested_binary_ops_tracks_max_depth	370.61	no	default
 vb_core	kani_expr_bound::harness_no_overflow_within_capacity	238.39	no	default
 vb_core	kani_expr_bound::harness_single_loadaccessor_returns_one	169.93	no	default
@@ -136,8 +139,14 @@ vb_core	kani_step_budget::kani_checked_mul_boundaries	459.84	no	default
 vb_core	kani_step_budget::kani_sub_dim_max_minus_max	227.32	no	default
 vb_core	kani_step_budget::kani_sub_dim_max_minus_max_minus_one	175.3	no	default
 vb_core	kani_step_budget::kani_sub_dim_zero_minus_one_underflow	179.91	no	default
+vb_core	kani_step_budget_one::kani_aggregate_usage_one_step	162.17	no	default
+vb_core	kani_step_budget_one::kani_budget_add_one_plus_max_overflow	85.6	no	default
+vb_core	kani_step_budget_one::kani_budget_add_one_plus_one	174.74	no	default
 vb_core	kani_step_budget_one::kani_budget_add_one_plus_zero	143.03	no	default
 vb_core	kani_step_budget_one::kani_budget_add_zero_plus_one	136.53	no	default
+vb_core	kani_step_budget_one::kani_budget_sub_one_minus_one	154.24	no	default
+vb_core	kani_step_budget_one::kani_budget_sub_one_minus_two_underflow	127.95	no	default
+vb_core	kani_step_budget_one::kani_budget_sub_one_minus_zero	95.96	no	default
 vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no	default
 vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no	default
 vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no	default
@@ -186,6 +195,7 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_finish	594.0	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_wait_until	592.11	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_nop::kani_harness_whole_workflow_budget_compute_two_nop_ask	445.89	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_nop::kani_harness_whole_workflow_budget_compute_two_nop_wait_until	521.99	yes	default
 vb_core	kani_index_access::value_store_handles::invalid_blob_handle_never_panics	187.59	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_all_clean::verify_idempotency_all_clean	518.52	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_missing_key::verify_idempotency_missing_key	132.16	no	default
