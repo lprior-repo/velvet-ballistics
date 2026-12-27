@@ -1,3 +1,5 @@
+#[path = "recovery_product/attempt_kernel.rs"]
+mod attempt_kernel;
 #[path = "recovery_product/attempts.rs"]
 mod attempts;
 #[path = "recovery_product/immediate_retry.rs"]
