@@ -236,3 +236,4 @@ runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_
 runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path
 runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path
 runtime::tests::scenarios::run_lifetime_model::run_lifetime_replays_every_tlc_path
+runtime::attempts::model::run_epoch_histories_are_judged_as_tlc_says
