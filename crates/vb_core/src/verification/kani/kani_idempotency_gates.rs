@@ -27,7 +27,7 @@ fn bounded_contract_for_retry(retry_safety: RetrySafety) -> ActionContract {
     contract
 }
 
-fn symbolic_contract_no_caps() -> ActionContract {
+pub(crate) fn symbolic_contract_no_caps() -> ActionContract {
     ActionContract {
         id: ActionId::new(kani::any()),
         name: static_test_action_name(),
