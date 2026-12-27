@@ -30,58 +30,63 @@ fn check(
 fn verify_field_symbol_bound_is_complete_for_small_values() {
     let symbols_count: u32 = kani::any();
     let field_id: u32 = kani::any();
-    let expected = if field_id < symbols_count {
-        Ok(())
-    } else {
-        Err(ValidationError::AccessorSymbolOutOfBounds {
-            accessor_index: 0,
-            segment_index: 0,
-            symbol: field_id,
-            symbols_count,
-        })
-    };
-    assert_eq!(
-        check(
-            0,
-            1,
-            symbols_count,
-            Box::new([PathSegment::Field(SymbolId::new(field_id))])
-        ),
-        expected
+    // Match every field directly. Derived equality also explores string
+    // comparisons for unrelated variants even though these errors have no text.
+    let result = check(
+        0,
+        1,
+        symbols_count,
+        Box::new([PathSegment::Field(SymbolId::new(field_id))]),
     );
+    if field_id < symbols_count {
+        assert!(result.is_ok());
+    } else {
+        assert!(matches!(
+            result,
+            Err(ValidationError::AccessorSymbolOutOfBounds {
+                accessor_index: 0,
+                segment_index: 0,
+                symbol,
+                symbols_count: count,
+            }) if symbol == field_id && count == symbols_count
+        ));
+    }
 }
 
 #[kani::proof]
 fn verify_root_bound_is_complete_for_small_values() {
     let slot_count: u16 = kani::any();
     let root: u16 = kani::any();
-    let expected = if root < slot_count {
-        Ok(())
+    let result = check(root, slot_count, 1, Box::new([]));
+    if root < slot_count {
+        assert!(result.is_ok());
     } else {
-        Err(ValidationError::AccessorSlotOutOfRange {
-            accessor_index: 0,
-            slot: usize::from(root),
-            slot_count: usize::from(slot_count),
-        })
-    };
-    assert_eq!(check(root, slot_count, 1, Box::new([])), expected);
+        assert!(matches!(
+            result,
+            Err(ValidationError::AccessorSlotOutOfRange {
+                accessor_index: 0,
+                slot,
+                slot_count: count,
+            }) if slot == usize::from(root) && count == usize::from(slot_count)
+        ));
+    }
 }
 
 #[kani::proof]
 fn verify_index_sentinel_classification_is_complete() {
     let index: u32 = kani::any();
-    let expected = if index == u32::MAX {
-        Err(ValidationError::AccessorPathInvalid {
-            accessor_index: 0,
-            segment_index: 0,
-        })
+    let result = check(0, 1, 0, Box::new([PathSegment::Index(index)]));
+    if index == u32::MAX {
+        assert!(matches!(
+            result,
+            Err(ValidationError::AccessorPathInvalid {
+                accessor_index: 0,
+                segment_index: 0,
+            })
+        ));
     } else {
-        Ok(())
-    };
-    assert_eq!(
-        check(0, 1, 0, Box::new([PathSegment::Index(index)])),
-        expected
-    );
+        assert!(result.is_ok());
+    }
 }
 
 #[kani::proof]
