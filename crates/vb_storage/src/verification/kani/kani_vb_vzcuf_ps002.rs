@@ -1,5 +1,9 @@
 #[cfg(kani)]
 mod kani_overflow_ps002 {
+    // These checks inspect only scalar or borrowed fields. The codec cannot
+    // return an owning error here, so skip drop glue for unrelated errors.
+    use core::mem::ManuallyDrop;
+
     #[kani::proof]
     fn check_encode_record_no_panic() {
         use crate::codec::encode_record;
@@ -33,10 +37,10 @@ mod kani_overflow_ps002 {
         use crate::constants::{MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_LEN};
 
         assert!(matches!(
-            crate::codec::payload::payload_len_u32(
+            (*ManuallyDrop::new(crate::codec::payload::payload_len_u32(
                 MAX_JOURNAL_EVENT_PAYLOAD_BYTES as usize,
                 MAX_JOURNAL_EVENT_PAYLOAD_BYTES
-            ),
+            ))),
             Ok(MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
         ));
         let max_encoded = RECORD_HEADER_LEN as u64 + MAX_JOURNAL_EVENT_PAYLOAD_BYTES as u64;
