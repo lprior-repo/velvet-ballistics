@@ -42,7 +42,7 @@ fn terminal_aggregate() -> (RunId, ManuallyDrop<RunAggregate>) {
     let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
     let mut aggregate = ManuallyDrop::new(RunAggregate::new());
     assert!(ManuallyDrop::new(aggregate.checked_out_insert(run, TERMINAL_CAPACITY)).is_ok());
-    assert!(ManuallyDrop::new(aggregate.terminal_insert(&runs, run, TERMINAL_CAPACITY)).is_ok(),);
+    assert!(ManuallyDrop::new(aggregate.terminal_insert(&runs, run, TERMINAL_CAPACITY)).is_ok());
     (run, aggregate)
 }
 
