@@ -123,9 +123,10 @@ fn kani_resume_apply_state_transitions() {
 // Kani #5101: fixed keys do not establish iteration-order independence.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-// One run per index fits one control group: one key and an exit check.
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
 // Retain the empty RunState map to exclude recursive workflow drops.
-#[kani::unwind(2)]
+#[kani::unwind(17)]
 fn kani_terminal_membership_cannot_coexist_with_runtime_state() {
     let mut aggregate = RunAggregate::new();
     let run = RunId::new(kani::any());
@@ -153,9 +154,10 @@ fn kani_terminal_membership_cannot_coexist_with_runtime_state() {
 // Kani #5101: fixed keys do not establish iteration-order independence.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-// One run per index fits one control group: one key and an exit check.
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
 // Retain the empty RunState map to exclude recursive workflow drops.
-#[kani::unwind(2)]
+#[kani::unwind(17)]
 fn kani_failed_runtime_state_insert_rejected() {
     let mut aggregate = RunAggregate::new();
     let run = RunId::new(kani::any());
