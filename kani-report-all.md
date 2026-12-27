@@ -6,21 +6,21 @@ The ledger has 814 rows including standalone sources, macro cases, test-only dec
 
 | Result | Count |
 |---|---:|
-| pass | 103 |
-| fail | 1 |
-| timeout | 10 |
+| pass | 128 |
+| fail | 0 |
+| timeout | 17 |
 | out of memory | 0 |
-| crash 5101 | 2 |
+| crash 5101 | 0 |
 | does not compile | 0 |
 | deleted | 70 |
-| not run | 628 |
+| not run | 599 |
 
-The manifest currently lists 10 fast and 80 nightly proofs. Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
+The manifest currently lists 11 fast and 96 nightly proofs. Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
 
 **Stop condition.** The disabled `kani_output_size_bounded` required at most 8,192 compact JSON bytes. Production `agent_context::build("0.1.0")` yields 8,638, an empty version 8,633 and 64 NULs 9,017. The production contract requests bounded output but no independent 8 KiB specification was located. Confirm whether that ceiling is current. Reproduce with `cargo test --locked -p velvet-ballistics --lib agent_context_output_size_bounded`. This is a failing Rust regression, excluded from Kani verdicts. No production fix. Verification resumed at the user’s request.
 
 **Retirements.** Six detached step fixtures and five decision-table files duplicated linked checks. Five runtime proofs used invalid admission evidence, modeled disk access or tested trait bounds tautologically. Decision proofs, real Fjall tests or compile-time checks replaced them. Storage deletions tested local arithmetic, casts, hypothetical counters or constant guard ordering. Five workspace checks searched source text and one checked synthetic error codes. Six standalone skip templates, six local admission models and one constant-only collect check were also retired. The TSV records individual reasons.
 
-**Coverage gaps.** Audit examples include runtime `sequence_at_offset`, `retry_policy_attempts`, `load_accepted_artifact`, expression `next_index`, IPC `read_payload_bytes`, concurrent budget `branch_count` and `scale`, storage `decode_run_event_key`, `decode_snapshot_seq`, `decode_event_seq_for_trim`, `reserve_pending_bytes` and inline batch accounting, validation `compute_stack_depth`, `check_slot`, `check_loop_span`, and YAML depth and mapping counters. This is a partial audit. The three protected core files remain unchanged.
+**Coverage gaps.** Audit examples include runtime `ActionRegistry::resolve_compile_time`, `ensure_slot_capacity`, `backpressure_threshold`, `decode_finalization_extra`, expression `next_index`, IPC `read_payload_bytes`, concurrent budget `branch_count` and `scale`, storage `decode_run_event_key`, `decode_snapshot_seq`, `decode_event_seq_for_trim`, `reserve_pending_bytes` and inline batch accounting, validation `compute_stack_depth`, `check_slot`, `check_loop_span`, and YAML depth and mapping counters. This is a partial audit. The three protected core files remain unchanged.
 
 **Coordination.** Claude cleared both files. Most of the 18 unreachable agent-context checks duplicate schema and property tests. The size assertion exposed the discrepancy above. Registry coverage and maximal escaping now have explicit regressions. Version isolation and escaped size merit future symbolic coverage if the CLI adopts an explicit version bound. YAML now calls the real error mapping.
