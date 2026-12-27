@@ -3,6 +3,7 @@
 use crate::admission::{
     AcceptedArtifactStore, AdmissionError, ArtifactEnvelopeError, admit_artifact_run,
 };
+use kani_support::fixed_random_state;
 use vb_core::capability::CapabilitySet;
 use vb_core::ids::{RunId, WorkflowDigest};
 use vb_core::policy::RuntimePolicy;
@@ -20,7 +21,10 @@ impl AcceptedArtifactStore for RejectedEnvelope {
 
 // Admission consumes the verifier's envelope result. An envelope cannot
 // self-certify by supplying a gate count and a set of boolean proof flags.
+
+// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn yaml_e2e_admission_matrix() {
     let run = RunId::new(kani::any());
     let digest = WorkflowDigest::from_bytes(kani::any());
