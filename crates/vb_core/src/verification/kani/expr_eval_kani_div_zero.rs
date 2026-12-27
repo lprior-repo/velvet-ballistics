@@ -8,19 +8,23 @@ use crate::value::SlotValue;
 use crate::value_store::ValueStore;
 use crate::workflow::ExprOp;
 
+fn operands(left: i64, right: i64) -> ExprStack {
+    let Ok(mut stack) = ExprStack::new(MAX_EXPRESSION_STACK) else {
+        panic!("valid stack capacity rejected")
+    };
+    assert!(stack.push(SlotValue::I64(left)).is_ok());
+    assert!(stack.push(SlotValue::I64(right)).is_ok());
+    stack
+}
+
 #[kani::proof]
+// Kani #5101. Division never iterates the store. Fixed seeds prove no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+// Two pushes, two pops and a scalar result. The store stays empty.
 #[kani::unwind(4)]
 fn kani_div_by_zero_returns_error() {
-    let mut stack = ExprStack::new(MAX_EXPRESSION_STACK).unwrap();
+    let mut stack = operands(kani::any(), 0);
     let mut store = ValueStore::new();
-
-    let left: i64 = kani::any();
-    let right: i64 = kani::any();
-    kani::assume(right == 0);
-
-    stack.push(SlotValue::I64(left)).unwrap();
-    stack.push(SlotValue::I64(right)).unwrap();
-
     let result = eval_expr_operator(ExprOp::Div, &mut stack, &mut store);
 
     assert!(result.is_err());
@@ -28,36 +32,38 @@ fn kani_div_by_zero_returns_error() {
 }
 
 #[kani::proof]
+// Kani #5101. Division never iterates the store. Fixed seeds prove no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+// Two pushes, two pops and a scalar result. The store stays empty.
 #[kani::unwind(4)]
 fn kani_div_by_nonzero_succeeds() {
-    let mut stack = ExprStack::new(MAX_EXPRESSION_STACK).unwrap();
-    let mut store = ValueStore::new();
-
     let left: i64 = kani::any();
     let right: i64 = kani::any();
-    kani::assume(right != 0);
-    kani::assume(left.checked_div(right).is_some());
-
-    stack.push(SlotValue::I64(left)).unwrap();
-    stack.push(SlotValue::I64(right)).unwrap();
-
+    // numeric::div maps zero and MIN / -1 to the errors checked in the other two proofs.
+    let Some(quotient) = left.checked_div(right) else {
+        return;
+    };
+    let mut stack = operands(left, right);
+    let mut store = ValueStore::new();
     let result = eval_expr_operator(ExprOp::Div, &mut stack, &mut store);
 
     assert!(result.is_ok());
+    assert_eq!(stack.pop(), Ok(SlotValue::I64(quotient)));
 }
 
 #[kani::proof]
+// Kani #5101. Division never iterates the store. Fixed seeds prove no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+// Two pushes, two pops and a scalar result. The store stays empty.
 #[kani::unwind(4)]
 fn kani_div_i64_min_neg_one() {
-    let mut stack = ExprStack::new(MAX_EXPRESSION_STACK).unwrap();
+    let mut stack = operands(i64::MIN, -1);
     let mut store = ValueStore::new();
-
-    stack.push(SlotValue::I64(i64::MIN)).unwrap();
-    stack.push(SlotValue::I64(-1)).unwrap();
-
     let result = eval_expr_operator(ExprOp::Div, &mut stack, &mut store);
 
     assert!(result.is_err());
-    let err = result.unwrap_err();
-    assert!(matches!(err, EngineError::InvalidCompiledWorkflow { .. }));
+    assert!(matches!(
+        result,
+        Err(EngineError::InvalidCompiledWorkflow { .. })
+    ));
 }
