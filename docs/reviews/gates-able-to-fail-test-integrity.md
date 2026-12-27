@@ -71,3 +71,25 @@ I read these and found them intended by the commits 1cb5a26b3, 05f761af8, 1b8eab
 - velvet_ballistics `src/ipc_startup_recovery_tests.rs`: startup sets such runs aside instead of refusing to start.
 - workspace_tests `src/bin/dst-verus/replay_tracker.rs`, `tests/shipping_runtime_arena_recovery.rs`: the refused case is supported now.
 - workspace_tests `tests/retry_tracker_differential.rs`: only the constructor of the digest changed.
+
+## Changes that other branches brought in with the merge
+
+I did not write these, so for them this is a review.
+
+Diff read; each removed assertion has an exact replacement or its code is gone:
+
+- vb_compile `artifact/retry_generation_tests.rs` (7 tests): deleted by 7f77c6606 together with the module, a copy of retry planning that nothing used.
+- vb_ipc `impl_tests/tests_handlers.rs`: a full server lets a new client in and closes the idlest one; the test checks both.
+- vb_runtime `lifecycle_tests/chunk_004_c.rs`: a drive without room in the journal queue waits and goes on by itself. Row counts, kinds and sequences are still exact. No test here reaches `QueueFull` in a drive any more.
+- vb_runtime `lifetime_owned_origin_validation.rs`, `retry_dst.rs`: a start time in the future counts as no time used. The missing-clock refusal is still exact.
+- vb_core `replay/step/primitive_control_tests.rs`: replay follows the failed step to its handler, as the engine does.
+- velvet_ballistics `tests/cli/submit_input_boundary.rs`, `submit_retained_inputs.rs`: `--durability none` is refused now (tested in `operator_truth.rs`).
+- workspace_tests `shipping_suspension_recovery/fallback.rs`: the exact refusal instead of a part of its text.
+
+Only the old and new values read, not the whole diff. A reviewer should open these:
+
+- vb_compile `tests/{local_resource_contract,parallel_for_each_profile,vb_xi2f_nested_do_lowering}.rs`
+- vb_core `replay/tests/errors_and_build.rs`
+- vb_runtime `journal/tests/strict_gate_port.rs`, `runtime/shutdown_failure_tests.rs`, `runtime_tests/commit_boundary_census_extra.rs`, `lifecycle_tests/{chunk_004_a,gate_submission_atomic_failure}.rs`
+- velvet_ballistics `workflow_diff/flow_tests.rs`, `tests/lifecycle_integration.rs`, `tests/cli/verify_budget_profiles.rs`
+- workspace_tests `dst_ingress.rs`, `vb_f1_source_arena_contract.rs`, `runtime_immediate_retry_atomic_producer/{budgets,low_budget}.rs`
