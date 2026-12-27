@@ -75,10 +75,11 @@ fn kani_together_branch_first_branch() {
 }
 
 // Together these two proofs cover every pair of u16 counters with the same
-// two accumulated results. Keep the longer error-string comparison bound
-// separate from the successful list and taint traversal.
+// two accumulated results. RunFrame uses eager ok_or, so even success
+// compares the 27-byte overflow label and the 28-byte underflow label.
+// Count the final memcmp exit check as well.
 #[kani::proof]
-#[kani::unwind(11)]
+#[kani::unwind(29)]
 fn kani_together_join_pif_reduction() {
     let count: u16 = kani::any();
     let in_flight: u16 = kani::any();
@@ -102,14 +103,14 @@ fn check_join(count: u16, in_flight: u16) {
     let mut run = frame();
     // Keep the list and result alive until proof exit. No destructor claim.
     let mut store = ManuallyDrop::new(ValueStore::new());
-    assert!(run.add_parallel_in_flight(in_flight).is_ok());
+    assert!(ManuallyDrop::new(run.add_parallel_in_flight(in_flight)).is_ok());
     let Ok(list) = store.insert_list(Box::from([SlotValue::I64(1), SlotValue::I64(2)])) else {
         panic!("two results")
     };
     let acc = SlotIdx::new(0);
     let out = SlotIdx::new(1);
-    assert!(run.write_slot(acc, SlotValue::List(list)).is_ok());
-    assert!(run.write_slot(out, SlotValue::I64(99)).is_ok());
+    assert!(ManuallyDrop::new(run.write_slot(acc, SlotValue::List(list))).is_ok());
+    assert!(ManuallyDrop::new(run.write_slot(out, SlotValue::I64(99))).is_ok());
     let next = StepIdx::new(9);
     let result = ManuallyDrop::new(together_join(
         &mut run,
