@@ -271,18 +271,17 @@ fn check_symbolic_key_array<const N: usize>(
 #[kani::unwind(8)]
 fn verify_idempotency_required_taint_variants_have_witnesses() {
     let contract = bounded_contract_for_retry(RetrySafety::KeyRequired);
-    let taint_selector: u8 = kani::any();
-    kani::assume(taint_selector < 5);
-    let taint = match taint_selector {
-        0 => Taint::Clean,
-        1 => Taint::Secret,
-        2 => Taint::DerivedFromSecret,
-        3 => Taint::Random,
-        _ => Taint::TimeDependent,
-    };
+    let taint: Taint = kani::any();
     let frame = one_slot_frame_with_taint(taint);
     let key_slots = [SlotIdx::new(0)];
     let result = verify_idempotency(&contract, &key_slots, &frame);
+    assert!(match taint {
+        Taint::Clean => result.is_ok(),
+        Taint::Secret | Taint::DerivedFromSecret =>
+            matches!(result, Err(IdempotencyViolation::SecretInKey(0))),
+        Taint::Random => matches!(result, Err(IdempotencyViolation::RandomInKey(0))),
+        Taint::TimeDependent => matches!(result, Err(IdempotencyViolation::TimeInKey(0))),
+    });
 
     kani::cover!(
         taint == Taint::Clean && result.is_ok(),
