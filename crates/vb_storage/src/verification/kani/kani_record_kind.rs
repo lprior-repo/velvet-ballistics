@@ -304,13 +304,16 @@ fn replay_killed(expected: u64, actual: u64) -> Result<(), crate::JournalError> 
 }
 
 #[kani::proof]
-#[kani::unwind(1)]
 fn check_replay_contiguity_with_killed() {
     let seq: u64 = kani::any();
-    match crate::codec::next_seq(crate::EventSeq::new(seq)) {
+    // These calls can only produce scalar values or flat errors. Inspect them
+    // by reference to avoid expanding drop glue for unrelated recursive errors.
+    let result = core::mem::ManuallyDrop::new(crate::codec::next_seq(crate::EventSeq::new(seq)));
+    match result.as_ref() {
         Ok(next) => {
             assert_eq!(u128::from(next.get()), u128::from(seq) + 1);
-            assert!(replay_killed(seq, seq).is_ok());
+            let replay = core::mem::ManuallyDrop::new(replay_killed(seq, seq));
+            assert!(replay.is_ok());
         }
         Err(crate::JournalError::SequenceOverflow) => assert_eq!(seq, u64::MAX),
         Err(_) => panic!("unexpected sequence error"),
@@ -332,13 +335,14 @@ fn check_replay_sequence_gap_detection() {
 }
 
 #[kani::proof]
-#[kani::unwind(1)]
 fn check_replay_duplicate_detection() {
     let expected: u64 = kani::any();
     let actual: u64 = kani::any();
     if actual < expected {
+        // As above, only a flat error can occur here.
+        let replay = core::mem::ManuallyDrop::new(replay_killed(expected, actual));
         assert!(matches!(
-            replay_killed(expected, actual),
+            replay.as_ref(),
             Err(crate::JournalError::SequenceGap { expected: e, actual: a })
                 if e.get() == expected && a.get() == actual
         ));
