@@ -54,6 +54,10 @@ vb_core	kani::kani_span_try_new::harnesses::kani_span_new_unchanged	497.68	no	de
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_error_carries_operands	195.76	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_is_empty_consistent	160.24	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_returns_ok_or_err	172.57	no	default
+vb_core	engine::expr_eval::kani_stack::harness_new_invalid_capacity	222.26	no	default
+vb_core	engine::expr_eval::kani_stack::harness_new_valid_capacity	141.29	no	default
+vb_core	engine::expr_eval::kani_stack::harness_push_overflow_returns_error	218.4	no	default
+vb_core	engine::expr_eval::kani_stack::harness_push_with_room	366.07	no	default
 vb_core	frame::validate_transition_exhaustive_64	154.71	no	default
 vb_core	frame::validate_transition_idempotent	188.47	no	default
 vb_core	frame::validate_transition_no_panic_random	156.65	no	default
@@ -94,6 +98,7 @@ vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determini
 vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no	default
 vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no	default
 vb_core	kani_idempotency_gates::kani_verify_idempotency_missing_key	216.3	no	default
+vb_core	kani_index_access::kani_read_slot_in_bounds	1686.36	no	default
 vb_core	kani_index_access::kani_read_slot_out_of_bounds	240.0	no	default
 vb_core	kani_index_access::kani_slot_idx_valid	107.64	no	default
 vb_core	kani_index_access::kani_step_idx_valid	161.62	no	default
@@ -249,6 +254,7 @@ vb_runtime	verification::kani::kani_engine_signals::kani_drive_budget_exhausted_
 vb_runtime	verification::kani::kani_engine_signals::kani_drive_continue_keeps_loop_running	175.48	no	default
 vb_runtime	verification::kani::kani_engine_signals::kani_drive_finished_signal_terminates_loop	168.47	no	default
 vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_requires_capability_gate	80.07	no	default
+vb_runtime	verification::kani::kani_recovery_hydration::verify_action_replay_tracker_new_has_nothing_resolved	159.68	yes	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_accepts_exact_match	115.19	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	103.16	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	146.52	no	default
@@ -326,6 +332,8 @@ vb_storage	kani_record_kind::check_replay_contiguity_with_killed	583.73	no	defau
 vb_storage	kani_record_kind::check_replay_duplicate_detection	105.01	no	default
 vb_storage	kani_record_kind::check_replay_sequence_gap_detection	514.66	no	default
 vb_storage	kani_record_kind::check_runkilled_fields_preserved	140.16	no	default
+vb_storage	kani_record_kind::check_runkilled_zero_attempt_invalid	286.24	no	default
+vb_storage	kani_record_kind::check_runkilled_zero_run_invalid	201.46	no	default
 vb_storage	kani_record_kind::check_unknown_kind_rejected	387.1	no	default
 vb_storage	kani_record_kind::check_wait_resolved_kind_id	74.02	no	default
 vb_storage	kani_record_schema::kani_record_schema_accepts_current_version	82.26	no	default
