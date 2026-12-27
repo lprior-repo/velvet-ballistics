@@ -2,7 +2,7 @@
 
 use crate::admission::{
     AcceptedArtifactStore, AdmissionError, AlwaysPresentArtifactStore, ArtifactEnvelopeError,
-    REQUIRED_GATE_COUNT, admit_artifact_run, check_artifact_ir_version, check_capability,
+    REQUIRED_GATE_COUNT, admit_artifact_run, check_capability,
 };
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, RunId, WorkflowDigest};
@@ -169,14 +169,27 @@ mod kani_capability_harnesses {
 
     #[kani::proof]
     fn strict_admission_current_ir_version_admits() {
-        // A bare proof flag no longer establishes a valid artifact. Check the
-        // actual version decision in isolation. End-to-end acceptance with
-        // verified IR is covered by admit_artifact_run_does_not_invent_executor_attestation.
-        let digest = WorkflowDigest::from_bytes(kani::any());
-        let Ok(artifact) = AlwaysPresentArtifactStore.load_accepted_artifact(digest) else {
-            panic!("expected an envelope from AlwaysPresentArtifactStore")
+        use vb_storage::compat::{
+            CURRENT_IR_VERSION, CompatDecision, CompatDigests, SchemaVersion,
+            artifact_ir_version_inputs,
         };
-        assert!(check_artifact_ir_version(&artifact).is_ok());
+
+        // These are the inputs and the live-effect decision used by
+        // check_artifact_ir_version. Symbolic provenance covers any digest
+        // without executing BLAKE3's unsupported CPUID inline assembly.
+        let held = SchemaVersion::new(kani::any(), kani::any(), kani::any());
+        let decision = CompatDecision::decide(
+            artifact_ir_version_inputs(held),
+            CompatDigests {
+                rule_digest: kani::any(),
+                old_schema_digest: kani::any(),
+                new_schema_digest: kani::any(),
+            },
+        );
+        assert_eq!(
+            decision.authorize_live_effect().is_ok(),
+            held.major == CURRENT_IR_VERSION.major
+        );
     }
 
     // One grant, and memcmp can inspect at most five bytes ("net.a" or
