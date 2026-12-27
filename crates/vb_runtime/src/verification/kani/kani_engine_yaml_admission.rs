@@ -48,7 +48,9 @@ fn engine_yaml_admission_rejects_raw_ir() {
     );
 }
 
+// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 #[kani::unwind(64)]
 fn engine_yaml_admission_rejects_dummy_proof() {
     // AlwaysPresent sets every historical flag. Its unverified evidence must
