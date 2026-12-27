@@ -11,10 +11,14 @@ use vb_validate::verification::kani_idempotency_contract::contract;
 fn idempotency_gate_parity() {
     let input = contract();
     let static_result = is_statically_idempotent_contract(&input);
-    let compile_result = check_idempotency_gates(&[input]);
+    let compile_result = check_idempotency_gates(std::slice::from_ref(&input));
     assert_eq!(
         static_result.is_ok(),
         compile_result.is_ok(),
         "compiler and validator must agree on all 45 combinations"
     );
+    // The parity property concerns acceptance. Drop glue for unrelated
+    // CompileError variants would otherwise expand every error payload.
+    std::mem::forget(compile_result);
+    std::mem::forget(input);
 }
