@@ -347,8 +347,10 @@ vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_as
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	107.16	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_action_ticket_fields_non_overflow	278.7	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_all_attempt_combinations_handled	281.59	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_attempt_comparison_panic_free	273.21	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_future_attempt_rejected_or_normalized	309.34	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_capacity_enforced	264.01	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_no_overflow	373.3	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_stale_attempt_rejected	190.16	no	default
