@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![cfg(kani)]
 
@@ -6,18 +5,16 @@ use crate::{
     ReplayAction, ReplayError,
     frame::RunFrame,
     ids::{RunId, SlotIdx, StepIdx},
+    replay::choose::replay_choose_slot,
     value::SlotValue,
     workflow::SlotBranch,
-    replay::choose::replay_choose_slot,
 };
-
 
 fn any_run_frame(slot_count: u16, step_count: u16) -> RunFrame {
     let run_id = RunId::new(kani::any::<u64>());
     match RunFrame::new(run_id, StepIdx::new(0), step_count, slot_count) {
         Ok(frame) => frame,
         Err(_) => {
-            kani::assume(false);
             unreachable!()
         }
     }
@@ -34,7 +31,6 @@ fn any_step_idx(max: u16) -> StepIdx {
     kani::assume(raw < max);
     StepIdx::new(raw)
 }
-
 
 #[kani::proof]
 #[kani::unwind(65)]
@@ -75,10 +71,7 @@ fn kani_choose_replay_true_branch() {
                 *target == true_target,
                 "first true branch returns Continue with correct target",
             );
-            kani::assert(
-                frame.pc() == true_target,
-                "pc set to true branch target",
-            );
+            kani::assert(frame.pc() == true_target, "pc set to true branch target");
         }
         Ok(action) => {
             kani::cover!(true, "unexpected_replay_action");
@@ -89,7 +82,6 @@ fn kani_choose_replay_true_branch() {
     }
     kani::cover!(result.is_ok(), "true_branch_ok");
 }
-
 
 #[kani::proof]
 #[kani::unwind(65)]
@@ -117,10 +109,7 @@ fn kani_choose_replay_otherwise_fallback() {
                 target == otherwise_target,
                 "all-false falls through to otherwise target",
             );
-            kani::assert(
-                frame.pc() == otherwise_target,
-                "pc set to otherwise target",
-            );
+            kani::assert(frame.pc() == otherwise_target, "pc set to otherwise target");
         }
         Ok(_) => {}
         Err(_) => {
@@ -129,7 +118,6 @@ fn kani_choose_replay_otherwise_fallback() {
     }
     kani::cover!(result.is_ok(), "otherwise_fallback_ok");
 }
-
 
 #[kani::proof]
 #[kani::unwind(65)]
@@ -157,10 +145,7 @@ fn kani_choose_replay_no_match() {
             );
         }
         Ok(_) => {
-            kani::assert(
-                false,
-                "all-false without otherwise must return Err",
-            );
+            kani::assert(false, "all-false without otherwise must return Err");
         }
         Err(_) => {
             kani::cover!(true, "unexpected_error_kind");
@@ -168,7 +153,6 @@ fn kani_choose_replay_no_match() {
     }
     kani::cover!(result.is_err(), "no_match_err");
 }
-
 
 #[kani::proof]
 #[kani::unwind(10)]
@@ -196,10 +180,7 @@ fn kani_choose_replay_non_bool_condition() {
             );
         }
         Ok(_) => {
-            kani::assert(
-                false,
-                "non-bool condition must return Err",
-            );
+            kani::assert(false, "non-bool condition must return Err");
         }
         Err(_) => {
             kani::cover!(true, "unexpected_err_kind");
@@ -207,7 +188,6 @@ fn kani_choose_replay_non_bool_condition() {
     }
     kani::cover!(result.is_err(), "non_bool_condition_err");
 }
-
 
 #[kani::proof]
 #[kani::unwind(65)]
@@ -242,7 +222,6 @@ fn kani_choose_replay_slot_not_available() {
     kani::cover!(result.is_err(), "slot_not_available_err");
     kani::cover!(result.is_ok(), "slot_available_ok");
 }
-
 
 #[kani::proof]
 #[kani::unwind(70)]
