@@ -62,11 +62,6 @@ pub struct InspectHandle {
 
 impl InspectHandle {
     #[must_use]
-    pub fn run(&self) -> RunId {
-        self.run
-    }
-
-    #[must_use]
     pub fn epoch(&self) -> u64 {
         self.epoch
     }
