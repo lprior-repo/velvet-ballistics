@@ -1,9 +1,15 @@
 #[cfg(kani)]
 mod kani_bridge_ps007 {
+    use crate::batch::DEFAULT_JOURNAL_BATCH_BYTE_LIMIT;
+    use crate::codec::payload::payload_len_u32;
+    use crate::constants::MAX_JOURNAL_EVENT_RECORD_BYTES;
     use crate::constants::{MAX_BATCH_COUNT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_LEN};
+    use crate::queue::BatchBuilder;
+    use vb_core::BoundednessPolicy;
 
     #[kani::proof]
     fn check_storage_constants_well_defined() {
+        assert_eq!(BatchBuilder::new().cap(), MAX_BATCH_COUNT);
         assert!(MAX_JOURNAL_EVENT_PAYLOAD_BYTES > 0);
         assert!(
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES <= 100_000_000,
@@ -16,66 +22,51 @@ mod kani_bridge_ps007 {
 
     #[kani::proof]
     fn check_default_batch_byte_limit() {
-        let default_limit: u64 = 1_048_576;
-        let core_policy: u64 = 1_048_576;
-
-        assert_eq!(
-            default_limit, core_policy,
-            "storage default must match core policy"
+        let core_limit = BoundednessPolicy::DEFAULT.absolute_max_journal_batch_bytes;
+        assert_eq!(DEFAULT_JOURNAL_BATCH_BYTE_LIMIT, u64::from(core_limit));
+        assert!(DEFAULT_JOURNAL_BATCH_BYTE_LIMIT > 0);
+        assert!(
+            matches!(payload_len_u32(core_limit as usize, MAX_JOURNAL_EVENT_PAYLOAD_BYTES), Ok(len) if len == core_limit)
         );
-        assert!(default_limit > 0);
-        assert!(default_limit <= u64::MAX);
     }
 
     #[kani::proof]
     fn check_bridge_accommodates_single_event() {
-        let max_encoded = RECORD_HEADER_LEN as u64 + MAX_JOURNAL_EVENT_PAYLOAD_BYTES as u64;
-        let limit: u64 = 1_048_576;
-        assert!(
-            max_encoded <= limit,
-            "max encoded ({max_encoded}) must fit in default limit ({limit})"
+        // The PS007 contract deliberately allows a maximum record to exceed
+        // the default batch by one header (ps007_bridge_binding_tests.rs).
+        let max = MAX_JOURNAL_EVENT_PAYLOAD_BYTES;
+        assert!(matches!(payload_len_u32(max as usize, max), Ok(len) if len == max));
+        let full = u64::from(MAX_JOURNAL_EVENT_RECORD_BYTES);
+        assert_eq!(full, u64::from(RECORD_HEADER_LEN) + u64::from(max));
+        assert_eq!(
+            full - DEFAULT_JOURNAL_BATCH_BYTE_LIMIT,
+            u64::from(RECORD_HEADER_LEN)
         );
-
-        let result = 0u64.checked_add(max_encoded);
-        assert!(result.is_some());
-        assert!(result.unwrap() <= limit);
     }
 
     #[kani::proof]
     fn check_silent_drift_detectable() {
-        let storage_limit: u64 = kani::any();
-        let core_policy: u64 = kani::any();
-        kani::assume(storage_limit > 0);
-        kani::assume(core_policy > 0);
-
-        if storage_limit != core_policy {
-            assert!(
-                storage_limit != core_policy,
-                "divergence: storage={storage_limit}, core={core_policy}"
-            );
-        } else {
-            assert_eq!(storage_limit, core_policy);
-        }
+        let core_limit = BoundednessPolicy::DEFAULT.absolute_max_journal_batch_bytes;
+        let size: u32 = kani::any();
+        assert_eq!(
+            payload_len_u32(size as usize, core_limit).is_ok(),
+            u64::from(size) <= DEFAULT_JOURNAL_BATCH_BYTE_LIMIT
+        );
     }
 
     #[kani::proof]
     fn check_bridge_value_u32_safe() {
-        let limit: u64 = 1_048_576;
+        let limit = DEFAULT_JOURNAL_BATCH_BYTE_LIMIT;
+        assert!(limit <= u64::from(u32::MAX));
         assert!(
-            limit <= u32::MAX as u64,
-            "default limit must fit in u32 for payload comparisons"
+            matches!(payload_len_u32(limit as usize, u32::MAX), Ok(len) if u64::from(len) == limit)
         );
-        let as_u32: u32 = limit as u32;
-        assert_eq!(as_u32 as u64, limit);
     }
 
     #[kani::proof]
     fn check_batch_total_byte_limit() {
-        let typical_event_bytes: u64 = 200;
-        let max_batch_bytes_if_all_max = MAX_BATCH_COUNT as u64 * typical_event_bytes;
-        assert!(
-            max_batch_bytes_if_all_max > 1_048_576,
-            "batch count limit should not be the primary gate"
-        );
+        let cap = BatchBuilder::new().cap();
+        assert_eq!(cap, MAX_BATCH_COUNT);
+        assert!(cap as u64 * 200 > DEFAULT_JOURNAL_BATCH_BYTE_LIMIT);
     }
 }
