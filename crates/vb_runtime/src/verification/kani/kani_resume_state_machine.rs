@@ -157,7 +157,8 @@ fn kani_terminal_membership_cannot_coexist_with_runtime_state() {
 // Each index has at most one key. Kani models hashbrown’s SIMD
 // control group with a loop over 16 lanes plus an exit check.
 // Retain the empty RunState map to exclude recursive workflow drops.
-#[kani::unwind(17)]
+// memcmp can compare all 35 bytes of "runtime_state_failed_terminal_split" plus its exit guard.
+#[kani::unwind(36)]
 fn kani_failed_runtime_state_insert_rejected() {
     let mut aggregate = RunAggregate::new();
     let run = RunId::new(kani::any());
