@@ -38,9 +38,11 @@ fn kani_append_sequenced_propagation() {
         run,
         attempt: kani::any(),
     };
-    let result = port.append_sequenced(event, EventSeq::new(kani::any()));
+    // Retain the result without running recursive storage error destructors.
+    let result =
+        std::mem::ManuallyDrop::new(port.append_sequenced(event, EventSeq::new(kani::any())));
     if port.fail {
-        assert!(matches!(result, Err(RuntimeError::JournalPoisoned)));
+        assert!(matches!(&*result, Err(RuntimeError::JournalPoisoned)));
     } else {
         assert!(result.is_ok());
     }
