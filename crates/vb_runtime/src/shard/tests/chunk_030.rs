@@ -927,6 +927,8 @@ mod kani_proofs {
 
     // One and two slots exercise empty, partially occupied and full queues
     // after at most one submission. Configuration above covers every capacity.
+    // ArrayQueue initializes at most two slots and checks the loop guard
+    // once more. This single-threaded harness never contends for a slot.
     fn queue(capacity: usize) -> ShardCommandQueue {
         let Ok(queue) = ShardCommandQueue::new(capacity) else {
             panic!("valid capacity")
@@ -940,6 +942,7 @@ mod kani_proofs {
     // Kani #5101 affects the queue's migration indexes. No iteration order is proved.
     #[kani::proof]
     #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+    #[kani::unwind(3)]
     fn verify_queue_remaining_capacity_never_overflows() {
         let capacity = if kani::any() { 1 } else { 2 };
         let queue = queue(capacity);
@@ -950,6 +953,7 @@ mod kani_proofs {
     // Kani #5101 affects the queue's migration indexes. No iteration order is proved.
     #[kani::proof]
     #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+    #[kani::unwind(3)]
     fn verify_is_queue_full_consistent_with_length() {
         let capacity = if kani::any() { 1 } else { 2 };
         let queue = queue(capacity);
