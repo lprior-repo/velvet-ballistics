@@ -50,11 +50,9 @@ fn write_empty_collector(
 
 fn validate_item_limit(count: usize, limit: u32) -> Result<(), EngineError> {
     let max = usize::try_from(limit).map_err(|_| EngineError::CollectItemLimitExceeded)?;
-    if count > max {
-        Err(EngineError::CollectItemLimitExceeded)
-    } else {
-        Ok(())
-    }
+    page_kernel::within(count, max)
+        .then_some(())
+        .ok_or(EngineError::CollectItemLimitExceeded)
 }
 
 fn page_size_from(raw: u32) -> Result<usize, EngineError> {
@@ -68,11 +66,9 @@ fn page_size_from(raw: u32) -> Result<usize, EngineError> {
 
 fn validate_page_bound(page_size: usize, limit: u32) -> Result<(), EngineError> {
     let max = usize::try_from(limit).map_err(|_| EngineError::CollectPageLimitExceeded)?;
-    if page_size > max {
-        Err(EngineError::CollectPageLimitExceeded)
-    } else {
-        Ok(())
-    }
+    page_kernel::within(page_size, max)
+        .then_some(())
+        .ok_or(EngineError::CollectPageLimitExceeded)
 }
 
 fn write_collected_page_with_taint(
@@ -101,25 +97,7 @@ fn write_collected_page_with_taint(
 }
 
 fn copy_prefix(items: &[SlotValue], page_size: usize) -> Result<Box<[SlotValue]>, EngineError> {
-    let count = page_size.min(items.len());
-    let mut page = Vec::new();
-    page.try_reserve_exact(count)
-        .map_err(|_| EngineError::AllocationFailed)?;
-    let mut index = 0usize;
-    while index < count {
-        let value = *items
-            .get(index)
-            .ok_or(EngineError::InternalInvariantViolation {
-                reason: "collect prefix index checked by loop bound".into(),
-            })?;
-        page.push(value);
-        index = index
-            .checked_add(1)
-            .ok_or(EngineError::InternalInvariantViolation {
-                reason: "collect prefix index overflow".into(),
-            })?;
-    }
-    Ok(page.into_boxed_slice())
+    copy_page_range(items, 0, page_size)
 }
 
 fn copy_page_range(
@@ -127,33 +105,16 @@ fn copy_page_range(
     start: usize,
     page_size: usize,
 ) -> Result<Box<[SlotValue]>, EngineError> {
-    let remaining =
-        items
-            .len()
-            .checked_sub(start)
-            .ok_or(EngineError::InternalInvariantViolation {
-                reason: "collect cursor beyond item count".into(),
-            })?;
-    let count = page_size.min(remaining);
-    let mut page = Vec::new();
-    page.try_reserve_exact(count)
-        .map_err(|_| EngineError::AllocationFailed)?;
-    let mut offset = 0usize;
-    while offset < count {
-        page.push(page_item(items, start, offset)?);
-        offset = checked_add_usize(offset, 1, "collect page offset overflow")?;
-    }
-    Ok(page.into_boxed_slice())
-}
-
-fn page_item(items: &[SlotValue], start: usize, offset: usize) -> Result<SlotValue, EngineError> {
-    let index = checked_add_usize(start, offset, "collect page index overflow")?;
-    items
-        .get(index)
-        .copied()
+    let source = page_kernel::page_end(start, page_size, items.len())
+        .and_then(|end| items.get(start..end))
         .ok_or(EngineError::InternalInvariantViolation {
-            reason: "collect page index checked by loop bound".into(),
-        })
+            reason: "collect cursor beyond item count".into(),
+        })?;
+    let mut page = Vec::new();
+    page.try_reserve_exact(source.len())
+        .map_err(|_| EngineError::AllocationFailed)?;
+    page.extend_from_slice(source);
+    Ok(page.into_boxed_slice())
 }
 
 fn validate_collect_state(
@@ -165,10 +126,10 @@ fn validate_collect_state(
             reason: "collect page_size must be nonzero",
         });
     }
-    if state.page_size > state.limit {
+    if !page_kernel::within(state.page_size, state.limit) {
         return Err(EngineError::CollectPageLimitExceeded);
     }
-    if state.item_count > state.limit {
+    if !page_kernel::within(state.item_count, state.limit) {
         return Err(EngineError::CollectItemLimitExceeded);
     }
     if source_len != state.item_count {
