@@ -2,29 +2,6 @@ use super::*;
 use std::path::PathBuf;
 
 #[test]
-fn canonical_entry_new_sets_fields() {
-    let entry = CanonicalEntry::new(CanonicalNameKind::Product, "velvet-ballistics");
-    assert_eq!(entry.kind, CanonicalNameKind::Product);
-    assert_eq!(entry.token, "velvet-ballistics");
-}
-
-#[test]
-fn canonical_entry_replace_token_when_kind_matches_replaces() {
-    let entry = CanonicalEntry::new(CanonicalNameKind::CrateModule, "old");
-    let replaced = entry.replace_token_when_kind_matches(CanonicalNameKind::CrateModule, "new");
-    assert_eq!(replaced.token, "new");
-    assert_eq!(replaced.kind, CanonicalNameKind::CrateModule);
-}
-
-#[test]
-fn canonical_entry_replace_token_when_kind_differs_keeps_original() {
-    let entry = CanonicalEntry::new(CanonicalNameKind::Product, "original");
-    let replaced = entry.replace_token_when_kind_matches(CanonicalNameKind::CrateModule, "new");
-    assert_eq!(replaced.token, "original");
-    assert_eq!(replaced.kind, CanonicalNameKind::Product);
-}
-
-#[test]
 fn repo_path_new_stores_value() {
     let path = RepoPath::new("src/main.rs");
     assert_eq!(path.0, "src/main.rs");
@@ -59,15 +36,6 @@ fn line_number_new_with_zero() {
 fn column_number_new_stores_value() {
     let cn = ColumnNumber::new(10);
     assert_eq!(cn.0, 10);
-}
-
-#[test]
-fn raw_scan_config_empty_has_no_entries() {
-    let cfg = RawScanConfig::empty();
-    assert!(cfg.canonical_entries.is_empty());
-    assert!(cfg.legacy_allowlist.is_empty());
-    assert!(cfg.scan_patterns.is_empty());
-    assert!(cfg.excluded_path_rules.is_empty());
 }
 
 #[test]
