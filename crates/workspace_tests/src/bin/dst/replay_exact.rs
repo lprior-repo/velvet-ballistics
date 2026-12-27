@@ -123,124 +123,50 @@ pub struct StepRecord {
     pub io_completions: Vec<String>,
 }
 
-impl StepRecord {
-    pub fn observed(
-        order: u64,
-        action_id: impl Into<String>,
-        tla_action: impl Into<String>,
-        pre_state: &[u8],
-        post_state: &[u8],
-        ordered_effects: Vec<String>,
-        durable_outcome: impl Into<String>,
-        virtual_time: std::time::Duration,
-        rng_seed: u64,
-        inputs: &[u8],
-        io_completions: Vec<String>,
-    ) -> Result<Self, String> {
-        let virtual_time_ns = u64::try_from(virtual_time.as_nanos())
-            .map_err(|_| "virtual time exceeds nanosecond trace field")?;
-        Ok(Self::new(
-            order,
-            action_id,
-            tla_action,
-            pre_state,
-            post_state,
-            ordered_effects,
-            durable_outcome,
-            virtual_time_ns,
-            rng_seed,
-            inputs,
-            io_completions,
-        ))
-    }
+/// One observed transition, as the test that drives production sees it.
+pub struct Observation<'a> {
+    pub order: u64,
+    pub action_id: &'a str,
+    pub pre_state: &'a [u8],
+    pub post_state: &'a [u8],
+    pub ordered_effects: Vec<String>,
+    pub durable_outcome: &'a str,
+    pub virtual_time: std::time::Duration,
+    pub rng_seed: u64,
+    pub inputs: &'a [u8],
+    pub io_completions: Vec<String>,
+}
 
-    pub fn new(
-        order: u64,
-        action_id: impl Into<String>,
-        tla_action: impl Into<String>,
-        pre_state: &[u8],
-        post_state: &[u8],
-        ordered_effects: Vec<String>,
-        durable_outcome: impl Into<String>,
-        virtual_time_ns: u64,
-        rng_seed: u64,
-        inputs: &[u8],
-        io_completions: Vec<String>,
-    ) -> Self {
-        Self {
-            order,
-            action_id: action_id.into(),
-            tla_action: tla_action.into(),
-            pre_state: digest(pre_state),
-            post_state: digest(post_state),
-            ordered_effects,
-            durable_outcome: durable_outcome.into(),
-            virtual_time_ns,
-            rng_seed,
-            input_digest: digest(inputs),
-            io_completions,
-        }
+impl StepRecord {
+    pub fn new(tla_action: &str, seen: Observation<'_>) -> Result<Self, String> {
+        Ok(Self {
+            order: seen.order,
+            action_id: seen.action_id.to_owned(),
+            tla_action: tla_action.to_owned(),
+            pre_state: digest(seen.pre_state),
+            post_state: digest(seen.post_state),
+            ordered_effects: seen.ordered_effects,
+            durable_outcome: seen.durable_outcome.to_owned(),
+            virtual_time_ns: u64::try_from(seen.virtual_time.as_nanos())
+                .map_err(|_| "virtual time exceeds nanosecond trace field")?,
+            rng_seed: seen.rng_seed,
+            input_digest: digest(seen.inputs),
+            io_completions: seen.io_completions,
+        })
     }
 }
 
 pub fn record_step(
     bindings: &[ActionBinding],
-    order: u64,
-    action_id: &str,
-    pre_state: &[u8],
-    post_state: &[u8],
-    ordered_effects: Vec<String>,
-    durable_outcome: &str,
-    virtual_time: std::time::Duration,
-    rng_seed: u64,
-    inputs: &[u8],
-    io_completions: Vec<String>,
+    seen: Observation<'_>,
 ) -> Result<StepRecord, String> {
     let binding = bindings
         .iter()
-        .find(|binding| binding.action_id == action_id)
-        .ok_or_else(|| format!("unmapped production action: {action_id}"))?;
-    StepRecord::observed(
-        order,
-        action_id,
-        binding.tla_action,
-        pre_state,
-        post_state,
-        ordered_effects,
-        durable_outcome,
-        virtual_time,
-        rng_seed,
-        inputs,
-        io_completions,
-    )
+        .find(|binding| binding.action_id == seen.action_id)
+        .ok_or_else(|| format!("unmapped production action: {}", seen.action_id))?;
+    StepRecord::new(binding.tla_action, seen)
 }
 
-pub fn ipc_step(
-    order: u64,
-    action_id: &str,
-    pre_state: &[u8],
-    post_state: &[u8],
-    ordered_effects: Vec<String>,
-    durable_outcome: &str,
-    virtual_time: std::time::Duration,
-    rng_seed: u64,
-    inputs: &[u8],
-    io_completions: Vec<String>,
-) -> Result<StepRecord, String> {
-    record_step(
-        IPC_ACTION_BINDINGS,
-        order,
-        action_id,
-        pre_state,
-        post_state,
-        ordered_effects,
-        durable_outcome,
-        virtual_time,
-        rng_seed,
-        inputs,
-        io_completions,
-    )
-}
 pub fn digest(bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(bytes).as_bytes()
 }
@@ -269,35 +195,35 @@ pub fn compare(
     let mut previous_time = None;
     let mut expected_post = None;
     let mut actual_post = None;
-    for (index, (expected, actual)) in expected.iter().zip(actual).enumerate() {
-        let order = u64::try_from(index + 1).map_err(|_| "trace order exceeds u64")?;
-        validate_step_binding(index, expected, &bindings)?;
-        validate_step_binding(index, actual, &bindings)?;
+    for (step, (expected, actual)) in (1_usize..).zip(expected.iter().zip(actual)) {
+        let order = u64::try_from(step).map_err(|_| "trace order exceeds u64")?;
+        validate_step_binding(step, expected, &bindings)?;
+        validate_step_binding(step, actual, &bindings)?;
         if expected.order != order || actual.order != order {
-            return Err(format!("noncontiguous trace order at step {}", index + 1));
+            return Err(format!("noncontiguous trace order at step {}", step));
         }
         if previous_time.is_some_and(|time| expected.virtual_time_ns < time) {
             return Err(format!(
                 "expected virtual time moved backwards at step {}",
-                index + 1
+                step
             ));
         }
         if previous_time.is_some_and(|time| actual.virtual_time_ns < time) {
             return Err(format!(
                 "actual virtual time moved backwards at step {}",
-                index + 1
+                step
             ));
         }
         if expected_post.is_some_and(|state| expected.pre_state != state) {
-            return Err(format!("expected state chain breaks at step {}", index + 1));
+            return Err(format!("expected state chain breaks at step {}", step));
         }
         if actual_post.is_some_and(|state| actual.pre_state != state) {
-            return Err(format!("actual state chain breaks at step {}", index + 1));
+            return Err(format!("actual state chain breaks at step {}", step));
         }
         if expected != actual {
             return Err(format!(
                 "trace step {} differs: expected {expected:?}, actual {actual:?}",
-                index + 1
+                step
             ));
         }
         previous_time = Some(actual.virtual_time_ns);
@@ -341,27 +267,23 @@ fn checked_bindings<'a>(
 }
 
 fn validate_step_binding(
-    index: usize,
+    number: usize,
     step: &StepRecord,
     bindings: &BTreeMap<&str, &str>,
 ) -> Result<(), String> {
     if step.action_id.is_empty() || step.tla_action.is_empty() {
-        return Err(format!("empty transition identity at step {}", index + 1));
+        return Err(format!("empty transition identity at step {}", number));
     }
     let mapped = bindings.get(step.action_id.as_str()).ok_or_else(|| {
         format!(
             "unmapped production action at step {}: {}",
-            index + 1,
-            step.action_id
+            number, step.action_id
         )
     })?;
     if *mapped != step.tla_action {
         return Err(format!(
             "TLA+ action mapping differs at step {} for {}: mapped {}, recorded {}",
-            index + 1,
-            step.action_id,
-            mapped,
-            step.tla_action
+            number, step.action_id, mapped, step.tla_action
         ));
     }
     Ok(())

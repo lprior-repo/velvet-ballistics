@@ -53,13 +53,11 @@ fuzz_target!(|data: &[u8]| {
     {
         let payload_len_matches =
             usize::try_from(header.payload_len).is_ok_and(|expected| payload.len() == expected);
-        if !payload_len_matches {
-            if !payload.is_empty() {
-                let result = vb_ipc::decode_frame_payload(&header, payload);
-                if let Err(e) = result {
-                    assert!(fuzz_lib::assert_typed_ipc_error(e));
-                }
-            }
+        if !payload_len_matches
+            && !payload.is_empty()
+            && let Err(e) = vb_ipc::decode_frame_payload(&header, payload)
+        {
+            assert!(fuzz_lib::assert_typed_ipc_error(e));
         }
     }
 

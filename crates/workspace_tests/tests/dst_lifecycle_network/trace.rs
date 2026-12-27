@@ -325,16 +325,18 @@ fn make_step(
 ) -> Result<StepRecord> {
     replay_exact::record_step(
         NETWORK_ACTION_BINDINGS,
-        order,
-        action_id,
-        pre_state,
-        post_state,
-        effects,
-        durable_outcome,
-        at,
-        seed,
-        input,
-        io_completions,
+        replay_exact::Observation {
+            order,
+            action_id,
+            pre_state,
+            post_state,
+            ordered_effects: effects,
+            durable_outcome,
+            virtual_time: at,
+            rng_seed: seed,
+            inputs: input,
+            io_completions,
+        },
     )
     .map_err(Into::into)
 }
