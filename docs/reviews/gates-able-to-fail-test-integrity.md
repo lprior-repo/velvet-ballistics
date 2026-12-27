@@ -85,6 +85,10 @@ Diff read; each removed assertion has an exact replacement or its code is gone:
 - vb_core `replay/step/primitive_control_tests.rs`: replay follows the failed step to its handler, as the engine does.
 - velvet_ballistics `tests/cli/submit_input_boundary.rs`, `submit_retained_inputs.rs`: `--durability none` is refused now (tested in `operator_truth.rs`).
 - workspace_tests `shipping_suspension_recovery/fallback.rs`: the exact refusal instead of a part of its text.
+- workspace_tests `shipping_nested_gather_budget.rs`, `vb_f1_foreach_negative.rs`: the new limits; the first is refused at the input schema, with its field name.
+- workspace_tests `vb_f4_dag_validation/controls.rs`: builds the too deep value as a stored state, because a live store refuses it now. The expected results are the same.
+- workspace_tests `vb_vt2f_direct_runtime_api_acceptance.rs`: the trace keeps the end of the older run until the next one pushes it out; both states are exact.
+
 
 Only the old and new values read, not the whole diff. A reviewer should open these:
 
