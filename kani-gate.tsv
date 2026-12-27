@@ -1,0 +1,5 @@
+crate	harness	seconds	stubbing
+vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	12.14	no
+vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	21.12	no
+vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no
+vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	153.88	no
