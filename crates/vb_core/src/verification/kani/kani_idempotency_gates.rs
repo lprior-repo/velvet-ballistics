@@ -7,7 +7,7 @@ use crate::action::{
     validate_action_outcome, verify_idempotency,
 };
 use crate::frame::{RunFrame, RunFrameCheckpointV1Error};
-use crate::ids::{ActionId, BlobId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
+use crate::ids::{ActionId, BlobId, RunId, SeqNo, SlotIdx, StepIdx};
 use crate::value::{SlotValue, Taint};
 
 #[path = "idempotency_frame_seed.rs"]
@@ -469,20 +469,6 @@ fn verify_idempotency_retry_policy_matrix_no_frame_write() {
             && contract.retry_safety == RetrySafety::Unsafe
             && matches!(result, Err(IdempotencyViolation::MissingKey(_))),
         "unsafe retry covered"
-    );
-}
-
-#[kani::proof]
-#[kani::unwind(40)]
-fn idempotency_divergent_digest_symbolic_certificate_rejected() {
-    let first = WorkflowDigest::from_bytes(kani::any::<[u8; 32]>());
-    let second = WorkflowDigest::from_bytes(kani::any::<[u8; 32]>());
-    kani::assume(first != second);
-    let accepted = first == second;
-    kani::cover!(!accepted, "divergent digest rejection covered");
-    kani::assert(
-        !accepted,
-        "divergent workflow digests are rejected by equality gate",
     );
 }
 
