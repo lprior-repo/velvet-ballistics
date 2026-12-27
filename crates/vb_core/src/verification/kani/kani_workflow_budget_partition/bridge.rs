@@ -6,6 +6,9 @@ use super::witness::Witness;
 use super::{domain, sampling};
 
 #[kani::proof]
+// Kani #5101. The traversal uses fixed map seeds and proves no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+// The focused domain has at most two nodes and two outgoing edges per node.
 #[kani::unwind(6)]
 fn kani_harness_whole_workflow_budget_compute_domain_original_to_case() {
     let inputs = budget_workflow_inputs();
@@ -22,6 +25,7 @@ fn kani_harness_whole_workflow_budget_compute_domain_original_to_case() {
         assert!(!visited, "original visitor must execute once");
         visited = true;
         assert!(domain::original_projection(nodes, entry));
+        super::super::borrowed_domain::check_admission(nodes, entry, contract);
         assert_eq!(observations(nodes), before);
         let decoded = Witness::decode(nodes, entry, contract);
         assert_eq!(
@@ -60,6 +64,9 @@ fn observations(nodes: &[CompiledNode]) -> (usize, bool, bool, bool, bool) {
 }
 
 #[kani::proof]
+// Kani #5101. The traversal uses fixed map seeds and proves no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+// The focused domain has at most two nodes and two outgoing edges per node.
 #[kani::unwind(6)]
 fn kani_harness_whole_workflow_budget_compute_domain_original_words_covered() {
     let inputs = budget_workflow_inputs();
@@ -70,10 +77,11 @@ fn kani_harness_whole_workflow_budget_compute_domain_original_words_covered() {
         assert!(super::word::matches(inputs.nodes(), index));
     }
     let mut visited = false;
-    inputs.with_nodes(|nodes, entry, _| {
+    inputs.with_nodes(|nodes, entry, contract| {
         assert!(!visited, "original visitor must execute once");
         visited = true;
         assert!(domain::original_projection(nodes, entry));
+        super::super::borrowed_domain::check_admission(nodes, entry, contract);
         let classified = super::word::index(nodes);
         assert_eq!(classified, original_word);
         assert!(classified.is_some(), "every original input needs a word");
@@ -90,12 +98,16 @@ fn kani_harness_whole_workflow_budget_compute_domain_original_words_covered() {
 mod original_word_covers;
 
 #[kani::proof]
+// Kani #5101. The traversal uses fixed map seeds and proves no iteration order.
+#[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
+// The focused domain has at most two nodes and two outgoing edges per node.
 #[kani::unwind(6)]
 fn kani_harness_whole_workflow_budget_compute_domain_case_to_original() {
     let selected: u8 = kani::any();
     let witness = sampling::case_witness(selected);
     witness.with_nodes(|nodes, entry, contract| {
         assert!(domain::original_projection(nodes, entry));
+        super::super::borrowed_domain::check_admission(nodes, entry, contract);
         assert_eq!(Witness::decode(nodes, entry, contract), Some(witness));
         cover_cases(selected);
         cover_fields(nodes, entry);
