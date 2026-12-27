@@ -108,6 +108,8 @@ Taint propagation: action input taint is read from the input slot. `Deterministi
 
 Retry and replay semantics: `DeterministicPure` may be re-executed during replay. `IdempotentExternal` may be retried or replay-completed only with the same `ActionTicket.idempotency_key`. `AtLeastOnceExternal` may be attempted more than once only according to a bounded retry policy and must not be re-executed during recovery after a scheduled journal record; recovery waits for explicit completion/failure or marks the run blocked by policy. Duplicate completion with the same ticket and same digest is idempotently ignored; duplicate completion with different digest returns `ActionError::CompletionAlreadyRecorded` and a replay divergence error.
 
+The key covers the run, the run attempt, the step, the sequence number and the action, so an error handler that calls the same action as the step that failed gets a key of its own. A retry keeps the key of the attempt that failed. Tickets written before the step was part of the key stay valid.
+
 Static dispatch shape:
 
 ```rust

@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use super::older_limits::{self, ActionLimits};
 use super::{
     AggregateBudgetError, AggregateResourceBudget, BoundednessPolicy, WholeWorkflowBudget,
     check_capacity, check_policy, validate_step_ceilings,
@@ -27,17 +28,27 @@ impl AggregateResourceBudget {
         workflow: &CompiledWorkflow,
     ) -> Result<Self, AggregateBudgetError> {
         let required = Self::from_workflow(workflow)?;
-        let mut raised = self;
-        if self.max_steps_executable == WholeWorkflowBudget::MAX_STEPS_EXECUTABLE {
-            raised.max_steps_executable = required.max_steps_executable;
+        let recorded = self.action_limits();
+        let actions = counted_once(workflow).map_or(recorded, |once| {
+            older_limits::actions(recorded, once, required.action_limits())
+        });
+        Ok(Self {
+            max_steps_executable: older_limits::steps(
+                self.max_steps_executable,
+                WholeWorkflowBudget::MAX_STEPS_EXECUTABLE,
+                required.max_steps_executable,
+            ),
+            max_action_tickets: actions.tickets,
+            max_cost_units: actions.cost,
+            ..self
+        })
+    }
+
+    const fn action_limits(&self) -> ActionLimits {
+        ActionLimits {
+            tickets: self.max_action_tickets,
+            cost: self.max_cost_units,
         }
-        if older_tickets(workflow) == Some((self.max_action_tickets, self.max_cost_units))
-            && self.max_action_tickets < required.max_action_tickets
-        {
-            raised.max_action_tickets = required.max_action_tickets;
-            raised.max_cost_units = required.max_cost_units;
-        }
-        Ok(raised)
     }
 
     pub fn from_whole_workflow_budget(
@@ -77,8 +88,8 @@ impl AggregateResourceBudget {
     }
 }
 
-/// Tickets and cost units as counted before loops multiplied them: one per action step.
-fn older_tickets(workflow: &CompiledWorkflow) -> Option<(u32, u64)> {
+/// The limits as counted before loops multiplied them: one ticket for each action step.
+fn counted_once(workflow: &CompiledWorkflow) -> Option<ActionLimits> {
     let actions = workflow
         .nodes()
         .iter()
@@ -86,7 +97,10 @@ fn older_tickets(workflow: &CompiledWorkflow) -> Option<(u32, u64)> {
         .count();
     let tickets = u32::try_from(actions).ok()?;
     let attempts = u64::from(workflow.resource_contract().max_retry_attempts).checked_add(1)?;
-    Some((tickets, u64::from(tickets).checked_mul(attempts)?))
+    Some(ActionLimits {
+        tickets,
+        cost: u64::from(tickets).checked_mul(attempts)?,
+    })
 }
 
 #[cfg(not(kani))]

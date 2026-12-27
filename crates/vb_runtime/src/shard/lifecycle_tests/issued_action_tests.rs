@@ -150,3 +150,33 @@ fn a_run_with_an_older_budget_record_goes_on_through_the_loop()
     proptest::prop_assert_eq!(issued_under(3, 1, 4)?, (3, true));
     Ok(())
 }
+
+/// Every loop and admission record of `specs/tla/LoopLimits.tla`, on a real shard.
+#[test]
+fn loop_limits_replay_tlc_runs() -> proptest::test_runner::TestCaseResult {
+    let mut rows = 0;
+    for line in include_str!("../../../tests/fixtures/loop_limits.txt").lines() {
+        let fields = line.split('|').collect::<Vec<_>>();
+        let &[passes, tickets, cost, issued, ending] = fields.as_slice() else {
+            return Err(proptest::test_runner::TestCaseError::fail(line));
+        };
+        let number = |text: &str| {
+            text.parse::<u32>()
+                .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))
+        };
+        let expected = (u64::from(number(issued)?), ending == "Finished");
+        proptest::prop_assert_eq!(
+            issued_under(
+                i64::from(number(passes)?),
+                number(tickets)?,
+                u64::from(number(cost)?)
+            )?,
+            expected,
+            "{}",
+            line
+        );
+        rows += 1;
+    }
+    proptest::prop_assert_eq!(rows, 156);
+    Ok(())
+}
