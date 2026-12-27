@@ -5,12 +5,40 @@ use crate::{ValidationError, gates::validate_gate_08_accessor_path_segments};
 use vb_core::ids::{SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::{AccessorProgram, CompiledNodeKind, PathSegment, WorkflowParts, node};
 
-use super::kani_gate_08_accessor::{bounded_parts, valid_paths, workflow_parts_with_accessors};
+use super::kani_gate_08_accessor::{valid_paths, workflow_parts_with_accessors};
+
+// The accessor suite covers the full bounded table. For independence
+// checks, one symbolic root and segment can exercise each decision and one
+// unrelated field can vary independently of all Gate 8 inputs.
+fn single_projection() -> WorkflowParts {
+    workflow_parts_with_accessors(
+        Box::new([AccessorProgram {
+            root: kani::any(),
+            path: Box::new([kani::any()]),
+        }]),
+        kani::any(),
+        kani::any(),
+    )
+}
 
 // Gate 8 ignores the rest of the workflow. Empty and singleton witnesses
 // exercise both sides of each coverage goal without recursive schema values.
 fn structural_parts() -> WorkflowParts {
-    let mut parts = bounded_parts();
+    let accessors: Box<[AccessorProgram]> = if kani::any() {
+        Box::new([])
+    } else {
+        Box::new([
+            AccessorProgram {
+                root: SlotIdx::ZERO,
+                path: Box::new([]),
+            },
+            AccessorProgram {
+                root: kani::any(),
+                path: Box::new([kani::any()]),
+            },
+        ])
+    };
+    let mut parts = workflow_parts_with_accessors(accessors, kani::any(), kani::any());
     if kani::any() {
         parts.nodes = Box::new([node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None)]);
     }
@@ -97,8 +125,8 @@ fn kani_gate_08_full_structure_no_panic() {
 }
 
 #[kani::proof]
-// Three entries/segments and a terminating iterator check.
-#[kani::unwind(4)]
+// Two accessors and a terminating iterator check.
+#[kani::unwind(3)]
 fn kani_gate_08_structure_coverage() {
     let parts = structural_parts();
 
@@ -124,28 +152,42 @@ fn kani_gate_08_structure_coverage() {
 }
 
 #[kani::proof]
-// Three entries/segments and a terminating iterator check.
-#[kani::unwind(4)]
+// One accessor/segment plus the iterator exit.
+#[kani::unwind(2)]
 fn kani_gate_08_arbitrary_resource_contract() {
-    // Every field of ResourceContract is symbolic in bounded_parts.
-    check_projection(bounded_parts());
+    // Every field of ResourceContract is symbolic in single_projection.
+    check_projection(single_projection());
 }
 
 #[kani::proof]
-// Three entries/segments and a terminating iterator check.
-#[kani::unwind(4)]
+// One accessor/segment plus the iterator exit.
+#[kani::unwind(2)]
 fn kani_gate_08_step_names_independent_of_slots() {
-    let mut parts = bounded_parts();
+    let mut parts = single_projection();
     parts.step_names = Box::new([Box::from("a"), Box::from("b")]);
     check_projection(parts);
 }
 
 #[kani::proof]
-// Three entries/segments and a terminating iterator check.
-#[kani::unwind(4)]
+// Two accessors and a terminating iterator check.
+#[kani::unwind(3)]
 fn kani_gate_08_empty_nodes_valid_accessors_pass() {
-    let parts = bounded_parts();
-    // One valid accessor is insufficient: the gate checks the entire table.
+    // The first accessor is always valid. A symbolic second entry makes
+    // accepting on the strength of the first one alone observable.
+    let parts = workflow_parts_with_accessors(
+        Box::new([
+            AccessorProgram {
+                root: SlotIdx::ZERO,
+                path: Box::new([]),
+            },
+            AccessorProgram {
+                root: kani::any(),
+                path: Box::new([kani::any()]),
+            },
+        ]),
+        kani::any::<u16>().max(1),
+        kani::any(),
+    );
     let valid = valid_paths(&parts);
     let result = validate_gate_08_accessor_path_segments(&parts);
     kani::assert(
@@ -286,10 +328,10 @@ fn kani_gate_08_mixed_accessor_paths() {
 }
 
 #[kani::proof]
-// Three entries/segments and a terminating iterator check.
-#[kani::unwind(4)]
+// One accessor/segment plus the iterator exit.
+#[kani::unwind(2)]
 fn kani_gate_08_all_node_kinds_no_panic() {
-    let mut parts = bounded_parts();
+    let mut parts = single_projection();
     // A single arbitrary kind suffices because Gate 8 never traverses nodes.
     parts.nodes = Box::new([node(StepIdx::ZERO, kani::any(), None, None)]);
     check_projection(parts);
