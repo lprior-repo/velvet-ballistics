@@ -2,6 +2,7 @@
 #![cfg(kani)]
 
 use kani_support::fixed_random_state;
+use std::mem::ManuallyDrop;
 use std::num::NonZeroUsize;
 use std::time::Instant;
 
@@ -19,12 +20,15 @@ use vb_core::value::Taint;
 // Exercise single and multiple shards, including non-power-of-two routing.
 // No command is queued before a lookup. One queue slot suffices for the
 // single cancellation used to observe where a previously unseen run lands.
-fn small_runtime() -> (Runtime, u32) {
+// Retain the runtime and its results through proof exit. These checks cover
+// routing, excluding recursive destruction of command queues and errors.
+// Eight iterations allow four shard visits plus loop exit and queue setup.
+fn small_runtime() -> (ManuallyDrop<Runtime>, u32) {
     let shard_count = u32::from(kani::any::<u8>() % 4) + 1;
     (runtime_with_count(shard_count), shard_count)
 }
 
-fn runtime_with_count(shard_count: u32) -> Runtime {
+fn runtime_with_count(shard_count: u32) -> ManuallyDrop<Runtime> {
     let Some(count) = usize::try_from(shard_count)
         .ok()
         .and_then(NonZeroUsize::new)
@@ -42,7 +46,7 @@ fn runtime_with_count(shard_count: u32) -> Runtime {
     let Ok(runtime) = Runtime::new_for_tests_and_benchmarks_only(count, config) else {
         panic!("bounded shard configuration must be valid");
     };
-    runtime
+    ManuallyDrop::new(runtime)
 }
 
 fn make_answer(run: RunId) -> AskAnswer {
@@ -71,9 +75,9 @@ fn kani_sxkz6_answer_ask_unknown_run_returns_not_found() {
     let run = RunId::new(kani::any());
     let answer = make_answer(run);
 
-    let result = runtime.answer_ask(answer);
+    let result = ManuallyDrop::new(runtime.answer_ask(answer));
     kani::assert(
-        matches!(result, Err(RuntimeError::RunNotFound)),
+        matches!(&*result, Err(RuntimeError::RunNotFound)),
         "answer_ask on unknown run must return RunNotFound",
     );
 }
@@ -86,9 +90,9 @@ fn kani_sxkz6_list_events_unknown_run_returns_not_found() {
     let (runtime, _) = small_runtime();
     let run = RunId::new(kani::any());
 
-    let result = runtime.list_events(run);
+    let result = ManuallyDrop::new(runtime.list_events(run));
     kani::assert(
-        matches!(result, Err(RuntimeError::RunNotFound)),
+        matches!(&*result, Err(RuntimeError::RunNotFound)),
         "list_events on unknown run must return RunNotFound",
     );
 }
@@ -101,9 +105,9 @@ fn kani_sxkz6_take_inspect_unknown_run_returns_not_found() {
     let (mut runtime, _) = small_runtime();
     let run = RunId::new(kani::any());
 
-    let result = runtime.take_inspect_response(run);
+    let result = ManuallyDrop::new(runtime.take_inspect_response(run));
     kani::assert(
-        matches!(result, Err(RuntimeError::RunNotFound)),
+        matches!(&*result, Err(RuntimeError::RunNotFound)),
         "take_inspect_response on unknown run must return RunNotFound",
     );
 }
@@ -116,9 +120,9 @@ fn kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found() {
     let (runtime, _) = small_runtime();
     let run = RunId::new(kani::any());
 
-    let result = runtime.capture_timer_entry(run);
+    let result = ManuallyDrop::new(runtime.capture_timer_entry(run));
     kani::assert(
-        matches!(result, Err(RuntimeError::RunNotFound)),
+        matches!(&*result, Err(RuntimeError::RunNotFound)),
         "capture_timer_entry on unknown run must return RunNotFound",
     );
 }
@@ -137,9 +141,9 @@ fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
         deadline: Instant::now(),
         kind: PendingTimerKind::Ask,
     };
-    let result = runtime.timer_entry_fired(entry);
+    let result = ManuallyDrop::new(runtime.timer_entry_fired(entry));
     kani::assert(
-        matches!(result, Err(RuntimeError::RunNotFound)),
+        matches!(&*result, Err(RuntimeError::RunNotFound)),
         "timer_entry_fired on unknown run must return RunNotFound",
     );
 }
@@ -160,7 +164,7 @@ fn kani_sxkz6_shard_index_bounded() {
 // falls back to the private Runtime::shard_index. Observe the production
 // routing choice by inspecting which queue received the cancellation.
 fn observed_home(runtime: &Runtime, count: u32, run: RunId) -> u32 {
-    assert!(runtime.cancel_run(run).is_ok());
+    assert!(ManuallyDrop::new(runtime.cancel_run(run)).is_ok());
     let mut home = None;
     for index in 0..count {
         let Ok(status) = runtime.shard_status(index) else {
