@@ -124,10 +124,3 @@ impl CaseEvidence {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MutationImprovementClaim(pub(crate) String);
-
-impl MutationImprovementClaim {
-    #[must_use]
-    pub fn new(value: &str) -> Self {
-        Self(value.to_owned())
-    }
-}
