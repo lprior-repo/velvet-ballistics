@@ -8,6 +8,7 @@ use crate::{
     records::RecordKind,
     types::EventSeq,
 };
+use core::mem::ManuallyDrop;
 use vb_core::{ActionId, RunId, SeqNo, StepIdx, WorkflowId};
 
 #[derive(Clone, Copy, kani::Arbitrary)]
@@ -41,35 +42,38 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
     let action = ActionId::new(action_value);
     let step = StepIdx::new(step_value);
 
+    // The only outcomes are fixed byte arrays, InvalidRunId, SequenceOverflow
+    // and KeyCapacity. Inspect these without pulling in recursive destructor
+    // paths for the other variants of JournalError.
     if run_value == 0 {
         let r0 = RunId::new(0);
         assert!(matches!(
-            keys::run_header_key(r0),
+            *ManuallyDrop::new(keys::run_header_key(r0)),
             Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
         ));
         assert!(matches!(
-            keys::run_event_key(r0, seq),
+            *ManuallyDrop::new(keys::run_event_key(r0, seq)),
             Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
         ));
         assert!(matches!(
-            keys::index_workflow_key(workflow, r0),
+            *ManuallyDrop::new(keys::index_workflow_key(workflow, r0)),
             Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
         ));
         assert!(matches!(
-            keys::index_action_key(action, r0, step),
+            *ManuallyDrop::new(keys::index_action_key(action, r0, step)),
             Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
         ));
         return;
     }
 
-    match keys::run_header_key(run) {
+    match *ManuallyDrop::new(keys::run_header_key(run)) {
         Ok(key) => {
             assert!(key[0] == PREFIX_RUN_HEADER);
             assert!(key[1..9] == run_value.to_be_bytes());
         }
         Err(_) => assert!(false),
     }
-    match keys::run_event_key(run, seq) {
+    match *ManuallyDrop::new(keys::run_event_key(run, seq)) {
         Ok(key) => {
             assert_ne!(seq_value, u64::MAX);
             assert!(key[0] == PREFIX_RUN_EVENT);
@@ -79,7 +83,7 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
         Err(crate::JournalError::SequenceOverflow) => assert_eq!(seq_value, u64::MAX),
         Err(_) => assert!(false),
     }
-    match keys::index_workflow_key(workflow, run) {
+    match *ManuallyDrop::new(keys::index_workflow_key(workflow, run)) {
         Ok(key) => {
             assert!(key[0] == PREFIX_INDEX_WORKFLOW);
             assert!(key[1..5] == workflow_value.to_be_bytes());
@@ -87,7 +91,7 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
         }
         Err(_) => assert!(false),
     }
-    match keys::index_action_key(action, run, step) {
+    match *ManuallyDrop::new(keys::index_action_key(action, run, step)) {
         Ok(key) => {
             assert!(key[0] == PREFIX_INDEX_ACTION);
             assert!(key[1..3] == action_value.to_be_bytes());
