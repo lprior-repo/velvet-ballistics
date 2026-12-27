@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 use kani_support::fixed_random_state;
+use std::mem::ManuallyDrop;
 
 use indexmap::IndexMap;
 use vb_core::action::ActionTicket;
@@ -38,7 +39,7 @@ const TERMINAL_CAPACITY: usize = 4;
 fn terminal_aggregate() -> (RunId, RunAggregate) {
     let raw: u64 = kani::any();
     let run = RunId::new(raw);
-    let runs: IndexMap<RunId, RunState> = IndexMap::new();
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
     let mut aggregate = RunAggregate::new();
     assert!(aggregate.checked_out_insert(run, TERMINAL_CAPACITY).is_ok());
     assert!(
@@ -52,9 +53,12 @@ fn terminal_aggregate() -> (RunId, RunAggregate) {
 // Kani #5101 affects aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// One run per index fits one control group: one key and an exit check.
+// Retain the empty RunState map to exclude recursive workflow drops.
+#[kani::unwind(2)]
 fn kani_terminal_state_rejects_runtime_state() {
     let (run, mut aggregate) = terminal_aggregate();
-    let runs: IndexMap<RunId, RunState> = IndexMap::new();
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
     kani::assert(
         aggregate.terminal_contains(run),
         "run is retained as terminal",
@@ -91,9 +95,12 @@ fn kani_terminal_state_rejects_runtime_state() {
 // Kani #5101 affects aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// One run per index fits one control group: one key and an exit check.
+// Retain the empty RunState map to exclude recursive workflow drops.
+#[kani::unwind(2)]
 fn kani_terminal_state_rejects_pending() {
     let (run, mut aggregate) = terminal_aggregate();
-    let runs: IndexMap<RunId, RunState> = IndexMap::new();
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
     // Both timer and action insertion reject a failed liveness guard before
     // reading a deadline. Check that guard without asking the host for time.
     assert!(!aggregate.run_is_live_for_boundary(&runs, run));
