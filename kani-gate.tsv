@@ -234,6 +234,9 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_do::kani_harness_whole_workflow_budget_compute_two_do_ask	492.43	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_do::kani_harness_whole_workflow_budget_compute_two_do_do	680.9	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_do::kani_harness_whole_workflow_budget_compute_two_do_finish	972.16	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_do::kani_harness_whole_workflow_budget_compute_two_do_nop	550.91	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_do::kani_harness_whole_workflow_budget_compute_two_do_wait_event	599.82	yes	default
+vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_do::kani_harness_whole_workflow_budget_compute_two_do_wait_until	609.17	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_ask	593.23	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_do	438.98	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_finish::kani_harness_whole_workflow_budget_compute_two_finish_finish	594.0	yes	default
@@ -256,6 +259,7 @@ vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempot
 vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	190.04	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	149	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_time_in_key::verify_idempotency_time_in_key	140.92	no	default
+vb_core	workflow::lifecycle::workflow_commands	155.55	no	default
 vb_expr	expr_proofs::bytecode::verify_const_fold_literal_never_panics	77.67	no	default
 vb_expr	expr_proofs::bytecode::verify_push_constant_never_panics	187.2	no	default
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds	146.59	no	default
@@ -490,6 +494,7 @@ vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_resour
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_constants_with_symbols	64.41	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_empty_nodes_valid_accessors_pass	528.84	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_expressions_with_accessor_refs	118.82	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_full_structure_no_panic	953.26	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_step_names_independent_of_slots	153.98	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_structure_coverage	671.08	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	45.93	no	default
