@@ -23,7 +23,7 @@ fn retryable() -> RetrySafety {
     }
 }
 
-pub(super) fn contract() -> ActionContract {
+pub fn contract() -> ActionContract {
     ActionContract {
         id: ActionId::new(kani::any()),
         name: ActionName::from_static_infallible("test-action"),
