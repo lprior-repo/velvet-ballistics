@@ -6,6 +6,8 @@ use syn::{Expr, ImplItem, Item, Pat, Stmt, Type};
 
 mod handlers;
 mod payload;
+mod settlement;
+mod turn;
 
 type Cases = BTreeMap<String, Vec<String>>;
 type Tree = BTreeMap<String, Cases>;
@@ -19,6 +21,7 @@ pub(super) fn graph(root: &Path, commands: &[String]) -> Result<BTreeSet<String>
         "dispatch_submit",
         "dispatch_gates",
         "dispatch_control",
+        "dispatch_delivery",
     ] {
         let relative = format!("impl_parts/chunk_001/{name}.rs");
         require_include(&module, &relative)?;
@@ -45,6 +48,11 @@ pub(super) fn graph(root: &Path, commands: &[String]) -> Result<BTreeSet<String>
             }
         }
     }
+    let chunk = "crates/vb_runtime/src/shard/impl_parts/chunk_001";
+    settlement::check(
+        &parse_source(root, &format!("{chunk}/dispatch_delivery.rs"))?,
+        &parse_source(root, &format!("{chunk}/dispatch_gates.rs"))?,
+    )?;
     let path = root.join("crates/vb_runtime/tests/fixtures/shard_dispatch.tsv");
     let fixture = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut routes = routes(tree, commands)?;
@@ -68,19 +76,28 @@ pub(super) fn graph(root: &Path, commands: &[String]) -> Result<BTreeSet<String>
         1,
     );
     let premature = fixture.replacen(
-        "append_resumed_event__try__drive_run",
-        "drive_run__append_resumed_event__try",
+        "take_run_state__try__drive_resolved_timer",
+        "drive_resolved_timer__take_run_state__try",
         1,
     );
     let budget = fixture.replacen("if__var_budget_exceeded", "if__unsupported", 1);
     let receipt = fixture.replacen("var_context__field_output__or", "var_output__or", 1);
-    if [
-        rest, &reversed, &remapped, &misrouted, &premature, &budget, &receipt,
-    ]
-    .iter()
-    .any(|row| compare(row, &routes).is_ok())
-    {
-        return Err("missing or altered command delivery escaped detection".into());
+    let unsettled = fixture.replacen("\tStop\tError\t", "\tStop\tDone\t", 1);
+    for (label, row) in [
+        ("first route removed", rest),
+        ("delivery before ownership", &reversed),
+        ("missing run not mapped", &remapped),
+        ("timer fields exchanged", &misrouted),
+        ("timer driven before its run is taken", &premature),
+        ("budget guard changed", &budget),
+        ("receipt compared with itself", &receipt),
+        ("failed delivery reported as done", &unsettled),
+    ] {
+        if compare(row, &routes).is_ok() {
+            return Err(format!(
+                "altered command delivery escaped detection: {label}"
+            ));
+        }
     }
     Ok(graph)
 }
@@ -148,12 +165,18 @@ fn routes(mut tree: Tree, commands: &[String]) -> Result<BTreeSet<String>, Strin
         ));
         if second != "None" {
             let outcomes = match first {
-                "require_pending_action_ownership" => [
+                "settle_delivery" | "deliver_bound_gate_decision" => vec![
+                    ("Applied", "Done"),
+                    ("Refused", "Done"),
+                    ("RunEnded", "Done"),
+                    ("Stop", "Error"),
+                ],
+                "require_pending_action_ownership" => vec![
                     ("Owned", second),
                     ("Refused", "Done"),
                     ("OwnershipError", "Error"),
                 ],
-                "handle_resume" => [
+                "handle_resume" => vec![
                     ("AlreadyRunning", second),
                     ("Resumed", "Done"),
                     ("ResumeError", "Error"),
@@ -207,7 +230,7 @@ fn cases(method: &syn::ImplItemFn, name: &str) -> Result<Cases, String> {
         _ => return Err(format!("{name}: unmodeled outer control flow")),
     };
     if !named(&dispatch.expr, "cmd")
-        || !method.attrs.is_empty()
+        || method.attrs.iter().any(|attr| !attr.path().is_ident("doc"))
         || !dispatch.attrs.is_empty()
         || method.sig.asyncness.is_some()
     {
@@ -297,6 +320,9 @@ fn arm_calls(body: &Expr, name: &str) -> Result<Vec<String>, String> {
         {
             return Ok(vec!["SetShuttingDown".into()]);
         }
+        if settlement::is_cancel(body) {
+            return Ok(vec!["settle_delivery".into(), "handle_cancel".into()]);
+        }
         return Err("unmodeled dispatch block".into());
     }
     if let Expr::Match(m) = body {
@@ -337,6 +363,9 @@ fn arm_calls(body: &Expr, name: &str) -> Result<Vec<String>, String> {
     {
         return Err("handler result not propagated".into());
     }
+    if method == "deliver_bound_gate_decision" {
+        return Ok(vec![method, "submit_bound_gate_decision".into()]);
+    }
     Ok(vec![method])
 }
 
@@ -362,7 +391,11 @@ fn ownership_calls(m: &syn::ExprMatch) -> Result<Vec<String>, String> {
         || !success.attrs.is_empty()
         || success.guard.is_some()
         || success.pat != syn::parse_quote!(Ok(()))
-        || *refusal != syn::parse_quote!(Err(error) if error.is_action_ownership_refusal() => {})
+        || *refusal
+            != syn::parse_quote!(Err(error) if error.is_action_ownership_refusal() => {
+                self.trace_ring
+                    .record_dropped_command(ticket.run, error.to_string());
+            })
         || *fatal != syn::parse_quote!(Err(error) => return Err(error),)
     {
         return Err("unmodeled ownership decision".into());
