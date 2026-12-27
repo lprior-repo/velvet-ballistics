@@ -252,6 +252,32 @@ kernel_mutant handler_chain vb_core/src/frame/rearm_bounds.rs \
     '    current < handler && handler <= control
 ' '    current <= handler && handler <= control
 ' 'a step is its own handler'
+kernel_mutant runtime_quota vb_runtime/src/quota/account.rs \
+    'Some(total) if total > limit => Reserve::Over(total),' 'Some(total) if used > limit => Reserve::Over(total),' 'the last reservation passes the limit'
+kernel_mutant ticket_authority vb_runtime/src/shard/ticket_kernel.rs \
+    '    } else if attempt < current {
+        AttemptVerdict::StaleAttempt
+' '    } else if attempt.saturating_add(1) < current {
+        AttemptVerdict::StaleAttempt
+' 'the attempt before the last is taken'
+kernel_mutant queue_room vb_storage/src/queue/writer/pending_room.rs \
+    'Some(free) if wanted > free => Places::Full,' 'Some(0) => Places::Full,' 'a group passes the queue capacity'
+kernel_mutant gate_window vb_runtime/src/manual_gate/window.rs \
+    'Some(deadline) if at > deadline' 'Some(deadline) if at >= deadline' 'the deadline itself is late'
+kernel_mutant retry_backoff vb_runtime/src/engine/retry_math/backoff.rs \
+    'Some(next) if left > 1 =>' 'Some(next) if left > 0 =>' 'one attempt too many'
+kernel_mutant journal_ledger vb_runtime/src/shard/journal_ledger.rs \
+    'Some(limit) => bytes > limit,' 'Some(limit) => bytes > limit.saturating_add(1),' 'one byte over the journal budget'
+kernel_mutant run_limits vb_runtime/src/shard/run_limits.rs \
+    '        Some(left) => Some(left),' '        Some(_) => Some(tick),' 'the last tick takes a full budget'
+kernel_mutant migration_merge vb_runtime/src/shard/types/migration/merge_kernel.rs \
+    'lower(lower(target.retained_depth, source.retained_depth), depth)' 'lower(target.retained_depth, depth)' 'the depth of the source shard is forgotten'
+kernel_mutant snapshot_tail vb_storage/src/recovery/hydrate/tail_kernel.rs \
+    'Some(next) if row == next' 'Some(next) if row >= next' 'a missing row after a snapshot is not seen'
+kernel_mutant run_lifetime vb_core/src/budget/lifetime_kernel.rs \
+    '    now > deadline
+' '    now >= deadline
+' 'a run ends a moment too early'
 kernel_mutant budget_finalize vb_core/src/budget/finalize.rs \
     '(u64::from(slots), default_lifetime_seconds())' '(u64::from(slots), 0)' 'a workflow has no run time'
 kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_values.rs \
@@ -338,6 +364,26 @@ caller_mutant vb_runtime/src/shard/value_reservation.rs 'within(self.reserved, b
 caller_mutant vb_runtime/src/shard/fencing.rs 'restored_counter(self.next, token)' 'restored_counter(token, token)' \
     restore 'recovery forgets a higher fence'
 
+caller_mutant vb_runtime/src/quota.rs 'checks::require_limit(max_tenant, tenant_limit, checks::TENANT)?;' '' \
+    set_limits 'a tenant keeps more than its new limit'
+caller_mutant vb_runtime/src/shard/helpers/action.rs 'AttemptVerdict::Unknown => Err(RuntimeError::InvalidActionCompletion)' \
+    'AttemptVerdict::Unknown => Ok(())' validate_ticket_attempt 'a result of an attempt that never started is taken'
+caller_mutant vb_storage/src/queue/writer/group.rs 'super::require_places(state.pending.len(), event_count.get(), self.capacity)?;' \
+    'super::require_places(state.pending.len(), 1, self.capacity)?;' checked_batch_bytes 'a group counts as one entry'
+caller_mutant vb_runtime/src/manual_gate/bound_open.rs 'Moment::InTime | Moment::BeforeOpen => Err(GateError::NotTimedOut)' \
+    'Moment::InTime | Moment::BeforeOpen => Ok(())' check_escalation_window 'a gate times out before its deadline'
+caller_mutant vb_runtime/src/engine/retry_math.rs 'backoff::tries(cursor.attempt, cursor.remaining, self.max_attempts)' \
+    'backoff::tries(cursor.attempt, cursor.remaining, u16::MAX)' validate_cursor 'a cursor ignores the policy limit'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs 'budget.map(|budget| budget.max_journal_bytes_total),' 'None,' \
+    journal_bytes_exceeds_budget 'no run has a journal budget'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs 'if crate::shard::run_limits::within(used, limit) {' \
+    'if crate::shard::run_limits::within(0, limit) {' require_within 'nothing counts against a budget'
+caller_mutant vb_runtime/src/shard/types/migration/index_plan.rs 'merge_kernel::queues_fit(target_len, source_len, target_capacity)' \
+    'merge_kernel::queues_fit(0, source_len, target_capacity)' check_migration_queue_capacity 'the target queue counts as empty'
+caller_mutant vb_storage/src/recovery/hydrate/validate.rs 'TailRow::Next => prev_seq = actual_seq,' 'TailRow::Next => {}' \
+    validate_tail_events_after_snapshot 'the tail does not move on'
+caller_mutant vb_core/src/budget/lifetime.rs 'deadline_millis: deadline,' 'deadline_millis: u64::MAX,' \
+    try_new 'a run has no deadline'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

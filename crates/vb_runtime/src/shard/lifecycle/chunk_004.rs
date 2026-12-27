@@ -74,32 +74,20 @@ impl Shard {
     }
 
     fn stale_run_attempt(&self, ticket: ActionTicket, pending: ActionTicket) -> bool {
-        ticket.run_attempt > 0
-            && ticket.run_attempt < pending.run_attempt
-            && self
+        crate::shard::ticket_kernel::from_earlier_run_attempt(
+            invocation(ticket),
+            invocation(pending),
+        ) && self
                 .run_state_get(ticket.run)
                 .is_some_and(|state| state.run_attempt.get() == pending.run_attempt)
-            && ticket.run == pending.run
-            && ticket.step == pending.step
-            && ticket.seq == pending.seq
-            && ticket.action == pending.action
-            && ticket.attempt > 0
-            && ticket.capacity > 0
-            && ticket.attempt <= ticket.capacity
-            && ticket.attempt == pending.attempt
-            && ticket.capacity == pending.capacity
             && vb_core::action::action_ticket_has_valid_key(ticket)
     }
 
     fn stale_action_attempt(&self, ticket: ActionTicket, pending: ActionTicket) -> bool {
-        ticket.attempt > 0
-            && ticket.attempt < pending.attempt
-            && ticket.run == pending.run
-            && ticket.step == pending.step
-            && ticket.action == pending.action
-            && ticket.capacity == pending.capacity
-            && vb_core::action::action_ticket_has_valid_key(ticket)
-            && ticket.seq <= pending.seq
+        crate::shard::ticket_kernel::from_earlier_action_attempt(
+            invocation(ticket),
+            invocation(pending),
+        ) && vb_core::action::action_ticket_has_valid_key(ticket)
     }
 
     fn require_closed_action_gates(&self, run: RunId) -> RuntimeResult<()> {
@@ -128,5 +116,17 @@ impl Shard {
         }
         self.require_closed_action_gates(run)?;
         Err(RuntimeError::InvalidActionCompletion)
+    }
+}
+
+fn invocation(ticket: ActionTicket) -> crate::shard::ticket_kernel::Invocation {
+    crate::shard::ticket_kernel::Invocation {
+        run: ticket.run.get(),
+        step: ticket.step.get(),
+        action: ticket.action.get(),
+        sequence: ticket.seq.get(),
+        run_attempt: ticket.run_attempt,
+        attempt: ticket.attempt,
+        capacity: ticket.capacity,
     }
 }

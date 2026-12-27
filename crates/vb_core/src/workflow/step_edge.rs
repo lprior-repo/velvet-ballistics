@@ -10,6 +10,7 @@ use vstd::prelude::*;
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (next == previous || successor_found),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(previous: u16, next: u16, found: bool) -> bool[next == previous || found]))]
 pub const fn step_edge_allowed(previous: u16, next: u16, successor_found: bool) -> bool {
     next == previous || successor_found
 }

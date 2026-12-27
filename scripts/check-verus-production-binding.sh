@@ -226,6 +226,26 @@ verify_kernel batch_bytes vb_storage/src/batch/mod.rs vb_storage/src/batch/stage
 verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.rs \
     finalize::limits finalize::default_lifetime_seconds budget_limits
 
+verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account.rs \
+    account::reserve account::release account::limit_holds serve no_false_refusal
+verify_kernel ticket_authority vb_runtime/src/shard/mod.rs vb_runtime/src/shard/ticket_kernel.rs \
+    ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt serve stale_is_behind
+verify_kernel queue_room vb_storage/src/queue/writer.rs vb_storage/src/queue/writer/pending_room.rs \
+    pending_room::hold pending_room::retire pending_room::places serve
+verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/window.rs \
+    window::moment one_outcome no_deadline_no_decision
+verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/engine/retry_math/backoff.rs \
+    backoff::doubled backoff::tries backoff::next_try delay walk
+verify_kernel journal_ledger vb_runtime/src/shard/mod.rs vb_runtime/src/shard/journal_ledger.rs \
+    journal_ledger::advance journal_ledger::over_budget write
+verify_kernel run_limits vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_limits.rs \
+    run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on attempts_allowed run
+verify_kernel migration_merge vb_runtime/src/shard/types/migration/index_plan.rs vb_runtime/src/shard/types/migration/merge_kernel.rs \
+    merge_kernel::merge merge_kernel::lower merge_kernel::queues_fit travel fits
+verify_kernel snapshot_tail vb_storage/src/recovery/hydrate/mod.rs vb_storage/src/recovery/hydrate/tail_kernel.rs \
+    tail_kernel::tail_row follows
+verify_kernel run_lifetime vb_core/src/budget/lifetime.rs vb_core/src/budget/lifetime_kernel.rs \
+    lifetime_kernel::deadline lifetime_kernel::is_over first_overdue
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

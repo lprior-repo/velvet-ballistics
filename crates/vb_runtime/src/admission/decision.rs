@@ -35,6 +35,7 @@ pub(super) const fn digests(
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (accepted_at >= required_at_least),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(accepted_at: u64, required: u64) -> bool[accepted_at >= required]))]
 pub(super) const fn certificate_is_current(accepted_at: u64, required_at_least: u64) -> bool {
     accepted_at >= required_at_least
 }
@@ -44,6 +45,7 @@ pub(super) const fn certificate_is_current(accepted_at: u64, required_at_least: 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (required == granted),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(required: usize, granted: usize) -> bool[required == granted]))]
 pub(super) const fn grants_nothing_extra(required: usize, granted: usize) -> bool {
     required == granted
 }

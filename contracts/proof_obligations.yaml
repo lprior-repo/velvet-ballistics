@@ -1079,6 +1079,101 @@ verus_registry:
     verus: verification/verus/budget_finalize.rs
     production: crates/vb_core/src/budget/finalize.rs
 
+  - id: PO-VERUS-056
+    description: "What a counted quota has in use is exactly what was taken and not given back, and it never passes its limit. Which tenant is charged, and the lock, are outside the proof."
+    verus: verification/verus/runtime_quota.rs
+    production: crates/vb_runtime/src/quota/account.rs
+
+  - id: PO-VERUS-057
+    description: "An action result is taken only for the run attempt and the action attempt that were scheduled last, the known attempt never goes back, and a result is called stale only when it lies behind the pending one. Key and fence checks are separate."
+    verus: verification/verus/ticket_authority.rs
+    production: crates/vb_runtime/src/shard/ticket_kernel.rs
+
+  - id: PO-VERUS-058
+    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. The size of one record is the caller's input."
+    verus: verification/verus/queue_room.rs
+    production: crates/vb_storage/src/queue/writer/pending_room.rs
+
+  - id: PO-VERUS-059
+    description: "A gate accepts a decision up to and including its deadline and times out only after it, so no moment allows both. A gate without a representable deadline accepts nothing."
+    verus: verification/verus/gate_window.rs
+    production: crates/vb_runtime/src/manual_gate/window.rs
+
+  - id: PO-VERUS-060
+    description: "A retry policy makes exactly its number of attempts, numbered one by one, and no delay passes the longest interval. Jitter is tested, not proved."
+    verus: verification/verus/retry_backoff.rs
+    production: crates/vb_runtime/src/engine/retry_math/backoff.rs
+
+  - id: PO-VERUS-061
+    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. The size of a batch is the caller's input."
+    verus: verification/verus/journal_ledger.rs
+    production: crates/vb_runtime/src/shard/journal_ledger.rs
+
+  - id: PO-VERUS-062
+    description: "A run goes on exactly while no budget dimension is overdrawn, an action runs one time more than its retries, and all ticks together make no more transitions than the budget. Counting what is used is outside the proof."
+    verus: verification/verus/run_limits.rs
+    production: crates/vb_runtime/src/shard/run_limits.rs
+
+  - id: PO-VERUS-063
+    description: "When a run moves between shards no waiting command is lost or invented, and no queue depth that any shard promised is broken."
+    verus: verification/verus/migration_merge.rs
+    production: crates/vb_runtime/src/shard/types/migration/merge_kernel.rs
+
+  - id: PO-VERUS-064
+    description: "The rows after a snapshot are accepted exactly when they continue it one by one, so recovery applies no row twice and skips none."
+    verus: verification/verus/snapshot_tail.rs
+    production: crates/vb_storage/src/recovery/hydrate/tail_kernel.rs
+
+  - id: PO-VERUS-065
+    description: "A run is over from the first moment past its limit, stays over, and is never ended early. The clock and the recorded start are the caller's inputs."
+    verus: verification/verus/run_lifetime.rs
+    production: crates/vb_core/src/budget/lifetime_kernel.rs
+
+  - id: PO-VERUS-066
+    description: "A step starts only when its worst case fits what is left of the tick, so a tick never writes more rows than the journal has room for, with the trailer rows kept free. The worst case of a step is the caller's input."
+    verus: verification/verus/tick_row_budget.rs
+    production: crates/vb_runtime/src/engine/drive/tick_rows.rs
+
+  - id: PO-VERUS-067
+    description: "A failure counts as recovered exactly when some handler down its chain succeeded, every handler before it failed, and all lie inside the region. The search ends within the number of steps."
+    verus: verification/verus/handler_chain.rs
+    production: crates/vb_core/src/engine/signals/handler_chain.rs
+
+  - id: PO-VERUS-068
+    description: "Commands, due timers and ready runs share a shard: none that waits is passed over more often than the patience allows."
+    verus: verification/verus/shard_turns.rs
+    production: crates/vb_runtime/src/shard/turn.rs
+
+  - id: PO-VERUS-069
+    description: "The server never holds more connections than it has places, a full server makes room only from clients of earlier turns, and the frame clock starts only on an empty buffer."
+    verus: verification/verus/connection_policy.rs
+    production: crates/vb_ipc/src/server/connection_policy.rs
+
+  - id: PO-VERUS-070
+    description: "The bytes charged to a value store never pass its limit, no charge wraps, and nesting stays within its depth."
+    verus: verification/verus/value_charge.rs
+    production: crates/vb_core/src/value_store/charge.rs
+
+  - id: PO-VERUS-071
+    description: "Idle frames stay within their count and byte limits after every release."
+    verus: verification/verus/frame_pool_keep.rs
+    production: crates/vb_runtime/src/frame_pool/keep.rs
+
+  - id: PO-VERUS-072
+    description: "Recovery accepts exactly the legal histories of run attempts: an attempt starts after a grant, a grant follows a failure with nothing in flight, and attempts rise by one."
+    verus: verification/verus/run_attempt.rs
+    production: crates/vb_storage/src/recovery/run_attempt_kernel.rs
+
+  - id: PO-VERUS-073
+    description: "Every new fence is one above the highest known, and recovery never lowers the counter."
+    verus: verification/verus/fencing_kernel.rs
+    production: crates/vb_runtime/src/shard/fencing_kernel.rs
+
+  - id: PO-VERUS-074
+    description: "What a failing run writes and whether a retry is offered, for every combination of budget, admission, attempt and step state."
+    verus: verification/verus/failure_kernel.rs
+    production: crates/vb_runtime/src/shard/failure_kernel.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

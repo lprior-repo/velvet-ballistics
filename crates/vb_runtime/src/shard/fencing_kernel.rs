@@ -16,6 +16,7 @@ pub(crate) const fn next_fence(highest: u64) -> Option<u64> {
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (if journaled > counter { journaled } else { counter }),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(counter: u64, journaled: u64) -> u64{v: v >= counter && v >= journaled && (v == counter || v == journaled)}))]
 pub(crate) const fn restored_counter(counter: u64, journaled: u64) -> u64 {
     if journaled > counter {
         journaled
