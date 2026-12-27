@@ -8,6 +8,8 @@ use vb_core::ids::{BranchCount, BranchIdx, RunId, SlotIdx, StepIdx};
 use vb_core::value::SlotValue;
 use vb_core::value_store::ValueStore;
 
+// All proofs use ten steps, up to eight branches, and two slots. The
+// eleven-iteration bound includes the exit guard for the longest loop.
 fn frame() -> RunFrame {
     let Ok(mut run) = RunFrame::new(RunId::new(kani::any()), StepIdx::ZERO, 10, 2) else {
         panic!("ten-step frame")
@@ -17,6 +19,7 @@ fn frame() -> RunFrame {
 }
 
 #[kani::proof]
+#[kani::unwind(11)]
 fn kani_together_ordering() {
     let mut run = frame();
     let mut store = ValueStore::new();
@@ -53,6 +56,7 @@ fn kani_together_ordering() {
 }
 
 #[kani::proof]
+#[kani::unwind(11)]
 fn kani_together_branch_first_branch() {
     let mut run = frame();
     let entry = StepIdx::new(kani::any::<u16>() % 8 + 1);
@@ -70,6 +74,7 @@ fn kani_together_branch_first_branch() {
 }
 
 #[kani::proof]
+#[kani::unwind(11)]
 fn kani_together_join_pif_reduction() {
     let mut run = frame();
     let mut store = ValueStore::new();
