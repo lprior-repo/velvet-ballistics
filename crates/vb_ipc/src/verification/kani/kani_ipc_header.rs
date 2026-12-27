@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
-use crate::{IPC_HEADER_LEN, IPC_MAGIC, IPC_VERSION, IpcCommand, IpcFrameHeader, MaxPayloadBytes};
+use crate::{
+    IPC_HEADER_LEN, IPC_MAGIC, IPC_VERSION, IpcCommand, IpcError, IpcFrameHeader, MaxPayloadBytes,
+};
 
 #[kani::proof]
 fn kani_ipc_header_decode_valid() {
@@ -34,23 +36,33 @@ fn kani_ipc_header_decode_valid() {
 #[kani::proof]
 fn kani_ipc_header_rejects_bad_magic() {
     let mut bytes = [0u8; IPC_HEADER_LEN];
-    bytes[0..4].copy_from_slice(&0x12345678u32.to_le_bytes());
+    let raw: u32 = kani::any();
+    let invalid = if raw == IPC_MAGIC { raw ^ 1 } else { raw };
+    bytes[0..4].copy_from_slice(&invalid.to_le_bytes());
     bytes[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
     bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
 
     let decoded = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
-    kani::assert(decoded.is_err(), "invalid magic should return error");
+    kani::assert(
+        matches!(decoded, Err(IpcError::InvalidMagic { actual }) if actual == invalid),
+        "invalid magic should return error",
+    );
 }
 
 #[kani::proof]
 fn kani_ipc_header_rejects_bad_version() {
     let mut bytes = [0u8; IPC_HEADER_LEN];
     bytes[0..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
-    bytes[4..6].copy_from_slice(&(IPC_VERSION + 1).to_le_bytes());
+    let raw: u16 = kani::any();
+    let invalid = if raw == IPC_VERSION { raw ^ 1 } else { raw };
+    bytes[4..6].copy_from_slice(&invalid.to_le_bytes());
     bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
 
     let decoded = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
-    kani::assert(decoded.is_err(), "unsupported version should return error");
+    kani::assert(
+        matches!(decoded, Err(IpcError::UnsupportedVersion { actual }) if actual == invalid),
+        "unsupported version should return error",
+    );
 }
 
 #[kani::proof]
@@ -59,13 +71,19 @@ fn kani_ipc_header_rejects_reserved_nonzero() {
     bytes[0..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
     bytes[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
     bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
-    bytes[10..12].copy_from_slice(&1u16.to_le_bytes());
+    let raw: u16 = kani::any();
+    let invalid = if raw == 0 { raw ^ 1 } else { raw };
+    bytes[10..12].copy_from_slice(&invalid.to_le_bytes());
 
     let decoded = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
-    kani::assert(decoded.is_err(), "non-zero reserved should return error");
+    kani::assert(
+        matches!(decoded, Err(IpcError::ReservedNonZero { actual }) if actual == invalid),
+        "non-zero reserved should return error",
+    );
 }
 
 #[kani::proof]
+// Five commands plus the final iterator exhaustion check.
 #[kani::unwind(6)]
 fn kani_ipc_header_decode_various_commands() {
     let commands: &[IpcCommand] = &[
@@ -90,8 +108,8 @@ fn kani_ipc_header_decode_various_commands() {
 #[kani::proof]
 fn kani_ipc_header_preserves_all_fields() {
     let command = IpcCommand::SubmitRun;
-    let flags: u16 = 0x00FF;
-    let correlation: u64 = 0xDEAD_BEEF_CAFE;
+    let flags = u16::from(kani::any::<u8>());
+    let correlation: u64 = kani::any();
     let payload_len: u32 = 256;
 
     let header = IpcFrameHeader::new(command, flags, correlation, payload_len);
