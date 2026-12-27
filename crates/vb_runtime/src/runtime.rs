@@ -240,9 +240,6 @@ include!("runtime/shutdown_shard.rs");
 #[cfg(test)]
 #[path = "runtime_tests/batch_port.rs"]
 pub(crate) mod batch_port;
-#[cfg(test)]
-#[path = "runtime_tests/tlc_paths.rs"]
-pub(crate) mod tlc_paths;
 #[path = "runtime/live_policy_dispatch.rs"]
 mod live_policy_dispatch;
 #[path = "runtime/registered_executor.rs"]
@@ -250,6 +247,9 @@ mod registered_executor;
 #[cfg(test)]
 #[path = "runtime_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "runtime_tests/tlc_paths.rs"]
+pub(crate) mod tlc_paths;
 pub use registered_executor::RegisteredExecutionError;
 
 #[cfg(test)]
