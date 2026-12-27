@@ -1,0 +1,812 @@
+crate	file	harness	production_function	result	seconds	peak_memory_mb	planted_bug	planted_bug_caught	note
+standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_all_or_none_visibility_classifier		not run					standalone source; crate linkage unconfirmed
+standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_error_exhaustiveness		not run					standalone source; crate linkage unconfirmed
+standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_error_taxonomy_totality		not run					standalone source; crate linkage unconfirmed
+standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_sentinel_sequence_rejected		not run					standalone source; crate linkage unconfirmed
+standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_sequence_binding_truth		not run					standalone source; crate linkage unconfirmed
+standalone	kani/admission_atomic_sequence_k01_k03.rs	kani_single_missing_family_not_accepted		not run					standalone source; crate linkage unconfirmed
+standalone	kani/decision_table_at_least_once_rejected.rs	decision_table_at_least_once_rejected		not run					standalone source; crate linkage unconfirmed
+standalone	kani/decision_table_deterministic_rejected.rs	decision_table_deterministic_rejected		not run					standalone source; crate linkage unconfirmed
+standalone	kani/decision_table_ok_branch.rs	decision_table_ok_branch		not run					standalone source; crate linkage unconfirmed
+standalone	kani/decision_table_unsafe_rejected.rs	decision_table_unsafe_rejected		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_07_stack.rs	kani_gate_07_depth_bounded		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_07_stack.rs	kani_gate_07_no_overflow		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_09_slots.rs	kani_gate_09_error_slot_bounds		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_09_slots.rs	kani_gate_09_no_ub		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_09_slots.rs	kani_gate_09_output_bounds		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_10_node.rs	kani_gate_10_collect_start_matches		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_10_node.rs	kani_gate_10_foreach_start_matches		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_10_node.rs	kani_gate_10_reduce_start_matches		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_10_node.rs	kani_gate_10_together_start_matches		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_11_loop.rs	kani_gate_11_foreach_body_well_formed		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_11_loop.rs	kani_gate_11_together_body_well_formed		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_12_14_15.rs	kani_gate_12_contract_to_do		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_12_14_15.rs	kani_gate_12_do_to_contract		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_12_14_15.rs	kani_gate_14_multi_writer_compatible		not run					standalone source; crate linkage unconfirmed
+standalone	kani/gate_12_14_15.rs	kani_gate_15_nd_nodes_separated		not run					standalone source; crate linkage unconfirmed
+standalone	kani/idempotency_gate_parity.rs	idempotency_gate_parity		not run					standalone source; crate linkage unconfirmed
+standalone	kani/is_statically_idempotent_contract.rs	is_statically_idempotent_contract		not run					standalone source; crate linkage unconfirmed
+standalone	kani/pipeline.rs	kani_pipeline_composition_soundness		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.14.1/step_once_bounds_harness.rs	step_once_bounds_harness		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.14.1/step_once_error_harness.rs	step_once_error_harness		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.14.1/step_once_pc_bounds_harness.rs	step_once_pc_bounds_harness		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.14.1/step_once_slot_init_harness.rs	step_once_slot_init_harness		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.14.1/step_once_state_mapping_harness.rs	step_once_state_mapping_harness		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.14.1/taint_validity_harness.rs	taint_validity_harness		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_accessor_symbol_error_exact		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_gate_08_symbol_bounds		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_pipeline_deterministic		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_pipeline_gate_order		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_resource_contract_exceeded		not run					standalone source; crate linkage unconfirmed
+standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_resource_contract_too_large		not run					standalone source; crate linkage unconfirmed
+standalone	kani/verify_idempotency_all_clean.rs	verify_idempotency_all_clean		not run					standalone source; crate linkage unconfirmed
+standalone	kani/verify_idempotency_missing_key.rs	verify_idempotency_missing_key		not run					standalone source; crate linkage unconfirmed
+standalone	kani/verify_idempotency_random_in_key.rs	verify_idempotency_random_in_key		not run					standalone source; crate linkage unconfirmed
+standalone	kani/verify_idempotency_secret_in_key.rs	verify_idempotency_secret_in_key		not run					standalone source; crate linkage unconfirmed
+standalone	kani/verify_idempotency_single_error.rs	verify_idempotency_single_error		not run					standalone source; crate linkage unconfirmed
+standalone	kani/verify_idempotency_time_in_key.rs	verify_idempotency_time_in_key		not run					standalone source; crate linkage unconfirmed
+vb_core	crates/vb_core/src/action/retry.rs	retry_boundaries	action::retry::{valid_ticket,can_advance,next_attempt}	pass	319.96	655.3	exclude limit, permit advance at limit, take min (separate runs)	yes	—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_max_plus_max_overflow	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_no_panic	budget::add_dim	pass	384.08	655.1	add 1 instead of requested	yes	caught by kani_budget_add_dim_zero on same production function
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_non_overflow	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_one_plus_max_overflow	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	add_dim_zero_plus_zero	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	aggregate_usage_fits_within_rejects_over_capacity_fields	AggregateResourceUsage::fits_within	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	aggregate_usage_try_add_budget_no_overflow_symbolic	AggregateResourceUsage::try_add_budget	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	aggregate_usage_try_add_budget_overflow_symbolic	AggregateResourceUsage::try_add_budget	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	sub_dim_hundred_minus_fifty	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	sub_dim_no_panic	budget::sub_dim	pass	436.69	656.6	subtract 1 instead of requested	yes	caught by kani_budget_sub_dim_zero on same production function
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	sub_dim_non_underflow	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/budget/tests_and_verification.rs	sub_dim_zero_minus_one_underflow	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/budget/vb_qi37_2_4_state8_tests.rs	kani_aggregate_add_budget_overflow		not run					—
+vb_core	crates/vb_core/src/budget/vb_qi37_2_4_state8_tests.rs	kani_aggregate_sub_budget_underflow		not run					—
+vb_core	crates/vb_core/src/budget/vb_qi37_2_4_state8_tests.rs	kani_collect_zero_limit_uses_min_one		not run					—
+vb_core	crates/vb_core/src/budget/vb_qi37_2_4_state8_tests.rs	kani_nested_mul_max_times_two_overflow		not run					—
+vb_core	crates/vb_core/src/budget/vb_qi37_2_4_state8_tests.rs	kani_nested_mul_no_overflow_small_values		not run					—
+vb_core	crates/vb_core/src/budget/vb_qi37_2_4_state8_tests.rs	kani_nested_mul_overflow_u64_max		not run					—
+vb_core	crates/vb_core/src/budget/vb_qi37_2_4_state8_tests.rs	kani_total_plus_product_overflow		not run					—
+vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_put_peek_preserve_other_entries_and_pending		not run					—
+vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_reset_preserves_all_entries		not run					—
+vb_core	crates/vb_core/src/engine/expr_eval/taints/kani_harnesses.rs	kani_operand_taints_take_preserves_other_entries_and_pending		not run					—
+vb_core	crates/vb_core/src/engine/run_loop.rs	bounded_step_dispatch		not run					—
+vb_core	crates/vb_core/src/engine/signals.rs	step_budget_transition		not run					—
+vb_core	crates/vb_core/src/engine/tests/integration_capability_behavior.rs	kani_capability_grants_monotonicity		not run					—
+vb_core	crates/vb_core/src/engine/tests/integration_capability_behavior.rs	kani_different_actions_no_cross_grant		not run					—
+vb_core	crates/vb_core/src/engine/tests/integration_capability_behavior.rs	kani_empty_set_never_grants		not run					—
+vb_core	crates/vb_core/src/engine/tests/integration_capability_behavior.rs	kani_idempotency_determinism		not run					—
+vb_core	crates/vb_core/src/engine/tests/integration_capability_behavior.rs	kani_short_circuit_first_error		not run					—
+vb_core	crates/vb_core/src/engine/tests/integration_step_behavior/mod.rs	resume_action_completion_panic_freedom_bounded		not run					—
+vb_core	crates/vb_core/src/engine/tests/integration_step_behavior/mod.rs	step_once_panic_freedom_bounded		not run					—
+vb_core	crates/vb_core/src/engine/tests/integration_step_behavior/mod.rs	step_state_transition_predicate_never_panics		not run					—
+vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validate_compiled_workflow_never_panics_on_valid_input		not run					—
+vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validate_node_bounds_is_deterministic		not run					—
+vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validate_node_bounds_never_panics_valid_chain		not run					—
+vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validate_resource_contract_is_deterministic		not run					—
+vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validate_resource_contract_never_panics_default		not run					—
+vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validate_transition_target_is_deterministic		not run					—
+vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validate_transition_target_never_panics_valid_chain		not run					—
+vb_core	crates/vb_core/src/engine/validate/tests/red_phase_behavior_tests.rs	validation_compiled_workflow_is_deterministic		not run					—
+vb_core	crates/vb_core/src/frame/rearm_bounds.rs	handler_progress		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_exhaustive.rs	validate_transition_exhaustive_64		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	add_parallel_in_flight_increases		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	executed_starts_at_zero		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	increment_executed_advances		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	increment_executed_no_panic		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	read_slot_no_panic		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	read_taint_no_panic		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	reinitialize_resets_executed		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	set_pc_no_panic		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	set_pc_rejects_out_of_bounds		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	slot_count_edge_cases		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	sub_parallel_in_flight_decreases		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_idempotent		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_no_panic_random		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_running_to_all_valid_targets		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	validate_transition_terminal_blocks_all		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	write_slot_no_panic		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	write_slot_with_taint_atomic		not run					—
+vb_core	crates/vb_core/src/frame/tests_and_verification/kani_transition_rest.rs	write_taint_no_panic_initialized		not run					—
+vb_core	crates/vb_core/src/value_store.rs	value_store_cap_rejects_insert_with_budget_exceeded_max_slots		not run					—
+vb_core	crates/vb_core/src/value_store/extended_tests.rs	invalid_blob_handle_never_panics		not run					—
+vb_core	crates/vb_core/src/value_store/extended_tests.rs	symbol_handle_valid_after_insert		not run					—
+vb_core	crates/vb_core/src/value_store/extended_tests.rs	value_store_cap_enforcement_rejects_over_cap		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_determinism.rs	kani_symbolic_code_consistency		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_determinism.rs	kani_symbolic_code_determinism		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_diagnostic_constructor.rs	kani_diagnostic_constructor_consistency		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_diagnostic_constructor.rs	kani_diagnostic_no_mismatch		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_agrees_with_registry		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_backward_compat		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_from_str_compat.rs	kani_from_str_rejects_unsupported		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_all_constants		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_boundary_anchors		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_is_supported_code.rs	kani_is_supported_code_matches_registry		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_bijection.rs	kani_registry_bijection		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_bijection.rs	kani_registry_bijection_roundtrip_symbolic_to_numeric		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_bijection.rs	kani_registry_bijection_unique_numeric		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_bijection.rs	kani_registry_bijection_unique_symbolic		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_bijection.rs	kani_registry_nonzero		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_category.rs	kani_diagnostic_code_category_match		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_category.rs	kani_registry_category_match		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_registry_category.rs	kani_registry_schema_low_byte_nonzero		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_reverse_lookup.rs	kani_reverse_lookup		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_reverse_lookup.rs	kani_reverse_lookup_returns_none_outside		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_serde_roundtrip.rs	kani_serde_rejects_unknown		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_serde_roundtrip.rs	kani_serde_roundtrip		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_span_try_new.rs	kani_span_new_unchanged		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_span_try_new.rs	kani_span_try_new_error_carries_operands		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_span_try_new.rs	kani_span_try_new_is_empty_consistent		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_span_try_new.rs	kani_span_try_new_returns_ok_or_err		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_symbolic_code_validation.rs	kani_arbitrary_diagnostic_code_agreement		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_symbolic_code_validation.rs	kani_arbitrary_symbolic_code_registered		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_symbolic_code_validation.rs	kani_from_static_rejects_unknown		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_symbolic_code_validation.rs	kani_from_static_validation		not run					—
+vb_core	crates/vb_core/src/verification/kani/diagnostic/kani_zero_alloc.rs	kani_zero_alloc_hot_path		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_div_zero.rs	kani_div_by_nonzero_succeeds		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_div_zero.rs	kani_div_by_zero_returns_error		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_div_zero.rs	kani_div_i64_min_neg_one		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_new_invalid_capacity		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_new_valid_capacity		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_empty_returns_underflow		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_pair_underflow		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_with_items		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_overflow_returns_error		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_pop_roundtrip		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_to_capacity_then_overflow		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_with_room		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack_bounds.rs	expr_stack_overflows_exactly_at_capacity		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack_bounds.rs	expr_stack_rejects_oversized_capacity		not run					—
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack_bounds.rs	expr_stack_respects_capacity_under_symbolic_ops		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_f1_exhaustive.rs	validate_transition_exhaustive_64		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_f2345_transitions.rs	checked_frame_write		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_f2345_transitions.rs	validate_transition_idempotent		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_f2345_transitions.rs	validate_transition_no_panic_random		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_f2345_transitions.rs	validate_transition_running_to_all_valid_targets		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_f2345_transitions.rs	validate_transition_terminal_blocks_all		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_parallel.rs	add_parallel_in_flight_no_panic		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_parallel.rs	sub_parallel_in_flight_no_panic		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_pc_proofs.rs	checked_pc_assignment		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_pc_proofs.rs	execution_charge		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_pc_proofs.rs	set_pc_no_panic		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_pc_proofs.rs	set_pc_rejects_out_of_bounds		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_slot_proofs.rs	read_slot_no_panic		not run					—
+vb_core	crates/vb_core/src/verification/kani/frame_parts_kani_slot_proofs.rs	write_slot_no_panic		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	accessor_idx_as_usize_never_panics		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	accessor_idx_as_usize_returns_usize_from_u16		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	branch_idx_get_never_panics		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	const_idx_as_usize_never_panics		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	const_idx_as_usize_returns_usize_from_u16		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	expr_idx_as_usize_never_panics		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	expr_idx_as_usize_returns_usize_from_u16		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	fanout_limit_as_usize_never_panics		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	slot_idx_as_usize_never_panics		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	slot_idx_as_usize_returns_usize_from_u16		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	step_idx_as_usize_never_panics		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_id_bounds.rs	step_idx_as_usize_returns_usize_from_u16		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_shard_index_bounds.rs	shard_index_bounded		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_shard_index_bounds.rs	shard_index_cover_boundaries		not run					—
+vb_core	crates/vb_core/src/verification/kani/ids_kani_shard_index_bounds.rs	shard_index_u64_max		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_budget_arithmetic_refinement.rs	tla_add_word_matches_rust_checked_add_for_all_u64		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_budget_arithmetic_refinement.rs	tla_budget_field_widths_match_rust_domains		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_budget_arithmetic_refinement.rs	tla_sub_word_matches_rust_checked_sub_for_all_u64		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_budget_arithmetic_refinement.rs	tla_word_order_matches_rust_u64_order		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_budget_arithmetic_refinement.rs	tla_word_round_trips_all_rust_u64_values		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_capability_harnesses.rs	capability_name_action_mismatch_rejected		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_capability_harnesses.rs	capability_name_empty_grant_rejected		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_capability_harnesses.rs	capability_name_grants_exact_match_case		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_capability_harnesses.rs	capability_name_grants_harness		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_capability_harnesses.rs	capability_name_grants_non_prefix_rejected		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_capability_harnesses.rs	capability_name_grants_partial_segment_rejected		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_capability_harnesses.rs	capability_name_rejects_prefix_dot_case		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_choose_replay.rs	kani_choose_replay_index_safety		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_choose_replay.rs	kani_choose_replay_no_match		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_choose_replay.rs	kani_choose_replay_non_bool_condition		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_choose_replay.rs	kani_choose_replay_otherwise_fallback		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_choose_replay.rs	kani_choose_replay_slot_not_available		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_choose_replay.rs	kani_choose_replay_true_branch		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_all_binary_ops_valid		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_all_unary_ops_valid		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_appendif_tracks_depth_correctly		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_binary_op_tracks_depth_correctly		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_checked_sub_underflow_detection		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_complex_expression_correct		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_empty_ops_returns_zero		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_expr_ops_over_bound_rejected		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_multiple_loads_max_correct		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_nested_binary_ops_tracks_max_depth		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_no_overflow_within_capacity		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_single_loadaccessor_returns_one		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_single_loadconst_returns_one		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_single_loadslot_returns_one		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_expr_bound.rs	harness_unary_op_tracks_depth_correctly		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	idempotency_divergent_digest_symbolic_certificate_rejected		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	kani_action_ticket_has_valid_key		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	kani_verify_idempotency_missing_key		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	validate_action_outcome_certificate_rejects_undeclared_output		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	validate_action_outcome_certificate_stale_nonterminal		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	validate_action_outcome_symbolic_completion_matrix		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_boundary_key_lengths_pass_clean_frame		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_duplicate_failure_tainted_key		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_duplicate_invocation_is_stable		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_duplicate_success_clean_key		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_frame_slot_bounds_no_panic		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_missing_key_symbolic_contract_no_frame_write		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_required_taint_variants_have_witnesses		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_retry_policy_matrix_is_total		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_retry_policy_matrix_no_frame_write		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_idempotency_symbolic_key_taints_are_classified		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_multiple_slots_sequential		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_read_slot_in_bounds		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_read_slot_out_of_bounds		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_slot_idx_valid		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_step_idx_valid		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_write_slot_in_bounds		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_write_slot_out_of_bounds		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_parallel_in_flight.rs	kani_parallel_in_flight_lifecycle		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_parallel_in_flight.rs	kani_parallel_in_flight_overflow_rejection		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_parallel_in_flight.rs	kani_parallel_in_flight_underflow_rejection		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	frame_out_of_bounds_is_error		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	frame_slot_taint_roundtrip		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	frame_write_taint_preserves_value		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	loop_region_ordering		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	loop_regions_disjoint_or_nested		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	reduce_repeat_kinds_observe_bounds		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	slotcell_discriminator_coherence		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	slotcell_empty_is_coherent		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_reduce_repeat_invariants.rs	slotcell_value_roundtrip		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kani_resource_add_max_values		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kani_resource_add_overflow		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kani_resource_add_small_values		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kani_resource_sub_exact_match		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs	kani_resource_sub_underflow		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_half_plus_half_no_overflow	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_max_minus_one_plus_one	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_max_plus_max_overflow	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_add_dim_max_plus_one_overflow	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_checked_add_boundaries	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_checked_mul_boundaries	RunLifetimeBudget::{try_new,is_expired}	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_sub_dim_max_minus_max	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_sub_dim_max_minus_max_minus_one	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget.rs	kani_sub_dim_zero_minus_one_underflow	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_aggregate_usage_one_step	AggregateResourceUsage::try_add_budget	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_add_one_plus_max_overflow	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_add_one_plus_one	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_add_one_plus_zero	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_add_zero_plus_one	budget::add_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_sub_one_minus_one	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_sub_one_minus_two_underflow	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_one.rs	kani_budget_sub_one_minus_zero	budget::sub_dim	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	kani_step_budget_try_take_arbitrary		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_1_0_0		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_1_0_1		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_1_0_2		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_2_0_0		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_2_0_1		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_2_0_2		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_2_1_0		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_2_1_1		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_try_take_arbitrary.rs	partition_2_1_2		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_zero.rs	kani_aggregate_usage_zero	AggregateResourceUsage::try_add_budget	pass	34.41	655.2	replace current steps with 1	yes	—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_zero.rs	kani_budget_add_dim_zero	budget::add_dim	pass	12.14	522.2	add 1 instead of requested	yes	—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_zero.rs	kani_budget_sub_dim_zero	budget::sub_dim	pass	21.12	654.4	subtract 1 instead of requested	yes	—
+vb_core	crates/vb_core/src/verification/kani/kani_step_budget_zero.rs	kani_try_add_budget_zero_current	AggregateResourceUsage::try_add_budget	pass	153.88	654.9	replace current steps with 1	yes	—
+vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	step_once_bounds_harness		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	step_once_error_harness		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	step_once_pc_bounds_harness		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	step_once_slot_init_harness		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	step_once_state_mapping_harness		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_harnesses.rs	taint_validity_harness		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_step_state_transition.rs	kani_step_state_transition_matches_contract		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	join_taint_commutative		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	join_taint_ge_first_arg		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	join_taint_ge_second_arg		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	join_taint_idempotent		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	read_taint_no_panic		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint.rs	write_taint_no_panic		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_clean_is_lattice_bottom		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_associative		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_commutative		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_ge_first_arg		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_ge_second_arg		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_idempotent		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_join_taint_monotonic		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_random_below_time_dependent		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_read_taint_no_panic		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_taint_lattice_transitive		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_time_dependent_is_lattice_top		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_taint_propagation.rs	kani_write_taint_no_panic		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_join_taint_associative		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_join_taint_clean_identity		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_join_taint_commutative		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_join_taint_idempotent		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_join_taint_monotonic		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_join_taint_random_secret		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_join_taint_time_top		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_step_budget_max_equals_constant		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_step_budget_new_clamp_above_max		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_step_budget_new_clamp_idempotent		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_step_budget_new_pass_through		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_step_budget_positive_decrements		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_step_budget_remaining_bounded		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_step_budget_try_take_no_panic		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_step_budget_zero_returns_false		not run					read-only per branch coordination
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_borrowed_domain.rs	focused_domain_enum_and_slice_are_equivalent		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_harnesses.rs	kani_harness_boundedness_policy_validate		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_harnesses.rs	kani_harness_fits_within_exact		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_harnesses.rs	kani_harness_step_budget_consume		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_harnesses.rs	kani_harness_try_add_budget_no_overflow		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/bridge.rs	kani_harness_whole_workflow_budget_compute_domain_case_to_original		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/bridge.rs	kani_harness_whole_workflow_budget_compute_domain_original_to_case		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/bridge.rs	kani_harness_whole_workflow_budget_compute_domain_original_words_covered		not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_empty	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_ask	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_finish	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_nop	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases.rs	kani_harness_whole_workflow_budget_compute_one_wait_until	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_ask.rs	kani_harness_whole_workflow_budget_compute_two_ask_ask	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_ask.rs	kani_harness_whole_workflow_budget_compute_two_ask_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_ask.rs	kani_harness_whole_workflow_budget_compute_two_ask_finish	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_ask.rs	kani_harness_whole_workflow_budget_compute_two_ask_nop	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_ask.rs	kani_harness_whole_workflow_budget_compute_two_ask_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_ask.rs	kani_harness_whole_workflow_budget_compute_two_ask_wait_until	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_do.rs	kani_harness_whole_workflow_budget_compute_two_do_ask	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_do.rs	kani_harness_whole_workflow_budget_compute_two_do_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_do.rs	kani_harness_whole_workflow_budget_compute_two_do_finish	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_do.rs	kani_harness_whole_workflow_budget_compute_two_do_nop	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_do.rs	kani_harness_whole_workflow_budget_compute_two_do_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_do.rs	kani_harness_whole_workflow_budget_compute_two_do_wait_until	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_finish.rs	kani_harness_whole_workflow_budget_compute_two_finish_ask	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_finish.rs	kani_harness_whole_workflow_budget_compute_two_finish_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_finish.rs	kani_harness_whole_workflow_budget_compute_two_finish_finish	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_finish.rs	kani_harness_whole_workflow_budget_compute_two_finish_nop	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_finish.rs	kani_harness_whole_workflow_budget_compute_two_finish_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_finish.rs	kani_harness_whole_workflow_budget_compute_two_finish_wait_until	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_ask	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_finish	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_nop	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_nop.rs	kani_harness_whole_workflow_budget_compute_two_nop_wait_until	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_event.rs	kani_harness_whole_workflow_budget_compute_two_wait_event_ask	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_event.rs	kani_harness_whole_workflow_budget_compute_two_wait_event_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_event.rs	kani_harness_whole_workflow_budget_compute_two_wait_event_finish	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_event.rs	kani_harness_whole_workflow_budget_compute_two_wait_event_nop	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_event.rs	kani_harness_whole_workflow_budget_compute_two_wait_event_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_event.rs	kani_harness_whole_workflow_budget_compute_two_wait_event_wait_until	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_until.rs	kani_harness_whole_workflow_budget_compute_two_wait_until_ask	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_until.rs	kani_harness_whole_workflow_budget_compute_two_wait_until_do	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_until.rs	kani_harness_whole_workflow_budget_compute_two_wait_until_finish	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_until.rs	kani_harness_whole_workflow_budget_compute_two_wait_until_nop	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_until.rs	kani_harness_whole_workflow_budget_compute_two_wait_until_wait_event	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/kani_workflow_budget_partition/cases/two_wait_until.rs	kani_harness_whole_workflow_budget_compute_two_wait_until_wait_until	WholeWorkflowBudget::compute_budget_local	not run					—
+vb_core	crates/vb_core/src/verification/kani/partition_kani_key_range_properties.rs	key_range_adjacent_correctness		not run					—
+vb_core	crates/vb_core/src/verification/kani/partition_kani_key_range_properties.rs	key_range_contains_correct		not run					—
+vb_core	crates/vb_core/src/verification/kani/partition_kani_key_range_properties.rs	key_range_disjoint_consistent		not run					—
+vb_core	crates/vb_core/src/verification/kani/partition_kani_key_range_properties.rs	key_range_intersection_correct		not run					—
+vb_core	crates/vb_core/src/verification/kani/partition_kani_partition_plan_safety.rs	partition_plan_covers_keyspace		not run					—
+vb_core	crates/vb_core/src/verification/kani/partition_kani_partition_plan_safety.rs	partition_plan_from_config_no_panic		not run					—
+vb_core	crates/vb_core/src/verification/kani/partition_kani_partition_plan_safety.rs	partition_plan_post_conditions		not run					—
+vb_core	crates/vb_core/src/verification/kani/replay_choose_kani/kani_choose_bool_condition.rs	kani_choose_bool_condition		not run					—
+vb_core	crates/vb_core/src/verification/kani/replay_choose_kani/kani_choose_no_otherwise.rs	kani_choose_no_otherwise		not run					—
+vb_core	crates/vb_core/src/verification/kani/replay_kani_harnesses.rs	verify_choose_slot_output_in_input_set		not run					—
+vb_core	crates/vb_core/src/verification/kani/replay_kani_harnesses.rs	verify_replay_choose_slot_two_branches_no_panic		not run					—
+vb_core	crates/vb_core/src/verification/kani/replay_kani_harnesses.rs	verify_replay_deterministic_for_same_input		not run					—
+vb_core	crates/vb_core/src/workflow/lifecycle.rs	workflow_commands		not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_check_expr_stack_bound_never_panics	check_expr_stack_bound	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_const_fold_literal_never_panics	const_fold_expr	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/bytecode.rs	verify_push_constant_never_panics	push_constant	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_f64_div_by_nonzero_finite_succeeds	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_f64_div_by_zero_returns_non_finite_float	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_div.rs	kani_i64_div_by_zero_returns_division_by_zero	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_add_preserves_finiteness	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_mul_preserves_finiteness	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_neg_preserves_finiteness	eval_unary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/f64_ops.rs	kani_f64_sub_preserves_finiteness	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_add_never_panics	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_and_never_panics	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_cmp_never_panics	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_div_never_panics	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_eq_never_panics	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_mul_never_panics	eval_binary_op	timeout	600.13				before bounding unreachable error cleanup; rerun pending
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_or_never_panics	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_binary_op_sub_never_panics	eval_binary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_unary_op_neg_never_panics	eval_unary_op	not run					—
+vb_expr	crates/vb_expr/src/verification/kani/expr_proofs/scalar_ops.rs	verify_eval_unary_op_not_never_panics	eval_unary_op	not run					—
+vb_ipc	crates/vb_ipc/src/bounded.rs	capacity_contract		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation.rs	differential_model_matches_production		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation.rs	differential_zero_mask_consistency		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation.rs	flag_roundtrip_small_masks		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation.rs	flag_validate_small_mask		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation.rs	flag_validate_zero_mask		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation.rs	reserved_bits_all_commands		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation/decode_integration.rs	decode_rejects_invalid_flags		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation/decode_integration.rs	decode_roundtrip_valid_flags		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation/decode_integration.rs	model_flag_validation_no_panic		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation/decode_integration.rs	model_invariant_disjoint_masks		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation/decode_integration.rs	model_zero_flags_always_valid		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_flag_validation/decode_integration.rs	production_impl_no_panic		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_decode_order.rs	kani_harness_ipc_decode_order		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_decode_order.rs	kani_harness_ipc_magic_before_version		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_decode_order.rs	kani_harness_ipc_reserved_nonzero_before_payload_len		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header.rs	kani_ipc_header_decode_valid	IpcFrameHeader::{new,encode,decode}	not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header.rs	kani_ipc_header_decode_various_commands	IpcFrameHeader::{new,encode,decode}	not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header.rs	kani_ipc_header_preserves_all_fields	IpcFrameHeader::{new,encode,decode}	not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header.rs	kani_ipc_header_rejects_bad_magic	IpcFrameHeader::decode	not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header.rs	kani_ipc_header_rejects_bad_version	IpcFrameHeader::decode	not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header.rs	kani_ipc_header_rejects_reserved_nonzero	IpcFrameHeader::decode	not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_accepts_exactly_at_limit		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_accepts_large_with_large_max		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_accepts_within_bound		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_rejects_any_payload_when_max_zero		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_rejects_exactly_over_limit		not run					—
+vb_ipc	crates/vb_ipc/src/verification/kani/kani_ipc_header_rejects_oversize.rs	kani_ipc_header_rejects_oversize_payload		not run					—
+vb_runtime	crates/vb_runtime/src/primitives/collect/kani.rs	collect_page_pagination_bounds	page_size_from	does not compile					Initial build had 17 errors; edited since, rerun pending
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_next_reentry	collect_next	not run					—
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	collect_page_reentry	collect_page	not run					—
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	for_each_next_reentry	for_each_next	not run					—
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	reduce_next_reentry	reduce_next	not run					—
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	repeat_attempt_reentry	repeat_attempt	not run					—
+vb_runtime	crates/vb_runtime/src/primitives/reentry_proofs.rs	repeat_check_reentry	repeat_check	not run					—
+vb_runtime	crates/vb_runtime/src/shard/lifecycle/chunk_003_chunks/completion_taint_checks.rs	completion_taint_guard_exact_typed_domain	validate_completion_taint	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_command_queue_capacity_never_exceeded	Shard::command_queue_capacity	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_is_queue_full_consistent_with_length	Shard::is_queue_full	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_is_valid_command_queue_capacity_within_domain	is_valid_command_queue_capacity	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_pending_timer_matches_authority_with_matching_fields	PendingTimer::matches_authority	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_queue_remaining_capacity_never_overflows	Shard::remaining_capacity	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_runtime_event_terminal_state_produces_correct_classification	RuntimeEvent::is_terminal	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_runtime_state_transitions_produce_valid_states	RuntimeState::is_resumable	not run					—
+vb_runtime	crates/vb_runtime/src/shard/tests/chunk_030.rs	verify_shard_config_new_zero_capacity_always_rejected	Shard::new	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_error_conversion	RuntimeError::admission_header_persistence_failed	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_error_path_coverage	RuntimeError::admission_header_persistence_failed	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_no_live_state_on_failure	Shard::run_state_contains	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_run_admission_before_insert	Shard::apply	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_run_admission_failure	Shard::discard_journal_sequence	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_run_submitted_before_insert	Shard::apply	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs	kani_admission_run_submitted_failure	Shard::discard_journal_sequence	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_store.rs	compiled_ir_exists_no_panic_max_digest	StorageArtifactStore::compiled_ir_exists	deleted					Moved real Fjall I/O to tests/admission_store.rs
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_store.rs	compiled_ir_exists_returns_false_for_empty_journal	StorageArtifactStore::compiled_ir_exists	deleted					Moved real Fjall I/O to tests/admission_store.rs
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_store.rs	missing_store_preserves_lookup_digest	MissingAcceptedArtifactStore::load_accepted_artifact	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_store.rs	presence_only_store_carries_no_verified_evidence	AlwaysPresentArtifactStore::load_accepted_artifact	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_store.rs	storage_artifact_store_send	-	deleted					Replaced tautology with compile-time Send + Sync check
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_admission_store.rs	storage_artifact_store_sync	-	deleted					Replaced tautology with compile-time Send + Sync check
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_ask_answer_lifecycle.rs	kani_ask_answer_append_before_insert	Shard::apply	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_ask_answer_lifecycle.rs	kani_ask_answer_append_failure_no_timer	Shard::append_journal_event	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_ask_answer_lifecycle.rs	kani_ask_answer_journal_monotonicity	Shard::append_journal_event	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_ask_answer_lifecycle.rs	kani_ask_answer_pending_timer_guard	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_ask_answer_lifecycle.rs	kani_ask_answer_slot_written_before_ask_answered	Shard::apply	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_ask_answer_lifecycle.rs	kani_ask_answer_slot_written_failure_skip_ask_answered	Shard::apply	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_action_ticket_fields_non_overflow	normalize_scheduled_ticket	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_all_attempt_combinations_handled	record_scheduled_attempt	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_attempt_comparison_panic_free	normalize_scheduled_ticket	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_future_attempt_rejected_or_normalized	normalize_scheduled_ticket	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_retry_fence_capacity_enforced	record_retry_attempt	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_retry_fence_no_overflow	record_retry_attempt	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_single_terminal_event_invariant	validate_action_completion	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_stale_attempt_rejected	validate_action_completion	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_stale_authority_no_mutation	validate_action_completion	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_typed_missing_run_error	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_zero_attempt_rejected	record_scheduled_attempt	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_zero_capacity_rejected	normalize_scheduled_ticket	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_attempt_fence_harnesses.rs	proof_zero_policy_max_rejected	record_retry_attempt	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	check_capability_action_match_name_denies	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	check_capability_action_match_name_grants	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	check_capability_action_mismatch_name_denies	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	check_capability_action_mismatch_name_grants	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	check_capability_grants_exact_match	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	check_capability_harness	check_capability	timeout	600.27				—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	check_capability_hierarchical_rejects_subpath	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	check_capability_partial_segment_rejected	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	strict_admission_current_ir_version_admits	check_artifact_ir_version	not run					Replaces invalid self-certified fixture; tests version gate only
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	strict_admission_digest_mismatch_rejects_required_blocker	admit_artifact_run	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	strict_admission_invalid_artifact_cases_reject	admit_artifact_run	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	strict_admission_invalid_capability_rejects	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	strict_admission_valid_artifact_admits	admit_artifact_run	deleted					Invalid empty IR cannot admit; replaced by strict_admission_current_ir_version_admits and verified-IR integration coverage
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_capability_harnesses.rs	strict_legacy_presence_only_bypass_rejects_required_blocker	admit_run	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_signals.rs	kani_drive_budget_exhausted_signal_terminates_loop	drive_deterministic_full	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_signals.rs	kani_drive_continue_keeps_loop_running	drive_deterministic_full	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_signals.rs	kani_drive_finished_signal_terminates_loop	drive_deterministic_full	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_yaml_admission.rs	engine_yaml_admission_rejects_digest_mismatch	admit_artifact_run	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_yaml_admission.rs	engine_yaml_admission_rejects_dummy_proof	verify_stored_artifact	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_yaml_admission.rs	engine_yaml_admission_rejects_raw_ir	admit_artifact_run	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_yaml_admission.rs	engine_yaml_admission_requires_capability_gate	check_capability	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_for_each_ordering.rs	kani_for_each_join_passthrough	for_each_join	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_for_each_ordering.rs	kani_for_each_next_progression	for_each_next	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_for_each_ordering.rs	kani_for_each_ordering	for_each_start	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_failed_runtime_state_insert_rejected	RunAggregate::runtime_state_insert	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_already_running	resume_decision	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_append_before_drive	resume_decision	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_append_failure_rollback	RuntimeEvent::target	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_apply_state_transitions	RuntimeEvent::target	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_drive_failure_preserves_journal	RuntimeEvent::target	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_initial_guard	resume_decision	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_resuming_guard	resume_decision	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_resume_rollback_consistency	RuntimeEvent::is_resumable	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_resume_state_machine.rs	kani_terminal_membership_cannot_coexist_with_runtime_state	RunAggregate::terminal_insert	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_retry_math.rs	kani_retry_cursor_bounds	RetryPolicy::next_cursor	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_shard_command_queue.rs	command_queue_bounds	is_valid_command_queue_capacity	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_sxkz6_shard_for_run.rs	kani_sxkz6_answer_ask_unknown_run_returns_not_found	Runtime::answer_ask	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_sxkz6_shard_for_run.rs	kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found	Runtime::capture_timer_entry	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_sxkz6_shard_for_run.rs	kani_sxkz6_list_events_unknown_run_returns_not_found	Runtime::list_events	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_sxkz6_shard_for_run.rs	kani_sxkz6_shard_index_bounded	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_sxkz6_shard_for_run.rs	kani_sxkz6_shard_index_determinism	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_sxkz6_shard_for_run.rs	kani_sxkz6_take_inspect_unknown_run_returns_not_found	Runtime::take_inspect_response	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_sxkz6_shard_for_run.rs	kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found	Runtime::timer_entry_fired	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_terminal_state.rs	kani_terminal_state_rejects_pending	RunAggregate::pending_timer_insert	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_terminal_state.rs	kani_terminal_state_rejects_runtime_state	RunAggregate::runtime_state_insert	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_together_ordering.rs	kani_together_branch_first_branch	together_branch	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_together_ordering.rs	kani_together_join_pif_reduction	together_join	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_together_ordering.rs	kani_together_ordering	together_start	not run					Not wired into the active verification/mod.rs module
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_trace_ring.rs	verify_drain_for_run_correctness	TraceRing::drain_for_run	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_trace_ring.rs	verify_terminal_event_detection	TraceRing::has_terminal_event_for_run	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_trace_ring.rs	verify_trace_ring_bounds	TraceRing::push	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_trace_ring.rs	verify_trace_ring_dropped_monotonic	TraceRing::dropped	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb4969v_aggregate_invariant.rs	kani_vb4969v_terminal_membership_excludes_runtime_state_minimal	RunAggregate::terminal_insert	not run					—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb_edvbj_propagation_strict_gate.rs	kani_append_sequenced_propagation	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb_edvbj_propagation_strict_gate.rs	kani_queued_strict_gate	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb_edvbj_storage_event_no_fabricate.rs	kani_action_layer_no_fabricate	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb_edvbj_storage_event_no_fabricate.rs	kani_boundary_layer_no_fabricate	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb_edvbj_storage_event_no_fabricate.rs	kani_dispatch_no_fabricate	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb_edvbj_storage_event_no_fabricate.rs	kani_event_kind_enumeration	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb_edvbj_storage_event_no_fabricate.rs	kani_layer_consistency	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vb_edvbj_storage_event_no_fabricate.rs	kani_run_layer_no_fabricate	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vt2f_runtime_facade.rs	vt2f_runtime_facade_semantics	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_vt2f_shard_lower_semantics.rs	vt2f_shard_lower_semantics	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/src/yaml_e2e_admission_matrix.rs	yaml_e2e_admission_matrix	-	not run					No production decision; needs rewrite
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_action_replay_tracker_is_resolved_after_mark_completed	ActionReplayTracker::mark_completed	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_action_replay_tracker_mark_failed_marks_resolved	ActionReplayTracker::mark_failed	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_action_replay_tracker_new_has_nothing_resolved	ActionReplayTracker::is_resolved	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_check_compiled_ir_digest_accepts_exact_match	check_compiled_ir_digest	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_check_compiled_ir_digest_rejects_any_mismatch	check_compiled_ir_digest	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_corrupt_snapshot_with_mismatched_run_is_rejected	hydrate_run_frame	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_empty_events_returns_no_recovery_data	hydrate_run_frame_from_events	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_empty_snapshot_and_tail_rejected	hydrate_run_frame	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_no_recovery_data_for_empty_journal	hydrate_run_frame_from_events	not run					Integration target outside --lib
+vb_runtime	crates/vb_runtime/tests/recovery_hydration_tests.rs	verify_summary_recovery_deterministic_on_same_input	RecoveryHydration::summary	not run					Integration target outside --lib
+vb_storage	crates/vb_storage/src/codec/payload.rs	kani_harness_digest_before_postcard	codec::payload::admit	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_admission.rs	admit_compiled_artifact_kani	admission::verification::classify_evidence_held	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_admission.rs	submit_artifact_kani	admission::classify_accepted_artifact	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_admission.rs	submit_artifact_with_contracts_kani	admission::is_strict_accepted_artifact_tag	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_admission.rs	verification_proof_all_claim_flags_unconditional	admission::VerificationProof::new	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_admission.rs	verification_proof_digest_binding	admission::VerificationProof::new	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_admission.rs	verification_proof_digest_binding_relaxed	admission::VerificationProof::new	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_arbitrary_header_60_bytes	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_bad_crc	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_bad_magic_bytes	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_decode_header_exhaustive_error_coverage	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_future_schema_version	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_past_schema_version	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_truncated_header_30_bytes	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_truncated_header_59_bytes	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_truncated_header_zero_bytes	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_codec.rs	kani_wrong_magic_any_value	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_action_abi_all_match	recovery::recover::check_action_abi_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_action_abi_empty	recovery::recover::check_action_abi_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_action_abi_fail_fast	recovery::recover::check_action_abi_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_action_abi_mismatch_last	recovery::recover::check_action_abi_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_action_abi_no_panic	recovery::recover::check_action_abi_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_policy_all_match	recovery::recover::check_policy_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_policy_empty	recovery::recover::check_policy_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_policy_fail_fast	recovery::recover::check_policy_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_policy_mismatch_last	recovery::recover::check_policy_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_digest_checks_vb_2bzz.rs	kani_check_policy_no_panic	recovery::recover::check_policy_digests	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_dimensions_positive_accepts_positive	recovery::hydrate::hydrate_dimensions_positive	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_dimensions_positive_rejects_both_zero	recovery::hydrate::hydrate_dimensions_positive	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_dimensions_positive_rejects_zero_slot	recovery::hydrate::hydrate_dimensions_positive	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_dimensions_positive_rejects_zero_step	recovery::hydrate::hydrate_dimensions_positive	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_events_preconditions_empty	recovery::hydrate::hydrate_events_preconditions	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_events_preconditions_non_empty	recovery::hydrate::hydrate_events_preconditions	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_has_evidence_all_empty	recovery::hydrate::hydrate_snapshot_tail_has_evidence	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_has_evidence_slots_non_empty	recovery::hydrate::hydrate_snapshot_tail_has_evidence	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_has_evidence_tail_non_empty	recovery::hydrate::hydrate_snapshot_tail_has_evidence	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_preconditions_all_met	recovery::hydrate::hydrate_snapshot_tail_preconditions	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_preconditions_false_run_mismatch	recovery::hydrate::hydrate_snapshot_tail_preconditions	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_run_matches_event_differs	recovery::hydrate::hydrate_snapshot_tail_run_matches	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_run_matches_snapshot_differs	recovery::hydrate::hydrate_snapshot_tail_run_matches	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_run_matches_true	recovery::hydrate::hydrate_snapshot_tail_run_matches	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_seq_after_false_before	recovery::hydrate::hydrate_snapshot_tail_seq_after_snapshot	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_seq_after_false_equal	recovery::hydrate::hydrate_snapshot_tail_seq_after_snapshot	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_hydrate_proofs.rs	kani_seq_after_true	recovery::hydrate::hydrate_snapshot_tail_seq_after_snapshot	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_postcard_envelope_wire.rs	kani_harness_bad_magic_no_allocation	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_postcard_envelope_wire.rs	kani_harness_crc_before_digest	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_postcard_envelope_wire.rs	kani_harness_payload_len_bounds	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_postcard_envelope_wire.rs	kani_harness_storage_decode_order	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_crc.rs	kani_record_crc_accepts_matching	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_crc.rs	kani_record_crc_all_ones_header	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_crc.rs	kani_record_crc_detects_single_bit_flip	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_crc.rs	kani_record_crc_rejects_mismatch	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_crc.rs	kani_record_crc_rejects_zero	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_action_abandoned_kind_id	RecordKind::id	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_all_existing_kinds_known	codec::validation::is_known_record_kind	pass	160.76	562.2	Invert RecordKind::from_id(kind).is_some() in is_known_record_kind	yes	—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_ask_timed_out_kind_id	RecordKind::id	pass	173.09	538.0	Return 18 for AskTimedOut instead of 29	yes	—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_ask_timed_out_payload_kind_parity_accepts_kind_29	codec::validate_journal_event_record_kind	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_ask_timed_out_payload_kind_parity_rejects_kind_18	codec::validate_journal_event_record_kind	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_journal_family_exhaustive	codec::validation::validate_kind_family	timeout	600.12				Initial unbounded JournalError drop glue exceeded 600s. Flat codec errors require only unwind(1).
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_20_journal_family	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_20_known	codec::validation::is_known_record_kind	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_20_step_failed_id	RecordKind::id	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_blob_family_rejected	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_journal_family	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_known	codec::validation::is_known_record_kind	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_snapshot_family_rejected	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_28_validate_known_kind	codec::validation::validate_known_kind	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_29_journal_family	codec::validation::validate_kind_family	pass	161.86	564.5	Negate belongs_to_magic in validate_kind_family	yes	—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_29_known	codec::validation::is_known_record_kind	pass	121.93	538.6	Invert RecordKind::from_id(kind).is_some() in is_known_record_kind	yes	Initial cold build timed out after 600.11s before verification.
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_31_journal_family	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_31_known	codec::validation::is_known_record_kind	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_32_journal_family	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_32_known	codec::validation::is_known_record_kind	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_33_journal_family	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_34_journal_family	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_kind_35_journal_family	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_replay_contiguity_with_killed	codec::validate_replayed_event + codec::next_seq	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_replay_duplicate_detection	codec::validate_replayed_event	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_replay_sequence_gap_detection	codec::validate_replayed_event	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_runkilled_fields_preserved	JournalEvent::is_valid + JournalEvent::{run_id,seq,attempt,record_kind}	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_runkilled_zero_attempt_invalid	JournalEvent::is_valid	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_runkilled_zero_run_invalid	JournalEvent::is_valid	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_unknown_kind_rejected	codec::validation::validate_kind_family	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_kind.rs	check_wait_resolved_kind_id	RecordKind::id	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_magic.rs	kani_record_magic_accepts_correct_magic	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_magic.rs	kani_record_magic_rejects_all_ones	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_magic.rs	kani_record_magic_rejects_wrong_magic	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_magic.rs	kani_record_magic_rejects_zero	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_payload_len.rs	kani_record_payload_len_exactly_at_max	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_payload_len.rs	kani_record_payload_len_exactly_over_max	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_payload_len.rs	kani_record_payload_len_exceeds_max	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_payload_len.rs	kani_record_payload_len_rejects_nonzero_when_max_zero	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_payload_len.rs	kani_record_payload_len_within_max	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_schema.rs	kani_record_schema_accepts_current_version	codec::validation::validate_schema_version	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_schema.rs	kani_record_schema_rejects_future_version	codec::validation::validate_schema_version	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_schema.rs	kani_record_schema_rejects_old_version	codec::validation::validate_schema_version	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_record_schema.rs	kani_record_schema_zero_returns_migration_required	codec::validation::validate_schema_version	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_typed_partitioned_ids.rs	vb_eepg_record_kind_contracts	codec::validation::{is_known_record_kind,unknown_record_kind_value} + RecordKind::id	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_typed_partitioned_ids.rs	vb_eepg_typed_partitioned_ids	keys::{run_header_key,run_event_key,index_workflow_key,index_action_key}	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_typed_partitioned_ids.rs	vb_eepg_typed_partitioned_ids_zero_run_rejection	keys::{run_header_key,run_event_key,index_workflow_key,index_action_key}	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_typed_partitioned_ids.rs	vb_eepg_unknown_record_kind_error_contract	codec::validation::unknown_record_kind_value	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_u8gi_storage_decode_order.rs	vb_u8gi_storage_decode_order_bad_header_len	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_u8gi_storage_decode_order.rs	vb_u8gi_storage_decode_order_bad_magic	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_u8gi_storage_decode_order.rs	vb_u8gi_storage_decode_order_bad_version	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_u8gi_storage_decode_order.rs	vb_u8gi_storage_decode_order_family_mismatch	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_u8gi_storage_decode_order.rs	vb_u8gi_storage_decode_order_payload_too_large	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_u8gi_storage_decode_order.rs	vb_u8gi_storage_decode_order_unknown_kind	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_u8gi_storage_numeric_fields.rs	vb_u8gi_storage_numeric_fields_arbitrary	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_u8gi_storage_payload_bounds.rs	vb_u8gi_storage_payload_bounds_arbitrary	codec::decode_record_header	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps001.rs	check_admission_boundary		deleted					Only local checked_add, no batch admission. JournalWriteBatch::append_event requires a live Fjall journal.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps001.rs	check_encode_record_includes_header	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps001.rs	check_encode_record_minimum_length	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps001.rs	check_overflow_produces_none		deleted					Only local checked_add, no batch admission. JournalWriteBatch::append_event requires a live Fjall journal.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps001.rs	check_zero_length_always_fits		deleted					Only local checked_add, no batch admission. JournalWriteBatch::append_event requires a live Fjall journal.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps002.rs	check_admission_safe		deleted					Only standard-library checked_add or integer casts, no production code or byte admission.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps002.rs	check_checked_add_safety		deleted					Only standard-library checked_add or integer casts, no production code or byte admission.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps002.rs	check_encode_record_no_panic	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps002.rs	check_max_encoded_fits_in_u64	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps002.rs	check_u32_to_u64_widening_safe		deleted					Only standard-library checked_add or integer casts, no production code or byte admission.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps002.rs	check_usize_to_u64_safe		deleted					Only standard-library checked_add or integer casts, no production code or byte admission.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_encode_record_error_is_payload_too_large	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_error_variants_distinct	JournalError::diagnostic_code	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_payload_too_large_carries_fields	JournalError::fmt	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_queue_full_error_message	JournalError::fmt	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps003.rs	check_valid_encode_produces_ok	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_encode_record_deterministic	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_error_variants_for_state_preservation	queue::BatchBuilder::push	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_new_batch_is_empty	queue::BatchBuilder::new	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps004.rs	check_queue_full_is_idempotent	queue::BatchBuilder::push	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_encoded_length_minimum	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_max_encoded_fits_u64	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_multiple_event_kinds_encode	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_payload_only_underestimates	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps005.rs	check_record_kind_mapping	JournalEvent::record_kind + RecordKind::id	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_byte_limit_arithmetic_safe	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_header_len_nonzero	codec::header::header_prefix_for_crc	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_max_batch_nonzero	queue::BatchBuilder::cap	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_max_payload_nonzero	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_multiple_events_within_limit	queue::BatchBuilder::cap	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_single_event_fits_default_limit	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps006.rs	check_zero_limit_rejects_all	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps007.rs	check_batch_total_byte_limit	queue::BatchBuilder::cap	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps007.rs	check_bridge_accommodates_single_event	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps007.rs	check_bridge_value_u32_safe	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps007.rs	check_default_batch_byte_limit	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps007.rs	check_silent_drift_detectable	codec::payload::payload_len_u32	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps007.rs	check_storage_constants_well_defined	queue::BatchBuilder::cap	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps008.rs	check_duplicate_before_queue_full		deleted					A constant batch cap cannot establish duplicate/encoding check order. The real guard ordering is inside JournalWriteBatch::append_event after database access.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps008.rs	check_encode_record_max_param	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps008.rs	check_encoding_before_admission_necessity	codec::header::header_prefix_for_crc	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps008.rs	check_max_batch_count_reasonable	queue::BatchBuilder::cap	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps008.rs	check_queue_full_before_encoding		deleted					A constant batch cap cannot establish duplicate/encoding check order. The real guard ordering is inside JournalWriteBatch::append_event after database access.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps009.rs	check_different_events_different_encoding	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps009.rs	check_duplicate_accounting_policies		deleted					Compares local byte totals with themselves. No real duplicate detection or batch state is exercised.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps009.rs	check_journal_key_bytes_valid	keys::run_event_key	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps009.rs	check_same_event_same_encoding	codec::encode_record	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vb_vzcuf_ps009.rs	check_staged_bytes_monotonic		deleted					Compares local byte totals with themselves. No real duplicate detection or batch state is exercised.
+vb_storage	crates/vb_storage/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_is_fully_supported_all_states	UnsupportedRecoveryState::is_fully_supported	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_is_fully_supported_each_flag	UnsupportedRecoveryState::is_fully_supported	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_is_fully_supported_supported_constant	UnsupportedRecoveryState::is_fully_supported	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_unsupported_union_all_combos	UnsupportedRecoveryState::union	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_unsupported_union_commutative	UnsupportedRecoveryState::union	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_unsupported_union_idempotent	UnsupportedRecoveryState::union	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/kani_vbjpq733_proofs.rs	vbjpq733_unsupported_union_supported_identity	UnsupportedRecoveryState::union	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_from_events_non_idempotent	recovery::hydrate::hydrate_run_frame_from_events	not run					Use -Z stubbing for Kani #5101. Fixed keys exclude iteration-order conclusions.
+vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_from_events_precond_empty	recovery::hydrate::hydrate_run_frame_from_events	not run					Use -Z stubbing for Kani #5101. Fixed keys exclude iteration-order conclusions.
+vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_overflow_dimension	recovery::hydrate_support::derive_dimensions_from_snapshot_and_tail	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_postcond_ok	recovery::hydrate::hydrate_run_frame	not run					Use -Z stubbing for Kani #5101. Fixed keys exclude iteration-order conclusions.
+vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_precond_run_id_mismatch	recovery::hydrate::hydrate_snapshot_tail_run_matches	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_precond_snapshot_digest_mismatch	recovery::replay::summary::derive::reject_workflow_digest_mismatch	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_precond_tail_run_mismatch	recovery::hydrate::hydrate_snapshot_tail_run_matches	not run					—
+vb_storage	crates/vb_storage/src/verification/kani/recovery_kani.rs	hydrate_run_frame_precond_tail_seq_gap	recovery::hydrate::hydrate_run_frame	not run					Use -Z stubbing for Kani #5101. Fixed keys exclude iteration-order conclusions.
+vb_validate	crates/vb_validate/src/verification/kani/validation/kani_validation_error_code.rs	kani_validation_error_code_registered	ValidationError::code	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_capability.rs	capability_name_length_boundary_is_ordered	gates::validate_gate_12_action_contract_completeness	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_capability.rs	capability_name_length_bounds_are_exhaustive	gates::validate_gate_12_action_contract_completeness	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_capability.rs	duplicate_detection_first_index_is_always_less_than_duplicate_index	gates::validate_gate_12_action_contract_completeness	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_capability.rs	duplicate_indexes_are_ordered_when_second_index_is_after_first	gates::validate_gate_12_action_contract_completeness	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_accessor.rs	kani_gate_08_field_symbol_oob_rejected	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_accessor.rs	kani_gate_08_index_u32_max_rejected	gates::validate_gate_08_accessor_path_segments	pass	107.27	559.7	Gate 8 wrapper returns Ok(()) before validation	yes	mutation failed the sentinel assertion
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_accessor.rs	kani_gate_08_no_panic_bounded_inputs	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_accessor.rs	kani_gate_08_root_oob_rejected	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_accessor.rs	kani_gate_08_valid_bounded_parts_pass	gates::validate_gate_08_accessor_path_segments	timeout	600.13				original recursive fixture timeout
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_accessor.rs	kani_gate_08_valid_index_without_symbols_pass	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_projection.rs	kani_gate_08_arbitrary_parts_root_oob_rejected	gates::gate_08::validate_accessor_paths	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_projection.rs	kani_gate_08_arbitrary_parts_symbol_oob_rejected	gates::gate_08::validate_accessor_paths	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_projection.rs	kani_gate_08_arbitrary_parts_valid_accessors_pass	gates::gate_08::validate_accessor_paths	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_projection.rs	kani_gate_08_valid_zero_accessors_pass	gates::gate_08::validate_accessor_paths	pass	95.81	502.4	validate_accessor_paths returns Err immediately	yes	—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_single.rs	verify_field_symbol_bound_is_complete_for_small_values	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_single.rs	verify_index_sentinel_classification_is_complete	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_single.rs	verify_root_before_path_error_precedence	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_single.rs	verify_root_bound_is_complete_for_small_values	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_all_node_kinds_no_panic	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_arbitrary_parts_index_sentinel_rejected	gates::validate_gate_08_accessor_path_segments	pass	124.44	388.4	validate_gate_08_accessor_path_segments returns Ok immediately	yes	—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_arbitrary_resource_contract	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_constants_with_symbols	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_empty_nodes_valid_accessors_pass	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_expressions_with_accessor_refs	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_full_structure_no_panic	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_many_accessors_varied_depths	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_mixed_accessor_paths	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_step_names_independent_of_slots	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_gate_08_structural.rs	kani_gate_08_structure_coverage	gates::validate_gate_08_accessor_path_segments	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_idempotency_contract.rs	decision_table_at_least_once_rejected	idempotency_contract::is_statically_idempotent_contract	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_idempotency_contract.rs	decision_table_deterministic_rejected	idempotency_contract::is_statically_idempotent_contract	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_idempotency_contract.rs	decision_table_ok_branch	idempotency_contract::is_statically_idempotent_contract	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_idempotency_contract.rs	decision_table_unsafe_rejected	idempotency_contract::is_statically_idempotent_contract	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_idempotency_contract.rs	kani_decision_001_all_combinations	idempotency_contract::is_statically_idempotent_contract	pass	50.89	280.6	is_statically_idempotent_contract returns Ok immediately	yes	—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	step_doc_field_names_matches_input	schema::StepDoc::field_names	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_single_primitive_deterministic	schema::validate_single_primitive	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_single_primitive_no_panic	schema::validate_single_primitive	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_trigger_deterministic	schema::validate_trigger	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_trigger_no_panic	schema::validate_trigger	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_deterministic	schema::validate_version	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_handles_empty_doc	schema::validate_version	pass	88.72	523.1	validate_version returns Ok immediately	yes	—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_no_panic	schema::validate_version	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_workflow_schema_deterministic	schema::validate_workflow_schema	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	workflow_doc_from_pairs_preserves_count	schema::WorkflowDoc::field_names	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	workflow_doc_has_field_consistent	schema::WorkflowDoc::has_field	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_step_primitives.rs	step_primitives_contains_reduce_harness	schema::validate_single_primitive	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_step_primitives.rs	step_primitives_contains_together_harness	schema::validate_single_primitive	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_step_primitives.rs	step_primitives_no_aggregate_harness	schema::validate_single_primitive	not run					—
+vb_validate	crates/vb_validate/src/verification/kani_step_primitives.rs	step_primitives_no_parallel_harness	schema::validate_single_primitive	pass	108.97	459.3	validate_single_primitive returns Ok immediately	yes	—
+vb_yaml	crates/vb_yaml/src/verification/kani/yaml_kani/kani_yaml_error_code.rs	kani_yaml_error_code_registered	none	not run					local enum; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_agent_contract_booleans_are_bools	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_all_commands_have_summary	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_build_deterministic	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_build_has_required_fields	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_build_has_runtime_policy_fields	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_build_no_panic	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_build_output_is_object	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_build_serializable_roundtrip	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_commands_includes_agent_context	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_enums_has_all_variants	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_exit_codes_has_defined_range	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_known_blockers_capability_count_exact	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_known_blockers_has_all_categories	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_known_blockers_policy_count_exact	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_known_blockers_resource_count_exact	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_non_version_fields_independent_of_version	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_output_size_bounded	agent_context::build	not run					cfg(test) only; pending Claude coordination
+velvet_ballistics	crates/velvet_ballistics/src/agent_context/tests/kani_harnesses.rs	kani_vocabulary_policy_arrays_are_arrays	agent_context::build	not run					cfg(test) only; pending Claude coordination
+workspace_tests	crates/workspace_tests/tests/aggregate_resource_budget_kani_red.rs	admission_harness_requires_budget_capacity_api	none	deleted					Only searched source text for API names
+workspace_tests	crates/workspace_tests/tests/aggregate_resource_budget_kani_red.rs	capacity_comparison_harness_requires_inclusive_api	none	deleted					Only searched source text for API names
+workspace_tests	crates/workspace_tests/tests/aggregate_resource_budget_kani_red.rs	checked_addition_harness_requires_aggregate_usage_api	none	deleted					Only searched source text for API names
+workspace_tests	crates/workspace_tests/tests/aggregate_resource_budget_kani_red.rs	checked_subtraction_harness_requires_aggregate_usage_api	none	deleted					Only searched source text for API names
+workspace_tests	crates/workspace_tests/tests/aggregate_resource_budget_kani_red.rs	reservation_roundtrip_harness_requires_reservation_api	none	deleted					Only searched source text for API names
+workspace_tests	crates/workspace_tests/tests/kani/kani_error_types_code.rs	kani_error_types_symbolic_code	none	deleted					Local error enums and registry, no production calls
