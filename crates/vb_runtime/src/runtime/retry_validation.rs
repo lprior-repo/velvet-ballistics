@@ -1,10 +1,12 @@
 impl Runtime {
+    /// Returns the highest fence in the durable chain, which the checkpoint does
+    /// not carry.
     fn validate_retry_checkpoint_against_durable_chain(
         &self,
         run: RunId,
         checkpoint: &crate::run_checkpoint::RunCheckpointV1,
         next_seq: vb_storage::EventSeq,
-    ) -> RuntimeResult<()> {
+    ) -> RuntimeResult<u64> {
         let journal = self.recovery_storage_journal()?;
         let events = journal
             .events_for_run_full(run)
@@ -14,12 +16,13 @@ impl Runtime {
         validate_retry_budget_origin(&events, run, checkpoint)?;
         let durable = latest_retry_checkpoint(&events, run)?;
         validate_durable_retry_checkpoint(&events, run, checkpoint, next_seq, durable)?;
-        let recovered =
-            self.load_recovery_artifact_and_workflow(journal, checkpoint.artifact_digest)?;
-        if crate::recovery::RecoveredFrameCounters::from_journal(&events, &recovered.workflow)?
-            .is_some_and(|counts| counts.matches_checkpoint(&checkpoint.frame))
-        {
-            Ok(())
+        let recovered = self.load_recovery_artifact_and_workflow(
+            journal,
+            checkpoint.artifact_digest,
+            self.policy,
+        )?;
+        if charge_is_proven(&events, &recovered.workflow, checkpoint)? {
+            Ok(crate::recovery::recover_highest_fencing_token(&events))
         } else {
             Err(RuntimeError::RecoveryCannotResume {
                 reason: String::from("execution_accounting_unproven"),
@@ -89,23 +92,28 @@ fn validate_durable_retry_checkpoint(
     validate_retry_checkpoint_position(events, run, durable_seq, checkpoint, next_seq)
 }
 
-fn validate_retry_checkpoint_payload(
+fn decode_durable_checkpoint(
     payload: &[u8],
     expected_digest: &[u8; 32],
-    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
-) -> RuntimeResult<()> {
+) -> RuntimeResult<crate::run_checkpoint::RunCheckpointV1> {
     if blake3::hash(payload).as_bytes() != expected_digest {
         return Err(RuntimeError::Recovery {
             error: "durable retry checkpoint payload digest mismatch".to_string(),
         });
     }
-    let durable_checkpoint =
-        crate::run_checkpoint::decode_checkpoint_payload(payload).map_err(|error| {
-            RuntimeError::Recovery {
-                error: format!("durable retry checkpoint decode failed: {error}"),
-            }
-        })?;
-    if durable_checkpoint != *checkpoint {
+    crate::run_checkpoint::decode_checkpoint_payload(payload).map_err(|error| {
+        RuntimeError::Recovery {
+            error: format!("durable retry checkpoint decode failed: {error}"),
+        }
+    })
+}
+
+fn validate_retry_checkpoint_payload(
+    payload: &[u8],
+    expected_digest: &[u8; 32],
+    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
+) -> RuntimeResult<()> {
+    if decode_durable_checkpoint(payload, expected_digest)? != *checkpoint {
         return Err(RuntimeError::Recovery {
             error: "retry checkpoint does not match durable RetryCheckpoint evidence".to_string(),
         });
@@ -261,4 +269,18 @@ fn validate_retry_budget_origin(
             reason: String::from("budget_origin_invalid"),
         })
     }
+}
+
+/// The checkpoint carries the whole frame, so the journal only has to prove the
+/// charge. The summary scope alone cannot follow a loop or a parallel block.
+fn charge_is_proven(
+    events: &[vb_storage::JournalEvent],
+    workflow: &CompiledWorkflow,
+    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
+) -> RuntimeResult<bool> {
+    use crate::recovery::RecoveredFrameCounters as Counters;
+    let matches =
+        |counts: Option<Counters>| counts.is_some_and(|c| c.matches_checkpoint(&checkpoint.frame));
+    Ok(matches(Counters::from_retry_timer_journal(events, workflow)?)
+        || matches(Counters::from_journal(events, workflow)?))
 }

@@ -21,12 +21,27 @@ pub use suspension::ReplaySuspensionOutcome;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReplayError {
-    StepNotFound { step: StepIdx },
-    NonDeterministicStep { step: StepIdx, kind: SuspensionKind },
-    SlotNotAvailable { slot: SlotIdx },
-    ExpressionEvalFailed { step: StepIdx },
-    Internal { reason: &'static str },
-    IterationLimitExceeded { resource: &'static str },
+    StepNotFound {
+        step: StepIdx,
+    },
+    NonDeterministicStep {
+        step: StepIdx,
+        kind: SuspensionKind,
+    },
+    SlotNotAvailable {
+        slot: SlotIdx,
+    },
+    ExpressionEvalFailed {
+        step: StepIdx,
+    },
+    Internal {
+        reason: &'static str,
+    },
+    IterationLimitExceeded {
+        resource: &'static str,
+    },
+    /// An engine failure with no replay meaning of its own.
+    Engine(EngineError),
 }
 
 fn engine_to_replay_err(e: EngineError) -> ReplayError {
@@ -37,9 +52,7 @@ fn engine_to_replay_err(e: EngineError) -> ReplayError {
         EngineError::IterationLimitExceeded { resource } => {
             ReplayError::IterationLimitExceeded { resource }
         }
-        _ => ReplayError::Internal {
-            reason: "unexpected engine error during replay",
-        },
+        other => ReplayError::Engine(other),
     }
 }
 

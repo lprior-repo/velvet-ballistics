@@ -15,15 +15,13 @@ fn ce_004_replay_invalid_program_counter_yields_typed_step_not_found()
 }
 
 #[test]
-fn ce_004_engine_to_replay_err_reserves_internal_for_unexpected_failures()
+fn ce_004_engine_to_replay_err_keeps_an_unexpected_engine_failure()
 -> Result<(), Box<dyn std::error::Error>> {
     let budget = super::engine_to_replay_err(CoreError::StepBudgetExhausted);
     check_assert_eq!(
         budget,
-        ReplayError::Internal {
-            reason: "unexpected engine error during replay",
-        },
-        "CE-004: non-slot, non-PC engine errors must still map to Internal"
+        ReplayError::Engine(CoreError::StepBudgetExhausted),
+        "CE-004: non-slot, non-PC engine errors must keep the engine error"
     );
     let slot = super::engine_to_replay_err(CoreError::SlotOutOfBounds {
         slot: SlotIdx::new(3),
@@ -61,12 +59,7 @@ fn replay_slot_error_conversion_preserves_exact_slot_variants()
             slot: SlotIdx::new(7)
         }
     );
-    check_assert_eq!(
-        other,
-        ReplayError::Internal {
-            reason: "unexpected engine error during replay"
-        }
-    );
+    check_assert_eq!(other, ReplayError::Engine(CoreError::StepBudgetExhausted));
     Ok(())
 }
 

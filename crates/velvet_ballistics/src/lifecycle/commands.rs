@@ -184,9 +184,7 @@ impl JournalCommand<'_> {
             Self::Retry => (LifecycleCommand::Retry, "retry"),
             Self::Answer { .. } => (LifecycleCommand::Answer, "answer"),
         };
-        if !check_lifecycle_transition(state, command)
-            && !matches!((self, state), (Self::Resume, LifecycleState::Cancelled))
-        {
+        if !check_lifecycle_transition(state, command) {
             return Err(self.refusal(run, state, name, timestamp));
         }
         Ok(match self {
@@ -251,7 +249,9 @@ impl JournalCommand<'_> {
                 command: Some(name),
             };
         }
-        let context = if matches!(self, Self::Cancel) && state.is_terminal() {
+        let context = if matches!((self, state), (Self::Resume, LifecycleState::Cancelled)) {
+            "run was cancelled and cannot be resumed".to_owned()
+        } else if matches!(self, Self::Cancel) && state.is_terminal() {
             format!("run already in terminal state {state:?}")
         } else {
             format!("{name} not valid from {state:?} state")

@@ -187,8 +187,25 @@ fn legacy_gate_failure_batch_is_atomic_and_survives_reopen() -> proptest::test_r
         };
         journal.append_strict(&blocking)?;
         let prior = journal.get_event_bytes(collided, EventSeq::new(2))?;
-        let refusal =
-            adapter.append_gate_decision_failing_run_strict(collided_record, EventSeq::new(1), 1);
+        let payload = vec![7_u8; 9];
+        let payload_digest = *blake3::hash(&payload).as_bytes();
+        let failure = |run| {
+            [
+                RuntimeJournalEvent::RunFailed { run, attempt: 1 },
+                RuntimeJournalEvent::RetryCheckpoint {
+                    run,
+                    attempt: 2,
+                    step: vb_core::StepIdx::ZERO,
+                    payload_digest,
+                    payload: payload.clone(),
+                },
+            ]
+        };
+        let refusal = adapter.append_gate_decision_failing_run_strict(
+            collided_record,
+            EventSeq::new(1),
+            &failure(collided),
+        );
         proptest::prop_assert!(
             matches!(
                 refusal,
@@ -207,7 +224,11 @@ fn legacy_gate_failure_batch_is_atomic_and_survives_reopen() -> proptest::test_r
             RuntimeJournalEvent::RunSubmitted { run, workflow },
             EventSeq::ZERO,
         )?;
-        adapter.append_gate_decision_failing_run_strict(record.clone(), EventSeq::new(2), 1)?;
+        adapter.append_gate_decision_failing_run_strict(
+            record.clone(),
+            EventSeq::new(2),
+            &failure(run),
+        )?;
         drop(adapter);
         drop(journal);
 
@@ -237,6 +258,14 @@ fn legacy_gate_failure_batch_is_atomic_and_survives_reopen() -> proptest::test_r
                     run,
                     seq: EventSeq::new(3),
                     attempt: 1,
+                },
+                JournalEvent::RetryCheckpoint {
+                    run,
+                    seq: EventSeq::new(4),
+                    attempt: 2,
+                    step: vb_core::StepIdx::ZERO,
+                    payload_digest,
+                    payload,
                 },
             ]
         );

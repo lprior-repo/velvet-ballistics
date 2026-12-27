@@ -7,12 +7,12 @@
 use super::Check;
 use quote::ToTokens;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     error::Error,
     fs,
     path::{Path, PathBuf},
 };
-use syn::{Attribute, Block, Expr, File, ImplItem, Item, ItemMod, Lit, Signature};
+use syn::{Attribute, Block, Expr, File, ImplItem, Item, ItemMod, Lit, Signature, UseTree};
 
 type Outcome<T> = Result<T, Box<dyn Error>>;
 
@@ -201,9 +201,69 @@ fn without_strings(code: &str) -> String {
     kept
 }
 
-fn count_all(code: &str, calls: &[String]) -> usize {
+/// Calls of a name that the file imports from the kernel's module, so that it
+/// stands alone: `use turn::next;` and then `next(..)` or `map(next)`.
+fn count_imported(code: &str, name: &str, imports: &BTreeSet<String>) -> usize {
+    let Some((_, bare)) = name.rsplit_once("::").filter(|_| imports.contains(name)) else {
+        return 0;
+    };
+    [
+        format!("{bare} ("),
+        format!("({bare})"),
+        format!("({bare} ,"),
+    ]
+    .iter()
+    .flat_map(|needle| code.match_indices(needle.as_str()))
+    .filter(|(at, _)| {
+        let before = code.get(..*at).unwrap_or_default();
+        !before.ends_with(|c: char| c.is_alphanumeric() || c == '_')
+            && ![". ", "fn ", ":: "]
+                .iter()
+                .any(|word| before.ends_with(word))
+    })
+    .count()
+}
+
+fn count_all(code: &str, calls: &[String], imports: &BTreeSet<String>) -> usize {
     let code = &without_strings(code);
-    calls.iter().map(|name| count_uses(code, name)).sum()
+    calls
+        .iter()
+        .map(|name| count_uses(code, name).saturating_add(count_imported(code, name, imports)))
+        .sum()
+}
+
+/// The last two names of every path that the file imports under its own name.
+#[derive(Default)]
+struct Imports(BTreeSet<String>);
+
+impl Imports {
+    fn collect(&mut self, tree: &UseTree, parent: &str) {
+        let mut pending = vec![(tree, parent.to_owned())];
+        while let Some((tree, parent)) = pending.pop() {
+            match tree {
+                UseTree::Path(path) => pending.push((&path.tree, path.ident.to_string())),
+                UseTree::Name(name) => {
+                    self.0.insert(format!("{parent}::{}", name.ident));
+                }
+                UseTree::Group(group) => {
+                    pending.extend(group.items.iter().map(|tree| (tree, parent.clone())));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+impl<'ast> syn::visit::Visit<'ast> for Imports {
+    fn visit_item_use(&mut self, item: &'ast syn::ItemUse) {
+        self.collect(&item.tree, "");
+    }
+}
+
+fn imports(file: &File) -> BTreeSet<String> {
+    let mut found = Imports::default();
+    syn::visit::Visit::visit_file(&mut found, file);
+    found.0
 }
 
 fn is_test_path(path: &Path) -> bool {
@@ -286,17 +346,18 @@ fn check_pinned(root: &Path, path: &str, expected: &[Function]) -> Check {
     Ok(())
 }
 
-fn expected_calls(pins: &Pinned) -> BTreeMap<&str, usize> {
+fn expected_calls<'a>(root: &Path, pins: &'a Pinned) -> Outcome<BTreeMap<&'a str, usize>> {
     let mut expected = BTreeMap::new();
     for (path, functions) in &pins.files {
+        let imports = imports(&parse_shipped(&root.join(path))?);
         let calls: usize = functions
             .iter()
-            .map(|f| count_all(&f.body.to_token_stream().to_string(), &pins.calls))
+            .map(|f| count_all(&f.body.to_token_stream().to_string(), &pins.calls, &imports))
             .sum();
         let count: &mut usize = expected.entry(path.as_str()).or_insert(0);
         *count = count.saturating_add(calls);
     }
-    expected
+    Ok(expected)
 }
 
 /// Checks the pins, then that no unpinned production code calls the kernel.
@@ -306,7 +367,7 @@ pub(super) fn check(root: &Path, pins: &Path, kernel: &Path) -> Check {
     for (path, functions) in &pins.files {
         check_pinned(root, path, functions)?;
     }
-    let mut expected = expected_calls(&pins);
+    let mut expected = expected_calls(root, &pins)?;
     if expected.values().sum::<usize>() == 0 {
         return Err("ERROR: no pinned function calls the kernel".into());
     }
@@ -322,7 +383,8 @@ pub(super) fn check(root: &Path, pins: &Path, kernel: &Path) -> Check {
         if !pins.calls.iter().any(named) {
             continue;
         }
-        if count_all(&written(&parse_shipped(&path)?.items), &pins.calls) != pinned {
+        let file = parse_shipped(&path)?;
+        if count_all(&written(&file.items), &pins.calls, &imports(&file)) != pinned {
             return Err(format!("ERROR: {relative} calls a proved kernel outside its pins").into());
         }
     }
@@ -410,6 +472,31 @@ mod tests {
         ] {
             if accepts(&user, other)? != expected {
                 return Err(format!("{user} with {other:?} should be {expected}").into());
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_common_name_counts_where_it_is_imported() -> TestResult {
+        let dir = tree(
+            "use super::kernel::{Verdict, settle}; fn deliver() -> bool { settle(true, 0) }",
+            "fn settle() {} fn f() { settle() }",
+        )?;
+        let root = dir.path();
+        let pins = r#"
+            const CALLS: [&str; 1] = ["kernel::settle"];
+            #[path = "crates/a/src/user.rs"]
+            mod user { fn deliver() -> bool { settle(true, 0) } }
+        "#;
+        fs::write(root.join("pins.rs"), pins)?;
+        let kernel = root.join("crates/a/src/kernel.rs");
+        check(root, &root.join("pins.rs"), &kernel)?;
+        let other = root.join("crates/a/src/other.rs");
+        for stray in ["fn f() { settle(false, 1) }", "fn f() { g(settle) }"] {
+            fs::write(&other, format!("use crate::kernel::settle; {stray}"))?;
+            if check(root, &root.join("pins.rs"), &kernel).is_ok() {
+                return Err(format!("{stray} was accepted").into());
             }
         }
         Ok(())

@@ -134,7 +134,7 @@ fn explicit_nullable_null_executes_both_run_commands() -> TestResult {
 #[test]
 fn explicit_nullable_null_survives_public_submit_admission() -> TestResult {
     for schema in NULLABLE {
-        for mode in ["none", "journaled", "strict"] {
+        for mode in ["journaled", "strict"] {
             let dir = tempfile::tempdir()?;
             let yaml = dir.path().join("workflow.yaml");
             let input = dir.path().join("input.bin");

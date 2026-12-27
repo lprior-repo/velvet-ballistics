@@ -79,10 +79,10 @@ fn test_ambiguous_scalars() {
         ("key: n", false),
         ("key: true", true),
         ("key: false", true),
-        ("key: True", true),
-        ("key: False", true),
-        ("key: TRUE", true),
-        ("key: FALSE", true),
+        ("key: True", false),
+        ("key: False", false),
+        ("key: TRUE", false),
+        ("key: FALSE", false),
     ];
 
     for (yaml, should_pass) in test_cases {

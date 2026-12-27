@@ -67,21 +67,15 @@ fn assert_legacy_gate_failure_retry(
     proptest::prop_assert!(!shard.charged_quotas.contains_key(&run));
     proptest::prop_assert!(journal.strict_calls()?.is_empty());
     proptest::prop_assert!(journal.budget_failures()?.is_empty());
-    proptest::prop_assert_eq!(
-        journal.failure_pairs()?,
-        vec![[
-            JournalEvent::GateDecisionEvent {
-                run,
-                seq,
-                record: Box::new(record),
-            },
-            JournalEvent::RunFailedEvent {
-                run,
-                seq: EventSeq::new(seq.get() + 1),
-                attempt: before.run_attempt.get(),
-            },
-        ]]
-    );
+    let mut failures = journal.failure_pairs()?;
+    for (_, _, failure) in &mut failures {
+        pop_checkpoint(failure, run, seq.get() + 1)?;
+    }
+    let failed = RuntimeJournalEvent::RunFailed {
+        run,
+        attempt: before.run_attempt.get(),
+    };
+    proptest::prop_assert_eq!(failures, vec![(record, seq, vec![failed])]);
     Ok(())
 }
 
@@ -128,7 +122,11 @@ fn legacy_deny_budget_fallback_retries_after_journal_refusal()
         shard.submit_gate_decision(run, input),
         Err(RuntimeError::GateJournalBudgetExceeded { gate })
     );
-    proptest::prop_assert_eq!(journal.budget_failures()?, vec![(failed, seq)]);
+    let mut failures = journal.budget_failures()?;
+    for (_, failure) in &mut failures {
+        pop_checkpoint(failure, run, seq.get())?;
+    }
+    proptest::prop_assert_eq!(failures, vec![(seq, vec![failed])]);
     proptest::prop_assert!(journal.strict_calls()?.is_empty());
     proptest::prop_assert!(journal.failure_pairs()?.is_empty());
     proptest::prop_assert_eq!(shard.open_gate_for(run), None);

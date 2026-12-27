@@ -149,9 +149,9 @@ kernel_mutant() {
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
-    'AcceptOutcome::Failed => AcceptStep::Defer' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
+    'AcceptOutcome::Failed => AcceptStep::Later' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
 kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
-    'RunOutcome::Refused if history_unchanged' 'RunOutcome::Refused' 'a changed history is set aside'
+    'RunOutcome::NoPlace if can_wait =>' 'RunOutcome::NoPlace =>' 'the waiting line has no end'
 kernel_mutant parallel_ledger vb_runtime/src/recovery/full/parallel_ledger.rs \
     'current.checked_sub(count)' 'Some(current.saturating_sub(count))' 'a history that closes too much passes'
 kernel_mutant gate_authorization vb_core/src/manual_gate/authorization.rs \
@@ -181,7 +181,7 @@ kernel_mutant resume_decision vb_runtime/src/shard/resume_decision.rs \
     }
 }' 'a run that owes a retry is driven'
 kernel_mutant startup_discovery_decision vb_storage/src/journal/startup_discovery/decision.rs \
-    'if charges_live(admitted, terminal) {' 'if !charges_live(admitted, terminal) {' 'finished runs are the ones charged'
+    '    if damaged {' '    if damaged && !over {' 'a damaged run counts as finished'
 kernel_mutant step_edge vb_core/src/workflow/step_edge.rs \
     '    next == previous || successor_found' '    next >= previous || successor_found' 'a forward jump is allowed'
 kernel_mutant value_store_invariant vb_core/src/value_store/arena_cap.rs \
@@ -225,6 +225,33 @@ kernel_mutant replay_push_limit vb_storage/src/journal/replay/push_limit.rs \
     '    if held < limit {' '    if held <= limit {' 'one row over the replay limit'
 kernel_mutant batch_bytes vb_storage/src/batch/stage_guard.rs \
     'if total > max =>' 'if total > max && held > 0 =>' 'an oversized first row is staged'
+kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
+    'if live || submission_queued {' 'if live {' 'a cancel overtakes its own submission'
+kernel_mutant connection_policy vb_ipc/src/server/connection_policy.rs \
+    '} else if fresh < held {' '} else if fresh <= held {' 'a client of this turn is displaced'
+kernel_mutant shard_turns vb_runtime/src/shard/turn.rs \
+    'passed.run >= patience {
+        Some(WorkClass::Run)' 'passed.run > patience {
+        Some(WorkClass::Run)' 'a ready run waits one turn too long'
+kernel_mutant tick_row_budget vb_runtime/src/engine/drive/tick_rows.rs \
+    'Some(room) => worst_case <= room,' 'Some(room) => room > 0,' 'a step starts without room for its rows'
+kernel_mutant value_charge vb_core/src/value_store/charge.rs \
+    'Some(total) if total <= limit => Some(total),' 'Some(total) if used <= limit => Some(total),' 'an entry is taken past the byte limit'
+kernel_mutant frame_pool_keep vb_runtime/src/frame_pool/keep.rs \
+    'Some(room) if pooled <= room => Keep::Store,' 'Some(_) => Keep::Store,' 'the pool grows past its limit'
+kernel_mutant run_attempt vb_storage/src/recovery/run_attempt_kernel.rs \
+    '                && !in_flight
+' '' 'a retry is granted over a live action'
+kernel_mutant fencing_kernel vb_runtime/src/shard/fencing_kernel.rs \
+    '    if journaled > counter {' '    if journaled < counter {' 'recovery lowers the fence counter'
+kernel_mutant failure_kernel vb_runtime/src/shard/failure_kernel.rs \
+    '} else if run_attempt == u16::MAX {' '} else if run_attempt == 0 {' 'a retry is offered after the last attempt'
+kernel_mutant handler_chain vb_core/src/engine/signals/handler_chain.rs \
+    'StepState::Succeeded if owned => ChainStep::Recovered' 'StepState::Succeeded => ChainStep::Recovered' 'a handler outside the region recovers'
+kernel_mutant handler_chain vb_core/src/frame/rearm_bounds.rs \
+    '    current < handler && handler <= control
+' '    current <= handler && handler <= control
+' 'a step is its own handler'
 kernel_mutant budget_finalize vb_core/src/budget/finalize.rs \
     '(u64::from(slots), default_lifetime_seconds())' '(u64::from(slots), 0)' 'a workflow has no run time'
 kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_values.rs \
@@ -254,22 +281,22 @@ caller_mutant() {
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
-    'settle(result.is_err(), refusal, before, after)' 'settle(result.is_err(), true, before, before)' \
+    'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'
-caller_mutant vb_ipc/src/server/reactor.rs '(AcceptStep::Again, _) => Ok(true)' \
-    '(AcceptStep::Again, _) => Err(IpcServerError::TooManyClients)' accept_step 'an interrupted accept stops the server'
-caller_mutant velvet_ballistics/src/ipc_serve/startup.rs 'startup_policy::next(outcome, unchanged)' \
-    'startup_policy::next(outcome, true)' recover_one 'startup ignores a changed history'
+caller_mutant vb_ipc/src/server/reactor.rs 'Ok(step == AcceptStep::Continue)' \
+    'Ok(step != AcceptStep::Stop)' accept_step 'a refused accept is tried without end'
+caller_mutant velvet_ballistics/src/ipc_serve/startup.rs 'let result = self.try_recover(stored);' \
+    'let result = self.try_recover(stored).or(Ok(()));' recover_one 'a run that cannot start is called started'
 caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'parallel_ledger::after(self.parallel, lanes)?' \
     'parallel_ledger::after(0, lanes)?' observe_group 'recovery forgets the open lanes'
 caller_mutant vb_runtime/src/manual_gate/evaluate.rs 'authorize(authorization_input(gate, requester, input))' \
     'authorize(authorization_input(gate, requester, input)).or(Ok(()))' authorize_decision 'a gate refusal is discarded'
-caller_mutant vb_runtime/src/engine/drive/transitions.rs 'match lane_rearm(state, handled) {' \
+caller_mutant vb_core/src/frame/lane_handled_rearm.rs 'match lane_rearm(state, handled) {' \
     'match lane_rearm(state, true) {' lane_decision 'every failure counts as handled'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/resume.rs 'self.has_live_suspension(run),' 'false,' \
     handle_resume 'a live suspension is driven again'
-caller_mutant vb_storage/src/journal/startup_discovery.rs '== Charge::Free' '== Charge::Live' \
-    charge 'live runs are the free ones'
+caller_mutant vb_storage/src/journal/startup_discovery.rs 'self.damage.is_some(),' 'false,' \
+    describe 'damaged rows are not reported to the verdict'
 caller_mutant vb_core/src/workflow/plan_successors.rs 'next.get(), successor_found)' 'next.get(), true)' \
     plan_step_transition_allowed 'replay accepts any jump'
 caller_mutant vb_core/src/value_store.rs 'arena_cap::has_room(self.total_arena_count(), self.max_arena_entries)' \
@@ -298,6 +325,19 @@ caller_mutant vb_storage/src/journal/replay.rs 'push_limit::push(current_len, li
 caller_mutant vb_storage/src/batch/append_event.rs 'stage_guard::grow(self.staged_bytes,' \
     'stage_guard::grow(0,' staged_bytes_with 'a batch forgets what it holds'
 
+caller_mutant vb_core/src/frame/handled_failure_rearm.rs 'let mut current = failed;' 'return Ok(true); let mut current = failed;' \
+    recovered_by_handler 'rearm accepts before inspecting handler'
+caller_mutant vb_ipc/src/server/reactor.rs 'connection_policy::room(self.clients.len(), fresh, MAX_CLIENTS)' \
+    'connection_policy::room(self.clients.len(), fresh, usize::MAX)' room 'connections are not limited'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/tick_drive.rs 'passed_after(self.control.passed, waiting, class)' \
+    'passed_after(Passed::default(), waiting, class)' tick_inner 'waiting work is never counted'
+caller_mutant vb_runtime/src/engine/drive/loop_step.rs 'drive.evidence.tick_row_limit(),' 'usize::MAX,' \
+    run_drive_loop 'a tick ignores the journal room'
+caller_mutant vb_runtime/src/shard/value_reservation.rs 'within(self.reserved, bytes, self.limit)' \
+    'within(0, bytes, self.limit)' admit 'value memory of other runs is forgotten'
+caller_mutant vb_runtime/src/shard/fencing.rs 'restored_counter(self.next, token)' 'restored_counter(token, token)' \
+    restore 'recovery forgets a higher fence'
+
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"
@@ -317,11 +357,6 @@ cp "$core/engine/signals.rs" original.rs
 replace_once "$core/engine/signals.rs" 'budget::take(&mut self.remaining, MAX_STEP_BUDGET)' 'budget::take(&mut self.remaining, u64::MAX)'
 expect_rejected_binding 'step budget limit bypass' 'step budget wiring mismatch'
 mv original.rs "$core/engine/signals.rs"
-cp "$frame/handled_failure_rearm.rs" original.rs
-replace_once "$frame/handled_failure_rearm.rs" 'let mut current = failed;' 'return Ok(()); let mut current = failed;'
-expect_rejected_binding 'rearm accepts before inspecting handler' 'frame rearm guard wiring mismatch'
-mv original.rs "$frame/handled_failure_rearm.rs"
-
 cp "$storage/recovery/retry_authority.rs" original.rs
 replace_once "$storage/recovery/retry_authority.rs" 'identity(&old.ticket, old.input, old.output)' 'identity(&old.ticket, input, output)'
 expect_rejected_binding 'retry compares offered slots to themselves' 'retry identity wiring mismatch'

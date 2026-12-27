@@ -176,57 +176,6 @@ fn frame(caller: &Path, proof: &str) -> Check {
     {
         return Err("ERROR: frame module mismatch".into());
     }
-    let rearm = caller.with_extension("").join("handled_failure_rearm.rs");
-    let validation = terminal::method_on(&rearm, "RunFrame", "validate_handled_failure_rearm")?;
-    let owner: syn::Stmt = syn::parse_quote! {
-        if self.pc() != region.body()
-            || self.step_state(region.start())? != StepState::Succeeded
-            || self.step_state(control)? != StepState::Succeeded
-            || !super::rearm_bounds::owns_failure(region.body().get(), failed.get(), control.get())
-            || self.step_state(failed)? != StepState::Failed
-        {
-            return Err(unauthorized());
-        }
-    };
-    let advance: syn::Stmt = syn::parse_quote! {
-        if !super::rearm_bounds::advances(current.get(), handler.get(), control.get()) {
-            return Err(unauthorized());
-        }
-    };
-    let expected_validation: syn::Block = syn::parse_quote!({
-        let Some(region) = plan.loop_region(control) else {
-            return Err(unauthorized());
-        };
-        #owner
-        let mut current = failed;
-        for _ in 0..plan.node_count() {
-            let Some(handler) = plan.node(current).and_then(|node| node.routing.error.handler()) else {
-                return Err(unauthorized());
-            };
-            #advance
-            match self.step_state(handler)? {
-                StepState::Succeeded => return Ok(()),
-                StepState::Failed => current = handler,
-                _ => return Err(unauthorized()),
-            }
-        }
-        Err(unauthorized())
-    });
-    let expected_mutation: syn::Block = syn::parse_quote!({
-        self.validate_handled_failure_rearm(plan, control, failed)?;
-        let state = self
-            .states
-            .get_mut(failed.as_usize())
-            .ok_or(CoreError::StepStateOutOfBounds { step: failed })?;
-        *state = StepState::Pending;
-        Ok(())
-    });
-    if validation != expected_validation.stmts
-        || terminal::method_on(&rearm, "RunFrame", "rearm_handled_failure")?
-            != expected_mutation.stmts
-    {
-        return Err("ERROR: frame rearm guard wiring mismatch".into());
-    }
     let part = caller
         .with_extension("")
         .join("parts/impl_004_state_machines.rs");

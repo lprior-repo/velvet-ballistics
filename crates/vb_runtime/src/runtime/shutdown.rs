@@ -1,5 +1,6 @@
 use super::{Runtime, RuntimePendingBoundarySnapshot};
 use crate::RuntimeError;
+use crate::shard::impl_::ShutdownDrain;
 use vb_storage::JournalWriterFlushReport;
 
 const DETAIL_LIMIT_PER_SHARD: usize = 64;
@@ -89,20 +90,24 @@ impl ShutdownFailure {
 }
 
 pub(super) fn shutdown(runtime: &mut Runtime) -> Result<ShutdownReport, ShutdownFailure> {
-    let commands_drained = quiesce(runtime)?;
-    let journal = drain_journal(runtime)?;
-    release_timers(runtime, commands_drained, journal)
+    let drain = quiesce(runtime)?;
+    let mut journal = drain_journal(runtime)?;
+    journal.drained = journal.drained.saturating_add(drain.rows);
+    journal.written = journal.written.saturating_add(drain.rows);
+    release_timers(runtime, drain.commands, journal)
 }
 
-fn quiesce(runtime: &mut Runtime) -> Result<usize, ShutdownFailure> {
-    let mut drained = 0usize;
+fn quiesce(runtime: &mut Runtime) -> Result<ShutdownDrain, ShutdownFailure> {
+    let mut total = ShutdownDrain::default();
     for index in 0..runtime.shards.len() {
-        drained = drained.saturating_add(quiesce_shard(runtime, index)?);
+        let drain = quiesce_shard(runtime, index)?;
+        total.commands = total.commands.saturating_add(drain.commands);
+        total.rows = total.rows.saturating_add(drain.rows);
     }
-    Ok(drained)
+    Ok(total)
 }
 
-fn quiesce_shard(runtime: &mut Runtime, index: usize) -> Result<usize, ShutdownFailure> {
+fn quiesce_shard(runtime: &mut Runtime, index: usize) -> Result<ShutdownDrain, ShutdownFailure> {
     runtime
         .shards
         .get_mut(index)

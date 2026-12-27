@@ -363,18 +363,22 @@ fn relaxed_submission_is_never_admitted_and_startup_discovery_skips_it() -> Test
         journal.run_header(RunId::new(7))?.is_some(),
         "relaxed submission keeps its run header",
     )?;
+    use crate::journal::startup_discovery::StartupRunState;
     let mut visited = Vec::new();
     journal.try_for_each_startup_run_bounded(
         std::num::NonZeroUsize::new(64).ok_or("row limit")?,
         std::num::NonZeroUsize::new(1 << 20).ok_or("byte limit")?,
-        |run| {
-            visited.push(run);
+        |found| {
+            visited.push((
+                found.run,
+                matches!(found.state, StartupRunState::NeverAdmitted),
+            ));
             Ok::<(), JournalError>(())
         },
     )?;
     require(
-        visited == [RunId::new(7)],
-        "startup discovery must visit the relaxed run without charging it",
+        visited == [(RunId::new(7), true)],
+        "startup discovery must report the relaxed run as never admitted",
     )?;
     Ok(())
 }

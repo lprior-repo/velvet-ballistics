@@ -40,8 +40,8 @@ fn canonical_workflow_digest(parts: &WorkflowParts) -> Result<WorkflowDigest, St
     Ok(WorkflowDigest::from_bytes(*blake3::hash(&bytes).as_bytes()))
 }
 
-fn action_workflow() -> Result<CompiledWorkflow, String> {
-    let do_node = node(
+fn action_workflow(max_attempts: u16) -> Result<CompiledWorkflow, String> {
+    let mut do_node = node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
             action: ActionId::new(0),
@@ -50,6 +50,12 @@ fn action_workflow() -> Result<CompiledWorkflow, String> {
         Some(SlotIdx::new(1)),
         Some(StepIdx::new(1)),
     );
+    if max_attempts > 1 {
+        do_node.retry = Some(vb_core::workflow::CompiledRetryPolicy {
+            max_attempts,
+            delay_ms: 0,
+        });
+    }
     let finish = node(
         StepIdx::new(1),
         CompiledNodeKind::Finish {
@@ -152,8 +158,17 @@ fn pending_ticket(runtime: &Runtime, run: RunId) -> Result<ActionTicket, String>
 }
 
 fn produce_failed_run(path: &std::path::Path, run: RunId) -> Result<usize, String> {
+    produce_failed_run_after(path, run, 1)
+}
+
+/// Fails every try the plan allows, each the way a host reports it.
+fn produce_failed_run_after(
+    path: &std::path::Path,
+    run: RunId,
+    tries: u16,
+) -> Result<usize, String> {
     let journal = Arc::new(FjallJournal::open(path, None).map_err(|e| e.to_string())?);
-    let workflow = action_workflow()?;
+    let workflow = action_workflow(tries)?;
     let contracts = Box::from([action_contract()?]);
     vb_storage::submit_artifact_with_contracts(
         &journal,
@@ -178,13 +193,9 @@ fn produce_failed_run(path: &std::path::Path, run: RunId) -> Result<usize, Strin
     runtime
         .tick_all()
         .map_err(|e| format!("tick failed: {e}"))?;
-    let ticket = pending_ticket(&runtime, run)?;
-    runtime
-        .fail_action(ticket, non_retryable_failure())
-        .map_err(|e| format!("fail_action failed: {e}"))?;
-    runtime
-        .tick_all()
-        .map_err(|e| format!("tick failed: {e}"))?;
+    for _ in 0..tries {
+        fail_pending_action(&mut runtime, run, tries)?;
+    }
 
     let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
     check_condition!(
@@ -194,6 +205,21 @@ fn produce_failed_run(path: &std::path::Path, run: RunId) -> Result<usize, Strin
         "failure boundary must persist a durable retry checkpoint"
     );
     Ok(events.len())
+}
+
+fn fail_pending_action(runtime: &mut Runtime, run: RunId, tries: u16) -> Result<(), String> {
+    let failure = if tries > 1 {
+        ActionFailureCode::Timeout.into()
+    } else {
+        non_retryable_failure()
+    };
+    runtime
+        .fail_action(pending_ticket(runtime, run)?, failure)
+        .map_err(|e| format!("fail_action failed: {e}"))?;
+    runtime
+        .tick_all()
+        .map(|_| ())
+        .map_err(|e| format!("tick failed: {e}"))
 }
 
 fn produce_completed_run(path: &std::path::Path, run: RunId) -> Result<usize, String> {
@@ -313,4 +339,64 @@ fn cli_retry_rejects_non_failed_run_without_mutation() -> Result<(), String> {
     let after = events_count(&path, run)?;
     check_assert_eq!(before, after, "rejection must not mutate the journal");
     Ok(())
+}
+
+fn retry_first_step(path: &std::path::Path, run: RunId) -> Result<(), String> {
+    let output = run_cli(&[
+        std::ffi::OsStr::new("retry"),
+        std::ffi::OsStr::new(&run.get().to_string()),
+        std::ffi::OsStr::new("--step"),
+        std::ffi::OsStr::new("0"),
+        std::ffi::OsStr::new("--db"),
+        path.as_os_str(),
+    ])?;
+    check_condition!(
+        output.status.success(),
+        "retry must succeed; stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(())
+}
+
+/// Opens the run the way a server does and settles nothing.
+fn resume(path: &std::path::Path, run: RunId) -> Result<Runtime, String> {
+    let journal = Arc::new(FjallJournal::open(path, None).map_err(|e| e.to_string())?);
+    let shared = StorageRuntimeJournal::shared_journaled(journal);
+    let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
+        .map_err(|e| format!("runtime init failed: {e}"))?;
+    runtime
+        .recover_and_resume(run)
+        .map_err(|e| format!("resume failed: {e}"))?;
+    runtime
+        .tick_all()
+        .map_err(|e| format!("tick failed: {e}"))?;
+    Ok(runtime)
+}
+
+/// `retry` returns while the action is pending. Another process has to be able
+/// to go on from there, and the operator to retry again if that fails too.
+fn retried_run_survives_the_command(run: RunId, tries: u16) -> Result<(), String> {
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let path = dir.path();
+    produce_failed_run_after(path, run, tries)?;
+    for attempt in 2..=3 {
+        retry_first_step(path, run)?;
+        let mut runtime = resume(path, run)?;
+        let ticket = pending_ticket(&runtime, run)?;
+        check_assert_eq!((ticket.run_attempt, ticket.attempt), (attempt, tries));
+        fail_pending_action(&mut runtime, run, tries)?;
+        check_assert_eq!(runtime.counters_snapshot().runs_failed, 1);
+    }
+    Ok(())
+}
+
+#[test]
+fn cli_retry_accepts_a_run_whose_action_used_all_its_tries() -> Result<(), String> {
+    retried_run_survives_the_command(RunId::new(91_004), 2)
+}
+
+#[test]
+fn cli_retry_leaves_a_run_that_another_process_resumes() -> Result<(), String> {
+    retried_run_survives_the_command(RunId::new(91_005), 1)
 }

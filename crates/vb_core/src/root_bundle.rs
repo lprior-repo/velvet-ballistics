@@ -13,12 +13,33 @@ pub use validation::checked_arena_count;
 
 use crate::errors::CoreError;
 use crate::ids::{SlotIdx, WorkflowDigest};
+use crate::limits::MAX_VALUE_DEPTH;
 use crate::value::{SlotValue, Taint};
 use crate::value_store::ValueStoreCheckpointV1;
 use crate::workflow::{CompiledInputSlot, CompiledWorkflow, ResourceContract};
 
 use binding::Binding;
 mod source_prefix;
+
+pub(crate) use graph::Measured;
+
+/// Measure a stored value store, or say which limit of a live store it passes.
+pub(crate) fn measure(checkpoint: &ValueStoreCheckpointV1) -> Result<Measured, CoreError> {
+    graph::measure(checkpoint).map_err(|error| match error {
+        OwnedRootBundleError::Checkpoint(error) => error,
+        OwnedRootBundleError::GraphDepth { .. } => CoreError::BudgetExceeded {
+            budget: "value_depth",
+            limit: u64::from(MAX_VALUE_DEPTH),
+        },
+        OwnedRootBundleError::GraphEdgeWorkExceeded { limit, .. } => CoreError::BudgetExceeded {
+            budget: "value_edges",
+            limit,
+        },
+        _ => CoreError::InternalInvariantViolation {
+            reason: "value_store_graph".into(),
+        },
+    })
+}
 
 pub struct OwnedRootBundle {
     binding: Binding,

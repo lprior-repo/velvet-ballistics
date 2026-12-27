@@ -40,6 +40,15 @@ pub const MAX_BLOB_BYTES_PER_VALUE: usize = 16_777_216;
 
 pub const MAX_VALUES_PER_RUN: usize = 1_000_000;
 
+/// Nesting depth of a list or object. Recovery refuses a deeper store, so an insert does too.
+pub const MAX_VALUE_DEPTH: u32 = 64;
+
+/// References held by all lists and objects of one run. An object field counts twice: its key and its value.
+pub const MAX_VALUE_EDGES: u64 = 1_000_000;
+
+/// Memory that the values of one run may hold.
+pub const MAX_VALUE_STORE_BYTES: u64 = 25_165_824;
+
 pub const MAX_STEP_BUDGET: u64 = 10_000;
 
 pub const MAX_INPUT_BYTES: u32 = 16_777_216;

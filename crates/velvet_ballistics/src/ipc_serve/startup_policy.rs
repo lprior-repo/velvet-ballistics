@@ -1,7 +1,7 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-/// What recovering one run at startup came to.
+/// What recovering one stored run came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(super) enum RunOutcome {
@@ -9,9 +9,11 @@ pub(super) enum RunOutcome {
     AlreadyTerminal,
     /// The run outlived its budget while no server was running.
     Expired,
-    /// This run cannot be resumed; the engine and the journal are sound.
+    /// This run cannot be resumed. It says nothing about any other run.
     Refused,
-    /// Storage or engine state can no longer be trusted.
+    /// The run is sound, but the engine is full.
+    NoPlace,
+    /// The store cannot be read or written, whichever run is asked for.
     Broken,
 }
 
@@ -21,24 +23,27 @@ pub(super) enum StartupStep {
     Next,
     FailRun,
     SetAside,
+    /// Keep the run in the waiting list until a place frees.
+    Wait,
     Stop,
 }
 
-/// One run may never keep every other run from being served, and a run whose
-/// history changed during a refusal is not a refusal.
+/// Only a broken store stops the server. Every other outcome concerns one run.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    (out == StartupStep::Stop) == (outcome == RunOutcome::Broken),
     (out == StartupStep::Next) == (outcome == RunOutcome::Resumed || outcome == RunOutcome::AlreadyTerminal),
-    (out == StartupStep::FailRun) == (outcome == RunOutcome::Expired && history_unchanged),
-    (out == StartupStep::SetAside) == (outcome == RunOutcome::Refused && history_unchanged),
-    (out == StartupStep::Stop) == (outcome == RunOutcome::Broken
-        || (!history_unchanged && (outcome == RunOutcome::Expired || outcome == RunOutcome::Refused))),
+    (out == StartupStep::FailRun) == (outcome == RunOutcome::Expired),
+    (out == StartupStep::Wait) == (outcome == RunOutcome::NoPlace && can_wait),
+    (out == StartupStep::SetAside) == (outcome == RunOutcome::Refused
+        || (outcome == RunOutcome::NoPlace && !can_wait)),
 ))]
-pub(super) const fn next(outcome: RunOutcome, history_unchanged: bool) -> StartupStep {
+pub(super) const fn next(outcome: RunOutcome, can_wait: bool) -> StartupStep {
     match outcome {
         RunOutcome::Resumed | RunOutcome::AlreadyTerminal => StartupStep::Next,
-        RunOutcome::Expired if history_unchanged => StartupStep::FailRun,
-        RunOutcome::Refused if history_unchanged => StartupStep::SetAside,
-        RunOutcome::Expired | RunOutcome::Refused | RunOutcome::Broken => StartupStep::Stop,
+        RunOutcome::Expired => StartupStep::FailRun,
+        RunOutcome::NoPlace if can_wait => StartupStep::Wait,
+        RunOutcome::Refused | RunOutcome::NoPlace => StartupStep::SetAside,
+        RunOutcome::Broken => StartupStep::Stop,
     }
 }
 
@@ -50,7 +55,7 @@ mod tests {
     fn startup_decisions_match_the_tlc_rows() -> Result<(), Box<dyn std::error::Error>> {
         let mut rows = 0;
         for line in include_str!("../../tests/fixtures/startup_isolation.txt").lines() {
-            let [outcome, history, step]: [&str; 3] = line
+            let [outcome, room, step]: [&str; 3] = line
                 .split('|')
                 .collect::<Vec<_>>()
                 .try_into()
@@ -60,6 +65,7 @@ mod tests {
                 "AlreadyTerminal" => RunOutcome::AlreadyTerminal,
                 "Expired" => RunOutcome::Expired,
                 "Refused" => RunOutcome::Refused,
+                "NoPlace" => RunOutcome::NoPlace,
                 "Broken" => RunOutcome::Broken,
                 other => return Err(other.into()),
             };
@@ -67,14 +73,22 @@ mod tests {
                 "Next" => StartupStep::Next,
                 "FailRun" => StartupStep::FailRun,
                 "SetAside" => StartupStep::SetAside,
+                "Wait" => StartupStep::Wait,
                 "Stop" => StartupStep::Stop,
                 other => return Err(other.into()),
             };
-            if next(outcome, history == "Unchanged") != expected {
+            let can_wait = match room {
+                "Room" => true,
+                "Full" => false,
+                other => return Err(other.into()),
+            };
+            if next(outcome, can_wait) != expected {
                 return Err(line.into());
             }
             rows += 1;
         }
-        (rows == 7).then_some(()).ok_or_else(|| "row count".into())
+        (rows == 12)
+            .then_some(())
+            .ok_or_else(|| format!("{rows} rows").into())
     }
 }

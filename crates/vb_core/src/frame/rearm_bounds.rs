@@ -1,10 +1,19 @@
 #![forbid(unsafe_code)]
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (body <= failed < control),
+))]
 #[cfg_attr(flux, flux_rs::sig(fn(body: u16, failed: u16, control: u16) -> bool[body <= failed && failed < control]))]
 pub(super) fn owns_failure(body: u16, failed: u16, control: u16) -> bool {
     body <= failed && failed < control
 }
 
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (current < handler <= control),
+))]
 #[cfg_attr(flux, flux_rs::sig(fn(current: u16, handler: u16, control: u16) -> bool[current < handler && handler <= control]))]
 pub(super) fn advances(current: u16, handler: u16, control: u16) -> bool {
     current < handler && handler <= control

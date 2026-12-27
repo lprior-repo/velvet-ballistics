@@ -158,7 +158,7 @@ verify_kernel() {
 
 pinned=()
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
-    delivery::settle drain torn_refusal_stops
+    delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \
     listener_policy::next accept_turn
 verify_kernel startup_policy velvet_ballistics/src/ipc_serve/startup.rs \
@@ -172,7 +172,28 @@ verify_kernel lane_rearm vb_core/src/engine/signals.rs vb_core/src/engine/signal
 verify_kernel resume_decision vb_runtime/src/shard/mod.rs vb_runtime/src/shard/resume_decision.rs \
     resume_decision::resume_decision decide live_suspension_is_never_driven
 verify_kernel startup_discovery_decision vb_storage/src/journal/startup_discovery.rs \
-    vb_storage/src/journal/startup_discovery/decision.rs decision::charge_for charged_total
+    vb_storage/src/journal/startup_discovery/decision.rs decision::judge live_runs damage_is_seen_first
+verify_kernel tick_row_budget vb_runtime/src/engine/drive/loop_step.rs \
+    vb_runtime/src/engine/drive/tick_rows.rs tick_rows::may_start_step tick_rows::tick_row_limit \
+    tick_rows::units_within gate_admits_exactly_when_worst_case_fits trailer_rows_always_fit
+verify_kernel handler_chain vb_core/src/engine/signals.rs vb_core/src/engine/signals/handler_chain.rs \
+    handler_chain::chain_step rearm_bounds::owns_failure rearm_bounds::advances recovered serial_owner
+verify_kernel shard_turns vb_runtime/src/shard/mod.rs vb_runtime/src/shard/turn.rs \
+    turn::next_class turn::passed_after serve_history
+verify_kernel connection_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/connection_policy.rs \
+    connection_policy::room connection_policy::starts_clock take_in frame_clock
+verify_kernel value_charge vb_core/src/value_store.rs vb_core/src/value_store/charge.rs \
+    charge::within charge::entry_bytes charge::height_over fill nest
+verify_kernel frame_pool_keep vb_runtime/src/frame_pool.rs vb_runtime/src/frame_pool/keep.rs \
+    keep::on_release release sum prefix
+verify_kernel run_attempt vb_storage/src/recovery/mod.rs vb_storage/src/recovery/run_attempt_kernel.rs \
+    run_attempt_kernel::start run_attempt_kernel::fail run_attempt_kernel::grant run_attempt_kernel::rewound \
+    step legal_prefix replay rewind
+verify_kernel fencing_kernel vb_runtime/src/shard/mod.rs vb_runtime/src/shard/fencing_kernel.rs \
+    fencing_kernel::next_fence fencing_kernel::restored_counter next_fence_is_exact recovered_fence_exceeds_both
+verify_kernel failure_kernel vb_runtime/src/shard/mod.rs vb_runtime/src/shard/failure_kernel.rs \
+    failure_kernel::failure_batch failure_kernel::retry_offer failure_kernel::retry_executed \
+    failure_batch_is_exact retry_offer_is_exact
 verify_kernel step_edge vb_core/src/workflow/mod.rs vb_core/src/workflow/step_edge.rs \
     step_edge::step_edge_allowed replay
 verify_kernel value_store_invariant vb_core/src/value_store.rs vb_core/src/value_store/arena_cap.rs \

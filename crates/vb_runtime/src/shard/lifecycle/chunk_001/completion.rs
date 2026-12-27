@@ -68,27 +68,18 @@ impl Shard {
         if self.commit_immediate_retry(run, &preflight, code)? {
             return Ok(());
         }
+        if preflight.outcome == ActionFailureOutcome::FailRun {
+            return self.commit_terminal_action_failure(run, &preflight, code);
+        }
         let retry_timer = self.prepare_retry_timer(run, &preflight)?;
         let budget_exceeded =
-            self.append_action_failure_events(run, &preflight, retry_timer.as_ref())?;
+            self.append_retryable_action_failure(run, &preflight, retry_timer.as_ref())?;
         if budget_exceeded {
             return self.fail_command_run_on_journal_budget(run);
         }
         self.apply_action_failure_frame(run, &preflight)?;
         self.record_action_failure(run, &preflight, code);
-        self.finish_action_failure(run, preflight, retry_timer)
-    }
-
-    fn append_action_failure_events(
-        &mut self,
-        run: RunId,
-        preflight: &ActionFailurePreflight,
-        retry_timer: Option<&RetryTimerPlan>,
-    ) -> RuntimeResult<bool> {
-        if preflight.outcome == ActionFailureOutcome::FailRun {
-            return self.append_terminal_action_failure(run, preflight);
-        }
-        self.append_retryable_action_failure(run, preflight, retry_timer)
+        self.finish_action_failure(run, retry_timer)
     }
 
     fn apply_action_failure_frame(
@@ -119,21 +110,12 @@ impl Shard {
     fn finish_action_failure(
         &mut self,
         run: RunId,
-        preflight: ActionFailurePreflight,
         retry_timer: Option<RetryTimerPlan>,
     ) -> RuntimeResult<()> {
         if let Some(plan) = retry_timer {
             return self.finish_delayed_action_retry(run, plan.timer);
         }
-        match preflight.outcome {
-            ActionFailureOutcome::RetryNow | ActionFailureOutcome::DriveHandler => {
-                self.drive_run(run)
-            }
-            ActionFailureOutcome::FailRun => {
-                let state = self.take_run_state(run)?;
-                self.fail_run_state_with_retry_checkpoint(run, preflight.ticket.step, state)
-            }
-        }
+        self.drive_run(run)
     }
 
     fn finish_delayed_action_retry(

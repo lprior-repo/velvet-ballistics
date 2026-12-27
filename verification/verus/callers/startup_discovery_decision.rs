@@ -1,32 +1,46 @@
-const CALLS: [&str; 2] = ["charge_for", "charges_live"];
+const CALLS: [&str; 1] = ["decision::judge"];
 
 #[path = "crates/vb_storage/src/journal/startup_discovery.rs"]
 mod startup_discovery {
-impl LiveBudget {
-    fn charge<E: std::error::Error + 'static>(
-        &mut self,
-        group: RunGroup,
-    ) -> Result<(), StartupDiscoveryError<E>> {
-        if charge_for(group.has_admission, group.is_terminal) == Charge::Free {
-            return Ok(());
+impl RunRows {
+    fn absorb(&mut self, row: Row) {
+        self.rows = self.rows.saturating_add(1);
+        self.encoded_bytes = self.encoded_bytes.saturating_add(row.encoded_bytes);
+        match row.meaning {
+            Ok(RowMeaning::Header) => {}
+            Ok(RowMeaning::Event { admission, over }) => {
+                self.admission = admission.or(self.admission);
+                // Rows of one run arrive in sequence order, so the last event is the newest.
+                self.over = over.unwrap_or(self.over);
+            }
+            Err(error) => {
+                self.damage.get_or_insert(error);
+            }
         }
-        self.rows = self
-            .rows
-            .checked_add(group.rows)
-            .ok_or(StartupDiscoveryError::InvalidLimit)?;
-        if self.rows > self.max_rows {
-            return Err(StartupDiscoveryError::RowLimitExceeded {
-                limit: self.max_rows,
-            });
+    }
+
+    fn describe(self, limit: RunLimit) -> StartupRun {
+        let verdict = judge(
+            self.damage.is_some(),
+            self.over,
+            self.rows <= limit.rows && self.encoded_bytes <= limit.encoded_bytes,
+            self.admission.is_some(),
+        );
+        let state = match (verdict, self.damage) {
+            (_, Some(error)) => StartupRunState::Damaged(error),
+            (RowsVerdict::Over, None) => StartupRunState::Over,
+            (RowsVerdict::Damaged | RowsVerdict::TooLarge, None) => StartupRunState::TooLarge {
+                rows: self.rows,
+                encoded_bytes: self.encoded_bytes,
+            },
+            (RowsVerdict::NeverAdmitted, None) => StartupRunState::NeverAdmitted,
+            (RowsVerdict::Live, None) => StartupRunState::Live,
+        };
+        StartupRun {
+            run: self.run,
+            state,
+            admission: self.admission,
         }
-        self.bytes = self
-            .bytes
-            .checked_add(group.bytes)
-            .filter(|total| *total <= self.max_bytes)
-            .ok_or(StartupDiscoveryError::ByteLimitExceeded {
-                limit: self.max_bytes,
-            })?;
-        Ok(())
     }
 
 }

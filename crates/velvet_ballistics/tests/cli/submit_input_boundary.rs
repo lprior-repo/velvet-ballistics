@@ -10,6 +10,9 @@ use std::process::Command;
 use tempfile::tempdir;
 use vb_core::SlotValue;
 
+/// The modes that store a run. `none` is refused (`operator_truth.rs`).
+const STORED_MODES: [&str; 2] = ["journaled", "strict"];
+
 const NO_PORTS_YAML: &str = "version: velvet-ballistics/v1\nname: submit_boundary\nwhen:\n  manual: {}\nsteps:\n  - id: build_result\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: saved\n";
 
 const NUMBER_PORT_YAML: &str = "version: velvet-ballistics/v1\nname: submit_number\nwhen:\n  manual: {}\ninputs:\n  count: number\nsteps:\n  - id: build_result\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: saved\n";
@@ -46,7 +49,7 @@ fn db_path(dir: &tempfile::TempDir) -> String {
 
 #[test]
 fn malformed_decode_fails_all_durabilities() -> Result<(), Box<dyn std::error::Error>> {
-    for mode in ["none", "journaled", "strict"] {
+    for mode in STORED_MODES {
         let dir = tempdir()?;
         let wf = write_file(&dir, "wf.yaml", NO_PORTS_YAML.as_bytes())?;
         let inp = write_file(&dir, "in.bin", &[255])?;
@@ -65,7 +68,7 @@ fn malformed_decode_fails_all_durabilities() -> Result<(), Box<dyn std::error::E
 
 #[test]
 fn encoded_empty_plus_garbage_fails_all_durabilities() -> Result<(), Box<dyn std::error::Error>> {
-    for mode in ["none", "journaled", "strict"] {
+    for mode in STORED_MODES {
         let dir = tempdir()?;
         let wf = write_file(&dir, "wf.yaml", NO_PORTS_YAML.as_bytes())?;
         let inp = write_file(&dir, "in.bin", &[0, 255])?;
@@ -85,7 +88,7 @@ fn encoded_empty_plus_garbage_fails_all_durabilities() -> Result<(), Box<dyn std
 #[test]
 fn excess_slots_fails_all_durabilities() -> Result<(), Box<dyn std::error::Error>> {
     let encoded = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::I64(7)]))?;
-    for mode in ["none", "journaled", "strict"] {
+    for mode in STORED_MODES {
         let dir = tempdir()?;
         let wf = write_file(&dir, "wf.yaml", NO_PORTS_YAML.as_bytes())?;
         let inp = write_file(&dir, "in.bin", &encoded)?;
@@ -107,7 +110,7 @@ fn bool_kind_mismatch_fails_all_durabilities() -> Result<(), Box<dyn std::error:
     let compiled = vb_compile::compile_workflow(NUMBER_PORT_YAML.as_bytes())?;
     let slot = compiled.input_slots().first().ok_or("no input slot")?;
     let encoded = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::Bool(true)]))?;
-    for mode in ["none", "journaled", "strict"] {
+    for mode in STORED_MODES {
         let dir = tempdir()?;
         let wf = write_file(&dir, "wf.yaml", NUMBER_PORT_YAML.as_bytes())?;
         let inp = write_file(&dir, "in.bin", &encoded)?;
@@ -130,7 +133,6 @@ fn test_submit_controls() -> Result<(), Box<dyn std::error::Error>> {
     use vb_compile::compile_workflow;
     use vb_storage::{EventSeq, FjallJournal};
 
-    let modes = ["none", "journaled", "strict"];
     let cases = [
         (NO_PORTS_YAML, vec![]),
         (
@@ -143,7 +145,7 @@ fn test_submit_controls() -> Result<(), Box<dyn std::error::Error>> {
         ),
     ];
 
-    for mode in &modes {
+    for mode in &STORED_MODES {
         for (yaml, input) in &cases {
             let dir = tempdir()?;
             let wf_path = write_file(&dir, "wf.yaml", yaml.as_bytes())?;
@@ -211,56 +213,48 @@ fn test_submit_controls() -> Result<(), Box<dyn std::error::Error>> {
                 yaml.as_bytes()
             );
             let events = journal.events_for_run(header.run)?;
-            if *mode == "none" {
-                check_condition!(events.is_empty());
-            } else {
-                check_assert_eq!(
-                    events,
-                    vec![
-                        vb_storage::JournalEvent::RunAccepted {
-                            run: header.run,
-                            seq: EventSeq::new(0),
-                            workflow: compiled.digest()
+            check_assert_eq!(
+                events,
+                vec![
+                    vb_storage::JournalEvent::RunAccepted {
+                        run: header.run,
+                        seq: EventSeq::new(0),
+                        workflow: compiled.digest()
+                    },
+                    vb_storage::JournalEvent::RunAdmissionBudget {
+                        input_digest: vb_storage::RunInputBinding::Digest(retained.input_digest()),
+                        run: header.run,
+                        seq: EventSeq::new(1),
+                        artifact_digest: retained.artifact_digest(),
+                        policy_pin: vb_storage::RunPolicyPin::Pinned(artifact.policy_digest),
+                        granted_capabilities: vb_core::CapabilitySet::empty(),
+                        policy: if *mode == "strict" {
+                            vb_core::RuntimePolicy::Strict
+                        } else {
+                            vb_core::RuntimePolicy::Journaled
                         },
-                        vb_storage::JournalEvent::RunAdmissionBudget {
-                            input_digest: vb_storage::RunInputBinding::Digest(
-                                retained.input_digest()
+                        budget: vb_core::AggregateResourceBudget::from_workflow(&compiled)?,
+                    },
+                    vb_storage::JournalEvent::CompatibilityDecisionEvent {
+                        run: header.run,
+                        seq: EventSeq::new(2),
+                        decision: vb_storage::compat::decide_boundary(
+                            vb_storage::compat::artifact_ir_version_inputs(
+                                artifact.artifact_version,
                             ),
-                            run: header.run,
-                            seq: EventSeq::new(1),
-                            artifact_digest: retained.artifact_digest(),
-                            policy_pin: vb_storage::RunPolicyPin::Pinned(artifact.policy_digest),
-                            granted_capabilities: vb_core::CapabilitySet::empty(),
-                            policy: if *mode == "strict" {
-                                vb_core::RuntimePolicy::Strict
-                            } else {
-                                vb_core::RuntimePolicy::Journaled
-                            },
-                            budget: vb_core::AggregateResourceBudget::from_workflow(&compiled)?,
-                        },
-                        vb_storage::JournalEvent::CompatibilityDecisionEvent {
-                            run: header.run,
-                            seq: EventSeq::new(2),
-                            decision: vb_storage::compat::decide_boundary(
-                                vb_storage::compat::artifact_ir_version_inputs(
-                                    artifact.artifact_version,
-                                ),
-                                vb_storage::compat::schema_version_digest(
-                                    artifact.artifact_version,
-                                ),
-                                vb_storage::compat::schema_version_digest(
-                                    vb_storage::compat::CURRENT_IR_VERSION,
-                                ),
+                            vb_storage::compat::schema_version_digest(artifact.artifact_version,),
+                            vb_storage::compat::schema_version_digest(
+                                vb_storage::compat::CURRENT_IR_VERSION,
                             ),
-                        },
-                        vb_storage::JournalEvent::RunBudgetOriginEvent {
-                            run: header.run,
-                            seq: EventSeq::new(3),
-                            started_millis: header.accepted_at_ms,
-                        },
-                    ]
-                );
-            }
+                        ),
+                    },
+                    vb_storage::JournalEvent::RunBudgetOriginEvent {
+                        run: header.run,
+                        seq: EventSeq::new(3),
+                        started_millis: header.accepted_at_ms,
+                    },
+                ]
+            );
         }
     }
     Ok(())
@@ -271,7 +265,7 @@ fn missing_required_input_fails_all_durabilities() -> Result<(), Box<dyn std::er
     let compiled = vb_compile::compile_workflow(RANGED_PORT_YAML.as_bytes())?;
     let slot = compiled.input_slots().first().ok_or("no input slot")?;
     check_condition!(slot.constraint.requires_value());
-    for mode in ["none", "journaled", "strict"] {
+    for mode in STORED_MODES {
         let dir = tempdir()?;
         let wf = write_file(&dir, "wf.yaml", RANGED_PORT_YAML.as_bytes())?;
         let inp = write_file(&dir, "in.bin", &[])?;
@@ -292,7 +286,7 @@ fn missing_required_input_fails_all_durabilities() -> Result<(), Box<dyn std::er
 #[test]
 fn out_of_range_input_fails_all_durabilities() -> Result<(), Box<dyn std::error::Error>> {
     let encoded = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::I64(99)]))?;
-    for mode in ["none", "journaled", "strict"] {
+    for mode in STORED_MODES {
         let dir = tempdir()?;
         let wf = write_file(&dir, "wf.yaml", RANGED_PORT_YAML.as_bytes())?;
         let inp = write_file(&dir, "in.bin", &encoded)?;
@@ -311,7 +305,7 @@ fn default_fills_missing_input_all_durabilities() -> Result<(), Box<dyn std::err
     use vb_storage::FjallJournal;
     let compiled = vb_compile::compile_workflow(DEFAULTED_PORT_YAML.as_bytes())?;
     let slot = compiled.input_slots().first().ok_or("no input slot")?.slot;
-    for mode in ["none", "journaled", "strict"] {
+    for mode in STORED_MODES {
         let dir = tempdir()?;
         let wf = write_file(&dir, "wf.yaml", DEFAULTED_PORT_YAML.as_bytes())?;
         let inp = write_file(&dir, "inp.bin", &[])?;
@@ -327,21 +321,19 @@ fn default_fills_missing_input_all_durabilities() -> Result<(), Box<dyn std::err
             .run_inputs(header.run)?
             .ok_or("missing retained inputs")?;
         check_assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(5))]);
-        if mode != "none" {
-            let events = journal.events_for_run(header.run)?;
-            check_condition!(
-                events
-                    .iter()
-                    .any(|event| matches!(event, vb_storage::JournalEvent::RunAccepted { .. }))
-            );
-        }
+        let events = journal.events_for_run(header.run)?;
+        check_condition!(
+            events
+                .iter()
+                .any(|event| matches!(event, vb_storage::JournalEvent::RunAccepted { .. }))
+        );
     }
     Ok(())
 }
 
 #[test]
 fn validation_precedes_journal_open() -> Result<(), Box<dyn std::error::Error>> {
-    for mode in ["none", "journaled", "strict"] {
+    for mode in STORED_MODES {
         let dir = tempdir()?;
         let db = db_path(&dir);
         let wf = write_file(&dir, "wf.yaml", NO_PORTS_YAML.as_bytes())?;

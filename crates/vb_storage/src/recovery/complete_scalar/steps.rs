@@ -24,25 +24,14 @@ impl Driver<'_> {
             .plan
             .node(step)
             .ok_or_else(|| invalid(step, "step node missing"))?;
-        let concurrent = vb_core::replay::step::replay_concurrent_trace_step(
-            self.plan,
+        let action = vb_core::replay::step::replay_trace_step(
+            node,
             &mut self.frame,
             &mut self.store,
-            node,
+            self.plan,
+            &mut self.collect,
         )
-        .map_err(|error| invalid(step, format!("{error:?}")))?;
-        let action =
-            match concurrent.or(suspension_failure_action(self.plan, &mut self.frame, node)?) {
-                Some(action) => action,
-                None => vb_core::replay::step::replay_step_with_collect(
-                    node,
-                    &mut self.frame,
-                    &mut self.store,
-                    self.plan,
-                    &mut self.collect,
-                )
-                .map_err(|e| invalid(step, format!("artifact replay failed: {e:?}")))?,
-            };
+        .map_err(|e| invalid(step, format!("artifact replay failed: {e:?}")))?;
         mark_untimed_wait(step, &node.kind, &action, &mut self.frame)?;
         let prefix = self
             .plan
@@ -84,6 +73,9 @@ impl Driver<'_> {
             .plan
             .node(step)
             .ok_or_else(|| invalid(step, "writer node missing"))?;
+        if self.frame.step_state(step).ok() == Some(StepState::Failed) {
+            return Ok(self.plan.resolved_error_slot(node).into_iter().collect());
+        }
         let mut slots: Vec<_> = node.output.slot().into_iter().collect();
         owned_required::add_owned_required(&node.kind, node.output.slot(), action, &mut slots);
         Ok(slots)
@@ -133,8 +125,9 @@ impl Driver<'_> {
         }
         self.finished = matches!(action, ReplayAction::Finished);
         self.active = None;
-        vb_core::replay::step::finish_concurrent_trace_step(self.plan, &mut self.frame, step)
-            .map_err(|error| invalid(step, format!("{error:?}")))?;
+        self.frame
+            .rearm_concurrent_lane(self.plan, step)
+            .map_err(|error| invalid(step, error.to_string()))?;
         if let Some(region) = self.plan.loop_region(step)
             && self.frame.pc() == region.body()
         {
@@ -222,49 +215,4 @@ fn mark_untimed_wait(
             .map_err(|error| invalid(step, format!("{error:?}")))?;
     }
     Ok(())
-}
-
-fn suspension_failure_action(
-    plan: &vb_core::CompiledWorkflow,
-    frame: &mut vb_core::RunFrame,
-    node: &vb_core::CompiledNode,
-) -> RecoveryResult<Option<ReplayAction>> {
-    let Err(error) = validate_suspension_inputs(frame, &node.kind) else {
-        return Ok(None);
-    };
-    frame
-        .mark_failed(node.id)
-        .map_err(|e| invalid(node.id, e.to_string()))?;
-    match vb_core::engine::route_error_handler(plan, frame, node.id, &error)
-        .map_err(|e| invalid(node.id, e.to_string()))?
-    {
-        vb_core::engine::ErrorHandlerOutcome::Routed => {
-            Ok(Some(ReplayAction::Continue(frame.pc())))
-        }
-        _ => Err(invalid(node.id, error.to_string())),
-    }
-}
-
-fn validate_suspension_inputs(frame: &vb_core::RunFrame, kind: &K) -> vb_core::CoreResult<()> {
-    use vb_core::engine::suspension::{validate_ask_inputs, validate_numeric};
-    match *kind {
-        K::Ask {
-            prompt,
-            timeout_slot,
-        } => validate_ask_inputs(frame, prompt, timeout_slot.slot()),
-        K::WaitUntil { deadline_slot } => {
-            validate_numeric(*frame.read_slot(deadline_slot)?, "deadline")
-        }
-        K::WaitEvent {
-            event,
-            timeout_slot,
-        } => {
-            validate_numeric(*frame.read_slot(event)?, "event")?;
-            if let Some(slot) = timeout_slot.slot() {
-                validate_numeric(*frame.read_slot(slot)?, "timeout")?;
-            }
-            Ok(())
-        }
-        _ => Ok(()),
-    }
 }

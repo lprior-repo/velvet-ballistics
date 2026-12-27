@@ -73,8 +73,9 @@ fn current_issued_replay_returns_eight_for_exact_typed_divergence() -> TestResul
     let _guard = crate::journal_guard::acquire()?;
     let fixture = Fixture::new()?;
     let journal = FjallJournal::open(&fixture.path, None)?;
-    journal.append_strict(&fixture.started(4, 1))?;
-    journal.append_strict(&fixture.started(5, 0))?;
+    journal.append_strict(&fixture.started(4, 0))?;
+    journal.append_strict(&fixture.started(5, 1))?;
+    journal.append_strict(&fixture.started(6, 0))?;
     check_condition!(matches!(recover_full_journal(&journal, fixture.run,
         &mut ActionReplayTracker::new(), &[], &[]),
         Err(RecoveryError::ReplayDivergence { step, detail })
@@ -84,6 +85,20 @@ fn current_issued_replay_returns_eight_for_exact_typed_divergence() -> TestResul
         &fixture,
         8,
         "error replaying run 8921: replay divergence at step StepIdx(0): step 0 executed before previous step 1",
+    )
+}
+
+#[test]
+fn a_history_that_does_not_start_at_the_first_step_returns_eight() -> TestResult {
+    let _guard = crate::journal_guard::acquire()?;
+    let fixture = Fixture::new()?;
+    let journal = FjallJournal::open(&fixture.path, None)?;
+    journal.append_strict(&fixture.started(4, 1))?;
+    drop(journal);
+    assert_failure(
+        &fixture,
+        8,
+        "error replaying run 8921: replay divergence at step StepIdx(1): the history starts at step 1, not at the workflow's first step",
     )
 }
 

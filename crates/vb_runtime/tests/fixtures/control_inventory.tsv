@@ -52,7 +52,7 @@ Journal	Lifecycle	Active	Resume	Duplicate	Active
 Journal	Lifecycle	Active	Retry	Duplicate	Active
 Journal	Lifecycle	Cancelled	Answer	Stale	Cancelled
 Journal	Lifecycle	Cancelled	Cancel	Duplicate	Cancelled
-Journal	Lifecycle	Cancelled	Resume	AppendRunResumed	Active
+Journal	Lifecycle	Cancelled	Resume	Stale	Cancelled
 Journal	Lifecycle	Cancelled	Retry	Stale	Cancelled
 Journal	Lifecycle	Completed	Answer	Duplicate	Completed
 Journal	Lifecycle	Completed	Cancel	Stale	Completed

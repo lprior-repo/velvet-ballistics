@@ -6,7 +6,7 @@ use vb_core::ids::ActionId;
 use crate::idempotency_contract::is_statically_idempotent_contract as static_check;
 
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind(40)]
 fn kani_decision_001_all_combinations() {
     let side_effects = [
         SideEffect::None,
@@ -76,7 +76,7 @@ fn kani_decision_001_all_combinations() {
 }
 
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind(40)]
 fn decision_table_ok_branch() {
     let retry_safeties = [
         RetrySafety::Safe,

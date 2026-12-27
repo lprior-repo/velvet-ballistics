@@ -224,7 +224,7 @@ pub mod vb_2bok_durability_gate_tests;
 pub use public_api::*;
 
 pub use constants::*;
-pub use error::{JournalError, KeyDecodeError};
+pub use error::{JournalError, JournalFault, KeyDecodeError};
 pub use events::{DurableActionOutcome, JournalEvent};
 pub use records::{
     BlobRecord, CompiledIrRecord, IndexActionRecord, IndexStatusRecord, IndexWorkflowRecord,

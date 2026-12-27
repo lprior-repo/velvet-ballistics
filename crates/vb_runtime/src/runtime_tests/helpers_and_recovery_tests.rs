@@ -464,6 +464,7 @@ fn asking_recovery_prefix(
         workflow_digest: workflow.digest(),
         next_seq: vb_storage::EventSeq::new(3),
         run_started_millis: None,
+        timer_rows_replayed: false,
     }
 }
 
@@ -483,6 +484,7 @@ fn runtime_product_without_ask_schedule(
             seed,
             complete_frame: None,
             summary_counters: None,
+            run_attempt: std::num::NonZeroU16::MIN,
             recovered_store: None,
         },
         boundary,

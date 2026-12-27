@@ -3,31 +3,36 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-/// Whether a run's rows count against the live startup budget.
+/// What the rows of one stored run say about it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
-pub(crate) enum Charge {
-    /// Admitted and unfinished: its rows count against the live budget.
+pub(crate) enum RowsVerdict {
+    Damaged,
+    Over,
+    TooLarge,
+    NeverAdmitted,
     Live,
-    /// Never admitted, or finished: visited, but its rows do not count.
-    Free,
 }
 
-/// Charged exactly when the run was admitted and its newest event is not terminal.
+/// Judges one run from its own rows only. Damage hides everything else, and a
+/// run that is over is never too large, because none of it is loaded.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out == (admitted && !terminal),
+    (out == RowsVerdict::Damaged) == damaged,
+    (out == RowsVerdict::Over) == (!damaged && over),
+    (out == RowsVerdict::TooLarge) == (!damaged && !over && !fits),
+    (out == RowsVerdict::NeverAdmitted) == (!damaged && !over && fits && !admitted),
+    (out == RowsVerdict::Live) == (!damaged && !over && fits && admitted),
 ))]
-pub(crate) const fn charges_live(admitted: bool, terminal: bool) -> bool {
-    admitted && !terminal
-}
-
-#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    (out == Charge::Live) == (admitted && !terminal),
-))]
-pub(crate) const fn charge_for(admitted: bool, terminal: bool) -> Charge {
-    if charges_live(admitted, terminal) {
-        Charge::Live
+pub(crate) const fn judge(damaged: bool, over: bool, fits: bool, admitted: bool) -> RowsVerdict {
+    if damaged {
+        RowsVerdict::Damaged
+    } else if over {
+        RowsVerdict::Over
+    } else if !fits {
+        RowsVerdict::TooLarge
+    } else if admitted {
+        RowsVerdict::Live
     } else {
-        Charge::Free
+        RowsVerdict::NeverAdmitted
     }
 }

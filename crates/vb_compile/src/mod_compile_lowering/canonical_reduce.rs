@@ -44,7 +44,7 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_aggregate(
     let input = resolve_slot_reference_scoped(config.input, config.scope)
         .map_err(|e| CompileErrors(vec![e]))?;
     builder.record_slot(input);
-    let limit = input_limit(input, builder)?;
+    let limit = loop_items(input_limit(input, builder)?, OPEN_REDUCE_ITEMS);
     let initial_input = builder
         .allocate_slot()
         .map_err(|e| CompileErrors(vec![e]))?;
@@ -125,6 +125,7 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_aggregate(
     Ok((accumulator, inferred))
 }
 
+use super::arena_demand::{OPEN_REDUCE_ITEMS, loop_items};
 use super::list_input::input_limit;
 
 #[cfg(test)]

@@ -90,27 +90,14 @@ fn overflow_fixture_all_profiles() -> Result<(), Box<dyn std::error::Error>> {
 name: budget_overflow
 when:
   manual: {}
-inputs:
-  items:
-    is: list
-    of: any
-    max: 65535
 steps:
-  - id: seed
-    save:
-      output: seeded
-      value: '1'
-  - id: loop
-    for_each:
-      variable: entry
-      input: $input.items
-      at_once: 1
+  - id: outer
+    repeat:
+      max_attempts: 60000
       steps:
         - id: inner
-          for_each:
-            variable: inner_entry
-            input: $input.items
-            at_once: 1
+          repeat:
+            max_attempts: 60000
             steps:
               - id: body
                 save:
@@ -118,7 +105,7 @@ steps:
                   value: '1'
   - id: done
     finish:
-      result: seeded
+      result: 0
 "#;
 
     let dir = tempfile::tempdir()?;
@@ -144,7 +131,7 @@ steps:
         check_condition!(message.is_some(), "profile {} message", profile);
         let msg = message.ok_or("message")?;
         check_condition!(
-            msg.contains("budget step count overflow: 12884901891 cannot be represented"),
+            msg.contains("budget step count overflow: 10800240003 cannot be represented"),
             "profile {} message content",
             profile
         );

@@ -3,14 +3,17 @@ const CALLS: [&str; 1] = ["listener_policy::next"];
 #[path = "crates/vb_ipc/src/server/reactor.rs"]
 mod reactor {
 impl IpcServer {
-    fn accept_pending(&mut self) -> Result<(), IpcServerError> {
+    fn accept_pending(&mut self, first_new: usize) -> Result<(), IpcServerError> {
         if self.shutdown_requested || !(self.accept_ready || self.accept_deferred) {
             return Ok(());
         }
-        self.accept_deferred = false;
-        for _ in 0..MAX_CLIENTS {
-            let accepted = self.listener.accept();
-            if !self.accept_step(accepted)? {
+        for calls_left in (0..MAX_CLIENTS).rev() {
+            if self.room(first_new) == Room::Wait {
+                self.accept_ready = true;
+                break;
+            }
+            let accepted = accept_stream(&self.listener);
+            if !self.accept_step(accepted, calls_left == 0, first_new)? {
                 break;
             }
         }
@@ -19,27 +22,22 @@ impl IpcServer {
 
     fn accept_step(
         &mut self,
-        accepted: std::io::Result<(mio::net::UnixStream, std::os::unix::net::SocketAddr)>,
+        accepted: std::io::Result<mio::net::UnixStream>,
+        last: bool,
+        first_new: usize,
     ) -> Result<bool, IpcServerError> {
-        let step = listener_policy::next(accept_outcome(&accepted));
+        let step = listener_policy::next(accept_outcome(&accepted), last);
+        self.accept_ready = step == AcceptStep::Soon;
+        self.accept_deferred = step == AcceptStep::Later;
         match (step, accepted) {
-            (AcceptStep::Admit, Ok((stream, _))) => {
-                self.admit_client(stream);
-                Ok(true)
-            }
-            (AcceptStep::Again, _) => Ok(true),
-            (AcceptStep::Stop, Err(source)) => Err(IpcServerError::AcceptFailed { source }),
-            (AcceptStep::Defer, Err(source)) => {
-                self.accept_ready = false;
-                self.accept_deferred = true;
+            (_, Ok(stream)) => self.admit_client(stream, first_new),
+            (AcceptStep::Stop, Err(source)) => return Err(IpcServerError::AcceptFailed { source }),
+            (AcceptStep::Later, Err(source)) => {
                 self.last_client_error = Some(IpcServerError::AcceptFailed { source });
-                Ok(false)
             }
-            _ => {
-                self.accept_ready = false;
-                Ok(false)
-            }
+            _ => {}
         }
+        Ok(step == AcceptStep::Continue)
     }
 
 }

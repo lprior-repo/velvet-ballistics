@@ -14,6 +14,19 @@ pub(in crate::mod_compile_lowering) struct PreparedControl {
     pub retry: Option<vb_core::workflow::CompiledRetryPolicy>,
 }
 
+/// A guarded step on the last top-level step has no following step, so a false guard would end
+/// the run with MissingNextStep. Refuse it at compile time.
+fn require_next_for_guard(next: Option<StepIdx>, id: StepIdx) -> Result<(), CompileErrors> {
+    if next.is_some() {
+        return Ok(());
+    }
+    Err(CompileErrors(vec![CompileError::StepFieldShape {
+        step: id.as_usize(),
+        field: "if",
+        expected: "a following step for the case where the condition is false",
+    }]))
+}
+
 pub(in crate::mod_compile_lowering) fn prepare(
     step: &crate::StepAst,
     id: StepIdx,
@@ -36,6 +49,7 @@ pub(in crate::mod_compile_lowering) fn prepare(
         .map(|error| target(&error.handler, id, names))
         .transpose()?;
     let body = if let Some(condition) = &step.condition {
+        require_next_for_guard(next, id)?;
         let (condition, inferred) = compile_canonical_expression(condition, scope, builder)?;
         if inferred != ExprType::Bool {
             return Err(CompileErrors(vec![CompileError::TypeMismatch {

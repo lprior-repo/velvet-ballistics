@@ -1,10 +1,11 @@
 #![forbid(unsafe_code)]
+use super::connection_policy;
 use super::dispatch::dispatch_external_command;
 use super::helpers::{MagicValidationState, validate_magic_early};
 use super::{
     ClientConnection, ClosePolicy, IpcResponse, IpcServer, IpcServerError, WorkflowResolver,
 };
-use crate::{IPC_HEADER_LEN, IpcError, IpcFrameHeader, MaxPayloadBytes};
+use crate::{IPC_HEADER_LEN, IpcCommand, IpcError, IpcFrameHeader, MaxPayloadBytes};
 use mio::{Interest, Token};
 use std::io::{Read, Write};
 use std::ops::ControlFlow;
@@ -95,7 +96,7 @@ impl IpcServer {
             return Ok(true);
         };
         client.close_policy = ClosePolicy::AfterResponse;
-        let header = IpcFrameHeader::new(crate::IpcCommand::Health, 0, 0, 0);
+        let header = refused_request(&client.read_buffer);
         queue_response(
             client,
             self.poll.registry(),
@@ -134,7 +135,9 @@ pub(super) fn writable_step(
         WriteResult::Closed => Ok(ControlFlow::Break(true)),
         WriteResult::WouldBlock => Ok(ControlFlow::Break(false)),
         WriteResult::Wrote => {
-            client.last_activity = super::now();
+            if client.write_buffer.is_empty() {
+                client.last_activity = super::now();
+            }
             Ok(ControlFlow::Continue(()))
         }
         WriteResult::Interrupted => Ok(ControlFlow::Continue(())),
@@ -203,7 +206,9 @@ fn read_request_chunk(
     match client.stream.read(writable) {
         Ok(0) => Ok(Some(ReadProgress::Closed)),
         Ok(count) => {
-            client.last_activity = super::now();
+            if connection_policy::starts_clock(client.read_buffer.len()) {
+                client.last_activity = super::now();
+            }
             super::append_read_bytes(&mut client.read_buffer, &scratch, count)?;
             Ok(None)
         }
@@ -214,6 +219,29 @@ fn read_request_chunk(
         Err(source) if source.kind() == std::io::ErrorKind::Interrupted => Ok(None),
         Err(source) => Err(IpcServerError::RequestReadFailed { source }),
     }
+}
+
+/// The header a refused frame is answered with. It carries the command and the
+/// correlation of the frame when both can be read, so that a client with several
+/// requests under way knows which one failed.
+fn refused_request(frame: &[u8]) -> IpcFrameHeader {
+    let unnamed = IpcFrameHeader::new(IpcCommand::Health, 0, 0, 0);
+    let Ok(bytes) = super::read_buffer_header(frame) else {
+        return unnamed;
+    };
+    IpcFrameHeader::decode(&without_refusable_fields(bytes), MaxPayloadBytes::DEFAULT)
+        .unwrap_or(unnamed)
+}
+
+fn without_refusable_fields(mut header: [u8; IPC_HEADER_LEN]) -> [u8; IPC_HEADER_LEN] {
+    const FLAGS_AND_RESERVED: std::ops::Range<usize> = 8..12;
+    const PAYLOAD_LENGTH: std::ops::Range<usize> = 20..24;
+    for field in [FLAGS_AND_RESERVED, PAYLOAD_LENGTH] {
+        if let Some(bytes) = header.get_mut(field) {
+            bytes.fill(0);
+        }
+    }
+    header
 }
 
 fn request_remaining(client: &mut ClientConnection) -> Result<usize, IpcServerError> {
