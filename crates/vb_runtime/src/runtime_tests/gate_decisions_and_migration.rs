@@ -202,13 +202,15 @@ impl RuntimeJournal for GateDecisionTestJournal {
         &self,
         record: BoundGateOutcomeRecord,
         _seq: vb_storage::EventSeq,
-        run_failed: RuntimeJournalEvent,
+        failure: &[RuntimeJournalEvent],
     ) -> crate::RuntimeResult<()> {
         self.bound_decisions
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?
             .push(record);
-        self.append(run_failed)
+        failure
+            .iter()
+            .try_for_each(|event| self.append(event.clone()))
     }
 
     fn probe(&self) -> crate::RuntimeResult<()> {

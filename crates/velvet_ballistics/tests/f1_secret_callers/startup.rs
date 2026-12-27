@@ -142,16 +142,17 @@ fn actual_startup_skips_completed_secret_run_without_secret_name() -> TestResult
     Ok(())
 }
 
+/// A run whose secret is missing waits, untouched, until a start that has the secret.
+/// It does not keep the server from serving.
 #[test]
-fn actual_startup_sets_a_run_with_a_missing_secret_name_aside_and_leaves_it_answerable()
--> TestResult {
+fn actual_startup_sets_a_run_without_its_secret_aside_until_the_name_is_there() -> TestResult {
     let _guard = crate::journal_guard::acquire()?;
     let directory = tempfile::tempdir()?;
     let workflow = workflow(KEY_A, true)?;
     let run = RunId::new(87);
     pending(directory.path(), &workflow, run)?;
     let before = journal_events(directory.path(), run)?;
-    let (without_name, mut stream) = Server::start(directory.path(), &[])?;
+    let (without, mut stream) = Server::start(directory.path(), &[])?;
     check_assert_eq!(
         request(
             &mut stream,
@@ -160,14 +161,13 @@ fn actual_startup_sets_a_run_with_a_missing_secret_name_aside_and_leaves_it_answ
         )?,
         vb_ipc::server::IpcResponse::Healthy
     );
-    without_name.stop_after_printing(
-        "run 87 was not resumed and stays as it is in the journal: SECRET_UNAVAILABLE: secret requirement unavailable\n",
-    )?;
+    without.stop_after_warning("run 87 was not resumed and stays as it is in the journal: SECRET_UNAVAILABLE: secret requirement unavailable\n")?;
     check_assert_eq!(journal_events(directory.path(), run)?, before);
 
-    let (with_name, mut stream) = Server::start(directory.path(), &[KEY_A])?;
+    let (with, mut stream) = Server::start(directory.path(), &[KEY_A])?;
     answer(&mut stream, &workflow, run, 87)?;
-    with_name.stop()?;
-    assert_answer_result(&journal_events(directory.path(), run)?, 87)?;
-    Ok(())
+    with.stop()?;
+    let after = journal_events(directory.path(), run)?;
+    check_assert_eq!(after.get(..before.len()), Some(before.as_slice()));
+    assert_answer_result(&after, 87)
 }

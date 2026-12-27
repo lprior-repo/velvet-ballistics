@@ -4,8 +4,10 @@ use crate::errors::EngineError;
 use crate::limits::MAX_STEP_BUDGET;
 
 mod budget;
+mod handler_chain;
 mod lane_rearm;
 
+pub use handler_chain::{ChainStep, chain_step};
 pub use lane_rearm::{LaneRearm, lane_rearm};
 
 #[derive(Debug, Clone)]
@@ -27,6 +29,11 @@ impl StepBudget {
 
     pub fn try_take(&mut self) -> Result<bool, EngineError> {
         budget::take(&mut self.remaining, MAX_STEP_BUDGET).ok_or(EngineError::StepCounterOverflow)
+    }
+
+    /// Spend up to `steps` more for work done inside the step already taken.
+    pub fn charge(&mut self, steps: u64) {
+        self.remaining = budget::after_work(self.remaining, steps);
     }
 
     #[must_use]

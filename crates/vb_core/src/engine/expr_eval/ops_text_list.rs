@@ -176,16 +176,12 @@ pub(super) fn eval_append(
     store
         .list(list_id)
         .map_err(|_| EngineError::ListOutOfBounds { list: list_id })?;
-    let (values, taints) = store
-        .prepare_list_append(list_id, Some((item, item_taint)))
-        .map_err(|_| EngineError::AllocationFailed)?;
+    let (values, taints) = store.prepare_list_append(list_id, Some((item, item_taint)))?;
     #[cfg(test)]
     if tests::oom_inject::dec() {
         return Err(EngineError::AllocationFailed);
     }
-    let new_list = store
-        .insert_list_with_taint(values, taints)
-        .map_err(|_| EngineError::AllocationFailed)?;
+    let new_list = store.insert_list_with_taint(values, taints)?;
     stack.push_tainted(
         SlotValue::List(new_list),
         join_taint(list_taint, item_taint),
@@ -232,16 +228,12 @@ fn append_if_to_store(
         .list(list_id)
         .map_err(|_| EngineError::ListOutOfBounds { list: list_id })?;
     let extra = cond.then_some((item, item_taint));
-    let (values, taints) = store
-        .prepare_list_append(list_id, extra)
-        .map_err(|_| EngineError::AllocationFailed)?;
+    let (values, taints) = store.prepare_list_append(list_id, extra)?;
     #[cfg(test)]
     if tests::oom_inject::dec() {
         return Err(EngineError::AllocationFailed);
     }
-    store
-        .insert_list_with_taint(values, taints)
-        .map_err(|_| EngineError::AllocationFailed)
+    store.insert_list_with_taint(values, taints)
 }
 
 pub(super) fn eval_unique(
@@ -253,9 +245,7 @@ pub(super) fn eval_unique(
     store
         .list(list_id)
         .map_err(|_| EngineError::ListOutOfBounds { list: list_id })?;
-    let (values, taints) = store
-        .prepare_list_unique(list_id)
-        .map_err(|_| EngineError::AllocationFailed)?;
+    let (values, taints) = store.prepare_list_unique(list_id)?;
     #[cfg(test)]
     if tests::oom_inject::dec() {
         return Err(EngineError::AllocationFailed);
@@ -263,9 +253,7 @@ pub(super) fn eval_unique(
     for taint in taints.iter().copied() {
         stack.join_operand_taint(taint);
     }
-    let new_list = store
-        .insert_list_with_taint(values, taints)
-        .map_err(|_| EngineError::AllocationFailed)?;
+    let new_list = store.insert_list_with_taint(values, taints)?;
     push_value(stack, SlotValue::List(new_list))
 }
 

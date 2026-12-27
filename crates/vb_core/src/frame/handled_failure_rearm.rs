@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 use super::{CoreError, CoreResult, RunFrame, StepIdx, StepState};
+use crate::engine::{ChainStep, chain_step};
 use crate::workflow::CompiledWorkflow;
 
 fn unauthorized() -> CoreError {
@@ -10,6 +11,41 @@ fn unauthorized() -> CoreError {
 }
 
 impl RunFrame {
+    /// Follows the handlers from `failed` to one that succeeded. `owns(step, handler)` says
+    /// whether the handler of `step` lies in the region that is re-armed.
+    pub(super) fn recovered_by_handler(
+        &self,
+        plan: &CompiledWorkflow,
+        failed: StepIdx,
+        owns: impl Fn(StepIdx, StepIdx) -> bool,
+    ) -> CoreResult<bool> {
+        let mut current = failed;
+        for _ in 0..plan.node_count() {
+            let Some(handler) = plan
+                .node(current)
+                .and_then(|node| node.routing.error.handler())
+            else {
+                return Ok(false);
+            };
+            match chain_step(owns(current, handler), self.step_state(handler)?) {
+                ChainStep::Recovered => return Ok(true),
+                ChainStep::Follow => current = handler,
+                ChainStep::Unrecovered => return Ok(false),
+            }
+        }
+        Ok(false)
+    }
+
+    /// Puts a step back to Pending. The caller has decided that the step may run again.
+    pub(super) fn rearm(&mut self, step: StepIdx) -> CoreResult<()> {
+        let state = self
+            .states
+            .get_mut(step.as_usize())
+            .ok_or(CoreError::StepStateOutOfBounds { step })?;
+        *state = StepState::Pending;
+        Ok(())
+    }
+
     pub fn validate_handled_failure_rearm(
         &self,
         plan: &CompiledWorkflow,
@@ -27,25 +63,14 @@ impl RunFrame {
         {
             return Err(unauthorized());
         }
-
-        let mut current = failed;
-        for _ in 0..plan.node_count() {
-            let Some(handler) = plan
-                .node(current)
-                .and_then(|node| node.routing.error.handler())
-            else {
-                return Err(unauthorized());
-            };
-            if !super::rearm_bounds::advances(current.get(), handler.get(), control.get()) {
-                return Err(unauthorized());
-            }
-            match self.step_state(handler)? {
-                StepState::Succeeded => return Ok(()),
-                StepState::Failed => current = handler,
-                _ => return Err(unauthorized()),
-            }
+        let recovered = self.recovered_by_handler(plan, failed, |step, handler| {
+            super::rearm_bounds::advances(step.get(), handler.get(), control.get())
+        })?;
+        if recovered {
+            Ok(())
+        } else {
+            Err(unauthorized())
         }
-        Err(unauthorized())
     }
 
     pub fn rearm_handled_failure(
@@ -55,11 +80,6 @@ impl RunFrame {
         failed: StepIdx,
     ) -> CoreResult<()> {
         self.validate_handled_failure_rearm(plan, control, failed)?;
-        let state = self
-            .states
-            .get_mut(failed.as_usize())
-            .ok_or(CoreError::StepStateOutOfBounds { step: failed })?;
-        *state = StepState::Pending;
-        Ok(())
+        self.rearm(failed)
     }
 }

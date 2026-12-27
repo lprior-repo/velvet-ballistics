@@ -42,6 +42,7 @@ pub struct JournalWriterQueue {
     batch_size: usize,
     max_event_payload_bytes: u32,
     max_pending_bytes: u64,
+    max_record_bytes: u64,
 }
 
 impl JournalWriterQueue {
@@ -80,7 +81,36 @@ impl JournalWriterQueue {
             batch_size: batch_size.get(),
             max_event_payload_bytes,
             max_pending_bytes,
+            max_record_bytes,
         })
+    }
+
+    /// Number of events that a single batch append can add right now.
+    ///
+    /// The room is the smaller of the free event slots and the free pending
+    /// bytes divided by the largest possible record. Every event that fits in
+    /// that many records is accepted by `enqueue_batch`, so a batch of this
+    /// size never fails with `QueueFull` from the count or byte limits.
+    pub fn free_event_room(&self) -> Result<usize, JournalError> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| JournalError::WriteLockPoisoned)?;
+        let free_slots = self.capacity.saturating_sub(state.pending.len());
+        let free_bytes = self.max_pending_bytes.saturating_sub(state.pending_bytes);
+        let byte_slots = free_bytes.checked_div(self.max_record_bytes).unwrap_or(0);
+        Ok(usize::try_from(byte_slots).map_or(free_slots, |bytes| free_slots.min(bytes)))
+    }
+
+    /// Largest batch the queue can ever accept: the smaller of the slot count
+    /// and the byte budget of an empty queue, each event at its largest record.
+    #[must_use]
+    pub fn event_capacity(&self) -> usize {
+        let byte_slots = self
+            .max_pending_bytes
+            .checked_div(self.max_record_bytes)
+            .unwrap_or(0);
+        usize::try_from(byte_slots).map_or(self.capacity, |bytes| self.capacity.min(bytes))
     }
 
     pub fn enqueue_journaled(&self, event: JournalEvent) -> Result<(), JournalError> {

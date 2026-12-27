@@ -140,6 +140,10 @@ impl RunAggregate {
         self.pending_timer_wheel.clear();
     }
 
+    pub(crate) fn next_timer_deadline(&self) -> Option<Instant> {
+        self.pending_timer_wheel.next_deadline()
+    }
+
     pub(crate) fn pending_timer_due_peek(
         &self,
         now: Instant,

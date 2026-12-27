@@ -211,11 +211,11 @@ impl Server {
         Ok(stream)
     }
     pub(super) fn stop(self) -> TestResult {
-        self.stop_after_printing("")
+        self.stop_after_warning("")
     }
 
-    /// Stops the server, which must have written exactly this to its standard error.
-    pub(super) fn stop_after_printing(mut self, expected: &str) -> TestResult {
+    /// Stops the server, which must have written exactly `warning` to stderr.
+    pub(super) fn stop_after_warning(mut self, warning: &str) -> TestResult {
         let mut stream = self.connect()?;
         check_assert_eq!(
             request(&mut stream, IpcCommand::Shutdown, IpcPayload::Shutdown)?,
@@ -242,7 +242,7 @@ impl Server {
         }
         no_value(&stdout);
         no_value(&stderr);
-        check_assert_eq!(String::from_utf8(stderr)?, expected);
+        check_assert_eq!(String::from_utf8(stderr)?, warning);
         Ok(())
     }
 }

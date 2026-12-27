@@ -11,13 +11,13 @@ mod iter;
 mod nodes;
 mod reduce;
 mod repeat;
+mod route;
 mod together;
 mod types;
 
-pub use concurrent_trace::{
-    finish_concurrent_trace_step, prepare_concurrent_trace_start, replay_concurrent_trace_step,
-};
-pub use dispatch::{replay_step, replay_step_with_collect};
+pub use concurrent_trace::prepare_concurrent_trace_start;
+pub use dispatch::replay_step;
+pub use route::{replay_step_with_collect, replay_trace_step};
 pub use types::{ReplayAction, ReplayCollectStateSnapshot, ReplayCollectStates, SuspensionKind};
 
 pub(super) use nodes::apply_action_result;

@@ -1,7 +1,7 @@
 #[path = "bounded_for_each/width.rs"]
 mod width;
 use super::super::part_01::ForEachInputs;
-use super::super::{SlotCompiler, list_input};
+use super::super::{SlotCompiler, arena_demand, list_input};
 use super::{CanonicalScope, resolve_slot_reference_scoped};
 use crate::{CompileError, CompileErrors};
 use vb_core::{SlotIdx, StepIdx};
@@ -19,6 +19,9 @@ pub(super) struct ForEachLowering<'a> {
     pub(super) next: Option<StepIdx>,
     pub(super) scope: CanonicalScope<'a>,
     pub(super) inputs: &'a ForEachInputs,
+    /// The step has an `on_error` handler. The concurrent lowering cannot route a lane to a
+    /// handler outside its region, so such a loop always takes the serial lowering.
+    pub(super) handled: bool,
 }
 
 fn offset(id: StepIdx, distance: usize, field: &'static str) -> Result<StepIdx, CompileErrors> {
@@ -76,7 +79,12 @@ fn resolve_input(
         },
         None => None,
     };
-    Ok((input, init, declared.map_or(bound, |max| max.min(bound))))
+    let limit = declared.map_or(bound, |max| max.min(bound));
+    Ok((
+        input,
+        init,
+        arena_demand::loop_items(limit, arena_demand::OPEN_FOR_EACH_ITEMS),
+    ))
 }
 
 fn validate(index: usize, config: &ForEachLowering<'_>) -> Result<(), CompileErrors> {
@@ -142,12 +150,13 @@ pub(super) fn lower_bounded_for_each(
     let (input, init, limit) = resolve_input(index, id, &config, builder)?;
     let width = super::super::part_14::iteration_body_width(config.body)
         .map_err(|e| CompileErrors(vec![e]))?;
-    match emitted_at_once(
+    let concurrent = emitted_at_once(
         index,
         config.at_once,
         builder.resource_contract.max_fanout,
         config.body,
-    )? {
+    )?;
+    match concurrent.filter(|_| !config.handled) {
         Some(at_once) => emit_concurrent(&config, init, input, limit, at_once, width, builder),
         None => emit_serial(&config, init, input, limit, width, builder),
     }

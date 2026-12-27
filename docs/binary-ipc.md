@@ -95,6 +95,28 @@ velvet-ballistics answer "$run" --slot "$answer_slot" --boundary-seq "$boundary_
 Use `answer_slot` and `boundary_seq` from the first command and keep them
 with the prepared value. The answer command does not inspect or refresh them.
 
+## Listing events
+
+`ListEvents` returns the retained events of a run whose `sequence` is
+`from_sequence` or higher. A sequence is given to an event when it is recorded
+and never changes while the server runs. The events of one run are in order but
+not consecutive, because all runs share one count. To read on, ask from the
+last sequence plus one. The history is bounded and drops its oldest events
+first; draining the trace does not change it. Counting starts again when the
+server restarts.
+
+`AcceptedRun` for `CancelRun`, `AnswerAsk`, `CompleteAction`, `FailAction` and
+`SubmitBoundGateDecision` acknowledges queueing. A command that comes too late is
+dropped: the run gets an event of kind `Unknown`, and the server prints the run,
+the reason and the count to its error output. Read the run to learn the outcome.
+
+## Connections
+
+The server holds 256 connections. A newcomer to a full table takes the place of
+the connection idle longest. A request must be complete within 30 seconds of its
+first byte, and a reply must be read within 30 seconds; more bytes do not extend
+either limit. A connection without a request is closed after 30 seconds.
+
 ## Returning an action result
 
 Keep the `vb_core::ActionTicket` that accompanied the action dispatch (recorded

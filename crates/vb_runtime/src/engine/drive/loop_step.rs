@@ -7,6 +7,7 @@ use vb_core::value_store::ValueStore;
 use vb_core::workflow::CompiledWorkflow;
 
 use crate::engine::drive::actions::compute_max_parallel_in_flight;
+use crate::engine::drive::list_work::list_steps;
 use crate::engine::drive::recovery::DriveState;
 use crate::engine::drive::transitions::{begin_drive_step, finish_drive_step};
 use crate::engine::execute::{NodeDispatchContext, execute_node_deferred};
@@ -18,6 +19,13 @@ use crate::primitives::collect::CollectStates;
 #[path = "loop_step/first_success_error.rs"]
 mod first_success_error;
 use first_success_error::{FirstSuccessErrorContext, route_resumed_first_success_error};
+
+#[cfg(test)]
+#[path = "loop_step/row_bounds.rs"]
+pub(crate) mod row_bounds;
+#[path = "tick_rows.rs"]
+pub(crate) mod tick_rows;
+use tick_rows::{ROWS_PER_UNIT, may_start_step};
 
 #[allow(clippy::too_many_arguments)]
 pub fn drive_deterministic_full(
@@ -81,11 +89,23 @@ fn drive_and_report_gaps(mut drive: DriveLoopContext<'_>) -> RuntimeEngineResult
 
 fn run_drive_loop(drive: &mut DriveLoopContext<'_>) -> RuntimeEngineResult<RuntimeSignal> {
     loop {
+        if !may_start_step(
+            drive.evidence.len(),
+            drive.evidence.tick_row_limit(),
+            ROWS_PER_UNIT,
+        ) {
+            return Ok(RuntimeSignal::StepBudgetExhausted);
+        }
         let Some(step) = begin_drive_step(drive.plan, drive.run, drive.budget, drive.evidence)?
         else {
             return Ok(RuntimeSignal::StepBudgetExhausted);
         };
-        match drive_one_step(drive, step)? {
+        let node = step.node;
+        let result = drive_one_step(drive, step)?;
+        drive
+            .budget
+            .charge(list_steps(drive.plan, node, drive.store));
+        match result {
             DriveStepResult::RecoveredFailure => continue,
             DriveStepResult::Signal(RuntimeSignal::Continue) => {}
             DriveStepResult::Signal(signal) => return Ok(signal),

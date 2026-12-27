@@ -214,7 +214,7 @@ impl Submission<'_> {
             shard.release_frame(frame);
             return Err(error);
         }
-        if let Err(error) = shard.reserve_run_budget(run, admission) {
+        if let Err(error) = shard.reserve_run_budget(run, admission, &self.workflow) {
             shard.release_frame(frame);
             return Err(error);
         }

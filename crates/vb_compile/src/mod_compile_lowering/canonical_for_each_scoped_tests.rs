@@ -151,7 +151,7 @@ fn no_foreign_capture_rejected() -> Result<(), String> {
 
 #[test]
 fn at_once_preserved_and_zero_rejected() -> Result<(), String> {
-    for (at_once, expected) in [("1", 9), ("2", 6), ("4294967295", 6)] {
+    for (at_once, expected) in [("1", 9), ("2", 6)] {
         let text = source(&format!(
             "  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: outer\n    for_each:\n      input: '$input.outer_items'\n      variable: entry\n      at_once: {at_once}\n      steps:\n        - id: leaf\n          set: {{output: picked, value: '$entry'}}\n"
         )) + finish_tail();
@@ -246,4 +246,20 @@ fn deterministic_slots_nested() -> Result<(), String> {
     check_assert_eq!(a.to_parts().nodes, b.to_parts().nodes);
     check_assert_eq!(a.to_parts().slot_count, b.to_parts().slot_count);
     Ok(())
+}
+
+#[test]
+fn at_once_above_the_fanout_limit_is_refused_not_lowered() -> Result<(), String> {
+    let text = source(
+        "  - id: seed\n    set: {output: base, value: '1'}\n  - id: outer\n    for_each:\n      input: '$input.outer_items'\n      variable: entry\n      at_once: 4294967295\n      steps:\n        - id: leaf\n          set: {output: picked, value: '$entry'}\n",
+    ) + finish_tail();
+    rejects(&text, |e| {
+        matches!(
+            e,
+            CompileError::StepFieldShape {
+                field: "for_each.at_once",
+                ..
+            }
+        )
+    })
 }

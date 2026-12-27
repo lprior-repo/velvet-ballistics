@@ -3,15 +3,27 @@
 use crate::JournalEvent;
 use vb_core::StepIdx;
 
+/// The attempt a run is on: the largest run attempt that any row carries.
+/// This is the one definition shared by cancel, startup, replay, diff and incident.
 #[must_use]
-pub(crate) fn compute_max_attempt(events: &[JournalEvent]) -> u16 {
-    let mut max_attempt = 1u16;
-    for event in events {
-        if let Some(attempt) = event.attempt().filter(|&a| a > max_attempt) {
-            max_attempt = attempt;
-        }
+pub fn run_attempt(events: &[JournalEvent]) -> u16 {
+    events.iter().filter_map(run_attempt_of).fold(1, u16::max)
+}
+
+/// The run attempt a row carries, or `None` when it is not a run attempt.
+/// An action's own attempt (`ActionScheduled`, `ActionCompletedEvent`, `ActionFailedEvent`)
+/// and the next-attempt number on `RetryCheckpoint` are not run attempts.
+fn run_attempt_of(event: &JournalEvent) -> Option<u16> {
+    match event {
+        JournalEvent::ActionScheduled { .. }
+        | JournalEvent::ActionCompletedEvent { .. }
+        | JournalEvent::ActionFailedEvent { .. }
+        | JournalEvent::RetryCheckpoint { .. } => None,
+        JournalEvent::ActionScheduledTicket { ticket, .. }
+        | JournalEvent::ActionCompletedEnvelope { ticket, .. }
+        | JournalEvent::ActionAbandoned { ticket, .. } => Some(ticket.run_attempt),
+        _ => event.attempt(),
     }
-    max_attempt
 }
 
 #[must_use]

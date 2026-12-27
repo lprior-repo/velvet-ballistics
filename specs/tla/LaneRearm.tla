@@ -1,138 +1,164 @@
 ---- MODULE LaneRearm ----
-\* A concurrent for_each lane in the drive loop. Steps: 1 is the body step that may
-\* fail, 2 is its handler (inside the lane), 3 is the lane end. Items run one after
-\* another through the same lane. At lane end every step is decided by the
-\* kernel LaneRearm(state, handled): Succeeded and handled-Failed steps re-arm to
-\* Pending, an unhandled Failed step refuses, anything else is kept. The body step
-\* that is Succeeded is kept as it is (the drive loop's body exception).
-EXTENDS Naturals, TLC, Sequences
+\* A concurrent for_each lane that runs its items one after another through the same steps.
+\* Steps 1 to 3 may fail. Step 1 names step 2 or step 3 as its handler, step 2 names step 3,
+\* step 3 names none. Step 4 is the lane end. Every finished step is journaled before the
+\* next one starts. A crash throws the frame away and Replay rebuilds it from the journal.
+\* When step 4 sends the run back to step 1 the lane is re-armed: a succeeded step, and a
+\* failed step whose chain of handlers ends in success inside the lane, become Pending. The
+\* live driver and the replay use the same function for it, LiveRearm and ReplayRearm.
+EXTENDS Naturals, Sequences, TLC
 
 CONSTANT Items
 
-VARIABLES count, cur, pc, st, mode, runFailed, unhandledSeen
+VARIABLES count, first, cur, pc, st, journal, lost, unhandled
 
-vars == <<count, cur, pc, st, mode, runFailed, unhandledSeen>>
+vars == <<count, first, cur, pc, st, journal, lost, unhandled>>
 
-Steps == {1, 2, 3}
-States == {"Pending", "Running", "Succeeded", "Failed"}
-Modes == {"ok", "handled", "unhandled"}
-Pcs == {1, 2, 3, 4, 5}
+Steps == 1..4
+Work == 1..3
+Codes == {"P", "S", "F"}
+Fresh == [s \in Steps |-> "P"]
+NoHandler == 0
+Done == 5
 
-Handled == st[2] = "Succeeded"
+Handler(h, s) == CASE s = 1 -> h [] s = 2 -> 3 [] OTHER -> NoHandler
+
+RECURSIVE Recovered(_, _, _)
+Recovered(h, states, s) ==
+    LET next == Handler(h, s)
+    IN  /\ next # NoHandler
+        /\ \/ states[next] = "S"
+           \/ states[next] = "F" /\ Recovered(h, states, next)
+
+Refused(h, states) == \E s \in Steps: states[s] = "F" /\ ~Recovered(h, states, s)
+
+\* The body keeps its success: it is re-armed when the next item enters it.
+Rearm(h, states) == [s \in Steps |->
+    IF states[s] = "F" \/ (states[s] = "S" /\ s # 1) THEN "P" ELSE states[s]]
+
+LiveRearm(h, states) == Rearm(h, states)
+ReplayRearm(h, states) == Rearm(h, states)
+
+CanStart(states, s) == states[s] = "P" \/ (s = 1 /\ states[s] = "S")
+
+Next1(h, s, result) == IF result = "F" THEN Handler(h, s) ELSE s + 1
+
+\* Replay: the frame after the first n rows, or ok = FALSE where the frame refuses one.
+RECURSIVE Replay(_, _, _, _)
+Replay(h, total, rows, frame) ==
+    IF rows = <<>> \/ ~frame.ok THEN frame
+    ELSE LET row == Head(rows)
+             s == row[1]
+             marked == [frame.st EXCEPT ![s] = row[2]]
+             wraps == s = 4 /\ frame.cur < total
+         IN Replay(h, total, Tail(rows),
+              IF ~CanStart(frame.st, s) \/ (wraps /\ Refused(h, marked))
+              THEN [frame EXCEPT !.ok = FALSE]
+              ELSE [ok |-> TRUE,
+                    st |-> IF wraps THEN ReplayRearm(h, marked) ELSE marked,
+                    cur |-> IF wraps THEN frame.cur + 1 ELSE frame.cur,
+                    pc |-> IF wraps THEN 1
+                           ELSE IF s = 4 THEN Done ELSE Next1(h, s, row[2])])
+
+Rebuilt == Replay(first, count, journal, [ok |-> TRUE, st |-> Fresh, cur |-> 1, pc |-> 1])
 
 Init == /\ count \in 1..Items
-        /\ mode \in [1..Items -> Modes]
+        /\ first \in {2, 3}
         /\ cur = 1
         /\ pc = 1
-        /\ st = [s \in Steps |-> "Pending"]
-        /\ runFailed = FALSE
-        /\ unhandledSeen = FALSE
+        /\ st = Fresh
+        /\ journal = <<>>
+        /\ lost = FALSE
+        /\ unhandled = FALSE
 
-\* Body entry: a Succeeded body is re-armed on entry, then marked Running.
-Enter == /\ pc = 1
-         /\ ~runFailed
-         /\ st[1] \in {"Pending", "Succeeded"}
-         /\ st' = [st EXCEPT ![1] = "Running"]
-         /\ UNCHANGED <<count, cur, pc, mode, runFailed, unhandledSeen>>
+Running == pc \in Steps /\ ~lost
 
-\* Body entry from Failed is refused by the frame transition table: the run fails.
-Refused == /\ pc = 1
-           /\ ~runFailed
-           /\ st[1] = "Failed"
-           /\ runFailed' = TRUE
-           /\ pc' = 5
-           /\ UNCHANGED <<count, cur, st, mode, unhandledSeen>>
+\* A step that cannot start ends the run.
+Stuck == /\ Running
+         /\ ~CanStart(st, pc)
+         /\ lost' = TRUE
+         /\ UNCHANGED <<count, first, cur, pc, st, journal, unhandled>>
 
-\* The body step runs for the current item and follows the item's mode.
-Finish == /\ pc = 1
-          /\ ~runFailed
-          /\ st[1] = "Running"
-          /\ \/ /\ mode[cur] = "ok"
-                /\ st' = [st EXCEPT ![1] = "Succeeded"]
-                /\ pc' = 3
-                /\ UNCHANGED <<runFailed, unhandledSeen>>
-             \/ /\ mode[cur] = "handled"
-                /\ st' = [st EXCEPT ![1] = "Failed"]
-                /\ pc' = 2
-                /\ UNCHANGED <<runFailed, unhandledSeen>>
-             \/ /\ mode[cur] = "unhandled"
-                /\ st' = [st EXCEPT ![1] = "Failed"]
-                /\ runFailed' = TRUE
-                /\ unhandledSeen' = TRUE
-                /\ pc' = 5
-          /\ UNCHANGED <<count, cur, mode>>
+Work1(result) ==
+    /\ Running
+    /\ pc \in Work
+    /\ CanStart(st, pc)
+    /\ st' = [st EXCEPT ![pc] = result]
+    /\ IF result = "F" /\ Handler(first, pc) = NoHandler
+       THEN /\ lost' = TRUE
+            /\ unhandled' = TRUE
+            /\ UNCHANGED <<pc, journal>>
+       ELSE /\ pc' = Next1(first, pc, result)
+            /\ journal' = Append(journal, <<pc, result>>)
+            /\ UNCHANGED <<lost, unhandled>>
+    /\ UNCHANGED <<count, first, cur>>
 
-\* The handler recovers the failure inside the lane.
-Handler == /\ pc = 2
-           /\ ~runFailed
-           /\ st[1] = "Failed"
-           /\ st' = [st EXCEPT ![2] = "Succeeded"]
-           /\ pc' = 3
-           /\ UNCHANGED <<count, cur, mode, runFailed, unhandledSeen>>
+LaneEnd ==
+    /\ Running
+    /\ pc = 4
+    /\ CanStart(st, 4)
+    /\ LET ended == [st EXCEPT ![4] = "S"]
+       IN IF cur = count
+          THEN /\ st' = ended
+               /\ pc' = Done
+               /\ UNCHANGED <<cur, lost>>
+          ELSE IF Refused(first, ended)
+               THEN /\ st' = ended
+                    /\ lost' = TRUE
+                    /\ UNCHANGED <<cur, pc>>
+               ELSE /\ st' = LiveRearm(first, ended)
+                    /\ cur' = cur + 1
+                    /\ pc' = 1
+                    /\ UNCHANGED lost
+    /\ journal' = Append(journal, <<4, "S">>)
+    /\ UNCHANGED <<count, first, unhandled>>
 
-\* Kernel decision for one step at lane end: Pending, Keep or Refuse.
-Decide(s, st3) ==
-    IF st3[s] = "Succeeded" \/ (st3[s] = "Failed" /\ st3[2] = "Succeeded") THEN "Pending"
-    ELSE IF st3[s] = "Failed" THEN "Refuse"
-    ELSE "Keep"
+Crash ==
+    /\ Running
+    /\ LET frame == Rebuilt
+       IN IF frame.ok
+          THEN /\ st' = frame.st
+               /\ cur' = frame.cur
+               /\ pc' = frame.pc
+               /\ UNCHANGED lost
+          ELSE /\ lost' = TRUE
+               /\ UNCHANGED <<cur, pc, st>>
+    /\ UNCHANGED <<count, first, journal, unhandled>>
 
-\* The shell does not call the kernel for a Succeeded body step, it keeps it.
-Consulted(s, st3) == ~(s = 1 /\ st3[s] = "Succeeded")
+Over == ~Running /\ UNCHANGED vars
 
-\* Replay rows: one per kernel call, with the state, handled flag and decision.
-Emit(s, st3) ==
-    IF Consulted(s, st3)
-    THEN PrintT("VBROW:" \o st3[s] \o "|" \o (IF st3[2] = "Succeeded" THEN "T" ELSE "F")
-                \o "|" \o Decide(s, st3))
-    ELSE TRUE
+Advance == Stuck \/ (\E result \in {"S", "F"}: Work1(result)) \/ LaneEnd
 
-LaneEnd == /\ pc = 3
-           /\ ~runFailed
-           /\ LET st3 == [st EXCEPT ![3] = "Succeeded"]
-                  refuse == \E s \in Steps: Decide(s, st3) = "Refuse"
-                  rearmed == [s \in Steps |->
-                                 IF Decide(s, st3) = "Pending" /\ Consulted(s, st3)
-                                 THEN "Pending"
-                                 ELSE st3[s]]
-              IN /\ Emit(1, st3) /\ Emit(2, st3) /\ Emit(3, st3)
-                 /\ IF refuse
-                    THEN /\ st' = st3
-                         /\ runFailed' = TRUE
-                         /\ unhandledSeen' = unhandledSeen
-                         /\ pc' = 5
-                         /\ cur' = cur
-                    ELSE /\ st' = rearmed
-                         /\ runFailed' = FALSE
-                         /\ unhandledSeen' = unhandledSeen
-                         /\ IF cur < count
-                            THEN /\ cur' = cur + 1
-                                 /\ pc' = 1
-                            ELSE /\ cur' = cur
-                                 /\ pc' = 4
-           /\ UNCHANGED <<count, mode>>
+Next == Advance \/ Crash \/ Over
 
-Terminal == /\ pc \in {4, 5}
-            /\ UNCHANGED vars
-
-Next == Enter \/ Refused \/ Finish \/ Handler \/ LaneEnd \/ Terminal
-
-Spec == Init /\ [][Next]_vars
-             /\ WF_vars(Enter) /\ WF_vars(Finish) /\ WF_vars(Handler) /\ WF_vars(LaneEnd)
+Spec == Init /\ [][Next]_vars /\ WF_vars(Advance)
 
 TypeOK == /\ count \in 1..Items
+          /\ first \in {2, 3}
           /\ cur \in 1..count
-          /\ pc \in Pcs
-          /\ st \in [Steps -> States]
-          /\ mode \in [1..Items -> Modes]
-          /\ runFailed \in BOOLEAN
-          /\ unhandledSeen \in BOOLEAN
+          /\ pc \in Steps \cup {Done}
+          /\ st \in [Steps -> Codes]
+          /\ Len(journal) <= 4 * Items
+          /\ lost \in BOOLEAN
+          /\ unhandled \in BOOLEAN
 
-\* A re-armed lane has no Failed or Running step when the next item starts.
-RearmedLaneClean == (pc = 1 /\ cur > 1) => \A s \in Steps: st[s] \in {"Pending", "Succeeded", "Running"} /\ (st[s] = "Running" => s = 1)
+\* Only a failure that names no handler may end a run, with or without a crash.
+OnlyUnhandledFailuresEndTheRun == lost => unhandled
 
-\* A run fails only if a failure was unhandled.
-RunFailsOnlyUnhandled == runFailed => unhandledSeen
+\* The lane that takes its next item remembers no failure of the item before it.
+NextItemStartsClean == (pc = 1 /\ cur > 1) => \A s \in Steps: st[s] # "F"
 
-Progress == <>(pc \in {4, 5})
+\* A run that is not lost passes every item through the lane end exactly once.
+EveryItemEnds == pc = Done =>
+    Len(SelectSeq(journal, LAMBDA row: row[1] = 4)) = count
+
+Progress == <>(~Running)
+
+\* Replay rows: what the lane end does to every combination of step states.
+Word(states) == states[1] \o states[2] \o states[3] \o states[4]
+Row(h, states) == PrintT("VBROW:" \o ToString(h) \o "|" \o Word(states) \o "|"
+    \o (IF Refused(h, states) THEN "refused" ELSE Word(Rearm(h, states))))
+
+ASSUME \A h \in {2, 3}: \A a, b, c \in Codes: Row(h, <<a, b, c, "S">>)
 
 ====

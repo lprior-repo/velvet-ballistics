@@ -77,7 +77,7 @@ fn validate_run_header_read(
     Ok(())
 }
 
-fn run_from_header_key(key: &[u8]) -> Result<vb_core::RunId, JournalError> {
+pub(crate) fn run_from_header_key(key: &[u8]) -> Result<vb_core::RunId, JournalError> {
     match decode_storage_key(key) {
         Ok(StorageKey::RunHeader { run }) => Ok(run),
         Ok(_) | Err(_) => Err(JournalError::MalformedKeyspaceRow {
@@ -92,7 +92,13 @@ pub(crate) fn decode_scanned_header(
     key: &[u8],
     value: &[u8],
 ) -> Result<RunHeaderRecord, JournalError> {
-    let run = run_from_header_key(key)?;
+    decode_header_of(run_from_header_key(key)?, value)
+}
+
+pub(crate) fn decode_header_of(
+    run: vb_core::RunId,
+    value: &[u8],
+) -> Result<RunHeaderRecord, JournalError> {
     let (envelope, header) = decode_record(
         value,
         MAGIC_INDEX_RECORD,

@@ -62,6 +62,10 @@ impl ShardCommandQueue {
             .unwrap_or(0)
     }
 
+    pub(crate) fn holds_submission_of(&self, run: RunId) -> bool {
+        Self::lock_or_recover(&self.pending_submissions).contains_key(&run)
+    }
+
     pub fn pop(&self) -> Option<ShardCommand> {
         self.pop_queued().map(|queued| queued.command)
     }

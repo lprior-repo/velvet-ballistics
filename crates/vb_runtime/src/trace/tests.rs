@@ -608,7 +608,7 @@ fn trace_ring_capacity_one_accepts_one_rejects_second() {
 }
 
 #[test]
-fn trace_ring_history_only_stores_successfully_pushed_events() {
+fn trace_ring_history_keeps_the_newest_events_while_nobody_drains() {
     let mut ring = TraceRing::new(3);
     for i in 0..5u64 {
         if i < 3 {
@@ -618,12 +618,14 @@ fn trace_ring_history_only_stores_successfully_pushed_events() {
         }
     }
     assert_eq!(ring.dropped(), 2);
-    let snapshot_0 = ring.snapshot_for_run(RunId::new(0), 10);
-    assert_eq!(snapshot_0.len(), 1);
-    let snapshot_2 = ring.snapshot_for_run(RunId::new(2), 10);
-    assert_eq!(snapshot_2.len(), 1);
-    let snapshot_3 = ring.snapshot_for_run(RunId::new(3), 10);
-    assert_eq!(snapshot_3.len(), 0);
+    for i in 0..5u64 {
+        let run = RunId::new(i);
+        let kept = usize::from(i >= 2);
+        assert_eq!(ring.snapshot_for_run(run, 10).len(), kept, "run {i}");
+        let numbers: Vec<u64> = ring.numbered(run).iter().map(|(n, _)| *n).collect();
+        assert_eq!(numbers, vec![i; kept], "run {i}");
+    }
+    assert_eq!(ring.drain().len(), 3);
 }
 
 #[test]

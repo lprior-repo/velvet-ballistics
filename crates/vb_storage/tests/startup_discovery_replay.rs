@@ -1,21 +1,21 @@
 //! Replays the TLC rows of specs/tla/StartupDiscovery.tla through the production
-//! `try_for_each_startup_run_bounded`. Each row names one run per character: H header only,
-//! A accept only, L live, F finished, E event rows without a header,
-//! R failed with its retry checkpoint, N the same run once the next attempt has started.
+//! `try_for_each_startup_run_bounded`. Each row names two runs by one letter each, as the
+//! model lists them, then whether the event keyspace starts with a key that names no run.
 
 use std::num::NonZeroUsize;
 
 use vb_core::{CapabilitySet, RunId, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
-use vb_storage::journal::startup_discovery::StartupDiscoveryError;
+use vb_storage::journal::startup_discovery::{StartupDiscoveryError, StartupRunState};
 use vb_storage::{
-    EventSeq, FjallJournal, JournalError, JournalEvent, RunHeaderRecord, RunInputBinding,
-    RunPolicyPin,
+    EventSeq, FjallJournal, JournalError, JournalEvent, RecordKind, RunHeaderRecord,
+    RunInputBinding, RunPolicyPin,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const FIXTURE: &str = include_str!("fixtures/startup_discovery.txt");
 const BYTE_LIMIT: usize = 1 << 20;
+const MAX_ROWS: usize = 6;
 
 fn digest() -> WorkflowDigest {
     WorkflowDigest::from_bytes([7; 32])
@@ -51,15 +51,6 @@ fn admission(id: u64) -> JournalEvent {
     }
 }
 
-fn finished(id: u64) -> JournalEvent {
-    JournalEvent::RunFinished {
-        run: RunId::new(id),
-        seq: EventSeq::new(2),
-        result: SlotIdx::new(0),
-        attempt: 1,
-    }
-}
-
 fn failed_with_checkpoint(id: u64) -> [JournalEvent; 2] {
     let run = RunId::new(id);
     let payload = vec![1, 2, 3];
@@ -80,76 +71,136 @@ fn failed_with_checkpoint(id: u64) -> [JournalEvent; 2] {
     ]
 }
 
+fn step(id: u64, seq: u64, attempt: u16) -> JournalEvent {
+    JournalEvent::StepStarted {
+        run: RunId::new(id),
+        seq: EventSeq::new(seq),
+        step: StepIdx::ZERO,
+        attempt,
+    }
+}
+
+/// Accept, admission and `steps` started steps, with a header.
+fn build_live(journal: &FjallJournal, id: u64, steps: u64) -> TestResult {
+    journal.put_run_header(&header(id))?;
+    journal.append_strict(&accepted(id))?;
+    journal.append_strict(&admission(id))?;
+    for seq in 2..2 + steps {
+        journal.append_strict(&step(id, seq, 1))?;
+    }
+    Ok(())
+}
+
+fn finish(journal: &FjallJournal, id: u64, seq: u64) -> TestResult {
+    journal.append_strict(&JournalEvent::RunFinished {
+        run: RunId::new(id),
+        seq: EventSeq::new(seq),
+        result: SlotIdx::new(0),
+        attempt: 1,
+    })?;
+    Ok(())
+}
+
+fn damage(journal: &FjallJournal, id: u64) -> TestResult {
+    let (run, seq) = (RunId::new(id), EventSeq::new(1));
+    journal.inject_raw_event(run, seq, RecordKind::RunAdmission, &[0; 8])?;
+    Ok(())
+}
+
 fn build_run(journal: &FjallJournal, id: u64, kind: char) -> TestResult {
     match kind {
         'H' => journal.put_run_header(&header(id))?,
         'A' => journal.append_strict(&accepted(id))?,
-        'L' => {
-            journal.put_run_header(&header(id))?;
+        'E' => {
             journal.append_strict(&accepted(id))?;
             journal.append_strict(&admission(id))?;
         }
+        'L' => build_live(journal, id, 0)?,
+        'B' => build_live(journal, id, 4)?,
         'F' => {
-            journal.put_run_header(&header(id))?;
-            journal.append_strict(&accepted(id))?;
-            journal.append_strict(&admission(id))?;
-            journal.append_strict(&finished(id))?;
+            build_live(journal, id, 0)?;
+            finish(journal, id, 2)?;
+        }
+        'G' => {
+            build_live(journal, id, 4)?;
+            finish(journal, id, 6)?;
         }
         'R' | 'N' => {
-            build_run(journal, id, 'L')?;
+            build_live(journal, id, 0)?;
             for event in failed_with_checkpoint(id) {
                 journal.append_strict(&event)?;
             }
             if kind == 'N' {
-                journal.append_strict(&JournalEvent::StepStarted {
-                    run: RunId::new(id),
-                    seq: EventSeq::new(4),
-                    step: StepIdx::ZERO,
-                    attempt: 2,
-                })?;
+                journal.append_strict(&step(id, 4, 2))?;
             }
         }
-        'E' => {
-            journal.append_strict(&accepted(id))?;
-            journal.append_strict(&admission(id))?;
+        'D' | 'X' => {
+            build_live(journal, id, 0)?;
+            damage(journal, id)?;
+            if kind == 'X' {
+                finish(journal, id, 2)?;
+            }
         }
         other => return Err(format!("unknown run kind {other:?} in fixture").into()),
     }
     Ok(())
 }
 
-fn replay_row(kinds: &str, max_rows: usize, visited_bits: &str, outcome: &str) -> TestResult {
-    let dir = tempfile::tempdir()?;
-    let journal = FjallJournal::open(dir.path(), None)?;
-    for (index, kind) in kinds.chars().enumerate() {
-        build_run(&journal, u64::try_from(index)? + 1, kind)?;
+/// Writes an event row whose key names no run and sorts before every other row.
+fn write_key_without_run(path: &std::path::Path) -> TestResult {
+    let database = fjall::Database::builder(path).open()?;
+    let events = database.keyspace(
+        vb_storage::constants::KEYSPACE_RUN_EVENT,
+        fjall::KeyspaceCreateOptions::default,
+    )?;
+    events.insert([0_u8], [0_u8])?;
+    database.persist(fjall::PersistMode::SyncAll)?;
+    Ok(())
+}
+
+fn letter(state: &StartupRunState) -> char {
+    match state {
+        StartupRunState::Damaged(_) => 'D',
+        StartupRunState::Over => 'O',
+        StartupRunState::TooLarge { .. } => 'B',
+        StartupRunState::NeverAdmitted => 'N',
+        StartupRunState::Live => 'L',
     }
-    let mut visited = Vec::new();
+}
+
+fn replay_row(kinds: &str, bad_key: &str, reported: &str, end: &str) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    {
+        let journal = FjallJournal::open(dir.path(), None)?;
+        for (id, kind) in (1..).zip(kinds.chars()) {
+            build_run(&journal, id, kind)?;
+        }
+    }
+    if bad_key == "1" {
+        write_key_without_run(dir.path())?;
+    }
+    let journal = FjallJournal::open(dir.path(), None)?;
+    let mut seen = vec!['-'; 2];
     let result = journal.try_for_each_startup_run_bounded(
-        NonZeroUsize::new(max_rows).ok_or("row limit must be nonzero")?,
+        NonZeroUsize::new(MAX_ROWS).ok_or("row limit must be nonzero")?,
         NonZeroUsize::new(BYTE_LIMIT).ok_or("byte limit must be nonzero")?,
-        |run| {
-            visited.push(run.get());
+        |found| {
+            let place = usize::try_from(found.run.get() - 1).unwrap_or(usize::MAX);
+            if let Some(slot) = seen.get_mut(place) {
+                *slot = letter(&found.state);
+            }
             Ok::<(), JournalError>(())
         },
     );
-    let actual = match result {
+    let actual_end = match result {
         Ok(()) => "K",
-        Err(StartupDiscoveryError::RowLimitExceeded { limit }) if limit == max_rows => "R",
+        Err(StartupDiscoveryError::Storage(JournalError::MalformedKeyspaceRow { .. })) => "S",
         Err(other) => return Err(format!("{kinds}: unexpected error {other}").into()),
     };
-    if actual != outcome {
-        return Err(format!("{kinds}|{max_rows}: outcome {actual}, TLC says {outcome}").into());
-    }
-    let expected: Vec<u64> = visited_bits
-        .chars()
-        .enumerate()
-        .filter(|(_, bit)| *bit == '1')
-        .map(|(index, _)| u64::try_from(index).map(|i| i + 1))
-        .collect::<Result<_, _>>()?;
-    if visited != expected {
+    let seen: String = seen.into_iter().collect();
+    if (seen.as_str(), actual_end) != (reported, end) {
         return Err(
-            format!("{kinds}|{max_rows}: visited {visited:?}, TLC says {expected:?}").into(),
+            format!("{kinds}|{bad_key}: {seen}|{actual_end}, TLC says {reported}|{end}").into(),
         );
     }
     Ok(())
@@ -160,14 +211,14 @@ fn startup_discovery_matches_every_tlc_row() -> TestResult {
     let mut rows = 0usize;
     for line in FIXTURE.lines() {
         let fields: Vec<&str> = line.split('|').collect();
-        let [kinds, max_rows, visited, outcome] = fields.as_slice() else {
+        let [kinds, bad_key, reported, end] = fields.as_slice() else {
             return Err(format!("malformed fixture row {line:?}").into());
         };
-        replay_row(kinds, max_rows.parse()?, visited, outcome)?;
+        replay_row(kinds, bad_key, reported, end)?;
         rows = rows.checked_add(1).ok_or("row count overflow")?;
     }
-    if rows != 343 {
-        return Err(format!("fixture must hold all 343 TLC rows, found {rows}").into());
+    if rows != 242 {
+        return Err(format!("fixture must hold all 242 TLC rows, found {rows}").into());
     }
     Ok(())
 }

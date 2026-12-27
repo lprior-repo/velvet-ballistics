@@ -1,123 +1,193 @@
 use super::*;
 use crate::run_compiled_runtime::secret_presence::AvailableNames;
 use startup_policy::{RunOutcome, StartupStep};
-use vb_runtime::RuntimeError;
-use vb_storage::journal::startup_discovery::StartupDiscoveryError;
+use vb_core::RunId;
+use vb_runtime::{RecoveryFault, RuntimeError};
+use vb_storage::journal::startup_discovery::{StartupDiscoveryError, StartupRun, StartupRunState};
 
 #[path = "startup_policy.rs"]
 mod startup_policy;
+#[path = "startup_waiting.rs"]
+mod startup_waiting;
+pub(super) use startup_waiting::WaitingRuns;
+use startup_waiting::{StoredRun, WAITING_RUN_LIMIT};
 
-pub(super) const STARTUP_ENCODED_BYTE_SCAN_LIMIT: usize = 67_108_864;
+/// The most encoded bytes that one stored run may have to be resumed. There is no
+/// limit for all runs together, because they are read one by one.
+const RUN_ENCODED_BYTE_LIMIT: usize = 67_108_864;
 
-/// A run left in the journal exactly as it was because it cannot be resumed.
+/// A run left in the journal exactly as it is because it cannot be resumed.
 #[derive(Debug)]
 pub(super) struct SetAsideRun {
-    pub(super) run: vb_core::RunId,
+    pub(super) run: RunId,
     pub(super) reason: RuntimeError,
+}
+
+impl SetAsideRun {
+    /// The reason in words. A record that does not decode came from a read, although
+    /// the runtime carries every storage error as a failed append.
+    pub(super) fn cause(&self) -> String {
+        match &self.reason {
+            RuntimeError::StorageJournalAppend { source } => {
+                format!("a stored record cannot be used: {source}")
+            }
+            other => other.to_string(),
+        }
+    }
 }
 
 #[derive(Default)]
 pub(super) struct StartupReport {
     pub(super) available_names: AvailableNames,
     pub(super) set_aside: Vec<SetAsideRun>,
-    pub(super) expired: Vec<vb_core::RunId>,
+    pub(super) expired: Vec<RunId>,
+    /// Sound runs that the engine had no place for.
+    pub(super) waiting: WaitingRuns,
+}
+
+impl StartupReport {
+    fn set_aside(&mut self, run: RunId, reason: RuntimeError) {
+        self.set_aside.push(SetAsideRun { run, reason });
+    }
+
+    /// Hands over what happened since the last call, for printing.
+    pub(super) fn take_news(&mut self) -> (Vec<RunId>, Vec<SetAsideRun>) {
+        (
+            std::mem::take(&mut self.expired),
+            std::mem::take(&mut self.set_aside),
+        )
+    }
+}
+
+/// What every recovery works on: the store, the engine and the secrets it may use.
+pub(super) struct Recovery<'a> {
+    pub(super) service: &'a IpcJournalService,
+    pub(super) runtime: &'a mut vb_runtime::runtime::Runtime,
+    pub(super) names: &'a mut AvailableNames,
 }
 
 pub(super) fn recover_startup(
     service: &IpcJournalService,
     runtime: &mut vb_runtime::runtime::Runtime,
-    max_rows: usize,
+    max_rows_per_run: usize,
 ) -> Result<StartupReport, StartupDiscoveryError<RuntimeError>> {
     let mut report = StartupReport::default();
-    let limit = NonZeroUsize::new(max_rows).ok_or(StartupDiscoveryError::InvalidLimit)?;
+    let mut names = AvailableNames::default();
+    let mut recovery = Recovery {
+        service,
+        runtime,
+        names: &mut names,
+    };
     service.journal.try_for_each_startup_run_bounded(
-        limit,
-        NonZeroUsize::new(STARTUP_ENCODED_BYTE_SCAN_LIMIT)
-            .ok_or(StartupDiscoveryError::InvalidLimit)?,
-        |run| recover_one(service, runtime, run, &mut report),
+        NonZeroUsize::new(max_rows_per_run).unwrap_or(NonZeroUsize::MIN),
+        NonZeroUsize::new(RUN_ENCODED_BYTE_LIMIT).unwrap_or(NonZeroUsize::MIN),
+        |found| recovery.recover_found(found, &mut report),
     )?;
+    report.waiting.watch(recovery.runtime.occupancy());
+    report.available_names = names;
     Ok(report)
 }
 
-fn recover_one(
-    service: &IpcJournalService,
-    runtime: &mut vb_runtime::runtime::Runtime,
-    run: vb_core::RunId,
-    report: &mut StartupReport,
-) -> Result<(), RuntimeError> {
-    let before = service.journal.events_for_run_full(run)?;
-    if let Some(admission) = vb_runtime::recovery::hydrate_run_admission_from_events(&before) {
-        report.available_names.install_stored(
-            runtime,
-            Arc::clone(&service.journal),
-            admission.artifact_digest(),
-        );
+impl Recovery<'_> {
+    fn recover_found(
+        &mut self,
+        found: StartupRun,
+        report: &mut StartupReport,
+    ) -> Result<(), RuntimeError> {
+        let run = found.run;
+        let reason = match found.state {
+            StartupRunState::Over => return Ok(()),
+            StartupRunState::Live | StartupRunState::NeverAdmitted => {
+                let artifact = found.admission.map(|admission| admission.artifact);
+                return self.recover_one(StoredRun { run, artifact }, report);
+            }
+            StartupRunState::Damaged(error) => format!("a stored row cannot be read: {error}"),
+            StartupRunState::TooLarge {
+                rows,
+                encoded_bytes,
+            } => format!("{rows} rows with {encoded_bytes} bytes are more than one run may have"),
+        };
+        report.set_aside(run, RuntimeError::Recovery { error: reason });
+        Ok(())
     }
-    let result = resume_one(service, runtime, run);
-    let outcome = classify(&result);
-    let unchanged = match outcome {
-        RunOutcome::Expired | RunOutcome::Refused => {
-            !holds(runtime, run)? && service.journal.events_for_run_full(run)? == before
-        }
-        RunOutcome::Resumed | RunOutcome::AlreadyTerminal | RunOutcome::Broken => false,
-    };
-    match (startup_policy::next(outcome, unchanged), result) {
-        (StartupStep::Next, _) => Ok(()),
-        (StartupStep::FailRun, _) => {
-            fail_expired(service, run, &before)?;
-            report.expired.push(run);
-            Ok(())
-        }
-        (StartupStep::SetAside, Err(reason)) => {
-            report.set_aside.push(SetAsideRun { run, reason });
-            Ok(())
-        }
-        (StartupStep::SetAside | StartupStep::Stop, result) => result,
-    }
-}
 
-/// A refused run that the engine still holds was only half refused.
-fn holds(
-    runtime: &vb_runtime::runtime::Runtime,
-    run: vb_core::RunId,
-) -> Result<bool, RuntimeError> {
-    Ok(matches!(
-        runtime.snapshot_run(run, 0)?,
-        vb_runtime::shard::InspectResponse::Found(_)
-    ))
-}
-
-fn resume_one(
-    service: &IpcJournalService,
-    runtime: &mut vb_runtime::runtime::Runtime,
-    run: vb_core::RunId,
-) -> Result<(), RuntimeError> {
-    runtime.recover_and_resume(run)?;
-    if !runtime.tick_all()? {
-        return Err(RuntimeError::ShutdownInProgress);
+    /// Recovers one run and settles whatever that comes to. An error means that
+    /// the store or the engine is unusable, whichever run is asked for.
+    fn recover_one(
+        &mut self,
+        stored: StoredRun,
+        report: &mut StartupReport,
+    ) -> Result<(), RuntimeError> {
+        let result = self.try_recover(stored);
+        // What the run wrote is durable before the next run needs the queue.
+        self.service.flush_startup_journal()?;
+        let can_wait = report.waiting.len() < WAITING_RUN_LIMIT;
+        match (startup_policy::next(classify(&result), can_wait), result) {
+            (StartupStep::Stop, result) => return result,
+            (StartupStep::FailRun, _) => {
+                fail_expired(self.service, stored.run)?;
+                report.expired.push(stored.run);
+            }
+            (StartupStep::Wait, _) => report.waiting.push(stored),
+            (StartupStep::SetAside, Err(reason)) => report.set_aside(stored.run, reason),
+            (StartupStep::Next | StartupStep::SetAside, _) => {}
+        }
+        Ok(())
     }
-    service.flush_startup_journal()
+
+    fn try_recover(&mut self, stored: StoredRun) -> Result<(), RuntimeError> {
+        if !self.runtime.has_place_for(stored.run)? {
+            return Err(RuntimeError::ActiveRunCapacityExceeded {
+                capacity: self.runtime.occupancy().runs,
+            });
+        }
+        if let Some(artifact) = stored.artifact {
+            let journal = Arc::clone(&self.service.journal);
+            self.names.install_stored(self.runtime, journal, artifact);
+        }
+        self.runtime.recover_stored_run(stored.run)
+    }
+
+    /// Tries to give one waiting run a place. The serve loop calls this every turn.
+    pub(super) fn recover_waiting(
+        &mut self,
+        report: &mut StartupReport,
+    ) -> Result<(), RuntimeError> {
+        report.waiting.watch(self.runtime.occupancy());
+        let Some(run) = report.waiting.next_run() else {
+            return Ok(());
+        };
+        if !self.runtime.has_place_for(run)? {
+            return Ok(());
+        }
+        match report.waiting.take_next() {
+            Some(stored) => self.recover_one(stored, report),
+            None => Ok(()),
+        }
+    }
 }
 
 fn classify(result: &Result<(), RuntimeError>) -> RunOutcome {
-    match result {
-        Ok(()) => RunOutcome::Resumed,
-        Err(RuntimeError::RecoveryCannotResume { reason }) => match reason.as_str() {
+    let Err(error) = result else {
+        return RunOutcome::Resumed;
+    };
+    if let RuntimeError::RecoveryCannotResume { reason } = error {
+        return match reason.as_str() {
             "terminal_state" => RunOutcome::AlreadyTerminal,
             "run_lifetime_expired" => RunOutcome::Expired,
             _ => RunOutcome::Refused,
-        },
-        Err(error) if error.is_run_recovery_refusal() => RunOutcome::Refused,
-        Err(_) => RunOutcome::Broken,
+        };
+    }
+    match error.recovery_fault() {
+        RecoveryFault::Run => RunOutcome::Refused,
+        RecoveryFault::Capacity => RunOutcome::NoPlace,
+        RecoveryFault::Engine => RunOutcome::Broken,
     }
 }
 
 /// Ends an overdue run the way a running server would have.
-fn fail_expired(
-    service: &IpcJournalService,
-    run: vb_core::RunId,
-    events: &[vb_storage::JournalEvent],
-) -> Result<(), RuntimeError> {
+fn fail_expired(service: &IpcJournalService, run: RunId) -> Result<(), RuntimeError> {
+    let events = service.journal.events_for_run_full(run)?;
     let last = events.last().ok_or(RuntimeError::RunNotFound)?;
     let seq = last
         .seq()
@@ -130,7 +200,7 @@ fn fail_expired(
         .append_strict(&vb_storage::JournalEvent::RunFailedEvent {
             run,
             seq,
-            attempt: velvet_ballistics::lifecycle::current_attempt(events),
+            attempt: vb_runtime::recovery::current_run_attempt(&events),
         })?;
     Ok(())
 }

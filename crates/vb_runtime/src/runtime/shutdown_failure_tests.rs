@@ -5,7 +5,7 @@ use crate::{RuntimeError, RuntimeResult};
 use std::num::NonZeroUsize;
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use vb_core::RunId;
 use vb_storage::{EventSeq, JournalEvent, JournalWriterFlushReport};
@@ -13,6 +13,8 @@ use vb_storage::{EventSeq, JournalEvent, JournalWriterFlushReport};
 struct FailShutdownPortOnce {
     inner: QueuedStorageRuntimeJournal,
     fail: AtomicBool,
+    /// Write-outs that still succeed before the one that is refused.
+    write_outs: AtomicUsize,
 }
 
 impl RuntimeJournal for FailShutdownPortOnce {
@@ -54,6 +56,14 @@ impl RuntimeJournal for FailShutdownPortOnce {
     ) -> RuntimeResult<JournalEvent> {
         self.inner.convert_to_storage_event(event, seq)
     }
+    fn write_out_queued(&self) -> RuntimeResult<JournalWriterFlushReport> {
+        if self.write_outs.fetch_sub(1, Ordering::SeqCst) == 0 {
+            return Err(RuntimeError::from(
+                vb_storage::JournalError::StrictDurabilityFailed,
+            ));
+        }
+        self.inner.write_out_queued()
+    }
     fn drain_for_shutdown(&self) -> RuntimeResult<JournalWriterFlushReport> {
         if self.fail.swap(false, Ordering::SeqCst) {
             return Err(RuntimeError::from(
@@ -72,6 +82,7 @@ fn journal_port_failure_preserves_timer_then_retry_drains_actual_fjall_queue()
     let port = Arc::new(FailShutdownPortOnce {
         inner: QueuedStorageRuntimeJournal::journaled(journal.clone(), queue.clone()),
         fail: AtomicBool::new(true),
+        write_outs: AtomicUsize::new(usize::MAX),
     });
     let config = crate::shard::ShardConfig {
         policy: vb_core::policy::RuntimePolicy::Journaled,
@@ -214,7 +225,9 @@ fn shard_failure_reports_completed_prefix_and_keeps_other_timer_authorities()
     proptest::prop_assert_eq!(failure.remaining().pending_timer_count(), 1);
     proptest::prop_assert_eq!(failure.remaining().command_queue_depth(), 0);
     proptest::prop_assert_eq!(&runtime.pending_boundary_snapshot(64), failure.remaining());
-    proptest::prop_assert!(queue.pending_profile_counts()?.journaled > 0);
+    // The rows queued before the failing command were written out to make room for it.
+    proptest::prop_assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+    proptest::prop_assert!(journal.events_for_run(RunId::new(760))?.len() > 1);
     Ok(())
 }
 
@@ -314,4 +327,172 @@ fn quota_release_failure_preserves_pending_timer_authority() -> proptest::test_r
     proptest::prop_assert_eq!(failure.remaining(), &before);
     proptest::prop_assert_eq!(runtime.pending_boundary_snapshot(64), before);
     Ok(())
+}
+
+mod drain_model {
+    use super::*;
+
+    type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
+    const ROOM: usize = 2;
+    /// Rows of another run that leave exactly `ROOM` places in the journal queue.
+    const FILLER: usize = 62;
+    const OTHER: RunId = RunId::new(800);
+
+    struct Drain {
+        _dir: tempfile::TempDir,
+        journal: Arc<vb_storage::FjallJournal>,
+        port: Arc<FailShutdownPortOnce>,
+        runtime: Runtime,
+        cancelled: Vec<RunId>,
+        baseline: usize,
+    }
+
+    impl Drain {
+        /// A runtime whose journal queue holds `used` of its `ROOM` free places and
+        /// whose accepted commands each write as many rows as their digit says.
+        fn new(used: usize, commands: &str) -> Check<Self> {
+            let dir = tempfile::tempdir()?;
+            let journal = Arc::new(vb_storage::FjallJournal::open(dir.path(), None)?);
+            let limits = vb_storage::StorageLimits::DEFAULT;
+            let queue = Arc::new(vb_storage::JournalWriterQueue::new(
+                FILLER + ROOM,
+                64,
+                limits,
+            )?);
+            let port = Arc::new(FailShutdownPortOnce {
+                inner: QueuedStorageRuntimeJournal::journaled(journal.clone(), queue.clone()),
+                fail: AtomicBool::new(false),
+                write_outs: AtomicUsize::new(usize::MAX),
+            });
+            let config = crate::shard::ShardConfig {
+                policy: vb_core::policy::RuntimePolicy::Journaled,
+                ..Default::default()
+            };
+            let mut drain = Self {
+                _dir: dir,
+                runtime: Runtime::new(NonZeroUsize::MIN, config, port.clone())?,
+                journal,
+                port,
+                cancelled: Vec::new(),
+                baseline: 0,
+            };
+            let queued = drain.suspend_runs(commands)?;
+            queue.drain_all(&drain.journal)?;
+            drain.baseline = drain.stored()?;
+            for run in queued {
+                match run {
+                    Some(run) => drain.runtime.cancel_run_from_ipc(run)?,
+                    None => drain.runtime.inspect_run(OTHER, 0)?,
+                }
+            }
+            for seq in 0..FILLER + used {
+                queue.enqueue_journaled(JournalEvent::RunAccepted {
+                    run: OTHER,
+                    seq: EventSeq::new(u64::try_from(seq)?),
+                    workflow: vb_core::WorkflowDigest::from_bytes([75; 32]),
+                })?;
+            }
+            Ok(drain)
+        }
+
+        /// Cancelling a waiting run writes one row, and one with an action two.
+        /// An inspection writes nothing and needs no run.
+        fn suspend_runs(&mut self, commands: &str) -> Check<Vec<Option<RunId>>> {
+            let mut queued = Vec::new();
+            for (index, rows) in commands.chars().enumerate() {
+                let run = RunId::new(801 + u64::try_from(index)?);
+                match rows {
+                    '0' => {
+                        queued.push(None);
+                        continue;
+                    }
+                    '1' => {
+                        let workflow = waiting_workflow()?;
+                        accept_workflow(&self.journal, &workflow, &[])?;
+                        self.runtime.submit_direct(run, workflow)?;
+                    }
+                    '2' => submit_action(&self.runtime, &self.journal, run)?,
+                    other => return Err(other.to_string().into()),
+                }
+                assert!(self.runtime.tick_all()?);
+                self.port.inner.drain_all()?;
+                self.cancelled.push(run);
+                queued.push(Some(run));
+            }
+            Ok(queued)
+        }
+
+        fn stored(&self) -> Check<usize> {
+            let mut rows = self.journal.events_for_run(OTHER)?.len();
+            for run in &self.cancelled {
+                rows += self.journal.events_for_run(*run)?.len();
+            }
+            Ok(rows - self.baseline)
+        }
+
+        fn finish(mut self, before: usize, [applied, stored]: [usize; 2]) -> Check {
+            let report = self.runtime.shutdown_graceful()?;
+            assert_eq!(before + report.commands_drained(), applied);
+            assert_eq!(report.remaining().command_queue_depth(), 0);
+            assert_eq!(report.remaining().active_run_count(), 0);
+            assert_eq!(self.stored()?, FILLER + stored);
+            for run in &self.cancelled {
+                let last = self.journal.events_for_run(*run)?.pop();
+                assert!(
+                    matches!(last, Some(JournalEvent::RunCancelled { .. })),
+                    "accepted cancel of {run:?} was lost: {last:?}"
+                );
+            }
+            Ok(())
+        }
+
+        /// The write-out before command number `applied` is refused.
+        fn fail(&mut self, applied: usize, stored: usize, left: usize) -> Check {
+            self.port.write_outs.store(applied, Ordering::SeqCst);
+            let failure = self
+                .runtime
+                .shutdown_graceful()
+                .err()
+                .ok_or("the refused write-out must fail the shutdown")?;
+            assert_eq!(failure.phase(), ShutdownPhase::ShardDrain { shard: 0 });
+            assert_eq!(failure.remaining().command_queue_depth(), left);
+            let filler = if applied == 0 { 0 } else { FILLER };
+            assert_eq!(self.stored()?, filler + stored);
+            assert_eq!(self.runtime.tick_all(), Ok(false), "the shard has stopped");
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn shutdown_drain_replays_every_tlc_ending() -> Check {
+        let rows = include_str!("../../tests/fixtures/shutdown_drain.txt")
+            .lines()
+            .map(|line| {
+                let row: [&str; 7] = line
+                    .split('|')
+                    .collect::<Vec<_>>()
+                    .try_into()
+                    .map_err(|_| line.to_owned())?;
+                Ok(row)
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let mut failures = 0;
+        for [used, commands, faults, ending, applied, stored, left] in &rows {
+            let (applied, stored) = (applied.parse()?, stored.parse()?);
+            let mut drain = Drain::new(used.parse()?, commands)?;
+            if *ending == "Failed" {
+                drain.fail(applied, stored, left.parse()?)?;
+                let stopped = rows
+                    .iter()
+                    .find(|row| row[0] == *used && row[1] == *commands && row[3] == "Stopped")
+                    .ok_or("missing stop")?;
+                drain.finish(applied, [stopped[4].parse()?, stopped[5].parse()?])?;
+                failures += 1;
+            } else if *faults == "0" {
+                drain.finish(0, [applied, stored])?;
+            }
+        }
+        assert_eq!((rows.len(), failures), (111, 42));
+        Ok(())
+    }
 }

@@ -1,65 +1,53 @@
 #[path = "../../crates/vb_storage/src/journal/startup_discovery/decision.rs"]
 mod decision;
 
+use decision::{RowsVerdict, judge};
 use vstd::prelude::*;
 
 verus! {
 
-use decision::charges_live;
-
-/// Rows of the runs that are admitted and unfinished, over the first `n` runs.
-pub open spec fn spec_charged(
-    rows: Seq<u64>,
-    admitted: Seq<bool>,
-    terminal: Seq<bool>,
-    n: int,
-) -> int
-    decreases n,
-{
-    if n <= 0 {
-        0
-    } else {
-        spec_charged(rows, admitted, terminal, n - 1)
-            + if admitted[n - 1] && !terminal[n - 1] { rows[n - 1] as int } else { 0int }
-    }
+/// What the rows of one stored run say, as startup discovery reads them.
+pub struct Facts {
+    pub damaged: bool,
+    pub over: bool,
+    pub admitted: bool,
+    pub rows: u64,
 }
 
-/// Folds a list of runs into the live-budget charge.
-pub fn charged_total(rows: &[u64], admitted: &[bool], terminal: &[bool]) -> (total: u64)
-    requires
-        rows.len() == admitted.len(),
-        rows.len() == terminal.len(),
-        rows.len() <= 1000,
-        forall|j: int| 0 <= j < rows.len() ==> rows[j] <= 1000,
+pub open spec fn healthy(facts: Facts, limit: u64) -> bool {
+    !facts.damaged && !facts.over && facts.admitted && facts.rows <= limit
+}
+
+/// Counts the runs that startup hands on as live. It is the number of healthy
+/// runs, so no run costs another one its place, however large or damaged it is.
+pub fn live_runs(runs: &[Facts], limit: u64) -> (live: Vec<bool>)
     ensures
-        total as int == spec_charged(rows@, admitted@, terminal@, rows.len() as int),
+        live@.len() == runs@.len(),
+        forall|i: int| 0 <= i < runs@.len() ==> #[trigger] live@[i] == healthy(runs@[i], limit),
 {
-    let mut total: u64 = 0;
+    let mut live: Vec<bool> = Vec::new();
     let mut i: usize = 0;
-    while i < rows.len()
+    while i < runs.len()
         invariant
-            rows.len() == admitted.len(),
-            rows.len() == terminal.len(),
-            rows.len() <= 1000,
-            forall|j: int| 0 <= j < rows.len() ==> rows[j] <= 1000,
-            0 <= i <= rows.len(),
-            total as int == spec_charged(rows@, admitted@, terminal@, i as int),
-            total as int <= 1000 * (i as int),
-        decreases rows.len() - i,
+            i <= runs@.len(),
+            live@.len() == i,
+            forall|j: int| 0 <= j < i ==> #[trigger] live@[j] == healthy(runs@[j], limit),
+        decreases runs@.len() - i,
     {
-        if charges_live(admitted[i], terminal[i]) {
-            total = total + rows[i];
-        }
-        i = i + 1;
+        let run = &runs[i];
+        let verdict = judge(run.damaged, run.over, run.rows <= limit, run.admitted);
+        live.push(matches!(verdict, RowsVerdict::Live));
+        i += 1;
     }
-    total
+    live
 }
 
-pub fn charges_live_budget(admitted: bool, terminal: bool) -> (out: bool)
-    ensures
-        out == (admitted && !terminal),
+/// A damaged run is never taken for a finished one, and a finished one is never too large.
+pub fn damage_is_seen_first(over: bool, fits: bool, admitted: bool)
 {
-    charges_live(admitted, terminal)
+    let damaged = judge(true, over, fits, admitted);
+    let finished = judge(false, true, fits, admitted);
+    assert(damaged == RowsVerdict::Damaged && finished == RowsVerdict::Over);
 }
 
 } // verus!

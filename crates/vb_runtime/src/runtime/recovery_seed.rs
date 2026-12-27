@@ -23,11 +23,15 @@ impl Runtime {
         if let Some(evidence) = Self::recover_complete_scalar_seed(events, workflow)? {
             return Ok(evidence);
         }
+        if let Some(evidence) = Self::recover_between_steps(events, workflow, retained_inputs)? {
+            return Ok(evidence);
+        }
         let seed = Self::recover_summary_seed(events, workflow, retained_inputs)?;
         Ok(RecoveredSeedEvidence {
             seed,
             complete_frame: None,
             summary_counters: None,
+            run_attempt: NonZeroU16::MIN,
             recovered_store: None,
         })
     }
@@ -69,6 +73,7 @@ impl Runtime {
                 seed: replay.seed().clone(),
                 complete_frame: Some(replay.into_frame()),
                 summary_counters: None,
+                run_attempt: NonZeroU16::MIN,
                 recovered_store: None,
             })
         })
@@ -135,6 +140,7 @@ impl Runtime {
             boundary,
             complete_frame: evidence.complete_frame,
             summary_counters: evidence.summary_counters,
+            run_attempt: evidence.run_attempt,
             recovered_store: evidence.recovered_store,
         };
         Self::product_from_recovered_context(context, &retained_inputs)
@@ -179,7 +185,14 @@ impl Runtime {
         if context.complete_frame.is_none() && context.summary_counters.is_none() {
             return Some("execution_accounting_unproven");
         }
-        context.prefix.events.iter().any(|event| matches!(event, vb_storage::JournalEvent::StepStarted { attempt, .. } if *attempt > 1)).then_some("run_attempt_restore_unproven")
+        let proven = context.run_attempt.get();
+        let started = |event: &vb_storage::JournalEvent| matches!(event, vb_storage::JournalEvent::StepStarted { attempt, .. } if *attempt > proven);
+        context
+            .prefix
+            .events
+            .iter()
+            .any(started)
+            .then_some("run_attempt_restore_unproven")
     }
 
     fn hydrate_recovered_collect_states(
@@ -197,36 +210,50 @@ impl Runtime {
         product: crate::recovery::ResumableRecoveryProduct,
     ) -> RuntimeResult<()> {
         let run = product.run_id();
+        let command = self.recover_command(product, PolicyAuthority::Runtime)?;
+        self.shard_for(run)?.enqueue(ShardCommand::Recover {
+            command: Box::new(command),
+        })
+    }
+
+    fn recover_command(
+        &self,
+        product: crate::recovery::ResumableRecoveryProduct,
+        authority: PolicyAuthority,
+    ) -> RuntimeResult<crate::shard::types::RecoverRunCommand> {
         let mut command = product.into_recover_command();
-        let shard = self.shard_for(run)?;
+        let admitted = command.admitted_policy().unwrap_or(self.policy);
+        let policy = authority.policy(self.policy, admitted);
+        command.policy = Some(policy);
         if command.retry_checkpoint.is_none() {
             let recovered = self.load_recovery_artifact_and_workflow(
                 self.recovery_storage_journal()?,
                 command.artifact_digest,
+                policy,
             )?;
             if recovered.workflow.digest() != command.workflow_digest {
                 return Err(RuntimeError::Recovery {
                     error: String::from("recovery workflow identity mismatch"),
                 });
             }
-            shard.initialize_secret_frame(&recovered.workflow, &mut command.frame)?;
+            self.shard_for(command.run)?
+                .initialize_secret_frame(&recovered.workflow, &mut command.frame)?;
         }
-        shard.enqueue(ShardCommand::Recover {
-            command: Box::new(command),
-        })
+        Ok(command)
     }
 
     fn load_recovery_artifact_and_workflow(
         &self,
         journal: std::sync::Arc<vb_storage::FjallJournal>,
         artifact_digest: WorkflowDigest,
+        policy: RuntimePolicy,
     ) -> RuntimeResult<RecoveryArtifactWorkflow> {
         let store = crate::admission::StorageArtifactStore::with_catalog(
             journal,
             self.journal.executor_catalog(),
         );
         let artifact = load_recovery_artifact(&store, artifact_digest)?;
-        let workflow = verify_recovery_artifact(&store, &artifact, self.policy)?;
+        let workflow = verify_recovery_artifact(&store, &artifact, policy)?;
         Ok(RecoveryArtifactWorkflow { artifact, workflow })
     }
 }
@@ -237,12 +264,17 @@ fn load_recovery_artifact(
 ) -> RuntimeResult<vb_storage::AcceptedArtifact> {
     store
         .load_accepted_artifact(artifact_digest)
-        .map_err(|error| RuntimeError::RecoveryCannotResume {
-            reason: match error {
-                crate::admission::ArtifactEnvelopeError::ArtifactNotFound { .. } => {
-                    String::from("artifact_missing")
+        .map_err(|error| match error {
+            crate::admission::ArtifactEnvelopeError::StoreUnreadable { source, .. } => {
+                source.into()
+            }
+            crate::admission::ArtifactEnvelopeError::ArtifactNotFound { .. } => {
+                RuntimeError::RecoveryCannotResume {
+                    reason: String::from("artifact_missing"),
                 }
-                _ => String::from("artifact_decode_failed"),
+            }
+            _ => RuntimeError::RecoveryCannotResume {
+                reason: String::from("artifact_decode_failed"),
             },
         })
 }

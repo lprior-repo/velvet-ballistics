@@ -173,14 +173,14 @@ Command(c) == /\ UNCHANGED live
               /\ PrintT(<<layer,owner,live,c,IF Allowed(live,c) THEN "Ok" ELSE "Invalid",
                           IF live \in {"Completed","Cancelled"} THEN "Terminal" ELSE "Nonterminal">>)
 JournalResult(s,c) ==
-    CASE Allowed(s,c) \/ (s = "Cancelled" /\ c = "Resume") ->
+    CASE Allowed(s,c) ->
             (CASE c = "Cancel" -> "AppendRunCancelled"
                [] c = "Resume" -> "AppendRunResumed"
                [] c = "Retry" -> "AppendRunRetried"
                [] c = "Answer" -> "AppendRunAnswered")
       [] <<s,c>> \in {<<"Cancelled","Cancel">>, <<"Active","Resume">>,
                       <<"Active","Retry">>, <<"Completed","Answer">>} -> "Duplicate"
-      [] (s = "Completed" /\ c # "Answer") \/ (s = "Cancelled" /\ c \in {"Retry","Answer"})
+      [] (s = "Completed" /\ c # "Answer") \/ (s = "Cancelled" /\ c \in {"Retry","Answer","Resume"})
          \/ (s \in {"Active","Failed"} /\ c = "Answer") -> "Stale"
       [] OTHER -> "Invalid"
 JournalNext(s,r) == CASE r = "AppendRunCancelled" -> "Cancelled"

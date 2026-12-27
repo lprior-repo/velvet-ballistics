@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 use super::{IpcServer, IpcServerError, WorkflowResolver};
-use mio::net::UnixListener;
+use mio::unix::SourceFd;
 use mio::{Events, Interest, Poll, Token};
 use std::collections::HashMap;
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
+use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::time::Duration;
 use vb_runtime::runtime::Runtime;
@@ -115,7 +117,7 @@ fn try_remove_stale_socket(socket_path: &Path) -> bool {
 
 fn bind_listener(socket_path: &Path) -> Result<(UnixListener, Poll), IpcServerError> {
     validate_socket_parent(socket_path)?;
-    let mut listener = match UnixListener::bind(socket_path) {
+    let listener = match UnixListener::bind(socket_path) {
         Ok(listener) => listener,
         Err(source)
             if source.kind() == std::io::ErrorKind::AddrInUse
@@ -127,7 +129,9 @@ fn bind_listener(socket_path: &Path) -> Result<(UnixListener, Poll), IpcServerEr
         }
         Err(source) => return Err(IpcServerError::BindFailed { source }),
     };
-    if let Err(source) = tighten_socket_permissions(socket_path) {
+    if let Err(source) =
+        tighten_socket_permissions(socket_path).and_then(|()| listener.set_nonblocking(true))
+    {
         drop(listener);
         remove_socket_file(socket_path);
         return Err(IpcServerError::BindFailed { source });
@@ -140,10 +144,11 @@ fn bind_listener(socket_path: &Path) -> Result<(UnixListener, Poll), IpcServerEr
             return Err(IpcServerError::PollFailed { source });
         }
     };
-    if let Err(source) = poll
-        .registry()
-        .register(&mut listener, SERVER_TOKEN, Interest::READABLE)
-    {
+    if let Err(source) = poll.registry().register(
+        &mut SourceFd(&listener.as_raw_fd()),
+        SERVER_TOKEN,
+        Interest::READABLE,
+    ) {
         drop(listener);
         remove_socket_file(socket_path);
         return Err(IpcServerError::PollFailed { source });
@@ -179,6 +184,7 @@ impl IpcServer {
             shutdown_requested: false,
             idle_timeout: Self::DEFAULT_IDLE_TIMEOUT,
             rejected_clients: 0,
+            displaced_clients: 0,
             last_client_error: None,
             #[cfg(test)]
             test_poll_result: None,

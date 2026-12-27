@@ -1,7 +1,7 @@
 use crate::limits::YamlLimits;
 use crate::mod_compile_errors::{CompileError, CompileErrors, SourceMark};
 use saphyr::Yaml;
-use saphyr_parser::{Event, Parser, Span, StrInput};
+use saphyr_parser::{Event, Parser, Span};
 use std::collections::HashSet;
 use std::str;
 
@@ -191,47 +191,65 @@ pub(crate) fn single_document<'a>(docs: &'a [Yaml<'a>]) -> Result<&'a Yaml<'a>, 
 
 pub(crate) fn reject_duplicate_mapping_keys(text: &str) -> Result<(), CompileError> {
     let mut parser = Parser::new_from_str(text);
-
+    let mut open: Vec<KeyFrame> = Vec::new();
     while let Some((event, mark)) = parser.next_event().transpose()? {
-        validate_duplicate_keys_in_started_node(event, mark, &mut parser)?;
+        check_key_event(event, mark, &mut open)?;
     }
-
     Ok(())
 }
 
-#[allow(clippy::needless_pass_by_value)]
-pub(super) fn validate_duplicate_keys_in_started_node<'input>(
-    event: Event<'input>,
-    mark: Span,
-    parser: &mut Parser<'input, StrInput<'input>>,
-) -> Result<(), CompileError> {
-    match event {
-        Event::MappingStart(_, _) => validate_duplicate_keys_in_mapping(parser),
-        Event::SequenceStart(_, _) => validate_duplicate_keys_in_sequence(parser),
-        Event::Alias(_) => Err(CompileError::AliasForbidden {
-            mark: SourceMark::from_parser_span(mark),
-        }),
-        _ => Ok(()),
+/// One collection still open during the duplicate-key walk. A mapping keeps the keys it has seen
+/// and whether its next event is a key or a value.
+enum KeyFrame {
+    Sequence,
+    Mapping {
+        seen: HashSet<Box<str>>,
+        expecting_key: bool,
+    },
+}
+
+/// A finished value is the value of the innermost open mapping, if there is one.
+fn finish_value(open: &mut [KeyFrame]) {
+    if let Some(KeyFrame::Mapping { expecting_key, .. }) = open.last_mut() {
+        *expecting_key = true;
     }
 }
 
-pub(super) fn validate_duplicate_keys_in_mapping<'input>(
-    parser: &mut Parser<'input, StrInput<'input>>,
+fn check_key_event(
+    event: Event<'_>,
+    mark: Span,
+    open: &mut Vec<KeyFrame>,
 ) -> Result<(), CompileError> {
-    let mut seen = HashSet::new();
-    loop {
-        let Some((key_event, key_mark)) = parser.next_event().transpose()? else {
-            return Ok(());
-        };
-        if key_event == Event::MappingEnd {
-            return Ok(());
-        }
-        validate_unique_mapping_key(key_event, key_mark, &mut seen)?;
-        let Some((value_event, value_mark)) = parser.next_event().transpose()? else {
-            return Ok(());
-        };
-        validate_duplicate_keys_in_started_node(value_event, value_mark, parser)?;
+    if matches!(event, Event::MappingEnd | Event::SequenceEnd) {
+        open.pop();
+        finish_value(open);
+        return Ok(());
     }
+    if let Some(KeyFrame::Mapping {
+        seen,
+        expecting_key,
+    }) = open.last_mut()
+        && *expecting_key
+    {
+        validate_unique_mapping_key(event, mark, seen)?;
+        *expecting_key = false;
+        return Ok(());
+    }
+    match event {
+        Event::MappingStart(_, _) => open.push(KeyFrame::Mapping {
+            seen: HashSet::new(),
+            expecting_key: true,
+        }),
+        Event::SequenceStart(_, _) => open.push(KeyFrame::Sequence),
+        Event::Alias(_) => {
+            return Err(CompileError::AliasForbidden {
+                mark: SourceMark::from_parser_span(mark),
+            });
+        }
+        Event::Scalar(..) => finish_value(open),
+        _ => {}
+    }
+    Ok(())
 }
 
 pub(super) fn validate_unique_mapping_key(
@@ -248,20 +266,6 @@ pub(super) fn validate_unique_mapping_key(
             key: duplicate,
             mark: SourceMark::from_parser_span(mark),
         })
-    }
-}
-
-pub(super) fn validate_duplicate_keys_in_sequence<'input>(
-    parser: &mut Parser<'input, StrInput<'input>>,
-) -> Result<(), CompileError> {
-    loop {
-        let Some((event, mark)) = parser.next_event().transpose()? else {
-            return Ok(());
-        };
-        if event == Event::SequenceEnd {
-            return Ok(());
-        }
-        validate_duplicate_keys_in_started_node(event, mark, parser)?;
     }
 }
 

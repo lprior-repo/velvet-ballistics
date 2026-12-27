@@ -149,7 +149,7 @@ fn public_cancel_cli_distinguishes_no_ops_from_the_single_durable_cancellation()
             "already terminal (idempotent no-op)",
             false,
         ),
-        ("17", "cancelled", "cancelled", true),
+        ("17", "already_terminal", "already terminal (idempotent no-op)", true),
         (
             "17",
             "already_terminal",
@@ -160,12 +160,10 @@ fn public_cancel_cli_distinguishes_no_ops_from_the_single_durable_cancellation()
         if resume {
             let journal = FjallJournal::open(&db, None)?;
             let timestamp = vb_core::UtcTimestamp::from_timestamp(100, 0).ok_or("clock")?;
-            velvet_ballistics::lifecycle::resume_with_clock(run, &journal, || timestamp)?;
-            expected.push(JournalEvent::RunResumed {
-                run,
-                seq: vb_storage::EventSeq::new(2),
-                timestamp,
-            });
+            check_condition!(
+                velvet_ballistics::lifecycle::resume_with_clock(run, &journal, || timestamp).is_err(),
+                "resume of a cancelled run must be refused"
+            );
         }
         let output = run_cli(&[
             "cancel".as_ref(),
@@ -189,7 +187,7 @@ fn public_cancel_cli_distinguishes_no_ops_from_the_single_durable_cancellation()
         if status == "cancelled" {
             expected.push(JournalEvent::RunCancelled {
                 run,
-                seq: vb_storage::EventSeq::new(if resume { 3 } else { 1 }),
+                seq: vb_storage::EventSeq::new(1),
                 attempt: 1,
                 reason: Some("stop".into()),
             });

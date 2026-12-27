@@ -205,7 +205,7 @@ fn drive_state_without_admitted_budget_drives_to_finish() -> Result<(), String> 
 #[test]
 fn queued_retry_flushes_emitted_prefix_and_resumes_drive() -> TestCaseResult {
     let (journal, _queue, _adapter, shared) =
-        queued_journal_fixture("vb-runtime-retry-watermark-", 16, 4)
+        queued_journal_fixture("vb-runtime-retry-watermark-", 32, 4)
             .map_err(TestCaseError::fail)?;
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
     let run = RunId::new(710);

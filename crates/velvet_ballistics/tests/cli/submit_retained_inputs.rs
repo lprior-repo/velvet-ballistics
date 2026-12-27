@@ -77,7 +77,7 @@ fn execute_retained(
 #[test]
 fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> TestResult {
     let _guard = crate::journal_guard::acquire()?;
-    for mode in ["none", "journaled", "strict"] {
+    for mode in ["journaled", "strict"] {
         for value in [i64::MIN, -7, 0, 41, i64::MAX] {
             let directory = tempfile::tempdir()?;
             let yaml = directory.path().join("workflow.yaml");
@@ -102,67 +102,61 @@ fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> Te
                     [SlotValue::I64(value)]
                 );
                 let events = journal.events_for_run(run)?;
-                if mode == "none" {
-                    check_condition!(events.is_empty());
+                let header = journal.run_header(run)?.ok_or("missing run header")?;
+                let artifact_record = journal
+                    .compiled_ir(retained.artifact_digest())?
+                    .ok_or("missing accepted artifact")?;
+                let artifact: AcceptedArtifact = postcard::from_bytes(&artifact_record.ir)?;
+                let compiled = vb_storage::admission::verify_accepted_artifact(&artifact)?;
+                let policy = if mode == "strict" {
+                    vb_core::RuntimePolicy::Strict
                 } else {
-                    let header = journal.run_header(run)?.ok_or("missing run header")?;
-                    let artifact_record = journal
-                        .compiled_ir(retained.artifact_digest())?
-                        .ok_or("missing accepted artifact")?;
-                    let artifact: AcceptedArtifact = postcard::from_bytes(&artifact_record.ir)?;
-                    let compiled = vb_storage::admission::verify_accepted_artifact(&artifact)?;
-                    let policy = if mode == "strict" {
-                        vb_core::RuntimePolicy::Strict
-                    } else {
-                        vb_core::RuntimePolicy::Journaled
-                    };
-                    check_assert_eq!(
-                        events,
-                        vec![
-                            JournalEvent::RunAccepted {
-                                run,
-                                seq: EventSeq::new(0),
-                                workflow: retained.workflow_digest(),
-                            },
-                            JournalEvent::RunAdmissionBudget {
-                                run,
-                                seq: EventSeq::new(1),
-                                artifact_digest: retained.artifact_digest(),
-                                input_digest: vb_storage::RunInputBinding::Digest(
-                                    retained.input_digest(),
+                    vb_core::RuntimePolicy::Journaled
+                };
+                check_assert_eq!(
+                    events,
+                    vec![
+                        JournalEvent::RunAccepted {
+                            run,
+                            seq: EventSeq::new(0),
+                            workflow: retained.workflow_digest(),
+                        },
+                        JournalEvent::RunAdmissionBudget {
+                            run,
+                            seq: EventSeq::new(1),
+                            artifact_digest: retained.artifact_digest(),
+                            input_digest: vb_storage::RunInputBinding::Digest(
+                                retained.input_digest(),
+                            ),
+                            policy_pin: vb_storage::RunPolicyPin::Pinned(artifact.policy_digest,),
+                            granted_capabilities: vb_core::CapabilitySet::empty(),
+                            policy,
+                            budget: vb_core::AggregateResourceBudget::from_workflow(&compiled,)?,
+                        },
+                        JournalEvent::CompatibilityDecisionEvent {
+                            run,
+                            seq: EventSeq::new(2),
+                            decision: vb_storage::compat::decide_boundary(
+                                vb_storage::compat::artifact_ir_version_inputs(
+                                    artifact.artifact_version,
                                 ),
-                                policy_pin: vb_storage::RunPolicyPin::Pinned(
-                                    artifact.policy_digest,
+                                vb_storage::compat::schema_version_digest(
+                                    artifact.artifact_version,
                                 ),
-                                granted_capabilities: vb_core::CapabilitySet::empty(),
-                                policy,
-                                budget: vb_core::AggregateResourceBudget::from_workflow(&compiled,)?,
-                            },
-                            JournalEvent::CompatibilityDecisionEvent {
-                                run,
-                                seq: EventSeq::new(2),
-                                decision: vb_storage::compat::decide_boundary(
-                                    vb_storage::compat::artifact_ir_version_inputs(
-                                        artifact.artifact_version,
-                                    ),
-                                    vb_storage::compat::schema_version_digest(
-                                        artifact.artifact_version,
-                                    ),
-                                    vb_storage::compat::schema_version_digest(
-                                        vb_storage::compat::CURRENT_IR_VERSION,
-                                    ),
+                                vb_storage::compat::schema_version_digest(
+                                    vb_storage::compat::CURRENT_IR_VERSION,
                                 ),
-                            },
-                            JournalEvent::RunBudgetOriginEvent {
-                                run,
-                                seq: EventSeq::new(3),
-                                started_millis: header.accepted_at_ms,
-                            },
-                        ]
-                    );
-                    let admission = events.get(1).ok_or("missing admission")?;
-                    retained.validate_admission(admission)?;
-                }
+                            ),
+                        },
+                        JournalEvent::RunBudgetOriginEvent {
+                            run,
+                            seq: EventSeq::new(3),
+                            started_millis: header.accepted_at_ms,
+                        },
+                    ]
+                );
+                let admission = events.get(1).ok_or("missing admission")?;
+                retained.validate_admission(admission)?;
                 check_assert_eq!(
                     execute_retained(&journal, run)?,
                     vb_core::engine::EngineSignal::Finished(SlotValue::I64(value), Taint::Clean)
@@ -177,7 +171,7 @@ fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> Te
 fn dangling_arena_input_is_rejected_before_creating_database() -> TestResult {
     let _guard = crate::journal_guard::acquire()?;
     let yaml = INPUT_FINISH.replace("count: number", "count: list<number>");
-    for mode in ["none", "journaled", "strict"] {
+    for mode in ["journaled", "strict"] {
         let directory = tempfile::tempdir()?;
         let workflow = directory.path().join("workflow.yaml");
         let input = directory.path().join("input.bin");

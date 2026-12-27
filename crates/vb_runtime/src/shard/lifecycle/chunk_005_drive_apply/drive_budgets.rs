@@ -49,26 +49,20 @@ impl Shard {
     }
 
     fn apply_lifetime_expiry(&mut self, run: RunId, limit: u64) -> RuntimeResult<()> {
-        if !self.run_state_contains(run) {
-            return Err(RuntimeError::RunNotFound);
-        }
+        let state = self
+            .run_state_get(run)
+            .cloned()
+            .ok_or(RuntimeError::RunNotFound)?;
         self.reserve_terminal_run_slot(run)?;
-        let state = self.take_run_state(run)?;
-        match self.fail_run_state(run, state)? {
-            crate::shard::transitions::TransitionOutcome::Applied => {
-                self.control.last_lifetime_expiry = Some((run, limit));
-                Ok(())
-            }
-            crate::shard::transitions::TransitionOutcome::JournalBudgetExceeded(state) => self
-                .fail_run_on_journal_budget(run, *state, Vec::new())
-                .map_err(|failure| match failure {
-                    crate::shard::lifecycle::DriveApplyFailure::BeforeCommit(error)
-                    | crate::shard::lifecycle::DriveApplyFailure::AfterCommit(error) => error,
-                })
-                .map(|()| {
-                    self.control.last_lifetime_expiry = Some((run, limit));
-                }),
+        self.reserve_checked_out_run_slot(run)?;
+        let (failed, within_budget) =
+            self.commit_run_failure_within_budget(run, &[], state.frame.pc(), &state)?;
+        self.retire_failed_run(run, failed)?;
+        if !within_budget {
+            self.apply(run, RuntimeEvent::Fail)?;
         }
+        self.control.last_lifetime_expiry = Some((run, limit));
+        Ok(())
     }
 
     #[cfg(test)]
@@ -101,6 +95,11 @@ impl Shard {
     }
 
     fn check_value_store_budget(state: &RunState) -> RuntimeEngineResult<()> {
+        check_suspension_limit(
+            state.store.used_bytes(),
+            crate::shard::value_reservation::reserved_bytes(&state.workflow),
+            "value_store_bytes",
+        )?;
         let Some(budget) = state
             .admission
             .as_ref()

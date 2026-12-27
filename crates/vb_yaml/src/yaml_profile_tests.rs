@@ -769,3 +769,58 @@ fn schedule_trigger_non_mapping_reports_exact_field_path() {
         })
     );
 }
+
+#[test]
+fn non_canonical_boolean_and_null_spellings_are_refused() {
+    for (spelling, accepted) in [
+        ("True", "true"),
+        ("TRUE", "true"),
+        ("False", "false"),
+        ("FALSE", "false"),
+        ("Null", "null"),
+        ("NULL", "null"),
+    ] {
+        let yaml = format!("flag: {spelling}\n");
+        assert_eq!(
+            validate_yaml_profile(&yaml),
+            Err(YamlError::NonCanonicalScalar {
+                scalar: spelling.into(),
+                accepted: accepted.into(),
+            })
+        );
+    }
+}
+
+#[test]
+fn leading_zero_integers_are_refused_and_name_the_accepted_spelling() {
+    for (spelling, accepted) in [("010", "10"), ("00", "0"), ("-010", "-10"), ("+007", "7")] {
+        let yaml = format!("count: {spelling}\n");
+        assert_eq!(
+            validate_yaml_profile(&yaml),
+            Err(YamlError::NonCanonicalScalar {
+                scalar: spelling.into(),
+                accepted: accepted.into(),
+            })
+        );
+    }
+}
+
+#[test]
+fn canonical_and_quoted_spellings_stay_accepted() {
+    for yaml in [
+        "flag: true\n",
+        "flag: false\n",
+        "flag: null\n",
+        "flag: ~\n",
+        "count: 0\n",
+        "count: 10\n",
+        "ratio: 0.5\n",
+        "flag: 'True'\n",
+        "code: '010'\n",
+    ] {
+        assert!(
+            validate_yaml_profile(yaml).is_ok(),
+            "{yaml:?} must stay accepted"
+        );
+    }
+}

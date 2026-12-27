@@ -30,6 +30,9 @@ impl Shard {
 
     pub(crate) fn handle_ipc_ask_answer(&mut self, answer: AskAnswer) -> RuntimeResult<()> {
         if !self.owns_pending_ask_answer(answer) {
+            let reason = String::from("the question is no longer open");
+            self.trace_ring
+                .record_dropped_command(answer.ticket.run, reason);
             return Ok(());
         }
         let run = answer.ticket.run;
