@@ -394,8 +394,13 @@ fn resume_action_outcome_retryable_failure_propagates_original_ticket_fields()
                 4,
                 "attempt must be incremented from original"
             );
-            let expected_key =
-                compute_idempotency_key(RunId::new(1), 1, SeqNo::new(11), ActionId::new(7));
+            let expected_key = vb_core::action::compute_step_action_key(
+                RunId::new(1),
+                1,
+                StepIdx::new(2),
+                SeqNo::new(11),
+                ActionId::new(7),
+            );
             proptest::prop_assert_eq!(
                 retry_ticket.idempotency_key,
                 expected_key,
