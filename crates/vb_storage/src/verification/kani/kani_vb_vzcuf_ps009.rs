@@ -40,7 +40,7 @@ mod kani_duplicate_ps009 {
                 use crate::constants::RECORD_HEADER_LEN;
                 assert!(v1.len() as u64 > RECORD_HEADER_LEN as u64);
             }
-            _ => {}
+            _ => panic!("both valid events must encode"),
         }
     }
 
@@ -79,53 +79,18 @@ mod kani_duplicate_ps009 {
                     "different events must produce different encoded output"
                 );
             }
-            _ => {}
+            _ => panic!("both valid events must encode"),
         }
     }
 
     #[kani::proof]
     fn check_journal_key_bytes_valid() {
+        let run = RunId::new(1);
+        let key = crate::keys::run_event_key(run, EventSeq::new(0));
+        assert!(
+            matches!(key, Ok(bytes) if bytes.len() == JOURNAL_KEY_BYTES && bytes[0] == crate::constants::PREFIX_RUN_EVENT)
+        );
         assert!(JOURNAL_KEY_BYTES > 0, "journal key bytes must be non-zero");
         assert!(JOURNAL_KEY_BYTES <= 256, "journal key bytes too large");
-    }
-
-    #[kani::proof]
-    fn check_duplicate_accounting_policies() {
-        let encoded_len: u64 = kani::any();
-        kani::assume(encoded_len > 0);
-        kani::assume(encoded_len < 100_000);
-        let current_bytes: u64 = kani::any();
-        kani::assume(current_bytes < u64::MAX - encoded_len);
-
-        let conservative = current_bytes + encoded_len;
-        assert!(conservative > current_bytes);
-
-        let precise_new = current_bytes + encoded_len;
-        assert_eq!(precise_new, conservative);
-
-        let precise_dup = current_bytes;
-        assert!(
-            precise_dup < conservative,
-            "precise duplicate < conservative"
-        );
-        assert_eq!(precise_dup, current_bytes);
-    }
-
-    #[kani::proof]
-    fn check_staged_bytes_monotonic() {
-        let current: u64 = kani::any();
-        kani::assume(current < u64::MAX / 2);
-        let encoded_len: u64 = kani::any();
-        kani::assume(encoded_len < 1_000_000);
-
-        let new_cons = current + encoded_len;
-        assert!(new_cons >= current);
-
-        let new_precise_new = current + encoded_len;
-        assert!(new_precise_new >= current);
-
-        let new_precise_dup = current;
-        assert!(new_precise_dup >= current);
-        assert_eq!(new_precise_dup, current);
     }
 }
