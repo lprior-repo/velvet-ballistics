@@ -24,15 +24,13 @@ fn stable_id(source_id: &str) -> String {
 
 fn parse_action_bindings(text: &str) -> Result<BTreeMap<String, String>, String> {
     let mut actions = BTreeMap::new();
-    for (line_number, line) in text.lines().enumerate() {
-        let fields: Vec<_> = line.split('\t').collect();
-        if fields.len() != 2 || fields.iter().any(|field| field.is_empty()) {
-            return Err(format!(
-                "invalid TLA action binding at line {}",
-                line_number + 1
-            ));
-        }
-        let [model, action] = [fields[0], fields[1]];
+    for (line_number, line) in (1_usize..).zip(text.lines()) {
+        let (model, action) = line
+            .split_once('\t')
+            .filter(|(model, action)| {
+                !model.is_empty() && !action.is_empty() && !action.contains('\t')
+            })
+            .ok_or_else(|| format!("invalid TLA action binding at line {line_number}"))?;
         if !action.chars().enumerate().all(|(index, character)| {
             if index == 0 {
                 character.is_ascii_uppercase()
@@ -107,9 +105,9 @@ fn definitions(source: &str) -> BTreeMap<String, String> {
 
 fn identifiers(expression: &str) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
-    let mut chars = expression.char_indices().peekable();
+    let mut chars = expression.chars().peekable();
     let mut quoted = false;
-    while let Some((index, character)) = chars.next() {
+    while let Some(character) = chars.next() {
         if character == '"' {
             quoted = !quoted;
             continue;
@@ -117,19 +115,19 @@ fn identifiers(expression: &str) -> BTreeSet<String> {
         if quoted {
             continue;
         }
-        if character == '\\' && chars.peek().is_some_and(|(_, next)| *next == '*') {
+        if character == '\\' && chars.peek().is_some_and(|next| *next == '*') {
             break;
         }
         if character.is_ascii_alphabetic() {
-            let mut end = index + character.len_utf8();
-            while let Some((next_index, next)) = chars.peek().copied() {
+            let mut name = String::from(character);
+            while let Some(next) = chars.peek().copied() {
                 if !next.is_ascii_alphanumeric() && next != '_' {
                     break;
                 }
-                end = next_index + next.len_utf8();
+                name.push(next);
                 chars.next();
             }
-            found.insert(expression[index..end].to_owned());
+            found.insert(name);
         }
     }
     found
@@ -302,7 +300,7 @@ fn validate(
             .collect::<Vec<_>>();
         return Err(format!(
             "{} discovered production transitions have no stable-id/TLA-action/executable-verification binding; first: {missing:?}",
-            expected.len() - found.len()
+            expected.len().saturating_sub(found.len())
         ));
     }
     Ok(())

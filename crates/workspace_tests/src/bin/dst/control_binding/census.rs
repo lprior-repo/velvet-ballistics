@@ -162,10 +162,10 @@ pub(super) struct Binding {
 pub(super) fn parse(text: &str) -> Result<Vec<Row>, String> {
     let mut rows = Vec::new();
     let mut keys = BTreeSet::new();
-    for (number, line) in text.lines().enumerate() {
+    for (number, line) in (1_usize..).zip(text.lines()) {
         let fields: Vec<&str> = line.split('\t').collect();
         let [key, class, tla, test, reason, count, digest] = fields[..] else {
-            return Err(format!("census row {} needs seven fields", number + 1));
+            return Err(format!("census row {} needs seven fields", number));
         };
         let bound = match class {
             "bound" => true,
@@ -243,8 +243,8 @@ pub(super) fn assign<'a>(
                 .max_by_key(|(_, row)| row.key.len())
                 .map(|(index, _)| index)
         });
-        match owner {
-            Some(index) => assigned[index].push(id),
+        match owner.and_then(|index| assigned.get_mut(index)) {
+            Some(row) => row.push(id),
             None => unbound.push(id.as_str()),
         }
     }
@@ -254,7 +254,7 @@ pub(super) fn assign<'a>(
         Err(format!(
             "{} production state mutators have no census binding; first: {}",
             unbound.len(),
-            unbound.iter().copied().collect::<Vec<_>>().join(", ")
+            unbound.join(", ")
         ))
     }
 }
@@ -264,7 +264,7 @@ pub(super) fn fingerprint(ids: &[&str]) -> String {
     for id in ids {
         hash.update(id.as_bytes()).update(&[0]);
     }
-    hash.finalize().to_hex()[..16].to_owned()
+    hash.finalize().to_hex().chars().take(16).collect()
 }
 
 pub(super) fn verify(rows: &[Row], assigned: &[Vec<&str>]) -> Result<(), String> {
@@ -299,7 +299,7 @@ pub(super) fn mutators(root: &Path) -> Result<Vec<(String, String)>, String> {
     let mut seen: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     for (id, _) in &mut ids {
         let count = seen.entry(id.clone()).or_insert(0);
-        *count += 1;
+        *count = count.saturating_add(1);
         if *count > 1 {
             id.push_str(&format!("#{count}"));
         }

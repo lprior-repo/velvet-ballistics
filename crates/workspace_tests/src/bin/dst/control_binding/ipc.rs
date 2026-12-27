@@ -95,10 +95,14 @@ fn dispatch(body: &Block, mut handlers: BTreeMap<&str, &str>) -> Result<(), Stri
     for arm in &m.arms {
         let unknown: Pat = parse_quote!(IpcCommand::UnknownCommand(_));
         let name = match &arm.pat {
-            Pat::Path(p)
-                if p.path.segments.len() == 2 && p.path.segments[0].ident == "IpcCommand" =>
-            {
-                p.path.segments[1].ident.to_string()
+            Pat::Path(p) => {
+                let mut segments = p.path.segments.iter();
+                match (segments.next(), segments.next(), segments.next()) {
+                    (Some(owner), Some(name), None) if owner.ident == "IpcCommand" => {
+                        name.ident.to_string()
+                    }
+                    _ => return Err("unbound IPC command pattern".into()),
+                }
             }
             pat if *pat == unknown => "UnknownCommand".into(),
             _ => return Err("unbound IPC command pattern".into()),

@@ -324,16 +324,16 @@ fn parse_source(root: &Path, relative: &str) -> Result<syn::File, String> {
 fn enum_variants(file: &syn::File, name: &str, path: &Path) -> Result<Vec<String>, String> {
     let mut found = None;
     for item in &file.items {
-        if let Item::Enum(item) = item {
-            if item.ident.to_string() == name {
-                if found.is_some() {
-                    return Err(format!(
-                        "{} declares enum {name} more than once",
-                        path.display()
-                    ));
-                }
-                found = Some(item);
+        if let Item::Enum(item) = item
+            && item.ident == name
+        {
+            if found.is_some() {
+                return Err(format!(
+                    "{} declares enum {name} more than once",
+                    path.display()
+                ));
             }
+            found = Some(item);
         }
     }
     let item = found.ok_or_else(|| format!("{} is missing enum {name}", path.display()))?;
