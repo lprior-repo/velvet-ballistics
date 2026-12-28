@@ -109,11 +109,21 @@ pub(super) fn validate_aggregate_shape(
         body,
         index,
         "reduce",
-        &["variable", "input", "initial", "steps", "accumulator"],
+        &[
+            "variable",
+            "input",
+            "each",
+            "initial",
+            "steps",
+            "accumulator",
+        ],
     )?;
     if is_high_level_scoped_body(body) {
         required_non_empty_step_string(body, index, "variable", "reduce.variable")?;
         required_non_empty_step_string(body, index, "input", "reduce.input")?;
+        if let Some(each) = body.as_mapping_get("each") {
+            validate_text_or_integer_node(each, index, "each", "a non-empty string")?;
+        }
         required_non_empty_step_string(body, index, "initial", "reduce.initial")?;
         validate_scoped_body_steps(body, index, "reduce.steps")?;
         return Ok(());

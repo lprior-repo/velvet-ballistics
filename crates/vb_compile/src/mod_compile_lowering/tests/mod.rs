@@ -92,6 +92,7 @@ fn make_reduce(variable: &str, input: &str, initial: &str, body: Vec<StepAst>) -
     StepPrimitive::Aggregate {
         variable: variable.to_string(),
         input: input.to_string(),
+        each: None,
         initial: initial.to_string(),
         body,
     }

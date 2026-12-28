@@ -75,6 +75,7 @@ pub enum StepPrimitive {
     Aggregate {
         variable: String,
         input: String,
+        each: Option<String>,
         initial: String,
         body: Vec<StepAst>,
     },

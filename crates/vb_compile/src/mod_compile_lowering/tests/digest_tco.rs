@@ -248,6 +248,7 @@ fn base_primitive(
         StepPrimitive::Aggregate {
             variable,
             input,
+            each: _,
             initial,
             body,
         } => {
