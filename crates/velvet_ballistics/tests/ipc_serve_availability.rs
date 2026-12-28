@@ -517,16 +517,22 @@ fn a_run_that_fills_its_history_fails_and_the_database_stays_servable() -> TestR
         - id: r\n    repeat: {max_attempts: 65535, steps: [{id: b, set: {output: \"y1\", value: \"2\"}}]}\n  \
         - id: done\n    finish: {result: x}\n";
     submit(dir.path(), endless, "strict")?;
+    let mut ended = false;
     for start in 0..20 {
         let mut server = Server::start(dir.path(), "a")?;
         std::thread::sleep(Duration::from_secs(5));
         server.require_running(&format!("start {start}"))?;
         drop(server);
         match last_event(dir.path())? {
-            Some(JournalEvent::RunFailedEvent { seq, .. }) if seq.get() > 60_000 => return Ok(()),
+            Some(JournalEvent::RunFailedEvent { seq, .. }) if seq.get() > 60_000 => ended = true,
             Some(event) if !matches!(event, JournalEvent::RunFailedEvent { .. }) => {}
             other => return Err(format!("the run ended with {other:?}").into()),
         }
+        if ended {
+            break;
+        }
     }
-    Err("the run did not end".into())
+    ended
+        .then_some(())
+        .ok_or_else(|| "the run did not end".into())
 }
