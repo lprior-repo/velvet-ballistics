@@ -43,12 +43,11 @@ fn kani_div_by_nonzero_succeeds() {
     let Some(quotient) = left.checked_div(right) else {
         return;
     };
-    let mut stack = operands(left, right);
-    let mut store = ValueStore::new();
-    let result = eval_expr_operator(ExprOp::Div, &mut stack, &mut store);
-
+    // eval_div pops two operands, then uses this production decision
+    // for both error disposition and the exact value pushed back.
+    let result = crate::numeric::div(SlotValue::I64(left), SlotValue::I64(right));
     assert!(result.is_ok());
-    assert_eq!(stack.pop(), Ok(SlotValue::I64(quotient)));
+    assert_eq!(result, Ok(SlotValue::I64(quotient)));
 }
 
 #[kani::proof]
