@@ -171,7 +171,7 @@ impl crate::shard::Shard {
     }
 
     fn handle_missing_budget(&self) -> RuntimeResult<()> {
-        if !super::super::handle_missing_budget_kernel::handle_missing_budget(
+        if !crate::shard::handle_missing_budget_kernel::handle_missing_budget(
             self.ledger.aggregate_capacity.is_some(),
         ) {
             return Err(RuntimeError::UnsupportedOperation {
