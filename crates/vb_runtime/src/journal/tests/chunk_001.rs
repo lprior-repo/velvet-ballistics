@@ -79,9 +79,9 @@ fn fabricated_workflow_id_from_digest_for_test(digest: WorkflowDigest) -> Workfl
 }
 
 #[test]
-fn storage_runtime_journal_maps_lifecycle_events_in_sequence() {
+fn storage_runtime_journal_maps_lifecycle_events_in_sequence() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(41);
@@ -112,7 +112,7 @@ fn storage_runtime_journal_maps_lifecycle_events_in_sequence() {
             .map_err(|error| error.to_string()),
         "events read",
     ) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(
         events,
@@ -130,6 +130,7 @@ fn storage_runtime_journal_maps_lifecycle_events_in_sequence() {
             },
         ]
     );
+    Ok(())
 }
 
 #[test]
@@ -175,9 +176,9 @@ fn queued_runtime_admission_flush_does_not_fabricate_recovery_indexes()
 }
 
 #[test]
-fn storage_runtime_journal_rejects_unsequenced_append() {
+fn storage_runtime_journal_rejects_unsequenced_append() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(46);
@@ -190,12 +191,13 @@ fn storage_runtime_journal_rejects_unsequenced_append() {
         })
     ));
     assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    Ok(())
 }
 
 #[test]
-fn storage_runtime_journal_maps_run_admission_event() {
+fn storage_runtime_journal_maps_run_admission_event() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(45);
@@ -221,7 +223,7 @@ fn storage_runtime_journal_maps_run_admission_event() {
             .map_err(|error| error.to_string()),
         "admission events read",
     ) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(
         events,
@@ -235,12 +237,13 @@ fn storage_runtime_journal_maps_run_admission_event() {
             policy: vb_core::policy::RuntimePolicy::Relaxed,
         }]
     );
+    Ok(())
 }
 
 #[test]
-fn storage_runtime_journal_maps_cancelled_and_failed_events() {
+fn storage_runtime_journal_maps_cancelled_and_failed_events() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(42);
@@ -271,7 +274,7 @@ fn storage_runtime_journal_maps_cancelled_and_failed_events() {
             .map_err(|error| error.to_string()),
         "cancelled events read",
     ) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(
         events,
@@ -307,7 +310,7 @@ fn storage_runtime_journal_maps_cancelled_and_failed_events() {
             .map_err(|error| error.to_string()),
         "failed events read",
     ) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(
         failed_events,
@@ -317,4 +320,5 @@ fn storage_runtime_journal_maps_cancelled_and_failed_events() {
             attempt: 1,
         }]
     );
+    Ok(())
 }

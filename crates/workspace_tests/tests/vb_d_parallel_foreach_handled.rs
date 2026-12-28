@@ -44,6 +44,7 @@ fn observe(yaml: &str, quantum: u64) -> TestResult<Observed> {
         .ok_or("division node")?;
     let named = fault.output.slot().ok_or("named result")?;
     let outcome = execute(yaml, quantum, None)?;
+    try_assert_eq!((outcome.asks, outcome.waits), (0, 0))?;
     let failures = outcome
         .events
         .iter()

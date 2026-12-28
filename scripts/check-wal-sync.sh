@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/vb-wal-sync.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 
+rustc --edition 2024 -Dwarnings --test scripts/dst-wal.rs -o "$work/dst-wal-tests"
+"$work/dst-wal-tests" --quiet
 rustc --edition 2024 -Dwarnings scripts/dst-wal.rs -o "$work/dst-wal"
 
 # Cargo selects the exact library test executable. Capture its path instead of

@@ -179,9 +179,9 @@ fn shard_config_clone_preserves_values() {
 }
 
 #[test]
-fn shard_command_equality_submit() {
+fn shard_command_equality_submit() -> Result<(), String> {
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let a = ShardCommand::Submit {
         run: super::RunId::new(1),
@@ -194,6 +194,7 @@ fn shard_command_equality_submit() {
         caps: test_fixtures::contract_capability_for(ActionId::new(0)),
     };
     assert_eq!(a, b);
+    Ok(())
 }
 
 #[test]

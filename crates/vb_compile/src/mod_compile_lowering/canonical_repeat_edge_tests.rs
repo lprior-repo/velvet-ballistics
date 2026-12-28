@@ -1,5 +1,5 @@
-
 use crate::{CompileError, compile_workflow};
+use std::collections::BTreeSet;
 use vb_core::workflow::{BranchContinuation, NodeContinuation, NodeOutput};
 use vb_core::{CompiledNode, CompiledNodeKind, CompiledWorkflow, SlotIdx, StepIdx};
 
@@ -9,17 +9,10 @@ fn compile(text: &str) -> Result<CompiledWorkflow, String> {
     compile_workflow(text.as_bytes()).map_err(|e| format!("compile: {e:?}"))
 }
 
-fn node(workflow: &CompiledWorkflow, id: u16) -> Result<&CompiledNode, String> {
+fn node(workflow: &CompiledWorkflow, id: StepIdx) -> Result<&CompiledNode, String> {
     workflow
-        .node(StepIdx::new(id))
-        .ok_or_else(|| format!("missing node {id}"))
-}
-
-fn output(workflow: &CompiledWorkflow, id: u16) -> Result<SlotIdx, String> {
-    node(workflow, id)?
-        .output
-        .slot()
-        .ok_or_else(|| format!("missing output {id}"))
+        .node(id)
+        .ok_or_else(|| format!("missing node {id:?}"))
 }
 
 fn repeat_source(body: &str, attempts: u16) -> String {
@@ -28,174 +21,122 @@ fn repeat_source(body: &str, attempts: u16) -> String {
     )
 }
 
+/// Checks every repeat of the workflow, wherever the compiler placed it: its check goes back
+/// to its own body, both ends name one finish node, and no two repeats share a counter.
+/// Returns the attempts of the repeats in the order of their start nodes.
+fn check_repeats(workflow: &CompiledWorkflow) -> Result<Vec<u16>, String> {
+    let nodes = workflow.to_parts().nodes;
+    let mut counters = BTreeSet::new();
+    let mut attempts = Vec::new();
+    for start in &nodes {
+        let CompiledNodeKind::RepeatStart {
+            max_attempts,
+            body,
+            done,
+        } = &start.kind
+        else {
+            continue;
+        };
+        let counter: SlotIdx = start.output.slot().ok_or("repeat without a counter")?;
+        assert!(counters.insert(counter), "two repeats count in {counter:?}");
+        attempts.push(max_attempts.get());
+        let finish = node(workflow, *done)?;
+        assert!(
+            matches!(finish.kind, CompiledNodeKind::RepeatFinish { .. }),
+            "{finish:?}"
+        );
+        let checks = nodes.iter().filter(|node| {
+            node.kind
+                == CompiledNodeKind::RepeatCheck {
+                    attempt_slot: counter,
+                    done: *done,
+                }
+        });
+        let checks = checks.collect::<Vec<_>>();
+        assert_eq!(checks.len(), 1, "one check counts in {counter:?}");
+        for check in checks {
+            assert_eq!(check.routing.next, NodeContinuation::Step(*body));
+            assert_eq!(check.output, NodeOutput::Slot(counter));
+        }
+    }
+    let writes = nodes.iter().filter(|node| {
+        !matches!(
+            node.kind,
+            CompiledNodeKind::RepeatStart { .. } | CompiledNodeKind::RepeatCheck { .. }
+        )
+    });
+    for other in writes {
+        if let Some(slot) = other.output.slot() {
+            assert!(!counters.contains(&slot), "{other:?} overwrites a counter");
+        }
+    }
+    Ok(attempts)
+}
+
 #[test]
-fn nested_repeat_under_for_each_preserves_check_routes() -> Result<(), String> {
+fn repeat_under_for_each_keeps_its_routes() -> Result<(), String> {
     let text = format!(
         "{HEADER}inputs:\n  items: {{is: list, of: any, max: 4}}\nsteps:\n  - id: s\n    set: {{output: seed, value: '1'}}\n  - id: outer\n    for_each:\n      input: '$input.items'\n      variable: entry\n      steps:\n        - id: inner\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: tick\n                set: {{output: ticked, value: '$entry'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
-    let workflow = compile(&text)?;
-    let parts = workflow.to_parts();
-    assert_eq!(parts.nodes.len(), 8);
-    for (index, node) in parts.nodes.iter().enumerate() {
-        assert_eq!(node.id.as_usize(), index);
-    }
-    let outer_counter = output(&workflow, 1)?;
-    let inner_counter = output(&workflow, 2)?;
-    assert_ne!(outer_counter, inner_counter);
-    assert_eq!(
-        node(&workflow, 2)?.kind,
-        CompiledNodeKind::RepeatStart {
-            max_attempts: 2.into(),
-            body: StepIdx::new(3),
-            done: StepIdx::new(5),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 4)?.kind,
-        CompiledNodeKind::RepeatCheck {
-            attempt_slot: inner_counter,
-            done: StepIdx::new(5),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 4)?.routing.next,
-        NodeContinuation::Step(StepIdx::new(3))
-    );
-    assert_eq!(
-        node(&workflow, 5)?.kind,
-        CompiledNodeKind::RepeatFinish {
-            result: output(&workflow, 3)?
-        }
-    );
-    assert_eq!(
-        node(&workflow, 6)?.kind,
-        CompiledNodeKind::ForEachNext {
-            iterator_slot: outer_counter,
-            body: StepIdx::new(2),
-            done: StepIdx::new(7),
-        }
-    );
+    assert_eq!(check_repeats(&compile(&text)?)?, [2]);
     Ok(())
 }
 
 #[test]
-fn nested_repeat_under_collect_preserves_routes() -> Result<(), String> {
+fn repeat_under_collect_keeps_its_routes() -> Result<(), String> {
     let text = format!(
         "{HEADER}inputs:\n  items: {{is: list, of: any, max: 4}}\nsteps:\n  - id: s\n    set: {{output: seed, value: '1'}}\n  - id: outer\n    collect:\n      source: '$input.items'\n      variable: entry\n      pages: 2\n      steps:\n        - id: inner\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: tick\n                set: {{output: ticked, value: '$entry'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
-    let workflow = compile(&text)?;
-    assert_eq!(workflow.to_parts().nodes.len(), 9);
-    let rep_counter = output(&workflow, 2)?;
-    assert_eq!(
-        node(&workflow, 2)?.kind,
-        CompiledNodeKind::RepeatStart {
-            max_attempts: 1.into(),
-            body: StepIdx::new(3),
-            done: StepIdx::new(5),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 4)?.kind,
-        CompiledNodeKind::RepeatCheck {
-            attempt_slot: rep_counter,
-            done: StepIdx::new(5),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 5)?.kind,
-        CompiledNodeKind::RepeatFinish {
-            result: output(&workflow, 3)?
-        }
-    );
+    assert_eq!(check_repeats(&compile(&text)?)?, [1]);
     Ok(())
 }
 
 #[test]
-fn nested_repeat_inside_choose_branch_preserves_fallthrough() -> Result<(), String> {
+fn repeat_in_a_choose_branch_rejoins_after_the_choice() -> Result<(), String> {
     let text = format!(
         "{HEADER}steps:\n  - id: s\n    set: {{output: seed, value: '1'}}\n  - id: flag\n    set: {{output: go, value: 'true'}}\n  - id: outer\n    choose:\n      branches:\n        - when: '$flag'\n          steps:\n            - id: inner\n              repeat:\n                max_attempts: 2\n                steps:\n                  - id: tick\n                    set: {{output: ticked, value: '7'}}\n      otherwise: done\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let workflow = compile(&text)?;
-    assert_eq!(workflow.to_parts().nodes.len(), 8);
-    let kind = &node(&workflow, 2)?.kind;
-    let CompiledNodeKind::Choose {
-        branches,
-        otherwise,
-    } = kind
-    else {
-        return Err("node 2 is not Choose".to_owned());
+    assert_eq!(check_repeats(&workflow)?, [2]);
+    let nodes = workflow.to_parts().nodes;
+    let choice = nodes.iter().find_map(|node| match &node.kind {
+        CompiledNodeKind::Choose {
+            branches,
+            otherwise,
+        } => Some((branches.first().map(|branch| branch.target), *otherwise)),
+        _ => None,
+    });
+    let Some((Some(branch), BranchContinuation::Target(after))) = choice else {
+        return Err(format!("unexpected choice {choice:?}"));
     };
-    assert_eq!(branches.len(), 1);
-    assert_eq!(branches.first().map(|b| b.target), Some(StepIdx::new(3)));
-    assert_eq!(*otherwise, BranchContinuation::Target(StepIdx::new(7)));
-    let rep_counter = output(&workflow, 3)?;
+    assert!(matches!(
+        node(&workflow, branch)?.kind,
+        CompiledNodeKind::RepeatStart { .. }
+    ));
+    let finish = nodes
+        .iter()
+        .find(|node| matches!(node.kind, CompiledNodeKind::RepeatFinish { .. }))
+        .ok_or("no repeat finish")?;
+    assert_eq!(finish.routing.next, NodeContinuation::Step(after));
+    Ok(())
+}
+
+#[test]
+fn three_nested_repeats_keep_their_routes_and_counters_apart() -> Result<(), String> {
+    let body = "        - id: mid\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: inner\n                repeat:\n                  max_attempts: 1\n                  steps:\n                    - id: leaf\n                      set: {output: picked, value: '7'}\n";
     assert_eq!(
-        node(&workflow, 3)?.kind,
-        CompiledNodeKind::RepeatStart {
-            max_attempts: 2.into(),
-            body: StepIdx::new(4),
-            done: StepIdx::new(6),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 5)?.kind,
-        CompiledNodeKind::RepeatCheck {
-            attempt_slot: rep_counter,
-            done: StepIdx::new(6),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 5)?.routing.next,
-        NodeContinuation::Step(StepIdx::new(4))
+        check_repeats(&compile(&repeat_source(body, 3))?)?,
+        [3, 2, 1]
     );
     Ok(())
 }
 
 #[test]
-fn triple_nested_repeat_allocates_distinct_counters() -> Result<(), String> {
-    let body = "        - id: mid\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: inner\n                repeat:\n                  max_attempts: 1\n                  steps:\n                    - id: leaf\n                      set: {output: picked, value: '7'}\n";
-    let workflow = compile(&repeat_source(body, 3))?;
-    assert_eq!(workflow.to_parts().nodes.len(), 12);
-    let outer = output(&workflow, 1)?;
-    let mid = output(&workflow, 2)?;
-    let inner = output(&workflow, 3)?;
-    assert_ne!(outer, mid);
-    assert_ne!(mid, inner);
-    assert_ne!(outer, inner);
+fn the_largest_number_of_attempts_is_kept() -> Result<(), String> {
+    let body = "        - id: a\n          set: {output: x, value: '1'}\n";
     assert_eq!(
-        node(&workflow, 3)?.kind,
-        CompiledNodeKind::RepeatStart {
-            max_attempts: 1.into(),
-            body: StepIdx::new(4),
-            done: StepIdx::new(6),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 5)?.kind,
-        CompiledNodeKind::RepeatCheck {
-            attempt_slot: inner,
-            done: StepIdx::new(6),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 7)?.kind,
-        CompiledNodeKind::RepeatCheck {
-            attempt_slot: mid,
-            done: StepIdx::new(8),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 9)?.kind,
-        CompiledNodeKind::RepeatCheck {
-            attempt_slot: outer,
-            done: StepIdx::new(10),
-        }
-    );
-    assert_eq!(
-        node(&workflow, 10)?.kind,
-        CompiledNodeKind::RepeatFinish {
-            result: output(&workflow, 4)?
-        }
+        check_repeats(&compile(&repeat_source(body, 65535))?)?,
+        [65535]
     );
     Ok(())
 }

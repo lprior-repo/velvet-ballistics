@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -5,9 +6,10 @@ use std::path::{Path, PathBuf};
 use super::{
     BOUNDARY_CRATES, EXPECTED_EXCLUDES, EXPECTED_FEATURES, EXPECTED_MEMBERS,
     EXPECTED_PACKAGE_NAMES, FORBIDDEN_FEATURE_NAMES, FORBIDDEN_RUNTIME_FORMAT_DEPENDENCIES,
-    FORBIDDEN_UI_DEPENDENCIES, binary_names, dependency_names, expected_set, feature_names,
-    package_name, push_set_failure, quoted_array_values, read_manifest, sorted_difference,
+    FORBIDDEN_UI_DEPENDENCIES, binary_names, expected_set, feature_names, package_name,
+    push_set_failure, quoted_array_values, read_manifest, sorted_difference,
 };
+use super::{shipped_packages, shipped_packages_cases};
 
 fn check_workspace_members(root: &Path, failures: &mut Vec<String>) {
     let cargo_path = root.join("Cargo.toml");
@@ -81,31 +83,64 @@ fn check_crate_names(root: &Path, failures: &mut Vec<String>) {
     });
 }
 
+/// A user interface crate must not even be a test dependency. A text format crate may be:
+/// development and `cfg(kani)` dependencies are not part of a shipped build.
 fn check_forbidden_dependencies(root: &Path, failures: &mut Vec<String>) {
-    BOUNDARY_CRATES.iter().for_each(|crate_name| {
-        let member_path = format!("crates/{crate_name}");
-        if let Some(manifest) = read_manifest(root, &member_path, failures) {
-            let names = dependency_names(&manifest);
-            let ui_hits = names
-                .intersection(&expected_set(FORBIDDEN_UI_DEPENDENCIES))
-                .cloned()
-                .collect::<Vec<_>>();
-            if !ui_hits.is_empty() {
-                failures.push(format!(
-                    "{member_path}/Cargo.toml: forbidden UI dependency in boundary crate {crate_name}: {ui_hits:?}"
-                ));
-            }
-            let format_hits = names
-                .intersection(&expected_set(FORBIDDEN_RUNTIME_FORMAT_DEPENDENCIES))
-                .cloned()
-                .collect::<Vec<_>>();
-            if !format_hits.is_empty() {
-                failures.push(format!(
-                    "{member_path}/Cargo.toml: forbidden runtime format dependency in {crate_name}: {format_hits:?}"
-                ));
+    for crate_name in BOUNDARY_CRATES {
+        let everything = shipped_packages::with_tests_and_proofs(root, crate_name);
+        forbid(
+            crate_name,
+            "UI",
+            everything,
+            FORBIDDEN_UI_DEPENDENCIES,
+            failures,
+        );
+        let shipped = shipped_packages::shipped(root, crate_name);
+        let formats = FORBIDDEN_RUNTIME_FORMAT_DEPENDENCIES;
+        forbid(crate_name, "runtime format", shipped, formats, failures);
+    }
+}
+
+fn forbid(
+    crate_name: &str,
+    what: &str,
+    packages: Result<BTreeSet<String>, String>,
+    forbidden: &[&str],
+    failures: &mut Vec<String>,
+) {
+    let packages = match packages {
+        Ok(packages) => packages,
+        Err(error) => return failures.push(error),
+    };
+    let hits = forbidden.iter().filter(|name| packages.contains(**name));
+    let hits = hits.collect::<Vec<_>>();
+    if !hits.is_empty() {
+        failures.push(format!(
+            "crates/{crate_name}/Cargo.toml: forbidden {what} dependency in {crate_name}, itself or through another crate: {hits:?}"
+        ));
+    }
+}
+
+/// Every shipped build would hold the Kani dependencies if a cargo configuration set the flag.
+fn check_kani_flag(root: &Path, failures: &mut Vec<String>) {
+    let members = EXPECTED_MEMBERS.iter().map(|member| root.join(member));
+    for directory in std::iter::once(root.to_owned()).chain(members) {
+        for name in [".cargo/config.toml", ".cargo/config"] {
+            let path = directory.join(name);
+            match fs::read_to_string(&path) {
+                Ok(text) if shipped_packages::sets_kani(&text) => {
+                    failures.push(format!(
+                        "{}: sets cfg(kani) for every build",
+                        path.display()
+                    ));
+                }
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    failures.push(format!("{}: unreadable: {error}", path.display()));
+                }
+                _ => {}
             }
         }
-    });
+    }
 }
 
 fn collect_generated_dirs(root: &Path) -> io::Result<Vec<PathBuf>> {
@@ -179,15 +214,16 @@ pub(crate) fn run() -> i32 {
         }
     };
     let mut failures = Vec::new();
+    check_kani_flag(&root, &mut failures);
+    // The cases below run under the same configuration and would fail for the same reason.
+    if failures.is_empty() && !shipped_packages_cases::self_test(&root) {
+        return 3;
+    }
     check_workspace_members(&root, &mut failures);
     check_crate_names(&root, &mut failures);
     check_forbidden_dependencies(&root, &mut failures);
     check_generated_boundaries(&root, &mut failures);
 
     failures.iter().for_each(|failure| eprintln!("{failure}"));
-    if failures.is_empty() {
-        0
-    } else {
-        1
-    }
+    if failures.is_empty() { 0 } else { 1 }
 }

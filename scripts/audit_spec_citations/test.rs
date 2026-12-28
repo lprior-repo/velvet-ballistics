@@ -128,10 +128,17 @@ fn underscore_component_matching_passes() -> TestResult {
     write_file(
         &root,
         "verification/verus/test_spec.rs",
+        "// See crates/test/src/main.rs:1 for validate input\n",
+    )?;
+    let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
+    check_pass(&output, "test_spec.rs", 1)?;
+    write_file(
+        &root,
+        "verification/verus/test_spec.rs",
         "// See crates/test/src/main.rs:1 for validate function\n",
     )?;
     let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
-    check_pass(&output, "test_spec.rs", 1)
+    check_fail(&output, "span contains none of context idents")
 }
 
 #[test]
@@ -145,10 +152,17 @@ fn code_line_citation_ignored() -> TestResult {
     write_file(
         &root,
         "verification/verus/test_spec.rs",
+        "let x = \"// See crates/missing/src/main.rs:1 for Widget\";\n",
+    )?;
+    let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
+    check_pass(&output, "test_spec.rs", 0)?;
+    write_file(
+        &root,
+        "verification/verus/test_spec.rs",
         "let x = 1; // See crates/missing/src/main.rs:1 for Widget\n",
     )?;
     let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
-    check_pass(&output, "test_spec.rs", 0)
+    check_fail(&output, "cited file missing")
 }
 
 #[test]
@@ -242,8 +256,8 @@ fn invalid_ranges_are_counted_and_later_ranges_still_run() -> TestResult {
 }
 
 #[test]
-fn ambiguous_suffix_uses_first_candidate_after_verus_lookup() -> TestResult {
-    cli_extra::ambiguous_suffix_uses_first_candidate_after_verus_lookup()
+fn ambiguous_suffix_is_refused_after_verus_lookup() -> TestResult {
+    cli_extra::ambiguous_suffix_is_refused_after_verus_lookup()
 }
 
 #[test]
