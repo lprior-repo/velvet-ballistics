@@ -101,3 +101,22 @@ impl<'a> CheckpointWireCursor<'a> {
         }
     }
 }
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn checkpoint_tags_and_payload_consumption(tag: u8, n: i64, bits: u64) {
+        let encoded = postcard::to_allocvec(&u32::from(tag))?;
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&encoded).taint().is_ok(), tag < 5);
+        let mut integer = postcard::to_allocvec(&crate::SlotValue::I64(n))?;
+        integer.push(99);
+        let mut cursor = CheckpointWireCursor::new(&integer);
+        proptest::prop_assert!(cursor.value().is_ok());
+        proptest::prop_assert_eq!(cursor.remaining(), &[99]);
+        let mut float = vec![3];
+        float.extend(bits.to_le_bytes());
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&float).value().is_ok(), (bits >> 52) & 2047 != 2047);
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&[1, tag]).value().is_ok(), tag < 2);
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&encoded).value().is_ok(), tag == 0);
+    }
+}
