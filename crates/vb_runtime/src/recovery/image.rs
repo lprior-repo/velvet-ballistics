@@ -37,6 +37,8 @@ pub enum ImageRefusal {
     Digest,
     #[error("stored recovery cannot be read: {part}")]
     Body { part: &'static str },
+    #[error("stored recovery was made for another workflow or admission")]
+    Plan,
     #[error("stored recovery of {found:?} does not belong to {expected:?}")]
     Run { expected: RunId, found: RunId },
 }

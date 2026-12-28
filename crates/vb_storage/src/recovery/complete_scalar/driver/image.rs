@@ -91,6 +91,13 @@ impl<'a> RunReplay<'a> {
         Ok((frame, store))
     }
 
+    /// Whether the last rows are a failure that the next one would decide about. The end of a
+    /// journal then says that the action was given up, and a summary says that it runs.
+    #[must_use]
+    pub fn ends_undecided(&self) -> bool {
+        self.0.waits_for().is_none() && self.0.failure.is_some()
+    }
+
     /// Nothing when the rows so far do not end at a pause.
     #[must_use]
     pub fn image(&self) -> Option<ReplayImage> {

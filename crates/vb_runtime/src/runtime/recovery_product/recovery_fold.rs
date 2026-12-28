@@ -10,7 +10,7 @@ use vb_storage::{EventSeq, JournalEvent};
 
 /// The rows in front of the work of a run. They name what all others are judged against.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-struct HeadRows {
+pub(super) struct HeadRows {
     read: RowsRead,
     admissions: AdmissionRows,
     origin: BudgetOriginRows,
@@ -77,12 +77,12 @@ impl RunImage {
 }
 
 /// What the rows of one run are read against, and the inputs it was submitted with.
-struct RunKnowledge {
+pub(super) struct RunKnowledge {
     run: RunId,
     admission: crate::admission::RunAdmission,
     workflow_digest: WorkflowDigest,
     origin: Option<u64>,
-    recovered: RecoveryArtifactWorkflow,
+    pub(super) recovered: RecoveryArtifactWorkflow,
     action_abis: Box<[(vb_core::ActionId, WorkflowDigest)]>,
     inputs: crate::recovery::RecoveredRetainedInputs,
 }
@@ -105,7 +105,7 @@ type Replaying<'a> = (RunReplay<'a>, Option<StepIdx>);
 
 /// The recovery of a run, one row at a time.
 #[derive(Clone)]
-struct RecoveryFold<'a> {
+pub(super) struct RecoveryFold<'a> {
     known: &'a RunKnowledge,
     head: HeadRows,
     digest: RuntimeResult<RowsDigest>,
@@ -120,8 +120,14 @@ fn replay_error(error: &vb_storage::recovery::RecoveryError) -> RuntimeError {
     }
 }
 
+fn only_all_rows(reason: &str) -> RuntimeError {
+    RuntimeError::Recovery {
+        error: format!("only all rows can tell: {reason}"),
+    }
+}
+
 impl<'a> RecoveryFold<'a> {
-    fn new(known: &'a RunKnowledge) -> Self {
+    pub(super) fn new(known: &'a RunKnowledge) -> Self {
         let replay = RunReplay::new(
             &known.recovered.workflow,
             known.inputs.initial_inputs(),
@@ -139,7 +145,7 @@ impl<'a> RecoveryFold<'a> {
         }
     }
 
-    fn push(&mut self, row: &JournalEvent) {
+    pub(super) fn push(&mut self, row: &JournalEvent) {
         self.head.push(row);
         if let Ok(digest) = &mut self.digest
             && let Err(error) = digest.push(row)
@@ -157,7 +163,7 @@ impl<'a> RecoveryFold<'a> {
     }
 
     /// Nothing when the run does not pause here, or a row was refused.
-    fn image(&self) -> Option<RunImage> {
+    pub(super) fn image(&self) -> Option<RunImage> {
         let (replay, collecting) = self.replay.as_ref().ok()?;
         let replay = replay.image()?;
         if self.rows.ending.is_over() || self.head.origin.recover(self.known.run, &self.known.admission).is_err() {
@@ -174,7 +180,14 @@ impl<'a> RecoveryFold<'a> {
         })
     }
 
-    fn from_image(known: &'a RunKnowledge, image: RunImage) -> Result<Self, ImageRefusal> {
+    pub(super) fn from_image(known: &'a RunKnowledge, image: RunImage) -> Result<Self, ImageRefusal> {
+        let named = image.head.evidence().ok();
+        let fits = named.is_some_and(|named| {
+            named.workflow_digest == known.workflow_digest && named.admission == known.admission
+        });
+        if !fits {
+            return Err(ImageRefusal::Plan);
+        }
         let replay = RunReplay::from_image(&known.recovered.workflow, image.replay)
             .map_err(|_| ImageRefusal::Body { part: "replay" })?;
         let rows =
@@ -188,18 +201,14 @@ impl<'a> RecoveryFold<'a> {
         })
     }
 
-    /// The run as a journal that ends here leaves it.
-    fn product(&self, runtime: &Runtime) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
+    /// The run as a journal that ends here leaves it. An error only says that a stored
+    /// recovery cannot tell: a recovery from all rows then decides.
+    pub(super) fn product(&self, runtime: &Runtime) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let known = self.known;
         let mut prefix = self.head.evidence()?;
         let origin = self.head.origin.recover(known.run, &prefix.admission)?;
         if self.rows.ending.is_over() {
-            crate::recovery::validate_terminal_budget_origin(&prefix.admission, origin)?;
-            return Ok(
-                crate::recovery::RuntimeRecoveryProduct::cannot_resume_terminal(
-                    self.rows.counts.summary(),
-                ),
-            );
+            return Err(only_all_rows("the run is over"));
         }
         prefix.run_started_millis = crate::recovery::validate_recovered_lifetime_at_wall_clock(
             Some(&prefix.admission),
@@ -220,6 +229,9 @@ impl<'a> RecoveryFold<'a> {
 
     fn evidence(&self) -> RuntimeResult<RecoveredSeedEvidence> {
         let (replay, _) = self.replay.as_ref().map_err(Clone::clone)?;
+        if replay.ends_undecided() {
+            return Err(only_all_rows("the rows end in a decision"));
+        }
         let (frame, store) = replay.finish().map_err(|error| replay_error(&error))?;
         let seed = vb_storage::recovery::replayed_seed(
             &self.known.recovered.workflow,
@@ -277,7 +289,7 @@ impl HeadRows {
 
 impl Runtime {
     /// What the rows at the head of a run name, checked as a recovery checks it.
-    fn run_knowledge(&self, run: RunId, head: &HeadRows) -> RuntimeResult<RunKnowledge> {
+    pub(super) fn run_knowledge(&self, run: RunId, head: &HeadRows) -> RuntimeResult<RunKnowledge> {
         let journal = self.recovery_storage_journal()?;
         let prefix = head.evidence()?;
         let recovered = self.load_recovery_artifact_and_workflow(

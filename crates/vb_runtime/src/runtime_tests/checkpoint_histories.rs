@@ -197,6 +197,11 @@ fn scripted_turn(world: &mut World, plan: &CompiledWorkflow, case: Case, turn_no
 
 /// Drives the run of a case to its end.
 fn history(case: Case) -> Check<(World, CompiledWorkflow)> {
+    history_seen(case, |_| ())
+}
+
+/// The same, and tells how many rows the run had written after each tick that left it alive.
+fn history_seen(case: Case, mut paused: impl FnMut(usize)) -> Check<(World, CompiledWorkflow)> {
     let plan = load(case.hex)?;
     let mut live = submitted(&plan)?;
     let mut retried = case.script != Script::Retry;
@@ -204,12 +209,14 @@ fn history(case: Case) -> Check<(World, CompiledWorkflow)> {
         scripted_turn(&mut live, &plan, case, turn_no)
             .map_err(|error| format!("{} in turn {turn_no}: {error}", case.name))?;
         if live.runtime.shards[0].run_state_get(RUN).is_some() {
+            paused(live.db.events_for_run_full(RUN)?.len());
             continue;
         }
         if retried {
             return Ok((live, plan));
         }
         start_again(&mut live)?;
+        paused(live.db.events_for_run_full(RUN)?.len());
         retried = true;
     }
     Err("the run never ended".into())
