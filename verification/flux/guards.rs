@@ -47,3 +47,6 @@ mod submission_origin;
 
 #[path = "../../crates/vb_storage/src/queue/writer/group/batch_shape.rs"]
 mod batch_shape;
+
+#[path = "../../crates/vb_storage/src/keys/trim_scope.rs"]
+mod trim_scope;

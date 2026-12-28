@@ -355,6 +355,10 @@ kernel_mutant batch_shape vb_storage/src/queue/writer/group/batch_shape.rs \
     '(true, true) => Admission::Invalid,' '(true, true) => Admission::Empty,' 'drop inputs on an empty batch'
 kernel_mutant batch_shape vb_storage/src/queue/writer/group/batch_shape.rs \
     'else if batch_head(position) {' 'else if !batch_head(position) {' 'atomic members become starts'
+kernel_mutant trim_scope vb_storage/src/keys/trim_scope.rs \
+    '    owner == run' '    owner >= run' 'a larger run is accepted'
+kernel_mutant trim_scope vb_storage/src/keys/trim_scope.rs \
+    '    seq < cutoff' '    seq <= cutoff' 'include the snapshot boundary'
 kernel_mutant emergency_deny vb_storage/src/journal/emergency_deny/marker.rs \
     '        _ => Marker::Malformed,' '        _ => Marker::Missing,' 'a damaged marker turns the deny off'
 kernel_mutant artifact_numbers vb_storage/src/journal/artifact_acceptance/numbering.rs \
@@ -540,6 +544,12 @@ caller_mutant vb_storage/src/queue/writer/group.rs 'batch_head(position)' 'batch
     stage_batch 'every event takes the retained inputs'
 caller_mutant vb_storage/src/queue/writer/group.rs 'group_at(position, event_count.get())' 'group_at(0, event_count.get())' \
     group_for_batch_position 'every member claims the whole batch'
+caller_mutant vb_storage/src/snapshots.rs 'owns_key(key_run.get(), run.get())' 'owns_key(run.get(), run.get())' \
+    decode_snapshot_seq 'accept foreign snapshot keys'
+caller_mutant vb_storage/src/trimming/logic.rs 'trim_scope::owns_key(key_run.get(), run.get())' 'trim_scope::owns_key(run.get(), run.get())' \
+    decode_event_seq_for_trim 'accept foreign event keys'
+caller_mutant vb_storage/src/trimming/logic.rs 'cutoff.get(),' 'seq.get(),' \
+    count_pre_snapshot_events 'ignore every earlier event'
 caller_mutant vb_storage/src/journal/emergency_deny.rs 'Marker::Malformed => Err(JournalError::EmergencyDenyMarkerMalformed),' \
     'Marker::Malformed => Ok(EmergencyDenyState::Inactive),' emergency_deny_state 'a damaged marker is reported as off'
 caller_mutant vb_storage/src/journal/artifact_acceptance.rs '    prepare_artifact(read_counter(journal)?, artifact)' \

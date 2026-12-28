@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+pub(crate) mod trim_scope;
 
 use arrayvec::ArrayVec;
 use vb_core::{ActionId, RunId, WorkflowId};

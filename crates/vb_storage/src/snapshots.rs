@@ -79,7 +79,11 @@ impl FjallJournal {
 
 pub(crate) fn decode_snapshot_seq(key: &[u8], run: RunId) -> TrimResult<EventSeq> {
     match crate::keys::decode_storage_key(key) {
-        Ok(StorageKey::RunSnapshot { run: key_run, seq }) if key_run == run => Ok(seq),
+        Ok(StorageKey::RunSnapshot { run: key_run, seq })
+            if crate::keys::trim_scope::owns_key(key_run.get(), run.get()) =>
+        {
+            Ok(seq)
+        }
         _ => Err(TrimError::IncompleteTrim { deleted_count: 0 }),
     }
 }
