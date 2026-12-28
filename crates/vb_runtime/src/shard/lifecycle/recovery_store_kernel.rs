@@ -5,7 +5,7 @@ use vstd::prelude::*;
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum RestoreDecision {
+pub enum RestoreDecision {
     NoCheckpoint,
     RejectRetry,
     Restore,
