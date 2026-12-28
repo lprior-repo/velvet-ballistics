@@ -324,6 +324,8 @@ kernel_mutant branch_bounds vb_runtime/src/primitives/branch_bounds.rs \
     '    target < count' '    target <= count' 'boundary violation in valid'
 kernel_mutant operand_bounds vb_core/src/engine/expr_eval/operand_bounds.rs \
     '    capacity <= maximum' '    capacity < maximum' 'boundary violation in fits'
+kernel_mutant operand_policy vb_core/src/engine/operand_policy.rs \
+    '    index < count' '    index <= count' 'boundary violation in remaining'
 kernel_mutant collect_identity vb_runtime/src/primitives/collect/page_identity.rs '    current == observed' '    current >= observed' 'a stale page is accepted'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs '    elapsed <= limit' '    elapsed < limit' 'exact deadline rejected'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
@@ -513,6 +515,8 @@ caller_mutant vb_runtime/src/primitives/together.rs 'has_previous(branch.get())'
     'has_previous(0)' together_branch 'forget earlier results'
 caller_mutant vb_core/src/engine/expr_eval/stack.rs 'room(self.len, self.capacity)' \
     'room(0, self.capacity)' push_tainted 'unchecked operand index'
+caller_mutant vb_core/src/engine/choose.rs 'selected(*take, branch.target.get())' \
+    'selected(!*take, branch.target.get())' choose_slot_branch_target 'branch condition inverted'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \

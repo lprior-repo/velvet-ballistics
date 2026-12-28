@@ -68,3 +68,5 @@ mod name_rules;
 mod branch_bounds;
 #[path = "../../crates/vb_core/src/engine/expr_eval/operand_bounds.rs"]
 mod operand_bounds;
+#[path = "../../crates/vb_core/src/engine/operand_policy.rs"]
+mod operand_policy;
