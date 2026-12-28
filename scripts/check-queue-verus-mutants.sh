@@ -328,6 +328,10 @@ kernel_mutant reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation
     'next.attempt == granted && next.capacity == failed.capacity && next.key == failed.key
 }' 'next.attempt == granted && next.capacity >= failed.capacity && next.key == failed.key
 }' 'a timer raises the number of attempts'
+kernel_mutant replay_sequence vb_storage/src/codec/sequence.rs \
+    '    key == envelope && key == event
+}' '    key == event
+}' 'the envelope may give another number'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -469,6 +473,10 @@ caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs '        .iter
         .rev()
         .find(|event| reschedule_kernel' '        .iter()
         .find(|event| reschedule_kernel' failed_ticket_schedule 'the oldest schedule of the step is compared'
+caller_mutant vb_storage/src/recovery/replay/core.rs 'let order = sequence::judge(event.run_id() == run, expected, seq);' \
+    'let order = sequence::judge(event.run_id() == run, seq, seq);' number_behind 'a handed history may have gaps'
+caller_mutant vb_storage/src/journal/replay.rs 'one_number(key_seq.get(), envelope_seq, event.seq().get())' \
+    'one_number(key_seq.get(), key_seq.get(), event.seq().get())' validate_replay_key_sequence 'the envelope number is not compared'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

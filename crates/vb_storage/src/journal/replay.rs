@@ -128,7 +128,7 @@ fn validate_replay_key_sequence(
     envelope_seq: u64,
     event: &JournalEvent,
 ) -> Result<(), JournalError> {
-    if key_seq.get() == envelope_seq && key_seq == event.seq() {
+    if crate::codec::sequence::one_number(key_seq.get(), envelope_seq, event.seq().get()) {
         return Ok(());
     }
     Err(JournalError::ReplayKeyMismatch {

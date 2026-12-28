@@ -1040,7 +1040,7 @@ verus_registry:
     production: crates/vb_core/src/workflow/step_edge.rs
 
   - id: PO-VERUS-048
-    description: "Replay accepts rows only of the asked run and with sequence numbers that rise by one from the first."
+    description: "Both replay readers accept rows only of one run, with numbers that rise by one from the first and never reach the largest, and a stored row says one number in its key, envelope and event."
     verus: verification/verus/replay_sequence.rs
     production: crates/vb_storage/src/codec/sequence.rs
 

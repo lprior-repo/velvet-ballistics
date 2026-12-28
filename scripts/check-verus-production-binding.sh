@@ -200,7 +200,7 @@ verify_kernel value_store_invariant vb_core/src/value_store.rs vb_core/src/value
     arena_cap::has_room insert_each
 verify_kernel step_offset vb_core/src/ids/mod.rs vb_core/src/ids/offset.rs offset::forward walk
 verify_kernel replay_sequence vb_storage/src/codec/mod.rs vb_storage/src/codec/sequence.rs \
-    sequence::judge sequence::successor replay
+    sequence::judge sequence::successor sequence::one_number replay read_journal read_history
 verify_kernel idempotency_decision vb_storage/src/admission.rs vb_storage/src/admission/repeat_safety.rs \
     repeat_safety::admits admit_artifact
 verify_kernel recovery_verification vb_storage/src/recovery/types/mod.rs \
