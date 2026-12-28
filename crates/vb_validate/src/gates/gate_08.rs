@@ -85,3 +85,7 @@ pub(super) fn validate_accessor_paths(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../gate_08_accessor/tests.rs"]
+mod tests;

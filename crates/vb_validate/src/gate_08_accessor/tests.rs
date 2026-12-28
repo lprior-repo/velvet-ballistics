@@ -1,4 +1,5 @@
-use super::*;
+use crate::gates::*;
+use crate::{ValidationError, ValidationResult};
 use proptest::prelude::*;
 use vb_core::ids::{SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::{CompiledNodeKind, node};

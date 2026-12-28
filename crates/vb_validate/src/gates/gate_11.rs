@@ -263,3 +263,7 @@ fn require_matching_together_join(
         "TogetherJoin has no matching TogetherStart branch count",
     )
 }
+
+#[cfg(test)]
+#[path = "../gate_11_loop/tests.rs"]
+mod tests;

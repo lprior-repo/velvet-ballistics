@@ -1,16 +1,16 @@
-use super::*;
+use crate::gates::*;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::{ActionId, ConstIdx, SlotIdx, StepIdx};
 use vb_core::value::ConstValue;
 use vb_core::workflow::CompiledNode;
 
 use crate::ValidationError;
-use crate::gate_12_14_15::{
+use crate::gates::{
     validate_gate_12_action_contract_completeness, validate_gate_14_slot_type_consistency,
     validate_gate_15_determinism_proof,
 };
 
-use super::super::test_helpers::{finish_node, make_parts, nop_node};
+use crate::test_helpers::{finish_node, make_parts, nop_node};
 
 fn do_node(index: u16, action: u16, input: u16) -> CompiledNode {
     vb_core::workflow::node(

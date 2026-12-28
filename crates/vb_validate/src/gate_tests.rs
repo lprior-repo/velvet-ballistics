@@ -7,8 +7,8 @@ use vb_core::workflow::{
     AccessorProgram, CompiledNodeKind, ExprOp, ExprProgram, PathSegment, ResourceContract,
 };
 
-use crate::gate_07_stack::compute_stack_depth;
-use crate::gate_07_stack::validate_gate_07_expression_stack_depth;
+use crate::gates::compute_stack_depth;
+use crate::gates::validate_gate_07_expression_stack_depth;
 
 #[test]
 fn gate_07_accepts_empty_expressions() {
@@ -110,7 +110,7 @@ fn compute_stack_depth_empty() {
     assert_eq!(compute_stack_depth(&ops), Ok(0));
 }
 
-use crate::gate_08_accessor::validate_gate_08_accessor_path_segments;
+use crate::gates::validate_gate_08_accessor_path_segments;
 
 #[test]
 fn gate_08_accepts_empty_accessors() {
@@ -188,7 +188,7 @@ fn gate_08_accepts_zero_index_segment() {
     assert_eq!(validate_gate_08_accessor_path_segments(&parts), Ok(()));
 }
 
-use crate::gate_09_slots::validate_gate_09_slot_references;
+use crate::gates::validate_gate_09_slot_references;
 
 #[test]
 fn gate_09_accepts_valid_slot_references() {
@@ -280,7 +280,7 @@ fn gate_09_rejects_build_list_slot_out_of_range() {
     ));
 }
 
-use crate::gate_11_loop::validate_gate_11_loop_body_graph;
+use crate::gates::validate_gate_11_loop_body_graph;
 
 #[test]
 fn gate_11_accepts_nop_workflow() {
@@ -503,7 +503,7 @@ fn gate_11_accepts_single_node_workflow() {
     assert_eq!(validate_gate_11_loop_body_graph(&parts), Ok(()));
 }
 
-use crate::gate_13_cycles::validate_gate_13_no_slot_cycles;
+use crate::gates::validate_gate_13_no_slot_cycles;
 
 #[test]
 fn gate_13_accepts_empty_slots() {

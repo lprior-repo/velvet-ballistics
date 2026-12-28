@@ -146,3 +146,7 @@ fn validate_no_duplicate_capability_requirements(
         })
         .map_or(Ok(()), Err)
 }
+
+#[cfg(test)]
+#[path = "../gate_12_14_15/tests.rs"]
+mod tests;

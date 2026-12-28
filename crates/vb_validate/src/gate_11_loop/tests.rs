@@ -1,9 +1,9 @@
-use super::*;
 use crate::ValidationError;
+use crate::gates::*;
 use vb_core::ids::{ConstIdx, SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind, node};
 
-use super::super::test_helpers::{finish_node, make_parts, nop_node};
+use crate::test_helpers::{finish_node, make_parts, nop_node};
 
 #[test]
 fn accepts_nop_workflow() {

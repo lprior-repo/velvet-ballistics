@@ -76,3 +76,7 @@ fn ensure_below<T: PartialOrd + Display>(
         detail: format!("{what} {value} out of range ({limit_name} {limit})"),
     })
 }
+
+#[cfg(test)]
+#[path = "../gate_10_node/tests.rs"]
+mod tests;

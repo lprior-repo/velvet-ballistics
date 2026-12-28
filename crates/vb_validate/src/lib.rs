@@ -38,24 +38,6 @@ pub mod kani;
 #[cfg(test)]
 mod fact_table;
 
-#[cfg(test)]
-mod gate_07_stack;
-
-#[cfg(test)]
-mod gate_08_accessor;
-
-#[cfg(test)]
-mod gate_09_slots;
-
-#[cfg(test)]
-mod gate_10_node;
-
-#[cfg(test)]
-mod gate_11_loop;
-
-#[cfg(test)]
-mod gate_12_14_15;
-
 mod gate_13_cycles;
 
 #[cfg(test)]

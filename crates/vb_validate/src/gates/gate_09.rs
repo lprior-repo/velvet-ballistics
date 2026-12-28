@@ -202,3 +202,7 @@ fn check_slot(slot: SlotIdx, node_index: usize, slot_count: usize) -> Validation
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../gate_09_slots/tests.rs"]
+mod tests;

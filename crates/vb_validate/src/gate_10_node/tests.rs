@@ -1,9 +1,9 @@
-#[cfg(test)]
-use super::*;
+use crate::ValidationError;
+use crate::gates::*;
 use vb_core::ids::{ActionId, ConstIdx, ExprIdx, SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind, ExprBranch, ExprOp, ExprProgram, SlotBranch};
 
-use super::super::test_helpers::{finish_node, make_parts};
+use crate::test_helpers::{finish_node, make_parts};
 
 #[test]
 fn accepts_finish_with_valid_slot() {

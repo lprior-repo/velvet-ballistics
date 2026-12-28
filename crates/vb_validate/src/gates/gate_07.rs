@@ -87,3 +87,7 @@ fn stack_effect(_op: &ExprOp) -> i8 {
         Err(_) => 0,
     }
 }
+
+#[cfg(test)]
+#[path = "../gate_07_stack/tests.rs"]
+mod tests;
