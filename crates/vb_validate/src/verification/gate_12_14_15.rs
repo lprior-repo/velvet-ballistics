@@ -6,7 +6,6 @@ use crate::{
     ValidationError,
     gates::{
         validate_gate_12_action_contract_completeness, validate_gate_14_slot_type_consistency,
-        validate_gate_15_determinism_proof,
     },
 };
 use vb_core::ids::{ActionId, ConstIdx, SlotIdx, StepIdx};
@@ -137,35 +136,28 @@ fn kani_gate_15_nd_nodes_separated() {
     // Gate 15 checks resume edges, not adjacency. A suspension at index
     // one permits backward, self, valid forward and out-of-range targets.
     let resume: StepIdx = kani::any();
-    let mut parts = workflow_parts_with_accessors(Box::new([]), 1, 0);
-    parts.nodes = Box::new([
-        node(StepIdx::ZERO, Kind::Nop, None, Some(StepIdx::new(1))),
-        node(
-            StepIdx::new(1),
-            Kind::Do {
-                action: ActionId::new(0),
-                input: SlotIdx::ZERO,
-            },
-            None,
-            Some(resume),
-        ),
-        node(
-            StepIdx::new(2),
-            Kind::Finish {
-                result: SlotIdx::ZERO,
-            },
-            None,
-            None,
-        ),
-    ]);
-    let result = validate_gate_15_determinism_proof(&parts);
+    let suspension = node(
+        StepIdx::new(1),
+        Kind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::ZERO,
+        },
+        None,
+        Some(resume),
+    );
+    let result = crate::gate_15_resume::check_resume_target(1, &suspension, 3);
     if resume.get() == 2 {
         assert!(result.is_ok());
     } else {
         assert!(matches!(
             result,
-            Err(ValidationError::NodeKindConstraintViolation { node_index: 1, .. })
+            Err(
+                crate::gate_15_resume::ResumeError::NodeKindConstraintViolation {
+                    node_index: 1,
+                    ..
+                }
+            )
         ));
     }
-    std::mem::forget(parts);
+    std::mem::forget(suspension);
 }
