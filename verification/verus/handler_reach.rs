@@ -254,4 +254,20 @@ proof fn last_move(route: Route, failed_at: u64, rows: Seq<(u64, Row)>)
     assert(seen.len() <= 1 || seen.last() == whole[seen.len() - 1]);
 }
 
+/// However often the run was resumed, its handler is where it was.
+fn resume(route: Route, stage: Stage, times: u32) -> (out: Option<Stage>)
+    ensures out == Some(stage),
+{
+    let mut at = stage;
+    let mut i: u32 = 0;
+    while i < times
+        invariant i <= times, at == stage,
+        decreases times - i,
+    {
+        at = handler_reach::next_stage(route, at, Row::Aside)?;
+        i += 1;
+    }
+    Some(at)
+}
+
 }
