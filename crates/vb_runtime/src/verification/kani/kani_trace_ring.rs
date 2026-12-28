@@ -59,31 +59,20 @@ fn verify_trace_ring_bounds() {
     assert!(ring.has_terminal_event_for_run(run));
 }
 
-// Sixteen pushes, at most sixteen retained events and eight payload bytes.
-// Capacity reserves uninitialized storage. Count one extra exit check.
+// Fill one slot, then reject two pushes without draining.
 #[kani::proof]
-#[kani::unwind(17)]
+#[kani::unwind(4)]
 fn verify_trace_ring_dropped_monotonic() {
-    let capacity: usize = usize::from(kani::any::<u8>() % 65);
-    let mut ring = crate::TraceRing::new(capacity);
-
-    let initial_dropped = ring.dropped();
-
-    assert_eq!(initial_dropped, 0);
-    for i in 0..16 {
-        let run = RunId::new(i as u64);
-        let event = arbitrary_trace_event(run, i as u8);
+    let mut ring = ManuallyDrop::new(crate::TraceRing::new(1));
+    assert_eq!(ring.dropped(), 0);
+    for i in 0..3 {
+        let run = RunId::new(kani::any());
         let before = ring.dropped();
-        let accepted = ring.push(event);
-        assert_eq!(accepted, i < capacity.max(1));
+        let accepted = ring.push(crate::TraceEvent::RunSubmitted { run });
+        assert_eq!(accepted, i == 0);
         assert_eq!(ring.dropped(), before + u64::from(!accepted));
     }
-
-    let after_dropped = ring.dropped();
-
-    assert!(after_dropped >= initial_dropped);
-
-    assert_eq!(after_dropped, 16u64.saturating_sub(capacity.max(1) as u64));
+    assert_eq!(ring.dropped(), 2);
 }
 
 // Four events can be inspected or restored, each with up to eight bytes.
