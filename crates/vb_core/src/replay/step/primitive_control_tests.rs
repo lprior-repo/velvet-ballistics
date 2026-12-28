@@ -662,15 +662,16 @@ fn replay_engine_retry_chain_terminates_at_exhausted() -> Result<(), CoreError> 
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
     let reached = engine
-        .replay_up_to(StepIdx::new(7), &mut store)
-        .map_err(replay_err_to_core)?;
+        .replay_frame_up_to(StepIdx::new(7), &mut store)
+        .map_err(replay_err_to_core)?
+        .pc();
     if reached != StepIdx::new(7) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "retry chain should terminate at the exhausted finish".into(),
         });
     }
     let frame = engine
-        .replay_frame_through(StepIdx::new(7), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(7), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
     if *frame.read_slot(SlotIdx::new(0))? != SlotValue::I64(4) {
         return Err(CoreError::InternalInvariantViolation {
@@ -725,7 +726,7 @@ fn replay_engine_repeat_loop_terminates_at_done() -> Result<(), CoreError> {
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
     let frame = engine
-        .replay_frame_through(StepIdx::new(3), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(3), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
     if *frame.read_slot(SlotIdx::new(1))? != SlotValue::I64(9) {
         return Err(CoreError::InternalInvariantViolation {
@@ -909,7 +910,7 @@ fn replay_engine_together_branches_merge() -> Result<(), CoreError> {
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
     let frame = engine
-        .replay_frame_through(StepIdx::new(6), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(6), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
     match *frame.read_slot(SlotIdx::new(6))? {
         SlotValue::List(id) => {
@@ -962,7 +963,7 @@ fn replay_engine_error_handler_chain_replays() -> Result<(), CoreError> {
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
     let frame = engine
-        .replay_frame_through(StepIdx::new(2), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(2), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
     if *frame.read_slot(SlotIdx::new(0))? != SlotValue::I64(5) {
         return Err(CoreError::InternalInvariantViolation {
@@ -1006,7 +1007,7 @@ fn replay_engine_ask_resume_chain_replays() -> Result<(), CoreError> {
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
     let frame = engine
-        .replay_frame_through(StepIdx::new(2), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(2), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
     if *frame.read_slot(SlotIdx::new(1))? != SlotValue::I64(42) {
         return Err(CoreError::InternalInvariantViolation {

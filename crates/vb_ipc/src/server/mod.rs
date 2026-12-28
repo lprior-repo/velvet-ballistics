@@ -175,14 +175,6 @@ pub use helpers::{
     frame_total_len, read_buffer_header, send_response,
 };
 
-pub fn serve_ipc(
-    server: &mut IpcServer,
-    runtime: &mut Runtime,
-    timeout: Option<std::time::Duration>,
-) -> Result<bool, IpcServerError> {
-    server.poll_once(runtime, timeout)
-}
-
 #[cfg(test)]
 impl IpcServer {
     pub(crate) fn client_count(&self) -> usize {

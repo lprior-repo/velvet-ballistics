@@ -7,8 +7,8 @@ mod product;
 
 use vb_core::frame::RunFrame;
 use vb_storage::recovery::{
-    RecoveryCannotResumeState, RecoveryFrameSeed, RecoveryFrameSeedProduct, RecoveryHydration,
-    RecoveryRuntimeSummary, UnsupportedRecoveryState,
+    RecoveryCannotResumeState, RecoveryFrameSeed, RecoveryFrameSeedProduct, RecoveryRuntimeSummary,
+    UnsupportedRecoveryState,
 };
 
 pub use full::{
@@ -153,19 +153,6 @@ impl RuntimeRecoveryBoundary for DurableFrameRecoveryBoundary {
 
     fn hydrate_run_frame(&self) -> RuntimeResult<RunFrame> {
         self.product.hydrate_run_frame()
-    }
-}
-
-pub fn recovery_boundary_from_hydration(
-    hydration: RecoveryHydration,
-) -> Box<dyn RuntimeRecoveryBoundary> {
-    let summary = hydration.summary();
-    match hydration {
-        RecoveryHydration::Summary(summary) => Box::new(SummaryRecoveryBoundary { summary }),
-        RecoveryHydration::FrameSeed(product) => {
-            Box::new(DurableFrameRecoveryBoundary::from_product(product))
-        }
-        _ => Box::new(SummaryRecoveryBoundary { summary }),
     }
 }
 

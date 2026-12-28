@@ -576,7 +576,8 @@ fn configured_shard_starts_with_empty_aggregate_ledger() -> Result<(), Box<dyn s
         tenant_quota_cost_units: u64::MAX,
         global_quota_cost_units: u64::MAX,
     };
-    let shard = ShardConfig::default().build_with_aggregate_capacity(capacity)?;
+    let mut shard = vb_runtime::shard::Shard::new(ShardConfig::default())?;
+    shard.set_aggregate_capacity(capacity)?;
     let status = shard.status();
     let reservation: Option<AggregateReservation> =
         shard.aggregate_reservation(vb_core::RunId::new(1));

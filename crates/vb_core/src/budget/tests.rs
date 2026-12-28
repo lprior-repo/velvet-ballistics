@@ -1,9 +1,8 @@
 use crate::budget::{
     AggregateBudgetError, AggregateResourceBudget, AggregateResourceCapacity,
-    AggregateResourceUsage, BoundednessPolicy, BudgetError, BudgetExhaustionOutcome,
-    LifetimeBudgetError, RemainingBudget, RemainingBudgetError, RunLifetimeBudget,
+    AggregateResourceUsage, BoundednessPolicy, BudgetError, LifetimeBudgetError, RunLifetimeBudget,
     ShardUsageSnapshot, WholeWorkflowBudget, check_global_quota, check_tenant_quota,
-    release_global_quota, validate_aggregate_budget,
+    validate_aggregate_budget,
 };
 use crate::engine::StepBudget;
 use crate::ids::{ActionId, ConstIdx, ExprIdx, SlotIdx, StepIdx, TenantId};

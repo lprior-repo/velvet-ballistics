@@ -30,17 +30,6 @@ pub fn hydrate_snapshot_tail_has_evidence(
 }
 
 #[must_use]
-pub fn hydrate_snapshot_tail_preconditions(
-    snapshot: &RunSnapshot,
-    tail_events: &[JournalEvent],
-    run_id: RunId,
-) -> bool {
-    hydrate_snapshot_tail_run_matches(snapshot, tail_events, run_id)
-        && hydrate_snapshot_tail_seq_after_snapshot(snapshot, tail_events)
-        && hydrate_snapshot_tail_has_evidence(snapshot, tail_events)
-}
-
-#[must_use]
 pub const fn hydrate_events_preconditions(events: &[JournalEvent]) -> bool {
     !events.is_empty()
 }

@@ -23,7 +23,6 @@ pub use error_routing::{
     ErrorHandlerOutcome, ErrorSlotData, abandon_together_scopes, abandoned_together_count,
     route_error_handler, routes_step_failure,
 };
-pub use expr_eval::eval_accessor;
 pub use expr_eval::eval_accessor_with_store;
 pub use expr_eval::eval_expr;
 pub use expr_eval::eval_expr_with_store;
@@ -41,7 +40,7 @@ pub use step::{
 };
 pub use validate::{
     validate_compiled_workflow, validate_no_nested_together, validate_node_bounds,
-    validate_resource_contract, validate_transition_target,
+    validate_resource_contract,
 };
 
 use crate::ids::RunId;

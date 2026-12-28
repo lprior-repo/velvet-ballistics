@@ -119,19 +119,3 @@ impl IpcClient {
         self.send_raw(IpcCommand::Shutdown, correlation, &[])
     }
 }
-
-pub fn send_command(
-    client: &mut IpcClient,
-    command: IpcCommand,
-    correlation: u64,
-    payload: &IpcPayload,
-) -> Result<(), IpcClientError> {
-    client.send_command(command, correlation, payload)
-}
-
-pub fn recv_response(
-    client: &mut IpcClient,
-    max_payload: MaxPayloadBytes,
-) -> Result<(crate::IpcFrameHeader, IpcResponse), IpcClientError> {
-    client.recv_response(max_payload)
-}

@@ -6,25 +6,6 @@ use crate::value::SlotValue;
 use crate::value_store::ValueStore;
 use crate::workflow::{AccessorProgram, CompiledWorkflow};
 
-fn eval_accessor_program_without_store(
-    run: &crate::RunFrame,
-    program: &AccessorProgram,
-) -> Result<SlotValue, EngineError> {
-    let current = *run.read_slot(program.root)?;
-    if program.path.is_empty() {
-        return Ok(current);
-    }
-    let segment = program.path.first().copied().ok_or({
-        EngineError::InternalInvariantViolation {
-            reason: "accessor path checked non-empty".into(),
-        }
-    })?;
-    Err(EngineError::UnsupportedAccessorTraversal {
-        segment: path_segment_name(segment),
-        found: current.type_name(),
-    })
-}
-
 pub(super) fn eval_accessor_program(
     run: &crate::RunFrame,
     store: &mut ValueStore,
@@ -163,19 +144,6 @@ pub(super) fn eval_load_accessor(
     let (value, accessor_taint) = eval_accessor_with_taint_inner(plan, run, store, accessor)?;
     *taint_accum = crate::value::join_taint(*taint_accum, accessor_taint);
     stack.push_tainted(value, accessor_taint)
-}
-
-pub fn eval_accessor(
-    plan: &CompiledWorkflow,
-    run: &crate::RunFrame,
-    accessor: AccessorIdx,
-) -> Result<SlotValue, EngineError> {
-    let program = plan
-        .accessor(accessor)
-        .ok_or(EngineError::InvalidCompiledWorkflow {
-            reason: "accessor index out of bounds",
-        })?;
-    eval_accessor_program_without_store(run, program)
 }
 
 pub fn eval_accessor_with_store(

@@ -1,8 +1,7 @@
 #![forbid(unsafe_code)]
 
 use vb_core::action::{
-    ActionContract, ActionError, ActionFailure, ActionFailureCode, ActionOutcome, ActionTicket,
-    Idempotency, SideEffect, propagate_action_taint,
+    ActionContract, ActionError, ActionTicket, Idempotency, propagate_action_taint,
 };
 use vb_core::capability::CapabilitySet;
 use vb_core::engine::EngineError;
@@ -13,8 +12,6 @@ use vb_core::value::Taint;
 
 use crate::admission::check_capability;
 use crate::engine::types::{RetryPolicy, RuntimeEngineError, RuntimeEngineResult, RuntimeSignal};
-mod retry_helpers;
-use self::retry_helpers::{next_retry_attempt, next_retry_sequence};
 
 #[allow(clippy::too_many_arguments)]
 pub fn execute_do(
@@ -186,83 +183,6 @@ pub fn execute_retry_check(
     }
 }
 
-pub fn execute_error_handler(failure: &ActionFailure, handler: StepIdx, body: StepIdx) -> StepIdx {
-    if failure.retry_policy == vb_core::action::RetryPolicy::Retryable
-        || failure.code != ActionFailureCode::Unknown
-    {
-        handler
-    } else {
-        body
-    }
-}
-
-pub fn resume_action_outcome(
-    original_ticket: &ActionTicket,
-    outcome: ActionOutcome,
-    contract: &ActionContract,
-) -> RuntimeEngineResult<RuntimeSignal> {
-    match outcome {
-        ActionOutcome::Ready(_ready) => Ok(RuntimeSignal::Continue),
-        ActionOutcome::Suspended(ticket) => Ok(RuntimeSignal::AwaitingAction(ticket)),
-        ActionOutcome::Failed(failure) => resume_failed_action(original_ticket, failure, contract),
-        #[allow(unreachable_code)]
-        _ => Err(RuntimeEngineError::Core(
-            EngineError::InternalInvariantViolation {
-                reason: "unknown_action_outcome".into(),
-            },
-        )),
-    }
-}
-
-fn resume_failed_action(
-    original_ticket: &ActionTicket,
-    failure: ActionFailure,
-    contract: &ActionContract,
-) -> RuntimeEngineResult<RuntimeSignal> {
-    if failure.retry_policy != vb_core::action::RetryPolicy::Retryable
-        || (contract.side_effect != SideEffect::None
-            && !crate::primitives::retry::is_failure_retriable(&failure, contract.retry_safety))
-    {
-        return Err(non_retryable_action_error());
-    }
-    if original_ticket.attempt >= original_ticket.capacity {
-        return Err(RuntimeEngineError::RetryExhausted {
-            action: original_ticket.action,
-            attempts: original_ticket.attempt,
-        });
-    }
-    Ok(RuntimeSignal::AwaitingAction(retry_ticket(
-        original_ticket,
-    )?))
-}
-
-fn non_retryable_action_error() -> RuntimeEngineError {
-    RuntimeEngineError::Core(EngineError::UnsupportedPrimitive {
-        primitive: "action_failed_non_retryable".into(),
-    })
-}
-
-fn retry_ticket(original_ticket: &ActionTicket) -> RuntimeEngineResult<ActionTicket> {
-    let next_seq = next_retry_sequence(original_ticket)?;
-    let next_attempt = next_retry_attempt(original_ticket)?;
-    Ok(ActionTicket {
-        run: original_ticket.run,
-        step: original_ticket.step,
-        seq: next_seq,
-        action: original_ticket.action,
-        run_attempt: original_ticket.run_attempt,
-        attempt: next_attempt,
-        idempotency_key: vb_core::action::compute_step_action_key(
-            original_ticket.run,
-            original_ticket.run_attempt,
-            original_ticket.step,
-            next_seq,
-            original_ticket.action,
-        ),
-        capacity: original_ticket.capacity,
-        fencing_token: 0,
-    })
-}
 pub fn compute_idempotency_key(run: RunId, run_attempt: u16, seq: SeqNo, action: ActionId) -> u128 {
     vb_core::action::compute_action_idempotency_key(run, run_attempt, seq, action)
 }

@@ -360,7 +360,7 @@ fn replay_choose_slot_empty_branches_with_otherwise_fallback()
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(1), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(1), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(frame.pc(), StepIdx::new(2));

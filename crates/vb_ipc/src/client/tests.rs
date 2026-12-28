@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use super::{IpcClient, IpcClientError, recv_response, send_command};
+use super::{IpcClient, IpcClientError};
 use crate::server::{IpcResponse, IpcServer};
 use crate::tests::temp_socket_path;
 use std::io::{Read, Write};
@@ -512,51 +512,6 @@ fn recv_response_fails_when_header_decode_fails() -> proptest::test_runner::Test
         msg.contains("frame error"),
         "expected frame error, got {msg}"
     );
-    Ok(())
-}
-
-#[test]
-fn top_level_send_command_delegates_and_writes_bytes() -> proptest::test_runner::TestCaseResult {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
-    server_stream.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
-    let mut client = IpcClient {
-        stream: client_stream,
-    };
-    let payload = crate::IpcPayload::Health;
-    send_command(&mut client, crate::IpcCommand::Health, 55, &payload)?;
-
-    let mut buf = vec![0u8; crate::IPC_HEADER_LEN];
-    server_stream.read_exact(&mut buf)?;
-    let header =
-        crate::IpcFrameHeader::decode(buf.as_slice().try_into()?, crate::MaxPayloadBytes::DEFAULT)?;
-    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
-    proptest::prop_assert_eq!(header.correlation, 55);
-    Ok(())
-}
-
-#[test]
-fn top_level_recv_response_delegates_and_decodes() -> proptest::test_runner::TestCaseResult {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
-    let mut client = IpcClient {
-        stream: client_stream,
-    };
-
-    let response = crate::server::IpcResponse::Healthy;
-    let payload = postcard::to_allocvec(&response)?;
-    let header = crate::IpcFrameHeader::new(
-        crate::IpcCommand::Health,
-        0,
-        1,
-        u32::try_from(payload.len())?,
-    );
-    server_stream.write_all(&header.encode()?)?;
-    server_stream.write_all(&payload)?;
-    server_stream.flush()?;
-
-    let (received_header, received_response) =
-        recv_response(&mut client, crate::MaxPayloadBytes::DEFAULT)?;
-    proptest::prop_assert_eq!(received_header.command, crate::IpcCommand::Health);
-    proptest::prop_assert_eq!(received_response, crate::server::IpcResponse::Healthy);
     Ok(())
 }
 

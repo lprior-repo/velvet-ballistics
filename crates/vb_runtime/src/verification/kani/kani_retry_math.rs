@@ -1,11 +1,9 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-use crate::engine::{RetryCursor, RetryPolicy, RetryPolicyLimits, RetryPolicyMathError};
+use crate::engine::{RetryCursor, RetryPolicy, RetryPolicyMathError};
 
-// Retain the original ten-attempt policy limit. validate_against rejects
-// larger policies. The doubling loop visits at most nine delays and exits
-// on the tenth guard. The single fast-forward step has a smaller bound.
+// At most ten attempts: nine doublings and the final loop guard.
 #[kani::proof]
 #[kani::unwind(10)]
 fn kani_retry_cursor_bounds() {
@@ -14,15 +12,9 @@ fn kani_retry_cursor_bounds() {
         base_delay_ms: kani::any(),
         exponential_backoff: kani::any(),
     };
-    let limits = RetryPolicyLimits {
-        max_attempts: 10,
-        max_interval_ms: u64::MAX,
-    };
-    if policy.validate_against(limits).is_err() {
-        assert!(policy.max_attempts == 0 || policy.max_attempts > 10);
+    if !(1..=10).contains(&policy.max_attempts) {
         return;
     }
-    assert!((1..=10).contains(&policy.max_attempts));
     let Ok(initial) = policy.initial_cursor() else {
         panic!("validated attempts")
     };
@@ -60,10 +52,6 @@ fn kani_retry_cursor_bounds() {
                 assert_eq!(next.attempt, cursor.attempt + 1);
                 assert!(next.attempt <= policy.max_attempts);
                 assert_eq!(next.remaining, cursor.remaining - 1);
-                assert_eq!(
-                    policy.fast_forward_cursor(max_interval, cursor, 1),
-                    Ok(next)
-                );
             }
         }
         Err(

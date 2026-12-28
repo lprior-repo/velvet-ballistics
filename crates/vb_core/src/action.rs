@@ -36,8 +36,7 @@ pub use ticket::{
     compute_step_action_key, issue_action_ticket,
 };
 pub use validation::{
-    propagate_action_taint, validate_action_dispatch, validate_action_outcome,
-    validate_idempotency_key_ingredients, verify_idempotency,
+    propagate_action_taint, validate_action_outcome, validate_idempotency_key_ingredients,
 };
 
 #[cfg(test)]

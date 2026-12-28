@@ -51,7 +51,7 @@ fn replay_choose_expr_false_takes_otherwise() -> Result<(), Box<dyn std::error::
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(1), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(1), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(frame.pc(), StepIdx::new(3));
@@ -129,7 +129,7 @@ fn replay_choose_expr_first_true_branch_wins_over_second() -> Result<(), Box<dyn
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(1), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(1), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(frame.pc(), StepIdx::new(2));
@@ -173,7 +173,7 @@ fn replay_choose_expr_empty_branches_with_otherwise_uses_fallback()
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(1), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(1), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(frame.pc(), StepIdx::new(2));
@@ -271,7 +271,12 @@ fn replay_choose_expr_all_false_no_otherwise_returns_error()
     )?;
 
     let mut store = ValueStore::new();
-    match ReplayEngine::new(&plan).replay_frame_through(StepIdx::new(1), &mut store) {
+    match ReplayEngine::new(&plan).replay_frame_at_boundary_with_inputs(
+        StepIdx::new(1),
+        &mut store,
+        &[],
+        |_| None,
+    ) {
         Err(ReplayError::Internal { reason }) => {
             check_assert_eq!(reason, "choose_expr no branch matched and no otherwise");
             Ok(())
@@ -482,7 +487,12 @@ fn replay_choose_expr_non_boolean_condition_returns_error() -> Result<(), Box<dy
     )?;
 
     let mut store = ValueStore::new();
-    match ReplayEngine::new(&plan).replay_frame_through(StepIdx::new(0), &mut store) {
+    match ReplayEngine::new(&plan).replay_frame_at_boundary_with_inputs(
+        StepIdx::new(0),
+        &mut store,
+        &[],
+        |_| None,
+    ) {
         Err(ReplayError::Internal { reason }) => {
             check_assert_eq!(reason, "choose_expr condition is not boolean");
             Ok(())
@@ -805,7 +815,7 @@ fn replay_choose_expr_three_branches_second_true_wins() -> Result<(), Box<dyn st
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(1), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(1), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(frame.pc(), StepIdx::new(3));
