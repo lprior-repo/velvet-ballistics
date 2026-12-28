@@ -129,7 +129,7 @@ fn is_capability_name_grammar_valid(name: &str) -> bool {
         == Some(false)
 }
 
-fn validate_no_duplicate_capability_requirements(
+pub(crate) fn validate_no_duplicate_capability_requirements(
     contract: &ActionContract,
 ) -> ValidationResult<()> {
     contract

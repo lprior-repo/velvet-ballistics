@@ -579,3 +579,5 @@ vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_
 vb_core	kani_taint_propagation::kani_read_taint_no_panic	1.159	no	default
 vb_core	kani_taint_propagation::kani_write_taint_no_panic	0.296	no	default
 vb_validate	verification::kani_capability::capability_name_length_bounds_are_exhaustive	3.701	no	default
+vb_validate	verification::kani_capability::duplicate_detection_first_index_is_always_less_than_duplicate_index	13.888	no	default
+vb_validate	verification::kani_capability::duplicate_indexes_are_ordered_when_second_index_is_after_first	16.407	no	default
