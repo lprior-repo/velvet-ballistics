@@ -123,7 +123,7 @@ vb_storage/blobs.rs	uncovered	-	-	no model: a direct write of one keyspace	2	d12
 vb_storage/headers.rs	uncovered	-	-	no model: a direct write of one keyspace	1	9a65d424a87a4236
 vb_storage/indexes.rs	uncovered	-	-	no model: a direct write of one keyspace	2	1699190fb661308b
 vb_storage/snapshots.rs	uncovered	-	-	no model: a direct write of one keyspace	1	14ba7cbd10f006db
-velvet_ballistics/commands_ai_context.rs	excluded	-	-	terminal and pipe output with no state transition	2	a794490a08c49b2d
+velvet_ballistics/commands_ai_context.rs	excluded	-	-	terminal and pipe output with no state transition	0	af1349b9f5f9a1a6
 velvet_ballistics/deliver_sink.rs	excluded	-	-	terminal and pipe output with no state transition	1	784ad46d3d6bff76
 velvet_ballistics/io_helpers.rs	excluded	-	-	terminal and pipe output with no state transition	4	c597c912c5ab583d
 velvet_ballistics/output.rs	excluded	-	-	terminal and pipe output with no state transition	4	ad76afa9add326c1
@@ -468,8 +468,8 @@ vb_storage/recovery/replay/summary/hydrate/receipts.rs::discard_stale_error_capt
 vb_storage/recovery/replay/summary/hydrate/receipts.rs::restore_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	86ff044c418ca3e7
 vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::authorize_retry	unmeasured	RetryGrant	recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule	-	1	009690fa8d9de269
 vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::consume_retry	unmeasured	RetryGrant	recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule	-	1	f19f6bc60042e60e
-vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::observe_new_invocation	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c3b2ab13074f98dd
-vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	1c71f16681cd193a
+vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::observe_new_invocation	uncovered	-	-	a repeat inside a repeat needs it and no model has one; shipping_nested_effects (repeat_recovery_requires_a_new_start_and_owned_backedge) fails when it is broken by hand	1	c3b2ab13074f98dd
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed	uncovered	-	-	reads the completion row of older releases, which no model writes; its unit tests fail when it is broken by hand	1	1c71f16681cd193a
 vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed_envelope	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	57f9e420fc275e7a
 vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed_envelope_effect	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	2141ded17bb8d4a4
 vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_failed	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	b3a0f333dcfd0bdf
