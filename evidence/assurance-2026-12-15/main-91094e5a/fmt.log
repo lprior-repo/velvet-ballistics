@@ -1,2 +1,0 @@
-cargo fmt --all -- --check
-exit=0 wall=7 revision=91094e5acb664dec77e7a5138736060a3de93fde
