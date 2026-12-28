@@ -222,35 +222,32 @@ fn validate_action_outcome_symbolic_completion_matrix() {
 #[kani::proof]
 #[kani::unwind(6)]
 fn kani_action_ticket_has_valid_key() {
-    let selector: u8 = kani::any();
-    kani::assume(selector < 4);
-    let use_canonical_key: bool = kani::any();
-    kani::cover!(selector == 0, "zero ticket components covered");
-    kani::cover!(
-        selector == 3,
-        "max representative ticket components covered"
-    );
-    match selector {
-        0 => check_ticket_key_case(0, 0, 0, use_canonical_key),
-        1 => check_ticket_key_case(1, 0, 1, use_canonical_key),
-        2 => check_ticket_key_case(0, 1, 2, use_canonical_key),
-        _ => check_ticket_key_case(255, 255, 255, use_canonical_key),
-    }
-}
-
-fn check_ticket_key_case(run_raw: u64, seq_raw: u64, action_raw: u16, use_canonical_key: bool) {
-    use crate::action::{action_ticket_has_valid_key, compute_action_idempotency_key};
-
-    let run = RunId::new(run_raw);
-    let seq = SeqNo::new(seq_raw);
-    let action = ActionId::new(action_raw);
-    let run_attempt = kani::any::<u16>();
-    let canonical_key = compute_action_idempotency_key(run, run_attempt, seq, action);
-    // Flip only the low bit, keeping the other 127 bits identical on both paths.
-    let idempotency_key = canonical_key ^ u128::from(!use_canonical_key);
+    let selector = kani::any::<u8>() % 4;
+    let (run, seq, action) = match selector {
+        0 => (0, 0, 0),
+        1 => (1, 0, 1),
+        2 => (0, 1, 2),
+        _ => (255, 255, 255),
+    };
+    let run = RunId::new(run);
+    let seq = SeqNo::new(seq);
+    let action = ActionId::new(action);
+    let run_attempt = kani::any();
+    let step = StepIdx::new(kani::any());
+    let legacy = crate::action::compute_action_idempotency_key(run, run_attempt, seq, action);
+    let current = crate::action::compute_step_action_key(run, run_attempt, step, seq, action);
+    // Keep the original flipped legacy input. Some tickets also have a
+    // step-specific identity, so a change alone does not imply rejection.
+    let source = kani::any::<u8>() % 4;
+    let idempotency_key = match source {
+        0 => legacy,
+        1 => current,
+        2 => legacy ^ 1,
+        _ => kani::any(),
+    };
     let ticket = ActionTicket {
         run,
-        step: StepIdx::new(kani::any::<u16>()),
+        step,
         seq,
         action,
         run_attempt,
@@ -259,19 +256,18 @@ fn check_ticket_key_case(run_raw: u64, seq_raw: u64, action_raw: u16, use_canoni
         capacity: kani::any(),
         fencing_token: kani::any(),
     };
-    let observed = action_ticket_has_valid_key(ticket);
-    kani::cover!(
-        use_canonical_key && observed,
-        "matching canonical ticket covered"
-    );
-    kani::cover!(
-        !use_canonical_key && !observed,
-        "one-bit-flipped ticket rejection covered"
-    );
-    kani::assert(
-        observed == use_canonical_key,
-        "ticket validation matches representative canonical-key selector",
-    );
+    let observed = crate::action::action_ticket_has_valid_key(ticket);
+    if idempotency_key == legacy || idempotency_key == current {
+        assert!(observed);
+    } else {
+        assert!(!observed);
+    }
+    kani::cover!(selector == 0, "zero ticket components");
+    kani::cover!(selector == 3, "maximum representative components");
+    kani::cover!(source == 0 && legacy != current && observed, "legacy only");
+    kani::cover!(source == 1 && legacy != current && observed, "current only");
+    kani::cover!(source == 2 && !observed, "changed legacy value rejected");
+    kani::cover!(source == 3 && !observed, "unrecognized value");
 }
 
 // At most four initialized key slots. Check fixture writes so a failed setup
