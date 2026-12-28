@@ -121,6 +121,10 @@ fn everyone_in_line_is_served_after_a_failed_accept() -> Check {
     reactor.server.record_events();
     let no_descriptor = std::io::Error::from_raw_os_error(24);
     prop_assert!(!reactor.server.accept_step(Err(no_descriptor), false, 1)?);
+    prop_assert!(
+        reactor.server.accept_deferred,
+        "failed accept must defer the next admission turn"
+    );
     prop_assert!(reactor.server.take_client_error().is_some());
     for _ in 0..4 {
         reactor.poll_now()?;
