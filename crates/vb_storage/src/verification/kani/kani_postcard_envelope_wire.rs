@@ -1,12 +1,15 @@
 #![forbid(unsafe_code)]
 #![cfg(kani)]
 
-use crate::codec::header::decode_record_header;
+use crate::codec::header::{
+    decode_record_header, validate_header_lengths, validate_magic_and_schema,
+};
 use crate::constants::{
     CRC_OFFSET, CURRENT_SCHEMA_VERSION, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     RECORD_HEADER_BYTES, RECORD_HEADER_LEN,
 };
 use crate::{JournalError, RecordKind};
+use core::mem::ManuallyDrop;
 
 fn journal_header(payload_len: u32) -> [u8; RECORD_HEADER_BYTES] {
     let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
@@ -22,15 +25,13 @@ fn journal_header(payload_len: u32) -> [u8; RECORD_HEADER_BYTES] {
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_harness_bad_magic_no_allocation() {
-    let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    let expected: u32 = kani::any();
-    let magic: u32 = kani::any();
+    let expected = kani::any();
+    let magic = kani::any();
     if magic != expected {
-        header[..4].copy_from_slice(&magic.to_le_bytes());
-        let result = decode_record_header(&header, expected, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
-        assert!(matches!(result, Err(JournalError::BadMagic { found }) if found == magic));
+        let result = ManuallyDrop::new(validate_magic_and_schema(magic, expected, kani::any()));
+        assert!(matches!(*result, Err(JournalError::BadMagic { found }) if found == magic));
         kani::cover!(
-            matches!(result, Err(JournalError::BadMagic { .. })),
+            matches!(*result, Err(JournalError::BadMagic { .. })),
             "BadMagic path"
         );
     }
@@ -39,15 +40,15 @@ fn kani_harness_bad_magic_no_allocation() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_harness_payload_len_bounds() {
-    let size: u32 = kani::any();
-    let limit: u32 = kani::any();
+    let size = kani::any();
+    let limit = kani::any();
     if size > limit {
-        let result = decode_record_header(&journal_header(size), MAGIC_JOURNAL_EVENT, limit);
+        let result = ManuallyDrop::new(validate_header_lengths(RECORD_HEADER_LEN, size, limit));
         assert!(
-            matches!(result, Err(JournalError::PayloadTooLarge {len,max}) if len == size && max == limit)
+            matches!(*result, Err(JournalError::PayloadTooLarge {len,max}) if len == size && max == limit)
         );
         kani::cover!(
-            matches!(result, Err(JournalError::PayloadTooLarge { .. })),
+            matches!(*result, Err(JournalError::PayloadTooLarge { .. })),
             "PayloadTooLarge path"
         );
     }

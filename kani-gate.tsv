@@ -417,6 +417,8 @@ vb_storage	kani_hydrate_proofs::kani_run_matches_true	51.27	no	default
 vb_storage	kani_hydrate_proofs::kani_seq_after_false_before	104.49	no	default
 vb_storage	kani_hydrate_proofs::kani_seq_after_false_equal	91.31	no	default
 vb_storage	kani_hydrate_proofs::kani_seq_after_true	176.2	no	default
+vb_storage	kani_postcard_envelope_wire::kani_harness_bad_magic_no_allocation	8.206	no	default
+vb_storage	kani_postcard_envelope_wire::kani_harness_payload_len_bounds	4.578	no	default
 vb_storage	kani_record_kind::check_action_abandoned_kind_id	112.98	no	default
 vb_storage	kani_record_kind::check_all_existing_kinds_known	160.76	no	default
 vb_storage	kani_record_kind::check_ask_timed_out_kind_id	173.09	no	default
@@ -463,6 +465,10 @@ vb_storage	kani_record_schema::kani_record_schema_rejects_old_version	3.299	no	d
 vb_storage	kani_record_schema::kani_record_schema_zero_returns_migration_required	1.494	no	default
 vb_storage	kani_typed_partitioned_ids::vb_eepg_record_kind_contracts	95.43	no	default
 vb_storage	kani_typed_partitioned_ids::vb_eepg_unknown_record_kind_error_contract	69.28	no	default
+vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_bad_header_len	6.077	no	default
+vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_bad_magic	7.115	no	default
+vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_payload_too_large	3.862	no	default
+vb_storage	kani_vb_u8gi_storage_payload_bounds::vb_u8gi_storage_payload_bounds_arbitrary	4.224	no	default
 vb_storage	kani_vb_vzcuf_ps002::kani_overflow_ps002::check_max_encoded_fits_in_u64	129.31	no	default
 vb_storage	kani_vb_vzcuf_ps003::kani_errors_ps003::check_error_variants_distinct	146.24	no	default
 vb_storage	kani_vb_vzcuf_ps004::kani_batch_state_ps004::check_error_variants_for_state_preservation	220.63	no	default
