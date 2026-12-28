@@ -8,7 +8,7 @@ mod check_test_ownership_scope;
 mod lexer;
 pub(crate) use check_test_ownership_edges::{Target, all_edges, edges};
 use check_test_ownership_scope::{
-    attribute, closing_brace, is_test_attribute, leading_file_cfg_test, owned_end, starts,
+    attribute, closing_brace, constant, is_test_attribute, leading_file_cfg_test, owned_end, starts,
 };
 pub(crate) use lexer::Token;
 use lexer::tokens;
@@ -52,6 +52,23 @@ pub(crate) fn test_scopes(source: &str) -> Vec<Range<usize>> {
 
 pub(crate) fn starts_with(lexed: &[Token], wanted: &[&str]) -> bool {
     starts(lexed, wanted)
+}
+
+/// The `cfg(..)` that starts here, if it holds in no build.
+pub(crate) fn never_holds(lexed: &[Token]) -> Option<String> {
+    let close = check_test_ownership_scope::closing(lexed, 1, "(", ")")?;
+    let holds = constant(lexed.get(2..)?, 8);
+    let whole = lexed.get(..=close)?.iter();
+    (starts(lexed, &["cfg", "("]) && holds == Some(false))
+        .then(|| whole.map(|token| token.text.as_str()).collect())
+}
+
+/// Whether the `mod` at `offset` stands directly behind `#[cfg(not(test))]`.
+pub(crate) fn not_in_tests(source: &str, offset: usize) -> bool {
+    let lexed = tokens(source.get(..offset).unwrap_or_default());
+    let condition = ["#", "[", "cfg", "(", "not", "(", "test", ")", ")", "]"];
+    let start = lexed.len().saturating_sub(condition.len());
+    starts(lexed.get(start..).unwrap_or_default(), &condition)
 }
 
 /// Where the body that opens at token `open` ends in the source.

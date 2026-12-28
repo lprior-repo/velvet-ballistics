@@ -1,5 +1,6 @@
 //! Finds Rust files that no build reads: tests in such a file never run and never fail.
 mod cargo_manifest;
+mod check_orphan_scripts;
 mod check_orphan_sources_cases;
 mod check_test_ownership;
 mod gate_fixture;
@@ -8,8 +9,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-/// Files that tests or tools read as data, or that a proof tool is handed by name.
+/// Directories of files that tests or tools read as data. Below `src` there are none.
 const DATA: &[&str] = &["/fixtures/", "/ui/", "/ui_snapshots/"];
+/// A source file with such an ending is switched off.
+const RENAMED: &[&str] = &["pending", "disabled", "skip", "off", "bak", "orig"];
 const ALLOW: &str = "scripts/orphan-sources.allow";
 const PACKAGES: &str = "crates";
 const OUTSIDE: &[&str] = &[
@@ -19,7 +22,10 @@ const OUTSIDE: &[&str] = &[
     "kani",
     "scripts",
     "local",
+    ROOT_TESTS,
 ];
+/// The workspace root is no package, so cargo builds nothing here.
+const ROOT_TESTS: &str = "tests";
 const SKIPPED: &[&str] = &["target", ".git", ".beads", "node_modules"];
 
 /// Tracked files that nothing reaches, relative to `root`.
@@ -29,10 +35,16 @@ fn orphans(root: &Path) -> Result<Vec<String>, String> {
         collect(root, Path::new(directory), &mut files)?;
     }
     let packages = packages(&files, root)?;
+    let named = check_orphan_scripts::started(root, &files)?;
     let mut pending = VecDeque::new();
     for file in &files {
         let is_package_file = packages.keys().any(|package| file.starts_with(package));
-        if !is_package_file || is_target(file, &packages) {
+        let started = if file.starts_with("scripts") {
+            named.contains(file)
+        } else {
+            !is_package_file && !file.starts_with(ROOT_TESTS)
+        };
+        if started || is_target(file, &packages) {
             pending.push_back(file.clone());
         }
     }
@@ -56,7 +68,13 @@ fn orphans(root: &Path) -> Result<Vec<String>, String> {
     }
     let lost = files.difference(&reached).filter_map(|file| file.to_str());
     let never = never_compiled(root, &files)?;
-    let is_data = |file: &&str| DATA.iter().any(|part| file.contains(part));
+    let is_data = |file: &&str| {
+        let place = DATA.iter().find_map(|part| Some((part, file.find(part)?)));
+        place.is_some_and(|(part, at)| {
+            let below_source = file.get(..at).is_some_and(|before| before.contains("/src"));
+            !below_source && (*part == "/fixtures/" || !holds_test(root, Path::new(file)))
+        })
+    };
     Ok(lost
         .filter(|file| !is_data(file))
         .map(str::to_owned)
@@ -64,18 +82,17 @@ fn orphans(root: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// Files with `cfg(any())`, a condition that holds in no build.
+/// Files with a condition such as `cfg(any())` that holds in no build.
 fn never_compiled(root: &Path, files: &BTreeSet<PathBuf>) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     for file in files.iter().filter(|file| !file.starts_with("scripts")) {
         let text = fs::read_to_string(root.join(file))
             .map_err(|error| format!("{}: {error}", file.display()))?;
         let tokens = check_test_ownership::lexer_tokens(&text);
-        let never = ["cfg", "(", "any", "(", ")", ")"];
-        if (0..tokens.len()).any(|at| {
-            check_test_ownership::starts_with(tokens.get(at..).unwrap_or_default(), &never)
-        }) {
-            found.push(format!("{}: cfg(any()) holds in no build", file.display()));
+        let never = (0..tokens.len())
+            .find_map(|at| check_test_ownership::never_holds(tokens.get(at..).unwrap_or_default()));
+        if let Some(condition) = never {
+            found.push(format!("{}: {condition} holds in no build", file.display()));
         }
     }
     Ok(found)
@@ -93,7 +110,7 @@ fn collect(root: &Path, directory: &Path, files: &mut BTreeSet<PathBuf>) -> Resu
             let skipped = SKIPPED.iter().any(|name| entry.file_name() == *name);
             if entry.path().is_dir() && !skipped {
                 pending.push(path);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
+            } else if is_source(&path) {
                 files.insert(path);
             }
         }
@@ -101,11 +118,27 @@ fn collect(root: &Path, directory: &Path, files: &mut BTreeSet<PathBuf>) -> Resu
     Ok(())
 }
 
+fn is_source(path: &Path) -> bool {
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    extension.is_some_and(|extension| extension == "rs" || RENAMED.contains(&extension))
+}
+
+fn holds_test(root: &Path, file: &Path) -> bool {
+    let text = fs::read_to_string(root.join(file)).unwrap_or_default();
+    let tokens = check_test_ownership::lexer_tokens(&text);
+    let test = ["#", "[", "test", "]"];
+    (0..tokens.len())
+        .any(|at| check_test_ownership::starts_with(tokens.get(at..).unwrap_or_default(), &test))
+}
+
+struct Package {
+    targets: BTreeSet<PathBuf>,
+    /// The directories whose files cargo does not take for targets by itself.
+    undiscovered: Vec<&'static str>,
+}
+
 /// Each package directory with the target paths its manifest names.
-fn packages(
-    files: &BTreeSet<PathBuf>,
-    root: &Path,
-) -> Result<BTreeMap<PathBuf, BTreeSet<PathBuf>>, String> {
+fn packages(files: &BTreeSet<PathBuf>, root: &Path) -> Result<BTreeMap<PathBuf, Package>, String> {
     let directories = files
         .iter()
         .flat_map(|file| file.ancestors().skip(1))
@@ -118,30 +151,47 @@ fn packages(
         }
         let text = fs::read_to_string(&manifest)
             .map_err(|error| format!("{}: {error}", manifest.display()))?;
-        let paths = cargo_manifest::target_paths(&text).into_iter();
+        let paths = cargo_manifest::target_paths(&text)
+            .into_iter()
+            .chain(cargo_manifest::default_paths(&text));
         out.insert(
             directory.to_path_buf(),
-            paths.map(|path| normal(&directory.join(path))).collect(),
+            Package {
+                targets: paths.map(|path| normal(&directory.join(path))).collect(),
+                undiscovered: cargo_manifest::undiscovered(&text),
+            },
         );
     }
     Ok(out)
 }
 
 /// A file that Cargo compiles by itself: a named target or one it discovers by place.
-fn is_target(file: &Path, packages: &BTreeMap<PathBuf, BTreeSet<PathBuf>>) -> bool {
-    if packages.values().any(|paths| paths.contains(file)) {
+fn is_target(file: &Path, packages: &BTreeMap<PathBuf, Package>) -> bool {
+    if file.extension().is_none_or(|extension| extension != "rs") {
+        return false;
+    }
+    if packages
+        .values()
+        .any(|package| package.targets.contains(file))
+    {
         return true;
     }
     let owner = packages
-        .keys()
-        .filter(|package| file.starts_with(package))
-        .max_by_key(|package| package.components().count());
-    let Some(inner) = owner
-        .and_then(|package| file.strip_prefix(package).ok())
-        .and_then(Path::to_str)
-    else {
+        .iter()
+        .filter(|(directory, _)| file.starts_with(directory))
+        .max_by_key(|(directory, _)| directory.components().count());
+    let Some((package, inner)) = owner.and_then(|(directory, package)| {
+        Some((package, file.strip_prefix(directory).ok()?.to_str()?))
+    }) else {
         return false;
     };
+    if package
+        .undiscovered
+        .iter()
+        .any(|place| Path::new(inner).starts_with(place))
+    {
+        return false;
+    }
     let parts = inner.split('/').collect::<Vec<_>>();
     match parts.as_slice() {
         ["build.rs"] | ["src", "lib.rs" | "main.rs"] => true,
@@ -157,10 +207,10 @@ fn children(root: &Path, file: &Path) -> Result<Vec<PathBuf>, String> {
         .map_err(|error| format!("{}: {error}", file.display()))?;
     let edges = check_test_ownership::all_edges(&text);
     let found = edges.iter().filter_map(|edge| {
-        let candidates = edge.candidates(file).into_iter().map(|path| normal(&path));
-        candidates
-            .into_iter()
-            .find(|path| root.join(path).is_file())
+        let mut candidates = edge.candidates(file).into_iter().map(|path| normal(&path));
+        let child = candidates.find(|path| root.join(path).is_file())?;
+        let never_tested = check_test_ownership::not_in_tests(&text, edge.offset);
+        (!never_tested || !holds_test(root, &child)).then_some(child)
     });
     Ok(found.collect())
 }

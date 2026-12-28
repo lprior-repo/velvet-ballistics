@@ -97,7 +97,7 @@ pub(crate) fn closing_brace(tokens: &[Token], open: usize) -> Option<usize> {
     closing(tokens, open, "{", "}")
 }
 
-fn closing(tokens: &[Token], open: usize, opener: &str, closer: &str) -> Option<usize> {
+pub(crate) fn closing(tokens: &[Token], open: usize, opener: &str, closer: &str) -> Option<usize> {
     let mut depth = 0usize;
     for (index, token) in tokens.iter().enumerate().skip(open) {
         if token.text == opener {
@@ -190,4 +190,31 @@ fn arguments(tokens: &[Token]) -> Vec<&[Token]> {
     out.extend(tokens.get(from..close));
     out.retain(|part| !part.is_empty());
     out
+}
+
+/// Whether a condition holds in every build or in none. Nothing if that depends on the build.
+pub(crate) fn constant(predicate: &[Token], levels: usize) -> Option<bool> {
+    let rest = levels.checked_sub(1)?;
+    let word = predicate.first().map_or("", |token| token.text.as_str());
+    let inside = predicate.get(1..).unwrap_or_default();
+    let parts = arguments(inside);
+    let mut values = parts.iter().map(|part| constant(part, rest));
+    match (word, starts(inside, &["("])) {
+        ("true", false) => Some(true),
+        ("false", false) => Some(false),
+        ("not", true) => values.next().flatten().map(|value| !value),
+        ("any", true) => decided(values, true),
+        ("all", true) => decided(values, false),
+        _ => None,
+    }
+}
+
+/// One part with the value `wins` decides, and so do parts that all have the other value.
+fn decided(values: impl Iterator<Item = Option<bool>>, wins: bool) -> Option<bool> {
+    let values = values.collect::<Vec<_>>();
+    if values.contains(&Some(wins)) {
+        return Some(wins);
+    }
+    let open = values.contains(&None);
+    (!open).then_some(!wins)
 }

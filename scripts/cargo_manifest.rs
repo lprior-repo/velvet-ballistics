@@ -86,3 +86,45 @@ fn segments(header: &str) -> Vec<String> {
     }
     out
 }
+
+/// The directories in which cargo looks for no target, because of `autotests = false` and the like.
+pub(crate) fn undiscovered(manifest: &str) -> Vec<&'static str> {
+    let switches = [
+        ("autotests", "tests"),
+        ("autobenches", "benches"),
+        ("autoexamples", "examples"),
+        ("autobins", "src/bin"),
+    ];
+    let package = lines(manifest)
+        .into_iter()
+        .filter(|(table, _)| table.as_slice() == ["package"]);
+    package
+        .filter_map(|(_, line)| {
+            let (key, value) = line.split_once('=')?;
+            let switch = switches.iter().find(|(name, _)| *name == key.trim())?;
+            (value.trim() == "false").then_some(switch.1)
+        })
+        .collect()
+}
+
+/// Where cargo looks for a `[[bench]]` that has a name and no path.
+pub(crate) fn default_paths(manifest: &str) -> Vec<String> {
+    let places = [
+        ("test", "tests"),
+        ("bench", "benches"),
+        ("example", "examples"),
+        ("bin", "src/bin"),
+    ];
+    let named = lines(manifest).into_iter().filter_map(|(table, line)| {
+        let [table] = table.as_slice() else {
+            return None;
+        };
+        let (_, place) = places.iter().find(|(name, _)| name == table)?;
+        let name = field_value(&line, "name")?;
+        Some([
+            format!("{place}/{name}.rs"),
+            format!("{place}/{name}/main.rs"),
+        ])
+    });
+    named.flatten().collect()
+}

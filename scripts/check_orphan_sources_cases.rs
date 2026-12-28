@@ -76,6 +76,90 @@ const CASES: &[Case] = &[
             "crates/a/tests/props/one.rs",
         ],
     ),
+    case(
+        "conditions-that-never-hold",
+        &[
+            MANIFEST,
+            ("crates/a/src/lib.rs", ""),
+            ("crates/a/tests/a.rs", "#![cfg(false)]"),
+            (
+                "crates/a/tests/b.rs",
+                "#[cfg(not(all()))]\n#[test]\nfn f() {}",
+            ),
+            ("crates/a/tests/c.rs", "#[cfg(any(any()))]\nmod m {}"),
+            ("crates/a/tests/d.rs", "#[cfg(all(any(), test))]\nmod m {}"),
+            (
+                "crates/a/tests/e.rs",
+                "#[cfg(any(any(), test))]\nmod m {}\n#[cfg(not(any()))]\nmod n {}\n#[cfg(all(unix, feature = \"x\"))]\nmod o {}",
+            ),
+        ],
+        &[
+            "crates/a/tests/a.rs: cfg(false) holds in no build",
+            "crates/a/tests/b.rs: cfg(not(all())) holds in no build",
+            "crates/a/tests/c.rs: cfg(any(any())) holds in no build",
+            "crates/a/tests/d.rs: cfg(all(any(),test)) holds in no build",
+        ],
+    ),
+    case(
+        "tests-outside-test-builds",
+        &[
+            MANIFEST,
+            (
+                "crates/a/src/lib.rs",
+                "#[cfg(not(test))]\nmod x_tests;\n#[cfg(not(test))]\nmod main_only;",
+            ),
+            ("crates/a/src/x_tests.rs", "#[test]\nfn never_runs() {}"),
+            ("crates/a/src/main_only.rs", "fn f() {}"),
+        ],
+        &["crates/a/src/x_tests.rs"],
+    ),
+    case(
+        "targets-not-discovered",
+        &[
+            (
+                "crates/a/Cargo.toml",
+                "[package]\nname = \"a\"\nautotests = false # all named\n[[test]]\nname = \"b\"\npath = \"tests/b.rs\"\n[[test]]\nname = \"named\"\n",
+            ),
+            ("crates/a/src/lib.rs", ""),
+            ("crates/a/tests/b.rs", ""),
+            ("crates/a/tests/named.rs", ""),
+            ("crates/a/tests/c.rs", ""),
+            ("crates/a/benches/d.rs", ""),
+        ],
+        &["crates/a/tests/c.rs"],
+    ),
+    case(
+        "places-that-look-like-data",
+        &[
+            MANIFEST,
+            ("crates/a/src/lib.rs", ""),
+            ("crates/a/src/fixtures/f.rs", "fn f() {}"),
+            ("crates/a/tests/ui/g.rs", "#[test]\nfn never_runs() {}"),
+            (
+                "crates/a/tests/old_tests.pending",
+                "#[test]\nfn never_runs() {}",
+            ),
+            ("tests/h.rs", "#[test]\nfn never_runs() {}"),
+        ],
+        &[
+            "crates/a/src/fixtures/f.rs",
+            "crates/a/tests/old_tests.pending",
+            "crates/a/tests/ui/g.rs",
+            "tests/h.rs",
+        ],
+    ),
+    case(
+        "script-that-nothing-builds",
+        &[
+            MANIFEST,
+            ("crates/a/src/lib.rs", ""),
+            ("scripts/gate.sh", "rustc scripts/gate.rs -o gate"),
+            ("scripts/gate.rs", "mod gate_cases;"),
+            ("scripts/gate_cases.rs", ""),
+            ("scripts/stray.rs", ""),
+        ],
+        &["scripts/stray.rs"],
+    ),
 ];
 
 pub(crate) fn run() -> bool {
