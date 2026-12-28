@@ -116,13 +116,23 @@ fn vb_eepg_typed_partitioned_ids() {
     assert_key_contracts(inputs);
 }
 
-// A zero run fails before key assembly or any byte comparison.
+// All four builders above call this gate before writing their key. Check its
+// entire input domain without pulling ArrayVec assembly into this proof.
 #[kani::proof]
 #[kani::unwind(1)]
 fn vb_eepg_typed_partitioned_ids_zero_run_rejection() {
-    let mut inputs: SymbolicKeyInputs = kani::any();
-    inputs.run = 0;
-    assert_key_contracts(inputs);
+    let id: u64 = kani::any();
+    let result = ManuallyDrop::new(keys::require_non_zero_run(RunId::new(id)));
+    if id == 0 {
+        assert!(matches!(
+            *result,
+            Err(crate::JournalError::InvalidRunId { run }) if run.get() == id
+        ));
+    } else {
+        assert!(result.is_ok());
+    }
+    kani::cover!(id == 0, "zero run refused");
+    kani::cover!(id == u64::MAX, "largest run admitted");
 }
 
 fn assert_record_kind_contract(input: SymbolicRecordKindInput) {

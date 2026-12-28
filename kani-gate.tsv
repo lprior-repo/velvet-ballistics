@@ -465,6 +465,7 @@ vb_storage	kani_record_schema::kani_record_schema_rejects_future_version	3.9	no	
 vb_storage	kani_record_schema::kani_record_schema_rejects_old_version	3.299	no	default
 vb_storage	kani_record_schema::kani_record_schema_zero_returns_migration_required	1.494	no	default
 vb_storage	kani_typed_partitioned_ids::vb_eepg_record_kind_contracts	0.593	no	default
+vb_storage	kani_typed_partitioned_ids::vb_eepg_typed_partitioned_ids_zero_run_rejection	2.022	no	default
 vb_storage	kani_typed_partitioned_ids::vb_eepg_unknown_record_kind_error_contract	0.344	no	default
 vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_bad_header_len	6.077	no	default
 vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_bad_magic	7.115	no	default
