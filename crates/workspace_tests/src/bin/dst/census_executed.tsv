@@ -60,6 +60,8 @@ engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/engine
 engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/engine/execute/handlers_compound/repeat.rs::handle_repeat_check
 engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/engine/execute/handlers_compound/repeat.rs::handle_repeat_finish
 engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/engine/execute/handlers_compound/repeat.rs::handle_repeat_start
+engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/primitives/body_entry.rs::DeferredOwned::jump
+engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/primitives/body_entry.rs::LegacyEntry::jump
 engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/primitives/for_each.rs::commit_for_each_advance
 engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/primitives/for_each.rs::for_each_join
 engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	vb_runtime/primitives/for_each.rs::for_each_next
