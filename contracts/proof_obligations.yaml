@@ -1160,7 +1160,7 @@ verus_registry:
     production: crates/vb_storage/src/recovery/replay/attempt_kernel.rs
 
   - id: PO-VERUS-081
-    description: "Collect pages follow each other without gap or overlap and reach the last item"
+    description: "Collect pages follow each other without gap or overlap and reach the last item. Resume checks refuse the first changed length or expired time budget"
     verus: verification/verus/collect_pages.rs
     production: crates/vb_runtime/src/primitives/collect/page_kernel.rs
 

@@ -268,7 +268,7 @@ verify_kernel append_baseline vb_storage/src/journal/mod.rs vb_storage/src/journ
 verify_kernel replay_attempt vb_storage/src/recovery/replay/mod.rs vb_storage/src/recovery/replay/attempt_kernel.rs \
     attempt_kernel::or_first attempt_kernel::is_stale attempt_kernel::steps_back replay
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
-    page_kernel::page_end page_kernel::within collect
+    page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
     origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
 verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \
