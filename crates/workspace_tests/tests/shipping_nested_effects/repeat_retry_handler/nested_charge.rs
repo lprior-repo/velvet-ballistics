@@ -254,9 +254,10 @@ fn repeat_recovery_requires_a_new_start_and_owned_backedge() -> TestResult {
                     return Err("missing second ticket".into());
                 };
                 ticket.seq = vb_core::SeqNo::new(2);
-                ticket.idempotency_key = vb_core::action::compute_action_idempotency_key(
+                ticket.idempotency_key = vb_core::action::compute_step_action_key(
                     ticket.run,
                     ticket.run_attempt,
+                    ticket.step,
                     ticket.seq,
                     ticket.action,
                 );

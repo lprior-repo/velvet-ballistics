@@ -4,7 +4,7 @@ use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 mod evidence;
 
 use self::evidence::{RUN, assert_action_completion, completion, do_steps, source_text};
-use vb_core::action::{ActionTicket, compute_action_idempotency_key};
+use vb_core::action::{ActionTicket, compute_step_action_key};
 use vb_core::{SlotValue, Taint};
 use vb_runtime::RuntimeError;
 use vb_storage::JournalEvent;
@@ -240,7 +240,13 @@ pub(super) fn assert_ticket_identity(
     try_assert_eq!(ticket.attempt, 1)?;
     try_assert_eq!(
         ticket.idempotency_key,
-        compute_action_idempotency_key(RUN, ticket.run_attempt, ticket.seq, expected_action)
+        compute_step_action_key(
+            RUN,
+            ticket.run_attempt,
+            ticket.step,
+            ticket.seq,
+            expected_action
+        )
     )?;
     try_assert_eq!(ticket.capacity, 1)?;
     ensure!(ticket.fencing_token > 0)?;

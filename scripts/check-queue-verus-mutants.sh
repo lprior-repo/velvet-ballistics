@@ -282,6 +282,12 @@ kernel_mutant queue_depth vb_runtime/src/shard/queue_depth.rs \
     'Some(limit) if waiting >= limit => None,' 'Some(limit) if waiting > limit => None,' 'a run gets one waiting command too many'
 kernel_mutant await_deadline vb_runtime/src/shard/await_deadline.rs \
     'left.saturating_add(1)' 'full_ms' 'a restart waits the full length again'
+kernel_mutant action_key vb_core/src/action/key_round.rs \
+    'pub(super) const STEP_MULTIPLIER: u128 = 0x7a13_9c5e_f04d_8b27;' 'pub(super) const STEP_MULTIPLIER: u128 = 0x7a13;' 'a step can take the place of an action in the key'
+kernel_mutant issued_actions vb_runtime/src/shard/issued.rs \
+    'call.step != before.last.step || call.seq != before.last.seq' 'call.step != before.last.step' 'the passes of a loop count as one ticket'
+kernel_mutant older_limits vb_core/src/budget/older_limits.rs \
+    'if recorded == same_for_all && recorded < required' 'if recorded < required' 'a foreign step cap is raised'
 kernel_mutant recovered_attempt vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
     'if at.just_failed && attempt == next' 'if attempt == next' 'an attempt is granted without a failure'
 kernel_mutant generation_range vb_runtime/src/shard/generation_range.rs \

@@ -69,10 +69,10 @@ fn arb_taint() -> impl Strategy<Value = Taint> {
 fn taint_rank(taint: Taint) -> u8 {
     match taint {
         Taint::Clean => 0,
-        Taint::DerivedFromSecret => 1,
-        Taint::Secret => 2,
-        Taint::Random => 3,
-        Taint::TimeDependent => 4,
+        Taint::Random => 1,
+        Taint::TimeDependent => 2,
+        Taint::DerivedFromSecret => 3,
+        Taint::Secret => 4,
         _ => 5,
     }
 }
@@ -808,8 +808,8 @@ proptest! {
 
         prop_assert_eq!(join_taint(Taint::Clean, a), a);
         prop_assert_eq!(join_taint(a, Taint::Clean), a);
-        prop_assert_eq!(join_taint(Taint::TimeDependent, a), Taint::TimeDependent);
-        prop_assert_eq!(join_taint(a, Taint::TimeDependent), Taint::TimeDependent);
+        prop_assert_eq!(join_taint(Taint::Secret, a), Taint::Secret);
+        prop_assert_eq!(join_taint(a, Taint::Secret), Taint::Secret);
 
         let ab = join_taint(a, b);
         prop_assert!(taint_rank(ab) >= taint_rank(a));

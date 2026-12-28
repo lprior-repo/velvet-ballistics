@@ -173,3 +173,73 @@ tasks:
     options:
       runInCI: false
       cache: false
+
+  verify-kani-passing-harnesses:
+    script: |
+      set -euo pipefail
+      ROOT="$PWD"
+      mkdir -p target/kani-tmp target/moon-locks
+      # Preserve the curated main suite with one exact, version-checked proof per call.
+      run() {
+        flock --shared "$ROOT/target/moon-locks/source-mutation.lock" env -u RUSTC_WRAPPER TMPDIR="$ROOT/target/kani-tmp" scripts/kani-checked.sh --lib --all-features -p "$1" --exact --harness "$2"
+      }
+      run vb_ipc 'kani_flag_validation::differential_model_matches_production'
+      run vb_ipc 'kani_flag_validation::differential_zero_mask_consistency'
+      run vb_ipc 'kani_flag_validation::flag_roundtrip_small_masks'
+      run vb_ipc 'kani_flag_validation::flag_validate_small_mask'
+      run vb_ipc 'kani_flag_validation::flag_validate_zero_mask'
+      run vb_ipc 'kani_flag_validation::reserved_bits_all_commands'
+      run vb_ipc 'kani_flag_validation::decode_integration::decode_rejects_invalid_flags'
+      run vb_ipc 'kani_flag_validation::decode_integration::decode_roundtrip_valid_flags'
+      run vb_ipc 'kani_flag_validation::decode_integration::model_flag_validation_no_panic'
+      run vb_ipc 'kani_flag_validation::decode_integration::model_invariant_disjoint_masks'
+      run vb_ipc 'kani_flag_validation::decode_integration::model_zero_flags_always_valid'
+      run vb_ipc 'kani_flag_validation::decode_integration::production_impl_no_panic'
+      run vb_ipc 'kani_ipc_decode_order::kani_harness_ipc_decode_order'
+      run vb_ipc 'kani_ipc_decode_order::kani_harness_ipc_magic_before_version'
+      run vb_ipc 'kani_ipc_decode_order::kani_harness_ipc_reserved_nonzero_before_payload_len'
+      run vb_ipc 'kani_ipc_header::kani_ipc_header_decode_valid'
+      run vb_ipc 'kani_ipc_header::kani_ipc_header_decode_various_commands'
+      run vb_ipc 'kani_ipc_header::kani_ipc_header_preserves_all_fields'
+      run vb_ipc 'kani_ipc_header::kani_ipc_header_rejects_bad_magic'
+      run vb_ipc 'kani_ipc_header::kani_ipc_header_rejects_bad_version'
+      run vb_ipc 'kani_ipc_header::kani_ipc_header_rejects_reserved_nonzero'
+      run vb_ipc 'kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_exactly_at_limit'
+      run vb_ipc 'kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_large_with_large_max'
+      run vb_ipc 'kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_within_bound'
+      run vb_ipc 'kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_any_payload_when_max_zero'
+      run vb_ipc 'kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_exactly_over_limit'
+      run vb_ipc 'kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_oversize_payload'
+      run vb_validate 'gates::gate_08_projection::kani_gate_08_arbitrary_parts_root_oob_rejected'
+      run vb_validate 'gates::gate_08_projection::kani_gate_08_arbitrary_parts_symbol_oob_rejected'
+      run vb_validate 'gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass'
+      run vb_validate 'verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected'
+      run vb_validate 'verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected'
+      run vb_validate 'verification::kani_gate_08_accessor::kani_gate_08_root_oob_rejected'
+      run vb_validate 'verification::kani_gate_08_accessor::kani_gate_08_valid_index_without_symbols_pass'
+      run vb_validate 'verification::kani_idempotency_contract::decision_table_at_least_once_rejected'
+      run vb_validate 'verification::kani_idempotency_contract::decision_table_deterministic_rejected'
+      run vb_validate 'verification::kani_idempotency_contract::decision_table_ok_branch'
+      run vb_validate 'verification::kani_idempotency_contract::decision_table_unsafe_rejected'
+      run vb_validate 'verification::kani_idempotency_contract::kani_decision_001_all_combinations'
+      run vb_validate 'verification::kani_step_primitives::step_primitives_contains_reduce_harness'
+      run vb_validate 'verification::kani_step_primitives::step_primitives_contains_together_harness'
+      run vb_validate 'verification::kani_step_primitives::step_primitives_no_aggregate_harness'
+      run vb_validate 'verification::kani_step_primitives::step_primitives_no_parallel_harness'
+      run vb_expr 'expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds'
+      run vb_expr 'expr_proofs::f64_div::kani_f64_div_by_zero_returns_non_finite_float'
+      run vb_expr 'expr_proofs::f64_div::kani_i64_div_by_zero_returns_division_by_zero'
+      run vb_expr 'expr_proofs::f64_ops::kani_f64_add_preserves_finiteness'
+      run vb_expr 'expr_proofs::f64_ops::kani_f64_mul_preserves_finiteness'
+      run vb_expr 'expr_proofs::f64_ops::kani_f64_neg_preserves_finiteness'
+      run vb_expr 'expr_proofs::f64_ops::kani_f64_sub_preserves_finiteness'
+      run vb_ipc 'bounded::capacity_contract'
+    toolchains:
+      - rust
+    inputs:
+      - '@globs(kani_sources)'
+      - '@globs(kani_harnesses)'
+      - 'Cargo.toml'
+    options:
+      runInCI: true
+      cache: false

@@ -21,6 +21,14 @@ pub enum WorkflowError {
         writer: StepIdx,
         slot: SlotIdx,
     },
+    #[error(
+        "step {writer:?} in a lane writes slot {slot:?} that step {assigned:?} assigns outside the lane"
+    )]
+    LaneSlotForeignWrite {
+        assigned: StepIdx,
+        writer: StepIdx,
+        slot: SlotIdx,
+    },
     #[error("invalid compiled retry policy at {step:?}")]
     RetryPolicy { step: StepIdx },
     #[error("source metadata: {detail}")]

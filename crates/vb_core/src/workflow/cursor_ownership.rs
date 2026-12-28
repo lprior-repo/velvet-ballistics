@@ -13,6 +13,9 @@ pub(super) fn validate(
     regions: &[Option<CompiledLoopRegion>],
 ) -> Result<(), WorkflowError> {
     let ctx = contexts(parts)?;
+    if let Some(owners) = ctx.as_deref() {
+        super::concurrent_lane_slots::validate(parts, owners)?;
+    }
     for region in regions.iter().flatten() {
         let start =
             parts

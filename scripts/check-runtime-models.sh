@@ -224,6 +224,7 @@ INVARIANT
     ProjectionConsistent
     PairOutputDominatesInputs
     AppendOutputDominatesInputs
+    SecretStaysSecret
     RefusalsAreReadOnly
 PROPERTY
     TemporalResult
@@ -586,6 +587,45 @@ INVARIANTS TypeOK GiveWayBound
 PROPERTIES WorkConserving NoClassStarves
 CFG
 
+check_model ActionCalls 419 284 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Passes = 2
+    Attempts = 2
+INVARIANT TypeOK
+INVARIANT OneKeyOneCall
+INVARIANT RetriesKeepTheirKey
+INVARIANT TicketsAreCalls
+INVARIANT CostIsDispatches
+INVARIANT WithinThePlan
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model LaneFrames 939 696 vb_core/tests/fixtures/lane_frames.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Slots = {0, 1, 2}
+INVARIANT TypeOK
+INVARIANT LanesDoNotReachTheParent
+INVARIANT SeparateSlotsAreAccepted
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model LoopLimits 639 477 vb_runtime/tests/fixtures/loop_limits.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    MaxPasses = 3
+    Attempts = 4
+INVARIANT TypeOK
+INVARIANT HealthyRunsAreNotStopped
+INVARIANT ForeignRecordsBind
+INVARIANT OneTicketPerPass
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
 check_model WaitDeadline 5130 2050 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -889,6 +929,16 @@ check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes a retry wa
     's/^Armed == IF ~dated THEN full/Armed == IF ~dated THEN full ELSE IF kind = "Retry" THEN Max(RowLeft, 0) + 1/; s/arm \\in 0..Length/arm \\in 0..(Length + 3)/'
 check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
     's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..Length/arm \\in 0..(Length + 3)/'
+check_mutant ActionCalls OneKeyOneCall 'the key of a handler call leaves out its step' \
+    's/^Key(form, s, q) == .*/Key(form, s, q) == <<"step", 0, q>>/'
+check_mutant ActionCalls CostIsDispatches 'a retry costs nothing' \
+    "s/cost' = cost + 1/cost' = IF attempt > 1 THEN cost ELSE cost + 1/"
+check_mutant LaneFrames LanesDoNotReachTheParent 'a lane may write the output of its group' \
+    's/{before, output, after} = {}/{before, after} = {}/'
+check_mutant LoopLimits HealthyRunsAreNotStopped 'an older record binds a loop to one ticket' \
+    's/^Limit == .*/Limit == record/'
+check_mutant LoopLimits ForeignRecordsBind 'any record is raised to the plan' \
+    's/^Limit == .*/Limit == Plan/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

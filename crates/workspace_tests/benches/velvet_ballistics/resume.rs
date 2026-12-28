@@ -7,7 +7,7 @@ use std::hint::black_box;
 use std::time::{Duration, Instant};
 use vb_core::action::{
     ActionContract, ActionName, ActionOutputReady, ActionTicket, Idempotency, RetrySafety,
-    SideEffect, compute_action_idempotency_key,
+    SideEffect, compute_step_action_key,
 };
 use vb_core::workflow::node;
 use vb_core::{
@@ -166,7 +166,7 @@ fn action_fixture(workflow: &CompiledWorkflow) -> Option<ActionFixture> {
         action,
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_action_idempotency_key(run, 1, seq, action),
+        idempotency_key: compute_step_action_key(run, 1, StepIdx::ZERO, seq, action),
         capacity: 1,
         fencing_token: 0,
     };

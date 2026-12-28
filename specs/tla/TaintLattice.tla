@@ -9,10 +9,10 @@ FrameOperations == {"WriteEmpty", "Overwrite", "UpdateTaint", "WriteTaintEmpty",
 Operations == PairOperations \cup AppendOperations \cup FrameOperations
 
 Rank(t) == CASE t = "Clean"             -> 0
-              [] t = "DerivedFromSecret" -> 1
-              [] t = "Secret"             -> 2
-              [] t = "Random"             -> 3
-              [] t = "TimeDependent"      -> 4
+              [] t = "Random"             -> 1
+              [] t = "TimeDependent"      -> 2
+              [] t = "DerivedFromSecret" -> 3
+              [] t = "Secret"             -> 4
 JoinTaint(a, b) == IF Rank(a) >= Rank(b) THEN a ELSE b
 LatticeCommutative == \A a \in TaintLevel, b \in TaintLevel : JoinTaint(a, b) = JoinTaint(b, a)
 LatticeAssociative == \A a, b, c \in TaintLevel : JoinTaint(JoinTaint(a, b), c) = JoinTaint(a, JoinTaint(b, c))
@@ -22,6 +22,8 @@ EvalExprTaintJoinCorrectness ==
     \A t1, t2 \in TaintLevel : JoinTaint(t1, t2) = JoinTaint(t2, t1)
 SecretNeverDowngrades == JoinTaint("Clean", "Secret") = "Secret"
 DerivedFromSecretNeverDowngrades == JoinTaint("Clean", "DerivedFromSecret") = "DerivedFromSecret"
+\* Written without the ranks: a policy that refuses secrets reads only the mark.
+FromSecret(t) == t \in {"Secret", "DerivedFromSecret"}
 AllLatticeLaws ==
     /\ LatticeCommutative
     /\ LatticeAssociative
@@ -194,6 +196,11 @@ AppendOutputDominatesInputs ==
     ((kind \in AppendOperations) /\ (phase = "Done"))
       => (Rank(taintOut) >= Rank(taint1) /\ Rank(taintOut) >= Rank(taint2)
           /\ Rank(taintOut) >= Rank(controlTaint))
+Inputs == IF kind \in AppendOperations THEN {taint1, taint2, controlTaint} ELSE {taint1, taint2}
+SecretStaysSecret ==
+    ((kind \in PairOperations \cup AppendOperations) /\ (phase = "Done"))
+      => /\ ("Secret" \in Inputs) => (taintOut = "Secret")
+         /\ (\E t \in Inputs : FromSecret(t)) <=> FromSecret(taintOut)
 RefusalsAreReadOnly ==
     ((phase = "Done") /\ (result \in {"SlotUninitialized:0", "SlotOutOfBounds:2"}))
       => (effects = "None"

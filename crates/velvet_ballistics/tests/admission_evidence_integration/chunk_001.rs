@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use vb_core::action::{
     ActionContract, ActionName, Idempotency, RetrySafety, SideEffect,
-    compute_action_idempotency_key,
+    compute_step_action_key,
 };
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};

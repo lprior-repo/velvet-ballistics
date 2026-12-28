@@ -350,7 +350,7 @@ fn nested_values_enforce_bounds_and_extra_fields_after_materialization() -> Test
 }
 
 #[test]
-fn secret_schema_preserves_stronger_supplied_taints() -> TestResult {
+fn a_secret_input_stays_secret_whatever_taint_was_supplied() -> TestResult {
     let workflow = workflow(
         "{is: object, secret: true, fields: {count: {is: number, default: 2, secret: true}}}",
     )?;
@@ -364,9 +364,9 @@ fn secret_schema_preserves_stronger_supplied_taints() -> TestResult {
         )?;
         try_assert_eq!(
             bundle.root(slot(&workflow)?).map(|(_, taint)| taint),
-            Some(taint)
+            Some(Taint::Secret)
         )?;
-        try_assert_eq!(field(&bundle, root, "count")?.1, taint)?;
+        try_assert_eq!(field(&bundle, root, "count")?.1, Taint::Secret)?;
     }
     Ok(())
 }

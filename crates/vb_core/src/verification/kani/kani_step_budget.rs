@@ -85,6 +85,8 @@ fn kani_checked_mul_boundaries() {
 }
 
 #[kani::proof]
+// The only string comparison checks the five bytes of "steps" plus loop exit.
+#[kani::unwind(6)]
 fn kani_checked_add_boundaries() {
     let left: u64 = kani::any();
     let right: u64 = kani::any();

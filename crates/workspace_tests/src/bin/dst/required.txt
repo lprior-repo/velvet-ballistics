@@ -240,3 +240,7 @@ runtime::attempts::model::run_epoch_histories_are_judged_as_tlc_says
 runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_agreed_tlc_path
 shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge
 runtime_parity::a_decision_without_its_effect_is_never_done_after_a_restart
+shard::action_calls_model::action_calls_replay_tlc_histories
+shard::lifecycle::tests::loop_limits_replay_tlc_runs
+shard::lifecycle::tests::wait_deadline_replays_every_tlc_restart
+workflow::concurrent_pair::tests::lane_slots_tests::lane_frames_replay_tlc_plans

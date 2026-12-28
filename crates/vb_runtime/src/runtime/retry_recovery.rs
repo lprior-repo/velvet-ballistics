@@ -216,7 +216,7 @@ fn retry_timer_boundary(schedule: RetryTimerSchedule<'_>) -> RecoveredRunBoundar
             .timer
             .deadline_unix_ms
             .saturating_sub(schedule.timer.scheduled_unix_ms),
-        failed_fencing_token: schedule.timer.failed_ticket.fencing_token,
+        failed_ticket: schedule.timer.failed_ticket,
     })
 }
 
@@ -334,6 +334,7 @@ fn build_retry_timer_parts(
         run_started_millis: context.prefix.run_started_millis,
         recovered_action_attempts: None,
         recovered_journal_bytes_written: Some(context.metadata.journal_bytes),
+        recovered_issued: crate::shard::issued_in(&context.prefix.events),
         recovered_tenant: context.metadata.tenant,
         recovered_fencing_token: Some(crate::recovery::recover_highest_fencing_token(
             &context.prefix.events,

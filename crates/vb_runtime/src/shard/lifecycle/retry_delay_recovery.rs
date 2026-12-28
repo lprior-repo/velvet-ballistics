@@ -13,7 +13,8 @@ impl Shard {
         }
         self.reserve_pending_timer_slot(checkpoint.run_id)?;
         self.fencing_tokens
-            .restore(checkpoint.run_id, timer.failed_fencing_token);
+            .restore(checkpoint.run_id, timer.failed_ticket.fencing_token);
+        self.fencing_tokens.remember_failed(timer.failed_ticket)?;
         let left = crate::shard::await_deadline::remaining_ms(
             retry_wall_clock()?,
             timer.deadline_unix_ms,
