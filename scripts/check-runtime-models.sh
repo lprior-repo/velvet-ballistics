@@ -545,10 +545,14 @@ INVARIANTS TypeOK HealthyRunsAreServed StopNamesNoRun EveryRunIsNamed
 PROPERTY Progress
 CFG
 
-check_model ReplayHistory 32 28 vb_core/tests/fixtures/replay_history.txt <<'CFG'
+check_model ReplayHistory 73 64 vb_core/tests/fixtures/replay_history.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT ScalarHistory
 INVARIANT RetryBound
+INVARIANT LoopPath
+INVARIANT PagesOwned
+INVARIANT CursorOrder
+INVARIANT AttemptBound
 CFG
 
 check_model ReplayOrder 7826 4180 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
@@ -911,6 +915,10 @@ check_mutant RecoveryFrameHydration UnknownTaintIsSecret 'an unknown taint is re
     's/\(IF old.present THEN old.taint\|IF previous_slot.present THEN previous_slot.taint\) ELSE "Secret"/\1 ELSE "Clean"/'
 check_mutant ReplayHistory ScalarHistory "copy loses secret" 's/Put(2,2,s\[1\])/Put(2,2,"cT")/'
 check_mutant ReplayHistory RetryBound "retry once too often" 's/x.charged < 2/x.charged <= 2/'
+check_mutant ReplayHistory LoopPath "skip collect body" 's/p = 1 -> Go(2)/p = 1 -> Go(3)/'
+check_mutant ReplayHistory PagesOwned "keep exhausted cursor" 's/!.page = 0/!.page = 2/'
+check_mutant ReplayHistory CursorOrder "repeat first item" 's/Item(i)$/Item(1)/;s/Item(i)\]/Item(1)]/'
+check_mutant ReplayHistory AttemptBound "drop final increment" 's/Put(3,1,"c8589934594")/Put(3,1,"c8589934593")/'
 check_mutant ReplayOrder SchedulesReplay 'the plan loses its back edge' \
     's/\[\] s = 4 -> {2, 5}/[] s = 4 -> {5}/'
 check_mutant RecoveryInventory BoundarySafe 'a missing ask boundary is not reported' \

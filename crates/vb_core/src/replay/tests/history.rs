@@ -84,6 +84,9 @@ fn scalar() -> Vec<CompiledNode> {
 fn plan(case: &str) -> Fallible<CompiledWorkflow> {
     let nodes = match case {
         "True" | "False" | "Missing" => scalar(),
+        "Pages" | "Empty" => pages(),
+        "Each" | "Reduce" => iterations(case == "Each"),
+        "Repeat" => repeat(),
         "Retry" => vec![
             n(
                 0,
@@ -111,6 +114,7 @@ fn cell(store: &ValueStore, v: SlotValue, t: Taint) -> Fallible<String> {
     let mut text = match t {
         Taint::Clean => String::from("c"),
         Taint::Secret => String::from("s"),
+        _ => return Err(format!("unexpected taint {t:?}").into()),
     };
     match v {
         SlotValue::I64(i) => text.push_str(&i.to_string()),
@@ -189,7 +193,9 @@ impl Walk {
 fn history_replays_tlc_edges() -> Fallible<()> {
     let fixture = include_str!("../../../tests/fixtures/replay_history.txt");
     let mut remaining: BTreeSet<_> = fixture.lines().collect();
-    for case in ["True", "False", "Missing", "Retry"] {
+    for case in [
+        "True", "False", "Missing", "Retry", "Pages", "Empty", "Each", "Reduce", "Repeat",
+    ] {
         let plan = plan(case)?;
         let mut walk = Walk::default();
         let mut run = RunFrame::new(
@@ -200,6 +206,20 @@ fn history_replays_tlc_edges() -> Fallible<()> {
         )?;
         if matches!(case, "True" | "False") {
             run.write_slot_with_taint(s(0), SlotValue::Bool(case == "True"), Taint::Secret)?;
+        }
+        if matches!(case, "Pages" | "Empty" | "Each" | "Reduce") {
+            let id = if case == "Empty" {
+                walk.store.insert_list(Box::from([]))?
+            } else {
+                walk.store.insert_list_with_taint(
+                    Box::new([SlotValue::I64(3), SlotValue::I64(5)]),
+                    Box::new([Taint::Clean, Taint::Secret]),
+                )?
+            };
+            run.write_slot_with_taint(s(0), SlotValue::List(id), Taint::Secret)?;
+        }
+        if case == "Repeat" {
+            run.write_slot_with_taint(s(0), SlotValue::I64(9), Taint::Secret)?;
         }
         for tick in 1..=16 {
             let result = walk.advance(case, &plan, &mut run)?;
@@ -214,4 +234,119 @@ fn history_replays_tlc_edges() -> Fallible<()> {
     }
     assert!(remaining.is_empty(), "missing: {remaining:?}");
     Ok(())
+}
+
+fn pages() -> Vec<CompiledNode> {
+    let (body, done, collector_slot) = (p(1), p(3), s(1));
+    vec![
+        n(
+            0,
+            K::CollectStart {
+                source: s(0),
+                limit: 2.into(),
+                page_size: 1,
+                body,
+                done,
+            },
+            Some(1),
+            None,
+        ),
+        n(
+            1,
+            K::CollectPage {
+                collector_slot,
+                body: p(2),
+                done,
+            },
+            None,
+            None,
+        ),
+        n(
+            2,
+            K::CollectNext {
+                collector_slot,
+                body,
+                done,
+            },
+            None,
+            None,
+        ),
+        n(3, K::CollectFinish { collector_slot }, Some(2), Some(4)),
+        finish(4, 2),
+    ]
+}
+fn iterations(each: bool) -> Vec<CompiledNode> {
+    let (body, done, input, iterator_slot, accumulator) = (p(1), p(3), s(0), s(1), s(2));
+    let (start, work, next, join) = if each {
+        (
+            K::ForEachStart {
+                input,
+                item_slot: s(2),
+                limit: 2.into(),
+                body,
+                done,
+            },
+            n(1, K::Nop, None, Some(2)),
+            K::ForEachNext {
+                iterator_slot,
+                body,
+                done,
+            },
+            K::ForEachJoin { output: input },
+        )
+    } else {
+        (
+            K::ReduceStart {
+                input,
+                accumulator,
+                initial: ConstIdx::new(0),
+                limit: 2,
+                body,
+                done,
+            },
+            n(1, K::Copy { source: input }, Some(2), Some(2)),
+            K::ReduceNext {
+                iterator_slot,
+                accumulator,
+                body,
+                done,
+            },
+            K::ReduceFinish { accumulator },
+        )
+    };
+    vec![
+        n(0, start, Some(1), None),
+        work,
+        n(2, next, Some(if each { 2 } else { 0 }), None),
+        n(3, join, Some(3), Some(4)),
+        finish(4, 3),
+    ]
+}
+fn repeat() -> Vec<CompiledNode> {
+    let (done, attempt_slot) = (p(3), s(1));
+    vec![
+        n(
+            0,
+            K::RepeatStart {
+                max_attempts: 2.into(),
+                body: p(1),
+                done,
+            },
+            Some(1),
+            None,
+        ),
+        n(
+            1,
+            K::RepeatAttempt {
+                attempt_slot,
+                body: p(2),
+                done,
+            },
+            None,
+            None,
+        ),
+        n(2, K::RepeatCheck { attempt_slot, done }, None, Some(1)),
+        n(3, K::RepeatFinish { result: s(0) }, Some(2), Some(4)),
+        finish(4, 2),
+    ]
 }

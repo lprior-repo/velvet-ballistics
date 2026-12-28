@@ -5,11 +5,14 @@
 EXTENDS Naturals, Sequences, TLC
 VARIABLES program, tick, x
 vars == <<program,tick,x>>
-Programs == {"True","False","Missing","Retry"}
+Programs == {"True","False","Missing","Retry","Pages","Empty","Each","Reduce","Repeat"}
 Frame(input) == [pc |-> 0, charged |-> 0, slots |-> <<input,"-","-","-","-","-">>,
                  flight |-> 0, page |-> 0, marks |-> "-", result |-> "go"]
 Seed == CASE program = "True" -> Frame("sT")
           [] program = "False" -> Frame("sF")
+          [] program = "Empty" -> Frame("s[]")
+          [] program \in {"Pages","Each","Reduce"} -> Frame("s[c3s5]")
+          [] program = "Repeat" -> Frame("s9")
           [] OTHER -> Frame("-")
 p == x.pc
 s == x.slots
@@ -32,7 +35,36 @@ Retry == CASE p = 0 -> Put(IF x.charged < 2 THEN 1 ELSE 2,1,
                             IF s[2] = "-" THEN "c1" ELSE "c2")
            [] p = 1 -> Go(0)
            [] p = 2 -> Stop
+\* The source is the first list allocated (id 0). Both cursor loops expose
+\* their state as an actual pair of clean tokens within a labelled list.
+Paged == {"Pages","Empty"}
+Source == "s[c3s5]"
+Page(i) == [Put(1,1,IF i = 1 THEN "s[c3]" ELSE "s[s5]") EXCEPT !.page = i]
+Collect == CASE p = 0 -> IF s[1] = "s[]" THEN Put(3,1,"s[]") ELSE Page(1)
+             [] p = 1 -> Go(2)
+             [] p = 2 -> IF x.page < 2 THEN Page(x.page+1)
+                          ELSE [Put(3,1,s[1]) EXCEPT !.page = 0]
+             [] p = 3 -> Put(4,2,s[2])
+             [] p = 4 -> Stop
+Item(i) == IF i = 1 THEN "s3" ELSE "s5"
+Each == program = "Each"
+Visit(i) == [Put(1,1,"s[c0c" \o ToString(i) \o "]") EXCEPT !.slots[IF Each THEN 3 ELSE 1] = Item(i)]
+Iterate == CASE p = 0 -> IF Each THEN Visit(1) ELSE [Visit(1) EXCEPT !.slots[3] = "c7"]
+             [] p = 1 -> IF Each THEN Go(2) ELSE Put(2,2,s[1])
+             [] p = 2 -> IF s[2] = "s[c0c1]" THEN Visit(2) ELSE Go(3)
+             [] p = 3 -> Put(4,3,IF Each THEN s[1] ELSE s[3])
+             [] p = 4 -> Stop
+\* max=2 occupies the upper 32 bits; only the low counter changes.
+Repeat == CASE p = 0 -> Put(1,1,"c8589934592")
+            [] p = 1 -> Go(2)
+            [] p = 2 -> IF s[2] = "c8589934592" THEN Put(1,1,"c8589934593")
+                        ELSE Put(3,1,"c8589934594")
+            [] p = 3 -> Put(4,2,s[1])
+            [] p = 4 -> Stop
 Step == CASE program = "Retry" -> Retry
+          [] program \in Paged -> Collect
+          [] program \in {"Each","Reduce"} -> Iterate
+          [] program = "Repeat" -> Repeat
           [] OTHER -> Scalar
 Init == /\ program \in Programs /\ tick = 0 /\ x = Seed
 Cells(a) == a[1] \o "," \o a[2] \o "," \o a[3] \o "," \o a[4] \o "," \o a[5] \o "," \o a[6]
@@ -58,4 +90,20 @@ ScalarHistory == program \in {"True","False","Missing"} =>
 RetryBound == program = "Retry" =>
     /\ p = <<0,1,0,2,2>>[tick+1]
     /\ tick > 0 => s[2] = IF tick < 3 THEN "c1" ELSE "c2"
+LoopPath == program \in Paged \cup {"Each","Reduce","Repeat"} =>
+    /\ tick = x.charged
+    /\ p = (IF program = "Empty" THEN <<0,3,4,4>> ELSE <<0,1,2,1,2,3,4,4>>)[tick+1]
+PagesOwned == program \in Paged =>
+    /\ p \in {1,2} => (IF tick <= 2 THEN x.page = 1 /\ s[2] = "s[c3]"
+                      ELSE x.page = 2 /\ s[2] = "s[s5]")
+    /\ p >= 3 => x.page = 0 /\ s[2] = s[1]
+    /\ p = 4 => s[3] = s[1]
+CursorOrder == program \in {"Each","Reduce"} /\ tick > 0 =>
+    /\ s[2] = IF tick < 3 THEN "s[c0c1]" ELSE "s[c0c2]"
+    /\ s[IF Each THEN 3 ELSE 1] = IF tick < 3 THEN "s3" ELSE "s5"
+    /\ ~Each => s[3] = IF tick = 1 THEN "c7" ELSE IF tick < 4 THEN "s3" ELSE "s5"
+    /\ p = 4 => s[4] = IF Each THEN Source ELSE "s5"
+AttemptBound == program = "Repeat" =>
+    /\ p = 3 => s[2] = "c8589934594"
+    /\ p = 4 => s[3] = "s9"
 ====
