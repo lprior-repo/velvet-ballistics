@@ -371,7 +371,7 @@ vb_runtime	verification::kani::together_checks::kani_together_branch_first_branc
 vb_runtime	kani_vb_edvbj_propagation_strict_gate::kani_append_sequenced_propagation	1.20	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_action_layer_no_fabricate	0.42	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_boundary_layer_no_fabricate	0.45	no	default
-vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_dispatch_no_fabricate	144.76	no	default
+vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_dispatch_no_fabricate	3.10	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_event_kind_enumeration	1.58	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_layer_consistency	1.22	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	0.39	no	default
