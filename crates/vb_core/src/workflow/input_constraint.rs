@@ -50,7 +50,11 @@ impl CompiledInputConstraint {
 
     #[must_use]
     pub const fn requires_value(&self) -> bool {
-        self.presence.is_required() && self.default_value.is_none() && self.default_cold.is_none()
+        !super::schema_policy::omittable(
+            self.presence.is_required(),
+            self.default_value.is_some(),
+            self.default_cold.is_some(),
+        )
     }
 
     #[must_use]

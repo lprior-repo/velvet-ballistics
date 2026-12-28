@@ -36,8 +36,13 @@ pub(super) const SOURCE_FILES: &[(&str, &[u8])] = &[
     ("error.rs", include_bytes!("error.rs")),
     ("github.rs", include_bytes!("github.rs")),
     ("lib.rs", include_bytes!("lib.rs")),
+    ("limit_policy.rs", include_bytes!("limit_policy.rs")),
     ("limits.rs", include_bytes!("limits.rs")),
     ("observation.rs", include_bytes!("observation.rs")),
+    (
+        "projection_policy.rs",
+        include_bytes!("projection_policy.rs"),
+    ),
     ("request.rs", include_bytes!("request.rs")),
     ("request_profile.rs", include_bytes!("request_profile.rs")),
     ("transport.rs", include_bytes!("transport.rs")),
@@ -68,6 +73,14 @@ pub(super) const SOURCE_FILES: &[(&str, &[u8])] = &[
         include_bytes!("local_conformance_fingerprint.rs"),
     ),
     ("transport/body.rs", include_bytes!("transport/body.rs")),
+    (
+        "transport/encoding_policy.rs",
+        include_bytes!("transport/encoding_policy.rs"),
+    ),
+    (
+        "transport/origin_policy.rs",
+        include_bytes!("transport/origin_policy.rs"),
+    ),
     (
         "local_conformance_cases_tests.rs",
         include_bytes!("local_conformance_cases_tests.rs"),

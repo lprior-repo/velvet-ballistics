@@ -19,7 +19,7 @@ pub(crate) fn payload_len_u32(len: usize, max: u32) -> Result<u32, JournalError>
         len: 4_294_967_295,
         max,
     })?;
-    if payload_len > max {
+    if !crate::payload_bound::fits_payload(payload_len, max) {
         return Err(JournalError::PayloadTooLarge {
             len: payload_len,
             max,

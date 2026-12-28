@@ -42,7 +42,7 @@ impl Budget {
             .checked_add(additional)
             .and_then(|n| n.checked_mul(self.slots))
             .ok_or_else(capacity)?;
-        if cells > MAX_FACT_CELLS {
+        if !crate::workflow::compile_limits::fits_count(cells, MAX_FACT_CELLS) {
             return Err(capacity());
         }
         Ok(())
@@ -117,7 +117,10 @@ fn edges(node: &CompiledNode) -> FlowResult<usize> {
         }
         _ => 0,
     };
-    if branches > usize::from(crate::limits::MAX_FANOUT) {
+    if !crate::workflow::compile_limits::fits_count(
+        branches,
+        usize::from(crate::limits::MAX_FANOUT),
+    ) {
         return Err(capacity());
     }
     let count = edge_count(node)?;
@@ -170,4 +173,38 @@ mod tests {
         check_assert_eq!(budget.charge(1), Err(capacity()));
         Ok(())
     }
+}
+
+#[test]
+fn fork_edges_include_the_join() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::ids::StepIdx;
+    use crate::workflow::{ErrorRouting, NodeContinuation, NodeOutput, NodeRouting};
+    let join = StepIdx::new(100);
+    for n in 0..=99u16 {
+        let entries = (0..n).map(StepIdx::new).collect::<Box<[_]>>();
+        let expected = std::iter::once(join).chain(entries.iter().copied()).count();
+        for kind in [
+            K::TogetherConcurrentStart {
+                branches: entries.clone(),
+                join,
+            },
+            K::FirstSuccessStart {
+                branches: entries,
+                join,
+            },
+        ] {
+            let node = CompiledNode {
+                id: StepIdx::new(0),
+                kind,
+                output: NodeOutput::Discard,
+                routing: NodeRouting {
+                    next: NodeContinuation::End,
+                    error: ErrorRouting::None,
+                },
+                retry: None,
+            };
+            check_assert_eq!(edge_count(&node)?, expected);
+        }
+    }
+    Ok(())
 }

@@ -48,10 +48,11 @@ impl JournalEvent {
 
     #[must_use]
     pub const fn is_valid(&self) -> bool {
-        if self.run_id().get() == 0 {
-            return false;
-        }
-        self.seq().get() != u64::MAX && self.has_valid_attempt()
+        crate::event_parity::valid_event(
+            self.run_id().get(),
+            self.seq().get(),
+            self.has_valid_attempt(),
+        )
     }
 
     pub(crate) const fn has_valid_attempt(&self) -> bool {

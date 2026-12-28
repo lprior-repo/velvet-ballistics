@@ -1,0 +1,215 @@
+file	function	disposition	basis
+root_bundle.rs	OwnedRootBundle::new	guard	214/224: preflight and graph traversal guards, constructor orchestrates defaults and secret validation
+root_bundle/graph.rs	Graph::descendant_taint	guard	224: traversal colour action, not a taint lattice proof
+root_bundle/graph/arena.rs	node_from_index	guard	214: arena partition plus flat coordinate property
+root_bundle/graph/cursor.rs	edge	adapter	Dispatch list/object access by variant, see object cursor tests
+root_bundle/graph/precheck.rs	checked_edge_work	guard	Existing value_charge limit, checked arithmetic maps overflow to error
+root_bundle/graph/walk.rs	process_child	guard	224: white, active and completed child actions
+root_bundle/graph/walk/frame.rs	Frame::checked_height	guard	Existing value_charge height bound
+root_bundle/roots.rs	kind_matches	adapter	Exhaustive variant comparison with Any wildcard
+root_bundle/validation.rs	phase1_cap_nonzero_equal	guard	214: nonzero declared binding
+root_bundle/validation.rs	phase2_arena_count	guard	214: inclusive arena ceiling
+root_bundle/validation.rs	compute_blob_limit	guard	214: minimum of hard and workflow caps
+root_bundle/validation.rs	validate_blob	guard	214: inclusive blob bound
+workflow/compiled.rs	resolved_error_slot	guard	225: first matching body, Option::or_else gives direct slot priority
+workflow/concurrent/analyze.rs	foreach_capacity	guard	219: effective lane capacity
+workflow/concurrent/analyze.rs	mode_cap	adapter	Mode dispatch to effective cap or checked fixed conversion (round-trip test)
+workflow/concurrent/analyze.rs	analyze	adapter	Delegates to analyze_with without suspension data
+workflow/concurrent/backedges.rs	check_join	guard	225/228: pair validation and exact join id
+workflow/concurrent/cursor.rs	contexts	adapter	Optional ownership map only constructed for concurrent starts
+workflow/concurrent/cursor.rs	same_context	guard	225: owner and entry identity
+workflow/concurrent/group_frame_bound.rs	group_frame_peak	guard	219/213: dispatch to peak and limit checks
+workflow/concurrent/group_frame_bound.rs	check_fanout	guard	213: fanout ceiling
+workflow/concurrent/kind_refs.rs	validate	guard	228/223: dispatch to pair and continuation validators
+workflow/concurrent/lane_end.rs	validate	guard	228/215: plain lane end and strict interior
+workflow/concurrent/lane_walk.rs	boundary	guard	215: least greater sibling or join
+workflow/concurrent/ownership.rs	check_root_scope	guard	225: map lookup rejects lane owners, nonforward hops need registration
+workflow/concurrent/ownership.rs	covered_join	guard	225: matching root join was seen
+workflow/concurrent/pair.rs	validate_concurrent_pair	guard	228/223: owner, routing and continuation
+workflow/concurrent/peaks.rs	group_count	guard	219: checked accumulation, multiplication via checked_mul
+workflow/concurrent/peaks.rs	root_peak	guard	219: root accounting and maximum
+workflow/concurrent/start_entries.rs	validate	guard	215/213: entry order and reduce limit
+workflow/concurrent/targets.rs	targets	adapter	Collects successors by node variant, delegates nested starts
+workflow/concurrent/targets.rs	has_normal_successor	adapter	Presence test on concurrent start or successor iterator
+workflow/concurrent/together_policy.rs	has_concurrent_start	adapter	Iterator any over start variants
+workflow/concurrent/together_policy_targets.rs	of	adapter	Target collection and allocation, branch cardinality property
+workflow/concurrent/validation_api.rs	validate_concurrent_structure	guard	221: concurrent kind classification, delegates structural checks
+workflow/constraints.rs	Bound::contains	guard	216: inclusive/exclusive bound
+workflow/constraints.rs	Bound::inconsistency	guard	216: empty interval
+workflow/cursor_ownership.rs	writes_slot	guard	227: copy and destructive join aliases, other fields by kind
+workflow/expr_program.rs	ExprProgram::try_from_parts	guard	229: exact peak plus arity property
+workflow/expr_program.rs	validate_expr_op_count	guard	213: operation ceiling
+workflow/expr_program.rs	validate_expr_stack_capacity	guard	213: stack ceiling
+workflow/forward_edges.rs	validate_forward_target	guard	211: strict increase
+workflow/input_constraint.rs	CompiledInputConstraint::requires_value	guard	226: required without either default
+workflow/input_constraints.rs	validate_kind	guard	216/226: applicable schema and numeric kinds
+workflow/input_constraints.rs	unique_names	adapter	Sort then standard adjacent string equality, no custom comparator
+workflow/ir_profile.rs	validate_profile	guard	221: profile gate
+workflow/ir_profile.rs	profile_for_parts	guard	221: profile detection
+workflow/lifecycle.rs	check_lifecycle_transition	guard	218: lifecycle permissions
+workflow/loop_regions.rs	CompiledLoopRegion::contains	guard	212: region membership
+workflow/loop_regions.rs	merge_slots	adapter	Cartesian encoding of region presence and nested bit
+workflow/loop_regions/edges.rs	validate_edge	guard	212/220/225: crossing, direction and owned backedge
+workflow/loop_regions/edges.rs	validate_recovery_support	guard	220: internal handler rule
+workflow/loop_regions/pairing.rs	disjoint_or_nested	guard	212: disjoint or containment
+workflow/loop_regions/shapes.rs	control_shape	adapter	Control variant to shape projection
+workflow/loop_regions/shapes.rs	start_shape	adapter	Start variant to shape projection
+workflow/loop_regions/shapes.rs	start_state	adapter	Start state projection, missing output via Option and collect fallback
+workflow/plan_successors.rs	control_successors	adapter	Collects routed next/error and kind-specific owner
+workflow/profile_construct.rs	CompiledWorkflow::validate_source_count	guard	222: delegated source length check
+workflow/profile_construct.rs	CompiledWorkflow::checked_concurrent_requirements	guard	221: concurrent profile selection
+workflow/repeat_check_validate.rs	validate	guard	220: repeat check pairing
+workflow/repeat_counter_ownership.rs	is_paired_check	guard	220: paired owner and span
+workflow/repeat_counter_ownership.rs	writes_slot	adapter	Iterator membership over slot_writes::written, pairing separately under 220
+workflow/resource_limits.rs	validate_reduce_limit	guard	213: reduce ceiling
+workflow/resource_limits.rs	check_resource_contract_limits	guard	213: declared ceilings
+workflow/resource_limits.rs	validate_resource_contract	guard	213: shared contract validation
+workflow/resource_limits.rs	check_actual_within_declared	guard	213: actual versus declared
+workflow/slot_flow/budget.rs	Budget::scratch	guard	213: scratch ceiling
+workflow/slot_flow/budget.rs	Budget::transfer	guard	213: delegates edge and scratch limits, computes costs with checked arithmetic
+workflow/slot_flow/budget.rs	edges	guard	213: edge charge, see fork edge property
+workflow/slot_flow/concurrent/check.rs	join	adapter	Delegates join output, maps absent evidence to error
+workflow/slot_flow/concurrent/dispatch.rs	error	adapter	Forwards error_edge
+workflow/slot_flow/concurrent/dispatch.rs	end	guard	225: owner scope, then merge delegation
+workflow/slot_flow/concurrent/dispatch.rs	output	guard	225: first-success readiness
+workflow/slot_flow/concurrent/engine.rs	Solver::process	adapter	Orchestrates snapshot, transfer and dispatch
+workflow/slot_flow/concurrent/fork.rs	seed	guard	225: fork owner check
+workflow/slot_flow/concurrent/layout.rs	map_owner	guard	225: owner frame mapping
+workflow/slot_flow/concurrent/mod.rs	validate	guard	213: concurrent capacity gate
+workflow/slot_flow/concurrent/store.rs	Store::snapshot	adapter	Record lookup, requires incoming state then copies it
+workflow/slot_flow/concurrent/writers.rs	record	adapter	Delegates writer assignment and fact comparison to 217
+workflow/slot_flow/concurrent_values.rs	lane_result	guard	217: lane fact requirements
+workflow/slot_flow/concurrent_values.rs	join_value	adapter	Join-kind projection to list or first-success result
+workflow/slot_flow/concurrent_values.rs	fork_item	guard	217: typed item read, then dynamic assignment
+workflow/slot_flow/evidence.rs	check	guard	217: dispatches evidence reads
+workflow/slot_flow/expression.rs	operator	guard	217: operand requirements by operator
+workflow/slot_flow/facts.rs	constant_conflict	guard	217: incompatible constants
+workflow/slot_flow/mod.rs	validate_slot_flow	guard	221: slot-flow applicability
+workflow/slot_flow/mod.rs	Context::read	guard	217: unassigned read rejection
+workflow/slot_flow/mod.rs	Context::require	guard	217: allowed and dynamic kind mask
+workflow/slot_flow/solve.rs	error_edge	guard	225: delegated slot resolution, direct I64 assignment if handler and slot exist
+workflow/source_metadata.rs	WorkflowSourceMetadata::try_new	guard	222: table order and capacity
+workflow/source_metadata.rs	WorkflowSourceMetadata::validate_symbols_count	guard	222: symbol count consistency
+workflow/source_metadata/resources.rs	validate	guard	213: metadata slot ceiling
+workflow/source_metadata/secrets.rs	validate_runtime_roots	guard	227: required root presence and secrecy
+workflow/source_metadata/secrets.rs	writes	guard	227: output/error aliases, other destinations by variant and resume lookup
+workflow/validate.rs	validate_input_constraint	guard	216: bound consistency
+workflow/validate.rs	validate_budget	adapter	Delegates computation and BoundednessPolicy
+workflow/validate.rs	validate_node	adapter	Dispatch to 228/215/223/213 and per-kind validators
+workflow/validate.rs	validate_reduce_branch_targets	guard	223: distinct reduce targets
+workflow/validate.rs	validate_for_each_next_targets	guard	223: distinct iterator targets
+workflow/validate/local_resources.rs	validate	guard	213: resource ceilings
+workflow/validate_node_kind.rs	validate_build_list	guard	213: list ceiling
+workflow/validate_refs.rs	validate_branch_route	guard	223: branch or fallback availability
+root_bundle/graph/arena.rs	Layout::index	property	coordinates_match_flat_enumeration
+root_bundle/graph/arena.rs	checked_index	property	offsets_match_wide_coordinates
+root_bundle/graph/arena.rs	relative	property	offsets_match_wide_coordinates
+root_bundle/graph/cursor/object.rs	object_field_index	property	object_cursor_matches_bit_coordinates
+root_bundle/graph/cursor/object.rs	is_object_key_edge	property	object_cursor_matches_bit_coordinates
+root_bundle/validation.rs	convert_arena_len	property	arena_length_preserves_magnitude
+workflow/concurrent/analyze.rs	fixed_capacity	property	fixed_fanout_round_trips_exactly
+workflow/concurrent/together_policy_targets.rs	branches	property	branch_count_tracks_insertions
+workflow/constraints.rs	ExtraFields::serialize	property	workflow_wire_matches_primitive_schema
+workflow/constraints.rs	ExtraFields::deserialize	property	workflow_wire_matches_primitive_schema
+workflow/constraints.rs	Secretness::serialize	property	workflow_wire_matches_primitive_schema
+workflow/constraints.rs	Secretness::deserialize	property	workflow_wire_matches_primitive_schema
+workflow/expr_program.rs	expr_stack_effect	property	operator_arity_matches_minimal_programs
+workflow/input_slot.rs	Presence::serialize	property	workflow_wire_matches_primitive_schema
+workflow/input_slot.rs	Presence::deserialize	property	workflow_wire_matches_primitive_schema
+workflow/input_slot.rs	Nullability::serialize	property	workflow_wire_matches_primitive_schema
+workflow/input_slot.rs	Nullability::deserialize	property	workflow_wire_matches_primitive_schema
+workflow/node.rs	ErrorRouting::serialize	property	workflow_wire_matches_primitive_schema
+workflow/node.rs	ErrorRouting::deserialize	property	workflow_wire_matches_primitive_schema
+workflow/resource_contract.rs	SecretResultPolicy::serialize	property	workflow_wire_matches_primitive_schema
+workflow/resource_contract.rs	SecretResultPolicy::deserialize	property	workflow_wire_matches_primitive_schema
+workflow/slot_flow/budget.rs	edge_count	property	fork_edges_include_the_join
+workflow/slot_flow/concurrent/layout.rs	count_lanes	property	lane_count_includes_one_root
+root_bundle.rs	canonicalize	component	OwnedRootBundle::new: Places roots into one entry per slot in slot order, so the kept root list has a fixed order.
+root_bundle/binding.rs	Binding::new	component	OwnedRootBundle::new: Records the workflow digest, slot count and input layout that the bundle is later checked against.
+root_bundle/graph/cursor.rs	list_edge	component	cursor / edge: Returns the list element at the cursor with its taint, or nothing past the end.
+root_bundle/graph/cursor/object.rs	object_edge	component	cursor / edge: Returns the key edge and then the value edge of the field at the cursor.
+root_bundle/graph/walk.rs	step	component	224 / visit: One walk move: takes the next edge of the top frame or finishes that frame.
+root_bundle/graph/walk.rs	process_edge	component	224 / visit: Advances the top frame with the edge taint, then descends into the child node.
+root_bundle/graph/walk.rs	handle_white	component	224 / visit: Marks a leaf black or pushes a frame for a container that is still white.
+workflow/concurrent/group_frame_bound.rs	foreach_peak	component	219 / group_frame_peak: Computes the frame peak of a for-each group as the effective fanout times the child peak plus one.
+workflow/concurrent/group_frame_bound.rs	branches_peak	component	219 / group_frame_peak: Computes the frame peak of a branch group as one plus the sum of the branch peaks.
+workflow/concurrent/lane_end.rs	derive_join	component	228 / lane_end::validate: Reads the join step that the start names, and rejects a non-start owner.
+workflow/concurrent/lane_end.rs	check_bounds	component	215 / lane_end::validate: Requires the owner, the lane end and the join to be in that order.
+workflow/concurrent/lane_end.rs	check_routing	component	225 / lane_end::validate: Requires the lane end to route its next step to the join.
+workflow/concurrent/lane_end.rs	check_slot	component	223 / lane_end::validate: Requires an optional result slot to be inside the slot count.
+workflow/concurrent/pair.rs	check_output	component	223 / validate_concurrent_pair: Requires the join to write an output slot inside the slot count.
+workflow/concurrent/pair.rs	check_continuation	component	223 / validate_concurrent_pair: Requires the join to name its owner and to continue forward to an existing step.
+workflow/concurrent/pair.rs	check_join_direction	component	223 / validate_concurrent_pair: Requires the join to come after the owner step.
+workflow/concurrent/peaks_layout.rs	validate_join	component	228 / validate_region: Requires the join step to be a group join owned by the same owner.
+workflow/concurrent/peaks_layout.rs	validate_kind	component	Mode match delegates to fixed or foreach layout checks. 219 covers effective cap, not mode decoding.
+workflow/concurrent/peaks_layout.rs	validate_foreach	component	219 / validate_region: Requires a for-each group to have one lane, a nonzero at-once count and a capacity equal to min(at-once, limit).
+workflow/concurrent/peaks_layout.rs	validate_lane_entry	component	223/213 / validate_region: Requires a lane entry to match its node id and to start before its exclusive end, which must fit the step count.
+workflow/concurrent/start_entries.rs	validate_foreach_input	component	213 / start_entries::validate: Checks the input and item slots, the reduce limit, and that at-once is nonzero and within the maximum fanout.
+workflow/concurrent/targets.rs	nested_target	component	targets / targets: Gives a start's successors as the join's next step plus the error handlers of the start and the join.
+workflow/ir_profile.rs	try_from_parts_detected	component	221 / profile_for_parts: Chooses the legacy or the concurrent constructor from the profile that profile_for_parts returns.
+workflow/loop_regions/edges.rs	owned_backedge	component	220 / validate_edge: Allows a backward edge only when the inner region's body is the target and the inner region sits inside the outer one.
+workflow/resource_limits.rs	validate_transitions_nonzero	component	213 / validate_resource_contract: Requires the per-tick transition budget to be nonzero.
+workflow/resource_limits.rs	validate_expr_stack_usage	component	213 / validate_resource_contract: Requires every expression's stack maximum to stay within the contract's expression stack limit.
+workflow/slot_flow/concurrent/dispatch.rs	join	component	225 / output: Propagates the join output to the join's next step when an output exists.
+workflow/slot_flow/concurrent/fork.rs	select_seed	component	225 / seed: Chooses the seed facts per start kind: a fork item for for-each, a copy of the input for together and first-success.
+workflow/slot_flow/concurrent_values.rs	parent_after_join	component	225 / output: Writes the join value into a copy of the parent facts at the join's output slot.
+workflow/slot_flow/evidence.rs	output	component	217 / check: Reads the output slot when one exists, as one part of the evidence check.
+workflow/slot_flow/expression.rs	binary	component	217 / operator: Type-checks the operands of a binary operator and gives the result kind, as one part of operator.
+workflow/slot_flow/transfer.rs	timeout	component	217 / apply: Requires a timeout slot to hold a number when one is present.
+workflow/source_metadata.rs	validate_requirement_name	component	validate_requirements: Requires a secret requirement name to point at a symbol that is not empty.
+workflow/bound_symbols.rs	CompiledWorkflow::to_versioned_parts	retain	Public export used by bound_symbols_metadata_tests and bound_symbols_tests
+workflow/concurrent/backedges.rs	known	retain	concurrent/ownership.rs check_root_scope
+root_bundle/graph/arena.rs	node_of	adapter	Matches the slot value enum variant by variant to a node kind with no rule beyond the mapping; scalars map to none.
+root_bundle/graph/arena.rs	at	adapter	Only widens integer types and forwards to checked_index.
+root_bundle/graph/cursor/object.rs	object_fields_at	adapter	Bounds-checked lookup of an object's field slice with no decision beyond the index check.
+root_bundle/graph/walk.rs	is_root_black	adapter	Compares one node colour with black and returns the result.
+root_bundle/graph/walk.rs	is_leaf	adapter	Matches the node kind to symbol or blob with no rule beyond that.
+workflow/concurrent/analyze.rs	from_frame	adapter	Maps frame bound errors to workflow errors one variant at a time.
+workflow/concurrent/analyze.rs	from_peak	adapter	Maps peak errors to workflow errors one variant at a time, delegating frame errors to from_frame.
+workflow/concurrent/backedges.rs	reference	adapter	Dispatches each node kind to the validator that holds its rule and adds no rule of its own.
+workflow/concurrent/group_frame_bound.rs	overflow	adapter	Builds the count-overflow error value and nothing else.
+workflow/concurrent/lane_walk.rs	entries	adapter	Returns the lane entry steps and the join for each start kind, and rejects other kinds; no decision of its own.
+workflow/concurrent/pair.rs	at	adapter	Bounds and node-id check on a step lookup, with no decision of its own.
+workflow/concurrent/peaks.rs	overflow	adapter	Builds the group-overflow error value and nothing else.
+workflow/concurrent/peaks_layout.rs	is_concurrent_start	adapter	Matches the node kind against the three concurrent start kinds with no rule beyond the match.
+workflow/concurrent/together_policy.rs	starts	adapter	Returns the branches and join for the two together start kinds and none for others.
+workflow/concurrent/together_policy.rs	is_together	adapter	Matches the node kind against the two together start kinds with no rule beyond the match.
+workflow/concurrent/validation_api.rs	is_concurrent	adapter	Matches the node kind against the concurrent kinds from a shared macro with no rule beyond the match.
+workflow/constraints.rs	ExtraFields::rejects_extra	adapter	Returns whether the reject policy is set, a single variant match.
+workflow/constraints.rs	Secretness::is_secret	adapter	Returns whether the variant is Secret, a single match with no rule of its own.
+workflow/constraints.rs	Secretness::from_bool	adapter	Maps a bool to the secretness variant with no rule beyond the mapping.
+workflow/forward_edges.rs	validate_kind_edges	adapter	Dispatches each node kind to the edge validator that holds its rule.
+workflow/input_slot.rs	Presence::is_optional	adapter	Returns whether the variant is Optional, a single match.
+workflow/input_slot.rs	Presence::is_required	adapter	Returns whether the variant is Required, a single match.
+workflow/input_slot.rs	Presence::from_bool	adapter	Maps a bool to the presence variant with no rule beyond the mapping.
+workflow/input_slot.rs	Nullability::allows_null	adapter	Returns whether the variant is Nullable, a single match.
+workflow/input_slot.rs	Nullability::from_bool	adapter	Maps a bool to the nullability variant with no rule beyond the mapping.
+workflow/ir_profile.rs	is_concurrent	adapter	Matches the node kind against the five concurrent kinds with no rule beyond the match.
+workflow/lifecycle.rs	LifecycleState::is_terminal	adapter	Returns whether the state is Cancelled or Completed, a single match.
+workflow/loop_regions.rs	LoopRegionSlot::region	adapter	Returns the region for the two variants that hold one, a match with no rule beyond that.
+workflow/loop_regions.rs	LoopRegionSlot::is_nested_entry	adapter	Returns whether the slot is a nested entry, a single match.
+workflow/loop_regions/edges.rs	is_finish	adapter	Returns whether the step is a finish node, a single match.
+workflow/loop_regions/nested_entries.rs	is_start	adapter	Matches the node kind against the five start kinds with no rule beyond the match.
+workflow/loop_regions/nested_entries/builders.rs	start_kind	adapter	Builds the start node kind for a loop family from fixed slot and step values; no decision of its own.
+workflow/loop_regions/nested_entries/builders.rs	control_kind	adapter	Builds the control node kind for a loop family from fixed slot and step values; no decision of its own.
+workflow/loop_regions/shapes.rs	control_state	adapter	Maps each loop control kind to its state variant with no rule beyond the mapping.
+workflow/slot_flow/concurrent/check.rs	one	adapter	Dispatches each node kind to its check, and each arm forwards to a helper that holds the rule.
+workflow/slot_flow/concurrent/dispatch.rs	step	adapter	Dispatches each concurrent kind to fork, end or join and then runs error routing; the rules live in the callees.
+workflow/slot_flow/concurrent/layout.rs	Layout::frame	adapter	Looks up the frame of a step and returns an error when it is absent.
+workflow/slot_flow/concurrent/layout.rs	Layout::group	adapter	Looks up the group of an owner and returns an error when it is absent.
+workflow/slot_flow/concurrent/mod.rs	model_error	adapter	Maps workflow errors to slot-flow errors one variant at a time.
+workflow/slot_flow/concurrent/store.rs	Store::location	adapter	Looks up a step's frame and local index and fails when the step is absent.
+workflow/slot_flow/concurrent/store.rs	Store::record	adapter	Looks up a step's record and checks that frame and step match; an identity check with no rule beyond it.
+workflow/slot_flow/concurrent/store.rs	Store::record_mut	adapter	Same identity-checked lookup as record, returning a mutable record.
+workflow/slot_flow/facts.rs	Fact::value	adapter	Maps a slot value variant to its fact kind with no rule beyond the mapping.
+workflow/slot_flow/facts.rs	Fact::constant	adapter	Maps a constant variant to its fact kind with no rule beyond the mapping.
+workflow/slot_flow/mod.rs	capacity	adapter	Builds the analysis-capacity error value and nothing else.
+workflow/slot_flow/mod.rs	Context::peek	adapter	Looks up a slot's fact and returns an invalid-reference error when the slot is out of range.
+workflow/validate.rs	validate_node_id	adapter	Compares a node's id with its index and builds an error on mismatch.
+workflow/validate_node_kind.rs	validate_nonzero_u16	guard	213: Compares a value with zero and builds an error for the given resource.
+workflow/validate_refs.rs	validate_expr	guard	223: Checks that an expression index lies inside the expression count and builds an error otherwise.
+workflow/validate_refs.rs	validate_step	guard	223: Checks that a step index lies inside the node count and builds an error otherwise.
+workflow/validate_refs.rs	validate_slot	guard	223: Checks that a slot index lies inside the slot count and builds an error otherwise.
+workflow/validate_refs.rs	validate_const	guard	223: Checks that a constant index lies inside the constant count and builds an error otherwise.
+workflow/validate_refs.rs	validate_accessor	guard	223: Checks that an accessor index lies inside the accessor count and builds an error otherwise.
+workflow/validate_refs.rs	validate_symbol	adapter	Checks that a symbol id lies inside the symbol count and builds an error otherwise.

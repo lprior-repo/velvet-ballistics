@@ -238,7 +238,7 @@ impl CompiledWorkflow {
 pub(crate) fn resolved_error_slot(nodes: &[CompiledNode], node: &CompiledNode) -> Option<SlotIdx> {
     node.routing.error.error_slot().or_else(|| {
         nodes.iter().find(|candidate| {
-            matches!(candidate.kind, CompiledNodeKind::ErrorHandler { body, .. } if body == node.id)
+            matches!(candidate.kind, CompiledNodeKind::ErrorHandler { body, .. } if super::scope_policy::belongs(body.get(), node.id.get()))
         }).and_then(|wrapper| wrapper.routing.error.error_slot())
     })
 }
