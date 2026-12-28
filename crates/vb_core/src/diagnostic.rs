@@ -942,19 +942,20 @@ impl FromStr for DiagnosticCode {
     type Err = DiagnosticCodeParseError;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        let mut chars = input.chars();
-        if chars.next() != Some('E') {
-            return Err(DiagnosticCodeParseError::InvalidFormat);
-        }
+        Self::parse_bytes(input.as_bytes())
+    }
+}
 
-        let first = parse_hex_digit(chars.next())?;
-        let second = parse_hex_digit(chars.next())?;
-        let third = parse_hex_digit(chars.next())?;
-        let fourth = parse_hex_digit(chars.next())?;
-        if chars.next().is_some() {
+impl DiagnosticCode {
+    // E and the four ASCII hexadecimal digits are all single bytes.
+    pub(crate) fn parse_bytes(input: &[u8]) -> Result<Self, DiagnosticCodeParseError> {
+        let [b'E', a, b, c, d] = input else {
             return Err(DiagnosticCodeParseError::InvalidFormat);
-        }
-
+        };
+        let first = parse_hex_digit(*a)?;
+        let second = parse_hex_digit(*b)?;
+        let third = parse_hex_digit(*c)?;
+        let fourth = parse_hex_digit(*d)?;
         let code = pack_digits(first, second, third, fourth)?;
         if is_supported_code(code) {
             Ok(Self::new(code))
@@ -1072,10 +1073,8 @@ pub const fn category_from_numeric(numeric: u16) -> CodeCategory {
     }
 }
 
-fn parse_hex_digit(value: Option<char>) -> Result<u16, DiagnosticCodeParseError> {
-    let Some(character) = value else {
-        return Err(DiagnosticCodeParseError::InvalidFormat);
-    };
+fn parse_hex_digit(value: u8) -> Result<u16, DiagnosticCodeParseError> {
+    let character = char::from(value);
     let Some(digit) = character.to_digit(16) else {
         return Err(DiagnosticCodeParseError::InvalidFormat);
     };
