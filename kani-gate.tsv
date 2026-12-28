@@ -552,6 +552,7 @@ vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_root_oob_rej
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_symbol_oob_rejected	9.154	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_valid_accessors_pass	66.916	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	0.293	no	default
+vb_validate	kani::kani_validation_error_code::kani_validation_error_code_registered	36.166	no	default
 vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	7.324	no	default
 vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	15.476	no	default
 vb_validate	verification::gate_09_slots::kani_gate_09_error_slot_bounds	1.227	no	default
