@@ -6,7 +6,7 @@ vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_sub_budget
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_max_times_two_overflow	301.44	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_no_overflow_small_values	2.442	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_overflow_u64_max	0.244	no	default
-vb_core	budget::tests_and_verification::kani_overflow::kani_total_plus_product_overflow	461.19	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_total_plus_product_overflow	0.221	no	default
 vb_core	budget::tests_and_verification::kani_harnesses::add_dim_max_plus_max_overflow	0.186	no	default
 vb_core	budget::tests_and_verification::kani_harnesses::add_dim_no_panic	0.132	no	default
 vb_core	budget::tests_and_verification::kani_harnesses::add_dim_non_overflow	0.153	no	default
