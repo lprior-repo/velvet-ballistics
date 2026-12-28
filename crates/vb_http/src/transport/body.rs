@@ -3,12 +3,14 @@ use std::io::Read;
 use ureq::http::HeaderMap;
 
 pub(super) fn check_encoding(headers: &HeaderMap) -> Result<(), AttemptFailure> {
-    if headers
-        .get_all("content-encoding")
-        .iter()
-        .any(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
-    {
-        return Err(AttemptFailure::Encoding);
+    for value in headers.get_all("content-encoding") {
+        let token = value
+            .as_bytes()
+            .try_into()
+            .map_err(|_| AttemptFailure::Encoding)?;
+        if !super::encoding_policy::identity(token, b"identity", b"IDENTITY") {
+            return Err(AttemptFailure::Encoding);
+        }
     }
     Ok(())
 }
@@ -202,5 +204,21 @@ mod wire_properties {
             };
             prop_assert_eq!(declared_length(&headers, limit), expected);
         }
+    }
+}
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn coding_matches_standard_ascii(
+        spellings in proptest::collection::vec(proptest::prop_oneof![
+            "[iI][dD][eE][nN][tT][iI][tT][yY]", "[a-zA-Z]{0,12}"], 0..6)
+    ) {
+        let mut headers = HeaderMap::new();
+        for value in &spellings {
+            headers.append("content-encoding", ureq::http::HeaderValue::from_str(value)?);
+        }
+        let plain = spellings.iter().all(|s| s.eq_ignore_ascii_case("identity"));
+        proptest::prop_assert_eq!(check_encoding(&headers).is_ok(), plain);
     }
 }

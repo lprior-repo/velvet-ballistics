@@ -146,6 +146,7 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant encoding_policy vb_http/src/transport/encoding_policy.rs 'token[7] == upper[7]' 'token[7] == upper[6]' 'bad final coding byte accepted'
 kernel_mutant projection_policy vb_http/src/projection_policy.rs '    value >= 0' '    value > 0' 'drop zero workflow count'
 kernel_mutant poll_policy vb_ipc/src/server/poll_policy.rs '    if ready {' '    if ready && !deferred {' 'retry delays ready work'
 kernel_mutant poll_policy vb_ipc/src/server/poll_policy.rs '    next < current' '    next > current' 'latest client deadline wins'
@@ -385,6 +386,7 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_http/src/transport/body.rs 'b"identity", b"IDENTITY"' 'b"identity", b"identity"' check_encoding 'reject uppercase encoding'
 caller_mutant vb_ipc/src/server/reactor.rs 'WouldBlock => AcceptOutcome::WouldBlock' 'WouldBlock => AcceptOutcome::Broken' accept_outcome 'idle listener misclassified as broken'
 caller_mutant vb_http/src/workflows.rs 'projection_policy::countable(value)' 'projection_policy::countable(0)' try_from 'accept a negative workflow count'
 caller_mutant vb_ipc/src/server/reactor.rs 'Some(Self::earliest(current, next))' 'Some(next)' effective_poll_timeout 'forget earlier clients'

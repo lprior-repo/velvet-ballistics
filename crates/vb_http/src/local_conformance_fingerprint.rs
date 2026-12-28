@@ -74,6 +74,10 @@ pub(super) const SOURCE_FILES: &[(&str, &[u8])] = &[
     ),
     ("transport/body.rs", include_bytes!("transport/body.rs")),
     (
+        "transport/encoding_policy.rs",
+        include_bytes!("transport/encoding_policy.rs"),
+    ),
+    (
         "transport/origin_policy.rs",
         include_bytes!("transport/origin_policy.rs"),
     ),

@@ -86,6 +86,7 @@ fn fingerprint_binds_schema_path_content_order_and_inventory() -> Result<(), Cas
         "local_conformance_suite.rs",
         "local_conformance_fingerprint.rs",
         "transport/body.rs",
+        "transport/encoding_policy.rs",
         "transport/origin_policy.rs",
         "local_conformance_cases_tests.rs",
     ];

@@ -2,6 +2,7 @@ use crate::{AttemptFailure, HttpLimits, HttpObservation, PinnedGet, ResponseStat
 use ureq::http::Uri;
 
 mod body;
+mod encoding_policy;
 mod origin_policy;
 use body::{check_encoding, declared_length, json_media, read_body};
 use ureq::unversioned::resolver::{ResolvedSocketAddrs, Resolver};
