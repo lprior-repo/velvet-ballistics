@@ -401,7 +401,7 @@ vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_zero_policy_m
 vb_runtime	verification::kani::kani_engine_signals::kani_drive_budget_exhausted_signal_terminates_loop	2.63	no	default
 vb_runtime	verification::kani::kani_engine_signals::kani_drive_continue_keeps_loop_running	2.99	no	default
 vb_runtime	verification::kani::kani_engine_signals::kani_drive_finished_signal_terminates_loop	3.37	no	default
-vb_runtime	verification::kani::kani_recovery_hydration::verify_action_replay_tracker_new_has_nothing_resolved	159.68	yes	default
+vb_runtime	verification::kani::kani_recovery_hydration::verify_action_replay_tracker_new_has_nothing_resolved	0.414	yes	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_accepts_exact_match	3.276	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_rejects_any_mismatch	4.953	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	0.331	no	default
