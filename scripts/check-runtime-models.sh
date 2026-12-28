@@ -38,6 +38,11 @@ check_model() (
     fi
 )
 
+check_model AdmissionStock 72 48 vb_runtime/tests/fixtures/admission_stock.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK Stock Ownership Counts
+CFG
+
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -883,6 +888,10 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant AdmissionStock Stock 'take does not consume capacity' "/idle' = IF/s/n - 1/n/"
+check_mutant AdmissionStock Stock 'return loses idle frame' "s/idle' = cache + 1/idle' = cache/"
+check_mutant AdmissionStock Ownership 'check-in keeps ownership' "s/left' = 0/left' = n/"
+check_mutant AdmissionStock Counts 'dequeue drops duplicates' "/^Dequeue/s/n - 1/0/"
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \

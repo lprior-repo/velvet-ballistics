@@ -84,6 +84,9 @@ pub(crate) mod scenarios {
     mod submission_model {
         use super::*;
         include!("runtime_tests/submission_model.rs");
+        mod admission_stock {
+            include!("runtime_tests/admission_stock.rs");
+        }
     }
 
     use crate::runtime::batch_port;
