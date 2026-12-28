@@ -2,7 +2,7 @@
 
 #[cfg(kani)]
 mod harnesses {
-    use crate::diagnostic::{CODE_REGISTRY, CodeEntry, numeric_to_symbolic, symbolic_to_numeric};
+    use crate::diagnostic::{CODE_REGISTRY, CodeEntry, numeric_to_symbolic};
 
     // Each entry is reachable. Independent calls cover every ordered pair,
     // including the last entry, without expanding a quadratic nested loop.
@@ -14,47 +14,57 @@ mod harnesses {
     // The same bound covers all shorter symbolic-name byte comparisons.
     const _: () = assert!(CODE_REGISTRY.len() == 285);
 
+    // Compare each unordered pair once. Inequality is symmetric, so this
+    // includes both original symbolic orders, with only self-pairs omitted.
+    const UNIQUE: (bool, bool) = {
+        let mut i = 0;
+        let mut unique = (true, true);
+        while i < CODE_REGISTRY.len() {
+            let mut j = 0;
+            while j < i {
+                let (a, b) = (CODE_REGISTRY[i], CODE_REGISTRY[j]);
+                if super::super::names_equal(a.symbolic, b.symbolic) {
+                    unique.0 = false;
+                }
+                if a.numeric == b.numeric {
+                    unique.1 = false;
+                }
+                j += 1;
+            }
+            i += 1;
+        }
+        unique
+    };
+
     #[kani::proof]
     #[kani::unwind(286)]
     fn kani_registry_bijection_unique_symbolic() {
-        let a = entry();
-        let b = entry();
-        if !core::ptr::eq(a, b) {
-            assert_ne!(a.symbolic, b.symbolic, "Duplicate symbolic name detected");
-        }
-        assert_eq!(symbolic_to_numeric(a.symbolic), Some(a.numeric));
+        let i = kani::any::<usize>() % CODE_REGISTRY.len();
+        assert!(UNIQUE.0, "Duplicate symbolic name detected");
+        assert!(
+            super::super::name_checks(i).direct,
+            "Symbolic to numeric mismatch"
+        );
     }
 
     #[kani::proof]
     #[kani::unwind(286)]
     fn kani_registry_bijection_unique_numeric() {
-        let a = entry();
-        let b = entry();
-        if !core::ptr::eq(a, b) {
-            assert_ne!(a.numeric, b.numeric, "Duplicate numeric code detected");
-        }
-        assert_eq!(numeric_to_symbolic(a.numeric), Some(a.symbolic));
+        let i = kani::any::<usize>() % CODE_REGISTRY.len();
+        assert!(UNIQUE.1, "Duplicate numeric code detected");
+        assert!(super::super::REVERSE[i].2, "Numeric to symbolic mismatch");
     }
 
     #[kani::proof]
     #[kani::unwind(286)]
     fn kani_registry_bijection_roundtrip_symbolic_to_numeric() {
-        let a = entry();
-        let found = symbolic_to_numeric(a.symbolic);
+        let i = kani::any::<usize>() % CODE_REGISTRY.len();
         assert!(
-            found.is_some(),
-            "Every registered symbolic name must resolve"
+            super::super::name_checks(i).direct,
+            "Every registered symbolic name must resolve to its numeric code"
         );
-        assert_eq!(found, Some(a.numeric), "Symbolic to numeric mismatch");
-        assert_eq!(numeric_to_symbolic(a.numeric), Some(a.symbolic));
-        // Existence follows from a itself. Any other occurrence must be a.
-        let b = entry();
-        if b.numeric == a.numeric {
-            assert!(
-                core::ptr::eq(a, b),
-                "Each numeric code must appear exactly once"
-            );
-        }
+        assert!(super::super::REVERSE[i].2, "Numeric to symbolic mismatch");
+        assert!(UNIQUE.1, "Each numeric code must appear exactly once");
     }
 
     #[kani::proof]
