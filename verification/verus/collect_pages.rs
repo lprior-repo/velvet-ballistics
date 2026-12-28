@@ -48,7 +48,7 @@ fn collect(count: usize, size: usize, limit: usize) -> (out: Option<Vec<usize>>)
     let mut ends: Vec<usize> = Vec::new();
     let mut cursor: usize = 0;
     let ghost start = |ends: Seq<usize>, k: int| if k == 0 { 0int } else { ends[k - 1] as int };
-    while cursor < count
+    while !page_kernel::within(count, cursor)
         invariant
             size > 0, cursor <= count, start(ends@, ends@.len() as int) == cursor,
             start == |ends: Seq<usize>, k: int| if k == 0 { 0int } else { ends[k - 1] as int },
@@ -60,6 +60,7 @@ fn collect(count: usize, size: usize, limit: usize) -> (out: Option<Vec<usize>>)
             assert(false);
             return None;
         };
+        assert(end > cursor);
         let ghost before = ends@;
         ends.push(end);
         proof {
