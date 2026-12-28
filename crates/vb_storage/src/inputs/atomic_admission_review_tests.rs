@@ -23,11 +23,11 @@ fn record(
     )?)
 }
 
-fn scalar_record(run: u64, value: i64) -> Result<RunInputsRecord, Box<dyn std::error::Error>> {
+pub(super) fn scalar_record(run: u64, value: i64) -> Result<RunInputsRecord, Box<dyn std::error::Error>> {
     record(run, Box::from([(SlotIdx::new(0), SlotValue::I64(value))]))
 }
 
-fn receipt(record: &RunInputsRecord, seq: u64) -> Result<JournalEvent, Box<dyn std::error::Error>> {
+pub(super) fn receipt(record: &RunInputsRecord, seq: u64) -> Result<JournalEvent, Box<dyn std::error::Error>> {
     let workflow = super::tests::workflow()?;
     let artifact =
         crate::admission::prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
@@ -44,7 +44,7 @@ fn receipt(record: &RunInputsRecord, seq: u64) -> Result<JournalEvent, Box<dyn s
     })
 }
 
-fn accepted(record: &RunInputsRecord, seq: u64, workflow: WorkflowDigest) -> JournalEvent {
+pub(super) fn accepted(record: &RunInputsRecord, seq: u64, workflow: WorkflowDigest) -> JournalEvent {
     JournalEvent::RunAccepted {
         run: record.run(),
         seq: EventSeq::new(seq),

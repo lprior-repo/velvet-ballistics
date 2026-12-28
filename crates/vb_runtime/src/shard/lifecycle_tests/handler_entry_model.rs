@@ -22,7 +22,7 @@ const ERROR: SlotIdx = SlotIdx::new(3);
 
 /// The block of the model: two lanes behind step 1, joined at step 6. The step that will
 /// fail is the action.
-fn plan(failed: u16, handler: u16, named: bool) -> Check<CompiledWorkflow> {
+fn plan(failed: u16, handler: u16, named: bool, block: bool) -> Check<CompiledWorkflow> {
     use CompiledNodeKind as K;
     let (join, lanes) = (StepIdx::new(6), SlotIdx::new(4));
     let set = |index, next| {
@@ -76,6 +76,11 @@ fn plan(failed: u16, handler: u16, named: bool) -> Check<CompiledWorkflow> {
         step(6, joined, Some(1), Some(7)),
         finish(7),
     ];
+    if !block {
+        for (node, index) in nodes.iter_mut().zip(0..7).skip(1) {
+            *node = set(index, index + 1);
+        }
+    }
     if handler == 8 {
         nodes.extend([set(8, 9), finish(9)]);
     }
@@ -114,7 +119,7 @@ fn enter(cause: &str, failed: u16, handler: u16, named: bool) -> Check<String> {
     submit_run(
         &mut shard,
         RUN,
-        plan(failed, handler, named)?,
+        plan(failed, handler, named, true)?,
         &[(INPUT, SlotValue::I64(1))],
     );
     let ticket = shard.pending_action_get(RUN).ok_or("no ticket")?;
@@ -140,11 +145,11 @@ fn enter(cause: &str, failed: u16, handler: u16, named: bool) -> Check<String> {
 }
 
 /// The server dies behind the row of the failed action, before a step of the handler is written.
-fn recover(named: bool) -> Check<String> {
+fn recover(named: bool, block: bool) -> Check<String> {
     let dir = tempfile::tempdir()?;
     let port = Arc::<Port>::default();
     let (db, mut runtime) = open(&dir, &port, "action")?;
-    let plan = plan(0, 8, named)?;
+    let plan = plan(0, 8, named, block)?;
     let contracts: Box<[ActionContract]> =
         crate::shard::tests::test_fixtures::contracts_through(ACTION)
             .into_vec()
@@ -202,7 +207,12 @@ fn observe(fields: &[&str]) -> Check<String> {
             let seen = enter(cause, failed.parse()?, handler.parse()?, named == "slot")?;
             format!("enter|{cause}|{failed}|{handler}|{named}|{seen}")
         }
-        ["recover", named, ..] => format!("recover|{named}|{}", recover(named == "slot")?),
+        ["recover", named, ..] => {
+            // The summary of the rows restores a plan without a block, the replay one with it.
+            let seen = recover(named == "slot", false)?;
+            assert_eq!(recover(named == "slot", true)?, seen);
+            format!("recover|{named}|{seen}")
+        }
         _ => return Err(format!("row {fields:?}").into()),
     })
 }
