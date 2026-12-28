@@ -471,7 +471,7 @@ vb_storage	kani_vb_vzcuf_ps004::kani_batch_state_ps004::check_new_batch_is_empty
 vb_storage	kani_vb_vzcuf_ps004::kani_batch_state_ps004::check_queue_full_is_idempotent	5.502	no	default
 vb_storage	kani_vb_vzcuf_ps005::kani_encoding_ps005::check_max_encoded_fits_u64	7.023	no	default
 vb_storage	kani_vb_vzcuf_ps005::kani_encoding_ps005::check_record_kind_mapping	142.29	no	default
-vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_header_len_nonzero	137.08	no	default
+vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_header_len_nonzero	4.086	no	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_max_batch_nonzero	0.088	no	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_max_payload_nonzero	8.264	no	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_multiple_events_within_limit	0.138	no	default
@@ -481,7 +481,7 @@ vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_bridge_accommodates_sin
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_bridge_value_u32_safe	7.39	no	default
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_default_batch_byte_limit	6.194	no	default
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_storage_constants_well_defined	0.167	no	default
-vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_encoding_before_admission_necessity	124.78	no	default
+vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_encoding_before_admission_necessity	2.983	no	default
 vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_max_batch_count_reasonable	0.17	no	default
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	194.35	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_all_states	104.37	no	default
