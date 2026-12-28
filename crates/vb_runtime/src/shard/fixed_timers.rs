@@ -70,13 +70,10 @@ impl AdmittedTimers {
     }
 
     pub(crate) fn reserve(&self, run: RunId, capacity: usize) -> RuntimeResult<()> {
-        if self.get(run).is_some() {
-            return Ok(());
-        }
-        if self.len >= capacity || self.len >= self.entries.len() || self.len >= self.steps.len() {
-            return Err(RuntimeError::ActiveRunCapacityExceeded { capacity });
-        }
-        Ok(())
+        let places = self.entries.len().min(self.steps.len());
+        timer_table::may_set(self.get(run).is_some(), self.len, capacity, places)
+            .then_some(())
+            .ok_or(RuntimeError::ActiveRunCapacityExceeded { capacity })
     }
 
     fn positions(&self, entry: TimerEntry, capacity: usize) -> RuntimeResult<TimerPositions> {

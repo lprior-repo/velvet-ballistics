@@ -118,7 +118,10 @@ pub fn snapshot_from_state(
 
 pub mod action;
 pub mod error_handler;
+pub(crate) mod completion_fit;
+pub(crate) mod failure_route;
 pub mod retry;
+pub(crate) mod retry_rule;
 pub mod timer;
 pub(crate) mod timer_fire;
 

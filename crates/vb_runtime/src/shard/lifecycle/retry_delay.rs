@@ -32,7 +32,8 @@ impl Shard {
         run: RunId,
         preflight: &ActionFailurePreflight,
     ) -> RuntimeResult<Option<RetryTimerPlan>> {
-        if preflight.outcome != ActionFailureOutcome::RetryNow || preflight.delay_ms == 0 {
+        // Whose rule it is does not matter to a retry that waits.
+        if retry_start(preflight, true) != Start::AfterWait {
             return Ok(None);
         }
         let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
@@ -79,17 +80,16 @@ impl Shard {
         }
     }
     fn validate_retry_timer_budget(state: &RunState) -> RuntimeResult<()> {
-        if state
+        let max_timers = state
             .admission
             .as_ref()
             .and_then(|admission| admission.budget())
-            .is_some_and(|budget| budget.max_timer_entries == 0)
-        {
-            return Err(RuntimeError::UnsupportedOperation {
+            .map(|budget| budget.max_timer_entries);
+        crate::shard::helpers::retry_rule::may_wait(max_timers)
+            .then_some(())
+            .ok_or(RuntimeError::UnsupportedOperation {
                 operation: "retry_timer_budget",
-            });
-        }
-        Ok(())
+            })
     }
 
     fn retry_timer_deadline(delay_ms: u64) -> RuntimeResult<std::time::Instant> {

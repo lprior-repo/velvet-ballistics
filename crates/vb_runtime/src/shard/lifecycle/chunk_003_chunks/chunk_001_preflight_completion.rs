@@ -5,7 +5,7 @@ use vb_core::action::{
 };
 use vb_core::capability::CapabilitySet;
 use vb_core::ids::{RunId, SlotIdx, StepIdx};
-use vb_core::value::{SlotValue, Taint, join_taint};
+use vb_core::value::{SlotValue, Taint, covers_taint};
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow};
 
 use crate::engine::{
@@ -91,15 +91,27 @@ fn encoded_completion_len(
     output: ActionOutputReady,
     actual_len: usize,
 ) -> RuntimeResult<u32> {
-    let encoded_len = encoded_len_u32(actual_len, contract.max_output_bytes)?;
-    reject_encoded_len_mismatch(output.encoded_len, encoded_len)?;
-    reject_absolute_output_size(encoded_len)?;
-    reject_contract_output_size(encoded_len, contract.max_output_bytes)?;
-    reject_resource_output_size(
-        encoded_len,
-        state.workflow.resource_contract().max_blob_bytes,
-    )?;
-    Ok(encoded_len)
+    use crate::shard::helpers::completion_fit::{Fit, Limits, judge};
+    let actual = encoded_len_u32(actual_len, contract.max_output_bytes)?;
+    let limits = Limits {
+        absolute: MAX_ACTION_OUTPUT_BYTES,
+        contract: contract.max_output_bytes,
+        blob: state.workflow.resource_contract().max_blob_bytes,
+    };
+    let too_large = |max| Err(RuntimeError::ActionOutputTooLarge { size: actual, max });
+    match judge(output.encoded_len, actual, limits) {
+        Fit::Fits => Ok(actual),
+        Fit::Misreported => Err(RuntimeError::ActionOutputLengthMismatch {
+            declared: output.encoded_len,
+            actual,
+        }),
+        Fit::AboveAbsolute => too_large(limits.absolute),
+        Fit::AboveContract => too_large(limits.contract),
+        Fit::AboveBlob => Err(RuntimeError::ActionOutputBlobTooLarge {
+            size: u64::from(actual),
+            max: limits.blob,
+        }),
+    }
 }
 
 fn validate_completion_outcome(
@@ -160,7 +172,7 @@ pub(crate) fn validate_completion_taint(
     supplied: Taint,
 ) -> RuntimeResult<()> {
     let required = vb_core::action::propagate_action_taint(idempotency, input_taint);
-    if join_taint(required, supplied) == supplied {
+    if covers_taint(required, supplied) {
         Ok(())
     } else {
         Err(RuntimeError::ActionTaintDowngrade { required, supplied })
@@ -179,44 +191,6 @@ fn encoded_len_u32(len: usize, max: u32) -> RuntimeResult<u32> {
     })
 }
 
-fn reject_encoded_len_mismatch(declared: u32, actual: u32) -> RuntimeResult<()> {
-    if declared == actual {
-        Ok(())
-    } else {
-        Err(RuntimeError::ActionOutputLengthMismatch { declared, actual })
-    }
-}
-
-fn reject_contract_output_size(size: u32, max: u32) -> RuntimeResult<()> {
-    if size <= max {
-        Ok(())
-    } else {
-        Err(RuntimeError::ActionOutputTooLarge { size, max })
-    }
-}
-
-fn reject_absolute_output_size(size: u32) -> RuntimeResult<()> {
-    if size <= MAX_ACTION_OUTPUT_BYTES {
-        Ok(())
-    } else {
-        Err(RuntimeError::ActionOutputTooLarge {
-            size,
-            max: MAX_ACTION_OUTPUT_BYTES,
-        })
-    }
-}
-
-fn reject_resource_output_size(size: u32, max: u64) -> RuntimeResult<()> {
-    let size_u64 = u64::from(size);
-    if size_u64 <= max {
-        Ok(())
-    } else {
-        Err(RuntimeError::ActionOutputBlobTooLarge {
-            size: size_u64,
-            max,
-        })
-    }
-}
 
 fn runtime_error_from_action_error(error: ActionError) -> RuntimeError {
     match error {

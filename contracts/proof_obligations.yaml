@@ -1244,6 +1244,26 @@ verus_registry:
     verus: verification/verus/timer_fire.rs
     production: crates/vb_runtime/src/shard/helpers/timer_fire.rs
 
+  - id: PO-VERUS-131
+    description: "An action that keeps failing runs as often as its limit allows at most, and then its failure goes to the handler of the step or ends the run, never both or neither"
+    verus: verification/verus/failure_route.rs
+    production: crates/vb_runtime/src/shard/helpers/failure_route.rs
+
+  - id: PO-VERUS-132
+    description: "The outputs of a run take no more bytes than the tightest limit for each, whatever the workers report about them"
+    verus: verification/verus/completion_fit.rs
+    production: crates/vb_runtime/src/shard/helpers/completion_fit.rs
+
+  - id: PO-VERUS-133
+    description: "Once a secret goes into an action, no chain of accepted results brings out a value that is called free of it"
+    verus: verification/verus/completion_taint.rs
+    production: crates/vb_core/src/value/taint.rs
+
+  - id: PO-VERUS-142
+    description: "Every retry has a limit that can be read and starts in exactly one way: with its failure, after its timer or through its retry check"
+    verus: verification/verus/retry_rule.rs
+    production: crates/vb_runtime/src/shard/helpers/retry_rule.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

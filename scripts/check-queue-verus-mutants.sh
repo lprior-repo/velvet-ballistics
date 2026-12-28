@@ -385,6 +385,18 @@ kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
     'Awaited::Time => true' 'Awaited::Time => false' 'a wait rests without its timer'
 kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
     '(TimerUse::Wait, TimedStep::Wait { followed: false })' '(TimerUse::Wait, TimedStep::Wait { .. })' 'every wait ends its run'
+kernel_mutant failure_route vb_runtime/src/shard/helpers/failure_route.rs \
+    'None if handled => Route::Handler' 'None if handled => Route::RunFails' 'a handled failure ends the run'
+kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
+    '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
+kernel_mutant completion_taint vb_core/src/value/taint.rs \
+    'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
+    '    } else if own_rule {' '    } else if !own_rule {' 'a retry with a check starts with its failure'
+kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
+    'if limit > capacity { limit } else { capacity }' 'limit' 'a rule lowers the attempts of a ticket'
+kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
+    '    has_timer || (used < capacity && used < places)' '    has_timer || (used < capacity || used < places)' 'a full table takes one more timer'
 caller_mutant() {
     local file="crates/$1"
     cp "$file" original.rs
@@ -535,6 +547,17 @@ caller_mutant vb_runtime/src/shard/helpers/timer.rs 'followed: node.routing.next
     timed_step 'a wait with nothing after it is fired without end'
 caller_mutant vb_runtime/src/shard/lifecycle/retry_delay.rs 'resolves_retry(armed, step.get(), timed_step(node))' \
     'resolves_retry(None, step.get(), timed_step(node))' resolving_retry_timer 'the end of a retry wait is not journaled'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs \
+    'route(retry.as_ref().map(|plan| plan.next_attempt), handler.is_some())' 'route(retry.as_ref().map(|plan| plan.next_attempt), true)' \
+    preflight_action_failure 'a handler is claimed where there is none'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_001_preflight_completion.rs 'judge(output.encoded_len, actual, limits)' \
+    'judge(output.encoded_len, output.encoded_len, limits)' encoded_completion_len 'the worker reports the length that is checked'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_001_preflight_completion.rs 'covers_taint(required, supplied)' \
+    'covers_taint(supplied, supplied)' validate_completion_taint 'a result is taken under any label'
+caller_mutant vb_runtime/src/shard/helpers/retry.rs 'rule_of(node.retry.is_some(), followed_by_check)' 'rule_of(true, followed_by_check)' \
+    rule_of_step 'every failure may be tried again'
+caller_mutant vb_runtime/src/shard/fixed_timers.rs 'may_set(self.get(run).is_some(), self.len, capacity, places)' 'may_set(false, self.len, capacity, places)' \
+    reserve 'a run that replaces its timer is refused by a full table'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

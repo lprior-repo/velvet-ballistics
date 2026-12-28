@@ -284,7 +284,7 @@ verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.
 verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
     wrapped_step::answers_for find
 verify_kernel timer_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/timer_table.rs \
-    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place
+    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place timer_table::may_set admit
 verify_kernel succession vb_runtime/src/runtime/recovery_product/immediate_retry.rs vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
     succession::follows retries
 verify_kernel reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation.rs vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \
@@ -302,6 +302,18 @@ verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
 verify_kernel timer_fire vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/timer_fire.rs \
     timer_fire::is_due timer_fire::may_act compare serve a_due_timer_is_not_sent_back
+verify_kernel failure_route vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/failure_route.rs \
+    failure_route::route fail_on no_attempt_runs_twice
+verify_kernel completion_fit vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/completion_fit.rs \
+    completion_fit::judge store a_false_length_is_refused
+verify_kernel completion_taint vb_core/src/value.rs \
+    vb_core/src/value/taint.rs \
+    taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret covering_is_joining matches_label pass_on
+verify_kernel retry_rule vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/retry_rule.rs \
+    retry_rule::rule_of retry_rule::allows_retry retry_rule::start retry_rule::raised retry_rule::may_wait start_retries schedule a_retry_has_a_limit
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
