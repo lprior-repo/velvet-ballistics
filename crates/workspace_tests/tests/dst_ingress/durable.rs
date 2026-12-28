@@ -436,11 +436,18 @@ fn ipc_durability_replays_tlc_acknowledgements() -> TestResult {
     let expected_rows = ROWS.lines().count();
     let expected_groups = ROWS
         .lines()
-        .chunk_by(|a, b| a.split('|').take(5).eq(b.split('|').take(5)))
+        .enumerate()
+        .filter(|(index, row)| {
+            *index == 0
+                || ROWS
+                    .lines()
+                    .nth(index.saturating_sub(1))
+                    .is_some_and(|previous| !previous.split('|').take(5).eq(row.split('|').take(5)))
+        })
         .count();
     try_assert_eq!(expected_rows, EXPECTED_ROWS)?;
     try_assert_eq!(expected_groups, EXPECTED_GROUPS)?;
-    let mut processed_rows = 0;
+    let mut processed_rows: usize = 0;
     let mut processed_groups = 0;
     let mut network_cases = 0;
     for group in rows.chunk_by_mut(|a, b| a.split('|').take(5).eq(b.split('|').take(5))) {
