@@ -119,3 +119,15 @@ pub fn verify_bound_receipt(
     }
     Ok(compute_bound_receipt_digest(receipt)? == receipt.digest)
 }
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn slice_d_text_frame(text in ".{0,160}") {
+        let mut stream = blake3::Hasher::new();
+        update_text(&mut stream, &text)?;
+        let mut bytes = u64::try_from(text.len())?.to_le_bytes().to_vec();
+        bytes.extend(text.bytes());
+        proptest::prop_assert_eq!(stream.finalize(), blake3::hash(&bytes));
+    }
+}
