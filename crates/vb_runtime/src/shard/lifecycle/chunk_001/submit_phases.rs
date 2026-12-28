@@ -22,6 +22,7 @@ struct PreparedInputs {
 struct Header {
     run: RunId,
     digest: WorkflowDigest,
+    artifact: WorkflowDigest,
     started_millis: u64,
     admission: Option<RunAdmission>,
 }
@@ -126,7 +127,7 @@ impl Submission<'_> {
         validate_capacity(shard, self.run)?;
         let inputs = self.prepare_inputs(shard, inputs)?;
         let header = self.header(shard, &inputs.values, caps)?;
-        let frame = self.prepare_frame(shard, &inputs.values, header.admission.as_ref())?;
+        let frame = self.prepare_frame(shard, &inputs.values, &header)?;
         let (frame, bytes) = header.persist(
             shard,
             &self.workflow,
@@ -164,10 +165,12 @@ impl Submission<'_> {
         let input_digest =
             vb_storage::inputs::compute_input_digest(inputs).map_err(RuntimeError::from)?;
         let started_millis = crate::shard::helpers::submission_time()?;
-        let admission = self.bind_inputs(shard, caps, input_digest)?;
+        let artifact = shard.admission_artifact(&self.workflow, self.contracts)?;
+        let admission = self.bind_inputs(shard, artifact, caps, input_digest)?;
         Ok(Header {
             run: self.run,
             digest,
+            artifact,
             started_millis,
             admission,
         })
@@ -176,12 +179,14 @@ impl Submission<'_> {
     fn bind_inputs(
         &self,
         shard: &Shard,
+        artifact: WorkflowDigest,
         caps: CapabilitySet,
         input_digest: WorkflowDigest,
     ) -> RuntimeResult<Option<RunAdmission>> {
         let admission = shard.build_admission_with_budget(
             self.run,
             &self.workflow,
+            artifact,
             caps,
             self.options.lifetime_cap,
         )?;
@@ -199,11 +204,12 @@ impl Submission<'_> {
         &self,
         shard: &mut Shard,
         inputs: &[(SlotIdx, SlotValue)],
-        admission: Option<&RunAdmission>,
+        header: &Header,
     ) -> RuntimeResult<RunFrame> {
         execution_binding::validate(
             shard.artifact_store.as_ref(),
             shard.policy,
+            header.artifact,
             &self.workflow,
             self.contracts,
         )?;
@@ -214,7 +220,8 @@ impl Submission<'_> {
             shard.release_frame(frame);
             return Err(error);
         }
-        if let Err(error) = shard.reserve_run_budget(run, admission, &self.workflow) {
+        if let Err(error) = shard.reserve_run_budget(run, header.admission.as_ref(), &self.workflow)
+        {
             shard.release_frame(frame);
             return Err(error);
         }

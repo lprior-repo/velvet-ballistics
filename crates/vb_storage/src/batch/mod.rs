@@ -12,5 +12,7 @@ mod writer_queue;
 pub use types::{DEFAULT_JOURNAL_BATCH_BYTE_LIMIT, JournalWriteBatch};
 pub use writer_queue::{JournalWriterQueue, MAX_BATCH_COUNT};
 #[cfg(test)]
+mod model_tests;
+#[cfg(test)]
 #[path = "tests.rs"]
 mod tests;

@@ -318,7 +318,7 @@ fn legacy_foreach_in_lane_nodes() -> Box<[CompiledNode]> {
             K::Copy {
                 source: SlotIdx::new(2),
             },
-            Some(5),
+            Some(6),
             Some(3),
         ),
         n(
@@ -368,7 +368,7 @@ fn legacy_foreach_in_lane_nodes() -> Box<[CompiledNode]> {
 }
 
 fn legacy_foreach_in_lane_parts() -> WorkflowParts {
-    let mut parts = parts(legacy_foreach_in_lane_nodes(), 6);
+    let mut parts = parts(legacy_foreach_in_lane_nodes(), 7);
     parts.input_slots = Box::new([vb_core::workflow::CompiledInputSlot {
         slot: SlotIdx::new(0),
         kind: vb_core::workflow::InputSlotKind::List,

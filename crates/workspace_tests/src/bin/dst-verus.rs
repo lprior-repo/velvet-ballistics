@@ -256,7 +256,7 @@ fn direct(label: &str, caller: &Path, proof: &str) -> Check {
                 mod production;
             },
             syn::parse_quote!(
-                pub use taint::{SlotCell, Taint, join_taint};
+                pub use taint::{SlotCell, Taint, carries_secret, join_taint};
             ),
         ),
         "recovery" => (

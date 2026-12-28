@@ -186,7 +186,7 @@ fn timer_preflight_rollback_collision_retains_both_errors_diagnostic()
             "expected both preflight and rollback errors: {error:?}"
         )));
     };
-    proptest::prop_assert_eq!(operation, "await timer preflight");
+    proptest::prop_assert_eq!(operation, "drive_run");
     proptest::prop_assert!(
         matches!(primary.as_ref(), RuntimeError::StorageJournalAppend { source }
         if matches!(source.as_ref(), vb_storage::JournalError::SequenceOverflow)),

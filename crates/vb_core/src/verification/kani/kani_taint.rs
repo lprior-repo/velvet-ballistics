@@ -16,10 +16,10 @@ fn taint_from_u8(v: u8) -> Taint {
 fn taint_discriminant(t: Taint) -> u8 {
     match t {
         Taint::Clean => 0,
-        Taint::DerivedFromSecret => 1,
-        Taint::Secret => 2,
-        Taint::Random => 3,
-        Taint::TimeDependent => 4,
+        Taint::Random => 1,
+        Taint::TimeDependent => 2,
+        Taint::DerivedFromSecret => 3,
+        Taint::Secret => 4,
     }
 }
 

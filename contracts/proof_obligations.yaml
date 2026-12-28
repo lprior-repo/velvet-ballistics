@@ -1174,6 +1174,21 @@ verus_registry:
     verus: verification/verus/await_deadline.rs
     production: crates/vb_runtime/src/shard/await_deadline.rs
 
+  - id: PO-VERUS-098
+    description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
+    verus: verification/verus/action_key.rs
+    production: crates/vb_core/src/action/key_round.rs
+
+  - id: PO-VERUS-099
+    description: "Every dispatch of an action is counted once: a pass of a loop is a ticket, a retry is a cost, and a restored ticket is neither"
+    verus: verification/verus/issued_actions.rs
+    production: crates/vb_runtime/src/shard/issued.rs
+
+  - id: PO-VERUS-100
+    description: "A plan whose actions fit the ceiling when each counts once is held to what its passes need or to the ceiling, a run admitted by an older release gets the same limits, and no other record is changed or lowered"
+    verus: verification/verus/older_limits.rs
+    production: crates/vb_core/src/budget/older_limits.rs
+
   - id: PO-VERUS-076
     description: "A recovered run is on the attempt that its failures and checkpoints granted one by one"
     verus: verification/verus/recovered_attempt.rs

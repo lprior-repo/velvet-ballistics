@@ -132,8 +132,8 @@ fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
         ),
         ("apply_awaiting_action", "commit_awaiting_action"),
         (
-            "commit_journaled_action",
-            "prepare_awaiting_action__BeforeCommit__map_err__try__commit_awaiting_action_plan",
+            "commit_awaiting_action",
+            "prepare_fenced_action_ticket__BeforeCommit__map_err__try__prepare_awaiting_action__BeforeCommit__map_err__try__commit_awaiting_action_plan",
         ),
         (
             "commit_awaiting_action_plan",
@@ -146,7 +146,7 @@ fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
         (
             "publish_awaiting_action_plan",
             concat!(
-                "restore__push_trace_events__ActionScheduled__push__executed__add_executed_step_delta__",
+                "restore__count_issue__push_trace_events__ActionScheduled__push__executed__add_executed_step_delta__",
                 "publish_awaiting_action_state__AfterCommit__map_err__try__pending_action_insert__AfterCommit__map_err__try__",
                 "clear_matching_action_timer__AwaitAction__apply__AfterCommit__map_err"
             ),

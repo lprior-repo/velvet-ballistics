@@ -109,29 +109,5 @@ fn is_paired_check(
 }
 
 fn writes_slot(node: &CompiledNode, slot: SlotIdx) -> bool {
-    if node.output.slot() == Some(slot) {
-        return true;
-    }
-    if node.routing.error.error_slot() == Some(slot) {
-        return true;
-    }
-    match &node.kind {
-        CompiledNodeKind::ForEachStart { item_slot, .. } => *item_slot == slot,
-        CompiledNodeKind::ForEachNext { iterator_slot, .. } => *iterator_slot == slot,
-        CompiledNodeKind::TogetherBranch { accumulator, .. }
-        | CompiledNodeKind::TogetherJoin { accumulator, .. } => *accumulator == slot,
-        CompiledNodeKind::CollectStart { source, .. } => {
-            node.output.slot().is_none() && *source == slot
-        }
-        CompiledNodeKind::CollectNext { collector_slot, .. } => *collector_slot == slot,
-        CompiledNodeKind::ReduceStart {
-            input, accumulator, ..
-        } => *input == slot || *accumulator == slot,
-        CompiledNodeKind::ReduceNext { iterator_slot, .. } => *iterator_slot == slot,
-        CompiledNodeKind::RepeatCheck { attempt_slot, .. } => *attempt_slot == slot,
-        CompiledNodeKind::RetryCheck { policy_slot, .. } => *policy_slot == slot,
-        CompiledNodeKind::ErrorHandler { error_slot, .. } => error_slot.slot() == Some(slot),
-        CompiledNodeKind::AskResume { answer } => *answer == slot,
-        _ => false,
-    }
+    super::slot_writes::written(node).any(|written| written == slot)
 }

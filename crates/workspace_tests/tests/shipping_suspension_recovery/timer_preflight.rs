@@ -187,11 +187,12 @@ fn recovered_handler_ask_conversion_failure_retains_state_and_reopens() -> TestR
     try_assert_eq!(adapter.interceptions.load(Ordering::SeqCst), 1)?;
     let state = runtime.inspect_run_state(RUN)?;
     try_assert_eq!(state.frame.step_state(work)?, StepState::Failed)?;
-    try_assert_eq!(state.frame.step_state(ask)?, StepState::Asking)?;
+    // Nothing about the question was written, so the step stands as the journal has it.
+    try_assert_eq!(state.frame.step_state(ask)?, StepState::Running)?;
     try_assert_eq!(state.frame.pc(), ask)?;
-    // The seed step before the crash and the handler ask after it, as in the
-    // uninterrupted run. Recovery once restarted this count at zero.
-    try_assert_eq!(state.frame.executed(), 2)?;
+    // The seed step before the crash. The question is charged with its schedule, which was
+    // refused. Recovery once restarted this count at zero.
+    try_assert_eq!(state.frame.executed(), 1)?;
     ensure!(runtime.lookup_pending_ask_ticket(RUN, ask).is_none())?;
     ensure!(
         runtime
@@ -211,6 +212,7 @@ fn recovered_handler_ask_conversion_failure_retains_state_and_reopens() -> TestR
     reopened.tick_all()?;
     let ticket = pending_ask(&mut reopened, ask)?;
     try_assert_eq!(adapter.interceptions.load(Ordering::SeqCst), 1)?;
+    try_assert_eq!(reopened.inspect_run_state(RUN)?.frame.executed(), 2)?;
     reopened.answer_ask(AskAnswer::new(
         ticket,
         ticket.answer_slot(),

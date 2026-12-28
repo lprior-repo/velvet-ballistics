@@ -130,7 +130,13 @@ fn action_ticket(
         action,
         run_attempt: state_run_attempt,
         attempt: 1,
-        idempotency_key: compute_idempotency_key(run.run_id(), state_run_attempt, seq, action),
+        idempotency_key: vb_core::action::compute_step_action_key(
+            run.run_id(),
+            state_run_attempt,
+            step,
+            seq,
+            action,
+        ),
         capacity: retry_policy.max_attempts,
         fencing_token: 0,
     }

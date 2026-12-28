@@ -34,6 +34,11 @@ pub enum ArtifactEnvelopeError {
     PostcardDecodeFailed,
     #[error("artifact evidence verification failed")]
     ArtifactEvidenceInvalid,
+    /// The artifact is as it was accepted, by a release with fewer rules for a plan.
+    #[error("plan refused: {rule}")]
+    PlanRefused {
+        rule: Box<vb_core::workflow::WorkflowError>,
+    },
     #[error("invalid gate count: found {found}, required {required}")]
     InvalidGateCount { found: u8, required: u8 },
     #[error("missing required proof flag: bounded")]

@@ -20,8 +20,12 @@ pub(super) fn open_test_journal() -> Result<(tempfile::TempDir, FjallJournal), B
 }
 
 pub(crate) fn minimal_workflow() -> Result<CompiledWorkflow, BoxError> {
+    constant_workflow(42)
+}
+
+pub(crate) fn constant_workflow(value: i64) -> Result<CompiledWorkflow, BoxError> {
     let mut parts = parts_from("test_minimal");
-    parts.constants = Box::new([ConstValue::I64(42)]);
+    parts.constants = Box::new([ConstValue::I64(value)]);
     parts.slot_count = 1;
     canonicalize_parts(&mut parts)?;
     Ok(CompiledWorkflow::try_from_parts(parts)?)

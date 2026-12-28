@@ -36,7 +36,7 @@ fn build_list_with_taint_returns_time_dependent_when_any_item_time_dependent() -
 }
 
 #[test]
-fn build_list_with_taint_all_five_variants_returns_time_dependent() -> Result<(), String> {
+fn build_list_with_taint_all_five_variants_returns_secret() -> Result<(), String> {
     let mut store = ValueStore::new();
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 1, 5).map_err(|e| e.to_string())?;
 
@@ -62,7 +62,7 @@ fn build_list_with_taint_all_five_variants_returns_time_dependent() -> Result<()
     use crate::engine::object_list::build_list_with_taint;
     let (_, taint) = build_list_with_taint(&mut store, &run, &items).map_err(|e| e.to_string())?;
 
-    ensure_equal(taint, Taint::TimeDependent)
+    ensure_equal(taint, Taint::Secret)
 }
 
 #[test]
@@ -144,31 +144,31 @@ fn join_taint_chain_matches_pairwise_max() {
 
                 let disc_chain = match chain {
                     Taint::Clean => 0,
-                    Taint::DerivedFromSecret => 1,
-                    Taint::Secret => 2,
-                    Taint::Random => 3,
-                    Taint::TimeDependent => 4,
+                    Taint::Random => 1,
+                    Taint::TimeDependent => 2,
+                    Taint::DerivedFromSecret => 3,
+                    Taint::Secret => 4,
                 };
                 let disc_a = match a {
                     Taint::Clean => 0,
-                    Taint::DerivedFromSecret => 1,
-                    Taint::Secret => 2,
-                    Taint::Random => 3,
-                    Taint::TimeDependent => 4,
+                    Taint::Random => 1,
+                    Taint::TimeDependent => 2,
+                    Taint::DerivedFromSecret => 3,
+                    Taint::Secret => 4,
                 };
                 let disc_b = match b {
                     Taint::Clean => 0,
-                    Taint::DerivedFromSecret => 1,
-                    Taint::Secret => 2,
-                    Taint::Random => 3,
-                    Taint::TimeDependent => 4,
+                    Taint::Random => 1,
+                    Taint::TimeDependent => 2,
+                    Taint::DerivedFromSecret => 3,
+                    Taint::Secret => 4,
                 };
                 let disc_c = match c {
                     Taint::Clean => 0,
-                    Taint::DerivedFromSecret => 1,
-                    Taint::Secret => 2,
-                    Taint::Random => 3,
-                    Taint::TimeDependent => 4,
+                    Taint::Random => 1,
+                    Taint::TimeDependent => 2,
+                    Taint::DerivedFromSecret => 3,
+                    Taint::Secret => 4,
                 };
                 assert!(disc_chain >= disc_a);
                 assert!(disc_chain >= disc_b);
@@ -232,7 +232,12 @@ fn postcard_roundtrip_preserves_join_taint_result() {
         let Ok(recovered) = recovered else {
             continue;
         };
-        assert_eq!(recovered, Taint::TimeDependent);
+        let expected = match a {
+            Taint::Secret => Taint::Secret,
+            Taint::DerivedFromSecret => Taint::DerivedFromSecret,
+            Taint::Clean | Taint::Random | Taint::TimeDependent => Taint::TimeDependent,
+        };
+        assert_eq!(recovered, expected);
     }
 }
 

@@ -34,10 +34,10 @@ impl TaintOrder {
     pub fn rank(&self) -> u8 {
         match self {
             TaintOrder::Clean => 0,
-            TaintOrder::DerivedFromSecret => 1,
-            TaintOrder::Secret => 2,
-            TaintOrder::Random => 3,
-            TaintOrder::TimeDependent => 4,
+            TaintOrder::Random => 1,
+            TaintOrder::TimeDependent => 2,
+            TaintOrder::DerivedFromSecret => 3,
+            TaintOrder::Secret => 4,
         }
     }
 }
@@ -80,9 +80,9 @@ pub fn lattice_laws() -> Vec<LatticeLaw> {
         },
         LatticeLaw {
             name: "secret_never_downgrades".to_string(),
-            check: |_a: TaintOrder, b: TaintOrder, _c: TaintOrder| {
+            check: |a: TaintOrder, b: TaintOrder, _c: TaintOrder| {
                 if b == TaintOrder::Secret {
-                    join_ref(TaintOrder::Clean, b) == TaintOrder::Secret
+                    join_ref(a, b) == TaintOrder::Secret
                 } else {
                     true
                 }

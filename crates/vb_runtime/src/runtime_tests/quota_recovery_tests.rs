@@ -232,7 +232,13 @@ fn public_tenant_quota_releases_after_action_failure() -> proptest::test_runner:
         action: ActionId::new(0),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_idempotency_key(run, 1, SeqNo::ZERO, ActionId::new(0)),
+        idempotency_key: vb_core::action::compute_step_action_key(
+            run,
+            1,
+            StepIdx::ZERO,
+            SeqNo::ZERO,
+            ActionId::new(0),
+        ),
         capacity: 1,
         fencing_token: 0,
     };
