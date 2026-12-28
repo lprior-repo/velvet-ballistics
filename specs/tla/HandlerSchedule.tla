@@ -21,7 +21,7 @@ RECURSIVE Text(_)
 Text(ops) == IF Len(ops) = 1 THEN Head(ops) ELSE Head(ops) \o "," \o Text(Tail(ops))
 Times(op) == Len(SelectSeq(log, LAMBDA other : other = op))
 Faults == Times("refuse") + Times("over")
-Where == CASE ended' # "No" -> ended' [] ~up' -> "Down" [] held' -> "Held" [] OTHER -> "Open"
+Where == CASE ended' # "No" -> ended' [] ~up' -> "Down" [] held' -> "Held" [] rows'.settled = 1 -> "Done" [] OTHER -> "Open"
 Step(op) == /\ log' = Append(log, op) /\ UNCHANGED <<kind, cut>>
             /\ PrintT("VBROW:" \o kind \o (IF cut THEN "+" ELSE "-") \o ":" \o Text(log') \o "|"
                       \o reply' \o "|" \o Where \o "|" \o ToString(rows'.started)
@@ -41,16 +41,28 @@ Refuse == /\ Owed /\ Faults < 2 /\ Times("over") = 0 /\ up' = TRUE /\ reply' = "
 \* The run ends instead. The start of the handler is part of the refused rows.
 Over == /\ Owed /\ up /\ up' = TRUE /\ held' = FALSE /\ ended' = "Failed" /\ reply' = "Ok"
         /\ rows' = [rows EXCEPT !.failed = 1] /\ Step("over")
-Reopen == /\ ended = "No" /\ rows.scheduled = 1 /\ ~up /\ up' = TRUE /\ held' = TRUE /\ reply' = "Ok"
+Reopen == /\ ended = "No" /\ rows.scheduled = 1 /\ rows.settled = 0 /\ ~up /\ up' = TRUE /\ held' = TRUE /\ reply' = "Ok"
           /\ UNCHANGED <<rows, ended>> /\ Step("reopen")
+\* Somebody resumes a run that is not stopped. A pending action writes a row for it, a
+\* timer or a question does not, and nothing else happens.
+Poke == /\ up /\ held /\ Times("poke") = 0 /\ reply' = "Ok"
+        /\ UNCHANGED <<up, held, rows, ended>> /\ Step("poke")
 Crash == /\ up /\ ended = "No" /\ Times("crash") < 2 /\ up' = FALSE /\ held' = FALSE /\ reply' = "-"
          /\ UNCHANGED <<rows, ended>> /\ Step("crash")
 \* The action completes, the timer is due or the question is answered.
 Settle == /\ up /\ held /\ held' = FALSE /\ ended' = "Finished" /\ reply' = "Ok" /\ UNCHANGED up
           /\ rows' = [rows EXCEPT !.settled = 1, !.finished = 1] /\ Step("settle")
+\* The outcome is written, and the batch behind it that ends the run is refused. Each
+\* resume leaves a row, and a resume or a restart goes on behind the handler.
+Half == /\ up /\ held /\ Faults + Times("poke") + Times("crash") = 0 /\ held' = FALSE /\ reply' = "Half"
+        /\ rows' = [rows EXCEPT !.settled = 1] /\ UNCHANGED <<up, ended>> /\ Step("half")
+Again == /\ up /\ ended = "No" /\ rows.settled = 1 /\ Times("again") < 2 /\ reply' = "Refused"
+         /\ UNCHANGED <<up, held, rows, ended>> /\ Step("again")
+Finish == /\ ended = "No" /\ rows.settled = 1 /\ up' = TRUE /\ ended' = "Finished" /\ reply' = "Ok"
+          /\ rows' = [rows EXCEPT !.finished = 1] /\ UNCHANGED held /\ Step("finish")
 
-Next == Drive \/ Refuse \/ Over \/ Reopen \/ Crash \/ Settle
-Spec == Init /\ [][Next]_vars /\ WF_vars(Drive \/ Reopen) /\ WF_vars(Settle)
+Next == Drive \/ Refuse \/ Over \/ Reopen \/ Poke \/ Crash \/ Settle \/ Half \/ Again \/ Finish
+Spec == Init /\ [][Next]_vars /\ WF_vars(Drive \/ Reopen) /\ WF_vars(Settle) /\ WF_vars(Finish)
 
 TypeOK == /\ kind \in Kinds /\ cut \in BOOLEAN /\ up \in BOOLEAN /\ held \in BOOLEAN
           /\ ended \in {"No", "Finished", "Failed"}

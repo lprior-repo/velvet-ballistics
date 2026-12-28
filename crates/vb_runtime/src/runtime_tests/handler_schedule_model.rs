@@ -23,6 +23,7 @@ struct Server {
     db: Option<Arc<FjallJournal>>,
     runtime: Option<Runtime>,
     refuse: Arc<AtomicBool>,
+    half: Arc<AtomicBool>,
     clock: (Instant, u64),
 }
 
@@ -117,10 +118,14 @@ fn contract() -> ActionContract {
 
 fn open(server: &mut Server) -> Check {
     let db = Arc::new(FjallJournal::open(server.dir.path(), None)?);
-    let refuse = server.refuse.clone();
+    let (refuse, half) = (server.refuse.clone(), server.half.clone());
     let journal = batch_port::intercept(&db, move |inner: &StorageRuntimeJournal, events, seq| {
         let resumed = matches!(events, [RuntimeJournalEvent::Resumed { .. }]);
         if refuse.load(Ordering::SeqCst) && !resumed {
+            return Err(RuntimeError::JournalFull { capacity: 0 });
+        }
+        let ends = events.iter().any(|event| matches!(event, RuntimeJournalEvent::RunFinished { .. }));
+        if half.load(Ordering::SeqCst) && ends {
             return Err(RuntimeError::JournalFull { capacity: 0 });
         }
         inner.append_sequenced_batch(events, seq)
@@ -141,6 +146,7 @@ fn empty(kind: &str) -> Check<Server> {
         db: None,
         runtime: None,
         refuse: Arc::new(AtomicBool::new(false)),
+        half: Arc::new(AtomicBool::new(false)),
         clock: (Instant::now(), 1_000),
     })
 }
@@ -271,6 +277,10 @@ fn settle(server: &mut Server) -> Check<&'static str> {
     }
     let runtime = server.runtime.as_mut().ok_or("runtime")?;
     let settled = with_test_time(server.clock.0, Some(server.clock.1), || runtime.tick_all());
+    if server.half.load(Ordering::SeqCst) {
+        assert!(matches!(settled, Err(RuntimeError::JournalFull { .. })));
+        return Ok("Half");
+    }
     assert_eq!(settled, Ok(true));
     Ok("Ok")
 }
@@ -318,11 +328,17 @@ fn observe(server: &Server, reply: &str) -> Check<String> {
     let count = |wanted: fn(&J) -> bool| rows.iter().filter(|row| wanted(row)).count();
     let finished = count(|row| matches!(row, J::RunFinished { .. }));
     let failed = count(|row| matches!(row, J::RunFailedEvent { .. }));
+    let settled = count(|row| match row {
+        J::ActionCompletedEnvelope { ticket, .. } => ticket.step == HANDLER,
+        J::WaitResolvedEvent { .. } | J::AskAnsweredEvent { .. } => true,
+        _ => false,
+    });
     let place = match (server.runtime.is_some(), held(server)?) {
         _ if finished > 0 => "Finished",
         _ if failed > 0 => "Failed",
         (false, _) => "Down",
         (true, true) => "Held",
+        (true, false) if settled > 0 => "Done",
         (true, false) => "Open",
     };
     Ok(format!(
@@ -336,11 +352,7 @@ fn observe(server: &Server, reply: &str) -> Check<String> {
             }
             _ => false,
         }),
-        count(|row| match row {
-            J::ActionCompletedEnvelope { ticket, .. } => ticket.step == HANDLER,
-            J::WaitResolvedEvent { .. } | J::AskAnsweredEvent { .. } => true,
-            _ => false,
-        }),
+        settled,
     ))
 }
 
@@ -348,13 +360,25 @@ fn step(server: &mut Server, op: &str) -> Check<String> {
     let (instant, wall) = server.clock;
     let reply = with_test_time(instant, Some(wall), || -> Check<_> {
         match op {
-            "drive" | "reopen" => drive(server, false),
-            "refuse" => drive(server, true),
+            "drive" | "reopen" | "finish" => drive(server, false),
+            "refuse" | "again" => drive(server, true),
             "over" => {
                 spend_journal_bytes(server)?;
                 drive(server, false)
             }
             "settle" => settle(server),
+            "half" => {
+                server.half.store(true, Ordering::SeqCst);
+                let settled = settle(server);
+                server.half.store(false, Ordering::SeqCst);
+                settled
+            }
+            "poke" => {
+                let runtime = server.runtime.as_mut().ok_or("runtime")?;
+                runtime.resume_run(RUN)?;
+                assert_eq!(runtime.tick_all(), Ok(true));
+                Ok("Ok")
+            }
             "crash" => {
                 server.runtime = None;
                 server.db = None;
@@ -366,52 +390,17 @@ fn step(server: &mut Server, op: &str) -> Check<String> {
     observe(server, reply)
 }
 
-/// Where the engine does not do what the model says. Each set is open and has a
-/// test of its own below.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Open {
-    /// Rows `ActionFailed, Resumed` and a restart: the run fails, its handler never runs.
-    ResumedBeforeHandler,
-    /// The start of the handler is on disk without its schedule, as an older server
-    /// left it: an action handler cannot be scheduled, and a refused schedule is
-    /// not rolled back.
-    StartedBeforeSchedule,
-}
-
-fn disagreement(path: &str) -> Option<Open> {
-    let (case, ops) = path.split_once(':')?;
-    if !case.ends_with('+') {
-        return ops
-            .contains("refuse,refuse,crash,")
-            .then_some(Open::ResumedBeforeHandler);
-    }
-    let after_refusal = ["refuse,drive", "refuse,over", "refuse,refuse"];
-    (case == "Action+" || after_refusal.iter().any(|part| ops.contains(part)))
-        .then_some(Open::StartedBeforeSchedule)
-}
-
-fn walk(set: Option<Open>) -> Check<usize> {
+#[test]
+fn handler_schedule_replays_every_tlc_path() -> Check {
     let mut seeds = std::collections::BTreeMap::new();
     for kind in ["Action", "Wait", "Ask", "OpenAsk"] {
         for (mark, cut) in [('+', true), ('-', false)] {
             seeds.insert(format!("{kind}{mark}"), seed(kind, cut)?);
         }
     }
-    let model = include_str!("../../tests/fixtures/handler_schedule.txt");
-    let (agreed, open): (Vec<&str>, Vec<&str>) = model
-        .lines()
-        .partition(|row| disagreement(row.split('|').next().unwrap_or(row)).is_none());
-    assert_eq!((agreed.len(), open.len()), (237, 163));
-    let rows: String = model
-        .lines()
-        .filter(|row| {
-            let path = row.split('|').next().unwrap_or(row);
-            disagreement(path).is_none_or(|found| Some(found) == set)
-        })
-        .flat_map(|row| [row, "\n"])
-        .collect();
-    replay(
-        &rows,
+    let rows = include_str!("../../tests/fixtures/handler_schedule.txt");
+    let walked = replay(
+        rows,
         || Ok(None),
         |server: Option<Server>, op| {
             let (mut server, op) = match (server, op.split_once(':')) {
@@ -425,23 +414,7 @@ fn walk(set: Option<Open>) -> Check<usize> {
             let seen = step(&mut server, op)?;
             Ok((Some(server), seen))
         },
-    )
-}
-
-#[test]
-fn handler_schedule_replays_every_agreed_tlc_path() -> Check {
-    assert_eq!(walk(None)?, 90);
+    )?;
+    assert_eq!(walked, 424);
     Ok(())
-}
-
-#[test]
-#[ignore = "open defect: a resume between a failed action and its handler makes a restart fail the run"]
-fn handler_runs_after_a_resume_and_a_restart() -> Check {
-    walk(Some(Open::ResumedBeforeHandler)).map(|_| ())
-}
-
-#[test]
-#[ignore = "open defect: a journal that ends at the start of a handler is not taken up again"]
-fn handler_of_an_older_journal_is_scheduled_once() -> Check {
-    walk(Some(Open::StartedBeforeSchedule)).map(|_| ())
 }

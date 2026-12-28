@@ -15,7 +15,8 @@ fn passes_alone(events: &[RuntimeJournalEvent]) -> bool {
     matches!(
         events,
         [RuntimeJournalEvent::ActionFailed { .. }
-            | RuntimeJournalEvent::ActionCompletedEnvelope { .. }]
+            | RuntimeJournalEvent::ActionCompletedEnvelope { .. }
+            | RuntimeJournalEvent::Resumed { .. }]
     )
 }
 
@@ -221,9 +222,9 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
                 server.replaced = Some(ticket);
                 "Half"
             }
-            "resume" => {
+            "resume" | "poke" | "refuse-resume" => {
                 server.runtime.resume_run(RUN)?;
-                tick(&mut server, false)?
+                tick(&mut server, op == "refuse-resume")?
             }
             "late" => {
                 let ticket = server.replaced.ok_or("no replaced ticket")?;
@@ -268,6 +269,6 @@ fn delayed_retry_replays_every_tlc_path() -> Check {
             step(server, op).map(|(server, seen)| (Some(server), seen))
         },
     )?;
-    assert_eq!(walked, 260);
+    assert_eq!(walked, 577);
     Ok(())
 }

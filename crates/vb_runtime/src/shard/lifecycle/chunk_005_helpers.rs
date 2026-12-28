@@ -9,9 +9,6 @@ impl Shard {
         let ticket = self
             .prepare_fenced_action_ticket(run, ticket)
             .map_err(DriveApplyFailure::BeforeCommit)?;
-        if evidence.is_empty() && !self.resolving_retry_timer(run, &state) {
-            return self.apply_unjournaled_action(run, state, ticket);
-        }
         self.commit_journaled_action(run, state, ticket, evidence)
     }
 
@@ -117,9 +114,6 @@ impl Shard {
         kind: PendingTimerKind,
         evidence: &mut EvidenceCollector,
     ) -> Result<(), DriveApplyFailure> {
-        if evidence.is_empty() {
-            return self.apply_unjournaled_timer(run, state, kind);
-        }
         self.commit_journaled_timer(run, state, kind, evidence)
     }
 

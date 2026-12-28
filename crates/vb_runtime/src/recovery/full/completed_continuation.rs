@@ -3,6 +3,7 @@
 use vb_core::StepIdx;
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow};
 use vb_storage::JournalEvent;
+use vb_storage::recovery::complete_scalar::keeps_position;
 use vb_storage::recovery::{RecoveredStepState, RecoveryFrameSeed};
 
 /// Summary recovery leaves the program counter on the last step it saw. When
@@ -33,7 +34,7 @@ pub(crate) fn restore_completed_step_continuation(
     }
 }
 
-/// The step whose completion is the last durable row, for the completions
+/// The step whose completion is the last durable row that moved the run, for the completions
 /// that always continue along `routing.next`: an answered ask, a resolved
 /// wait and a completed action.
 pub(super) fn completed_tail_step(
@@ -41,7 +42,7 @@ pub(super) fn completed_tail_step(
     workflow: &CompiledWorkflow,
 ) -> Option<StepIdx> {
     let kind = |step: StepIdx| workflow.node(step).map(|node| &node.kind);
-    match events.last()? {
+    match events.iter().rev().find(|event| !keeps_position(event))? {
         JournalEvent::StepSucceeded { step, .. }
             if matches!(kind(*step), Some(CompiledNodeKind::Ask { .. })) =>
         {

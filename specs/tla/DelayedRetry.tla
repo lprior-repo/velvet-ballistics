@@ -27,8 +27,11 @@ Step(op) == /\ log' = Append(log, op) /\ UNCHANGED wait
                       \o (IF phase' = "Acting" THEN ToString(attempt') ELSE "") \o "|"
                       \o ToString(rows'.X) \o ToString(rows'.O) \o ToString(rows'.T) \o ToString(rows'.W)
                       \o ToString(rows'.A) \o ToString(rows'.F) \o ToString(rows'.S))
+\* Somebody resumes the run while its action is out, or while its end is still refused.
+\* The journal gets a row for that, and nothing else happens.
 \* A refusal and a crash can meet in one history; a late report comes alone.
 Refusals == Times("refuse-fail") + Times("refuse-tick") + Times("refuse-end")
+Pokes == Times("poke") + Times("refuse-resume")
 Calm == Times("late") = 0
 
 Fail == /\ phase = "Acting" /\ reply' = "Ok" /\ UNCHANGED due
@@ -43,6 +46,8 @@ Complete == /\ phase = "Acting" /\ reply' = "Ok" /\ phase' = "Finished"
             /\ rows' = [rows EXCEPT !.O = @ + 1, !.S = @ + 1] /\ UNCHANGED <<attempt, due>> /\ Step("complete")
 HalfComplete == /\ phase = "Acting" /\ Calm /\ Refusals = 0 /\ reply' = "Half" /\ phase' = "Done"
                 /\ rows' = [rows EXCEPT !.O = @ + 1] /\ UNCHANGED <<attempt, due>> /\ Step("refuse-end")
+Poke(op, enabled) == /\ enabled /\ Calm /\ Pokes = 0 /\ reply' = (IF op = "poke" THEN "Ok" ELSE "Refused")
+                     /\ UNCHANGED <<phase, attempt, due, rows>> /\ Step(op)
 Resume == /\ phase = "Done" /\ reply' = "Ok" /\ phase' = "Finished"
           /\ rows' = [rows EXCEPT !.S = @ + 1] /\ UNCHANGED <<attempt, due>> /\ Step("resume")
 Expire == /\ phase = "Waiting" /\ ~due /\ due' = TRUE /\ reply' = "-"
@@ -64,7 +69,7 @@ Late == /\ Calm /\ Times("crash") = 0
         /\ phase = "Done" \/ (Refusals = 0 /\ rows.A + rows.T > 1 /\ phase \in {"Acting", "Waiting"})
         /\ reply' = "Late" /\ UNCHANGED <<phase, attempt, due, rows>> /\ Step("late")
 
-Next == \/ Fail \/ HalfComplete \/ Resume \/ (Times(IF wait THEN "expire" ELSE "fail") + Refusals + Times("crash") > 0 /\ Complete) \/ Expire \/ Tick \/ Crash \/ Late
+Next == \/ Fail \/ HalfComplete \/ Resume \/ Poke("poke", phase = "Acting" /\ rows.A > 1 /\ Refusals = 0) \/ Poke("refuse-resume", phase = "Done") \/ (Times(IF wait THEN "expire" ELSE "fail") + Refusals + Times("crash") > 0 /\ Complete) \/ Expire \/ Tick \/ Crash \/ Late
         \/ Refuse("refuse-fail", phase = "Acting") \/ Refuse("refuse-tick", due)
 Spec == Init /\ [][Next]_vars /\ WF_vars(Tick)
 
