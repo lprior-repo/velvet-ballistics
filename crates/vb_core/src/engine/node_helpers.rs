@@ -39,7 +39,7 @@ pub(super) fn copy_slot(
 }
 
 #[inline]
-pub(super) fn jump_to_next(
+pub(crate) fn jump_to_next(
     run: &mut crate::frame::RunFrame,
     next: crate::workflow::NodeContinuation,
     step: StepIdx,

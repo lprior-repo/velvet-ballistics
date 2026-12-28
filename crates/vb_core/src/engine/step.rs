@@ -13,7 +13,7 @@ use crate::value::SlotValue;
 use crate::value_store::ValueStore;
 use crate::workflow::{CompiledNodeKind, CompiledWorkflow};
 
-mod action_lifecycle;
+pub(crate) mod action_lifecycle;
 
 pub use action_lifecycle::{
     journal_action_suspended, resume_action_completion, resume_action_failure,
@@ -87,7 +87,7 @@ fn execute_node(
 }
 
 #[inline]
-fn execute_boundary_node(
+pub(crate) fn execute_boundary_node(
     run: &mut RunFrame,
     kind: &CompiledNodeKind,
 ) -> Result<EngineSignal, EngineError> {
