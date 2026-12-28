@@ -556,6 +556,8 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "vopr_deterministic_storage_sim",
             "--test",
             "runtime_strict_resume_crash_prefix",
+            "--test",
+            "recovery_cuts",
         ],
         &[],
     )?;
