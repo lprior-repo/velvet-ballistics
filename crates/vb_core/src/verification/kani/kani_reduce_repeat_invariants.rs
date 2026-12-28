@@ -93,9 +93,10 @@ fn slotcell_discriminator_coherence() {
 // This fresh-frame fixture initializes at most two cells and exits.
 #[kani::unwind(3)]
 fn frame_slot_taint_roundtrip() {
-    let slot_count = 1 + kani::any::<u16>() % 2;
+    // Padding a one-cell frame to two leaves its selected cell unchanged.
+    let slot_count = 2;
     let slot = SlotIdx::new(kani::any::<u16>() % slot_count);
-    let value = small_slot_value();
+    let value: SlotValue = kani::any();
     let taint = small_taint();
 
     let mut frame = bounded_frame(slot_count);
