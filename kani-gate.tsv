@@ -41,10 +41,10 @@ vb_core	frame::tests_and_verification::frame_kani_harnesses::set_pc_no_panic	231
 vb_core	frame::tests_and_verification::frame_kani_harnesses::set_pc_rejects_out_of_bounds	318.44	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::slot_count_edge_cases	174.76	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::sub_parallel_in_flight_decreases	412.93	no	default
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_idempotent	155.54	no	default
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_no_panic_random	144.91	no	default
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_running_to_all_valid_targets	153.6	no	default
-vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_terminal_blocks_all	117.96	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_idempotent	0.043	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_no_panic_random	0.051	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_running_to_all_valid_targets	0.112	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_terminal_blocks_all	0.162	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_no_panic	900.45	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_with_taint_atomic	1073.28	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::write_taint_no_panic_initialized	259.46	no	default
