@@ -256,3 +256,4 @@ recovery_cuts_replay_every_tlc_path
 runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges
 engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges
 journal::tests::journal_snapshot::journal_snapshot_replays_tlc_edges
+engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges

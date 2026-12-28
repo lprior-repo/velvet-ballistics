@@ -54,6 +54,11 @@ SPECIFICATION Spec
 INVARIANTS TypeOK Published Isolated RefusalAtomic
 CFG
 
+check_model SlotEmission 17 9 vb_runtime/tests/fixtures/slot_emission.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK DistinctWrites ReadOutcome
+CFG
+
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -907,6 +912,8 @@ check_mutant EvidenceBuffer TakenOnce 'retain drained rows' "s/rows' = \"\"/rows
 check_mutant JournalSnapshot Published 'lose the committed snapshot on restart' 's/!\[k\] = p/![k] = 0/'
 check_mutant JournalSnapshot Isolated 'truncate the other key on update' 's/\[durable EXCEPT/[<<0,0>> EXCEPT/'
 check_mutant JournalSnapshot RefusalAtomic 'clear the old row before refusing' 's/THEN durable ELSE/THEN [durable EXCEPT ![k] = 0] ELSE/'
+check_mutant SlotEmission DistinctWrites 'repeat the aliased output' 's/IF r = "distinct" THEN "B" ELSE ""/IF r = "distinct" THEN "B" ELSE IF ok THEN "A" ELSE ""/'
+check_mutant SlotEmission ReadOutcome 'forget a missing slot' 's/THEN 0 ELSE 1/THEN 0 ELSE 0/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
