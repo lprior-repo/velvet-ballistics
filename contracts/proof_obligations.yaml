@@ -1244,6 +1244,11 @@ verus_registry:
     verus: verification/verus/taint_read.rs
     production: crates/vb_core/src/frame/taint_read.rs
 
+  - id: PO-VERUS-267
+    description: "Accepted binary64 words have magnitude below infinity, independent of sign, through the first nonfinite word"
+    verus: verification/verus/finite_bits.rs
+    production: crates/vb_core/src/value/finite_bits.rs
+
   - id: PO-VERUS-081
     description: "Collect pages follow each other without gap or overlap and reach the last item. Resume checks refuse the first changed length or expired time budget"
     verus: verification/verus/collect_pages.rs

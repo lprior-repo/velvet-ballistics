@@ -301,6 +301,8 @@ verify_kernel action_secrecy vb_core/src/action.rs vb_core/src/action/action_sec
     action_secrecy::derive propagate
 verify_kernel taint_read vb_core/src/frame.rs vb_core/src/frame/taint_read.rs \
     taint_read::classify policy
+verify_kernel finite_bits vb_core/src/value.rs vb_core/src/value/finite_bits.rs \
+    finite_bits::accepted magnitude prefix
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \

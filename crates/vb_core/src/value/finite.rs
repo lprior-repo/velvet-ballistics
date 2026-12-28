@@ -18,7 +18,7 @@ impl fmt::Display for FiniteF64 {
 
 impl FiniteF64 {
     pub fn new(value: f64) -> CoreResult<Self> {
-        if value.is_finite() {
+        if super::finite_bits::accepted(value.to_bits()) {
             Ok(Self(value))
         } else {
             Err(CoreError::NonFiniteNumber)
@@ -71,7 +71,7 @@ proptest::proptest! {
     #[test]
     fn finite_wire_preserves_bits(bits: u64) {
         for raw in [bits, 0, 1_u64 << 63, f64::INFINITY.to_bits(), f64::NAN.to_bits()] {
-            let finite = (raw >> 52) & 2047 != 2047;
+            let finite = f64::from_bits(raw).is_finite();
             let bytes = raw.to_le_bytes();
             let decoded = postcard::from_bytes::<FiniteF64>(&bytes);
             proptest::prop_assert_eq!(decoded.is_ok(), finite);

@@ -92,7 +92,7 @@ impl<'a> CheckpointWireCursor<'a> {
                     .take(8)?
                     .try_into()
                     .map_err(|_| Error::Malformed("f64"))?;
-                if !f64::from_le_bytes(bytes).is_finite() {
+                if !crate::value::finite_bits::accepted(u64::from_le_bytes(bytes)) {
                     return Err(Error::Malformed("f64"));
                 }
                 Ok(())
@@ -116,7 +116,7 @@ proptest::proptest! {
         proptest::prop_assert_eq!(cursor.remaining(), &[99]);
         let mut float = vec![3];
         float.extend(bits.to_le_bytes());
-        proptest::prop_assert_eq!(CheckpointWireCursor::new(&float).value().is_ok(), (bits >> 52) & 2047 != 2047);
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&float).value().is_ok(), f64::from_bits(bits).is_finite());
         proptest::prop_assert_eq!(CheckpointWireCursor::new(&[1, tag]).value().is_ok(), tag < 2);
         proptest::prop_assert_eq!(CheckpointWireCursor::new(&encoded).value().is_ok(), tag == 0);
     }
