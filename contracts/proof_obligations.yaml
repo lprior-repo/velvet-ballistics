@@ -1239,6 +1239,11 @@ verus_registry:
     verus: verification/verus/frame_size.rs
     production: crates/vb_ipc/src/frame_size.rs
 
+  - id: PO-VERUS-130
+    description: "Under any order of arming, waiting, deliveries and answers a timer acts at most once, not before its own deadline, and never for an arming that was replaced or removed"
+    verus: verification/verus/timer_fire.rs
+    production: crates/vb_runtime/src/shard/helpers/timer_fire.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

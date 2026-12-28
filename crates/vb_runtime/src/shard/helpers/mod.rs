@@ -120,6 +120,7 @@ pub mod action;
 pub mod error_handler;
 pub mod retry;
 pub mod timer;
+pub(crate) mod timer_fire;
 
 pub use action::{
     action_input_slot, action_output_slot, advance_after_action_completion,

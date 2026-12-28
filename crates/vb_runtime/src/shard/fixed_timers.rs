@@ -1,3 +1,4 @@
+use super::helpers::timer_fire;
 use super::timer_table;
 use super::timer_wheel::TimerEntry;
 use super::types::PendingTimer;
@@ -221,7 +222,7 @@ impl AdmittedTimers {
             .first()
             .copied()
             .flatten()
-            .filter(|entry| entry.deadline <= now)
+            .filter(|entry| timer_fire::is_due(entry.deadline.cmp(&now)))
     }
 }
 

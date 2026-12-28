@@ -1,12 +1,13 @@
 impl Shard {
     fn resolving_retry_timer(&self, run: RunId, state: &RunState) -> bool {
+        use crate::shard::helpers::timer::{timed_step, timer_use};
         let step = state.frame.pc();
-        self.pending_timer_get(run)
-            .is_some_and(|timer| timer.step == step && timer.kind == PendingTimerKind::Wait)
-            && state.workflow.node(step).is_some_and(|node| {
-                matches!(node.kind, vb_core::CompiledNodeKind::Do { .. })
-                    && node.retry.is_some_and(|policy| policy.delay_ms > 0)
-            })
+        let armed = self
+            .pending_timer_get(run)
+            .map(|timer| (timer.step.get(), timer_use(timer.kind)));
+        state.workflow.node(step).is_some_and(|node| {
+            crate::shard::boundary_kernel::resolves_retry(armed, step.get(), timed_step(node))
+        })
     }
 
     fn append_retry_timer_resolution(

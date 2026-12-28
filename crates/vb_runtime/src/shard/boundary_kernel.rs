@@ -97,3 +97,52 @@ pub(crate) const fn timer_may_fire(
         _ => false,
     }
 }
+
+/// Whether a due timer ends its run: the wait is over and no step follows it.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (used is Wait && step == TimedStep::Wait { followed: false }),
+))]
+pub(crate) const fn timer_ends_run(used: TimerUse, step: TimedStep) -> bool {
+    matches!((used, step), (TimerUse::Wait, TimedStep::Wait { followed: false }))
+}
+
+/// Whether a run stands on a delayed retry that its own timer resolves.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (armed == Some((standing, TimerUse::Wait))
+        && step == TimedStep::Action { delays_retry: true }),
+))]
+pub(crate) const fn resolves_retry(
+    armed: Option<(u16, TimerUse)>,
+    standing: u16,
+    step: TimedStep,
+) -> bool {
+    match (armed, step) {
+        (Some((named, TimerUse::Wait)), TimedStep::Action { delays_retry }) => {
+            delays_retry && named == standing
+        }
+        _ => false,
+    }
+}
+
+/// What a step waits for when a run stops on it.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Awaited {
+    Time,
+    Event { may_time_out: bool },
+    Answer { may_time_out: bool },
+    Nothing,
+}
+
+/// Whether the step needs a timer before the run may rest on it.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (awaited is Time || awaited == Awaited::Event { may_time_out: true }
+        || awaited == Awaited::Answer { may_time_out: true }),
+))]
+pub(crate) const fn needs_timer(awaited: Awaited) -> bool {
+    match awaited {
+        Awaited::Time => true,
+        Awaited::Event { may_time_out } | Awaited::Answer { may_time_out } => may_time_out,
+        Awaited::Nothing => false,
+    }
+}

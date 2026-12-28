@@ -372,6 +372,19 @@ expect_rejected_binding() {
     echo "Killed: $1"
 }
 
+# Slice 4, group B: the shard.
+kernel_mutant timer_fire vb_runtime/src/shard/helpers/timer_fire.rs \
+    '!matches!(deadline_to_now, Ordering::Greater)' '!matches!(deadline_to_now, Ordering::Less)' 'a timer fires early'
+kernel_mutant timer_fire vb_runtime/src/shard/helpers/timer_fire.rs \
+    'for_armed_timer && is_due(deadline_to_now)' 'for_armed_timer || is_due(deadline_to_now)' 'a delivery for a replaced timer acts'
+kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
+    'delays_retry && named == standing
+' 'delays_retry && named <= standing
+' 'the timer of another step resolves a retry'
+kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
+    'Awaited::Time => true' 'Awaited::Time => false' 'a wait rests without its timer'
+kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
+    '(TimerUse::Wait, TimedStep::Wait { followed: false })' '(TimerUse::Wait, TimedStep::Wait { .. })' 'every wait ends its run'
 caller_mutant() {
     local file="crates/$1"
     cp "$file" original.rs
@@ -516,6 +529,12 @@ caller_mutant vb_core/src/frame/parts/impl_002_accessors.rs 'parallel_capacity::
     'parallel_capacity::enter(0, count, limit)' parallel_with 'the lanes of the open blocks are forgotten'
 caller_mutant vb_ipc/src/frame_types.rs 'frame_size::admitted(payload_len_usize, max_payload.get())' \
     'frame_size::admitted(payload_len_usize, usize::MAX)' decode 'a header may name any payload length'
+caller_mutant vb_runtime/src/shard/lifecycle/timer_resolution.rs 'current_timer.matches_authority(generation, deadline, kind),' 'true,' \
+    validate_timer_authority 'a late delivery fires the timer of today'
+caller_mutant vb_runtime/src/shard/helpers/timer.rs 'followed: node.routing.next.step().is_some()' 'followed: true' \
+    timed_step 'a wait with nothing after it is fired without end'
+caller_mutant vb_runtime/src/shard/lifecycle/retry_delay.rs 'resolves_retry(armed, step.get(), timed_step(node))' \
+    'resolves_retry(None, step.get(), timed_step(node))' resolving_retry_timer 'the end of a retry wait is not journaled'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

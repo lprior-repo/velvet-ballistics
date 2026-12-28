@@ -272,7 +272,7 @@ verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
     origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
 verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \
-    boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire settle no_question_waits_forever retry
+    boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire boundary_kernel::timer_ends_run boundary_kernel::resolves_retry boundary_kernel::needs_timer settle no_question_waits_forever retry a_due_wait_is_resolved an_asked_question_can_be_answered a_retry_wait_ends_once
 verify_kernel run_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_table.rs \
     run_table::held run_table::has_room serve closed
 verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/budget_cover.rs \
@@ -299,6 +299,9 @@ verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_
     parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
 verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
     frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
+verify_kernel timer_fire vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/timer_fire.rs \
+    timer_fire::is_due timer_fire::may_act compare serve a_due_timer_is_not_sent_back
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
