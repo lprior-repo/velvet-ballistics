@@ -519,7 +519,7 @@ vb_validate	verification::kani_gate_08_structural::kani_gate_08_empty_nodes_vali
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_expressions_with_accessor_refs	13.247	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_full_structure_no_panic	953.26	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_step_names_independent_of_slots	12.021	no	default
-vb_validate	verification::kani_gate_08_structural::kani_gate_08_structure_coverage	671.08	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_structure_coverage	68.524	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	0.582	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_deterministic_rejected	0.642	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_ok_branch	0.289	no	default
