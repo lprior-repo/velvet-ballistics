@@ -776,6 +776,11 @@ PROPERTY EveryCommandedRunEnds
 CHECK_DEADLOCK FALSE
 CFG
 
+check_model EmptyTerminal 12 8 vb_runtime/tests/fixtures/empty_terminal.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT DurableOutcome
+CFG
+
 check_model RunSlots 3391 226 vb_runtime/tests/fixtures/run_slots.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS CheckoutExclusive CheckinLocal Publication RemovalLocal
@@ -965,6 +970,7 @@ check_mutant HandlerSchedule Ends 'a refused run is never driven again' \
     's/WF_vars(Drive \\\/ Reopen)/WF_vars(Reopen)/'
 check_mutant ShardOwnership RollbackFIFO 'abort reverses a two-entry source' \
     "s|queues' = queues$|queues' = [queues EXCEPT ![i] = IF Len(@) = 2 THEN <<@[2],@[1]>> ELSE @]|"
+check_mutant EmptyTerminal DurableOutcome 'a refused append ends the run' 's/IF room THEN "ended" ELSE "map"/"ended"/'
 check_mutant RunSlots CheckoutExclusive 'replace the owner at capacity' 's/IF held = 0 THEN r ELSE held/r/'
 check_mutant RunSlots CheckinLocal 'clear the other checkout' 's/IF held = r THEN 0 ELSE held/0/'
 check_mutant RunSlots Publication 'publish after refusal' 's/IF result < 4 THEN v ELSE value/v/'
