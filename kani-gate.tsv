@@ -444,9 +444,9 @@ vb_storage	kani_hydrate_proofs::kani_events_preconditions_non_empty	1.591	no	def
 vb_storage	kani_hydrate_proofs::kani_has_evidence_all_empty	0.12	no	default
 vb_storage	kani_hydrate_proofs::kani_has_evidence_slots_non_empty	0.301	no	default
 vb_storage	kani_hydrate_proofs::kani_has_evidence_tail_non_empty	2.222	no	default
-vb_storage	kani_hydrate_proofs::kani_run_matches_event_differs	109.17	no	default
-vb_storage	kani_hydrate_proofs::kani_run_matches_snapshot_differs	78.2	no	default
-vb_storage	kani_hydrate_proofs::kani_run_matches_true	51.27	no	default
+vb_storage	kani_hydrate_proofs::kani_run_matches_event_differs	2.701	no	default
+vb_storage	kani_hydrate_proofs::kani_run_matches_snapshot_differs	2.793	no	default
+vb_storage	kani_hydrate_proofs::kani_run_matches_true	2.485	no	default
 vb_storage	kani_hydrate_proofs::kani_seq_after_false_before	104.49	no	default
 vb_storage	kani_hydrate_proofs::kani_seq_after_false_equal	91.31	no	default
 vb_storage	kani_hydrate_proofs::kani_seq_after_true	176.2	no	default
@@ -551,9 +551,9 @@ vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_max_batch_count_reasona
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_different_events_different_encoding	2.971	no	default
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	9.344	no	default
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_same_event_same_encoding	2.553	no	default
-vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_run_id_mismatch	111.14	no	default
+vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_run_id_mismatch	6.424	no	default
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_snapshot_digest_mismatch	971.29	no	default
-vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_tail_run_mismatch	139.42	no	default
+vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_tail_run_mismatch	5.747	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_root_oob_rejected	5.664	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_symbol_oob_rejected	9.154	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_valid_accessors_pass	66.916	no	default
