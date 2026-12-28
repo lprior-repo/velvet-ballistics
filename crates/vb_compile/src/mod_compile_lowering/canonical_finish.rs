@@ -12,7 +12,7 @@ pub(in crate::mod_compile_lowering) fn extend_step_names_for_generated(
     }
 }
 
-pub(in crate::mod_compile_lowering) fn lower_canonical_finish_scoped(
+pub(crate) fn lower_canonical_finish_scoped(
     index: usize,
     last: usize,
     id: StepIdx,
@@ -26,6 +26,20 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_finish_scoped(
             field: "finish",
             expected: "the last step",
         }]));
+    }
+    if let Some(value) = finish_literal(result) {
+        let finish_id = super::checked_step_offset(id, 1, "finish", "literal")
+            .map_err(|e| CompileErrors(vec![e]))?;
+        let slot = super::slot_idx_for_step(index)
+            .map_err(|e| CompileErrors(vec![e]))?;
+        let constant = builder
+            .push_constant(vb_core::ConstValue::I64(value))
+            .map_err(|e| CompileErrors(vec![e]))?;
+        builder.push_node(super::part_05::lower_set(id, slot, constant, Some(finish_id)));
+        let node = lower_finish(finish_id, slot, builder);
+        builder.push_node(node);
+        builder.record_slot(slot);
+        return Ok(());
     }
     let slot = match result {
         crate::ScalarValue::String(name) if name.starts_with('$') => {
@@ -45,4 +59,12 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_finish_scoped(
     let node = lower_finish(id, slot, builder);
     builder.push_node(node);
     Ok(())
+}
+
+fn finish_literal(result: &crate::ScalarValue) -> Option<i64> {
+    match result {
+        crate::ScalarValue::Integer(value) => Some(*value),
+        crate::ScalarValue::String(name) => name.parse::<i64>().ok(),
+        _ => None,
+    }
 }
