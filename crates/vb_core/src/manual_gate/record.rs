@@ -96,11 +96,13 @@ impl GateOutcomeRecord {
 
     #[must_use]
     pub fn matches_gate(&self, gate: &ManualGate) -> bool {
-        self.gate == gate.id
-            && self.run == gate.run
-            && self.action == gate.action
-            && self.evidence_bundle_digest == gate.evidence_bundle_digest
-            && self.prompt_digest == gate.prompt_digest
-            && self.escalation_policy_digest == gate.escalation_policy_digest
+        super::record_binding::same_gate(
+            self.gate == gate.id,
+            self.run == gate.run,
+            self.action == gate.action,
+            self.evidence_bundle_digest == gate.evidence_bundle_digest,
+            self.prompt_digest == gate.prompt_digest,
+            self.escalation_policy_digest == gate.escalation_policy_digest,
+        )
     }
 }

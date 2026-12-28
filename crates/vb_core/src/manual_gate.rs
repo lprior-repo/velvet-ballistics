@@ -12,6 +12,7 @@ mod kinds;
 mod receipt;
 mod receipt_shape;
 mod record;
+mod record_binding;
 
 pub use approver::{ApproverId, ApproverRole, MAX_APPROVER_TEXT_LEN};
 pub(crate) use authorization::separation_applies;

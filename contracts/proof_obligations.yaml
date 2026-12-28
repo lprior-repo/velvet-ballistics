@@ -1179,6 +1179,11 @@ verus_registry:
     verus: verification/verus/evidence_check.rs
     production: crates/vb_storage/src/admission/verification/evidence_check.rs
 
+  - id: PO-VERUS-283
+    description: "A bound gate adds constraints. Even perfect binding, risk and separation cannot repair a mismatched base record."
+    verus: verification/verus/record_binding.rs
+    production: crates/vb_core/src/manual_gate/record_binding.rs
+
   - id: PO-VERUS-097
     description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
     verus: verification/verus/await_deadline.rs

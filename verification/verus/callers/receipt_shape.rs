@@ -69,30 +69,16 @@ impl GateOutcomeRecord {
             && receipt.digest != GateDigest::ZERO
     }
 }
-
-impl GateOutcomeRecord {
-    pub fn matches_gate(&self, gate: &ManualGate) -> bool {
-        self.gate == gate.id
-            && self.run == gate.run
-            && self.action == gate.action
-            && self.evidence_bundle_digest == gate.evidence_bundle_digest
-            && self.prompt_digest == gate.prompt_digest
-            && self.escalation_policy_digest == gate.escalation_policy_digest
-    }
-}
 }
 
 #[path = "crates/vb_core/src/manual_gate/bound.rs"]
 mod pin_bound {
-impl BoundManualGate {
-    pub fn is_structurally_valid(&self) -> bool {
-        self.gate.is_structurally_valid() && self.binding.is_valid()
-    }
-}
-
 impl BoundGateOutcomeRecord {
     pub fn is_structurally_valid(&self) -> bool {
-        if !self.binding.is_valid() || !self.record.is_structurally_valid() {
+        if !super::record_binding::paired(
+            self.record.is_structurally_valid(),
+            self.binding.is_valid(),
+        ) {
             return false;
         }
         let approval = matches!(
@@ -129,16 +115,6 @@ impl BoundGateOutcomeRecord {
             && self.record.prompt_digest == bound.receipt.prompt_digest
             && self.record.decided_at_ms == bound.receipt.decided_at_ms
             && bound.digest != GateDigest::ZERO
-    }
-}
-
-impl BoundGateOutcomeRecord {
-    pub fn matches_bound_gate(&self, gate: &BoundManualGate) -> bool {
-        self.record.matches_gate(&gate.gate)
-            && self.binding == gate.binding
-            && self.bound_receipt.as_ref().is_none_or(|bound| {
-                bound.risk == gate.gate.risk && bound.separation == gate.gate.separation_of_duties
-            })
     }
 }
 }

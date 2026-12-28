@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel record_binding vb_core/src/manual_gate.rs vb_core/src/manual_gate/record_binding.rs \
+    record_binding::same_gate record_binding::paired record_binding::extend compare no_repair
 verify_kernel evidence_check vb_storage/src/admission/verification.rs vb_storage/src/admission/verification/evidence_check.rs \
     evidence_check::supported evidence_check::checksum evidence_check::bindings reconstruct_then_compare recheck_strict
 verify_kernel submission_tag vb_storage/src/admission.rs vb_storage/src/admission/submission_tag.rs \

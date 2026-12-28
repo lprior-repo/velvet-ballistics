@@ -30,7 +30,7 @@ pub struct BoundManualGate {
 impl BoundManualGate {
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
-        self.gate.is_structurally_valid() && self.binding.is_valid()
+        super::record_binding::paired(self.gate.is_structurally_valid(), self.binding.is_valid())
     }
 }
 
@@ -67,7 +67,10 @@ pub struct BoundGateOutcomeRecord {
 impl BoundGateOutcomeRecord {
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
-        if !self.binding.is_valid() || !self.record.is_structurally_valid() {
+        if !super::record_binding::paired(
+            self.record.is_structurally_valid(),
+            self.binding.is_valid(),
+        ) {
             return false;
         }
         let approval = matches!(
@@ -106,10 +109,15 @@ impl BoundGateOutcomeRecord {
 
     #[must_use]
     pub fn matches_bound_gate(&self, gate: &BoundManualGate) -> bool {
-        self.record.matches_gate(&gate.gate)
-            && self.binding == gate.binding
-            && self.bound_receipt.as_ref().is_none_or(|bound| {
-                bound.risk == gate.gate.risk && bound.separation == gate.gate.separation_of_duties
-            })
+        super::record_binding::extend(
+            self.record.matches_gate(&gate.gate),
+            self.binding == gate.binding,
+            self.bound_receipt
+                .as_ref()
+                .is_none_or(|bound| bound.risk == gate.gate.risk),
+            self.bound_receipt
+                .as_ref()
+                .is_none_or(|bound| bound.separation == gate.gate.separation_of_duties),
+        )
     }
 }
