@@ -29,4 +29,14 @@ archive-only Rust controls failed on the expected edges: skip header commit
 entered header put 15, blob put 13 and trim 2 times. Prior ledger entries
 retained from `68f2b6d63`, not remeasured.
 
-Formatting and census passed. Full gates pending at this milestone.
+Formatting, Cargo census, product clippy (`-D warnings`), runtime models,
+production drift, Flux and Verus binding passed. Verus used the local
+0.2026.12.13.c2ee748 bundle after the global version lacked `ISet`.
+
+First workspace run: 19,610 passed, one failure in protected
+`shard/types/migration/index_capacity_tests.rs:25` after `swap_remove`
+(capacity 12 vs 17). The test passed 10/10 isolated runs of the same binary.
+Test and `migration_index_buffer` match main. The entire runtime tree matches
+`origin/main` at `c2113cecf`. No fix or weakening applied. The unchanged full
+warm rerun with fresh tmpfs passed: 19,611 passed, 0 failed, 4 ignored.
+Initial log SHA-256: `c63e945ec80b380b01b5f05bdcd41caf92ada82fbe30cb88de2fb7a2cdf57ce7`.
