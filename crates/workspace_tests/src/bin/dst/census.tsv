@@ -17,7 +17,6 @@ vb_core/input_validation	excluded	-	-	compile-time analysis over immutable input
 vb_core/root_bundle	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	21	317feabaae2fbd70
 vb_core/utc_timestamp	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	6	afafba9e36b3bf0d
 vb_core/proof_kernels/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	3	a11eea3eed3db395
-vb_storage/verification/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	0	af1349b9f5f9a1a6
 vb_http/local_conformance	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	15	8d0029de67b29e5c
 vb_storage/executor/conformance.rs	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	1	745fdd27f575f8bb
 velvet_ballistics/naming_scan/	excluded	-	-	repository tooling outside the workflow runtime	8	c9cf820292072d1a
@@ -57,8 +56,8 @@ vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attem
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
 vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	25	697044173a28137d
-vb_runtime/primitives/for_each	unmeasured	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	6	29426d39e1110f87
-vb_runtime/primitives/iteration.rs	unmeasured	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	3613fd8b021f2238
+vb_runtime/primitives/for_each	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	6	29426d39e1110f87
+vb_runtime/primitives/iteration.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	3613fd8b021f2238
 vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	9	3d5afa1abb42b538
 vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	6	4aca54ad387c1862
 vb_runtime/primitives/body_entry.rs	uncovered	-	-	the replay that this row used to name, engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges, was measured and never enters these functions	2	36560e4fc036cff1
