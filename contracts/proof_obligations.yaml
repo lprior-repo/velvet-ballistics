@@ -1,0 +1,1945 @@
+
+proof_levels:
+  L0:
+    name: "Mechanical scan"
+    description: "Lint / CI evidence / forbidden token scan"
+    tools: ["cargo clippy", "cargo fmt", "forbidden-scan", "hotpath-scan"]
+  L1:
+    name: "Unit + property tests"
+    description: "Unit tests, property tests, differential tests"
+    tools: ["cargo nextest", "proptest", "differential-test"]
+  L2:
+    name: "Fuzz / mutation / crash-lab"
+    description: "Fuzzing, mutation testing, crash-lab fault injection"
+    tools: ["cargo fuzz", "cargo mutants", "crash-lab"]
+  L3:
+    name: "Bounded model checking"
+    description: "Kani model checker, bounded harness verification"
+    tools: ["cargo kani"]
+  L4:
+    name: "Deductive Rust proof"
+    description: "Verus formal verification of functional properties"
+    tools: ["verus"]
+  L5:
+    name: "Proof assistant"
+    description: "Lean via Aeneas for tiny pure kernels"
+    tools: ["aeneas", "lean"]
+  L6:
+    name: "Operational evidence"
+    description: "Benchmark, replay, recovery, supply-chain artifacts"
+    tools: ["hyperfine", "replay-lab", "cargo audit"]
+
+obligations:
+
+  - id: VB-CORE-TAINT-001
+    section: [47]
+    statement: |
+      join_taint is associative: join(join(a, b), c) == join(a, join(b, c))
+    proof_level: L4
+    crate: vb_core
+    files:
+      - crates/vb_core/src/value/taint.rs
+    required:
+      verus: verification/verus/taint_lattice.rs
+      tests: [taint_join_associative, taint_join_commutative, taint_join_idempotent]
+    commands:
+      - cargo nextest run -p vb_core taint_join
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
+    verified:
+      taint_lattice: deductively_verified
+
+  - id: VB-CORE-TAINT-002
+    section: [47]
+    statement: |
+      join_taint is commutative: join(a, b) == join(b, a)
+    proof_level: L4
+    crate: vb_core
+    files:
+      - crates/vb_core/src/value/taint.rs
+    required:
+      verus: verification/verus/taint_lattice.rs
+    commands:
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
+
+  - id: VB-CORE-TAINT-003
+    section: [47]
+    statement: |
+      join_taint is idempotent: join(a, a) == a
+    proof_level: L4
+    crate: vb_core
+    files:
+      - crates/vb_core/src/value/taint.rs
+    required:
+      verus: verification/verus/taint_lattice.rs
+    commands:
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
+
+  - id: VB-CORE-TAINT-004
+    section: [47]
+    statement: |
+      Secret never downgrades: join(Clean, Secret) == Secret
+    proof_level: L4
+    crate: vb_core
+    files:
+      - crates/vb_core/src/value/taint.rs
+    required:
+      verus: verification/verus/taint_lattice.rs
+      kani: kani_taint_lattice.rs
+    commands:
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
+      - cargo kani --package vb_core --harness kani_taint_lattice
+
+  - id: VB-CORE-TAINT-005
+    section: [47]
+    statement: |
+      DerivedFromSecret never downgrades to Clean: join(Clean, DerivedFromSecret) == DerivedFromSecret
+    proof_level: L4
+    crate: vb_core
+    files:
+      - crates/vb_core/src/value/taint.rs
+    required:
+      verus: verification/verus/taint_lattice.rs
+    commands:
+      - verus --no-cheating --crate-type=lib verification/verus/taint_lattice.rs
+
+  - id: VB-CORE-TAINT-006
+    section: [47, 68]
+    statement: |
+      Taint joins correctly on EvalExpr, BuildObject, BuildList (legacy spec claimed Always Clean;
+      corrected spec requires join from source operands)
+    proof_level: L3
+    crate: vb_core
+    files:
+      - crates/vb_core/src/value/taint.rs
+      - crates/vb_core/src/engine/step.rs
+    required:
+      kani: kani_taint_propagation.rs
+      tests: [taint_eval_expr_join, taint_build_object_join, taint_build_list_join]
+    commands:
+      - cargo kani --package vb_core --harness kani_taint_propagation
+      - cargo nextest run -p vb_core taint_
+    note: "Spec contradiction DRIFT-SECTION-68 - legacy sections claimed Always Clean"
+
+  - id: VB-CORE-STATE-001
+    section: [45]
+    statement: |
+      Valid transitions only:
+      Pending → Running, Succeeded, Failed, Cancelled, Skipped
+      Running → Succeeded, Failed, Waiting, Asking, Cancelled, Skipped
+      Waiting → Running
+      Asking → Running
+      Succeeded → Pending (bounded loop body re-entry), Succeeded
+      Failed → (terminal)
+      Cancelled → (terminal)
+      Skipped → (terminal)
+    proof_level: L4
+    crate: vb_core
+    files:
+      - crates/vb_core/src/frame/transition.rs
+      - crates/vb_core/src/frame/parts/impl_004_state_machines.rs
+      - crates/vb_core/src/engine/signals/outcome.rs
+      - crates/vb_core/src/engine/step.rs
+    required:
+      verus: verification/verus/step_state_machine.rs
+      kani: kani_step_state_transition.rs
+      tests: [step_state_valid_transitions, step_state_invalid_transitions_rejected, engine::step::tests_state::step_once_signal_maps_to_correct_state]
+    commands:
+      - verus --no-cheating --crate-type=lib verification/verus/step_state_machine.rs
+      - verus --no-cheating --crate-type=lib verification/verus/frame_marks.rs
+      - cargo kani --package vb_core --harness kani_step_state_transition
+      - cargo nextest run -p vb_core step_state
+
+  - id: VB-CORE-STATE-002
+    section: [45]
+    statement: |
+      Idempotent re-mark (state == next) is valid
+    proof_level: L3
+    crate: vb_core
+    files:
+      - crates/vb_core/src/frame/transition.rs
+    required:
+      kani: kani_step_state_transition.rs
+    commands:
+      - cargo kani --package vb_core --harness kani_step_state_transition
+
+  - id: VB-CORE-STATE-003
+    section: [45]
+    statement: |
+      Invalid transitions return InternalInvariantViolation { reason: "invalid_state_transition" }
+      without changing the target or its peer.
+    proof_level: L3
+    crate: vb_core
+    files:
+      - crates/vb_core/src/frame/parts/impl_004_state_machines.rs
+    required:
+      kani: frame_parts_kani_f2345_transitions.rs::checked_frame_write
+      tests: [checked_state_writes_only_change_the_requested_cell_on_success]
+    commands:
+      - cargo kani --lib -p vb_core --exact --harness frame::checked_frame_write
+      - cargo nextest run -p vb_core checked_state_writes_only_change_the_requested_cell_on_success
+
+  - id: VB-CORE-BUDGET-001
+    section: [15, 45]
+    statement: |
+      budget 0 executes zero transitions and returns StepBudgetExhausted immediately
+    proof_level: L3
+    crate: vb_core
+    files:
+      - crates/vb_core/src/engine/run_loop.rs
+    required:
+      kani: engine::run_loop::bounded_step_dispatch
+      tests: [engine::run_loop::tests::run_until_blocked_exhausts_zero_budget]
+    commands:
+      - cargo kani --package vb_core --lib --exact --harness engine::run_loop::bounded_step_dispatch
+
+  - id: VB-CORE-BUDGET-002
+    section: [15, 45]
+    statement: |
+      budget 1 executes exactly one transition
+    proof_level: L3
+    crate: vb_core
+    files:
+      - crates/vb_core/src/engine/run_loop.rs
+    required:
+      kani: engine::run_loop::bounded_step_dispatch
+      tests: [engine::run_loop::tests::drive_deterministic_with_one_budget_stops_after_first_step]
+    commands:
+      - cargo kani --package vb_core --lib --exact --harness engine::run_loop::bounded_step_dispatch
+
+  - id: VB-CORE-BUDGET-003
+    section: [15, 45]
+    statement: |
+      try_take never underflows; remaining is monotonically non-increasing
+    proof_level: L4
+    crate: vb_core
+    files:
+      - crates/vb_core/src/engine/signals/budget.rs
+      - crates/vb_core/src/engine/signals.rs
+    required:
+      verus: verification/verus/step_budget.rs
+      kani: engine::signals::step_budget_transition
+    commands:
+      - verus --no-cheating --crate-type=lib verification/verus/step_budget.rs
+      - cargo kani --package vb_core --lib --exact --harness engine::signals::step_budget_transition
+
+  - id: VB-CORE-IDX-001
+    section: [9, 15]
+    statement: |
+      All StepIdx, SlotIdx, ExprIdx, ConstIdx, AccessorIdx access goes through checked functions.
+      Raw index conversion exists only inside checked access helpers.
+    proof_level: L3
+    crate: vb_core
+    files:
+      - crates/vb_core/src/ids/mod.rs
+    required:
+      kani: kani_index_access.rs
+      tests: [checked_index_validates_bounds]
+    commands:
+      - cargo kani --package vb_core --harness kani_index_access
+      - cargo nextest run -p vb_core checked_index
+
+  - id: VB-CORE-IDX-002
+    section: [9, 15]
+    statement: |
+      Hot/runtime code never calls as_usize() then indexes directly
+    proof_level: L0
+    crate: vb_core
+    files:
+      - crates/vb_core/src/**/*.rs
+    required:
+      forbidden_patterns: ["as_usize.*index", "as_usize.*get"]
+    commands:
+      - moon run :quality -- forbidden-scan --pattern as_usize_index --crate vb_core
+
+  - id: VB-CORE-SIGNAL-001
+    section: [15, 45]
+    statement: |
+      EngineSignal::Finished carries (SlotValue, Taint) - canonical form
+      Spec contradiction: older sections say Finished(SlotValue), later says Finished(SlotValue, Taint)
+    proof_level: L2
+    crate: vb_core
+    files:
+      - crates/vb_core/src/engine.rs
+    required:
+      tests: [finish_signal_carries_taint]
+      fuzz: [expr_eval]
+    commands:
+      - cargo nextest run -p vb_core finish_signal
+      - cargo fuzz run expr_eval
+    note: "Spec contradiction DRIFT-SIGNAL - canonicalize to Finished(SlotValue, Taint)"
+
+
+  - id: VB-CORE-RESOURCE-001
+    section: [64]
+    statement: |
+      Nested bounds do not overflow; sequential composition sums safely
+    proof_level: L2
+    crate: vb_core
+    files:
+      - crates/vb_core/src/budget.rs
+    required:
+      tests: [whole_workflow_budget_within_policy]
+    commands:
+      - cargo test --locked -p vb_core --lib whole_workflow_budget_within_policy
+    note: "No proof. The former Verus file proved facts about a copy of budget.rs. Single additions are proved in PO-VERUS-033."
+
+  - id: VB-CORE-RESOURCE-002
+    section: [64]
+    statement: |
+      Branch composition takes max safely (BoundednessPolicy::validate max checks)
+    proof_level: L2
+    crate: vb_core
+    files:
+      - crates/vb_core/src/budget.rs
+    required:
+      tests: [choose_branch_accounts_for_nested_for_each_loop_iterations]
+    commands:
+      - cargo test --locked -p vb_core --lib choose_branch_accounts_for_nested_for_each_loop_iterations
+    note: "No proof."
+
+  - id: VB-CORE-RESOURCE-003
+    section: [64]
+    statement: |
+      Loop composition multiplies safely without overflow
+      (CollectStart/ForEachStart body multiplication via checked_mul)
+    proof_level: L2
+    crate: vb_core
+    files:
+      - crates/vb_core/src/budget.rs
+    required:
+      tests: [budget_nested_loop_multiplies_correctly, budget_step_count_overflow_detected]
+    commands:
+      - cargo test --locked -p vb_core --lib budget_nested_loop_multiplies_correctly
+      - cargo test --locked -p vb_core --lib budget_step_count_overflow_detected
+    note: "No proof."
+
+  - id: VB-CORE-RESOURCE-004
+    section: [64]
+    statement: |
+      Computed budget <= BoundednessPolicy limits
+    proof_level: L3
+    crate: vb_core
+    files:
+      - crates/vb_core/src/budget.rs
+      - crates/vb_core/src/verification/kani/kani_resource_budget_bounded.rs
+    required:
+      kani: kani_resource_budget_bounded.rs
+      property_tests: [whole_workflow_budget_within_policy]
+    commands:
+      - cargo kani --package vb_core --harness kani_resource_budget_bounded
+      - cargo nextest run -p vb_core whole_workflow_budget_within_policy
+
+  - id: VB-IPC-DECODE-001
+    section: [18, 21, 50]
+    statement: |
+      Decoder validates magic and payload length before allocating payload bytes.
+      Reject oversized payload before allocation (denial of service prevention)
+    proof_level: L3
+    crate: vb_ipc
+    files:
+      - crates/vb_ipc/src/frame.rs
+    required:
+      kani: kani_ipc_header_rejects_oversize.rs
+      fuzz: [ipc_frame_fuzz]
+      tests: [bad_magic_rejected_before_allocation, oversized_payload_rejected]
+    commands:
+      - cargo kani --package vb_ipc --harness kani_ipc_header_rejects_oversize
+      - cargo fuzz run ipc_frame_fuzz
+      - cargo nextest run -p vb_ipc decoder_rejects
+
+  - id: VB-IPC-DECODE-002
+    section: [18, 21, 50]
+    statement: |
+      IPC frame header_len == 24 validated before payload allocation
+    proof_level: L3
+    crate: vb_ipc
+    files:
+      - crates/vb_ipc/src/frame.rs
+    required:
+      kani: kani_ipc_header.rs
+      tests: [ipc_header_len_is_24]
+    commands:
+      - cargo kani --package vb_ipc --harness kani_ipc_header
+      - cargo nextest run -p vb_ipc header
+    note: "Corrected 2026-11-12: the statement said 60, which is the vb_storage record envelope (RECORD_HEADER_LEN, crates/vb_storage/src/constants.rs:64); the IPC frame header is 24 (IPC_HEADER_LEN, crates/vb_ipc/src/constants.rs:9), pinned by ipc_header_len_is_24."
+
+  - id: VB-IPC-DECODE-003
+    section: [18, 21, 50]
+    statement: |
+      IPC frame format unified: transport header + envelope payload
+      Spec contradiction: Section 18 envelope and Section 21 IPC header differ
+    proof_level: L2
+    crate: vb_ipc
+    files:
+      - crates/vb_ipc/src/frame.rs
+    required:
+      fuzz: [ipc_frame_fuzz]
+      tests: [envelope_header_unified]
+    commands:
+      - cargo fuzz run ipc_frame_fuzz
+      - cargo nextest run -p vb_ipc decode_frame_roundtrip
+    note: "Spec contradiction DRIFT-IPC-FORMAT - Section 18 vs Section 21"
+
+  - id: VB-STORAGE-DECODE-001
+    section: [18, 49]
+    statement: |
+      magic validated before payload allocation
+    proof_level: L3
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/codec/header.rs
+    required:
+      kani: kani_record_magic.rs
+      tests: [magic_validated_before_alloc]
+    commands:
+      - cargo kani --package vb_storage --harness kani_record_magic
+      - cargo nextest run -p vb_storage magic
+
+  - id: VB-STORAGE-DECODE-002
+    section: [18, 49]
+    statement: |
+      schema validated before payload allocation
+    proof_level: L3
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/codec/header.rs
+    required:
+      kani: kani_record_schema.rs
+    commands:
+      - cargo kani --package vb_storage --harness kani_record_schema
+
+  - id: VB-STORAGE-DECODE-003
+    section: [18, 49]
+    statement: |
+      kind-family match validated before payload allocation
+    proof_level: L3
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/codec/header.rs
+    required:
+      kani: kani_record_kind.rs
+    commands:
+      - cargo kani --package vb_storage --harness kani_record_kind
+
+  - id: VB-STORAGE-DECODE-004
+    section: [18, 49]
+    statement: |
+      payload_len <= max validated before allocation
+    proof_level: L3
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/codec/header.rs
+    required:
+      kani: kani_record_payload_len.rs
+      fuzz: [decode_record]
+    commands:
+      - cargo kani --package vb_storage --harness kani_record_payload_len
+      - cargo fuzz run decode_record
+
+  - id: VB-STORAGE-DECODE-005
+    section: [18, 49]
+    statement: |
+      CRC validated before Postcard decode result is trusted
+    proof_level: L3
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/codec/header.rs
+    required:
+      kani: kani_record_crc.rs
+      tests: [crc_validated_before_decode]
+    commands:
+      - cargo kani --package vb_storage --harness kani_record_crc
+      - cargo nextest run -p vb_storage crc
+
+  - id: VB-STORAGE-DECODE-006
+    section: [18, 49]
+    statement: |
+      BLAKE3 digest validated before Postcard decode result is trusted
+    proof_level: L3
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/codec/payload.rs
+    required:
+      kani: codec/payload.rs::kani_harness_digest_before_postcard
+      tests: [decode_rejects_mismatched_digest_in_header, journal_decode_replays_tlc_fault_pairs]
+    commands:
+      - cargo kani --lib -p vb_storage -j 1 --exact --harness codec::payload::kani_harness_digest_before_postcard --output-format regular
+      - cargo test -p vb_storage --lib -- decode_rejects_mismatched_digest_in_header journal_decode_replays_tlc_fault_pairs
+    note: "Kani checks payload admission at 0–4 physical bytes, arbitrary u32 declared length and two symbolic 32-byte digests, unwind 34. The hash output is external. JournalDecode replays real CRC32C and BLAKE3 on the AskTimedOut fault matrix."
+
+  - id: VB-STORAGE-REPLAY-001
+    section: [49, 68]
+    statement: |
+      events_for_run and events_for_run_from maintain run identity and sequence contiguity:
+      - events_for_run(run): all returned events have run_id == run, sequences contiguous from snapshot
+      - events_for_run_from(run, start_seq): all returned events have run_id == run, seq >= start_seq, strictly increasing by 1
+    proof_level: L4
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/journal/replay.rs
+    required:
+      verus: verification/verus/replay_sequence.rs
+    commands:
+      - verus --no-cheating --crate-type=lib verification/verus/replay_sequence.rs
+    note: "Proved: the judgement of one row and the next expected number, over any list of rows. Reading rows from the store and the start number are tested, not proved."
+
+  - id: VB-REPLAY-001
+    section: [49, 68]
+    statement: |
+      Journal-before-dispatch: ActionScheduled committed before action dispatched
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/shard/lifecycle/chunk_005_helpers.rs
+      - crates/vb_runtime/src/shard/impl_parts/chunk_001/journal_append.rs
+    required:
+      tla: JournalBeforeDispatch.tla
+      tests: [journal_before_dispatch, journal_before_dispatch_replays_commit_cuts]
+      crash_lab: [action_dispatch_crash_points]
+    commands:
+      - bash scripts/check-runtime-models.sh
+      - cargo test --locked -p vb_runtime --lib journal_before_dispatch
+      - moon run :quality -- crash-lab --workflow minimal --crash-at action_dispatch
+
+  - id: VB-REPLAY-002
+    section: [49, 68]
+    statement: |
+      No duplicate non-idempotent effect during replay
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/idempotency.rs
+    required:
+      tla: RecoveryReplay.tla
+      tests: [no_duplicate_effect_replay]
+    commands:
+      - tla2tools RecoveryReplay.tla
+      - cargo nextest run -p vb_runtime idempotency
+
+  - id: VB-REPLAY-003
+    section: [49, 68]
+    statement: |
+      Stale ActionCompleted event cannot mutate latest attempt
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/engine/action/mod.rs
+    required:
+      tla: AttemptTracking.tla
+      tests: [stale_completion_rejected, attempt_model_replays_tlc_attempts]
+    commands:
+      - bash scripts/check-runtime-models.sh
+      - cargo test --locked -p vb_runtime --lib -- stale_completion attempt_model_replays_tlc_attempts
+
+  - id: VB-REPLAY-004
+    section: [49, 68]
+    statement: |
+      Run has exactly one shard owner
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/shard/mod.rs
+    required:
+      tla: ShardOwnership.tla
+      tests: [single_shard_owner]
+    commands:
+      - tla2tools ShardOwnership.tla
+      - cargo nextest run -p vb_runtime shard_owner
+
+  - id: VB-REPLAY-005
+    section: [49, 68]
+    statement: |
+      A run is not admitted unless resources are reserved
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/admission.rs
+    required:
+      tla: ShardReservations.tla
+      tests: [admission_requires_resource_reservation]
+    commands:
+      - scripts/check-reservation-model.sh
+      - cargo nextest run -p vb_runtime admission
+
+  - id: VB-REPLAY-006
+    section: [49, 68]
+    statement: |
+      Terminal run never becomes running again
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/shard/transitions.rs
+    required:
+      kani: kani_terminal_state.rs
+      tests: [terminal_state_immutable]
+    commands:
+      - cargo kani --package vb_runtime --harness kani_terminal_state::kani_terminal_state_rejects_runtime_state
+      - cargo kani --package vb_runtime --harness kani_terminal_state::kani_terminal_state_rejects_pending
+      - cargo nextest run -p vb_runtime terminal
+    note: "Kani leg written 2026-11-12: crates/vb_runtime/src/verification/kani/kani_terminal_state.rs (kani_terminal_state_rejects_runtime_state, kani_terminal_state_rejects_pending) drives production RunAggregate. The Kani compiler accepts the file (reaches CBMC), but CBMC exhausts this box's 7.7GB in 3 attempts (combined harness, split harness with unwind(8), split harness with bounded run id < 8) — not executable here; needs a larger-memory environment. Test leg covered by terminal_retained_run_rejects_new_pending_boundaries and related terminal tests."
+
+  - id: VB-REPLAY-007
+    section: [49, 68]
+    statement: |
+      Snapshot + tail replay == full journal replay
+    proof_level: L2
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/recovery/replay/core/full/snapshot.rs
+    required:
+      tests:
+        - snapshot_tail_matches_full_journal_lifecycle_summary
+        - snapshot_tail_matches_full_journal_action_summary
+        - snapshot_tail_matches_full_journal_wait_summary
+        - snapshot_tail_matches_full_journal_ask_summary
+        - snapshot_tail_replay_equals_full_journal_suffix_at_every_cut
+        - snapshot_tail_starting_past_watermark_gap_fails_closed
+        - fjall_reopened_snapshot_cut_plus_tail_rebuilds_full_journal_frame_seeds
+      diff_test: [replay_suite]
+    commands:
+      - cargo test --locked -p vb_storage --lib snapshot_tail_matches_full_journal
+      - cargo test --locked -p velvet-ballistics-workspace-tests --test quality_labs_replay
+      - moon run :quality -- diff-test --suite replay
+
+  - id: VB-STORAGE-FJALL-001
+    section: [52]
+    statement: |
+      Fjall fsync correctness treated as external dependency assumption
+      with strict fsync boundary enforced
+    proof_level: L6
+    crate: vb_storage
+    files:
+      - crates/vb_storage/src/journal/append.rs
+    required:
+      supply_chain: [cargo_vet_audit]
+      tests: [fjall_fsync_boundary]
+    commands:
+      - cargo vet
+      - cargo nextest run -p vb_storage fjall_fsync_boundary
+    note: "Externally assumed - Fjall fsync correctness is a trusted external dependency"
+
+  - id: VB-EXPR-001
+    section: [46]
+    statement: |
+      Bytecode eval == AST eval (semantic equivalence)
+    proof_level: L2
+    crate: vb_expr
+    files:
+      - crates/vb_expr/src/expr_eval.rs
+      - crates/vb_expr/src/expr_bytecode/mod.rs
+    required:
+      differential_tests: [bytecode_vs_ast]
+      fuzz: [expr_bytecode]
+    commands:
+      - cargo nextest run -p vb_expr bytecode_vs_ast
+      - cargo fuzz run expr_bytecode
+
+  - id: VB-EXPR-002
+    section: [46]
+    statement: |
+      Expression stack depth ≤ 64, expression ops ≤ 256 (bounded)
+    proof_level: L3
+    crate: vb_expr
+    files:
+      - crates/vb_expr/src/expr_stack_ops.rs
+      - crates/vb_core/src/verification/kani/kani_expr_bound.rs
+    required:
+      kani: kani_expr_bound.rs
+      property_tests: [expr_stack_bounds]
+    commands:
+      - cargo kani --package vb_core --harness harness_expr_ops_over_bound_rejected
+      - cargo nextest run -p vb_expr stack
+    note: "Kani leg re-pointed 2026-11-12: kani_expr_stack.rs never existed. Depth ≤ 64 is proved by the existing harnesses in crates/vb_core/src/verification/kani/kani_expr_bound.rs against check_expr_stack_bound (MAX_EXPRESSION_STACK = 64, crates/vb_core/src/limits.rs:43); the ops ≤ 256 cap is proved on the reject side by the new harness_expr_ops_over_bound_rejected in the same file against the same function (MAX_EXPRESSION_OPS = 256, crates/vb_core/src/limits.rs:31), which vb_expr's compile path enforces through the same check. Acceptance at exactly 256 is covered by the unit test bcm_adv_008_compile_exactly_max_ops_succeeds (BC-ADV-008); a Kani accept-at-bound harness was attempted and abandoned because CBMC exhausts this box's memory unrolling the 256-iteration stack loop. Test leg covered by the check_expr_stack_bound_* and be_check_expr_stack_bound_* filters."
+
+  - id: VB-EXPR-003
+    section: [46]
+    statement: |
+      F64 arithmetic/literals fully implemented or rejected at typecheck
+      Spec contradiction: F64 typechecker accepts but evaluator lacks F64 support
+    proof_level: L2
+    crate: vb_expr
+    files:
+      - crates/vb_expr/src/expr_eval.rs
+      - crates/vb_expr/src/expr_typecheck/mod.rs
+    required:
+      tests: [f64_rejected_or_implemented]
+      fuzz: [expr_eval]
+    commands:
+      - cargo nextest run -p vb_expr f64
+      - cargo fuzz run expr_eval
+    note: "Spec contradiction DRIFT-F64 - implement or reject at typecheck"
+
+  - id: VB-COMPILE-DIGEST-REPEAT-001
+    section: [21]
+    statement: |
+      digest_step_primitive consumes Repeat.max_attempts (u16, little-endian)
+      in the blake3 hasher state. Different max_attempts produce different
+      intermediate hasher states.
+    proof_level: L3
+    crate: vb_compile
+    files:
+      - crates/vb_compile/src/mod_compile_lowering/part_05.rs
+    required:
+      kani: kani_digest_repeat.rs::kani_repeat_max_attempts_consumed
+      tests: [test_repeat_max_attempts_changes_digest]
+    commands:
+      - cargo kani --package vb_compile --harness kani_repeat_max_attempts_consumed
+      - cargo test --package vb_compile --test digest_repeat_unit test_repeat_max_attempts_changes_digest -- --nocapture
+    note: "Kani harness compiles but verification blocked by BLOCKER-BLAKE3-INLINEASM (blake3 InlineAsm not supported by Kani 0.67). Compensated by unit tests, integration tests, and proptest."
+
+  - id: VB-COMPILE-DIGEST-REPEAT-002
+    section: [21]
+    statement: |
+      digest_step_primitive recursively consumes all Repeat.body step IDs
+      and primitive names in the blake3 hasher state. Different body steps
+      produce different intermediate hasher states.
+    proof_level: L3
+    crate: vb_compile
+    files:
+      - crates/vb_compile/src/mod_compile_lowering/part_05.rs
+    required:
+      kani: kani_digest_repeat.rs::kani_repeat_body_consumed
+      tests: [test_repeat_body_changes_digest]
+    commands:
+      - cargo kani --package vb_compile --harness kani_repeat_body_consumed
+      - cargo test --package vb_compile --test digest_repeat_unit test_repeat_body_changes_digest -- --nocapture
+    note: "Kani blocked by BLOCKER-BLAKE3-INLINEASM. Body depth bounded to 2 in Kani harness; proptest provides deeper coverage."
+
+  - id: VB-COMPILE-DIGEST-REPEAT-003
+    section: [21]
+    statement: |
+      Different Repeat configurations produce different canonical_digest outputs.
+      canonical_digest(WF1) != canonical_digest(WF2) when WF1 and WF2 differ
+      only in Repeat max_attempts or body steps.
+    proof_level: L3
+    crate: vb_compile
+    files:
+      - crates/vb_compile/src/mod_compile_lowering/part_05.rs
+    required:
+      kani: kani_digest_repeat.rs::kani_repeat_different_params_different_digest
+      proptest: v1_primitive_lowering.rs (repeat cases)
+      tests: [test_repeat_digest_cross_path_equivalent, test_repeat_different_params_different_digest]
+    commands:
+      - cargo kani --package vb_compile --harness kani_repeat_different_params_different_digest
+      - cargo test --package vb_compile --test v1_primitive_lowering proptest_repeat -- --nocapture
+      - cargo test --package vb_compile --test repeat_digest_integration -- --nocapture
+    note: "Kani blocked by BLOCKER-BLAKE3-INLINEASM. Proptest (64 cases) + integration tests (7 cases) = compensating evidence."
+
+  - id: VB-COMPILE-DIGEST-REPEAT-004
+    section: [21]
+    statement: |
+      Both duplicate implementations of digest_step_primitive produce identical
+      hasher state for the same Repeat input. Only the reachable implementation
+      (part_05.rs) is verified; the compile/mod.rs copy is dead code (not in
+      module tree) and is verified only via cross-path integration test equivalence.
+    proof_level: L2
+    crate: vb_compile
+    files:
+      - crates/vb_compile/src/mod_compile_lowering/part_05.rs
+    required:
+      tests: [test_repeat_digest_cross_path_equivalent, test_repeat_same_config_same_digest_cross_path]
+    commands:
+      - cargo test --package vb_compile --test repeat_digest_integration test_repeat_digest_cross_path_equivalent -- --nocapture
+      - cargo test --package vb_compile --test digest_repeat_unit test_repeat_same_config_same_digest_cross_path -- --nocapture
+    note: "compile/mod.rs is dead code (no mod declaration in lib.rs). Cross-path equivalence tests prove compile_workflow and compile_source produce identical digests. Kani harness kani_repeat_both_impls_equivalent is BLOCKED because compile/mod.rs is unreachable from module tree."
+
+  - id: VB-COMPILE-DIGEST-REPEAT-005
+    section: [21]
+    statement: |
+      Existing Set and Finish primitive hashing behavior is preserved after
+      Repeat fix. Same non-repeat inputs produce same digests as before the fix.
+      Idempotency property: same config → same digest.
+    proof_level: L3
+    crate: vb_compile
+    files:
+      - crates/vb_compile/src/mod_compile_lowering/part_05.rs
+    required:
+      kani: kani_digest_repeat.rs::kani_finish_set_digest_unchanged
+      proptest: v1_primitive_lowering.rs (idempotency)
+      tests: [test_repeat_same_config_same_digest]
+    commands:
+      - cargo kani --package vb_compile --harness kani_finish_set_digest_unchanged
+      - cargo test --package vb_compile --test v1_primitive_lowering proptest_equal_primitive_sources_compile_to_equal_digest_and_ir -- --nocapture
+      - cargo test --package vb_compile --test digest_repeat_unit test_repeat_same_config -- --nocapture
+    note: "Kani blocked by BLOCKER-BLAKE3-INLINEASM. Full vb_compile crate test suite (306 tests) passes, confirming no regression."
+
+  - id: VB-REF-001
+    section: [17, 45, 47]
+    statement: |
+      Reference engine == optimized engine on all defined inputs
+    proof_level: L2
+    crate: reference
+    files:
+      - crates/reference/src/engine_model.rs
+    required:
+      differential_tests: [engine_vs_reference]
+    commands:
+      - cargo nextest run -p velvet-ballistics-workspace-tests --test reference_models engine_vs_reference
+
+  - id: VB-REF-002
+    section: [47]
+    statement: |
+      Taint model matches reference taint lattice
+    proof_level: L2
+    crate: reference
+    files:
+      - crates/reference/src/taint_model.rs
+    required:
+      differential_tests: [taint_vs_reference]
+    commands:
+      - cargo nextest run -p velvet-ballistics-workspace-tests --test reference_models taint_vs_reference
+
+  - id: VB-CONC-005
+    section: [49]
+    statement: |
+      Bounded queue wrapper: enqueue/dequeue invariants
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/shard/types/command_queue.rs
+    required:
+      loom: bounded_queue
+    commands:
+      - moon run :quality -- loom --model bounded_queue
+
+  - id: VB-CONC-008
+    section: [49]
+    statement: |
+      Shared quota ledger: racing reservations and releases lose no units
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/quota.rs
+    required:
+      loom: quota_ledger
+    commands:
+      - moon run :quality -- loom --model quota_ledger
+
+verus_registry:
+  # Every entry names a proof that compiles the production file named in it.
+  # scripts/check-verus-production-binding.sh checks that, and that production
+  # uses the proved function as pinned. Retired with their hand-written copies:
+  # 001-004, 009, 010, 012-016, 024, 025, 028, 029, 031. The frame and budget limits
+  # have new entries, 052 and 055, for what is proved. See docs/proof-gaps.md.
+
+  - id: PO-VERUS-005
+    description: "One insert is admitted exactly when the value store has no cap or holds fewer entries than its cap, so a capped store never exceeds it. Counting the entries is outside the proof."
+    verus: verification/verus/value_store_invariant.rs
+    production: crates/vb_core/src/value_store/arena_cap.rs
+
+  - id: PO-VERUS-006
+    description: "StepBudget never exceeds MAX_STEP_BUDGET or the requested number of steps."
+    verus: verification/verus/step_budget.rs
+    production: crates/vb_core/src/engine/signals/budget.rs
+
+  - id: PO-VERUS-007
+    description: "Taking a step lowers the remaining budget by exactly one, never below zero, and a refused take changes nothing."
+    verus: verification/verus/step_budget.rs
+    production: crates/vb_core/src/engine/signals/budget.rs
+
+  - id: PO-VERUS-008
+    description: "checked_add on StepIdx, SlotIdx and ConstIdx returns the exact sum, or nothing when the sum does not fit. An index never wraps to an earlier one."
+    verus: verification/verus/step_offset.rs
+    production: crates/vb_core/src/ids/offset.rs
+
+  - id: PO-VERUS-011
+    description: "Strict admission: the requested digest matches the artifact or its source, the stored proof names that artifact, the certificate is not older than the floor, and the run holds exactly the required capabilities. The caller finds each required capability among the grants and counts distinct ones."
+    verus: verification/verus/capability_artifact_model.rs
+    production: crates/vb_runtime/src/admission/decision.rs
+
+  - id: PO-VERUS-017
+    description: "An artifact is admitted exactly when each of its actions has no outside effect, or allows retry and is idempotent outside. The mapping from the contract enums to the three facts is pinned, not proved."
+    verus: verification/verus/idempotency_decision.rs
+    production: crates/vb_storage/src/admission/repeat_safety.rs
+
+  - id: PO-VERUS-018
+    description: "A recovered state is resumable exactly when none of the 13 refusal flags is set, and the reported reason is the first one that is set. Setting the flags from the journal is outside the proof."
+    verus: verification/verus/recovery_verification.rs
+    production: crates/vb_storage/src/recovery/types/cannot_resume_reason.rs
+
+  - id: PO-VERUS-020
+    description: "An action may be issued again under a new ticket exactly when its last invocation is settled, the new ticket continues the old one with a later sequence, the plan dispatches it, and a loop around the step went back to its body after that invocation ended. It starts at its first attempt, or in older journals at the one reached; nothing else takes the count back. The backward search through the history is proved exact. Reading journal rows into the kernel's rows is pinned, not proved."
+    verus: verification/verus/idempotency_replay_tracker.rs
+    production: crates/vb_storage/src/recovery/invocation_kernel.rs
+
+  - id: PO-VERUS-021
+    description: "Payload admission checks the inclusive byte limit and preserves both values on refusal. Kani checks nonzero capacity constructors. Crossbeam send linearization is an external contract; MemoryIngress replays the queue against it."
+    verus: verification/verus/ipc_capacity_bounds.rs
+    production: crates/vb_ipc/src/bounded/limits.rs
+
+  - id: PO-VERUS-022
+    description: "RuntimeEvent target, terminal and resumability predicates used by Shard::apply and IPC. The ControlInventory replay checks owner guards and writes; reactor I/O, capacity and timer delivery are outside this proof."
+    verus: verification/verus/ipc_runtime_transitions.rs
+    production: crates/vb_runtime/src/shard/types/runtime_state.rs
+
+  - id: PO-VERUS-023
+    description: "Recovered admission identity: require run, policy, artifact, source and compiled workflow agreement in order. Equality inputs come from the adapter; policy pins, capabilities and budgets are separate obligations."
+    verus: verification/verus/ipc_strict_admission.rs
+    production: crates/vb_runtime/src/recovery/full/admission/identity.rs
+
+  - id: PO-VERUS-026
+    description: "Live F1 generic-body shared calculations: keep_last retains the complete supplied slot/type pair on Some and the previous pair on None; checked_sum returns the exact usize sum or None precisely on overflow, with no input-domain restriction. Direct executable-source verification; native differential tests cover integration."
+    verus: verification/verus/error_parity.rs
+    production: crates/vb_compile/src/mod_compile_lowering/generic_body_values.rs
+    note: "F1 explicitly permits multi-step bodies. The obsolete cfg(test) emit_single_body_set singleton-rejection invariant is superseded, not imposed on live compilation. Layout/names, width derivation, control preparation/completion, primitive lowering, type inference and complete builder-state semantics are native-tested here, not mathematically proved by these leaf contracts."
+
+  - id: PO-VERUS-027
+    description: "Live F1 typed-to-flat result parity: strip_type preserves arbitrary E exactly on Err, preserves Ok(None), and maps Ok(Some((slot,type))) to Ok(Some(slot)). Direct executable-source verification; native differential tests compare actual error variants/payloads and every SlotCompiler field against the original generic emitter."
+    verus: verification/verus/error_parity.rs
+    production: crates/vb_compile/src/mod_compile_lowering/generic_body_values.rs
+    note: "The proof covers result projection and supplied-pair retention, not compiler error emission, Display/category mapping or callee implementations. Native integration tests cover first propagated errors, prepass precedence, failed-step allocations, other partial builder effects and multi-step public YAML compilation. Legacy cfg(test) singleton-emitter tests remain unchanged and are not live proof closure."
+
+  - id: PO-VERUS-030
+    description: "Cancel/kill: only live runs may commit, an owned abandonment precedes the terminal row, and a foreign ticket refuses. A second command cannot win if successful publication replaces live membership with retained terminal membership. Atomic storage and cleanup are adapter obligations."
+    verus: verification/verus/cancel_kill_lattice.rs
+    production: crates/vb_runtime/src/shard/lifecycle/terminal.rs
+
+  - id: PO-VERUS-032
+    description: "Verify production select_group for overflow, queue bounds and whole-group batch limits. Connect a first group with target one to the QueueCrash durable prefix proof. Assuming correct spans, a single writer, immutable distinct rows, atomic durable commit of missing rows and persistence across restart, prove durable key membership, replay idempotence and acknowledgement coverage. No proof of order, multiplicity, full flush refinement or liveness."
+    verus: verification/verus/queue_crash.rs
+    production: crates/vb_storage/src/queue/writer/group/selection.rs
+
+  - id: PO-VERUS-033
+    description: "Verify production budget addition, subtraction and capacity comparison for one u64 dimension, including exact caller-supplied errors. Prove that a projected reservation refuses overflow or excess demand without changing usage and a successful reservation followed by the corresponding debit restores the prior total. Field selection, ownership, publication and persistence are outside this projection."
+    verus: verification/verus/shard_reservations.rs
+    production: crates/vb_core/src/budget/dimension.rs
+
+  - id: PO-VERUS-034
+    description: "Verify production timer generation and equality for all u64 inputs. A volatile rearm that retains the retired generation rejects the first capture. Given the journal cursor plus batch offset equals the schedule sequence, live allocation and recovery agree. A later sequence yields a strictly newer generation or refuses overflow. The caller supplies the sequence, offset and retired value. Storage, replay, dispatch and clock behavior are outside this arithmetic proof."
+    verus: verification/verus/timer_authority.rs
+    production: crates/vb_runtime/src/shard/timer_authority.rs
+
+  - id: PO-VERUS-035
+    description: "One-based retry tickets: advance the higher of recorded and incoming attempts exactly once below capacity. Recovery agrees when recorded equals incoming. Does not establish retry eligibility or journal authority."
+    verus: verification/verus/retry_attempt.rs
+    production: crates/vb_core/src/action/retry.rs
+
+  - id: PO-VERUS-036
+    description: "The four unsupported flags combine by union. Resumption requires all 13 refusal flags clear. Construction of the flags from journal history is checked separately."
+    verus: verification/verus/unsupported_recovery_state.rs
+    production: crates/vb_storage/src/recovery/types/unsupported.rs
+
+  - id: PO-VERUS-037
+    description: "The shipping five-tag join is the least upper bound, with Clean as identity and Secret as top (VB-CORE-TAINT-001 through 005)."
+    verus: verification/verus/taint_lattice.rs
+    production: crates/vb_core/src/value/taint.rs
+
+  - id: PO-VERUS-038
+    description: "For an existing retry grant and schedule keyed by action and step, require failed and uncompleted status, the authorized attempt, identical run, incarnation, capacity, sequence, key and slots, and ABI equality. Digest equality and key validity are caller checks. A fresh fence is permitted."
+    verus: verification/verus/retry_identity.rs
+    production: crates/vb_storage/src/recovery/retry_identity_kernel.rs
+
+  - id: PO-VERUS-039
+    description: "An acknowledged delivery is dropped only when it was refused before anything reached the journal. Any other failure stops the shard."
+    verus: verification/verus/delivery_settlement.rs
+    production: crates/vb_runtime/src/shard/delivery.rs
+
+  - id: PO-VERUS-040
+    description: "A failed accept defers and never stops the listener. Only an unusable listener stops it."
+    verus: verification/verus/listener_policy.rs
+    production: crates/vb_ipc/src/server/listener_policy.rs
+
+  - id: PO-VERUS-041
+    description: "One run that cannot be resumed is set aside, unless its history changed during the refusal. Broken storage or engine state stops startup."
+    verus: verification/verus/startup_policy.rs
+    production: crates/velvet_ballistics/src/ipc_serve/startup_policy.rs
+
+  - id: PO-VERUS-042
+    description: "The count of open lanes is exact, and a history that closes more than it opened, or overflows, is refused."
+    verus: verification/verus/parallel_ledger.rs
+    production: crates/vb_runtime/src/recovery/full/parallel_ledger.rs
+
+  - id: PO-VERUS-043
+    description: "Which gate decision is allowed and which refusal is given first. Nobody approves their own request where separation applies."
+    verus: verification/verus/gate_authorization.rs
+    production: crates/vb_core/src/manual_gate/authorization.rs
+
+  - id: PO-VERUS-044
+    description: "A lane step is re-armed after success or a handled failure. An unhandled failure is refused. Whether a failure was handled is the caller's input."
+    verus: verification/verus/lane_rearm.rs
+    production: crates/vb_core/src/engine/signals/lane_rearm.rs
+
+  - id: PO-VERUS-045
+    description: "Resume drives a run only when it is resumable, owes no retry and has no live suspension."
+    verus: verification/verus/resume_decision.rs
+    production: crates/vb_runtime/src/shard/resume_decision.rs
+
+  - id: PO-VERUS-046
+    description: "Only the rows of admitted, unfinished runs count against the startup budget."
+    verus: verification/verus/startup_discovery_decision.rs
+    production: crates/vb_storage/src/journal/startup_discovery/decision.rs
+
+  - id: PO-VERUS-047
+    description: "Replay accepts a step only when it repeats the previous one or follows a control edge. Finding the edge is the caller's work."
+    verus: verification/verus/step_edge.rs
+    production: crates/vb_core/src/workflow/step_edge.rs
+
+  - id: PO-VERUS-048
+    description: "Both replay readers accept rows only of one run, with numbers that rise by one from the first and never reach the largest, and a stored row says one number in its key, envelope and event."
+    verus: verification/verus/replay_sequence.rs
+    production: crates/vb_storage/src/codec/sequence.rs
+
+  - id: PO-VERUS-049
+    description: "Which step state may follow which, for every pair, and that a refused mark changes nothing."
+    verus: verification/verus/frame_marks.rs
+    production: crates/vb_core/src/frame/transition.rs
+
+  - id: PO-VERUS-050
+    description: "The step state that each engine signal asks for, applied through the proved frame mark."
+    verus: verification/verus/step_state_machine.rs
+    production: crates/vb_core/src/engine/signals/outcome.rs
+
+  - id: PO-VERUS-051
+    description: "In any history of one action, completions never outnumber schedules: a completion is recorded only against its own schedule, once, and never after a failure. A retry is granted once, for the ticket that failed. Equality of tickets, slots and digests is the caller's input."
+    verus: verification/verus/action_record.rs
+    production: crates/vb_storage/src/recovery/action_record_kernel.rs
+
+  - id: PO-VERUS-052
+    description: "A frame has at least one step, starts inside its steps, and serves another run only when that run has the same number of steps and slots. Clearing the cells is tested, not proved."
+    verus: verification/verus/run_frame_invariant.rs
+    production: crates/vb_core/src/frame/dimensions.rs
+
+  - id: PO-VERUS-053
+    description: "A replay limit must admit the first row. A bounded replay never holds more rows than its limit and refuses only a longer journal."
+    verus: verification/verus/replay_push_limit.rs
+    production: crates/vb_storage/src/journal/replay/push_limit.rs
+
+  - id: PO-VERUS-054
+    description: "The size that a batch records is the exact size of the rows it took, and never passes its limit."
+    verus: verification/verus/batch_bytes.rs
+    production: crates/vb_storage/src/batch/stage_guard.rs
+
+  - id: PO-VERUS-055
+    description: "A budget counts every slot of its contract and takes the longest run time that the default policy allows."
+    verus: verification/verus/budget_finalize.rs
+    production: crates/vb_core/src/budget/finalize.rs
+
+  - id: PO-VERUS-056
+    description: "What a counted quota has in use is exactly what was taken and not given back, and it never passes its limit. Which tenant is charged, and the lock, are outside the proof."
+    verus: verification/verus/runtime_quota.rs
+    production: crates/vb_runtime/src/quota/account.rs
+
+  - id: PO-VERUS-057
+    description: "An action result is taken only for the run attempt and the action attempt that were scheduled last, the known attempt never goes back, and a result is called stale only when it lies behind the pending one. Key and fence checks are separate."
+    verus: verification/verus/ticket_authority.rs
+    production: crates/vb_runtime/src/shard/ticket_kernel.rs
+
+  - id: PO-VERUS-058
+    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. Batches include every record and retained inputs, rejecting overflow. Each record size is a caller input."
+    verus: verification/verus/queue_room.rs
+    production: crates/vb_storage/src/queue/writer/pending_room.rs
+
+  - id: PO-VERUS-059
+    description: "A gate accepts a decision up to and including its deadline and times out only after it, so no moment allows both. A gate without a representable deadline accepts nothing."
+    verus: verification/verus/gate_window.rs
+    production: crates/vb_runtime/src/manual_gate/window.rs
+
+  - id: PO-VERUS-060
+    description: "A retry policy makes exactly its number of attempts, numbered one by one, and no delay passes the longest interval. Jitter is tested, not proved."
+    verus: verification/verus/retry_backoff.rs
+    production: crates/vb_runtime/src/engine/retry_math/backoff.rs
+
+  - id: PO-VERUS-061
+    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. A retry timer is due its delay after its start, and its checkpoint names the bytes of the run with both rows. The size of a batch is the caller's input."
+    verus: verification/verus/journal_ledger.rs
+    production: crates/vb_runtime/src/shard/journal_ledger.rs
+
+  - id: PO-VERUS-062
+    description: "A run goes on exactly while no budget dimension is overdrawn, an action runs one time more than its retries, and all ticks together make no more transitions than the budget. Counting what is used is outside the proof."
+    verus: verification/verus/run_limits.rs
+    production: crates/vb_runtime/src/shard/run_limits.rs
+
+  - id: PO-VERUS-063
+    description: "When a run moves between shards no waiting command is lost or invented, and no queue depth that any shard promised is broken."
+    verus: verification/verus/migration_merge.rs
+    production: crates/vb_runtime/src/shard/types/migration/merge_kernel.rs
+
+  - id: PO-VERUS-064
+    description: "The rows after a snapshot are accepted exactly when they continue it one by one, so recovery applies no row twice and skips none."
+    verus: verification/verus/snapshot_tail.rs
+    production: crates/vb_storage/src/recovery/hydrate/tail_kernel.rs
+
+  - id: PO-VERUS-065
+    description: "A run is over from the first moment past its limit, stays over, and is never ended early. The clock and the recorded start are the caller's inputs."
+    verus: verification/verus/run_lifetime.rs
+    production: crates/vb_core/src/budget/lifetime_kernel.rs
+
+  - id: PO-VERUS-066
+    description: "A step starts only when its worst case fits what is left of the tick, so a tick never writes more rows than the journal has room for, with the trailer rows kept free. The worst case of a step is the caller's input."
+    verus: verification/verus/tick_row_budget.rs
+    production: crates/vb_runtime/src/engine/drive/tick_rows.rs
+
+  - id: PO-VERUS-067
+    description: "A failure counts as recovered exactly when some handler down its chain succeeded, every handler before it failed, and all lie inside the region. The search ends within the number of steps."
+    verus: verification/verus/handler_chain.rs
+    production: crates/vb_core/src/engine/signals/handler_chain.rs
+
+  - id: PO-VERUS-068
+    description: "Commands, due timers and ready runs share a shard: none that waits is passed over more often than the patience allows."
+    verus: verification/verus/shard_turns.rs
+    production: crates/vb_runtime/src/shard/turn.rs
+
+  - id: PO-VERUS-069
+    description: "The server never holds more connections than it has places, a full server makes room only from clients of earlier turns, and the frame clock starts only on an empty buffer."
+    verus: verification/verus/connection_policy.rs
+    production: crates/vb_ipc/src/server/connection_policy.rs
+
+  - id: PO-VERUS-070
+    description: "The bytes charged to a value store never pass its limit, no charge wraps, and nesting stays within its depth."
+    verus: verification/verus/value_charge.rs
+    production: crates/vb_core/src/value_store/charge.rs
+
+  - id: PO-VERUS-071
+    description: "Idle frames stay within their count and byte limits after every release."
+    verus: verification/verus/frame_pool_keep.rs
+    production: crates/vb_runtime/src/frame_pool/keep.rs
+
+  - id: PO-VERUS-072
+    description: "Recovery accepts exactly the legal histories of run attempts: an attempt starts after a grant, a grant follows a failure with nothing in flight, and attempts rise by one."
+    verus: verification/verus/run_attempt.rs
+    production: crates/vb_storage/src/recovery/run_attempt_kernel.rs
+
+  - id: PO-VERUS-073
+    description: "Every new fence is one above the highest known, and recovery never lowers the counter."
+    verus: verification/verus/fencing_kernel.rs
+    production: crates/vb_runtime/src/shard/fencing_kernel.rs
+
+  - id: PO-VERUS-074
+    description: "What a failing run writes and whether a retry is offered, for every combination of budget, admission, attempt and step state."
+    verus: verification/verus/failure_kernel.rs
+    production: crates/vb_runtime/src/shard/failure_kernel.rs
+
+  - id: PO-VERUS-230
+    description: "IPC accepts exactly the prefix with no reserved or command-invalid bits, with reserved errors first"
+    verus: verification/verus/flag_policy.rs
+    production: crates/vb_ipc/src/flag_policy.rs
+
+  - id: PO-VERUS-231
+    description: "No sequence of permitted HTTP resolutions drifts from the pinned scheme or authority"
+    verus: verification/verus/origin_policy.rs
+    production: crates/vb_http/src/transport/origin_policy.rs
+
+  - id: PO-VERUS-232
+    description: "Every accepted decoder and transport size fits its own positive bound and deadlines lie in (0, 60s]"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-233
+    description: "Only a JSON 200 response in its own right can supply a workflow count, with status errors first"
+    verus: verification/verus/projection_policy.rs
+    production: crates/vb_http/src/projection_policy.rs
+
+  - id: PO-VERUS-235
+    description: "Distinct valid wire tickets never name the same step or slot and invalid tickets have no target"
+    verus: verification/verus/answer_ticket.rs
+    production: crates/vb_ipc/src/server/answer_ticket.rs
+
+  - id: PO-VERUS-236
+    description: "No two submit commands accept the same envelope, and decoding implies typed admission eligibility"
+    verus: verification/verus/submit_policy.rs
+    production: crates/vb_ipc/src/server/handlers/submit_policy.rs
+
+  - id: PO-VERUS-238
+    description: "A later clock read cannot revive an expired workflow observation and success is within one minute"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-239
+    description: "An accepted aggregate response header size bounds every copied field, with no wrapping sum"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-240
+    description: "Ready work never sleeps and a waiting turn chooses the earliest request, retry and idle bound without truncation"
+    verus: verification/verus/poll_policy.rs
+    production: crates/vb_ipc/src/server/poll_policy.rs
+
+  - id: PO-VERUS-241
+    description: "A workflow count exists only for a JSON 200 with a nonnegative decoded integer, preserving zero exactly"
+    verus: verification/verus/projection_policy.rs
+    production: crates/vb_http/src/projection_policy.rs
+
+  - id: PO-VERUS-242
+    description: "Each content coding must spell identity in any case and later headers cannot cure an invalid token"
+    verus: verification/verus/encoding_policy.rs
+    production: crates/vb_http/src/transport/encoding_policy.rs
+
+  - id: PO-VERUS-243
+    description: "The earliest accepted resolver result matches all requested digest bytes and no earlier result does"
+    verus: verification/verus/submission_identity.rs
+    production: crates/vb_ipc/src/server/handlers/submission_identity.rs
+
+  - id: PO-VERUS-075
+    description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
+    verus: verification/verus/queue_depth.rs
+    production: crates/vb_runtime/src/shard/queue_depth.rs
+
+  - id: PO-VERUS-270
+    description: "Tightening a positive budget cannot resurrect a refusal. Both per-tick requests must fit."
+    verus: verification/verus/budget_bounds.rs
+    production: crates/vb_core/src/budget/budget_bounds.rs
+
+  - id: PO-VERUS-271
+    description: "Appending nodes preserves valid entries and adding gathers preserves composition at fixed enclosure."
+    verus: verification/verus/graph_domain.rs
+    production: crates/vb_core/src/budget/graph_domain.rs
+
+  - id: PO-VERUS-272
+    description: "Strictly interior branches do not stop at the join. Only an owned lane end may finish a new lane."
+    verus: verification/verus/lane_bounds.rs
+    production: crates/vb_core/src/budget/concurrent/lane_bounds.rs
+
+  - id: PO-VERUS-273
+    description: "Nested dependency activation agrees with successive width caps. Legacy loops have at least one pass."
+    verus: verification/verus/loop_width.rs
+    production: crates/vb_core/src/budget/concurrent/loop_width.rs
+
+  - id: PO-VERUS-274
+    description: "A valid bound request requires bounded identity text, three nonzero digests and a nonzero attempt."
+    verus: verification/verus/gate_identity.rs
+    production: crates/vb_core/src/manual_gate/gate_identity.rs
+
+  - id: PO-VERUS-275
+    description: "Issued approvals require valid identity and digest. Plain and bound receipts agree and escalation carries neither receipt nor trust."
+    verus: verification/verus/receipt_shape.rs
+    production: crates/vb_core/src/manual_gate/receipt_shape.rs
+
+  - id: PO-VERUS-276
+    description: "Delegation leaves a pending gate. Only the delegate can approve that opening subject to separation, but timeout still closes it."
+    verus: verification/verus/gate_replay.rs
+    production: crates/vb_runtime/src/manual_gate/gate_replay.rs
+
+  - id: PO-VERUS-277
+    description: "Decision participant checks imply opening checks and preserve the first refusal."
+    verus: verification/verus/participants.rs
+    production: crates/vb_runtime/src/manual_gate/participants.rs
+
+  - id: PO-VERUS-278
+    description: "Bound approval requires both policy and base receipt validation. Changing run cannot be masked by matching gate or action."
+    verus: verification/verus/receipt_check.rs
+    production: crates/vb_runtime/src/manual_gate/receipt_check.rs
+
+  - id: PO-VERUS-279
+    description: "Budget and artifact entry points reject unknown policy and agree that durable admission requires a verified artifact."
+    verus: verification/verus/admission_route.rs
+    production: crates/vb_runtime/src/admission/admission_route.rs
+
+  - id: PO-VERUS-280
+    description: "Rule reconfiguration can change policy selection only outside emergency and secret denial."
+    verus: verification/verus/policy_layer.rs
+    production: crates/vb_runtime/src/policy/policy_layer.rs
+
+  - id: PO-VERUS-281
+    description: "Strict submission requires the exact current version. Relaxed submission preserves legacy compatibility."
+    verus: verification/verus/submission_tag.rs
+    production: crates/vb_storage/src/admission/submission_tag.rs
+
+  - id: PO-VERUS-282
+    description: "Reconstruction requires both checksum comparisons and all five bindings, including historical proof compatibility."
+    verus: verification/verus/evidence_check.rs
+    production: crates/vb_storage/src/admission/verification/evidence_check.rs
+
+  - id: PO-VERUS-283
+    description: "A bound gate adds constraints. Even perfect binding, risk and separation cannot repair a mismatched base record."
+    verus: verification/verus/record_binding.rs
+    production: crates/vb_core/src/manual_gate/record_binding.rs
+
+  - id: PO-VERUS-284
+    description: "A choice peak bounds every branch and is attained for nonempty choices. Regrouping shape maxima preserves the result."
+    verus: verification/verus/choice_peak.rs
+    production: crates/vb_core/src/budget/concurrent/choice_peak.rs
+
+  - id: PO-VERUS-097
+    description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
+    verus: verification/verus/await_deadline.rs
+    production: crates/vb_runtime/src/shard/await_deadline.rs
+
+  - id: PO-VERUS-211
+    description: "A path of ordinary forward edges spans at least its edge count"
+    verus: verification/verus/workflow_progress.rs
+    production: crates/vb_core/src/workflow/forward_edges/progress.rs
+
+  - id: PO-VERUS-212
+    description: "Compatible loops sharing a step are strictly nested and containment composes"
+    verus: verification/verus/workflow_intervals.rs
+    production: crates/vb_core/src/workflow/loop_regions/interval.rs
+
+  - id: PO-VERUS-213
+    description: "An accepted use cannot exceed the hard ceiling through an intermediate declared cap"
+    verus: verification/verus/workflow_limits.rs
+    production: crates/vb_core/src/workflow/compile_limits.rs
+
+  - id: PO-VERUS-214
+    description: "Restored counts respect the saved cap and blob ceilings intersect across checks"
+    verus: verification/verus/workflow_bundle.rs
+    production: crates/vb_core/src/root_bundle/bundle_limits.rs
+
+  - id: PO-VERUS-215
+    description: "An unsorted sibling scan excludes every later lane and stays inside the owner and join"
+    verus: verification/verus/workflow_lanes.rs
+    production: crates/vb_core/src/workflow/lane_order.rs
+
+  - id: PO-VERUS-216
+    description: "Consistency is witnessed by both endpoints and valid lengths cannot admit negative values"
+    verus: verification/verus/workflow_input_bounds.rs
+    production: crates/vb_core/src/workflow/input_bounds.rs
+
+  - id: PO-VERUS-217
+    description: "Checked typed reads distribute over unions and successful constant writes preserve the first kind"
+    verus: verification/verus/workflow_facts.rs
+    production: crates/vb_core/src/workflow/slot_flow/fact_policy.rs
+
+  - id: PO-VERUS-218
+    description: "No sequence of commands can be accepted against a fixed completed or cancelled lifecycle state"
+    verus: verification/verus/workflow_lifecycle.rs
+    production: crates/vb_core/src/workflow/lifecycle_policy.rs
+
+  - id: PO-VERUS-219
+    description: "Foreach capacity respects every enclosing cap and sequential child peaks are order independent"
+    verus: verification/verus/workflow_peaks.rs
+    production: crates/vb_core/src/workflow/peak_policy.rs
+
+  - id: PO-VERUS-220
+    description: "Matched repeat checks cannot alias an endpoint and nonterminal error exits cannot reenter as handlers"
+    verus: verification/verus/workflow_loops.rs
+    production: crates/vb_core/src/workflow/loop_policy.rs
+
+  - id: PO-VERUS-221
+    description: "Profile detection cannot skip concurrent analysis when any inspected node is a start, lane end or join"
+    verus: verification/verus/workflow_profile.rs
+    production: crates/vb_core/src/workflow/profile_policy.rs
+
+  - id: PO-VERUS-222
+    description: "Alias ordering forbids repeated names across adjacent checks and source capacities compose"
+    verus: verification/verus/workflow_source.rs
+    production: crates/vb_core/src/workflow/source_policy.rs
+
+  - id: PO-VERUS-223
+    description: "A validated owner and join leave a distinct in-bounds continuation and branch targets remain distinguishable"
+    verus: verification/verus/workflow_targets.rs
+    production: crates/vb_core/src/workflow/target_policy.rs
+
+  - id: PO-VERUS-224
+    description: "A revisit before completion is rejected while a completed child can supply descendant taint"
+    verus: verification/verus/workflow_visit.rs
+    production: crates/vb_core/src/root_bundle/graph/visit_policy.rs
+
+  - id: PO-VERUS-225
+    description: "A child seeded and finished through the same mapping belongs to one owner and first-success joins wait for observation"
+    verus: verification/verus/workflow_scope.rs
+    production: crates/vb_core/src/workflow/scope_policy.rs
+
+  - id: PO-VERUS-226
+    description: "A required input may be omitted only with a unique validated default and every supplied keyword is supported"
+    verus: verification/verus/workflow_schema.rs
+    production: crates/vb_core/src/workflow/schema_policy.rs
+
+  - id: PO-VERUS-227
+    description: "Runtime secret acceptance implies pre-default acceptance and excludes missing, public and mismatched roots"
+    verus: verification/verus/workflow_secrets.rs
+    production: crates/vb_core/src/workflow/secret_policy.rs
+
+  - id: PO-VERUS-228
+    description: "A concurrent start and lane end cannot retry or publish an ordinary output before a linked join"
+    verus: verification/verus/workflow_pair.rs
+    production: crates/vb_core/src/workflow/pair_policy.rs
+
+  - id: PO-VERUS-229
+    description: "The accepted stack declaration bounds every observed depth and is attained for a nonempty program"
+    verus: verification/verus/workflow_stack.rs
+    production: crates/vb_core/src/workflow/stack_policy.rs
+
+  - id: PO-VERUS-098
+    description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
+    verus: verification/verus/action_key.rs
+    production: crates/vb_core/src/action/key_round.rs
+
+  - id: PO-VERUS-099
+    description: "Every dispatch of an action is counted once, in any mixture of retries, passes of a loop and handlers: a call is a ticket, a retry is a cost, and a restored ticket is neither. Every call starts at its first attempt, and only a ticket of the same step and sequence number goes on"
+    verus: verification/verus/issued_actions.rs
+    production: crates/vb_runtime/src/shard/issued.rs
+
+  - id: PO-VERUS-100
+    description: "A plan whose actions fit the ceiling when each counts once is held to what its passes need or to the ceiling, a run admitted by an older release gets the same limits, and no other record is changed or lowered"
+    verus: verification/verus/older_limits.rs
+    production: crates/vb_core/src/budget/older_limits.rs
+
+  - id: PO-VERUS-110
+    description: "A retry behind an action failure, or its outcome, is decided on the same row whether the rows come one by one or all at once, and a run waits for a retry timer exactly when that timer is the last row"
+    verus: verification/verus/retry_rows.rs
+    production: crates/vb_storage/src/recovery/complete_scalar/retry_rows.rs
+
+  - id: PO-VERUS-111
+    description: "A run counts as over exactly when a row ended its newest attempt or a question of that attempt expired in the last row"
+    verus: verification/verus/run_ending.rs
+    production: crates/vb_runtime/src/recovery/readers/ending_kernel.rs
+
+  - id: PO-VERUS-112
+    description: "A history is trusted exactly when one of its rows is an admission"
+    verus: verification/verus/sole_admission.rs
+    production: crates/vb_runtime/src/recovery/readers/admission_kernel.rs
+
+  - id: PO-VERUS-113
+    description: "The decision behind a failure that may be retried at once is found in the first row that moves the run, or in the next one behind a restart of the step, and a journal that ends before it owes it"
+    verus: verification/verus/retry_decision.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/immediate_retry/decision_kernel.rs
+
+  - id: PO-VERUS-114
+    description: "A run goes on with a pending action only when its last schedule is open and no other ticket was named since the resolution before it"
+    verus: verification/verus/pending_ticket.rs
+    production: crates/vb_runtime/src/recovery/full/pending/held_kernel.rs
+
+  - id: PO-VERUS-115
+    description: "The wait or question that a recovered run waits for is the last one of its step, unresolved, and a dropped deadline is never asked for again"
+    verus: verification/verus/open_schedule.rs
+    production: crates/vb_runtime/src/recovery/full/schedule_kernel.rs
+
+  - id: PO-VERUS-116
+    description: "The retry timer that recovery looks at is the last one that no operator retry retired, with every row behind it counted"
+    verus: verification/verus/retry_timer_rows.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/timer_kernel.rs
+
+  - id: PO-VERUS-117
+    description: "The reader that keeps the last two moves of a run says what a reader that looks back from the end says"
+    verus: verification/verus/handler_start.rs
+    production: crates/vb_runtime/src/recovery/full/handler_start_kernel.rs
+
+  - id: PO-VERUS-118
+    description: "A replay is stored only where an image holds all of it, never right behind a row that leaves a step, a choice, a proof, an answer or an outcome open"
+    verus: verification/verus/replay_pause.rs
+    production: crates/vb_storage/src/recovery/complete_scalar/driver/pause.rs
+
+  - id: PO-VERUS-119
+    description: "An image is read only when its format and rules are ours, it is not too large, and its body and digest fill it exactly"
+    verus: verification/verus/image_envelope.rs
+    production: crates/vb_runtime/src/recovery/image/envelope.rs
+
+  - id: PO-VERUS-076
+    description: "A recovered run is on the attempt that its failures and checkpoints granted one by one"
+    verus: verification/verus/recovered_attempt.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/attempt_kernel.rs
+
+  - id: PO-VERUS-077
+    description: "Two shards of one runtime never issue the same timer generation"
+    verus: verification/verus/generation_range.rs
+    production: crates/vb_runtime/src/shard/generation_range.rs
+
+  - id: PO-VERUS-078
+    description: "One retry timer schedules at most one attempt, behind a complete start and wait"
+    verus: verification/verus/retry_tail.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/tail_kernel.rs
+
+  - id: PO-VERUS-079
+    description: "No append brings back a row that a trimmed run removed"
+    verus: verification/verus/append_baseline.rs
+    production: crates/vb_storage/src/journal/append_baseline.rs
+
+  - id: PO-VERUS-080
+    description: "Only the rows of the newest run attempt take effect in a replay, and their steps never go back"
+    verus: verification/verus/replay_attempt.rs
+    production: crates/vb_storage/src/recovery/replay/attempt_kernel.rs
+
+  - id: PO-VERUS-250
+    description: "A decoded collect stream stops at its first run, slot or witnessed page mismatch"
+    verus: verification/verus/collect_identity.rs
+    production: crates/vb_runtime/src/primitives/collect/page_identity.rs
+
+  - id: PO-VERUS-251
+    description: "Every admitted for-each or reduce scan visits exactly the remaining suffix within its limit"
+    verus: verification/verus/iteration_bounds.rs
+    production: crates/vb_runtime/src/primitives/iteration_bounds.rs
+
+  - id: PO-VERUS-252
+    description: "Admitted lane batches always make progress and stop at the exact branch count"
+    verus: verification/verus/lane_limits.rs
+    production: crates/vb_runtime/src/engine/execute/lane_limits.rs
+
+  - id: PO-VERUS-253
+    description: "Owned loop walks cover exactly body through latch and normal nested completions require every child"
+    verus: verification/verus/loop_guards.rs
+    production: crates/vb_runtime/src/engine/drive/loop_guards.rs
+
+  - id: PO-VERUS-254
+    description: "Aliased slots emit once and loop body evidence stops at a done or foreign destination"
+    verus: verification/verus/evidence_route.rs
+    production: crates/vb_runtime/src/engine/drive/evidence_route.rs
+
+  - id: PO-VERUS-255
+    description: "Ready outputs require a declaration and payloads fit inclusive limits. Resume indices stay strictly inside the frame"
+    verus: verification/verus/action_bounds.rs
+    production: crates/vb_core/src/action/action_bounds.rs
+
+  - id: PO-VERUS-256
+    description: "Dispatch stops at the first ID, size or taint violation or attempt limit. A dirty intermediate result cannot become clean"
+    verus: verification/verus/dispatch_guard.rs
+    production: crates/vb_runtime/src/action/dispatch_guard.rs
+
+  - id: PO-VERUS-257
+    description: "Checkpoint scans stop at the first oversized, unpaired or dangling row and reject taint on absent cells"
+    verus: verification/verus/value_bounds.rs
+    production: crates/vb_core/src/value_store/value_bounds.rs
+
+  - id: PO-VERUS-258
+    description: "Invocation identity is transitive across refencing and the accepted ticket prefix stays one-based with a current or legacy key"
+    verus: verification/verus/ticket_match.rs
+    production: crates/vb_core/src/action/ticket_match.rs
+
+  - id: PO-VERUS-259
+    description: "Validated action names remain nonempty and within the byte cap across repeated storage checks"
+    verus: verification/verus/name_rules.rs
+    production: crates/vb_core/src/action/name_rules.rs
+
+  - id: PO-VERUS-260
+    description: "Together appends exactly one previous result per noninitial branch and never reappends an aliased final list"
+    verus: verification/verus/branch_bounds.rs
+    production: crates/vb_runtime/src/primitives/branch_bounds.rs
+
+  - id: PO-VERUS-261
+    description: "Operand scans never select outside the initialized stack and field searches stop at the first matching symbol"
+    verus: verification/verus/operand_bounds.rs
+    production: crates/vb_core/src/engine/expr_eval/operand_bounds.rs
+
+  - id: PO-VERUS-262
+    description: "Choice stops at the earliest true branch and suspension checks require a nonboolean prompt and numeric time operands"
+    verus: verification/verus/operand_policy.rs
+    production: crates/vb_core/src/engine/operand_policy.rs
+
+  - id: PO-VERUS-263
+    description: "Only ordinary expression failures in the active half-open branch can choose a resumed first-success owner, preferring the greatest eligible owner"
+    verus: verification/verus/lane_owner.rs
+    production: crates/vb_runtime/src/engine/lane_owner.rs
+
+  - id: PO-VERUS-264
+    description: "Only successful signals advance the prefix. Unsafe or permanent errors never qualify for retry"
+    verus: verification/verus/step_route.rs
+    production: crates/vb_runtime/src/engine/step_route.rs
+
+  - id: PO-VERUS-265
+    description: "Across action chains a secret remains secret-bearing and once derived can never revert to raw"
+    verus: verification/verus/action_secrecy.rs
+    production: crates/vb_core/src/action/action_secrecy.rs
+
+  - id: PO-VERUS-266
+    description: "Policy taint defaults only for empty cells, never missing cells or unmarked live cells"
+    verus: verification/verus/taint_read.rs
+    production: crates/vb_core/src/frame/taint_read.rs
+
+  - id: PO-VERUS-267
+    description: "Accepted binary64 words have magnitude below infinity, independent of sign, through the first nonfinite word"
+    verus: verification/verus/finite_bits.rs
+    production: crates/vb_core/src/value/finite_bits.rs
+
+  - id: PO-VERUS-268
+    description: "Nested together detection stops at the earliest eligible foreign start, never the join or the outer owner"
+    verus: verification/verus/nested_bounds.rs
+    production: crates/vb_core/src/engine/validate/nested_bounds.rs
+
+  - id: PO-VERUS-269
+    description: "Collect transport: maximal clear suffix excludes even a retained lineage without an entry"
+    verus: verification/verus/transport_guard.rs
+    production: crates/vb_runtime/src/primitives/collect/transport_guard.rs
+
+  - id: PO-VERUS-081
+    description: "Collect pages follow each other without gap or overlap and reach the last item. Resume checks refuse the first changed length or expired time budget"
+    verus: verification/verus/collect_pages.rs
+    production: crates/vb_runtime/src/primitives/collect/page_kernel.rs
+
+  - id: PO-VERUS-082
+    description: "A recovered run keeps the one start of its budget that stands before any work"
+    verus: verification/verus/budget_origin.rs
+    production: crates/vb_runtime/src/recovery/accounting/origin_kernel.rs
+
+  - id: PO-VERUS-083
+    description: "One question ends once, by its own answer or its own timeout"
+    verus: verification/verus/open_boundary.rs
+    production: crates/vb_runtime/src/shard/boundary_kernel.rs
+
+  - id: PO-VERUS-084
+    description: "A shard never holds more runs than its capacity, at rest or out for a step"
+    verus: verification/verus/run_table.rs
+    production: crates/vb_runtime/src/shard/run_table.rs
+
+  - id: PO-VERUS-085
+    description: "A recovered run goes on exactly while its plan needs no limit above the recorded one and its run time is neither zero nor longer"
+    verus: verification/verus/budget_cover.rs
+    production: crates/vb_runtime/src/recovery/full/admission/budget_cover.rs
+
+  - id: PO-VERUS-086
+    description: "The executed count of a rebuilt frame is the number of steps that ran, each once, at every cut of the journal, and a wait counts where it is entered"
+    verus: verification/verus/step_charge.rs
+    production: crates/vb_runtime/src/recovery/full/step_charge.rs
+
+  - id: PO-VERUS-087
+    description: "A recovered action failure goes on only with a step that the plan names for it and that no row says is done, whatever the plan gives as the body of a wrapper. When the rows are a real beginning of the handler's history up to its open question, the answer is that step and not nothing."
+    verus: verification/verus/handler_reach.rs
+    production: crates/vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs
+
+  - id: PO-VERUS-088
+    description: "A failure goes to a handler exactly when a node of the plan names it for that step"
+    verus: verification/verus/wrapped_step.rs
+    production: crates/vb_core/src/engine/action_failure_route/wrapped_step.rs
+
+  - id: PO-VERUS-089
+    description: "The timers of a shard stay in the order of deadline and run, one for each run, none is lost, and the first is the earliest"
+    verus: verification/verus/timer_table.rs
+    production: crates/vb_runtime/src/shard/timer_table.rs
+
+  - id: PO-VERUS-090
+    description: "The attempts of an action that retries without a delay count up one by one, for one step of one run attempt"
+    verus: verification/verus/succession.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs
+
+  - id: PO-VERUS-091
+    description: "A failed ticket is compared with the newest schedule of its step, and no number of retry timers changes its capacity or its key"
+    verus: verification/verus/reschedule_kernel.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs
+
+  - id: PO-VERUS-092
+    description: "Only a store without the marker says that the emergency deny is off; a damaged marker or another version is an error"
+    verus: verification/verus/emergency_deny.rs
+    production: crates/vb_storage/src/journal/emergency_deny/marker.rs
+
+  - id: PO-VERUS-093
+    description: "Every accepted artifact has a larger number than the ones before it, and none has zero"
+    verus: verification/verus/artifact_numbers.rs
+    production: crates/vb_storage/src/journal/artifact_acceptance/numbering.rs
+
+  - id: PO-VERUS-094
+    description: "The retired generation of a run never falls, so a timer that went cannot fire for a later one of the run"
+    verus: verification/verus/generation_floor.rs
+    production: crates/vb_runtime/src/shard/generation_floor.rs
+
+  - id: PO-VERUS-095
+    description: "The lanes in flight are those of the open Together blocks and never more than the limit of the frame"
+    verus: verification/verus/parallel_capacity.rs
+    production: crates/vb_core/src/frame/parallel_capacity.rs
+
+  - id: PO-VERUS-234
+    description: "A mixed sequence passes all command size checks exactly when every payload decodes and fits its own bound"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
+
+  - id: PO-VERUS-237
+    description: "An admitted header has exactly one complete payload cut, never beyond its limit"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
+
+  - id: PO-VERUS-285
+    description: "Every writable prefix remains readable under a no smaller payload cap"
+    verus: verification/verus/payload_bound.rs
+    production: crates/vb_storage/src/payload_bound.rs
+
+  - id: PO-VERUS-286
+    description: "A decoded prefix has valid event identities and only schema-one aliases can pass without exact writer parity"
+    verus: verification/verus/event_parity.rs
+    production: crates/vb_storage/src/event_parity.rs
+
+  - id: PO-VERUS-287
+    description: "Receipt prefixes respect register capacity and replay requires bounded intact matching records"
+    verus: verification/verus/receipt_guard.rs
+    production: crates/vb_storage/src/receipt_guard.rs
+
+  - id: PO-VERUS-288
+    description: "A refused prefix hides all staged entries and successful batches fit their byte ceiling"
+    verus: verification/verus/stage_limit.rs
+    production: crates/vb_storage/src/stage_limit.rs
+
+  - id: PO-VERUS-289
+    description: "Every restored input prefix binds owner and workflow and owned rows additionally retain canonical roots and checkpoint"
+    verus: verification/verus/input_projection.rs
+    production: crates/vb_storage/src/input_projection.rs
+
+  - id: PO-VERUS-290
+    description: "Retry chains strictly advance within register capacity with bounded positive delays and attested checkpoints"
+    verus: verification/verus/ticket_guard.rs
+    production: crates/vb_storage/src/ticket_guard.rs
+
+  - id: PO-VERUS-291
+    description: "Chained policy and manual gate envelopes retain their initial run identity across serialization and decoding"
+    verus: verification/verus/policy_owner.rs
+    production: crates/vb_storage/src/policy_owner.rs
+
+  - id: PO-VERUS-292
+    description: "Repeated admission re-encoding preserves both input binding and policy pin presence"
+    verus: verification/verus/admission_layout.rs
+    production: crates/vb_storage/src/admission_layout.rs
+
+  - id: PO-VERUS-293
+    description: "Legacy and current journal routes agree on shared classes and trailing metadata never changes the latest lifecycle event"
+    verus: verification/verus/event_route.rs
+    production: crates/vb_storage/src/event_route.rs
+
+  - id: PO-VERUS-294
+    description: "Journal decode prefixes prefer stable exact tags, exclude carriers and allow only schema-one legacy fallback"
+    verus: verification/verus/decode_path.rs
+    production: crates/vb_storage/src/decode_path.rs
+
+  - id: PO-VERUS-295
+    description: "Receipt reconciliation restricts ordinary register eligibility without widening scope across grant reissue"
+    verus: verification/verus/register_policy.rs
+    production: crates/vb_storage/src/register_policy.rs
+
+  - id: PO-VERUS-296
+    description: "Sorted action packs give globally unique action lookup within the evidence and side-effect count bounds"
+    verus: verification/verus/pack_list.rs
+    production: crates/vb_storage/src/pack_list.rs
+
+  - id: PO-VERUS-297
+    description: "Direct submission cannot reuse grants and relaxing version checks never broadens the exact grant count"
+    verus: verification/verus/submission_policy.rs
+    production: crates/vb_storage/src/submission_policy.rs
+
+  - id: PO-VERUS-298
+    description: "An accepted chain preserves every link between the requested identity, the declared row and its content witness"
+    verus: verification/verus/row_binding.rs
+    production: crates/vb_storage/src/row_binding.rs
+
+  - id: PO-VERUS-299
+    description: "A nonempty accepted prefix has one owner and stops at the first foreign or unknown kind"
+    verus: verification/verus/magic_owner.rs
+    production: crates/vb_storage/src/magic_owner.rs
+
+  - id: PO-VERUS-200
+    description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
+    verus: verification/verus/storage_submission_identity.rs
+    production: crates/vb_storage/src/inputs/submission/storage_submission_identity.rs
+
+  - id: PO-VERUS-201
+    description: "A submission retry never begins its budget before the recorded origin, including after a clock rollback"
+    verus: verification/verus/submission_origin.rs
+    production: crates/vb_storage/src/inputs/submission/submission_origin.rs
+
+  - id: PO-VERUS-202
+    description: "Scalar and owned input records cannot match a pinned admission from another run or with a different artifact or input digest"
+    verus: verification/verus/admission_binding.rs
+    production: crates/vb_storage/src/inputs/admission_binding.rs
+
+  - id: PO-VERUS-203
+    description: "Live upgrades and downgrades stop at the first major boundary, returning the exact refusal even when migration and replay are both requested"
+    verus: verification/verus/schema_transition.rs
+    production: crates/vb_storage/src/compat/schema_transition.rs
+
+  - id: PO-VERUS-204
+    description: "An empty batch never carries inputs and only a single event or atomic start can retain them"
+    verus: verification/verus/batch_shape.rs
+    production: crates/vb_storage/src/queue/writer/group/batch_shape.rs
+
+  - id: PO-VERUS-205
+    description: "A foreign key stops trimming with the exact number of earlier events in the accepted prefix, excluding the snapshot boundary"
+    verus: verification/verus/trim_scope.rs
+    production: crates/vb_storage/src/keys/trim_scope.rs
+
+  - id: PO-VERUS-206
+    description: "Header and secondary index reads reject another owner before reporting mismatched fields"
+    verus: verification/verus/index_identity.rs
+    production: crates/vb_storage/src/index_identity.rs
+
+  - id: PO-VERUS-207
+    description: "Within one fit class source lookup retains a newest complete matching artifact and requires the same digest binding as direct artifact verification"
+    verus: verification/verus/digest_binding.rs
+    production: crates/vb_storage/src/digest_binding.rs
+
+  - id: PO-VERUS-208
+    description: "Both retained input formats check run and artifact, direct reads add a source check, and admitted reads verify admission"
+    verus: verification/verus/retained_identity.rs
+    production: crates/vb_storage/src/inputs/retained_identity.rs
+
+  - id: PO-VERUS-209
+    description: "No batch of valid keys contains a zero run identifier, across all read and write families"
+    verus: verification/verus/key_guard.rs
+    production: crates/vb_storage/src/keys/key_guard.rs
+
+  - id: PO-VERUS-210
+    description: "Byte three alone is both a known run header and a legal custom index state, unknown header bytes are preserved"
+    verus: verification/verus/status_byte.rs
+    production: crates/vb_storage/src/status_byte.rs
+
+  - id: PO-VERUS-096
+    description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
+
+  - id: PO-VERUS-130
+    description: "Under any order of arming, waiting, deliveries and answers a timer acts at most once, not before its own deadline, and never for an arming that was replaced or removed"
+    verus: verification/verus/timer_fire.rs
+    production: crates/vb_runtime/src/shard/helpers/timer_fire.rs
+
+  - id: PO-VERUS-131
+    description: "An action that keeps failing runs as often as its limit allows at most, and then its failure goes to the handler of the step or ends the run, never both or neither"
+    verus: verification/verus/failure_route.rs
+    production: crates/vb_runtime/src/shard/helpers/failure_route.rs
+
+  - id: PO-VERUS-132
+    description: "The outputs of a run take no more bytes than the tightest limit for each, whatever the workers report about them"
+    verus: verification/verus/completion_fit.rs
+    production: crates/vb_runtime/src/shard/helpers/completion_fit.rs
+
+  - id: PO-VERUS-133
+    description: "Once a secret goes into an action, no chain of accepted results brings out a value that is called free of it"
+    verus: verification/verus/completion_taint.rs
+    production: crates/vb_core/src/value/taint.rs
+
+  - id: PO-VERUS-134
+    description: "A retry checkpoint starts one retry at most, and that retry is the attempt after the one that failed right before it"
+    verus: verification/verus/checkpoint_place.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs
+
+  - id: PO-VERUS-135
+    description: "A gate is settled once at most, by an answer of its own run, not from the future, of the person it was handed to last"
+    verus: verification/verus/gate_answer.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_answer.rs
+
+  - id: PO-VERUS-136
+    description: "A run never has a gate beside a wait or a question, and whatever gates the live rules open are opened again after a crash at any row"
+    verus: verification/verus/gate_pause.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_pause.rs
+
+  - id: PO-VERUS-137
+    description: "A run number is charged once for each life, never while an earlier life is still owned"
+    verus: verification/verus/run_place.rs
+    production: crates/vb_runtime/src/shard/helpers/run_place.rs
+
+  - id: PO-VERUS-138
+    description: "When waiting commands move to another shard, each is in exactly one queue wherever the move stops: all have moved, or both queues have what they had"
+    verus: verification/verus/move_kernel.rs
+    production: crates/vb_runtime/src/shard/types/migration/move_kernel.rs
+
+  - id: PO-VERUS-139
+    description: "A run is activated only from an acceptance, one admission and at most one row of each other kind, numbered from zero without a gap, with a time origin exactly when its budget needs one"
+    verus: verification/verus/prefix_order.rs
+    production: crates/vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs
+
+  - id: PO-VERUS-140
+    description: "An action that has a gate runs only on a grant of that gate, with its approval shown and in the journal exactly once"
+    verus: verification/verus/grant_route.rs
+    production: crates/vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs
+
+  - id: PO-VERUS-141
+    description: "A run that has work is driven after at most as many turns as runs stand before it, whatever the other runs do, and a run at rest is not driven"
+    verus: verification/verus/run_order.rs
+    production: crates/vb_runtime/src/shard/helpers/run_order.rs
+
+  - id: PO-VERUS-142
+    description: "Every retry has a limit that can be read and starts in exactly one way: with its failure, after its timer or through its retry check"
+    verus: verification/verus/retry_rule.rs
+    production: crates/vb_runtime/src/shard/helpers/retry_rule.rs
+
+  - id: PO-VERUS-143
+    description: "A shard is built only with limits that leave a place for a run and at least one step for each tick"
+    verus: verification/verus/capacity.rs
+    production: crates/vb_runtime/src/shard/helpers/capacity.rs
+
+  - id: PO-VERUS-144
+    description: "Every step of an admitted plan has the contract of its own action, and an action whose step has a retry rule of its own does no harm the second time"
+    verus: verification/verus/contract_table.rs
+    production: crates/vb_runtime/src/shard/contract_validation/contract_table.rs
+
+  - id: PO-VERUS-145
+    description: "An outside call that waited at the last restart is not made before it settles, nor are the tries that follow it without another restart, and every other call is let through"
+    verus: verification/verus/call_mode.rs
+    production: crates/vb_runtime/src/shard/helpers/call_mode.rs
+
+  - id: PO-VERUS-146
+    description: "A run that asks again and again takes one answer at most for each question, never one that was meant for an earlier question, and none that its plan has no room for"
+    verus: verification/verus/ask_reply.rs
+    production: crates/vb_runtime/src/shard/helpers/ask_reply.rs
+
+  - id: PO-VERUS-147
+    description: "A watcher never sees the result of a run when anything that went into it came from a secret"
+    verus: verification/verus/completion_view.rs
+    production: crates/vb_runtime/src/runtime/completion_observation/shown.rs
+
+  - id: PO-VERUS-148
+    description: "An approval that was given before a retry of the run never lets an action of the retry run"
+    verus: verification/verus/gate_binding.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_binding.rs
+
+  - id: PO-VERUS-160
+    description: "A history gets a row only where it ends, and never more rows than one start reads"
+    verus: verification/verus/append_place.rs
+    production: crates/vb_storage/src/journal/append_place.rs
+
+  - id: PO-VERUS-161
+    description: "A run that is served always has room in its history for its ending"
+    verus: verification/verus/history_room.rs
+    production: crates/vb_runtime/src/shard/history_room.rs
+
+evidence_schema:
+  kind: ProofEvidence
+  bead: string
+  commit: string
+  obligations:
+    - id: string
+      status: pass | fail | waived | deferred
+      level: L0 | L1 | L2 | L3 | L4 | L5 | L6
+      commands:
+        - string
+      log: string
+  remaining_assumptions:
+    - string
+  verified:
+    taint_lattice: deductively_verified | property_tested | fuzzed | externally_assumed
+    step_state: deductively_verified | bounded_model_checked | property_tested
+    resource_budget: deductively_verified | bounded_model_checked | property_tested
+    ipc_decoder: fuzzed_and_bounded_model_checked | bounded_model_checked | fuzzed
+    generated_parity: differentially_tested | property_tested
+    replay_safety: model_checked_and_crash_lab_evidenced | model_checked | fuzzed
+    fjall_durability: externally_assumed_with_strict_fsync_boundary | operationally_evidenced
+
+proof_matrix:
+  vb_core::ids:
+    proof_strategy: "Kani + Verus. Prove checked conversion, checked indexing, no unchecked arithmetic/casts."
+    primary_level: L3
+    secondary_level: L4
+  vb_core::value:
+    proof_strategy: "Verus/Kani for taint lattice, ConstValue total mapping, handle validity. Tests for FiniteF64."
+    primary_level: L4
+    secondary_level: L3
+  vb_core::frame:
+    proof_strategy: "Verus for step-state transitions and slot bounds. Kani for StepBudget."
+    primary_level: L4
+    secondary_level: L3
+  vb_core::engine:
+    proof_strategy: "Reference model + differential tests first. Verus only for small nodes: Nop, SetConst, Copy, Finish, ChooseSlot."
+    primary_level: L2
+    secondary_level: L4
+  vb_expr:
+    proof_strategy: "Property tests and differential tests: AST interpreter vs bytecode. Kani for stack-depth arithmetic and overflow. Fuzz arbitrary expression bytes."
+    primary_level: L2
+    secondary_level: L3
+  vb_yaml:
+    proof_strategy: "Fuzz + golden diagnostics. Do not try full formal parser proof. Prove 'no panic, typed failure, no forbidden YAML accepted'."
+    primary_level: L2
+    secondary_level: L1
+  vb_validate:
+    proof_strategy: "Property tests over generated ASTs. Verus for small validators if extracted into pure kernels."
+    primary_level: L1
+    secondary_level: L4
+  vb_compile:
+    proof_strategy: "Differential tests: YAML → AST → IR → reference model. Verus/Kani for WholeWorkflowBudget arithmetic."
+    primary_level: L2
+    secondary_level: L4
+  vb_storage:
+    proof_strategy: "Kani for envelope header decode, length checks, sequence arithmetic. Fuzz records. Crash-lab for journal/recovery semantics."
+    primary_level: L3
+    secondary_level: L2
+  vb_runtime:
+    proof_strategy: "TLA+/PlusCal model for journal/recovery/action ordering. Loom for shard queue/cancel/action-completion races. Differential tests against reference engine."
+    primary_level: L3
+    secondary_level: L2
+  vb_ipc:
+    proof_strategy: "Kani + fuzz. The key property is 'reject before allocation'."
+    primary_level: L3
+    secondary_level: L2
+  vb_ui_model:
+    proof_strategy: "Schema tests, redaction tests, bounded-list tests."
+    primary_level: L1
+    secondary_level: L0
+  vb_ui_makepad:
+    proof_strategy: "Snapshot, overlap, redaction, no-runtime-core dependency gates. Formal proof is not worth it here."
+    primary_level: L0
+    secondary_level: L1
+  supply_chain:
+    proof_strategy: "cargo audit, cargo deny, cargo vet, cargo geiger, dependency-scope beads."
+    primary_level: L0
+    secondary_level: L6
