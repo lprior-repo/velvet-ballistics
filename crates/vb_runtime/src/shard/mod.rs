@@ -18,12 +18,14 @@ pub(crate) mod journal_ledger;
 pub mod lifecycle;
 pub(crate) mod queue_depth;
 mod resume_decision;
+#[cfg(kani)]
+pub(crate) use resume_decision::{ResumeDecision, resume_decision};
 pub(crate) mod run_failure;
 pub(crate) mod run_limits;
 pub(crate) mod run_table;
 mod secrets;
 pub mod snapshot;
-#[cfg(test)]
+#[cfg(any(test, kani))]
 pub(crate) mod tests;
 pub(crate) mod ticket_kernel;
 mod timer_authority;
