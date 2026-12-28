@@ -1,6 +1,6 @@
 crate	harness	seconds	stubbing	solver
 vb_compile	idempotency_gate_parity::idempotency_gate_parity	52.495	no	default
-vb_core	action::retry::retry_boundaries	319.96	no	default
+vb_core	action::retry::retry_boundaries	0.118	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_add_budget_overflow	2.142	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_sub_budget_underflow	10.749	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_max_times_two_overflow	301.44	no	default
