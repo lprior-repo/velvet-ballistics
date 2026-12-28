@@ -453,6 +453,7 @@ vb_storage	kani_hydrate_proofs::kani_seq_after_true	2.488	no	default
 vb_storage	kani_postcard_envelope_wire::kani_harness_bad_magic_no_allocation	8.206	no	default
 vb_storage	kani_postcard_envelope_wire::kani_harness_crc_before_digest	318.988	no	default
 vb_storage	kani_postcard_envelope_wire::kani_harness_payload_len_bounds	4.578	no	default
+vb_storage	kani_postcard_envelope_wire::kani_harness_storage_decode_order	19.699	no	default
 vb_storage	kani_record_crc::kani_record_crc_accepts_matching	31.149	yes	default
 vb_storage	kani_record_crc::kani_record_crc_all_ones_header	30.68	yes	default
 vb_storage	kani_record_crc::kani_record_crc_detects_single_bit_flip	90.393	yes	default

@@ -2,7 +2,8 @@
 #![cfg(kani)]
 
 use crate::codec::header::{
-    decode_record_header, decode_with_checksum, validate_header_lengths, validate_magic_and_schema,
+    decode_with_checksum, validate_header_fields, validate_header_lengths,
+    validate_magic_and_schema,
 };
 use crate::constants::{
     CRC_OFFSET, CURRENT_SCHEMA_VERSION, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
@@ -54,50 +55,45 @@ fn kani_harness_payload_len_bounds() {
     }
 }
 
-// The 56-byte CRC input splits into at most seven leading bytes,
-// seven aligned u64 words and seven trailing bytes. Each loop
-// needs at most seven visits plus its exit check.
-// Kani #2. Select software CRC32C without executing CPUID assembly.
+// The structural gate is shared with decode_record_header. The next proof
+// checks the CRC stage and the native caller checks both stages together.
 #[kani::proof]
-#[cfg_attr(
-    target_arch = "x86_64",
-    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
-)]
-#[kani::unwind(8)]
+#[kani::unwind(1)]
 fn kani_harness_storage_decode_order() {
-    let size: u32 = kani::any();
-    let mut header = journal_header(size);
     let magic: u32 = kani::any();
-    header[..4].copy_from_slice(&magic.to_le_bytes());
-    let result = decode_record_header(
-        &header,
-        MAGIC_JOURNAL_EVENT,
-        MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    );
+    let size: u32 = kani::any();
+    let limit: u32 = kani::any();
+    let header = crate::types::RecordHeader {
+        magic,
+        schema_version: CURRENT_SCHEMA_VERSION,
+        record_kind: RecordKind::RunAccepted.id(),
+        header_len: RECORD_HEADER_LEN,
+        payload_len: size,
+        sequence: kani::any(),
+        payload_digest: kani::any(),
+        header_checksum: kani::any(),
+    };
+    let checked = ManuallyDrop::new(validate_header_fields(&header, MAGIC_JOURNAL_EVENT, limit));
     if magic != MAGIC_JOURNAL_EVENT {
-        assert!(matches!(result, Err(JournalError::BadMagic {found}) if found == magic));
-    } else if size > MAX_JOURNAL_EVENT_PAYLOAD_BYTES {
+        assert!(matches!(*checked, Err(JournalError::BadMagic { found }) if found == magic));
+    } else if size > limit {
         assert!(
-            matches!(result, Err(JournalError::PayloadTooLarge { len, max: MAX_JOURNAL_EVENT_PAYLOAD_BYTES }) if len == size)
+            matches!(*checked, Err(JournalError::PayloadTooLarge {len,max}) if len == size && max == limit)
         );
     } else {
-        assert!(matches!(
-            result,
-            Ok(_) | Err(JournalError::HeaderChecksumMismatch)
-        ));
+        assert!(checked.is_ok());
     }
-    kani::cover!(result.is_ok(), "decode succeeds");
     kani::cover!(
-        matches!(result, Err(JournalError::BadMagic { .. })),
-        "BadMagic error"
+        size > limit && magic != MAGIC_JOURNAL_EVENT,
+        "magic takes precedence over oversize"
     );
     kani::cover!(
-        matches!(result, Err(JournalError::PayloadTooLarge { .. })),
-        "PayloadTooLarge error"
+        matches!(*checked, Err(JournalError::PayloadTooLarge { .. })),
+        "payload limit"
     );
     kani::cover!(
-        matches!(result, Err(JournalError::HeaderChecksumMismatch)),
-        "HeaderChecksumMismatch error"
+        checked.is_ok() && size == limit,
+        "exact fit proceeds to CRC"
     );
 }
 

@@ -40,13 +40,22 @@ pub(crate) fn decode_with_checksum(
 ) -> Result<RecordHeader, JournalError> {
     let header = record_header_bytes(header)?;
     let decoded = decode_record_header_unchecked_len(header)?;
-    validate_magic_and_schema(decoded.magic, expected_magic, decoded.schema_version)?;
-    validate_known_kind(decoded.record_kind)?;
-    validate_kind_family(decoded.magic, decoded.record_kind)?;
-    validate_header_lengths(decoded.header_len, decoded.payload_len, max_payload_len)?;
+    validate_header_fields(&decoded, expected_magic, max_payload_len)?;
     let calculated = checksum(header_prefix_for_crc(header)?);
     validate_header_checksum(calculated, decoded.header_checksum)?;
     Ok(decoded)
+}
+
+// Preserve the first structural error. CRC work is only valid after admission.
+pub(crate) fn validate_header_fields(
+    decoded: &RecordHeader,
+    expected_magic: u32,
+    max_payload_len: u32,
+) -> Result<(), JournalError> {
+    validate_magic_and_schema(decoded.magic, expected_magic, decoded.schema_version)?;
+    validate_known_kind(decoded.record_kind)?;
+    validate_kind_family(decoded.magic, decoded.record_kind)?;
+    validate_header_lengths(decoded.header_len, decoded.payload_len, max_payload_len)
 }
 
 pub(crate) fn validate_header_checksum(calculated: u32, stored: u32) -> Result<(), JournalError> {

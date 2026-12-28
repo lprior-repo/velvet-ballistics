@@ -8,6 +8,49 @@ use vb_core::RunId;
 use crate::codec::validation::{is_known_record_kind, validate_kind_family};
 
 #[test]
+fn journal_header_reports_first_wire_error() -> Result<(), JournalError> {
+    let header = encode_record_header(
+        MAGIC_JOURNAL_EVENT,
+        RecordKind::RunAccepted,
+        0x0102_0304_0506_0708,
+        b"abc",
+        3,
+    )?;
+    let decode = |bytes: &[u8], max| decode_record_header(bytes, MAGIC_JOURNAL_EVENT, max);
+    for cut in 0..RECORD_HEADER_BYTES {
+        assert!(matches!(
+            decode(&header[..cut], 0),
+            Err(JournalError::UnexpectedEof)
+        ));
+    }
+    let parsed = decode(&header, 3)?;
+    assert_eq!(parsed.magic, MAGIC_JOURNAL_EVENT);
+    assert_eq!(parsed.schema_version, CURRENT_SCHEMA_VERSION);
+    assert_eq!(parsed.record_kind, RecordKind::RunAccepted.id());
+    assert_eq!(parsed.header_len, RECORD_HEADER_LEN);
+    assert_eq!(parsed.sequence, 0x0102_0304_0506_0708);
+    assert_eq!(parsed.payload_len, 3);
+    assert_eq!(parsed.payload_digest, *blake3::hash(b"abc").as_bytes());
+
+    let mut damaged = header;
+    damaged[CRC_OFFSET] ^= 1;
+    assert!(matches!(
+        decode(&damaged, 3),
+        Err(JournalError::HeaderChecksumMismatch)
+    ));
+    assert!(matches!(
+        decode(&damaged, 2),
+        Err(JournalError::PayloadTooLarge { len: 3, max: 2 })
+    ));
+    damaged[..4].copy_from_slice(&0_u32.to_le_bytes());
+    assert!(matches!(
+        decode(&damaged, 2),
+        Err(JournalError::BadMagic { found: 0 })
+    ));
+    Ok(())
+}
+
+#[test]
 fn every_sequence_digest_and_checksum_bit_is_checked() -> Result<(), JournalError> {
     for sequence in [0, u64::MAX] {
         let header = encode_record_header(
