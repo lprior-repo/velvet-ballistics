@@ -210,8 +210,8 @@ vb_core	crates/vb_core/src/verification/kani/kani_idempotency_gates.rs	verify_id
 vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_multiple_slots_sequential	RunFrame::read_slot	timeout	1818.89				600s timeout; retry with 1800s limit
 vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_read_slot_in_bounds	RunFrame::read_slot	pass	1686.36	3611.1	report empty cell as out of bounds	yes	Shared witness: read_slot_no_panic
 vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_read_slot_out_of_bounds	RunFrame::read_slot	pass	293.88	734.1	report empty cell as out of bounds	yes	Shared witness: read_slot_no_panic
-vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_slot_idx_valid	SlotIdx::{new,get}	pass	107.64	638.5	force constructor and getter to zero separately	yes	—
-vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_step_idx_valid	StepIdx::{new,get}	pass	161.62	637.8	force constructor and getter to zero separately	yes	—
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_slot_idx_valid	SlotIdx::{new,get}	pass	0.02	641.5	offset numeric_id getter by one	yes	Kani 0.69 self-kill: kani_index_access::kani_slot_idx_valid assertion L91 (batch RSS)
+vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_step_idx_valid	StepIdx::{new,get}	pass	0.02	641.5	offset numeric_id getter by one	yes	Kani 0.69 self-kill: kani_index_access::kani_step_idx_valid assertion L84 (batch RSS)
 vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_write_slot_in_bounds	RunFrame::write_slot	pass	592.29	2520.7	return success without storing	yes	Shared witness: write_slot_no_panic
 vb_core	crates/vb_core/src/verification/kani/kani_index_access.rs	kani_write_slot_out_of_bounds	RunFrame::write_slot	pass	239.98	733.0	return success without storing	yes	Shared witness: write_slot_no_panic
 vb_core	crates/vb_core/src/verification/kani/kani_parallel_in_flight.rs	kani_parallel_in_flight_lifecycle	sub_parallel_in_flight	timeout	1820.29				600s timeout; retry with 1800s limit
