@@ -125,9 +125,7 @@ impl<'a, W: Write> Scanner<'a, W> {
         writeln!(
             self.out,
             "ScanSummary|hot_roots=vb_core,vb_runtime,vb_storage,vb_ipc|classified={}|violations={}|justified={}",
-            self.classified,
-            failures,
-            self.justified
+            self.classified, failures, self.justified
         )?;
         self.out.flush()?;
         Ok(if failures == 0 { 0 } else { 2 })

@@ -485,8 +485,7 @@ fn missing_src_root_fails_when_crate_directory_exists()
 }
 
 #[test]
-fn unused_allowance_is_reported_and_fails()
--> std::result::Result<(), Box<dyn std::error::Error>> {
+fn unused_allowance_is_reported_and_fails() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let fixture = Fixture::new("unused-allow")?;
     let rel = "crates/vb_core/src/types.rs";
     fixture.file(rel, b"HashMap")?;
