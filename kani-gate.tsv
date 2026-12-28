@@ -261,12 +261,12 @@ vb_expr	expr_proofs::bytecode::verify_push_constant_never_panics	9.83	no	default
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds	146.59	no	default
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_zero_returns_non_finite_float	287.35	no	default
 vb_expr	expr_proofs::f64_div::kani_i64_div_by_zero_returns_division_by_zero	22.47	no	default
-vb_expr	expr_proofs::f64_ops::kani_f64_add_preserves_finiteness	93.9	no	default
+vb_expr	expr_proofs::f64_ops::kani_f64_add_preserves_finiteness	11.14	no	default
 vb_expr	expr_proofs::f64_ops::kani_f64_mul_preserves_finiteness	290.41	no	default
 vb_expr	expr_proofs::f64_ops::kani_f64_neg_preserves_finiteness	9.45	no	default
 vb_expr	expr_proofs::f64_ops::kani_f64_sub_preserves_finiteness	124.16	no	default
 vb_expr	expr_proofs::scalar_ops::verify_div_remaining_operand_pairs	79.0	no	default
-vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_add_never_panics	108.15	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_add_never_panics	7.64	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_and_never_panics	3.27	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_cmp_never_panics	33.38	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_div_never_panics	227.78	no	z3
