@@ -1,22 +1,21 @@
 //! Tests that keep every assertion and still check less: they end early, run on less, or hide
 //! a lost assertion behind a copy that nothing calls.
 use super::check_test_integrity_fixture::{Fixture, expect_findings, report_failure};
+use super::check_test_integrity_moved_cases;
 
-const SUITE: &str = "crates/workspace_tests/tests/behavior.rs";
-const OTHER: &str = "crates/workspace_tests/tests/other.rs";
-const INLINE: &str = "crates/vb_runtime/src/shard/lease.rs";
-const ROWS: &str = "crates/vb_runtime/tests/fixtures/delayed_retry.txt";
+pub(crate) const SUITE: &str = "crates/workspace_tests/tests/behavior.rs";
+pub(crate) const OTHER: &str = "crates/workspace_tests/tests/other.rs";
 
-type Files = &'static [(&'static str, &'static str)];
+pub(crate) type Files = &'static [(&'static str, &'static str)];
 
-struct Case {
+pub(crate) struct Case {
     label: &'static str,
     before: Files,
     after: Files,
     findings: &'static [(&'static str, &'static str)],
 }
 
-const fn case(
+pub(crate) const fn case(
     label: &'static str,
     before: Files,
     after: Files,
@@ -50,13 +49,6 @@ const LISTED: Files = &[(
     SUITE,
     "#[test]\nfn behavior() { let bad = all().filter(|one| one.is_bad()); assert_eq!(bad.count(), 0); }\n",
 )];
-const PAIR: Files = &[
-    (
-        SUITE,
-        "#[test]\nfn behavior() { assert!(done()); assert_eq!(state(), 4); }\n",
-    ),
-    (OTHER, "#[test]\nfn other() { assert_eq!(depth(), 1); }\n"),
-];
 const SKIPPED: &[(&str, &str)] = &[("SkippedTest", SUITE)];
 const NARROWED: &[(&str, &str)] = &[("NarrowedInput", SUITE)];
 
@@ -211,73 +203,13 @@ const CASES: &[Case] = &[
         )],
         NARROWED,
     ),
-    case(
-        "fixture-cut",
-        &[(ROWS, "a 1\nb 2\nc 3\n")],
-        &[(ROWS, "a 1\nb 2\nb 2\n")],
-        &[("ShrunkFixture", ROWS)],
-    ),
-    case(
-        "fixture-grown",
-        &[(ROWS, "a 1\nb 2\n")],
-        &[(ROWS, "a 2\nb 2\nc 3\n")],
-        &[],
-    ),
-    case(
-        "range-in-production",
-        &[(
-            INLINE,
-            "fn f() { for n in 0..4 { g(n); } }\n#[cfg(test)]\nmod checks { #[test] fn t() { assert!(ok()); } }\n",
-        )],
-        &[(
-            INLINE,
-            "fn f() -> R { if done() { return Ok(()); } for n in 0..2 { g(n); } Ok(()) }\n#[cfg(test)]\nmod checks { #[test] fn t() { assert!(ok()); } }\n",
-        )],
-        &[],
-    ),
-    case(
-        "moved-to-a-dead-helper",
-        PAIR,
-        &[
-            (
-                SUITE,
-                "#[test]\nfn behavior() { assert_eq!(state(), 4); }\n",
-            ),
-            (
-                OTHER,
-                "#[test]\nfn other() { assert_eq!(depth(), 1); }\nfn unused() { deeper(); }\nfn deeper() { assert!(done()); }\n",
-            ),
-        ],
-        &[("RemovedAssertion", SUITE)],
-    ),
-    case(
-        "moved-to-a-dead-helper-beside-it",
-        PAIR,
-        &[(
-            SUITE,
-            "use helpers::unused;\n#[test]\nfn behavior() { assert_eq!(state(), 4); }\nfn unused() { assert!(done()); }\n",
-        )],
-        &[("RemovedAssertion", SUITE)],
-    ),
-    case(
-        "moved-to-a-helper-that-a-test-calls",
-        PAIR,
-        &[
-            (
-                SUITE,
-                "#[test]\nfn behavior() { helpers::settled(); assert_eq!(state(), 4); }\n",
-            ),
-            (
-                "crates/workspace_tests/tests/support/helpers.rs",
-                "pub fn settled() { deeper(); }\nfn deeper() { assert!(done()); }\n",
-            ),
-        ],
-        &[],
-    ),
 ];
 
 pub(crate) fn run_weaker_cases() -> bool {
-    CASES.iter().fold(true, |all, case| run(case) && all)
+    CASES
+        .iter()
+        .chain(check_test_integrity_moved_cases::CASES)
+        .fold(true, |all, case| run(case) && all)
 }
 
 fn run(case: &Case) -> bool {

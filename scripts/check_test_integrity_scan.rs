@@ -2,7 +2,8 @@ use super::check_test_integrity_commands::git_output_bytes;
 use super::check_test_integrity_deletion::deletion_findings;
 use super::check_test_integrity_diff::{base_file_bytes, current_file_bytes, path_diff_bytes};
 use super::check_test_integrity_paths::{
-    has_compile_only, has_exact_assertion, has_test_decl, has_weak_assertion, is_test_path,
+    has_compile_only, has_exact_assertion, has_test_decl, has_weak_assertion, is_prose,
+    is_test_path,
 };
 use super::check_test_integrity_skip::{SkipRule, hunk_start};
 use super::{ChangedEntry, Finding, RenamePair, Vcs};
@@ -105,6 +106,9 @@ pub(crate) fn scan_changed_entry(
     } else {
         entry.new_path.as_str()
     };
+    if is_prose(path) {
+        return Ok(Vec::new());
+    }
     let is_test = is_test_path(path);
 
     let base_bytes = if entry.status == b'A' {

@@ -232,3 +232,8 @@ pub(crate) fn has_compile_only(text: &str) -> bool {
         .iter()
         .any(|needle| lower.contains(needle))
 }
+
+/// A review or a table about tests. No tool compiles it, so what it quotes is no test.
+pub(crate) fn is_prose(path: &str) -> bool {
+    path.starts_with("docs/") && (path.ends_with(".md") || path.ends_with(".tsv"))
+}

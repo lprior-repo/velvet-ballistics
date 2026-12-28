@@ -1,11 +1,11 @@
 # Removed and changed tests on branch fix/U: the author's reasons
 
-Written by the author of the changes. It is **not** an independent review, so no ledger row points at it yet.
-A reviewer who agrees with an entry prints the rows and adds them to `scripts/test-integrity-justifications.tsv`:
+Written by the author of the changes. It is **not** an independent review, so no ledger row points at it.
+The independent review is `rv4-test-integrity-findings.tsv`: the reviewer RV4 judged every finding on d69c066e7 from the diff.
+The ledger rows with RV4 in the last column point at that file. They name file contents, so a file that changed
+after the review has no row. A reviewer who agrees with such a finding prints its row with
 
-    target/gate-tools/check-test-integrity --propose docs/reviews/gates-able-to-fail-test-integrity.md BEAD
-
-The rows name file contents, so print them after the last merge.
+    bash scripts/check-test-integrity.sh --propose REVIEW BEAD
 
 ## Files no build compiled
 

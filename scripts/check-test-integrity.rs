@@ -93,6 +93,7 @@ mod check_test_integrity_functions;
 mod check_test_integrity_inputs;
 mod check_test_integrity_justification_tests;
 mod check_test_integrity_justifications;
+mod check_test_integrity_moved_cases;
 mod check_test_integrity_paths;
 mod check_test_integrity_propose;
 mod check_test_integrity_reach;
