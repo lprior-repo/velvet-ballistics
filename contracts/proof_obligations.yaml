@@ -1304,6 +1304,11 @@ verus_registry:
     verus: verification/verus/row_binding.rs
     production: crates/vb_storage/src/row_binding.rs
 
+  - id: PO-VERUS-299
+    description: "A nonempty accepted prefix has one owner and stops at the first foreign or unknown kind"
+    verus: verification/verus/magic_owner.rs
+    production: crates/vb_storage/src/magic_owner.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs

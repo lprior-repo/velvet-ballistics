@@ -49,6 +49,7 @@ pub mod journal;
 #[cfg(all(kani, feature = "legacy-kani"))]
 #[path = "verification/kani/kani_codec.rs"]
 pub mod kani_codec;
+mod magic_owner;
 mod pack_list;
 mod payload_bound;
 mod policy_owner;

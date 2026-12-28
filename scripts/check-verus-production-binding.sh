@@ -174,6 +174,7 @@ verify_kernel register_policy vb_storage/src/lib.rs vb_storage/src/register_poli
 verify_kernel pack_list vb_storage/src/lib.rs vb_storage/src/pack_list.rs pack_list::populated pack_list::ordered pack_list::complete pack_list::envelope unique
 verify_kernel submission_policy vb_storage/src/lib.rs vb_storage/src/submission_policy.rs submission_policy::exact_grants submission_policy::requirement authorize_prefix
 verify_kernel row_binding vb_storage/src/lib.rs vb_storage/src/row_binding.rs row_binding::bound verify_chain
+verify_kernel magic_owner vb_storage/src/lib.rs vb_storage/src/magic_owner.rs magic_owner::accepts family_prefix
 verify_kernel digest_binding vb_storage/src/lib.rs vb_storage/src/digest_binding.rs digest_binding::newer digest_binding::candidate digest_binding::bound_artifact newest
 verify_kernel index_identity vb_storage/src/lib.rs vb_storage/src/index_identity.rs index_identity::same_owner index_identity::same_field index_identity::identify consistent_prefix
 verify_kernel trim_scope vb_storage/src/keys/mod.rs vb_storage/src/keys/trim_scope.rs trim_scope::owns_key trim_scope::before_snapshot trim_scope::count_event scan
