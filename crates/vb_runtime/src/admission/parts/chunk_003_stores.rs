@@ -31,6 +31,16 @@ pub trait AcceptedArtifactStore: Send + Sync {
         &self,
         artifact_digest: WorkflowDigest,
     ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError>;
+
+    /// The artifact that a run under `policy` is admitted with. `digest` may name the
+    /// workflow, and a workflow has one artifact for each policy it was accepted under.
+    fn load_artifact_for_admission(
+        &self,
+        digest: WorkflowDigest,
+        _policy: RuntimePolicy,
+    ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
+        self.load_accepted_artifact(digest)
+    }
 }
 
 impl AcceptedArtifactStore for AlwaysPresentArtifactStore {
@@ -130,15 +140,19 @@ impl StorageArtifactStore {
     fn load_compiled_ir_payload(
         &self,
         artifact_digest: WorkflowDigest,
+        policy: Option<RuntimePolicy>,
     ) -> Result<Vec<u8>, ArtifactEnvelopeError> {
         let refused = |error| unreadable_artifact(artifact_digest, error);
         let direct = self.journal.compiled_ir(artifact_digest).map_err(refused)?;
         let record = match direct {
             Some(record) => Some(record),
-            None => self
-                .journal
-                .compiled_ir_for_source_digest(artifact_digest)
-                .map_err(refused)?,
+            None => match policy {
+                Some(policy) => self
+                    .journal
+                    .compiled_ir_accepted_under(artifact_digest, policy),
+                None => self.journal.compiled_ir_for_source_digest(artifact_digest),
+            }
+            .map_err(refused)?,
         };
         record
             .map(|record| record.ir)
@@ -180,7 +194,25 @@ impl AcceptedArtifactStore for StorageArtifactStore {
         &self,
         artifact_digest: WorkflowDigest,
     ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
-        let payload = self.load_compiled_ir_payload(artifact_digest)?;
+        self.load_checked(artifact_digest, None)
+    }
+
+    fn load_artifact_for_admission(
+        &self,
+        digest: WorkflowDigest,
+        policy: RuntimePolicy,
+    ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
+        self.load_checked(digest, Some(policy))
+    }
+}
+
+impl StorageArtifactStore {
+    fn load_checked(
+        &self,
+        artifact_digest: WorkflowDigest,
+        policy: Option<RuntimePolicy>,
+    ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
+        let payload = self.load_compiled_ir_payload(artifact_digest, policy)?;
         let (artifact, trailing): (vb_storage::admission::AcceptedArtifact, &[u8]) =
             postcard::take_from_bytes(&payload)
                 .map_err(|_decode_err| ArtifactEnvelopeError::PostcardDecodeFailed)?;
