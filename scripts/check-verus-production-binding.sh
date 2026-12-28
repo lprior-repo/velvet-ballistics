@@ -160,7 +160,7 @@ pinned=()
 verify_kernel poll_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/poll_policy.rs poll_policy::mode poll_policy::earlier poll_policy::replace earliest turn
 verify_kernel submit_policy vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/submit_policy.rs submit_policy::accepts stages
 verify_kernel answer_ticket vb_ipc/src/server/mod.rs vb_ipc/src/server/answer_ticket.rs answer_ticket::valid answer_ticket::step answer_ticket::decode no_alias
-verify_kernel projection_policy vb_http/src/lib.rs vb_http/src/projection_policy.rs projection_policy::select first_json
+verify_kernel projection_policy vb_http/src/lib.rs vb_http/src/projection_policy.rs projection_policy::select first_json projection_policy::countable project
 verify_kernel limit_policy vb_http/src/lib.rs vb_http/src/limit_policy.rs limit_policy::bounded limit_policy::deadline configuration limit_policy::on_time expiry limit_policy::fits capture
 verify_kernel origin_policy vb_http/src/transport.rs vb_http/src/transport/origin_policy.rs origin_policy::permits retries
 verify_kernel flag_policy vb_ipc/src/lib.rs vb_ipc/src/flag_policy.rs flag_policy::classify accepted_prefix

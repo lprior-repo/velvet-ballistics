@@ -29,4 +29,19 @@ fn first_json(responses: &[(u16, bool)]) -> (at: usize)
     }
     i
 }
+
+/// The projection pipeline cannot confuse a valid zero count with a
+/// refusal. Any produced value belongs to this response and is unchanged.
+fn project(status: u16, json: bool, decoded: Option<i64>) -> (out: Option<i64>)
+    ensures
+        (out is Some) == (status == 200 && json && decoded is Some && decoded->0 >= 0),
+        out is Some ==> out == decoded,
+{
+    match (projection_policy::select(status, json), decoded) {
+        (Projection::Decode, Some(value)) => {
+            if projection_policy::countable(value) { Some(value) } else { None }
+        }
+        _ => None,
+    }
+}
 }

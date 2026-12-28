@@ -1154,6 +1154,11 @@ verus_registry:
     verus: verification/verus/poll_policy.rs
     production: crates/vb_ipc/src/server/poll_policy.rs
 
+  - id: PO-VERUS-241
+    description: "A workflow count exists only for a JSON 200 with a nonnegative decoded integer, preserving zero exactly"
+    verus: verification/verus/projection_policy.rs
+    production: crates/vb_http/src/projection_policy.rs
+
   - id: PO-VERUS-075
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs

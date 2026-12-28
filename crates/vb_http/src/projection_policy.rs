@@ -24,3 +24,9 @@ pub(crate) const fn select(status: u16, json: bool) -> Projection {
         Projection::Decode
     }
 }
+
+/// Zero workflows is a successful observation, not a missing value.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (0 <= value)))]
+pub(crate) const fn countable(value: i64) -> bool {
+    value >= 0
+}
