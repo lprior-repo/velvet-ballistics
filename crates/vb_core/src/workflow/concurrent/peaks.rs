@@ -164,11 +164,11 @@ fn group_count(
         }
         GroupMode::TogetherOrdered | GroupMode::FirstSuccess => {
             lane_peaks.iter().try_fold(0u64, |acc, p| {
-                acc.checked_add(u64::from(p.groups)).ok_or(overflow(owner))
+                super::peak_policy::accumulate(acc, u64::from(p.groups)).ok_or(overflow(owner))
             })
         }
     }?;
-    let total = payload.checked_add(1).ok_or(overflow(owner))?;
+    let total = super::peak_policy::accumulate(payload, 1).ok_or(overflow(owner))?;
     u16::try_from(total).map_err(|_| PeakError::GroupOverflow {
         owner,
         actual: total,

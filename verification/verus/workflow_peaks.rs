@@ -22,4 +22,21 @@ pub fn root_once(seen: bool) -> (valid: (bool, bool))
 {
     (peak_policy::accounted(seen, false), peak_policy::accounted(seen, true))
 }
+// The parent costs one unit. Charging it before or after a lane cannot
+// change either the answer or whether the representation overflows.
+pub fn parent_charge(base: u64, lane: u64) -> (out: (Option<u64>, Option<u64>))
+    ensures out.0 == out.1,
+        out.0.is_some() == (base + lane + 1 <= u64::MAX),
+{
+    let first = match peak_policy::accumulate(base, 1) {
+        Some(v) => peak_policy::accumulate(v, lane),
+        None => None,
+    };
+    let last = match peak_policy::accumulate(base, lane) {
+        Some(v) => peak_policy::accumulate(v, 1),
+        None => None,
+    };
+    (first, last)
+}
+
 } // verus!

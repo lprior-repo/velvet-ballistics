@@ -66,7 +66,7 @@ fn foreach_peak(
     let product = effective
         .checked_mul(u64::from(child))
         .ok_or(overflow(owner))?;
-    let total = product.checked_add(1).ok_or(overflow(owner))?;
+    let total = super::peak_policy::accumulate(product, 1).ok_or(overflow(owner))?;
     finish(owner, total)
 }
 
@@ -88,7 +88,7 @@ fn branches_peak(
     })?;
     check_fanout(owner, count, max)?;
     let total = peaks.iter().try_fold(1u64, |acc, p| {
-        acc.checked_add(u64::from(*p)).ok_or(overflow(owner))
+        super::peak_policy::accumulate(acc, u64::from(*p)).ok_or(overflow(owner))
     })?;
     finish(owner, total)
 }

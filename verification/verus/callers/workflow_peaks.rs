@@ -1,4 +1,4 @@
-const CALLS: [&str; 3] = ["peak_policy::effective", "peak_policy::peak", "peak_policy::accounted"];
+const CALLS: [&str; 4] = ["peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "peak_policy::accumulate"];
 
 #[path = "crates/vb_core/src/workflow/concurrent/analyze.rs"]
 mod analyze {
@@ -37,7 +37,29 @@ fn foreach_peak(
     let product = effective
         .checked_mul(u64::from(child))
         .ok_or(overflow(owner))?;
-    let total = product.checked_add(1).ok_or(overflow(owner))?;
+    let total = super::peak_policy::accumulate(product, 1).ok_or(overflow(owner))?;
+    finish(owner, total)
+}
+fn branches_peak(
+    owner: StepIdx,
+    branches: &[StepIdx],
+    peaks: &[u16],
+    max: u16,
+) -> Result<u16, FrameBoundError> {
+    if branches.is_empty() || branches.len() != peaks.len() {
+        return Err(FrameBoundError::InvalidShape { owner });
+    }
+    if peaks.contains(&0) {
+        return Err(FrameBoundError::InvalidShape { owner });
+    }
+    let count = u64::try_from(branches.len()).map_err(|_| FrameBoundError::CountOverflow {
+        owner,
+        actual: u64::MAX,
+    })?;
+    check_fanout(owner, count, max)?;
+    let total = peaks.iter().try_fold(1u64, |acc, p| {
+        super::peak_policy::accumulate(acc, u64::from(*p)).ok_or(overflow(owner))
+    })?;
     finish(owner, total)
 }
 }
@@ -130,5 +152,29 @@ fn root_peak(
     } else {
         Ok(None)
     }
+}
+fn group_count(
+    region: &ConcurrentGroupRegion,
+    lane_peaks: &[PeakRequirements],
+) -> Result<u16, PeakError> {
+    let owner = region.owner;
+    let payload = match region.mode {
+        GroupMode::ForEachOrdered => {
+            let first = lane_peaks.first().ok_or(PeakError::InvalidLayout)?;
+            let cap = u64::from(region.capacity);
+            let g = u64::from(first.groups);
+            cap.checked_mul(g).ok_or(overflow(owner))
+        }
+        GroupMode::TogetherOrdered | GroupMode::FirstSuccess => {
+            lane_peaks.iter().try_fold(0u64, |acc, p| {
+                super::peak_policy::accumulate(acc, u64::from(p.groups)).ok_or(overflow(owner))
+            })
+        }
+    }?;
+    let total = super::peak_policy::accumulate(payload, 1).ok_or(overflow(owner))?;
+    u16::try_from(total).map_err(|_| PeakError::GroupOverflow {
+        owner,
+        actual: total,
+    })
 }
 }

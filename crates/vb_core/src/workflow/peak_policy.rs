@@ -26,3 +26,11 @@ pub(super) const fn peak(prior: u16, child: u16) -> u16 {
 pub(super) const fn accounted(seen: bool, nested: bool) -> bool {
     seen == nested
 }
+
+/// Preserve overflow separately from a total outside the final u16 range.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (if acc + extra <= u64::MAX { Some((acc + extra) as u64) } else { None }),
+))]
+pub(super) const fn accumulate(acc: u64, extra: u64) -> Option<u64> {
+    acc.checked_add(extra)
+}
