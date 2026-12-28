@@ -161,7 +161,15 @@ impl Walk {
                 Err(e) => return Err(e.into()),
             });
         }
-        let page = self.pages.snapshot(s(1)).map_or(0, |it| it.cursor);
+        let page = if let Some(it) = self.pages.snapshot(s(1)) {
+            assert_eq!(*run.read_slot(s(0))?, SlotValue::List(it.source));
+            assert_eq!(*run.read_slot(s(1))?, SlotValue::List(it.current_page));
+            assert_eq!(it.taint, run.read_taint(s(0))?);
+            assert_eq!((it.page_size, it.item_count, it.limit), (1, 2, 2));
+            it.cursor
+        } else {
+            0
+        };
         Ok(format!(
             "{}|{}|{}|{}|{}|{}|{result}",
             run.pc().get(),
@@ -279,9 +287,9 @@ fn history_replays_tlc_edges() -> Fallible<()> {
         ) {
             run.write_slot_with_taint(s(0), SlotValue::I64(9), Taint::Secret)?;
         }
-        for tick in 1..=16 {
+        for tick in 1_u16..=16 {
             let result = if case == "Boundary" {
-                run = walk.prefix(&plan, tick - 1)?;
+                run = walk.prefix(&plan, tick.saturating_sub(1))?;
                 if tick == 5 { "end" } else { "go" }
             } else {
                 walk.advance(case, &plan, &mut run)?
@@ -292,6 +300,18 @@ fn history_replays_tlc_edges() -> Fallible<()> {
                     .map_err(|e| format!("before {e:?}"))?;
                 assert_eq!(
                     walk.snapshot(&before, result)?,
+                    walk.snapshot(&run, result)?
+                );
+            }
+            // The boundary fold must retain the same page map across the
+            // back edge as individual journal steps do.
+            if matches!(case, "Pages" | "Empty") && result == "end" {
+                let input = (s(0), *run.read_slot(s(0))?, run.read_taint(s(0))?);
+                let folded = ReplayEngine::new(&plan)
+                    .replay_frame_at_boundary_with_inputs(p(4), &mut walk.store, &[input], |_| None)
+                    .map_err(|e| format!("collect boundary {e:?}"))?;
+                assert_eq!(
+                    walk.snapshot(&folded, result)?,
                     walk.snapshot(&run, result)?
                 );
             }

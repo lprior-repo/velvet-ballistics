@@ -35,7 +35,7 @@ Scalar == CASE p = 0 -> Put(1,1,"c7")
             [] p = 7 -> Go(IF s[4] = "sT" THEN 8 ELSE 9)
             [] p = 8 -> Go(9)
             [] p = 9 -> Stop
-Retry == CASE p = 0 -> Put(IF x.charged < 2 THEN 1 ELSE 2,1,
+Retry == CASE p = 0 -> Put(IF s[2] = "-" THEN 1 ELSE 2,1,
                             IF s[2] = "-" THEN "c1" ELSE "c2")
            [] p = 1 -> Go(0)
            [] p = 2 -> Stop
