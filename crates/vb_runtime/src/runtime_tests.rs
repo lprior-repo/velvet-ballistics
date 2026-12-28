@@ -116,7 +116,7 @@ pub(crate) mod scenarios {
 
     mod action_calls_model {
         use super::*;
-        include!("runtime_tests/action_calls_model.rs");
+        include!("shard/action_calls_model.rs");
     }
 
     mod contract_choice_tests {
