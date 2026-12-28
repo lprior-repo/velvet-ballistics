@@ -48,11 +48,12 @@ impl<'j> JournalWriteBatch<'j> {
                 std::io::Error::other("injected batch commit failure (test hook)"),
             )));
         }
-        Ok(match (self.strict, self.inner.is_empty()) {
+        match (self.strict, self.inner.is_empty()) {
             (true, true) => self.journal.persist_strict()?,
             (true, false) => self.journal.disk.commit_synced(self.inner)?,
             (false, _) => self.inner.commit()?,
-        })
+        }
+        Ok(())
     }
 }
 

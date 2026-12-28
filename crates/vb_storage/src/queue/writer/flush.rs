@@ -103,11 +103,12 @@ fn commit_prepared(prepared: PreparedBatch, journal: &FjallJournal) -> Result<()
     let PreparedBatch { batch, has_strict } = prepared;
     #[cfg(test)]
     inject_commit_failure(journal)?;
-    Ok(match (has_strict, batch.is_empty()) {
+    match (has_strict, batch.is_empty()) {
         (true, true) => journal.persist_strict()?,
         (true, false) => journal.disk.commit_synced(batch)?,
         (false, _) => batch.durability(None).commit()?,
-    })
+    }
+    Ok(())
 }
 
 fn retire_committed(
