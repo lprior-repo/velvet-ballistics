@@ -5,10 +5,10 @@ use vstd::prelude::*;
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct AwaitingScheduleDecision {
-    pub(crate) deadline: bool,
-    pub(crate) boundary: bool,
-    pub(crate) timer: bool,
+pub struct AwaitingScheduleDecision {
+    pub deadline: bool,
+    pub boundary: bool,
+    pub timer: bool,
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == !fenced))]
@@ -25,7 +25,11 @@ pub(crate) const fn prepare_awaiting_schedule(
     register_timer: bool,
     ask: bool,
 ) -> AwaitingScheduleDecision {
-    AwaitingScheduleDecision { deadline: register_timer, boundary: ask, timer: register_timer }
+    AwaitingScheduleDecision {
+        deadline: register_timer,
+        boundary: ask,
+        timer: register_timer,
+    }
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == sequence.is_some()))]
