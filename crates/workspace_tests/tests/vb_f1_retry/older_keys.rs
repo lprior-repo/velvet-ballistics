@@ -148,7 +148,7 @@ fn an_action_that_was_pending_in_an_older_journal_keeps_its_key_when_retried() -
     Ok(())
 }
 
-fn handler_ticket(runtime: &Runtime) -> TestResult<ActionTicket> {
+fn handler_ticket(runtime: &vb_runtime::Runtime) -> TestResult<ActionTicket> {
     Ok(runtime
         .lookup_pending_action_ticket(RUN, 2)
         .ok_or("the handler has no pending action")?)
