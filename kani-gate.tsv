@@ -419,15 +419,15 @@ vb_storage	kani_hydrate_proofs::kani_seq_after_false_equal	91.31	no	default
 vb_storage	kani_hydrate_proofs::kani_seq_after_true	176.2	no	default
 vb_storage	kani_postcard_envelope_wire::kani_harness_bad_magic_no_allocation	8.206	no	default
 vb_storage	kani_postcard_envelope_wire::kani_harness_payload_len_bounds	4.578	no	default
-vb_storage	kani_record_kind::check_action_abandoned_kind_id	112.98	no	default
+vb_storage	kani_record_kind::check_action_abandoned_kind_id	0.029	no	default
 vb_storage	kani_record_kind::check_all_existing_kinds_known	0.392	no	default
-vb_storage	kani_record_kind::check_ask_timed_out_kind_id	173.09	no	default
+vb_storage	kani_record_kind::check_ask_timed_out_kind_id	0.052	no	default
 vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_accepts_kind_29	140.53	no	default
 vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_rejects_kind_18	457.76	no	default
 vb_storage	kani_record_kind::check_journal_family_exhaustive	433.96	no	default
 vb_storage	kani_record_kind::check_kind_20_journal_family	94.08	no	default
 vb_storage	kani_record_kind::check_kind_20_known	0.045	no	default
-vb_storage	kani_record_kind::check_kind_20_step_failed_id	124.02	no	default
+vb_storage	kani_record_kind::check_kind_20_step_failed_id	0.029	no	default
 vb_storage	kani_record_kind::check_kind_28_blob_family_rejected	115.53	no	default
 vb_storage	kani_record_kind::check_kind_28_journal_family	166.98	no	default
 vb_storage	kani_record_kind::check_kind_28_known	0.09	no	default
@@ -449,7 +449,7 @@ vb_storage	kani_record_kind::check_runkilled_fields_preserved	140.16	no	default
 vb_storage	kani_record_kind::check_runkilled_zero_attempt_invalid	286.24	no	default
 vb_storage	kani_record_kind::check_runkilled_zero_run_invalid	201.46	no	default
 vb_storage	kani_record_kind::check_unknown_kind_rejected	387.1	no	default
-vb_storage	kani_record_kind::check_wait_resolved_kind_id	74.02	no	default
+vb_storage	kani_record_kind::check_wait_resolved_kind_id	0.031	no	default
 vb_storage	kani_record_magic::kani_record_magic_accepts_correct_magic	3.933	no	default
 vb_storage	kani_record_magic::kani_record_magic_rejects_all_ones	2.276	no	default
 vb_storage	kani_record_magic::kani_record_magic_rejects_wrong_magic	3.89	no	default
@@ -564,7 +564,7 @@ vb_storage	kani_codec::kani_past_schema_version	3.891	no	default
 vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_bad_version	3.128	no	default
 vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_unknown_kind	0.277	no	default
 vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_family_mismatch	23.756	no	default
-vb_storage	kani_record_kind::check_suspension_deadline_id_round_trip	4.206	no	default
+vb_storage	kani_record_kind::check_suspension_deadline_id_round_trip	0.238	no	default
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admission_invalid_artifact_cases_reject	184.18	yes	default
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admission_digest_mismatch_rejects_required_blocker	239.17	yes	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_zero_limit_rejects_all	486.827	no	z3
