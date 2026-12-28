@@ -148,6 +148,12 @@ fn an_action_that_was_pending_in_an_older_journal_keeps_its_key_when_retried() -
     Ok(())
 }
 
+fn handler_ticket(runtime: &Runtime) -> TestResult<ActionTicket> {
+    Ok(runtime
+        .lookup_pending_action_ticket(RUN, 2)
+        .ok_or("the handler has no pending action")?)
+}
+
 #[test]
 fn an_action_in_an_error_handler_does_not_repeat_the_key_of_the_failed_action() -> TestResult {
     let source = "version: velvet-ballistics/v1\nname: retry\nwhen: {manual: {}}\nsteps:\n  - id: seed\n    set: {output: seed, value: '42'}\n  - id: work\n    on_error: {handler: backup}\n    do: {action: '0', input: '$seed'}\n    then: done\n  - id: backup\n    do: {action: '0', input: '$seed'}\n  - id: done\n    finish: {result: seed}\n";
@@ -165,12 +171,12 @@ fn an_action_in_an_error_handler_does_not_repeat_the_key_of_the_failed_action() 
         let failed = ticket(&runtime)?;
         fail(&mut runtime, ActionFailureCode::Timeout)?;
         for _ in 0..8 {
-            if runtime.lookup_pending_action_ticket(RUN, 1).is_some() {
+            if runtime.lookup_pending_action_ticket(RUN, 2).is_some() {
                 break;
             }
             runtime.tick_all()?;
         }
-        let backup = ticket(&runtime)?;
+        let backup = handler_ticket(&runtime)?;
         try_assert_eq!(
             (backup.action, backup.seq, backup.run_attempt),
             (failed.action, failed.seq, failed.run_attempt)
@@ -181,6 +187,6 @@ fn an_action_in_an_error_handler_does_not_repeat_the_key_of_the_failed_action() 
     };
     let (_journal, mut runtime) = open(directory.path())?;
     recover(&mut runtime, RecoveredRunBoundaryKind::PendingAction)?;
-    try_assert_eq!(ticket(&runtime)?, backup)?;
+    try_assert_eq!(handler_ticket(&runtime)?, backup)?;
     Ok(())
 }

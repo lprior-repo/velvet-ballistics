@@ -623,6 +623,13 @@ fn assert_canonical_grant_binding(mismatch: CanonicalGrantMismatch, reconcile: b
         }
         CanonicalGrantMismatch::Ticket => {
             foreign.ticket.step = StepIdx::new(1);
+            foreign.ticket.idempotency_key = vb_core::action::compute_step_action_key(
+                ticket.run,
+                ticket.run_attempt,
+                StepIdx::new(1),
+                ticket.seq,
+                ticket.action,
+            );
             foreign_context.ticket = foreign.ticket;
             GrantError::TicketMismatch
         }
