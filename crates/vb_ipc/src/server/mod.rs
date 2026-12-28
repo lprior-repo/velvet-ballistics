@@ -140,6 +140,19 @@ pub enum IpcResponse {
         boundary_seq: u64,
     },
     NoPendingAsk,
+    SetAside {
+        entries: Vec<crate::payloads::SetAsideEntry>,
+        waiting: u64,
+        total: u64,
+        more: bool,
+    },
+    CommandOutcome {
+        outcome: crate::payloads::CommandOutcome,
+    },
+    EventsWithStats {
+        events: Vec<IpcTraceEvent>,
+        dropped: u64,
+    },
 }
 
 pub trait WorkflowResolver {

@@ -66,6 +66,9 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
             return CliExitCode::IpcError.into();
         }
     };
+    for skipped in &recovered.set_aside {
+        runtime.set_aside_run(skipped.run, skipped.cause());
+    }
     report_startup(&mut recovered);
     report_waiting(&recovered.waiting);
     let mut resolver = StorageWorkflowResolver {
@@ -89,6 +92,13 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
             errln!("ipc peer error: {error}");
         }
         if let Some(dropped) = runtime.take_dropped_command() {
+            runtime.record_command_outcome(
+                dropped.run,
+                None,
+                vb_runtime::queries::CommandOutcome::Dropped {
+                    reason: dropped.reason.clone(),
+                },
+            );
             errln!(
                 "run {}: an accepted command was dropped: {} ({} since start)",
                 dropped.run.get(),
@@ -344,6 +354,9 @@ impl IpcJournalService {
             names: &mut resolver.available_names,
         }
         .recover_waiting(report)?;
+        for skipped in &report.set_aside {
+            runtime.set_aside_run(skipped.run, skipped.cause());
+        }
         report_startup(report);
         Ok(())
     }

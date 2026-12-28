@@ -55,7 +55,9 @@ pub use crate::ingress::{IngressFrame, MemoryIngress, MemoryIngressSender};
 pub use crate::metrics::{
     AggregateMetrics, IpcMetrics, JournalMetrics, RuntimeMetrics, ShardMetrics,
 };
-pub use crate::payloads::{IpcPayload, IpcTraceEvent, IpcTraceEventKind, SubmitRunPayload};
+pub use crate::payloads::{
+    CommandOutcome, IpcPayload, IpcTraceEvent, IpcTraceEventKind, SetAsideEntry, SubmitRunPayload,
+};
 
 #[cfg(test)]
 mod tests;

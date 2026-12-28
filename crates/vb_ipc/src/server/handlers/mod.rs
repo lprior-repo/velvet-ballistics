@@ -13,7 +13,8 @@ pub use command::{
     handle_submit_bound_gate_decision,
 };
 pub use queries::{
-    handle_cancel_run, handle_inspect_pending_ask, handle_inspect_run, handle_list_events,
+    handle_cancel_run, handle_command_outcome, handle_inspect_pending_ask, handle_inspect_run,
+    handle_list_events, handle_list_events_with_stats, handle_list_set_aside,
 };
 pub use runs::{handle_submit_run, handle_submit_run_inline};
 pub use session::{handle_health, handle_ping, handle_shutdown};
