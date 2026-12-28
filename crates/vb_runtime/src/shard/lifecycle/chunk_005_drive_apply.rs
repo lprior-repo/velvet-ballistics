@@ -54,12 +54,14 @@ impl Shard {
             Self::check_drive_signal_budgets(state, self.open_gate_count(run), &signal)?;
             return Ok(signal);
         }
-        Self::drive_state_with_manual_gates(
+        let signal = Self::drive_state_with_manual_gates(
             state,
             step_budget_per_tick,
             self.open_gate_count(run),
             evidence,
-        )
+        )?;
+        self.check_issued_actions(state, &signal)?;
+        Ok(signal)
     }
 
     fn drive_state_with_manual_gates(

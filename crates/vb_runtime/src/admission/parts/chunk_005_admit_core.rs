@@ -29,7 +29,7 @@ fn admit_run_artifact(
     digest: WorkflowDigest,
 ) -> Result<(WorkflowDigest, Option<vb_storage::compat::CompatDecision>), AdmissionError> {
     let artifact = store
-        .load_accepted_artifact(digest)
+        .load_artifact_for_admission(digest, policy)
         .map_err(map_artifact_envelope_error)?;
     validate_accepted_artifact_envelope(store, &artifact).map_err(map_artifact_envelope_error)?;
     verify_stored_artifact(store, &artifact, Some(policy)).map_err(|_| {
@@ -117,7 +117,7 @@ fn load_admission_artifact(
     AdmissionError,
 > {
     let artifact = store
-        .load_accepted_artifact(artifact_digest)
+        .load_artifact_for_admission(artifact_digest, policy)
         .map_err(map_artifact_envelope_error)?;
     validate_accepted_artifact_envelope(store, &artifact).map_err(map_artifact_envelope_error)?;
     verify_stored_artifact(store, &artifact, Some(policy)).map_err(|_| {

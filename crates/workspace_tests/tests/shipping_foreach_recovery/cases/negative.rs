@@ -292,8 +292,7 @@ fn owned_foreach_action_ticket_corruption_is_rejected_typed() -> TestResult {
             "attempt" => "action ticket attempt bounds invalid",
             "capacity" => "action ticket differs from compiled Do",
             "zero_capacity" => "action ticket attempt bounds invalid",
-            "step" => "action schedule authority mismatch",
-            "action" | "idempotency" => "action ticket idempotency key mismatch",
+            "step" | "action" | "idempotency" => "action ticket idempotency key mismatch",
             _ => return Err("unknown ticket corruption".into()),
         };
         assert_divergence(

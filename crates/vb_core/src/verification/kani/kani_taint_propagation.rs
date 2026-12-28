@@ -2,7 +2,7 @@
 
 use crate::frame::{read_taint_cell, write_taint_cell};
 use crate::ids::SlotIdx;
-use crate::value::{SlotCell, SlotValue, Taint, join_taint};
+use crate::value::{SlotCell, SlotValue, Taint, carries_secret, join_taint};
 
 fn taint_from_u8(v: u8) -> Taint {
     match v % 5 {
@@ -17,10 +17,10 @@ fn taint_from_u8(v: u8) -> Taint {
 fn taint_discriminant(t: Taint) -> u8 {
     match t {
         Taint::Clean => 0,
-        Taint::DerivedFromSecret => 1,
-        Taint::Secret => 2,
-        Taint::Random => 3,
-        Taint::TimeDependent => 4,
+        Taint::Random => 1,
+        Taint::TimeDependent => 2,
+        Taint::DerivedFromSecret => 3,
+        Taint::Secret => 4,
     }
 }
 
@@ -154,13 +154,13 @@ fn kani_join_taint_monotonic() {
 
 #[kani::proof]
 #[kani::unwind(4)]
-fn kani_time_dependent_is_lattice_top() {
+fn kani_secret_is_lattice_top() {
     let a_raw = kani::any::<u8>();
     let a = taint_from_u8(a_raw);
-    let result = join_taint(a, Taint::TimeDependent);
+    let result = join_taint(a, Taint::Secret);
     kani::assert(
-        result == Taint::TimeDependent,
-        "TimeDependent absorbs all taint levels",
+        result == Taint::Secret,
+        "a value joined with a secret is a secret",
     );
 }
 
@@ -175,12 +175,15 @@ fn kani_clean_is_lattice_bottom() {
 
 #[kani::proof]
 #[kani::unwind(4)]
-fn kani_random_below_time_dependent() {
-    let a_raw = kani::any::<u8>();
-    let a = taint_from_u8(a_raw);
-    let result = join_taint(Taint::Random, a);
+fn kani_a_join_carries_a_secret_exactly_when_an_operand_does() {
+    let a = taint_from_u8(kani::any());
+    let b = taint_from_u8(kani::any());
     kani::assert(
-        result == Taint::Random || result == Taint::TimeDependent,
-        "join(Random, a) is Random or TimeDependent",
+        carries_secret(join_taint(a, b)) == (carries_secret(a) || carries_secret(b)),
+        "a join is refused as a secret exactly when an operand is",
+    );
+    kani::cover(
+        a == Taint::DerivedFromSecret && b == Taint::Random,
+        "a derived secret meets a random value",
     );
 }

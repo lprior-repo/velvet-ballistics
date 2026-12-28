@@ -568,3 +568,40 @@ fn issued_ticket_carries_golden_wraparound_idempotency_key() {
         "re-fenced identical issuance must remain the same invocation"
     );
 }
+
+/// Journals of older releases hold keys that do not name the step.
+#[test]
+fn a_ticket_key_is_valid_in_the_step_form_and_in_the_older_form()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (run, seq, action) = (RunId::new(5303), SeqNo::ZERO, ActionId::new(0));
+    let older = compute_action_idempotency_key(run, 1, seq, action);
+    check_assert_eq!(older, 167_410_388_457_532_890_438_052_035_602_526_470_116);
+    let mut seen = vec![older];
+    for step in [0, 1, 2, u16::MAX] {
+        let step = StepIdx::new(step);
+        let key = crate::action::compute_step_action_key(run, 1, step, seq, action);
+        check_condition!(!seen.contains(&key), "{step:?} shares a key");
+        seen.push(key);
+        let ticket = ActionTicket {
+            run,
+            step,
+            seq,
+            action,
+            run_attempt: 1,
+            attempt: 1,
+            idempotency_key: key,
+            capacity: 1,
+            fencing_token: 0,
+        };
+        check_condition!(action_ticket_has_valid_key(ticket));
+        check_condition!(action_ticket_has_valid_key(ActionTicket {
+            idempotency_key: older,
+            ..ticket
+        }));
+        check_condition!(!action_ticket_has_valid_key(ActionTicket {
+            step: StepIdx::new(7),
+            ..ticket
+        }));
+    }
+    Ok(())
+}

@@ -166,6 +166,7 @@ fn verified_workflow(
     super::super::execution_binding::validate(
         shard.artifact_store.as_ref(),
         RuntimePolicy::Strict,
+        artifact.digest,
         &workflow,
         &artifact.action_contracts,
     )?;

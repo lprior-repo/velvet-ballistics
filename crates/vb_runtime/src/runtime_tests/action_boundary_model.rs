@@ -235,6 +235,7 @@ fn replay<'a>(path: &'a str, model: &BTreeMap<&str, &str>, seen: &mut BTreeSet<&
             "{prefix}"
         );
         assert_eq!(shard.run_state_contains(RUN), active, "{prefix}");
+        let fenced = !shard.fencing_tokens.accepts(RUN, u64::MAX);
         if index > 0 && !matches!(op, b'S' | b'Y') {
             assert_eq!(ticket, old, "{prefix}");
             assert_eq!(active_frame(&runtime, RUN), before, "{prefix}");
@@ -242,10 +243,11 @@ fn replay<'a>(path: &'a str, model: &BTreeMap<&str, &str>, seen: &mut BTreeSet<&
         let history = journal.history.lock().map_err(|_| "history lock")?;
         assert!(!history.refuse);
         let actual = format!(
-            "{result}|{}|{}|{trace}|{phase}|{}|{queued}|{}",
+            "{result}|{}|{}|{trace}|{phase}|{}|{queued}|{}|{}",
             history.offered,
             &history.accepted[start..],
             u8::from(ticket.is_some()),
+            u8::from(fenced),
             history.accepted
         );
         assert_eq!(

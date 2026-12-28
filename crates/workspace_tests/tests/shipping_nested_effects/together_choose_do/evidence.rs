@@ -1,4 +1,4 @@
-use vb_core::action::{ActionOutputReady, ActionTicket, compute_action_idempotency_key};
+use vb_core::action::{ActionOutputReady, ActionTicket, compute_step_action_key};
 use vb_core::{CompiledNodeKind as K, RunId, SlotIdx, SlotValue, Taint};
 use vb_storage::JournalEvent;
 
@@ -85,9 +85,10 @@ pub(super) fn assert_action_completion(
             && ticket.run_attempt == 1
             && ticket.attempt == 1
             && ticket.idempotency_key
-                == compute_action_idempotency_key(
+                == compute_step_action_key(
                     RUN,
                     ticket.run_attempt,
+                    expected_step,
                     ticket.seq,
                     expected_action,
                 )

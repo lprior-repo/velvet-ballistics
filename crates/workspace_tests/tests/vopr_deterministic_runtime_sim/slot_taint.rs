@@ -170,8 +170,8 @@ fn vopr_slot_cell_and_join_taint_monotonicity_simulation() -> SimResult<()> {
                             input_taint
                         }
                         Idempotency::AtLeastOnceExternal => match input_taint {
-                            Taint::Clean => Taint::Clean,
-                            _ => Taint::DerivedFromSecret,
+                            Taint::Secret | Taint::DerivedFromSecret => Taint::DerivedFromSecret,
+                            public => public,
                         },
                         _ => input_taint,
                     };

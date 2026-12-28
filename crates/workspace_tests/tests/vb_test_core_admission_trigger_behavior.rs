@@ -2,7 +2,7 @@
 
 use vb_core::action::{
     ActionContract, ActionFailure, ActionFailureCode, ActionName, ActionOutputReady, ActionTicket,
-    Idempotency, RetryPolicy, RetrySafety, SideEffect, compute_action_idempotency_key,
+    Idempotency, RetryPolicy, RetrySafety, SideEffect, compute_step_action_key,
 };
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::errors::CoreError;
@@ -34,7 +34,7 @@ fn action_ticket(run: u64, step: u16, action: u16, capacity: u16) -> ActionTicke
         action,
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_action_idempotency_key(run, 1, seq, action),
+        idempotency_key: compute_step_action_key(run, 1, StepIdx::new(step), seq, action),
         capacity,
         fencing_token: 0,
     }

@@ -102,10 +102,10 @@ fn vbjpq733_step_budget_max_equals_constant() {
 fn taint_discriminant(t: Taint) -> u8 {
     match t {
         Taint::Clean => 0,
-        Taint::DerivedFromSecret => 1,
-        Taint::Secret => 2,
-        Taint::Random => 3,
-        Taint::TimeDependent => 4,
+        Taint::Random => 1,
+        Taint::TimeDependent => 2,
+        Taint::DerivedFromSecret => 3,
+        Taint::Secret => 4,
     }
 }
 
@@ -172,17 +172,17 @@ fn vbjpq733_join_taint_monotonic() {
 #[kani::unwind(4)]
 fn vbjpq733_join_taint_random_secret() {
     kani::assert(
-        join_taint(Taint::Random, Taint::Secret) == Taint::Random,
-        "Random (d=3) > Secret (d=2)",
+        join_taint(Taint::Random, Taint::Secret) == Taint::Secret,
+        "a random value joined with a secret is a secret",
     );
 }
 
 #[kani::proof]
 #[kani::unwind(4)]
-fn vbjpq733_join_taint_time_top() {
+fn vbjpq733_join_taint_secret_top() {
     let a: Taint = kani::any();
     kani::assert(
-        join_taint(a, Taint::TimeDependent) == Taint::TimeDependent,
-        "TimeDependent absorbs all",
+        join_taint(a, Taint::Secret) == Taint::Secret,
+        "Secret absorbs all",
     );
 }

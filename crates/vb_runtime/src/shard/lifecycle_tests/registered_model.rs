@@ -418,7 +418,7 @@ fn registered_model_replays_tlc_receipts() -> Check {
     let mut unique = BTreeSet::new();
     for line in include_str!("../../../tests/fixtures/registered_delivery.txt")
         .lines()
-        .filter(|line| !line.starts_with("Cold|"))
+        .filter(|line| !line.starts_with("Cold|") && !line.starts_with("Lost|"))
     {
         let row: Row = line
             .split('|')

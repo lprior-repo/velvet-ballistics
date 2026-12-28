@@ -146,7 +146,7 @@ fn decode_workflow(artifact: &AcceptedArtifact) -> Result<CompiledWorkflow, Exec
     if !rest.is_empty() {
         return Err(ExecutorError::Corrupt);
     }
-    CompiledWorkflow::try_from_parts(parts).map_err(|source| {
+    vb_core::workflow::try_from_parts_detected(parts).map_err(|source| {
         ExecutorError::Artifact(crate::JournalError::WorkflowReconstruction(source))
     })
 }

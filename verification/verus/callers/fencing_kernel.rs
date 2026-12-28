@@ -9,11 +9,8 @@ impl FencingTokens {
                 operation: "action_fencing_exhausted",
             },
         )?;
-        if !self.current.contains_key(&run) {
-            self.current
-                .try_reserve(1)
-                .map_err(|_| crate::RuntimeError::from(vb_storage::JournalError::QueueFull))?;
-        }
+        reserve(&mut self.current, run)?;
+        reserve(&mut self.issued, run)?;
         Ok(token)
     }
 

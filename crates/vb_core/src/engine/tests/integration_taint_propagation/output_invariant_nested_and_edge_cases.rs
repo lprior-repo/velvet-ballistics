@@ -73,7 +73,7 @@ fn build_list_output_taint_satisfies_output_gte_max_item_taint() -> Result<(), S
     use crate::engine::object_list::build_list_with_taint;
     let (_, taint) = build_list_with_taint(&mut store, &run, &items).map_err(|e| e.to_string())?;
 
-    ensure_equal(taint, Taint::Random)
+    ensure_equal(taint, Taint::Secret)
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn three_level_nested_structure_taint_propagation() -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
 
-    ensure_equal(t3, Taint::Random)
+    ensure_equal(t3, Taint::Secret)
 }
 
 #[test]

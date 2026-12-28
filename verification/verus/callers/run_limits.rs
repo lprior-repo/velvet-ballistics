@@ -240,11 +240,16 @@ impl Shard {
         let Some(budget) = admission.budget() else {
             return Ok(());
         };
-        require_within(
-            "steps_executable",
-            state.frame.executed(),
-            u64::from(budget.max_steps_executable),
-        )
+        let executed = state.frame.executed();
+        let limit = u64::from(budget.max_steps_executable);
+        require_within("steps_executable", executed, limit).or_else(|refused| {
+            let raised = with_loop_tickets(state, budget).max_steps_executable;
+            if crate::shard::run_limits::within(executed, u64::from(raised)) {
+                Ok(())
+            } else {
+                Err(refused)
+            }
+        })
     }
 
     fn check_gather_pages_budget(state: &RunState) -> RuntimeEngineResult<()> {

@@ -115,7 +115,13 @@ fn scheduler_action_completion_resumes_correct_run_among_many()
         action: ActionId::new(7),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_idempotency_key(run2, 1, SeqNo::ZERO, ActionId::new(7)),
+        idempotency_key: vb_core::action::compute_step_action_key(
+            run2,
+            1,
+            StepIdx::ZERO,
+            SeqNo::ZERO,
+            ActionId::new(7),
+        ),
         capacity: 1,
         fencing_token: 0,
     };

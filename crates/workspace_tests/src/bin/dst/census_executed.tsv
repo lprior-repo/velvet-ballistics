@@ -336,7 +336,6 @@ shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_
 shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::clear_matching_action_timer
 shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_awaiting_action
 shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_awaiting_action_plan
-shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_journaled_action
 shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::prepare_fenced_action_ticket
 shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::publish_awaiting_action_plan
 shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::publish_awaiting_action_state

@@ -139,9 +139,10 @@ fn rewrite(
                 JournalEvent::StepStarted { attempt, .. } => *attempt = 2,
                 JournalEvent::ActionScheduledTicket { ticket, .. } => {
                     ticket.run_attempt = 2;
-                    ticket.idempotency_key = vb_core::action::compute_action_idempotency_key(
+                    ticket.idempotency_key = vb_core::action::compute_step_action_key(
                         ticket.run,
                         ticket.run_attempt,
+                        ticket.step,
                         ticket.seq,
                         ticket.action,
                     );

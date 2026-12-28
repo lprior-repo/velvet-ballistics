@@ -23,7 +23,8 @@ check_model() (
     grep -Fx 'Model checking completed. No error has been found.' tlc.log
     grep -Fx "$generated states generated, $distinct distinct states found, 0 states left on queue." tlc.log
     grep -F 'The depth of the complete state graph search is' tlc.log
-    if grep -Eq '^PROPERT(Y|IES)( |$)' expected; then
+    # A view is sound for action properties only, and TLC checks those without this line.
+    if grep -Eq '^PROPERT(Y|IES)( |$)' expected && ! grep -q '^VIEW ' expected; then
         grep -F 'Finished checking temporal properties' tlc.log
     fi
     [[ -n $fixture ]] || exit 0
@@ -207,7 +208,7 @@ PROPERTY FiniteProgress
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model TerminalCommands 62 29 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
+check_model TerminalCommands 74 35 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT OneWinner
 PROPERTY Publication Drain
@@ -224,6 +225,7 @@ INVARIANT
     ProjectionConsistent
     PairOutputDominatesInputs
     AppendOutputDominatesInputs
+    SecretStaysSecret
     RefusalsAreReadOnly
 PROPERTY
     TemporalResult
@@ -285,6 +287,7 @@ INVARIANTS
     DispatchSafety
     DispatchBeforeCommit
     TerminalConsistency
+    FenceGuardsOpenTicket
 PROPERTY
     RefusalPreservesDurability
     RepeatedRefusalPreservesState
@@ -406,7 +409,7 @@ PROPERTIES
 CONSTRAINT StateConstraint
 CFG
 
-check_model RegisteredDelivery 113 69 vb_runtime/tests/fixtures/registered_delivery.txt <<'CFG'
+check_model RegisteredDelivery 127 82 vb_runtime/tests/fixtures/registered_delivery.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     MaxCommands = 2
@@ -415,9 +418,11 @@ INVARIANTS
     HistoryBounded
     CompletionState
     ColdCustody
+    OutcomeHasItsEffect
     NoDuplicateEnvelope
 PROPERTY
     RefusalPreservesDurability
+    DoneAtMostOnce
     EventuallySettled
 CONSTRAINT
     StateConstraint
@@ -462,6 +467,14 @@ check_model TimerCustody 36 32 vb_runtime/tests/fixtures/timer_custody.txt <<'CF
 SPECIFICATION Spec
 INVARIANTS TypeOK Custody
 PROPERTY FiniteProgress
+CFG
+
+check_model TimerGenerations 7373 2088 vb_runtime/tests/fixtures/timer_generations.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Top = 3
+VIEW State
+INVARIANTS TypeOK OnlyLiveRunsHaveTimers RoomIsKept NoNumberReturns PickedNumbersStayLocal
+CHECK_DEADLOCK FALSE
 CFG
 
 check_model admission_header_before_ack 19 15 vb_runtime/tests/fixtures/admission_ack.txt "$root/specs" <<'CFG'
@@ -575,7 +588,50 @@ INVARIANTS TypeOK GiveWayBound
 PROPERTIES WorkConserving NoClassStarves
 CFG
 
-check_model WaitDeadline 4184 1672 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
+check_model ActionCalls 419 284 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Passes = 2
+    Attempts = 2
+INVARIANT TypeOK
+INVARIANT OneKeyOneCall
+INVARIANT RetriesKeepTheirKey
+INVARIANT TicketsAreCalls
+INVARIANT CostIsDispatches
+INVARIANT WithinThePlan
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model LaneFrames 939 696 vb_core/tests/fixtures/lane_frames.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Slots = {0, 1, 2}
+INVARIANT TypeOK
+INVARIANT LanesDoNotReachTheParent
+INVARIANT SeparateSlotsAreAccepted
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model LoopLimits 1576 1218 vb_runtime/tests/fixtures/loop_limits.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    MaxPasses = 6
+    MaxCost = 7
+    Attempts = 4
+    Ceiling = 5
+INVARIANT TypeOK
+INVARIANT HealthyRunsAreNotStopped
+INVARIANT AcceptedPlansStayAccepted
+INVARIANT ForeignRecordsBind
+INVARIANT OlderRunsAreBounded
+INVARIANT OneTicketPerPass
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model WaitDeadline 5130 2050 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     Full = {0, 1, 3}
@@ -665,17 +721,24 @@ SPECIFICATION Spec
 INVARIANTS TypeOK WhatIsWrittenIsRead ActivatedRunsRecover NoDoubtfulRow
 CFG
 
-check_model AskLifecycle 713 705 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
+check_model AskLifecycle 1426 1410 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK OneOutcome AcknowledgedAnswerIsSettled OpenAskStaysAnswerable
-PROPERTY DueAskSettles
+PROPERTIES LateAnswerIsHarmless DueAskSettles
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model DelayedRetry 451 451 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
+check_model DelayedRetry 1192 1189 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK OneTicketPerResolution EveryDelayRunsOut GivesUpOnlyAtTheLimit EndsOnce
+INVARIANTS TypeOK OneTicketPerResolution FailuresAreWritten EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce ResultIsWrittenOnce
 PROPERTIES RefusedChangesNothing DueRetryRuns
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model HandlerSchedule 1048 1048 vb_runtime/tests/fixtures/handler_schedule.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK HeldByItsRow HandedOverOnce ScheduleIsLed FailsOnlyOutOfRoom
+PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
 
@@ -685,7 +748,7 @@ INVARIANTS TypeOK AllowedIsEarned EveryAnswerIsARow LatchHolds
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model JournalQueue 1805 1575 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
+check_model JournalQueue 2398 1938 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StoppedIsDry ClosedStaysClosed
 CHECK_DEADLOCK FALSE
@@ -732,6 +795,60 @@ check_model WriterLease 385 385 vb_storage/tests/fixtures/writer_lease.txt <<'CF
 SPECIFICATION Spec
 INVARIANTS TypeOK NoWriterAfterDoubt GenerationsRise WithinTable FreshIsHighest
 CHECK_DEADLOCK FALSE
+CFG
+
+check_model DriveCommit 142 77 vb_runtime/tests/fixtures/drive_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK SuspensionIsWritten EndsOnce BudgetHolds QuotaFollowsTheEnd ReadsWhatWasWritten
+PROPERTIES RefusalChangesNothing Settles
+CFG
+
+check_model HandlerEntry 40 26 vb_runtime/tests/fixtures/handler_entry.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK LanesMatchThePlace HandlerKnowsTheFailure RestartChangesNothing
+PROPERTY HandlerRuns
+CFG
+
+check_model EndedRuns 1526 1057 vb_runtime/tests/fixtures/ended_runs.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NewestEndingsAreKnown OverMeansOver
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model CompletionWatermark 547 39 vb_runtime/tests/fixtures/completion_watermark.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK HandedOnInOrder NothingEarly NothingLate NothingLost WaitersAreReleased
+CFG
+
+check_model AdmissionCommit 1809 190 vb_storage/tests/fixtures/admission_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Together PromisesSurvive
+PROPERTY InputsNeverChange
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
+check_model WriteBatch 2282 400 vb_storage/tests/fixtures/write_batch.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+PROPERTIES OnlyACommitWrites SpoiledWritesNothing LastWordCounts FirstWriterWins
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
+check_model JournalCursor 1648 294 vb_runtime/tests/fixtures/journal_cursor.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NothingTwice KnowsItsPlace AttemptsNeverFall
+PROPERTIES RefusedChangesNothing ChargedIsWritten
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
+check_model SubmissionCommit 297 45 vb_storage/tests/fixtures/submission_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK RunIsWhole EveryNumberHasItsArtifact OneSubmission PromisesSurvive
+CHECK_DEADLOCK FALSE
+VIEW Seen
 CFG
 
 # Planted bugs. Each line puts one known mistake into a copy of a model; the named
@@ -788,7 +905,45 @@ check_mutant StepState OpenStepCanFinish 'a waiting step can never run again' \
 check_mutant AskLifecycle OneOutcome 'an answer queued before the timeout is applied after it' \
     '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF TRUE/'
 check_mutant AskLifecycle DueAskSettles 'a due ask is never served' \
-    's/ServeAnswer \\\/ ServeTimer \\\/ ServeNothing/ServeAnswer \\\/ (queued = 0 \/\\ UNCHANGED <<run, queued, due, rows>>)/'
+    "s/ServeAnswer \\\\\/ ServeTimer \\\\\/ ServeNothing/ServeAnswer \\\\\/ (queued = 0 \/\\\\ UNCHANGED <<run, queued, due, rows>> \/\\\\ reply' = \"Ok\")/"
+check_mutant AskLifecycle LateAnswerIsHarmless 'an answer that came too late over the socket is an error' \
+    "s/reply' = (IF door = \"told\" THEN \"Closed\" ELSE \"Ok\")/reply' = \"Closed\"/"
+check_mutant AskLifecycle AcknowledgedAnswerIsSettled 'an answer that is served at the deadline is dropped' \
+    '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF run = "Asking" \/\\ ~due/'
+check_mutant ActionBoundary FenceGuardsOpenTicket 'the token of a run that ended stays' \
+    "s/\/\\\\ fence' = refuse \/\\\\ UNCHANGED retries/\/\\\\ fence' = fence \/\\\\ UNCHANGED retries/"
+check_mutant ActionBoundary DispatchBeforeCommit 'a ticket is handed out without its row' \
+    's/IF refuse THEN header ELSE header \\o "S",/header,/'
+check_mutant ActionBoundary TerminalConsistency 'a failed run has no retry checkpoint' \
+    's/IF success THEN "C" ELSE "FK"/IF success THEN "C" ELSE "F"/'
+check_mutant ActionBoundary DispatchSafety 'a refused outcome drops the ticket' \
+    "s/pending' = refuse \/\\\\ fence/pending' = FALSE \/\\\\ fence/"
+check_mutant RegisteredDelivery DoneAtMostOnce 'a restart does an action that was already decided' \
+    "/^LostService ==/,/^Service ==/s/\/\\\\ UNCHANGED <<authority, receipt, effects>>/\/\\\\ effects' = (IF op = \"Barred\" THEN 1 ELSE effects) \/\\\\ UNCHANGED <<authority, receipt>>/"
+check_mutant RegisteredDelivery OutcomeHasItsEffect 'a missing receipt completes the action' \
+    '/^LostService ==/,/^Service ==/s/\[\] op = "Cancel" -> journal/[] op = "Missing" -> Append(journal, "ActionCompletedEnvelope") [] op = "Cancel" -> journal/'
+check_mutant TimerCustody Custody 'a command for a stale timer is queued' \
+    's/^Deliver(token) == IF token # Generation(2) THEN/Deliver(token) == IF FALSE THEN/'
+check_mutant TimerGenerations NoNumberReturns 'a dropped timer leaves no floor' \
+    's/^Gone(r) == LET after == Retired(own, r, gen\[r\])/Gone(r) == LET after == <<own, shared>>/'
+check_mutant TimerGenerations NoNumberReturns 'a shutdown forgets the numbers it dropped' \
+    "s/shared' = Max(shared, Highest)/UNCHANGED shared/"
+check_mutant TimerGenerations PickedNumbersStayLocal 'a picked number raises the floor of every run' \
+    's/raised == IF after\[1\]\[r\] > 0 \\\/ picked THEN/raised == IF after[1][r] > 0 THEN/'
+check_mutant TimerGenerations RoomIsKept 'a third run gets a floor of its own' \
+    's/IF full \/\\ \\A s \\in Runs \\ {r} : kept\[s\] > 0/IF FALSE/'
+check_mutant TimerGenerations OnlyLiveRunsHaveTimers 'a cancelled run keeps its timer' \
+    "s/^Swap == .*/Swap == \/\\\\ reply' = \"Ok\" \/\\\\ UNCHANGED <<gen, own, shared>> \/\\\\ other' = 5 - other/"
+check_mutant HandlerSchedule HandedOverOnce 'a second drive starts the handler again' \
+    's/^Handed == \[rows EXCEPT !.started = 1/Handed == [rows EXCEPT !.started = @ + 1/'
+check_mutant HandlerSchedule HeldByItsRow 'a refused schedule leaves its ticket or timer' \
+    "s/reply' = \"Refused\"\$/reply' = \"Refused\" \/\\\\ held' = TRUE/; s/UNCHANGED <<held, rows, ended>>/UNCHANGED <<rows, ended>>/"
+check_mutant HandlerSchedule ScheduleIsLed 'the schedule is written without the start of its step' \
+    's/!.started = 1, !.deadline/!.deadline/'
+check_mutant HandlerSchedule FailsOnlyOutOfRoom 'a restart after a resume does not find the handler' \
+    "s/^Drive == \/\\\\ Owed .*/Drive == \/\\\\ Owed \/\\\\ up' = TRUE \/\\\\ reply' = \"Ok\" \/\\\\ IF ~up \/\\\\ Times(\"refuse\") = 2 THEN held' = FALSE \/\\\\ ended' = \"Failed\" \/\\\\ rows' = [rows EXCEPT !.failed = 1] ELSE held' = TRUE \/\\\\ rows' = Handed \/\\\\ ended' = ended/"
+check_mutant HandlerSchedule Ends 'a refused run is never driven again' \
+    's/WF_vars(Drive \\\/ Reopen)/WF_vars(Reopen)/'
 check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
     "/^RefusedTick/,/^\$/s/UNCHANGED <<budget, clock, place, /place' = \"Absent\" \\/\\\\ UNCHANGED <<budget, clock, /"
 check_mutant RunLifetime OnlyAfterTheDeadline 'a run ends at its deadline, not after it' \
@@ -811,14 +966,120 @@ check_mutant AdmissionPrefix ActivatedRunsRecover 'activation takes an admission
     's/^Activate(r, kind) == .*/Activate(r, kind) == IF ~r.ok \\\/ kind = "S" THEN Refuse(r) ELSE IF kind \\in {"C", "T"} \\ r.seen THEN [r EXCEPT !.seen = @ \\cup {kind}] ELSE Common(r, kind)/'
 check_mutant WriterLease NoWriterAfterDoubt 'giving a lease back clears the doubt about its run' \
     "s/seated' = (IF r \\\\in doubt THEN seated ELSE/seated' = (IF FALSE THEN seated ELSE/"
-check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch uses up the due timer' \
-    "s/^Refuse(op, enabled) == \/\\\\ enabled/Refuse(op, enabled) == \/\\\\ enabled \/\\\\ due' = FALSE/; s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ UNCHANGED <<phase, attempt, rows>> \/\\\\ Step(op)/"
+check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch counts as an attempt' \
+    "s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ attempt' = 2 \/\\\\ UNCHANGED <<phase, due, rows>> \/\\\\ Step(op)/"
 check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
-    "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = FALSE/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
+    "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = due/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
+check_mutant DelayedRetry ExpiredStaysDue 'a restart forgets that the timer was due' \
+    "s/due' = due\$/due' = FALSE/"
+check_mutant DelayedRetry OneTicketPerResolution 'a late report issues another ticket' \
+    "s/reply' = \"Late\" \/\\\\ UNCHANGED <<phase, attempt, due, rows>>/reply' = \"Late\" \/\\\\ rows' = [rows EXCEPT !.A = @ + 1] \/\\\\ UNCHANGED <<phase, attempt, due>>/"
+check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'the last attempt is never made' \
+    's/CASE attempt = MaxAttempts ->/CASE attempt >= MaxAttempts - 1 ->/'
+check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'a restart after a resume does not find the step behind the action' \
+    "s/IF phase = \"Done\" THEN phase' = \"Finished\" \/\\\\ rows' = \[rows EXCEPT !.S = @ + 1\]/IF phase = \"Done\" THEN phase' = \"Failed\" \/\\\\ rows' = (IF Pokes > 0 \/\\\\ wait THEN [rows EXCEPT !.F = @ + 1] ELSE [rows EXCEPT !.S = @ + 1])/"
+check_mutant DelayedRetry FailuresAreWritten 'a delayed retry is journaled without the failure before it' \
+    's/!.X = @ + 1, !.T = @ + 1/!.T = @ + 1/'
+check_mutant DelayedRetry OneTicketPerResolution 'an immediate retry writes no ticket' \
+    's/!.X = @ + 1, !.A = @ + 1/!.X = @ + 1/'
+check_mutant DelayedRetry EndsOnce 'a run that ended is resumed to a second end' \
+    "s/^Resume == \/\\\\ phase = \"Done\" \/\\\\ reply' = \"Ok\" \/\\\\ phase' = \"Finished\"/Resume == \/\\\\ phase = \"Done\" \/\\\\ reply' = \"Ok\" \/\\\\ phase' = phase/"
+check_mutant DelayedRetry ResultIsWrittenOnce 'a resume completes the action again' \
+    's/\[rows EXCEPT !.S = @ + 1\] \/\\ UNCHANGED <<attempt, due>> \/\\ Step("resume")/[rows EXCEPT !.O = @ + 1, !.S = @ + 1] \/\\ UNCHANGED <<attempt, due>> \/\\ Step("resume")/'
 check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
     's/ELSE Min(RowLeft + 1, full)/ELSE full/'
+check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes a retry wait longer' \
+    's/^Armed == IF ~dated THEN full/Armed == IF ~dated THEN full ELSE IF kind = "Retry" THEN Max(RowLeft, 0) + 1/; s/arm \\in 0..Length/arm \\in 0..(Length + 3)/'
 check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
-    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..full/arm \\in 0..(full + 3)/'
+    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..Length/arm \\in 0..(Length + 3)/'
+check_mutant ActionCalls OneKeyOneCall 'the key of a handler call leaves out its step' \
+    's/^Key(form, s, q) == .*/Key(form, s, q) == <<"step", 0, q>>/'
+check_mutant ActionCalls CostIsDispatches 'a retry costs nothing' \
+    "s/cost' = cost + 1/cost' = IF attempt > 1 THEN cost ELSE cost + 1/"
+check_mutant LaneFrames LanesDoNotReachTheParent 'a lane may write the output of its group' \
+    's/{before, output, after} = {}/{before, after} = {}/'
+check_mutant LoopLimits HealthyRunsAreNotStopped 'an older record binds a loop to one ticket' \
+    's/^Limit == .*/Limit == record/'
+check_mutant LoopLimits ForeignRecordsBind 'any record is raised to the plan' \
+    's/^Limit == .*/Limit == Plan/'
+check_mutant LoopLimits AcceptedPlansStayAccepted 'the passes of a loop refuse its plan' \
+    's/^Refused == .*/Refused == passes * Attempts > Ceiling/'
+check_mutant LoopLimits OlderRunsAreBounded 'the passes of a loop are not cut at the ceiling' \
+    's/^Cut(n) == .*/Cut(n) == n/'
+
+check_mutant DriveCommit SuspensionIsWritten 'a refused schedule leaves its timer armed' \
+    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/timer' = Among(Batch(stop, budget), {\"L\"}) \/\\\\ UNCHANGED <<stop, budget, rows, up, place, question, quota, reader>>/"
+check_mutant DriveCommit EndsOnce 'a finish over the budget is written in front of the failure' \
+    's/^Failure(s) == IF s = "finish" THEN <<"F">>/Failure(s) == IF s = "finish" THEN <<"R", "F">>/'
+check_mutant DriveCommit BudgetHolds 'the evidence of the tick stays in front of the failure' \
+    's/^Batch(s, b) == IF b = "over" THEN Failure(s)/Batch(s, b) == IF b = "over" THEN <<"E">> \\o Failure(s)/'
+check_mutant DriveCommit QuotaFollowsTheEnd 'a finished run keeps its quota' \
+    "s/quota' = (Placed(r) # \"gone\")/quota' = ~Among(r, {\"F\"})/"
+check_mutant DriveCommit ReadsWhatWasWritten 'the reader accepts a second end' \
+    's/r\[i\] = "E"$/r[i] \\in {"E", "R"}/'
+check_mutant DriveCommit RefusalChangesNothing 'a refused drive takes the run out of the shard' \
+    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/place' = \"gone\" \/\\\\ UNCHANGED <<stop, budget, rows, up, timer, question, quota, reader>>/"
+check_mutant HandlerEntry LanesMatchThePlace 'a handler behind the block keeps the lanes' \
+    's/THEN lanes - Lanes ELSE lanes/THEN lanes ELSE lanes/'
+check_mutant HandlerEntry HandlerKnowsTheFailure 'the error slot names the handler' \
+    "/^Enter ==/,/^Crash/s/slot' = (IF named THEN ToString(failed)/slot' = (IF named THEN ToString(handler)/"
+check_mutant HandlerEntry RestartChangesNothing 'a restart charges the failed action a step' \
+    "/^Recover ==/,/^Next/s/lanes, charge, row, live>>/lanes, row, live>> \/\\\\ charge' = 1/"
+check_mutant EndedRuns NewestEndingsAreKnown 'a full table drops the newest run' \
+    's/THEN Tail(table) ELSE table/THEN <<Head(table)>> ELSE table/'
+check_mutant EndedRuns OverMeansOver 'a run that starts again stays in the table' \
+    "s/table' = SelectSeq(table, LAMBDA other : other # r)/UNCHANGED table/"
+
+check_mutant CompletionWatermark NothingLate 'only the reported number is handed on' \
+    's/^    ELSE LET next == Reach(pending \\cup {n}) IN/    ELSE LET next == IF n = boundary + 1 THEN n ELSE boundary IN/'
+check_mutant CompletionWatermark NothingEarly 'a completion raises the watermark over a gap' \
+    's/^    ELSE LET next == Reach(pending \\cup {n}) IN/    ELSE LET next == n IN/'
+check_mutant CompletionWatermark NothingLost 'a full table drops the completion and says nothing' \
+    "s/THEN Refused(op, \"Full\")\$/THEN reported' = reported \\\\cup {n} \/\\\\ UNCHANGED <<boundary, pending, waiters, drained>>/"
+check_mutant CompletionWatermark WaitersAreReleased 'a waiter stays after its completion' \
+    "s/waiters' = {w \\\\in waiters : w > next}/waiters' = waiters/"
+
+check_mutant AdmissionCommit Together 'the inputs go to the disk before the rows' \
+    "s/^Write(batch, strict) == \/\\\\ file' = Append(file, batch)/Write(batch, strict) == \/\\\\ file' = file \\\\o <<SubSeq(batch, 1, 1), SubSeq(batch, 2, Len(batch))>>/"
+check_mutant AdmissionCommit PromisesSurvive 'a strict batch is answered before the sync' \
+    "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
+check_mutant AdmissionCommit InputsNeverChange 'a flush writes over the inputs of the first writer' \
+    's/IF Blocked THEN Keep("Mismatch")/IF FALSE THEN Keep("Mismatch")/'
+check_mutant WriteBatch OnlyACommitWrites 'a blob is written when it is staged' \
+    "s/ELSE Keep(\"Ok\") \/\\\\ staged' = Append(staged, op)/ELSE reply' = \"Ok\" \/\\\\ UNCHANGED others \/\\\\ disk' = [disk EXCEPT !.blob = TRUE] \/\\\\ staged' = Append(staged, op)/"
+check_mutant WriteBatch SpoiledWritesNothing 'a spoiled batch is still written' \
+    's/IF spoiled THEN Keep("Aborted")/IF FALSE THEN Keep("Aborted")/'
+check_mutant WriteBatch LastWordCounts 'a removal always wins over an entry of the same batch' \
+    's/-> \[d EXCEPT !.index = TRUE\]/-> IF Count("unindex") = 1 THEN d ELSE [d EXCEPT !.index = TRUE]/'
+check_mutant WriteBatch FirstWriterWins 'a commit does not look for the event again' \
+    '/^Commit ==/,/^Refuse/s/ELSE IF Count("event") = 1 \/\\ disk.event THEN/ELSE IF FALSE THEN/'
+
+check_mutant JournalCursor NothingTwice 'a full journal keeps the row of the batch that fits' \
+    "s/Capacity THEN Keep(\"Full\")/Capacity THEN reply' = \"Full\" \/\\\\ rows' = Append(rows, attempt) \/\\\\ UNCHANGED <<cursor, attempt, charged, written>>/"
+check_mutant JournalCursor KnowsItsPlace 'a batch moves the cursor by one' \
+    "s/cursor' = cursor + count/cursor' = cursor + 1/"
+check_mutant JournalCursor AttemptsNeverFall 'a new shard goes on in the first attempt' \
+    "s/attempt' = rows\[Len(rows)\]/attempt' = 1/"
+check_mutant JournalCursor RefusedChangesNothing 'a command over the budget is charged' \
+    "s/(Keep(\"Over\") \/\\\\ Step/(reply' = \"Over\" \/\\\\ charged' = charged + 1 \/\\\\ UNCHANGED <<rows, cursor, attempt, written>> \/\\\\ Step/"
+check_mutant JournalCursor ChargedIsWritten 'a command is charged for its first row only' \
+    "s/charged' = charged + cost/charged' = charged + (IF cost = 0 THEN 0 ELSE 1)/"
+check_mutant JournalQueue StoppedIsDry 'a stop reports success with rows left in the queue' \
+    "/^Stop(op) ==/,/^RefusedStop/s/pending' = <<>> \/\\\\ disk' = disk + Sum(pending)/UNCHANGED <<pending, disk>>/"
+
+check_mutant SubmissionCommit RunIsWhole 'the header of a run is written on its own' \
+    's/ELSE Write(op, Run(policy), policy = "strict")/ELSE Write(op, {"H"}, policy = "strict")/'
+check_mutant SubmissionCommit EveryNumberHasItsArtifact 'an artifact is stored without its number' \
+    's/Write("artifact-plain", {"N", "C"}, FALSE)/Write("artifact-plain", {"C"}, FALSE)/'
+check_mutant SubmissionCommit OneSubmission 'a second submission of a run is stored too' \
+    's/^Submit(op, policy) == IF Has(file, "H") > 0 THEN/Submit(op, policy) == IF FALSE THEN/'
+check_mutant SubmissionCommit PromisesSurvive 'a strict submission is answered before the sync' \
+    "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
+
+check_mutant TerminalCommands Publication 'a stop is journaled before the run can be taken out' \
+    's/(IF owner \\in Live THEN io/(IF owner \\in Live \\cup Crowded THEN io/'
+check_mutant TerminalCommands OneWinner 'a refused stop is still written' \
+    's/written == IF commit THEN offered ELSE <<>>/written == offered/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

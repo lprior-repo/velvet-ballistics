@@ -17,7 +17,7 @@ pub(super) struct Route {
 #[derive(Clone, Copy)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(super) enum Stage {
-    /// The failure is the last row.
+    /// Nothing behind the failure belongs to its handler.
     Failed,
     HandlerBegan,
     WrapperDone,
@@ -49,6 +49,8 @@ pub(super) enum Row {
         step: u16,
         fits: bool,
     },
+    /// Leaves the run where it stands: a resume, or a gate that opens or closes.
+    Aside,
     Other,
 }
 
@@ -70,6 +72,7 @@ pub(super) enum Row {
             if step == route.work { Some(Stage::Timed) } else { None },
         (Stage::WorkBegan | Stage::Timed, Row::Asked { step, fits: true }) =>
             if step == route.work { Some(Stage::Asking) } else { None },
+        (_, Row::Aside) => Some(stage),
         _ => None,
     },
 ))]
@@ -94,6 +97,7 @@ pub(super) const fn next_stage(route: Route, stage: Stage, row: Row) -> Option<S
         (Stage::WorkBegan | Stage::Timed, Row::Asked { step, fits: true }) => {
             (step == route.work, Stage::Asking)
         }
+        (_, Row::Aside) => (true, stage),
         _ => return None,
     };
     if expected { Some(next) } else { None }

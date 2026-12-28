@@ -3,7 +3,7 @@ include!("part_e_support.rs");
 #[test]
 fn public_incident_cli_reports_abandonment_as_unknown_in_all_formats()
 -> Result<(), Box<dyn std::error::Error>> {
-    use vb_core::{ActionId, ActionTicket, action::compute_action_idempotency_key, ids::SeqNo};
+    use vb_core::{ActionId, ActionTicket, action::compute_step_action_key, ids::SeqNo};
     use vb_storage::EventSeq;
     let dir = cli_tempdir()?;
     let run = RunId::new(42);
@@ -16,7 +16,7 @@ fn public_incident_cli_reports_abandonment_as_unknown_in_all_formats()
         seq,
         attempt: 1,
         run_attempt: 1,
-        idempotency_key: compute_action_idempotency_key(run, 1, seq, action),
+        idempotency_key: compute_step_action_key(run, 1, StepIdx::new(5), seq, action),
         capacity: 1,
         fencing_token: 1,
     };

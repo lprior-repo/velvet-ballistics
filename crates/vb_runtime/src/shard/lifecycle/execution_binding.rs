@@ -6,6 +6,7 @@ use vb_storage::AcceptedArtifact;
 pub(super) fn validate(
     store: &dyn AcceptedArtifactStore,
     policy: RuntimePolicy,
+    artifact: WorkflowDigest,
     workflow: &CompiledWorkflow,
     contracts: &[ActionContract],
 ) -> RuntimeResult<()> {
@@ -19,7 +20,7 @@ pub(super) fn validate(
         }
     }
     let digest = workflow.digest();
-    let artifact = load_artifact(store, digest)?;
+    let artifact = load_artifact(store, artifact, policy)?;
     crate::admission::verify_stored_artifact(store, &artifact, Some(policy))
         .map_err(|_| RuntimeError::AdmissionArtifactInvalid { digest })?;
     crate::admission::check_artifact_ir_version(&artifact)
@@ -27,21 +28,43 @@ pub(super) fn validate(
     compare_execution_tuple(&artifact, workflow, contracts)
 }
 
+/// The artifact that every step of this admission judges.
+pub(super) fn choose(
+    store: &dyn AcceptedArtifactStore,
+    policy: RuntimePolicy,
+    workflow: &CompiledWorkflow,
+    contracts: &[ActionContract],
+) -> RuntimeResult<WorkflowDigest> {
+    let digest = workflow.digest();
+    match policy {
+        RuntimePolicy::Strict | RuntimePolicy::Journaled => store
+            .artifact_for_admission(digest, policy, contracts)
+            .map_err(load_error(digest)),
+        _ => Ok(digest),
+    }
+}
+
 fn load_artifact(
     store: &dyn AcceptedArtifactStore,
     digest: WorkflowDigest,
+    policy: RuntimePolicy,
 ) -> RuntimeResult<AcceptedArtifact> {
     store
-        .load_accepted_artifact(digest)
-        .map_err(|error| match error {
-            ArtifactEnvelopeError::ArtifactNotFound { digest } => {
-                RuntimeError::AdmissionArtifactNotFound { digest }
-            }
-            ArtifactEnvelopeError::ArtifactDigestMismatch { requested, found } => {
-                RuntimeError::AdmissionArtifactDigestMismatch { requested, found }
-            }
-            _ => RuntimeError::AdmissionArtifactInvalid { digest },
-        })
+        .load_artifact_for_admission(digest, policy)
+        .map_err(load_error(digest))
+}
+
+fn load_error(digest: WorkflowDigest) -> impl FnOnce(ArtifactEnvelopeError) -> RuntimeError {
+    move |error| match error {
+        ArtifactEnvelopeError::ArtifactNotFound { digest } => {
+            RuntimeError::AdmissionArtifactNotFound { digest }
+        }
+        ArtifactEnvelopeError::StoreUnreadable { source, .. } => source.into(),
+        ArtifactEnvelopeError::ArtifactDigestMismatch { requested, found } => {
+            RuntimeError::AdmissionArtifactDigestMismatch { requested, found }
+        }
+        _ => RuntimeError::AdmissionArtifactInvalid { digest },
+    }
 }
 
 fn compare_execution_tuple(

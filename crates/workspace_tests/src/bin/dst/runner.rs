@@ -364,6 +364,7 @@ impl Campaign {
 
 mod audit;
 mod boundaries;
+mod remainder;
 
 pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
     let release = !matches!(mode, CampaignMode::Check);
@@ -616,6 +617,7 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "transport::tests::body_framing_and_encoding_failures_remain_typed",
         ],
     )?;
+    run.remainder()?;
     for name in REQUIRED.lines() {
         run.passed.require_exact(name)?;
     }

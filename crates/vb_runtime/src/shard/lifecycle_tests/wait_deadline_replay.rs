@@ -43,6 +43,74 @@ fn suspend_timer(
     Ok(SuspendedTimer { path, step, kind })
 }
 
+/// One action that failed and is tried again after `full`.
+fn suspend_retry(
+    full: Duration,
+    clock: &ColdTimerClock,
+) -> Result<SuspendedTimer, proptest::test_runner::TestCaseError> {
+    let mut parts = two_action_workflow()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("action workflow"))?
+        .to_parts();
+    let action = parts
+        .nodes
+        .first_mut()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("action step"))?;
+    action.retry = Some(vb_core::workflow::CompiledRetryPolicy {
+        max_attempts: 2,
+        delay_ms: u64::try_from(full.as_millis())?,
+    });
+    let workflow = honest_digest_workflow(CompiledWorkflow::try_from_parts(parts)?)
+        .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let contracts = [vb_core::action::ActionContract {
+        id: ActionId::new(0),
+        name: vb_core::action::ActionName::new("retried_action")?,
+        input_slot_count: 1,
+        output_slot_count: 1,
+        max_input_bytes: 64,
+        max_output_bytes: 64,
+        timeout_ms: 1_000,
+        idempotency: vb_core::action::Idempotency::DeterministicPure,
+        side_effect: vb_core::action::SideEffect::None,
+        retry_safety: vb_core::action::RetrySafety::Safe,
+        required_capabilities: Box::default(),
+    }];
+    let path = tempfile::tempdir()?;
+    clock.at(Duration::ZERO, || {
+        let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(path.path(), None)?);
+        vb_storage::submit_artifact_with_contracts(
+            &journal,
+            &workflow,
+            vb_core::RuntimePolicy::Strict,
+            &contracts,
+        )?;
+        let mut live = strict_cold_timer_runtime(journal)?;
+        live.submit_direct_with_inputs_grants_and_contracts(
+            DEADLINE_RUN,
+            workflow,
+            Box::from([(SlotIdx::ZERO, SlotValue::I64(1))]),
+            vb_core::capability::CapabilitySet::empty(),
+            Box::from(contracts),
+        )?;
+        proptest::prop_assert_eq!(live.tick_all(), Ok(true));
+        let ticket = live
+            .lookup_pending_action_ticket(DEADLINE_RUN, 0)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("first ticket"))?;
+        live.fail_action(ticket, vb_core::ActionFailureCode::Timeout.into())?;
+        proptest::prop_assert_eq!(live.tick_all(), Ok(true));
+        let armed = live.capture_timer_entry(DEADLINE_RUN)?.deadline;
+        proptest::prop_assert_eq!(
+            armed.checked_duration_since(clock.instant),
+            Some(full + Duration::from_millis(1))
+        );
+        Ok(())
+    })?;
+    Ok(SuspendedTimer {
+        path,
+        step: StepIdx::ZERO,
+        kind: PendingTimerKind::Wait,
+    })
+}
+
 /// The same run as a server without durable deadlines journaled it.
 fn without_deadline_row(
     timer: SuspendedTimer,
@@ -126,12 +194,12 @@ fn wait_deadline_replays_every_tlc_restart() -> proptest::test_runner::TestCaseR
         let full = Duration::from_millis(full.parse()?);
         let key = (kind, dated, full);
         if !suspended.contains_key(&key) {
-            let timer_kind = match kind {
-                "Wait" => PendingTimerKind::Wait,
-                "Ask" => PendingTimerKind::Ask,
+            let timer = match kind {
+                "Wait" => suspend_timer(PendingTimerKind::Wait, full, &clock)?,
+                "Ask" => suspend_timer(PendingTimerKind::Ask, full, &clock)?,
+                "Retry" => suspend_retry(full, &clock)?,
                 other => return Err(proptest::test_runner::TestCaseError::fail(other.to_owned())),
             };
-            let timer = suspend_timer(timer_kind, full, &clock)?;
             let timer = match dated {
                 "dated" => timer,
                 "undated" => without_deadline_row(timer, full)?,
@@ -156,7 +224,7 @@ fn wait_deadline_replays_every_tlc_restart() -> proptest::test_runner::TestCaseR
         );
         replayed += 1;
     }
-    proptest::prop_assert_eq!(replayed, 112);
+    proptest::prop_assert_eq!(replayed, 132);
     Ok(())
 }
 

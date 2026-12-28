@@ -12,24 +12,24 @@ fn join_taint_never_lower_than_either_input() {
             let result = join_taint(a, b);
             let disc_a = match a {
                 Taint::Clean => 0u8,
-                Taint::DerivedFromSecret => 1,
-                Taint::Secret => 2,
-                Taint::Random => 3,
-                Taint::TimeDependent => 4,
+                Taint::Random => 1,
+                Taint::TimeDependent => 2,
+                Taint::DerivedFromSecret => 3,
+                Taint::Secret => 4,
             };
             let disc_b = match b {
                 Taint::Clean => 0u8,
-                Taint::DerivedFromSecret => 1,
-                Taint::Secret => 2,
-                Taint::Random => 3,
-                Taint::TimeDependent => 4,
+                Taint::Random => 1,
+                Taint::TimeDependent => 2,
+                Taint::DerivedFromSecret => 3,
+                Taint::Secret => 4,
             };
             let disc_result = match result {
                 Taint::Clean => 0u8,
-                Taint::DerivedFromSecret => 1,
-                Taint::Secret => 2,
-                Taint::Random => 3,
-                Taint::TimeDependent => 4,
+                Taint::Random => 1,
+                Taint::TimeDependent => 2,
+                Taint::DerivedFromSecret => 3,
+                Taint::Secret => 4,
             };
             assert!(
                 disc_result >= disc_a && disc_result >= disc_b,
@@ -223,7 +223,7 @@ fn eval_expr_returns_max_taint_among_time_dependent_random_secret() -> Result<()
 
     let (_, taint) = eval_workflow_with_slots(ops, slots, vec![]).map_err(|e| e.to_string())?;
 
-    ensure_equal(taint, Taint::TimeDependent)
+    ensure_equal(taint, Taint::Secret)
 }
 
 #[test]
@@ -249,8 +249,7 @@ fn build_object_with_taint_returns_random_when_any_field_is_random() -> Result<(
 }
 
 #[test]
-fn build_object_with_taint_returns_time_dependent_when_any_field_time_dependent()
--> Result<(), String> {
+fn build_object_with_taint_stays_secret_beside_a_time_dependent_field() -> Result<(), String> {
     let mut store = ValueStore::new();
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 1, 2).map_err(|e| e.to_string())?;
 
@@ -268,7 +267,7 @@ fn build_object_with_taint_returns_time_dependent_when_any_field_time_dependent(
     let (_, taint) =
         build_object_with_taint(&mut store, &run, &fields).map_err(|e| e.to_string())?;
 
-    ensure_equal(taint, Taint::TimeDependent)
+    ensure_equal(taint, Taint::Secret)
 }
 
 #[test]
@@ -296,7 +295,7 @@ fn build_object_with_taint_joins_mixed_taint_including_time_dependent() -> Resul
     let (_, taint) =
         build_object_with_taint(&mut store, &run, &fields).map_err(|e| e.to_string())?;
 
-    ensure_equal(taint, Taint::TimeDependent)
+    ensure_equal(taint, Taint::Secret)
 }
 
 #[test]
