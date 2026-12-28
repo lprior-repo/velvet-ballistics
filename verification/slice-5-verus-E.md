@@ -1,6 +1,7 @@
 # Storage decisions E: partial results
 
-Row numbers are physical lines of `slice-4-decisions.tsv` (header = 1). Base `85a7bfbaa`.
+Row numbers are physical lines of `slice-4-decisions.tsv` (header = 1). Synced with `814739136`.
+No production defect found. Covered 31/95 decision rows and 16/121 byte rows.
 The proof counts below are Verus checks, not row counts. Each proof imports production code.
 Pins constrain the actual Rust calls and error mapping, not the correctness of hashing, codecs or I/O.
 
@@ -49,12 +50,12 @@ directly on changed copies: 72 killed, not the entire wiring gate for each mutan
 controls failed at the changed lines. Full Flux remains blocked by 37 trusted (70 checked).
 Workspace formatting and production inner drift (89) passed.
 Full production binding passed (89 production bodies, 75 fully pinned) using the local
-`dst-verus` binary. Standalone Rust harnesses with local type and error scaffolding passed
-one fixed-width and four key properties, rejecting four endian and six key mutants.
-A fresh test build was still compiling dependencies at handoff.
+`dst-verus` binary. In the actual `vb_storage` library with all features, 475 focused tests
+passed (3 ignored) and strict library Clippy passed. Ten individual endian and key mutants
+failed the intended native tests. All four tests passed after restoration. The final six header
+and envelope mutations also failed their native checks, then all 201 codec tests passed.
 
 Two earlier `cargo test --locked -p vb_storage` attempts timed out at 900 seconds after
-2,028 and 1,890 passes respectively, with no observed failures. Earlier library clippy passed,
-all-target clippy failed in existing tests including `frame_hydration_model`. These runs
-predate the final kernels. No workspace test run, full mutation sweep, runtime model gate,
-local Kani ledger edits, push or PR. Merged upstream `814739136` at `2ea3a05bc`.
+2,028 and 1,890 passes respectively, with no observed failures. All-target Clippy failed in
+existing tests including `frame_hydration_model`. No full test run on the final branch,
+workspace test run, full mutation sweep, runtime model gate, Kani ledger edits, push or PR.
