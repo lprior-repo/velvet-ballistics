@@ -1254,6 +1254,11 @@ verus_registry:
     verus: verification/verus/stage_limit.rs
     production: crates/vb_storage/src/stage_limit.rs
 
+  - id: PO-VERUS-289
+    description: "Every restored input prefix binds owner and workflow and owned rows additionally retain canonical roots and checkpoint"
+    verus: verification/verus/input_projection.rs
+    production: crates/vb_storage/src/input_projection.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs

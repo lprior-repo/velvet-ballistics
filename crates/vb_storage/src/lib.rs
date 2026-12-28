@@ -39,6 +39,7 @@ pub mod headers;
 mod index_identity;
 mod index_records;
 pub mod indexes;
+mod input_projection;
 pub mod inputs;
 pub mod journal;
 #[cfg(all(kani, feature = "legacy-kani"))]

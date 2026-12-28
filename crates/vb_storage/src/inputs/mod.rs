@@ -96,9 +96,9 @@ impl RunInputsRecord {
     }
 
     pub fn validate_workflow(&self, workflow: &CompiledWorkflow) -> Result<(), JournalError> {
-        if self.workflow_digest != workflow.digest()
-            || compute_input_digest(&self.inputs)? != self.input_digest
-        {
+        let identity = self.workflow_digest == workflow.digest();
+        let digest = identity && compute_input_digest(&self.inputs)? == self.input_digest;
+        if !crate::input_projection::intact(identity, digest) {
             return Err(JournalError::PayloadDigestMismatch);
         }
         validation::validate_inputs(workflow, &self.inputs)
@@ -158,9 +158,9 @@ impl EnforceKindParity for RunInputsRecord {
                 payload_kind: RecordKind::RunInputs.id(),
             });
         }
-        if envelope.sequence != value.run.get()
-            || compute_input_digest(&value.inputs)? != value.input_digest
-        {
+        let identity = crate::input_projection::owner_matches(envelope.sequence, value.run.get());
+        let digest = identity && compute_input_digest(&value.inputs)? == value.input_digest;
+        if !crate::input_projection::intact(identity, digest) {
             return Err(JournalError::PayloadDigestMismatch);
         }
         Ok(())

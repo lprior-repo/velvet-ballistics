@@ -44,7 +44,10 @@ impl Wire {
             }
             .into());
         }
-        if self.body.digest()? != self.digest {
+        if !crate::input_projection::intact(
+            self.body.version == VERSION,
+            self.body.digest()? == self.digest,
+        ) {
             return Err(OwnedInputError::DigestMismatch.into());
         }
         Ok(())
@@ -71,7 +74,7 @@ impl EnforceKindParity for Wire {
     }
 
     fn enforce_kind_parity(envelope: &RecordEnvelope, value: &Self) -> Result<(), JournalError> {
-        if envelope.sequence != value.body.run.get() {
+        if !crate::input_projection::owner_matches(envelope.sequence, value.body.run.get()) {
             return Err(OwnedInputError::IdentityMismatch.into());
         }
         value.validate_integrity()

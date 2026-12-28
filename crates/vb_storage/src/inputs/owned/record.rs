@@ -123,25 +123,26 @@ impl OwnedRunInputsRecordV1 {
     pub fn restore(&self, workflow: &CompiledWorkflow) -> Result<OwnedRootBundle, JournalError> {
         self.data.validate_integrity()?;
         let body = &self.data.body;
-        if body.workflow != workflow.digest()
-            || body.slots != workflow.slot_count()
-            || body.inputs.as_ref() != workflow.input_slots()
-            || body.resources != workflow.resource_contract()
-        {
+        if !crate::input_projection::projection(
+            body.workflow == workflow.digest(),
+            body.slots == workflow.slot_count(),
+            body.inputs.as_ref() == workflow.input_slots(),
+            body.resources == workflow.resource_contract(),
+        ) {
             return Err(OwnedInputError::ProjectionMismatch.into());
         }
         let bundle = OwnedRootBundle::new(body.roots.clone(), body.checkpoint.clone(), workflow)
             .map_err(OwnedInputError::Bundle)?;
-        if !bundle.matches_workflow(workflow) {
-            return Err(OwnedInputError::ProjectionMismatch.into());
+        use crate::input_projection::Bundle;
+        match crate::input_projection::bundle_status(
+            bundle.matches_workflow(workflow),
+            bundle.roots() == body.roots.as_ref(),
+            bundle.checkpoint() == &body.checkpoint,
+        ) {
+            Bundle::Matched => Ok(bundle),
+            Bundle::ProjectionMismatch => Err(OwnedInputError::ProjectionMismatch.into()),
+            Bundle::NonCanonical => Err(OwnedInputError::NonCanonicalRoots.into()),
         }
-        if bundle.roots() != body.roots.as_ref() {
-            return Err(OwnedInputError::NonCanonicalRoots.into());
-        }
-        if bundle.checkpoint() != &body.checkpoint {
-            return Err(OwnedInputError::ProjectionMismatch.into());
-        }
-        Ok(bundle)
     }
 
     pub fn validate_workflow(&self, workflow: &CompiledWorkflow) -> Result<(), JournalError> {
