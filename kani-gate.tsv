@@ -67,7 +67,7 @@ vb_core	frame::validate_transition_idempotent	0.04	no	default
 vb_core	frame::validate_transition_no_panic_random	0.134	no	default
 vb_core	frame::validate_transition_running_to_all_valid_targets	0.063	no	default
 vb_core	frame::validate_transition_terminal_blocks_all	0.125	no	default
-vb_core	frame::write_slot_no_panic	58.57	no	default
+vb_core	frame::write_slot_no_panic	30.885	no	default
 vb_core	ids::kani_id_bounds::accessor_idx_as_usize_never_panics	208.88	no	default
 vb_core	ids::kani_id_bounds::accessor_idx_as_usize_returns_usize_from_u16	0.016	no	default
 vb_core	ids::kani_id_bounds::branch_idx_get_never_panics	419.38	no	default
