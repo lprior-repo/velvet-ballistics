@@ -308,7 +308,7 @@ vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_exactly_over_li
 vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_oversize_payload	5.007	no	default
 vb_runtime	primitives::collect::kani_collect_verification::collect_page_bound_includes_limit	1.52	no	default
 vb_runtime	primitives::collect::kani_collect_verification::collect_page_pagination_bounds	3.05	no	default
-vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_page_reentry	441.25	no	default
+vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_page_reentry	55.05	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	112.29	no	default
 vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	122.04	no	default
 vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no	default
@@ -582,3 +582,5 @@ vb_validate	verification::kani_capability::capability_name_length_bounds_are_exh
 vb_validate	verification::kani_capability::duplicate_detection_first_index_is_always_less_than_duplicate_index	13.888	no	default
 vb_validate	verification::kani_capability::duplicate_indexes_are_ordered_when_second_index_is_after_first	16.407	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_answer_ask_unknown_run_returns_not_found	2.66	no	default
+vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_attempt_reentry	50.43	no	default
+vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_check_reentry	60.82	no	default
