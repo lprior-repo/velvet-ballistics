@@ -1,21 +1,47 @@
-# Kani 0.69.0 migration progress
+# Kani 0.69.0: Slice 5, step 1
 
-Base `0f11e5058` · synced with main `85a7bfbaa` · branch `slice/kani-all` · **incomplete**
+Synced with `origin/main` at `814739136` · branch `slice/kani-rest` · **incomplete**
+
+**480 of the 711 requested rows are accounted for.** This branch pairs 459 clean proofs with failures of those same proofs on planted production faults and retires four duplicate missing-owner checks. Another 17 requested rows were already retired upstream. Of 177 originally unfinished rows, 44 now pass with a witness, eight were retired across both branches and 125 remain unfinished.
+
+| Crate | New clean/mutant pairs | Still open |
+|---|---:|---:|
+| `vb_core` | 207 | 94 |
+| `vb_storage` | 103 | 57 |
+| `vb_runtime` | 52 | 61 |
+| `vb_validate` | 47 | 19 |
+| `vb_ipc` | 26 | 0 |
+| `vb_expr` | 22 | 0 |
+| `vb_compile` and `vb_yaml` | 1 each | 0 |
+
+**231 still open:** 125 unfinished, 73 with no witness recorded and 33 with another proof's witness. These include protected recovery and shard paths, full-header CRC and record serialization, engine and validation solver limits, and unresolved mutations. For example, `slot_count_edge_cases` passed cleanly but its minimum-size mutants timed out. No timeout or unfulfilled cover counted as a new pair.
+
+**Evidence review.** Checked Kani 0.69.0 / CBMC 6.11.0 results against full selector, source, harness attributes, gate stubbing, timing and satisfied covers. Failure sites include macro invocations in budget case files and the shared `check_key` assertion called by five idempotency proofs. The gate lists each passing selector once. A historical pass alone does not close a requested row.
+
+**Scope and caller checks.** The smaller proofs call production decisions, not the whole decoder or runtime. CRC uses the software path where CPU features are stubbed. Fixed-seed budget proofs do not check randomized iteration order. Owner selection uses bounded shard fixtures. Review corrected five IPC proofs (14/14 covers reached) and the granted/exhausted budget split. Native tests rejected off-by-one stack limits at depths 64/65, a forced shard-zero owner for run 4, and a bad checksum argument at byte 16, bit 0 in the 704-flip regression. No production defect found.
+
+**Gates.** Formatting, strict all-feature library Clippy for the eight affected crates, the runtime model replay gate, inner drift and Verus production binding passed (78 production bodies, 64 fully pinned). Storage had 2,223 passes and three ignored before the final checksum extraction. Subsequent focused runs passed 197 codec and 61 key tests. The other seven library suites passed 9,269 tests, with later focused reruns for routing and stack boundaries. Flux reported 54 checked and **37 trusted**, failing the zero-trust gate as on main. No workspace-wide test run, aggregate fast/nightly rerun, push or PR.
+
+## Complete ledger, including rows outside the handoff
 
 The ledger has 821 rows including standalone sources, macro cases, test-only declarations and retired checks. This is broader than the original estimate of 681. A declaration alone does not establish crate linkage or verification.
 
 | Result | Count |
 |---|---:|
-| pass | 553 |
+| pass | 597 |
 | fail | 0 |
-| timeout | 160 |
-| out of memory | 13 |
+| timeout | 116 |
+| out of memory | 9 |
 | crash 5101 | 0 |
 | does not compile | 0 |
-| deleted | 95 |
+| deleted | 99 |
 | not run | 0 |
 
-The manifest currently lists 40 fast and 513 nightly proofs. First runs use 600 seconds. Extended retries and the nightly gate allow 1,800 seconds. Both gates require Z3 on PATH for rows marked z3 (tested with z3-solver 5.5.0.0). Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
+The manifest lists 454 fast proofs (under 60 seconds) and 143 nightly proofs. Rows marked `z3` require Z3 on PATH. New batch timings measure verification seconds, not compilation. Historical wall times can include compilation and Cargo lock waits. Blank memory fields mean no per-selector measurement. No project timeout was raised.
+
+## Historical migration notes (`slice/kani-all`)
+
+These notes describe the earlier run, not current evidence. In particular, the two taint accessor proofs now check the production cell decisions, with separate frame API witnesses.
 
 **CLI regression fixed with approval.** The disabled 8,192-byte assertion exposed 8,638 compact bytes for version `0.1.0` and 9,017 for 64 NULs. Shorter command summaries and compact stdout preserve the schema. The full CLI line now uses 7,798 bytes, or 8,177 with maximal escaping. All 202 filtered agent-context tests passed, including the envelope and snapshot. The post-sync proof reruns are ongoing. Totals include historical single-selector evidence.
 
