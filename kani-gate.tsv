@@ -33,7 +33,7 @@ vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition
 vb_core	frame::tests_and_verification::frame_kani_harnesses::add_parallel_in_flight_increases	12.664	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::executed_starts_at_zero	5.162	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_advances	5.356	no	default
-vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_no_panic	286.29	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_no_panic	5.117	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::read_slot_no_panic	31.933	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::read_taint_no_panic	11.602	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::reinitialize_resets_executed	14.713	no	default
