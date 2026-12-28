@@ -122,7 +122,7 @@ vb_core	kani_expr_bound::harness_checked_sub_underflow_detection	17.238	no	defau
 vb_core	kani_expr_bound::harness_complex_expression_correct	13.466	no	default
 vb_core	kani_expr_bound::harness_empty_ops_rejects_missing_result	213.98	no	default
 vb_core	kani_expr_bound::harness_expr_ops_over_bound_rejected	2.08	no	default
-vb_core	kani_expr_bound::harness_extra_results_are_rejected	249.22	no	default
+vb_core	kani_expr_bound::harness_extra_results_are_rejected	96.494	no	default
 vb_core	kani_expr_bound::harness_multiple_loads_max_correct	15.692	no	default
 vb_core	kani_expr_bound::harness_nested_binary_ops_tracks_max_depth	11.732	no	default
 vb_core	kani_expr_bound::harness_no_overflow_within_capacity	10.345	no	default
