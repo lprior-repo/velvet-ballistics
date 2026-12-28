@@ -318,7 +318,7 @@ fn refuse_then_recover(mut runtime: Runtime, ticket: ActionTicket) -> Check {
     assert!(shard.fencing_tokens.accepts(RUN, ticket.fencing_token + 1));
     assert!(!shard.knows_run(RUN));
     assert_eq!(shard.journal_seq_get(RUN), None);
-    assert!(shard.charged_quotas.is_empty());
+    assert_eq!(shard.charged_quotas.len(), 0);
     assert_eq!(runtime.global_cost_usage(), 0);
     runtime.set_shard_aggregate_capacity(0, capacity(1))?;
     runtime.recover_and_resume(RUN)?;
