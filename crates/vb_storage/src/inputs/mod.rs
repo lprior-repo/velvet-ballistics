@@ -3,6 +3,7 @@
 mod admission_binding;
 mod digest;
 mod owned;
+mod retained_identity;
 mod submission;
 mod validation;
 

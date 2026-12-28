@@ -1,6 +1,7 @@
 use super::wire::{Body, VERSION, Wire};
 use super::{OwnedInputError, OwnedRunInputsRecordV1};
 use crate::constants::{MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES};
+use crate::inputs::retained_identity::Read;
 use crate::{JournalError, JournalEvent, RecordKind, RunInputBinding, codec};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::value_store::ValueStoreCheckpointV1;
@@ -65,15 +66,12 @@ impl OwnedRunInputsRecordV1 {
         let record = Self {
             data: Box::new(data),
         };
-        if record.run() != run {
-            return Err(JournalError::WrongRun {
-                expected: run,
-                actual: record.run(),
-            });
-        }
-        if record.artifact_digest() != artifact || record.source_digest() != source {
-            return Err(OwnedInputError::IdentityMismatch.into());
-        }
+        super::require_retained_identity(
+            record.run(),
+            run,
+            record.artifact_digest() == artifact,
+            Read::Direct(record.source_digest() == source),
+        )?;
         record.validate_workflow(workflow)?;
         Ok(record)
     }
@@ -89,15 +87,12 @@ impl OwnedRunInputsRecordV1 {
         let record = Self {
             data: Box::new(data),
         };
-        if record.run() != run {
-            return Err(JournalError::WrongRun {
-                expected: run,
-                actual: record.run(),
-            });
-        }
-        if record.artifact_digest() != artifact {
-            return Err(OwnedInputError::IdentityMismatch.into());
-        }
+        super::require_retained_identity(
+            record.run(),
+            run,
+            record.artifact_digest() == artifact,
+            Read::Recovery,
+        )?;
         record.validate_workflow(workflow)?;
         Ok(record)
     }
@@ -114,9 +109,12 @@ impl OwnedRunInputsRecordV1 {
         let record = Self {
             data: Box::new(data),
         };
-        if record.run() != run || record.artifact_digest() != artifact {
-            return Err(OwnedInputError::IdentityMismatch.into());
-        }
+        super::require_retained_identity(
+            record.run(),
+            run,
+            record.artifact_digest() == artifact,
+            Read::Admitted,
+        )?;
         record.validate_admission(admission)?;
         record.validate_workflow(workflow)?;
         Ok(record)

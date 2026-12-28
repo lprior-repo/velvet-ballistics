@@ -146,6 +146,10 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant retained_identity vb_storage/src/inputs/retained_identity.rs \
+    'owner != run || !artifact || matches!' 'owner != run || matches!' 'ignore artifact in recovery'
+kernel_mutant retained_identity vb_storage/src/inputs/retained_identity.rs \
+    'matches!(mode, Read::Direct(false))' 'matches!(mode, Read::Recovery)' 'reject recovery and waive source'
 kernel_mutant digest_binding vb_storage/src/digest_binding.rs \
     '    computed && declared && evidence' '    computed && declared' 'unverified artifact digest'
 kernel_mutant digest_binding vb_storage/src/digest_binding.rs \
@@ -403,6 +407,13 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_storage/src/inputs/owned.rs 'retained(actual.get(), expected.get(),' 'retained(expected.get(), expected.get(),' require_retained_identity 'substitute expected run'
+caller_mutant vb_storage/src/inputs/owned/record.rs 'Read::Direct(record.source_digest() == source)' 'Read::Recovery' decode 'owned inputs bypass source binding'
+caller_mutant vb_storage/src/inputs/owned/record.rs 'Read::Recovery,' 'Read::Direct(false),' decode_without_source 'require unavailable source during recovery'
+caller_mutant vb_storage/src/inputs/owned/record.rs 'record.validate_admission(admission)?;' 'let _ = admission;' decode_admitted 'skip owned admission'
+caller_mutant vb_storage/src/inputs/owned/retained.rs 'Read::Direct(record.source_digest() == source)' 'Read::Recovery' scalar 'scalar inputs bypass source binding'
+caller_mutant vb_storage/src/inputs/owned/retained.rs 'Read::Recovery,' 'Read::Direct(false),' scalar_for_recovery 'reject valid scalar recovery'
+caller_mutant vb_storage/src/inputs/owned/retained.rs 'record.validate_admission(admission)?;' 'let _ = admission;' admitted_run_inputs 'skip scalar admission'
 caller_mutant vb_storage/src/journal/admission.rs 'artifact.verification.digest == record.digest,' 'true,' verify_compiled_ir_record_digest 'ignore verification digest'
 caller_mutant vb_storage/src/journal/source.rs 'artifact.source_digest == source_digest,' 'true,' compiled_ir_for_source_digest 'look up any source'
 caller_mutant vb_storage/src/journal/source.rs 'may_scan(scanned,' 'may_scan(0,' compiled_ir_for_source_digest 'never exhaust scan allowance'
