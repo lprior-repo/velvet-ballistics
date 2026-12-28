@@ -120,6 +120,9 @@ mod tests {
             let mut bytes = Vec::new();
             peer.read_to_end(&mut bytes)?;
             let expected = crate::encode_frame(command, 0, correlation, &payload)?;
+            let mut written = Vec::new();
+            crate::write_frame(&mut written, command, 0, correlation, &payload)?;
+            assert_eq!(written, expected, "writer {place} {request}");
             assert_eq!(bytes, expected, "{place} {request}");
         }
         Ok(())

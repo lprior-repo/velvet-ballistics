@@ -1,12 +1,12 @@
 #![forbid(unsafe_code)]
 
-use super::{IpcServer, IpcServerError, MAX_CLIENTS, new_client};
+use super::{IpcServer, IpcServerError, MAX_CLIENTS};
 use mio::{Interest, Token, net::UnixStream};
 use std::collections::BTreeSet;
 
 type Check = Result<(), Box<dyn std::error::Error>>;
 
-pub(super) fn replay() -> Check {
+pub(in crate::server) fn replay() -> Check {
     let rows = include_str!("../../tests/fixtures/client_admission.txt");
     assert_eq!(rows.lines().count(), 7);
     for row in rows.lines() {
@@ -24,9 +24,9 @@ fn replay_edge(row: &str) -> Check {
     // Lift the full-table projection to the production limit. Token 1 is
     // the sole old client in Displace, all tokens are fresh in Wait.
     if room != "Free" {
-        for token in 1..=MAX_CLIENTS {
+        for _ in 0..MAX_CLIENTS {
             let (stream, _peer) = UnixStream::pair()?;
-            drop(server.clients.insert(token, new_client(stream)));
+            server.register_client(stream)?;
         }
     }
     let first_new = if room == "Displace" { 2 } else { 1 };
