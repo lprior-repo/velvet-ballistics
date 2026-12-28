@@ -90,12 +90,12 @@ impl ExprStack {
             .ok_or(EngineError::ExpressionStackUnderflow)?;
         let value = self.values.get(usize::from(self.len)).copied().ok_or(
             EngineError::InternalInvariantViolation {
-                reason: "expression stack pop index checked by length".into(),
+                reason: crate::errors::InvariantKind::ExpressionStackPopIndexCheckedByLength,
             },
         )?;
         let taint = self.taints.take(usize::from(self.len)).ok_or(
             EngineError::InternalInvariantViolation {
-                reason: "expression stack taint missing".into(),
+                reason: crate::errors::InvariantKind::Unknown("expression stack taint missing"),
             },
         )?;
         Ok((value, taint))
