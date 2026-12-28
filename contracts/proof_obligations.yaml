@@ -1105,7 +1105,7 @@ verus_registry:
     production: crates/vb_runtime/src/engine/retry_math/backoff.rs
 
   - id: PO-VERUS-061
-    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. The size of a batch is the caller's input."
+    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. A retry timer is due its delay after its start, and its checkpoint names the bytes of the run with both rows. The size of a batch is the caller's input."
     verus: verification/verus/journal_ledger.rs
     production: crates/vb_runtime/src/shard/journal_ledger.rs
 

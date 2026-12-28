@@ -237,7 +237,7 @@ verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_ga
 verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/engine/retry_math/backoff.rs \
     backoff::doubled backoff::tries backoff::next_try delay walk
 verify_kernel journal_ledger vb_runtime/src/shard/mod.rs vb_runtime/src/shard/journal_ledger.rs \
-    journal_ledger::advance journal_ledger::over_budget write
+    journal_ledger::advance journal_ledger::over_budget write retry_timer
 verify_kernel run_limits vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_limits.rs \
     run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on attempts_allowed run
 verify_kernel migration_merge vb_runtime/src/shard/types/migration/index_plan.rs vb_runtime/src/shard/types/migration/merge_kernel.rs \
