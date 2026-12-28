@@ -26,7 +26,7 @@ struct SymbolicRecordKindInput {
 }
 
 fn unknown_record_kind(kind: u16) -> bool {
-    !matches!(kind, 1..=4 | 10..=51 | 54..=56)
+    !matches!(kind, 1..=4 | 10..=51 | 54..=57)
 }
 
 fn assert_key_contracts(inputs: SymbolicKeyInputs) {

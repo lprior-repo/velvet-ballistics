@@ -144,9 +144,10 @@ fn harness_all_unary_ops_valid() {
     }
 }
 
-// At most 18 iterations in the longest loop, plus its exit check.
+// A symbolic index ranges over all 18 operators. Production traverses
+// two loads and the selected operator, followed by the loop exit.
 #[kani::proof]
-#[kani::unwind(19)]
+#[kani::unwind(4)]
 fn harness_all_binary_ops_valid() {
     let binary_ops = [
         ExprOp::Eq,
@@ -168,19 +169,18 @@ fn harness_all_binary_ops_valid() {
         ExprOp::Append,
         ExprOp::Merge,
     ];
-    for op in binary_ops {
-        let ops = [
-            ExprOp::LoadSlot(SlotIdx::new(0)),
-            ExprOp::LoadSlot(SlotIdx::new(1)),
-            op,
-        ];
-        let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
-        kani::assert(result.is_ok(), "binary op should be valid");
-        kani::assert(
-            matches!(result, Ok(2)),
-            "binary op should require stack of 2",
-        );
-    }
+    let op = binary_ops[kani::any::<usize>() % binary_ops.len()];
+    let ops = [
+        ExprOp::LoadSlot(SlotIdx::new(0)),
+        ExprOp::LoadSlot(SlotIdx::new(1)),
+        op,
+    ];
+    let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
+    kani::assert(result.is_ok(), "binary op should be valid");
+    kani::assert(
+        matches!(result, Ok(2)),
+        "binary op should require stack of 2",
+    );
 }
 
 // At most 3 iterations in the longest loop, plus its exit check.
@@ -233,15 +233,17 @@ fn harness_extra_results_are_rejected() {
     // Preserve the original incomplete reductions as rejection cases.
     let load = ExprOp::LoadSlot(SlotIdx::new(0));
     let ops = [load, load, load, load, ExprOp::Add, ExprOp::Add];
-    // Both concrete slices avoid merging different iteration counts in CBMC.
-    for input in [&ops[..5], &ops[..6]] {
-        assert!(matches!(
-            check_expr_stack_bound(input, MAX_EXPRESSION_STACK),
-            Err(CoreError::InvalidCompiledWorkflow {
-                reason: "expression leaves non-single result"
-            })
-        ));
-    }
+    // Choose either incomplete reduction and prove the entire error message
+    // by checking its length and an arbitrary byte position.
+    let len = if kani::any::<bool>() { 5 } else { 6 };
+    let result = check_expr_stack_bound(&ops[..len], MAX_EXPRESSION_STACK);
+    let Err(CoreError::InvalidCompiledWorkflow { reason }) = result else {
+        panic!("extra results must be rejected as an invalid workflow");
+    };
+    let expected = b"expression leaves non-single result";
+    assert_eq!(reason.len(), expected.len());
+    let index = kani::any::<usize>() % expected.len();
+    assert_eq!(reason.as_bytes()[index], expected[index]);
 }
 
 // At most 7 iterations in the longest loop, plus its exit check.
