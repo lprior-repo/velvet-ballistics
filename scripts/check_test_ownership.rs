@@ -136,9 +136,17 @@ pub(crate) fn panic_hits(source: &str) -> Vec<(usize, String)> {
         let Some(token) = lexed.get(index) else {
             continue;
         };
-        if ["assert", "assert_eq", "assert_ne", "unreachable"]
-            .iter()
-            .any(|name| token.text == *name)
+        if [
+            "assert",
+            "assert_eq",
+            "assert_ne",
+            "panic",
+            "todo",
+            "unimplemented",
+            "unreachable",
+        ]
+        .iter()
+        .any(|name| token.text == *name)
             && lexed
                 .get(index.saturating_add(1))
                 .is_some_and(|next| next.text == "!")

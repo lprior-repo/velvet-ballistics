@@ -6,6 +6,18 @@ const LIB: &str = "crates/a/src/lib.rs";
 
 const CASES: &[Case] = &[
     Case {
+        label: "every-panicking-macro",
+        files: &[(
+            LIB,
+            "fn f() { todo!() }\nfn g() { panic!(\"x\") }\nfn h() { unimplemented!() }",
+        )],
+        findings: &[
+            "crates/a/src/lib.rs:1:todo!",
+            "crates/a/src/lib.rs:2:panic!",
+            "crates/a/src/lib.rs:3:unimplemented!",
+        ],
+    },
+    Case {
         label: "plain",
         files: &[(LIB, "fn f() { assert!(true); }")],
         findings: &["crates/a/src/lib.rs:1:assert!"],
