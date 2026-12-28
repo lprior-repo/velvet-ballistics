@@ -231,7 +231,7 @@ impl Walk<'_> {
         for heir in &mut self.heirs {
             // It went on by itself when it took over.
             if moves(&heir.server.rows()?) > before {
-                if !matches!(op, "go" | "resume") {
+                if !matches!(op, "go" | "resume" | "resume/") {
                     return Err(format!("{} cannot follow {path}", heir.path).into());
                 }
                 continue;
@@ -245,7 +245,23 @@ impl Walk<'_> {
         self.heirs.iter().try_for_each(|heir| self.compare(heir))
     }
 
-    fn end(&self) -> TestResult {
+    /// What the model lets happen to the server here, once for each place.
+    fn ends(&mut self, plan: &Arc<Plan>, done: &str, died: &mut BTreeSet<String>) -> TestResult {
+        for ending in ENDINGS {
+            let at = format!("{done}{ending}");
+            if !self.model.seen.contains_key(at.as_str()) || !died.insert(at.clone()) {
+                continue;
+            }
+            if ending == "crash" {
+                self.crash(plan, done)?;
+            } else if !self.live.refuses_damage(ending)? {
+                return Err(format!("{at}: the damaged run was not refused").into());
+            }
+        }
+        Ok(())
+    }
+
+    fn compare_histories(&self) -> TestResult {
         let live = history(&self.live.rows()?);
         for heir in &self.heirs {
             let next = history(&heir.server.rows()?);
@@ -290,13 +306,14 @@ fn walk_shape(model: &Model<'_>, wanted: &str) -> Vec<String> {
             wrong.push(format!("{path}\n  {error}"));
         }
     }
-    let deaths = model
-        .seen
-        .keys()
-        .filter_map(|path| path.strip_suffix("crash"));
-    let deaths = deaths.filter(|path| shape(path) == wanted && !path.contains("crash"));
-    if deaths.count() != died.len() {
-        wrong.push(format!("{wanted}: {} crashes were replayed", died.len()));
+    // The server of a second crash is taken along by the walk itself.
+    let once = |path: &&&str| {
+        let end = ENDINGS.iter().find_map(|ending| path.strip_suffix(ending));
+        shape(path) == wanted && end.is_some_and(|start| !start.contains("crash"))
+    };
+    let ends = model.seen.keys().filter(once).count();
+    if ends != died.len() {
+        wrong.push(format!("{wanted}: {} of {ends} ends", died.len()));
     }
     wrong
 }
@@ -315,24 +332,14 @@ fn walk(
     };
     let mut done = format!("{case}:");
     for (ordinal, op) in ops.split(',').enumerate() {
-        for damage in ["lose", "late"] {
-            let said = model.seen.contains_key(format!("{done}{damage}").as_str());
-            if said && !walk.live.refuses_damage(damage)? {
-                return Err(format!("{done}{damage}: the damaged run was not refused").into());
-            }
-        }
-        if model.seen.contains_key(format!("{done}crash").as_str()) && died.insert(done.clone()) {
-            walk.crash(plan, &done)?;
-        }
+        walk.ends(plan, &done, died)?;
         done.push_str(op);
         walk.step(op, i64::try_from(ordinal)? + 1, &done)
             .map_err(|error| format!("{done}: {error}"))?;
         done.push(',');
     }
-    if model.seen.contains_key(format!("{done}crash").as_str()) && died.insert(done.clone()) {
-        walk.crash(plan, &done)?;
-    }
-    walk.end()
+    walk.ends(plan, &done, died)?;
+    walk.compare_histories()
 }
 
 #[test]

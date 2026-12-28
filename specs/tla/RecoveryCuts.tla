@@ -185,6 +185,10 @@ Retry == /\ up /\ run.end = "Failed" /\ run.attempt = 1 /\ Times({"crash"}) = 0
          /\ Commit("retry", <<>>, [run EXCEPT !.end = "No", !.attempt = 2])
 Go == /\ up /\ Free(run) /\ ~stuck /\ Commit("go", <<>>, run)
 Resume == /\ up /\ stuck /\ Free(run) /\ Commit("resume", <<Row("R", 0, 0)>>, run)
+\* The row of the resume is written and the batch behind it is refused again.
+AgainRefused == /\ up /\ case[1] = "line" /\ stuck /\ Free(run) /\ Times({"resume/", "crash"}) = 0
+                /\ reply' = "Half" /\ journal' = Append(journal, Row("R", 0, 0)) /\ UNCHANGED <<up, stuck, run>>
+                /\ Say("resume/")
 \* A resume of a run that waits for its action leaves a row and changes nothing.
 Poke == /\ up /\ run.hold = "Ticket" /\ run.settled = 0 /\ Times({"poke", "crash"}) = 0 /\ Commit("poke", <<Row("R", 0, 0)>>, run)
 OpenGate == /\ up /\ run.units > 0 /\ Free(run) /\ ~stuck /\ case[4] = "step" /\ Times({"gate", "crash", "poke"}) = 0
@@ -210,7 +214,7 @@ Damage(op) == /\ up /\ run.hold # "None" /\ log # <<>> /\ \A i \in DOMAIN log : 
 Init == /\ case \in Cases /\ up = TRUE /\ stuck = FALSE /\ log = <<>> /\ reply = "-"
         /\ journal = <<>> /\ run = Fresh
 Default == Done \/ Answer \/ Expire \/ Go \/ Resume \/ Approve
-Next == Default \/ Retry \/ Fail \/ GiveUp \/ Poke \/ OpenGate \/ Crash \/ Damage("lose") \/ Damage("late")
+Next == Default \/ AgainRefused \/ Retry \/ Fail \/ GiveUp \/ Poke \/ OpenGate \/ Crash \/ Damage("lose") \/ Damage("late")
 Spec == Init /\ [][Next]_vars /\ WF_vars(Default)
 
 TypeOK == /\ run.hold \in {"None", "Ticket", "Timer", "Wait", "Ask", "Late", "Open"} /\ run.lanes \in {0, 2}
@@ -232,7 +236,8 @@ GateHolds == \A i, j \in DOMAIN journal :
 \* Beside a damaged journal only one is set aside, and nothing is written to it: the one that
 \* ends with a failure whose retry may still be owed.
 SetAside == run.end = "Aside" => log[Len(log)] \in {"lose", "late"} \/
-    /\ case[2] = "Now" /\ journal[Len(journal)].k = "X" /\ journal[Len(journal)].try < Tries(case)
+    LET moving == SelectSeq(journal, LAMBDA r : r.k # "R") IN
+    /\ case[2] = "Now" /\ moving[Len(moving)].k = "X" /\ moving[Len(moving)].try < Tries(case)
 \* Only a wait of an old plan that no event and no timer ends goes on.
 Ends == <>(run.end # "No" \/ run.hold = "Open")
 ====
