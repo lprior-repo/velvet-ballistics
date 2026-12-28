@@ -100,6 +100,78 @@ const CASES: &[Case] = &[
         &["DISCARD-006:1"],
     ),
     case(
+        "question-mark-on-an-argument",
+        &[(
+            LIB,
+            "fn f() -> Result<(), E> {\n let _ = q.append_strict(q.row()?);\n let _outcome = q.append_strict(q.row()?);\n let _pair = both(append(a), other()?);\n Ok(())\n}",
+        )],
+        &["DISCARD-002:2", "DISCARD-002:3", "DISCARD-002:4"],
+    ),
+    case(
+        "question-mark-on-the-call",
+        &[(
+            LIB,
+            "fn f() -> Result<(), E> {\n let _a = q.append(row)?;\n let _b = q.append(row).map_err(E::from)?;\n let _c = pick(append(row)?, 1);\n let _d = wrap(append::<A, B>(row))?;\n _ = append(q.row()?)?;\n Ok(())\n}",
+        )],
+        &[],
+    ),
+    case(
+        "assigned-to-nothing",
+        &[(
+            LIB,
+            "fn f() {\n _ = append(row);\n _ = q.append_strict(row);\n}",
+        )],
+        &["DISCARD-002:2", "DISCARD-002:3"],
+    ),
+    case(
+        "empty-if-let",
+        &[(
+            LIB,
+            "fn f() {\n if let Err(_) = append(row) {}\n if let Err(..) = append(row) { /* nothing */ }\n if let Err(_error) = append(row) { return; }\n}",
+        )],
+        &["DISCARD-004:2", "DISCARD-004:3", "DISCARD-004:4"],
+    ),
+    case(
+        "asked-and-forgotten",
+        &[(
+            LIB,
+            "fn f() {\n if append(row).is_err() {}\n if q.commit()\n  .is_ok() { () }\n if append(row).is_err() { return Ok(()); }\n}",
+        )],
+        &["DISCARD-004:2", "DISCARD-004:4", "DISCARD-004:5"],
+    ),
+    case(
+        "wildcard-arm",
+        &[(
+            LIB,
+            "fn f() {\n match append(row) { Ok(()) => done(), _ => {} }\n match append(row) { Ok(()) => done(), Err(E::Full) => wait(), _ => () }\n}",
+        )],
+        &["DISCARD-004:2", "DISCARD-004:3"],
+    ),
+    case(
+        "error-reported-as-success",
+        &[(
+            LIB,
+            "fn f() -> Result<(), E> {\n match g() { Ok(x) => h(x), Err(_) => return Ok(()), }\n match g() { Ok(x) => h(x), Err(..) => Ok(()) }\n match g() { Err(_) | Ok(()) => { return Ok(()); } }\n}",
+        )],
+        &["DISCARD-004:2", "DISCARD-004:3", "DISCARD-004:4"],
+    ),
+    case(
+        "sync-discarded",
+        &[(
+            LIB,
+            "fn f() {\n let _ = file.sync_all();\n file.sync_data().ok();\n if file.sync_all().is_err() {}\n}",
+        )],
+        &["DISCARD-002:2", "DISCARD-003:3", "DISCARD-004:4"],
+    ),
+    case(
+        "error-handled",
+        &[(
+            LIB,
+            "fn f() -> Result<(), E> {\n if append(row).is_err() { return Err(E); }\n let Err(_) = append(row) else { return Ok(()); };\n if let Err(_) = append(row) { return Err(E); }\n match append(row) { Ok(()) => (), _ => return Err(E) }\n match append(row) { Ok(true) => (), Err(error) => return Err(error), _ => () }\n match kind(row) { 1 => (), _ => () }\n select! { _ = q.recv() => stop() }\n match g() { Err(_) => Ok(None), Ok(x) => Ok(x) }\n}",
+        )],
+        &[],
+    ),
+    case(
         "test-code",
         &[
             (LIB, "#[cfg(test)]\nmod tests;\nfn f() { let _ = send(1); }"),
