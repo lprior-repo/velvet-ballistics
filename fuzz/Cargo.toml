@@ -35,7 +35,7 @@ vb_storage = { path = "../crates/vb_storage" }
 vb_runtime = { path = "../crates/vb_runtime" }
 vb_validate = { path = "../crates/vb_validate" }
 vb_compile = { path = "../crates/vb_compile", features = ["test-util"] }
-vb_ipc = { path = "../crates/vb_ipc" }
+vb_ipc = { path = "../crates/vb_ipc", features = ["test-util"] }
 vb_http = { path = "../crates/vb_http" }
 
 crc32c = "0.6"

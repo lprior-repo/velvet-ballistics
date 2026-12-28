@@ -99,8 +99,12 @@ impl IpcClient {
     ) -> Result<(crate::IpcFrameHeader, IpcResponse), IpcClientError> {
         let header = self.recv_response_header_bounded(max_payload)?;
         let payload = self.recv_response_payload_bounded(&header, max_payload)?;
+        Ok((header, Self::decode_response(&payload)?))
+    }
+
+    fn decode_response(payload: &[u8]) -> Result<IpcResponse, IpcClientError> {
         let (response, remainder) =
-            postcard::take_from_bytes(&payload).map_err(|_| IpcClientError::FrameError {
+            postcard::take_from_bytes(payload).map_err(|_| IpcClientError::FrameError {
                 source: IpcError::ResponseDecodeFailed,
             })?;
         if !remainder.is_empty() {
@@ -108,7 +112,12 @@ impl IpcClient {
                 source: IpcError::ResponseDecodeFailed,
             });
         }
-        Ok((header, response))
+        Ok(response)
+    }
+
+    #[cfg(feature = "test-util")]
+    pub fn fuzz_response(payload: &[u8]) -> Result<IpcResponse, IpcClientError> {
+        Self::decode_response(payload)
     }
 
     pub fn health(&mut self, correlation: u64) -> Result<(), IpcClientError> {

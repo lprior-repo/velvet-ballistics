@@ -3,6 +3,14 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
+    if let Ok(response) = vb_ipc::client::IpcClient::fuzz_response(data) {
+        let mut extended = data.to_vec();
+        extended.push(0);
+        assert!(vb_ipc::client::IpcClient::fuzz_response(&extended).is_err());
+        if let Ok(canonical) = postcard::to_allocvec(&response) {
+            assert!(vb_ipc::client::IpcClient::fuzz_response(&canonical).is_ok());
+        }
+    }
     let _magic = vb_ipc::server::helpers::validate_magic_early(data);
     if let Some((cut, bytes)) = data.split_first() {
         let mut buffer = bytes.to_vec();
