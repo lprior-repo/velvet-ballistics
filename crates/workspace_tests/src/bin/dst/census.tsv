@@ -34,17 +34,25 @@ vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-
 vb_core/frame/parts/impl_004_state_machines.rs	uncovered	-	-	no replay of the marks: the StepState replay calls write_step_state; the marks themselves are proved in verification/verus/frame_marks.rs	8	37779d2e986a9905
 vb_core/replay/	uncovered	-	-	the replay that this row used to name, frame_hydration_model_replays_tlc_seeds, was measured and never enters these functions	62	8201162b415080ee
 vb_core/value_store/	uncovered	-	-	the replay that this row used to name, frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges, was measured and never enters these functions	19	9bc8198b5ad4021a
-vb_http/decode/	uncovered	-	-	no replay: the framing test reads no row of HttpBody	19	9474b50400b35f08
-vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	2	ac134f36e0283a26
-vb_ipc/client/	uncovered	-	-	the replay that this row used to name, commands::header_model::header_model_replays_tlc_precedence, was measured and never enters these functions	7	c6ed901c9347722c
-vb_ipc/frame.rs	uncovered	-	-	the replay that this row used to name, commands::header_model::header_model_replays_tlc_precedence, was measured and never enters these functions	6	e997e0279f59132f
+vb_http/decode/	excluded	-	-	decode_integer_field uses only local JSON stack, cursor, number and string scratch, node budget and selected field; no run state	19	9474b50400b35f08
+vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	1	a6cd7c77c9cb147e
+vb_http/transport.rs::LocalHeaderProbeReset::drop	excluded	-	-	local-conformance probe clears only the thread-local header marker, checked by the unwind test	1	96333f05144d5b7d
+vb_ipc/client/	excluded	-	-	recv_response and bounded header/payload reads decode replies into caller-local buffers only; sends have individual Ask bindings	3	32138c51fa6ffe85
+vb_ipc/client/connection.rs::IpcClient::health	bound	ConnectionLifecycle	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	694514295c34f380
+vb_ipc/client/connection.rs::IpcClient::send_command	bound	ConnectionLifecycle	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	075f9c856610eacd
+vb_ipc/client/connection.rs::IpcClient::send_raw	bound	ConnectionLifecycle	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	d559df6852ce78ef
+vb_ipc/client/connection.rs::IpcClient::shutdown	bound	ConnectionLifecycle	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	8fe70f055da688cd
+vb_ipc/frame.rs	excluded	-	-	header and payload readers including bounded variants advance local input and fill temporary decoder buffers only; no server state	5	eefe471bf9a06109
+vb_ipc/frame.rs::write_frame	bound	ConnectionLifecycle	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	4d3ec4fed90c4b87
 vb_ipc/server/dispatch.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	2	9440eebda4f81ce3
 vb_ipc/server/handlers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	14	6ffad963a4d81df0
 vb_ipc/server/helpers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	6d2566472dfe0f96
 vb_ipc/server/mod.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	3	53514fb7a6ba0d4e
 vb_ipc/server/trace/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	1	4656cc6db5092666
 vb_ipc/server/connection_io.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	13	e26c7ad90fedfc1a
-vb_ipc/server/reactor.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	12	fdc6b434071bbb3d
+vb_ipc/server/reactor.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	10	cdfa8b82a86e1a39
+vb_ipc/server/reactor.rs::IpcServer::admit_client	bound	ClientAdmission	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	7bbe902e3a819c77
+vb_ipc/server/reactor.rs::IpcServer::wait_for_events	excluded	-	-	poll and interrupt reset touch only the mio event scratch buffer; record_events applies readiness under ReactorLifecycle	1	cee9fe310ea01293
 vb_ipc/server/response_io.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	5	29fbcef7a3263fd9
 vb_ipc/server/impl_.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	4	b65d4bab97c55745
 vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	28	ffc4defefca110b5
@@ -116,7 +124,7 @@ velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display co
 velvet_ballistics/ipc_serve.rs	uncovered	-	-	the replay that this row used to name, durable::ipc_durability_replays_tlc_acknowledgements, was measured and never enters these functions	3	499a62a3c1272f6e
 velvet_ballistics/step_helpers.rs	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	1	b31ba391b4e3552d
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
-vb_ipc/ingress.rs	uncovered	-	-	no census replay: the queue is a crossbeam channel behind MemoryIngress	1	10353629db8c591a
+vb_ipc/ingress.rs::submit_to_sender	bound	MemoryIngress	ingress::model::memory_ingress_replays_tlc_edges	-	1	10353629db8c591a
 vb_runtime/counters.rs	excluded	-	-	metrics that no decision reads	1	9117be55f022d12a
 vb_runtime/quota.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	7	5134c03ef7d838ea
 vb_storage/blobs.rs	uncovered	-	-	no model: a direct write of one keyspace	2	d124a5f6b68c957e
