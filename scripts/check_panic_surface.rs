@@ -5,13 +5,13 @@ mod production_graph;
 
 use std::path::Path;
 
-/// `file:line:macro!` for every panicking macro that a shipped build contains.
+/// `file:line:name` for every panicking macro and call that a shipped build contains.
 fn violations(graph: &production_graph::Graph) -> Vec<String> {
     let mut out = Vec::new();
     for (path, source) in &graph.production {
         for (offset, name) in check_test_ownership::panic_hits(&source.text) {
             if !source.is_test(offset) {
-                out.push(format!("{path}:{}:{name}!", source.line(offset)));
+                out.push(format!("{path}:{}:{name}", source.line(offset)));
             }
         }
     }

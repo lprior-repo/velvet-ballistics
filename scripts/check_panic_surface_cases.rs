@@ -108,6 +108,54 @@ const CASES: &[Case] = &[
         )],
         findings: &["crates/a/src/lib.rs:2:assert!"],
     },
+    Case {
+        label: "pulled-in-from-outside-src",
+        files: &[
+            (
+                LIB,
+                "include!(\"../../../gen/x.rs\");\n#[path = \"../shared/y.rs\"]\nmod y;\n#[cfg(test)]\n#[path = \"../tests/helper.rs\"]\nmod helper;",
+            ),
+            ("gen/x.rs", "fn f() { panic!(\"x\") }"),
+            ("crates/a/shared/y.rs", "mod inner;"),
+            ("crates/a/shared/y/inner.rs", "\nfn f() { todo!() }"),
+            ("crates/a/tests/helper.rs", "fn f() { panic!(\"x\") }"),
+        ],
+        findings: &["crates/a/shared/y/inner.rs:2:todo!", "gen/x.rs:1:panic!"],
+    },
+    Case {
+        label: "test-tools-include-what-does-not-ship",
+        files: &[
+            (LIB, "fn f() {}"),
+            (
+                "crates/workspace_tests/src/lib.rs",
+                "include!(\"../../a/tests/helper.rs\");",
+            ),
+            ("crates/a/tests/helper.rs", "fn f() { panic!(\"x\") }"),
+        ],
+        findings: &[],
+    },
+    Case {
+        label: "build-script",
+        files: &[
+            (LIB, ""),
+            ("crates/a/build.rs", "fn main() { panic!(\"x\") }"),
+        ],
+        findings: &["crates/a/build.rs:1:panic!"],
+    },
+    Case {
+        label: "calls-and-renamed-macros",
+        files: &[(
+            LIB,
+            "use core::unreachable as never;\nfn f() { std::panic::panic_any(1) }\nfn g() { std::process::abort() }\nfn h() { std::panic::resume_unwind(e) }\nuse std::process::{abort as stop, exit};\nfn i(task: Task) { task.abort(); }\nfn abort() {}\nuse std::panic::catch_unwind as caught;",
+        )],
+        findings: &[
+            "crates/a/src/lib.rs:1:unreachable!",
+            "crates/a/src/lib.rs:2:panic_any",
+            "crates/a/src/lib.rs:3:abort",
+            "crates/a/src/lib.rs:4:resume_unwind",
+            "crates/a/src/lib.rs:5:abort",
+        ],
+    },
 ];
 
 pub(crate) fn run() -> bool {

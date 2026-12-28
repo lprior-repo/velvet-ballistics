@@ -164,12 +164,11 @@ fn scan(root: &Path) -> Result<Scan, String> {
         justified: Vec::new(),
     };
     for crate_name in HOT_CRATES {
-        let prefix = format!("crates/{crate_name}/src/");
         let mut hot = 0usize;
         for (path, source) in graph
             .production
             .iter()
-            .filter(|(path, _)| path.starts_with(&prefix))
+            .filter(|(_, source)| source.crates.contains(*crate_name))
         {
             if is_cold_path(path) {
                 out.classified.push(format!("ClassifiedPath|cold|{path}"));

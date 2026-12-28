@@ -129,29 +129,33 @@ fn production() { assert_eq!(1, 1); }
     passed && nested_scope_only && lexical_cases && root_cfg_owned
 }
 
+const PANIC_MACROS: &[&str] = &[
+    "assert",
+    "assert_eq",
+    "assert_ne",
+    "panic",
+    "todo",
+    "unimplemented",
+    "unreachable",
+];
+const PANIC_CALLS: &[&str] = &["abort", "panic_any", "resume_unwind"];
+
+/// The macros and calls that end the thread or the process, also where an import renames one.
 pub(crate) fn panic_hits(source: &str) -> Vec<(usize, String)> {
     let lexed = tokens(source);
+    let word = |at: Option<usize>| {
+        at.and_then(|at| lexed.get(at))
+            .map_or("", |token| token.text.as_str())
+    };
     let mut hits = Vec::new();
-    for index in 0..lexed.len() {
-        let Some(token) = lexed.get(index) else {
-            continue;
-        };
-        if [
-            "assert",
-            "assert_eq",
-            "assert_ne",
-            "panic",
-            "todo",
-            "unimplemented",
-            "unreachable",
-        ]
-        .iter()
-        .any(|name| token.text == *name)
-            && lexed
-                .get(index.saturating_add(1))
-                .is_some_and(|next| next.text == "!")
-        {
-            hits.push((token.start, token.text.clone()));
+    for (index, token) in lexed.iter().enumerate() {
+        let next = word(index.checked_add(1));
+        let method = matches!(word(index.checked_sub(1)), "." | "fn");
+        let name = token.text.as_str();
+        if PANIC_MACROS.contains(&name) && matches!(next, "!" | "as") {
+            hits.push((token.start, format!("{name}!")));
+        } else if PANIC_CALLS.contains(&name) && matches!(next, "(" | "as") && !method {
+            hits.push((token.start, name.to_owned()));
         }
     }
     hits

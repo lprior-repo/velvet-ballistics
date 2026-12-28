@@ -112,6 +112,21 @@ const CASES: &[Case] = &[
         ],
         &[],
     ),
+    case(
+        "included-from-outside-src",
+        &[
+            CORE,
+            STORAGE,
+            IPC,
+            (ENGINE, "include!(\"../../../gen/trace.rs\");"),
+            ("gen/trace.rs", "\nfn bad() { println!(); }"),
+            (
+                "crates/vb_runtime/build.rs",
+                "fn main() { println!(\"cargo:rerun-if-changed=x\"); }",
+            ),
+        ],
+        &["FORMAT-PRINT-001:2"],
+    ),
 ];
 
 fn classes(root: &Path) -> Result<Vec<String>, String> {
