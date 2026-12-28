@@ -1,11 +1,11 @@
 use super::*;
 use crate::recovery::readers::{
     ActionAttempts, BoundGateRows, CollectRows, GateRows, HighestToken, IssuedActions,
-    JournalBytes, RowReader, RunTenant,
+    JournalBytes, NewestStart, RowReader, RunEnding, RunTenant,
 };
 use crate::recovery::{AccountingScope, ActionAbiRows, ChargeRows, PendingTickets, SuspensionRows};
 use vb_storage::JournalEvent;
-use vb_storage::recovery::ReplayedRowCounts;
+use vb_storage::recovery::{PendingActionRows, ReplayedRowCounts};
 
 /// What the rows of a run are judged against. All of it is known behind its first rows and
 /// never changes.
@@ -40,6 +40,9 @@ pub(in crate::runtime) struct RunRows {
     pub(in crate::runtime) charge: ChargeRows,
     pub(in crate::runtime) timer_charge: ChargeRows,
     pub(in crate::runtime) counts: ReplayedRowCounts,
+    pub(in crate::runtime) pending_actions: PendingActionRows,
+    pub(in crate::runtime) ending: RunEnding,
+    pub(in crate::runtime) newest_start: NewestStart,
 }
 
 impl Default for RunRows {
@@ -63,6 +66,9 @@ impl Default for RunRows {
             charge: ChargeRows::new(AccountingScope::Summary),
             timer_charge: ChargeRows::new(AccountingScope::RetryTimerCheckpoint),
             counts: ReplayedRowCounts::default(),
+            pending_actions: PendingActionRows::default(),
+            ending: RunEnding::default(),
+            newest_start: NewestStart::default(),
         }
     }
 }
@@ -88,6 +94,9 @@ impl RunRows {
         self.bound_gates.push(row);
         self.suspended.push(row);
         self.counts.push(row);
+        self.pending_actions.push(row);
+        self.ending.push(row);
+        self.newest_start.push(row);
         self.abi.push(row, facts.action_abis);
         self.run_attempts.push(row, plan);
         self.immediate.push(row, plan);

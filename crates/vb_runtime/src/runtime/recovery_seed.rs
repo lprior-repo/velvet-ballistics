@@ -181,13 +181,10 @@ impl Runtime {
         if context.complete_frame.is_none() && context.summary_counters.is_none() {
             return Some("execution_accounting_unproven");
         }
-        let proven = context.run_attempt.get();
-        let started = |event: &vb_storage::JournalEvent| matches!(event, vb_storage::JournalEvent::StepStarted { attempt, .. } if *attempt > proven);
         context
-            .prefix
-            .events
-            .iter()
-            .any(started)
+            .rows
+            .newest_start
+            .is_behind(context.run_attempt)
             .then_some("run_attempt_restore_unproven")
     }
 

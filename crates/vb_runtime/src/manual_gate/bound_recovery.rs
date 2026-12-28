@@ -38,7 +38,32 @@ pub(crate) struct BoundLedger {
     seen_receipts: IndexMap<GateDigest, u64>,
 }
 
+/// A ledger as an image holds it: the open gates and the used receipts in their order.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct StoredBoundLedger {
+    open: Vec<BoundOpenGate>,
+    closed: BTreeSet<u64>,
+    seen_receipts: Vec<(GateDigest, u64)>,
+}
+
 impl BoundLedger {
+    pub(crate) fn stored(&self) -> StoredBoundLedger {
+        StoredBoundLedger {
+            open: self.open(),
+            closed: self.closed.clone(),
+            seen_receipts: self.seen_receipts.iter().map(|(d, g)| (*d, *g)).collect(),
+        }
+    }
+
+    pub(crate) fn from_stored(stored: StoredBoundLedger) -> Self {
+        let open = stored.open.into_iter();
+        Self {
+            open: open.map(|gate| (gate.gate.gate.id.get(), gate)).collect(),
+            closed: stored.closed,
+            seen_receipts: stored.seen_receipts.into_iter().collect(),
+        }
+    }
+
     pub(crate) fn apply(&mut self, event: &vb_storage::JournalEvent) -> Result<(), GateError> {
         match event {
             vb_storage::JournalEvent::GateOpenedBoundEvent {

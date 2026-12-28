@@ -15,7 +15,7 @@ mod identity;
 pub(crate) use accounting::{ActionAttempts, HighestToken, IssuedActions, JournalBytes, RunTenant};
 pub(crate) use admission::AdmissionRows;
 pub(crate) use collect::CollectRows;
-pub(crate) use ending::RunEnding;
+pub(crate) use ending::{NewestStart, RunEnding};
 pub(crate) use gates::{BoundGateRows, GateRows};
 pub(crate) use identity::RowsRead;
 
@@ -41,6 +41,10 @@ impl<S: Default, E> Default for Checked<S, E> {
 }
 
 impl<S, E: Clone> Checked<S, E> {
+    pub(crate) const fn holding(state: S) -> Self {
+        Self(Ok(state))
+    }
+
     pub(crate) fn apply(&mut self, row: impl FnOnce(&mut S) -> Result<(), E>) {
         if let Ok(state) = &mut self.0
             && let Err(refusal) = row(state)

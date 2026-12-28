@@ -62,6 +62,23 @@ impl PendingTickets {
         }
     }
 
+    /// Nothing when a row was wrong.
+    pub(crate) fn stored(&self) -> Option<Vec<RecoveredPendingActionTicket>> {
+        let out = self.0.values().map(|entry| match entry {
+            Entry::Out(ticket) => Some(*ticket),
+            Entry::Refused(_) => None,
+        });
+        out.collect()
+    }
+
+    pub(crate) fn from_stored(tickets: Vec<RecoveredPendingActionTicket>) -> Self {
+        let actions = tickets.into_iter().map(|out| {
+            let ticket = out.ticket();
+            ((ticket.step, ticket.action), Entry::Out(out))
+        });
+        Self(actions.collect())
+    }
+
     fn refuse(&mut self, key: (StepIdx, ActionId), refusal: RuntimeError) {
         if !matches!(self.0.get(&key), Some(Entry::Refused(_))) {
             self.0.insert(key, Entry::Refused(refusal));

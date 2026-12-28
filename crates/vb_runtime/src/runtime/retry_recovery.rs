@@ -10,8 +10,8 @@ mod timer_kernel;
 mod timer_rows;
 #[path = "retry_recovery/validation.rs"]
 mod validation;
-pub(super) use timer_rows::RetryTimerRows;
 use timer_rows::{OpenTimer, TimerProof, TimerRow};
+pub(super) use timer_rows::{RetryTimerRows, StoredRetryTimer};
 use validation::{retry_action_boundary, validate_checkpoint_admission};
 
 fn invalid(reason: &str) -> RuntimeError {

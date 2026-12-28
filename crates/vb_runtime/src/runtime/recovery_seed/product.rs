@@ -63,7 +63,7 @@ pub(super) fn nonresumable_product(
             cannot_resume,
         ));
     }
-    crate::recovery::run_is_currently_terminal(&context.prefix.events)
+    context.rows.ending.is_over()
         .then(|| RuntimeRecoveryProduct::cannot_resume_terminal(summary))
 }
 

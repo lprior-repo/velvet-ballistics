@@ -38,18 +38,36 @@ impl Driver<'_> {
     /// No attempt goes on from a checkpoint that nothing proved.
     pub(super) fn refuse_unproven_checkpoint(&self) -> RecoveryResult<()> {
         match self.unproven_checkpoint {
-            Some(step) => Err(invalid(step, "retry checkpoint state missing")),
+            Some((_, step)) => Err(invalid(step, "retry checkpoint state missing")),
             None => Ok(()),
+        }
+    }
+
+    pub(super) fn rewind(&mut self, attempt: u16, step: StepIdx) -> RecoveryResult<()> {
+        let Some((point, later)) = self.rewind_points.split_first() else {
+            self.unproven_checkpoint = Some((attempt, step));
+            return Ok(());
+        };
+        self.rewind_points = later;
+        self.rewind_to(attempt, step, point)
+    }
+
+    /// Proves the checkpoint in the last row, so that its attempt may go on from it.
+    pub(super) fn grant_checkpoint(&mut self, point: &RetryRewindPoint) -> RecoveryResult<()> {
+        match self.unproven_checkpoint.take() {
+            Some((attempt, step)) => self.rewind_to(attempt, step, point),
+            None => Err(invalid(point.step, "no retry checkpoint to grant")),
         }
     }
 
     /// Puts the frame back to where the next attempt starts. The checkpoint must
     /// hold exactly the state this history replays to.
-    pub(super) fn rewind(&mut self, attempt: u16, step: StepIdx) -> RecoveryResult<()> {
-        let Some((point, later)) = self.rewind_points.split_first() else {
-            self.unproven_checkpoint = Some(step);
-            return Ok(());
-        };
+    fn rewind_to(
+        &mut self,
+        attempt: u16,
+        step: StepIdx,
+        point: &RetryRewindPoint,
+    ) -> RecoveryResult<()> {
         let mut frame = rewound_frame(&self.frame, step)?;
         frame.executed = rewound_charge(frame.executed, self.expired_ask == Some(step));
         let proven = point.attempt == attempt && point.step == step && self.promised(point, &frame);
@@ -57,7 +75,6 @@ impl Driver<'_> {
             .ok_or_else(|| invalid(step, "retry checkpoint differs from the replayed run"))?;
         self.frame = RunFrame::from_checkpoint_v1(frame)
             .map_err(|_| invalid(step, "retry checkpoint frame is invalid"))?;
-        self.rewind_points = later;
         self.clear_attempt();
         Ok(())
     }

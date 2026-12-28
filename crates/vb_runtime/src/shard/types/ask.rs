@@ -57,7 +57,7 @@ pub(crate) struct PendingAskAuthority {
     pub(crate) boundary_seq: EventSeq,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct OpenGate {
     pub(crate) gate: ManualGate,
     pub(crate) opened_at_ms: u64,
@@ -65,7 +65,7 @@ pub(crate) struct OpenGate {
     pub(crate) delegated_to: Option<ApproverId>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct BoundOpenGate {
     pub(crate) gate: vb_core::manual_gate::BoundManualGate,
     pub(crate) opened_at_ms: u64,

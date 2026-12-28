@@ -21,9 +21,9 @@ pub(crate) use bound_open::{
     check_admitted_decision, check_bound_open, check_live_processing_window,
 };
 pub use bound_receipt::{compute_bound_receipt_digest, verify_bound_receipt};
-pub(crate) use bound_recovery::BoundLedger;
 #[cfg(test)]
 pub(crate) use bound_recovery::reconstruct_bound_open_gates;
+pub(crate) use bound_recovery::{BoundLedger, StoredBoundLedger};
 pub use errors::GateError;
 pub use evaluate::{evaluate_decision, evaluate_timeout};
 pub use receipt::{compute_receipt_digest, verify_receipt};

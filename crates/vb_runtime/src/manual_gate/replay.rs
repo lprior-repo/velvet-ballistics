@@ -114,6 +114,10 @@ pub(crate) fn reconstruct_open_gates(
 pub(crate) struct GateLedger(IndexMap<vb_core::manual_gate::GateId, OpenGate>);
 
 impl GateLedger {
+    pub(crate) fn from_open(open: Vec<OpenGate>) -> Self {
+        Self(open.into_iter().map(|gate| (gate.gate.id, gate)).collect())
+    }
+
     pub(crate) fn apply(&mut self, event: &vb_storage::JournalEvent) -> Result<(), GateError> {
         match event {
             vb_storage::JournalEvent::GateOpenedEvent {

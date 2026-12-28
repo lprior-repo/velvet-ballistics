@@ -33,6 +33,38 @@ impl OpenFailure {
         }
     }
 
+    /// The run waits for the timer of the next attempt.
+    pub(in crate::recovery::complete_scalar) const fn waiting(
+        action: ScheduledAction,
+        delay_ms: u64,
+    ) -> Self {
+        Self {
+            action,
+            held: Held::Timer,
+            timer: Some(RetryTimer {
+                valid: true,
+                delay_ms: Some(delay_ms),
+            }),
+            rows: Vec::new(),
+        }
+    }
+
+    /// The failed action and the delay of its retry, if nothing but the timer is open.
+    pub(in crate::recovery::complete_scalar) const fn open_timer(
+        &self,
+    ) -> Option<(ScheduledAction, u64)> {
+        match (self.held, self.timer) {
+            (
+                Held::Timer,
+                Some(RetryTimer {
+                    valid: true,
+                    delay_ms: Some(delay_ms),
+                }),
+            ) => Some((self.action, delay_ms)),
+            _ => None,
+        }
+    }
+
     fn row(&self, event: &E) -> Row {
         match event {
             E::RetryTimerScheduled { .. } => Row::Timer,

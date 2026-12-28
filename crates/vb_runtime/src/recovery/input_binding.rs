@@ -74,6 +74,7 @@ pub fn admission_is_new_bound(event: &JournalEvent) -> bool {
     )
 }
 
+#[derive(Clone)]
 pub(crate) struct RecoveredRetainedInputs {
     initial_inputs: Vec<(SlotIdx, SlotValue, Taint)>,
     store: Option<ValueStore>,

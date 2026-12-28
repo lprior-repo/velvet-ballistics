@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use super::{Checked, RowReader};
-use crate::primitives::collect::CollectStates;
+use crate::primitives::collect::{CollectStates, CollectStatesCheckpointV1};
 use crate::{RuntimeError, RuntimeResult};
 use vb_storage::JournalEvent;
 
@@ -20,6 +20,17 @@ impl CollectRows {
             .map_err(|Unreadable| RuntimeError::RecoveryCannotResume {
                 reason: String::from("collect_states_missing"),
             })
+    }
+}
+
+impl CollectRows {
+    pub(crate) fn stored(&self) -> Option<CollectStatesCheckpointV1> {
+        self.0.state().ok().map(CollectStates::checkpoint_v1)
+    }
+
+    pub(crate) fn from_stored(stored: CollectStatesCheckpointV1) -> Option<Self> {
+        let states = CollectStates::from_checkpoint_v1(stored).ok()?;
+        Some(Self(Checked::holding(states)))
     }
 }
 

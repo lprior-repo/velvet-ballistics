@@ -51,3 +51,21 @@ fn ending_row(row: &E) -> Row {
         row => Row::Carries(row.attempt()),
     }
 }
+
+/// The highest attempt of the run in which a step started.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct NewestStart(u16);
+
+impl NewestStart {
+    pub(crate) const fn is_behind(self, proven: std::num::NonZeroU16) -> bool {
+        self.0 > proven.get()
+    }
+}
+
+impl RowReader for NewestStart {
+    fn push(&mut self, row: &E) {
+        if let E::StepStarted { attempt, .. } = row {
+            self.0 = self.0.max(*attempt);
+        }
+    }
+}

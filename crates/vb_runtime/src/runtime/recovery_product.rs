@@ -9,6 +9,11 @@ mod retried_run;
 #[path = "recovery_product/run_rows.rs"]
 mod run_rows;
 use run_rows::{RunFacts, RunRows};
+#[path = "recovery_product/recovery_fold.rs"]
+mod recovery_fold;
+#[path = "recovery_product/stored_rows.rs"]
+mod stored_rows;
+pub use recovery_fold::RunImage;
 use retried_run::RetriedRun;
 use crate::recovery::readers::{AdmissionRows, RowsRead, read};
 
@@ -199,30 +204,53 @@ impl Runtime {
     fn build_runtime_recovery_product(
         &self,
         run: RunId,
-        mut prefix: RecoveryPrefixEvidence,
+        prefix: RecoveryPrefixEvidence,
         recovered: RecoveryArtifactWorkflow,
         retained_inputs: crate::recovery::RecoveredRetainedInputs,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let expected = action_abis(&recovered)?;
         let facts = prefix.facts(run, &recovered, prefix.run_started_millis, &expected);
         let rows = RunRows::read(&prefix.events, &facts);
+        self.product_from_rows(run, prefix, rows, &recovered, retained_inputs, None)
+    }
+
+    /// `replayed`: a replay of all rows that ran beside their readers. Without it the rows
+    /// themselves are replayed here, or summed up where no replay follows them.
+    fn product_from_rows(
+        &self,
+        run: RunId,
+        mut prefix: RecoveryPrefixEvidence,
+        rows: RunRows,
+        recovered: &RecoveryArtifactWorkflow,
+        retained_inputs: crate::recovery::RecoveredRetainedInputs,
+        replayed: Option<RuntimeResult<RecoveredSeedEvidence>>,
+    ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         rows.abi.verdict()?;
         let retried = rows.retried.prove()?;
-        prefix.timer_rows_replayed = Self::replay_rows_before_timer(
-            &prefix,
-            &rows,
-            &recovered.workflow,
-            &retained_inputs,
-            retried.as_ref(),
-        )?;
-        let source = match self.retry_timer_recovery_product(run, &prefix, &rows, &recovered)? {
+        prefix.timer_rows_replayed = replayed.is_some()
+            || Self::replay_rows_before_timer(
+                &prefix,
+                &rows,
+                &recovered.workflow,
+                &retained_inputs,
+                retried.as_ref(),
+            )?;
+        let source = match self.retry_timer_recovery_product(run, &prefix, &rows, recovered)? {
             retry_recovery::TimerRecovery::Product(product) => return Ok(product),
             timer => SeedSource::after(timer, retried.as_ref()),
         };
         rows.immediate.validate(&recovered.workflow)?;
         rows.run_attempts
             .validate(&recovered.workflow, &retained_inputs)?;
-        let evidence = source.evidence(&prefix.events, &recovered.workflow, &retained_inputs)?;
+        let evidence = match replayed {
+            Some(replayed) => RecoveredSeedEvidence {
+                run_attempt: retried
+                    .as_ref()
+                    .map_or(NonZeroU16::MIN, RetriedRun::attempt),
+                ..replayed?
+            },
+            None => source.evidence(&prefix.events, &recovered.workflow, &retained_inputs)?,
+        };
         let (evidence, boundary) =
             Self::recovered_boundary(evidence, &rows, &recovered.workflow)?;
         self.validate_registered_recovery(&recovered.artifact, boundary)?;

@@ -10,7 +10,7 @@ mod origin_kernel;
 
 #[cfg(test)]
 pub(crate) use origin::hydrate_run_budget_origin;
-pub(crate) use origin::{recover_run_budget_origin, resolve_run_started_millis};
+pub(crate) use origin::{BudgetOriginRows, recover_run_budget_origin, resolve_run_started_millis};
 
 #[cfg(test)]
 pub(crate) fn recover_action_attempts(

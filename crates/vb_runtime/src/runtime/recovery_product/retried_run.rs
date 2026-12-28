@@ -27,6 +27,7 @@ pub(super) struct RetriedRows {
     newest: Option<NonZeroU16>,
     last_failure: Option<(RunId, u64, u16)>,
     unused: Option<(Box<JournalEvent>, RuntimeResult<RetryRewindPoint>)>,
+    retried: bool,
     used: Vec<RetryRewindPoint>,
     refusal: Option<RuntimeError>,
 }
@@ -39,7 +40,37 @@ pub(super) struct Accounts<'a> {
     pub(super) tenant: RunTenant,
 }
 
+/// What a later row still needs of the attempts before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(super) struct StoredAttempts {
+    attempts: attempts::RunAttemptRows,
+    newest: Option<NonZeroU16>,
+    last_failure: Option<(RunId, u64, u16)>,
+    retried: bool,
+}
+
 impl RetriedRows {
+    /// Nothing while a checkpoint is unused or not handed on, or when one was refused.
+    pub(super) fn stored(&self) -> Option<StoredAttempts> {
+        let settled = self.unused.is_none() && self.used.is_empty() && self.refusal.is_none();
+        settled.then_some(StoredAttempts {
+            attempts: self.attempts,
+            newest: self.newest,
+            last_failure: self.last_failure,
+            retried: self.retried,
+        })
+    }
+
+    pub(super) fn from_stored(stored: StoredAttempts) -> Self {
+        Self {
+            attempts: stored.attempts,
+            newest: stored.newest,
+            last_failure: stored.last_failure,
+            retried: stored.retried,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn push(&mut self, row: &JournalEvent, facts: &RunFacts<'_>, at: Accounts<'_>) {
         self.use_checkpoint();
         match row {
@@ -65,12 +96,18 @@ impl RetriedRows {
             return;
         };
         self.attempts.push(&row);
+        self.retried = true;
         match point {
             Ok(point) => self.used.push(point),
             Err(refusal) => {
                 self.refusal.get_or_insert(refusal);
             }
         }
+    }
+
+    /// The points of the attempts that began since the last call.
+    pub(super) fn take_used(&mut self) -> Vec<RetryRewindPoint> {
+        std::mem::take(&mut self.used)
     }
 
     fn proven_point(
@@ -90,7 +127,7 @@ impl RetriedRows {
 
     /// Returns nothing for a run in its first attempt.
     pub(super) fn prove(&self) -> RuntimeResult<Option<RetriedRun>> {
-        if self.used.is_empty() && self.refusal.is_none() {
+        if !self.retried {
             return Ok(None);
         }
         self.attempts.validate()?;
@@ -135,6 +172,10 @@ impl RetriedRows {
 }
 
 impl RetriedRun {
+    pub(super) const fn attempt(&self) -> NonZeroU16 {
+        self.attempt
+    }
+
     /// Replays every attempt. The replay refuses a history whose state at a
     /// retry differs from the checkpoint that the retry started from.
     pub(super) fn replay(

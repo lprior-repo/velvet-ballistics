@@ -32,6 +32,7 @@ impl core::fmt::Display for SuspensionKind {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReplayAction {
     Continue(StepIdx),
@@ -50,7 +51,7 @@ pub(super) struct ReplayCollectState {
     pub(super) taint: Taint,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ReplayCollectStateSnapshot {
     pub source: ListId,
     pub current_page: ListId,
@@ -70,7 +71,7 @@ pub(super) struct ReplayCollectStartArgs {
     pub(super) done: StepIdx,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct ReplayCollectStates {
     entries: HashMap<SlotIdx, ReplayCollectState>,
 }
@@ -101,6 +102,39 @@ impl ReplayCollectStates {
 
     pub(super) fn remove(&mut self, collector: SlotIdx) {
         self.entries.remove(&collector);
+    }
+
+    /// Every open collect, in the order of the slots.
+    #[must_use]
+    pub fn snapshots(&self) -> Vec<(SlotIdx, ReplayCollectStateSnapshot)> {
+        let mut slots: Vec<SlotIdx> = self.entries.keys().copied().collect();
+        slots.sort_unstable();
+        slots
+            .into_iter()
+            .filter_map(|slot| Some((slot, self.snapshot(slot)?)))
+            .collect()
+    }
+
+    #[must_use]
+    pub fn from_snapshots(
+        snapshots: impl IntoIterator<Item = (SlotIdx, ReplayCollectStateSnapshot)>,
+    ) -> Self {
+        let entries = snapshots
+            .into_iter()
+            .map(|(slot, state)| {
+                let state = ReplayCollectState {
+                    source: state.source,
+                    current_page: state.current_page,
+                    cursor: state.cursor,
+                    page_size: state.page_size,
+                    item_count: state.item_count,
+                    limit: state.limit,
+                    taint: state.taint,
+                };
+                (slot, state)
+            })
+            .collect();
+        Self { entries }
     }
 
     #[must_use]

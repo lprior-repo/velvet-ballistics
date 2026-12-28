@@ -11,7 +11,7 @@ use vb_core::{
     StepState, WorkflowDigest,
 };
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct ScheduledAction {
     pub(super) ticket: ActionTicket,
     pub(super) output: SlotIdx,
@@ -217,6 +217,16 @@ impl Driver<'_> {
         {
             return Err(invalid(step, "Ask schedule without suspension"));
         }
+        let question = self.question(step)?;
+        self.frame
+            .mark_asking(step)
+            .map_err(|e| invalid(step, e.to_string()))?;
+        self.ask = Some(question);
+        Ok(())
+    }
+
+    /// The question, the step that takes its answer, and the slot of the answer.
+    pub(super) fn question(&self, step: StepIdx) -> RecoveryResult<(StepIdx, StepIdx, SlotIdx)> {
         let ask = self
             .plan
             .node(step)
@@ -229,11 +239,7 @@ impl Driver<'_> {
         let Some(K::AskResume { answer }) = self.plan.node(resume).map(|node| &node.kind) else {
             return Err(invalid(step, "Ask resume authority missing"));
         };
-        self.frame
-            .mark_asking(step)
-            .map_err(|e| invalid(step, e.to_string()))?;
-        self.ask = Some((step, resume, *answer));
-        Ok(())
+        Ok((step, resume, *answer))
     }
 
     pub(super) fn timed_out_ask(&mut self, step: StepIdx) -> RecoveryResult<()> {

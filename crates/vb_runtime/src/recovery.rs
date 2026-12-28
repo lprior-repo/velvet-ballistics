@@ -2,6 +2,7 @@
 
 mod frame;
 mod full;
+pub mod image;
 mod input_binding;
 mod product;
 pub(crate) mod readers;
@@ -40,9 +41,10 @@ mod accounting;
 #[cfg(test)]
 mod admission_prefix_model;
 pub(crate) use accounting::{
-    recover_admission_accounting, recover_highest_fencing_token, recover_journal_bytes_written,
-    recover_run_budget_origin, resolve_run_started_millis, validate_lifetime_budget,
-    validate_recovered_lifetime_at_wall_clock, validate_terminal_budget_origin,
+    BudgetOriginRows, recover_admission_accounting, recover_highest_fencing_token,
+    recover_journal_bytes_written, recover_run_budget_origin, resolve_run_started_millis,
+    validate_lifetime_budget, validate_recovered_lifetime_at_wall_clock,
+    validate_terminal_budget_origin,
 };
 
 #[cfg(test)]

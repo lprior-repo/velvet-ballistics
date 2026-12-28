@@ -58,7 +58,7 @@ pub(crate) use suspension_rows::SuspensionRows;
 
 use crate::{RuntimeError, RuntimeResult};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct RecoveredPendingActionTicket {
     event_seq: vb_storage::EventSeq,
     ticket: ActionTicket,

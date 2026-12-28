@@ -46,7 +46,56 @@ pub(super) struct FailureRow {
     pub(super) attempt: u16,
 }
 
+/// The timer as an image holds it. The checkpoint lies in the timer itself.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(in crate::runtime) struct StoredRetryTimer {
+    tail: Tail,
+    failed: Option<vb_core::ActionTicket>,
+    open: Option<(vb_core::StepIdx, RetryTimerV1)>,
+    rows: Vec<JournalEvent>,
+    schedules: Vec<ScheduledRetryAction>,
+    last_failure: Option<FailureRow>,
+    last_schedule: Option<ScheduledRetryAction>,
+}
+
 impl RetryTimerRows {
+    /// Nothing when the timer was refused.
+    pub(in crate::runtime) fn stored(&self) -> Option<StoredRetryTimer> {
+        let open = match self.timer.as_ref().map(|timer| &timer.proof) {
+            Some(TimerProof::Refused(_)) => return None,
+            Some(TimerProof::Open(open)) => Some((open.step, open.timer.clone())),
+            Some(TimerProof::Resolved) | None => None,
+        };
+        Some(StoredRetryTimer {
+            tail: self.tail,
+            failed: self.timer.as_ref().map(|timer| timer.failed),
+            open,
+            rows: self.rows.clone(),
+            schedules: self.schedules.clone(),
+            last_failure: self.last_failure,
+            last_schedule: self.last_schedule,
+        })
+    }
+
+    pub(in crate::runtime) fn from_stored(stored: StoredRetryTimer) -> Option<Self> {
+        let proof = match stored.open {
+            Some((step, timer)) => TimerProof::Open(Box::new(OpenTimer {
+                step,
+                checkpoint: postcard::from_bytes(&timer.checkpoint).ok()?,
+                timer,
+            })),
+            None => TimerProof::Resolved,
+        };
+        Some(Self {
+            tail: stored.tail,
+            timer: stored.failed.map(|failed| TimerRow { failed, proof }),
+            rows: stored.rows,
+            schedules: stored.schedules,
+            last_failure: stored.last_failure,
+            last_schedule: stored.last_schedule,
+        })
+    }
+
     pub(in crate::runtime) fn push(
         &mut self,
         row: &JournalEvent,

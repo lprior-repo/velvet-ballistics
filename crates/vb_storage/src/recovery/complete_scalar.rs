@@ -17,7 +17,7 @@ mod retained;
 mod retry_rows;
 mod steps;
 
-pub use driver::{OwnedCollectReplaySnapshot, RetryRewindPoint};
+pub use driver::{OwnedCollectReplaySnapshot, ReplayImage, RetryRewindPoint, RunReplay};
 pub use retained::replay_scalar_success_with_inputs;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
