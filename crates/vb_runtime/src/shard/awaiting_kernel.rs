@@ -5,7 +5,7 @@ use vstd::prelude::*;
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AwaitingScheduleDecision {
+pub(super) struct AwaitingScheduleDecision {
     pub deadline: bool,
     pub boundary: bool,
     pub timer: bool,
