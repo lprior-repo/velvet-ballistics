@@ -73,7 +73,7 @@ vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive:
 vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
 vb_runtime/primitives/retry.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions, was measured and never enters these functions	3	d8789fe09367dbdc
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
-vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	19	273525fc6f4789f6
+vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	18	c5485bb2ebb8184b
 vb_runtime/run_continuation/	uncovered	-	-	no production caller, and the resume replay never names it	16	0b5ba3b12351bd45
 vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	5	bbbf866f21c6c4cb
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
@@ -90,7 +90,7 @@ vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_m
 vb_runtime/shard/ask_authority.rs	uncovered	-	-	no replay: the recovered-ask test reads no row of AskCommit	2	0bb563d9230b3fcd
 vb_runtime/shard/completion_watermark.rs	uncovered	-	-	no production caller, and the ticket replay never names it	6	113acaa8a1daf56c
 vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	b372a3810817384a
-vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	5	cf8c501c48314d93
+vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	4	f9de72016bfcc6c2
 vb_runtime/shard/timer_wheel.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration, was measured and never enters these functions	3	e64510205dd727ca
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	5	6c852d2a789b1a36
 vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	84	4b5f4c8dd591088a
@@ -187,3 +187,4 @@ vb_storage/recovery/replay/core.rs::replay_events_for_plan	unmeasured	ReplayOrde
 vb_storage/recovery/replay/core.rs::replay_events_in_order	unmeasured	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	22cd6f1209d12260
 vb_storage/recovery/replay/core.rs::recover_run_for_plan	unmeasured	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	b6f932b449a7134d
 vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm_handled_failure	unmeasured	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	1	c49ff0ed5406aa63
+vb_runtime/shard/timer_table.rs	unmeasured	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	adce79021b6d06fd
