@@ -170,6 +170,8 @@ kernel_mutant admission_route vb_runtime/src/admission/admission_route.rs \
     '    if durable {' '    if !durable {' 'durability inverted'
 kernel_mutant policy_layer vb_runtime/src/policy/policy_layer.rs \
     '    if emergency {' '    if emergency && !matching {' 'rule bypasses emergency'
+kernel_mutant submission_tag vb_storage/src/admission/submission_tag.rs \
+    '    !strict || accepted' '    !strict && accepted' 'refuse strict current version'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
     'AcceptOutcome::Failed => AcceptStep::Later' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
 kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
@@ -425,6 +427,8 @@ caller_mutant vb_runtime/src/admission.rs \
     'requires_artifact(policy)? && !store.compiled_ir_exists(digest)' 'requires_artifact(policy)? && false' admit_run_with_budget_policy 'missing artifact admitted'
 caller_mutant vb_runtime/src/policy.rs \
     'self.emergency_deny_active,' 'false,' evaluate_layer 'disable emergency'
+caller_mutant vb_storage/src/admission/payload_tag.rs \
+    'held.patch == CURRENT_IR_VERSION.patch' 'true' classify_accepted_artifact 'ignore patch'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'

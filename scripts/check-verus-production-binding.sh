@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel submission_tag vb_storage/src/admission.rs vb_storage/src/admission/submission_tag.rs \
+    submission_tag::current submission_tag::publish classify_then_submit
 verify_kernel policy_layer vb_runtime/src/policy.rs vb_runtime/src/policy/policy_layer.rs \
     policy_layer::select reconfigure
 verify_kernel admission_route vb_runtime/src/admission.rs vb_runtime/src/admission/admission_route.rs \

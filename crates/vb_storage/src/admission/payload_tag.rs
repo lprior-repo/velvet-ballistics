@@ -13,7 +13,12 @@ pub enum PayloadTag {
 
 #[must_use]
 pub fn classify_accepted_artifact(artifact: &AcceptedArtifact) -> PayloadTag {
-    if artifact.artifact_version == CURRENT_IR_VERSION {
+    let held = artifact.artifact_version;
+    if super::submission_tag::current(
+        held.major == CURRENT_IR_VERSION.major,
+        held.minor == CURRENT_IR_VERSION.minor,
+        held.patch == CURRENT_IR_VERSION.patch,
+    ) {
         PayloadTag::AcceptedArtifact
     } else {
         PayloadTag::LegacyCompiledIr
