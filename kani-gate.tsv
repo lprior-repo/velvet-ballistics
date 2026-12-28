@@ -277,7 +277,17 @@ vb_core	kani_workflow_budget_harnesses::kani_harness_boundedness_policy_validate
 vb_core	kani_workflow_budget_harnesses::kani_harness_fits_within_exact	4.786	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_step_budget_consume	1.694	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_try_add_budget_no_overflow	8.568	no	default
+vb_core	replay::choose::kani::kani_choose_bool_condition::kani_choose_bool_condition	0.624	no	default
+vb_core	replay::choose::kani::kani_choose_no_otherwise::kani_choose_no_otherwise	0.481	no	default
+vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_index_safety	59.585	no	default
+vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_no_match	76.875	no	default
+vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_non_bool_condition	0.475	no	default
+vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_otherwise_fallback	69.864	no	default
 vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_slot_not_available	1271.92	no	default
+vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_true_branch	52.057	no	default
+vb_core	replay::kani_harnesses::verification::verify_choose_slot_output_in_input_set	83.739	no	default
+vb_core	replay::kani_harnesses::verification::verify_replay_choose_slot_two_branches_no_panic	75.773	no	default
+vb_core	replay::kani_harnesses::verification::verify_replay_deterministic_for_same_input	150.81	no	default
 vb_core	value_store::kani_harnesses::value_store_cap_rejects_insert_with_budget_exceeded_max_slots	11.400	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_overflow_rejection	19.092	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_underflow_rejection	13.941	no	default

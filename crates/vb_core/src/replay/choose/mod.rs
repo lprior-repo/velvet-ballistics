@@ -11,50 +11,71 @@ pub fn replay_choose_slot(
     branches: &[crate::workflow::SlotBranch],
     otherwise: Option<StepIdx>,
 ) -> Result<ReplayAction, ReplayError> {
+    let (cursor, cells) = run.replay_view();
+    choose_slot(cursor, cells, branches, otherwise)
+        .map(ReplayAction::Continue)
+        .map_err(ReplayError::from)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ChoiceError {
+    Missing(crate::ids::SlotIdx),
+    Step(StepIdx),
+    Internal { reason: &'static str },
+}
+
+impl From<ChoiceError> for ReplayError {
+    fn from(error: ChoiceError) -> Self {
+        match error {
+            ChoiceError::Missing(slot) => Self::SlotNotAvailable { slot },
+            ChoiceError::Step(step) => Self::StepNotFound { step },
+            ChoiceError::Internal { reason } => Self::Internal { reason },
+        }
+    }
+}
+
+pub(crate) fn choose_slot(
+    cursor: crate::frame::ReplayCursor<'_>,
+    cells: &[crate::value::SlotCell],
+    branches: &[crate::workflow::SlotBranch],
+    otherwise: Option<StepIdx>,
+) -> Result<StepIdx, ChoiceError> {
+    let mut selected = otherwise;
     let mut index = 0usize;
-    while index < branches.len() {
-        let branch = branches.get(index).ok_or(ReplayError::Internal {
-            reason: "choose_slot branch index checked by loop bound",
-        })?;
-        let value =
-            run.slot_cell(branch.condition)
-                .flatten()
-                .ok_or(ReplayError::SlotNotAvailable {
-                    slot: branch.condition,
-                })?;
+    while let Some(branch) = branches.get(index) {
+        let value = cells
+            .get(branch.condition.as_usize())
+            .and_then(crate::value::SlotCell::value_ref)
+            .ok_or(ChoiceError::Missing(branch.condition))?;
         match value {
             SlotValue::Bool(true) => {
-                run.set_pc_checked(branch.target)
-                    .ok_or(ReplayError::StepNotFound {
-                        step: branch.target,
-                    })?;
-                run.increment_executed_checked()
-                    .ok_or(ReplayError::Internal {
-                        reason: "executed counter overflow",
-                    })?;
-                return Ok(ReplayAction::Continue(branch.target));
+                selected = Some(branch.target);
+                break;
             }
-            SlotValue::Bool(false) => {}
+            SlotValue::Bool(false) => {
+                index = index.checked_add(1).ok_or(ChoiceError::Internal {
+                    reason: "choose_slot branch index overflow",
+                })?;
+            }
             _ => {
-                return Err(ReplayError::Internal {
+                return Err(ChoiceError::Internal {
                     reason: "choose_slot condition is not boolean",
                 });
             }
         }
-        index = index.checked_add(1).ok_or(ReplayError::Internal {
-            reason: "choose_slot branch index overflow",
-        })?;
     }
-    let target = otherwise.ok_or(ReplayError::Internal {
+    let target = selected.ok_or(ChoiceError::Internal {
         reason: "choose_slot no branch matched and no otherwise",
     })?;
-    run.set_pc_checked(target)
-        .ok_or(ReplayError::StepNotFound { step: target })?;
-    run.increment_executed_checked()
-        .ok_or(ReplayError::Internal {
+    crate::frame::assign_pc(cursor.pc, cursor.step_count, target)
+        .ok_or(ChoiceError::Step(target))?;
+    *cursor.executed = cursor
+        .executed
+        .checked_add(1)
+        .ok_or(ChoiceError::Internal {
             reason: "executed counter overflow",
         })?;
-    Ok(ReplayAction::Continue(target))
+    Ok(target)
 }
 
 pub fn replay_choose_expr(
@@ -111,6 +132,49 @@ mod tests {
 
     fn make_frame(slot_count: u16) -> Result<RunFrame, crate::CoreError> {
         RunFrame::new(RunId::new(1), StepIdx::new(0), 5, slot_count)
+    }
+
+    #[test]
+    fn choose_slot_full_scan_and_counter_boundary() -> Result<(), Box<dyn std::error::Error>> {
+        let mut initial = make_frame(2)?;
+        initial.write_slot(SlotIdx::new(0), SlotValue::Bool(false))?;
+        initial.write_slot(SlotIdx::new(1), SlotValue::Bool(true))?;
+        let miss = SlotBranch {
+            condition: SlotIdx::new(0),
+            target: StepIdx::new(99),
+        };
+        let hit = SlotBranch {
+            condition: SlotIdx::new(1),
+            target: StepIdx::new(1),
+        };
+        let fallback = StepIdx::new(2);
+        for position in 0..64 {
+            let mut branches = [miss; 64];
+            let entry = branches.get_mut(position).ok_or("missing branch")?;
+            *entry = hit;
+            let mut run = initial.clone();
+            let result = replay_choose_slot(&mut run, &branches, Some(fallback));
+            check_condition!(
+                matches!(result, Ok(ReplayAction::Continue(target)) if target == hit.target),
+                "wrong true branch"
+            );
+            check_assert_eq!(run.pc(), hit.target);
+            check_assert_eq!(run.executed(), 1);
+        }
+        initial.charge_executed(u64::MAX)?;
+        let result = replay_choose_slot(&mut initial, &[miss; 64], Some(fallback));
+        check_condition!(
+            matches!(
+                result,
+                Err(ReplayError::Internal {
+                    reason: "executed counter overflow"
+                })
+            ),
+            "expected execution overflow"
+        );
+        check_assert_eq!(initial.pc(), fallback);
+        check_assert_eq!(initial.executed(), u64::MAX);
+        Ok(())
     }
 
     #[test]
