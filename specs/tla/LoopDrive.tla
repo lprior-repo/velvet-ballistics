@@ -75,5 +75,12 @@ ControlCoherence == /\ (Limit /\ done => executed = 0 /\ pc = 0 /\ states[1] = "
                     /\ (~Limit /\ done => pc = EndPC /\ states[pc+1] = "S")
                     /\ (Repeat /\ pc >= 4 => attempt = Maximum)
 BodyPendingAtEntry == ~done => states[pc+1] = "P"
+\* The input list holds two items, or none. A loop that finished has visited each
+\* item once: one start, a body and a next step per item, then the join and Finish.
+Items == IF Empty THEN 0 ELSE 2
+EveryItemVisited == done /\ ~Limit /\ ~Repeat =>
+    /\ cursor = Items
+    /\ executed = 3 + 2 * Items
+    /\ Each /\ Items > 0 => slots[7] = "[9]S"
 FiniteProgress == <>done
 ====

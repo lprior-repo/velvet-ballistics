@@ -1,7 +1,7 @@
 
 ---- MODULE StepState ----
 
-EXTENDS Integers, FiniteSets, TLC
+EXTENDS Integers, FiniteSets, Sequences, TLC
 
 CONSTANT StepId
 
@@ -40,8 +40,23 @@ SucceededReentryOnlyToPending ==
             => \A next \in StateNames :
                 IsValidTransition("Succeeded", next) <=> (next = "Succeeded" \/ next = "Pending")
 
+\* States that can be reached from a set of states in any number of steps.
+RECURSIVE ReachFrom(_)
+ReachFrom(set) ==
+    LET grown == set \cup UNION {ValidNext(s) : s \in set}
+    IN IF grown = set THEN set ELSE ReachFrom(grown)
+
+\* A step that has not ended can still run, and can still succeed.
+OpenStepCanFinish ==
+    \A step \in StepId :
+        step_state[step] \in {"Pending", "Running", "Waiting", "Asking"} =>
+            {"Running", "Succeeded"} \subseteq ReachFrom({step_state[step]})
+
+
 Init ==
-    step_state = [step \in StepId |-> "Pending"]
+    /\ step_state = [step \in StepId |-> "Pending"]
+    /\ \A from, to \in StateNames :
+          PrintT("VBROW:" \o from \o "|" \o to \o "|" \o (IF IsValidTransition(from, to) THEN "1" ELSE "0"))
 
 Tick(step) ==
     /\ step_state' = step_state
@@ -67,5 +82,6 @@ Spec == Init /\ [][Next]_step_state
 THEOREM Spec => []TypeInvariant
 THEOREM Spec => []TerminalStateBlocksOutwardTransitions
 THEOREM Spec => []SucceededReentryOnlyToPending
+THEOREM Spec => []OpenStepCanFinish
 
 ====

@@ -1,11 +1,15 @@
 ActionBoundary	Service
+AdmissionPrefix	Append1
+AskLifecycle	Answer
 AttemptTracking	ScheduleAction
 CollectDrive	Progress
 ConnectionLifecycle	Server
 ControlInventory	RouteStep
 CoreSignal	Step
+DelayedRetry	Tick
 DeliverySettlement	Deliver
 DriveBudget	Consume
+EmergencyDeny	Answer
 FailureRouting	Step
 FrameSlots	Step
 GateLifecycle	Advance
@@ -14,6 +18,7 @@ IpcDispatch	Service
 JournalBeforeDispatch	Offer
 JournalDecode	Advance
 JournalProjection	AppendEvent
+JournalQueue	Flush
 LaneRearm	Advance
 ListenerAccept	Accept
 LoopDrive	Step
@@ -26,13 +31,17 @@ RecoveryReplay	Write
 RegisteredDelivery	Service
 ReplayOrder	Extend
 RetryAttemptRecovery	Recover
+RunIsolation	Send
+RunLifetime	Tick
 ScalarDrive	Transition
 ShardOwnership	AssignShard
 ShardScheduler	NormalTick
 SharedQuota	Reserve
+ShutdownCustody	Close
 ShutdownDrain	Step
 StartupDiscovery	Work
 StartupIsolation	Recover
+StepState	Transition
 SubmissionCommands	Advance
 SuspendDrive	Evaluate
 TerminalCommit	Commit
@@ -40,3 +49,4 @@ TickRowBudget	StartUnit
 TickTurns	Tick
 TimerCustody	Service
 ValueLedger	Insert
+WriterLease	Take

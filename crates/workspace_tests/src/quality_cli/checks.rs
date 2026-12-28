@@ -120,14 +120,7 @@ pub(super) fn api() -> Report {
 pub(super) fn loom(model: &str) -> Report {
     if !matches!(
         model,
-        "bounded_queue"
-            | "timer_fired_cancel"
-            | "shutdown_drain"
-            | "action_completion_cancel"
-            | "journal_writer_queue"
-            | "idempotency_retry_eviction"
-            | "shutdown_admission"
-            | "queue_full_migration"
+        "bounded_queue" | "quota_ledger" | "idempotency_retry_eviction"
     ) {
         return Err(format!("unregistered Loom model: {model}"));
     }

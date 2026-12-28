@@ -52,7 +52,7 @@ include!("lifecycle/gate_recovery.rs");
 include!("lifecycle/gate_restore.rs");
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     mod recover_command_model {
         use super::*;
         include!("lifecycle_tests/recover_command_model.rs");
