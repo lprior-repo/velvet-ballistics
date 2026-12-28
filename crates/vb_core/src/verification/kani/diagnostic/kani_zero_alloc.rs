@@ -13,30 +13,34 @@ mod harnesses {
         {
             // A symbolic index covers all registered entries without nested scans.
             let i = kani::any::<usize>() % CODE_REGISTRY.len();
-            let entry = &CODE_REGISTRY[i];
-            let code = SymbolicCode::from_static(entry.symbolic);
+            let checks = super::super::name_checks(i);
             assert!(
-                code.is_some(),
+                checks.constructed,
                 "Registered code must borrow its static name"
             );
-            if let Some(code) = code {
-                let _copy = code;
-
-                let s: &str = code.as_str();
-                assert!(!s.is_empty(), "as_str returns valid string");
-
-                let dc = code.as_diagnostic_code();
-                assert!(
-                    dc.is_some(),
-                    "as_diagnostic_code must succeed for registered codes"
-                );
-                if let Some(dc) = dc {
-                    assert!(dc.code() != 0, "DiagnosticCode should be non-zero");
+            assert!(checks.nonempty, "as_str returns valid string");
+            assert!(
+                checks.numeric,
+                "numeric and diagnostic codes match the non-zero entry"
+            );
+            // Retain the actual pointer identity check. Resolve each borrowed
+            // input at compile time, but do the address comparison in Kani.
+            const BORROWS: [(Option<SymbolicCode>, &str); CODE_REGISTRY.len()] = {
+                let mut rows = [(None, ""); CODE_REGISTRY.len()];
+                let mut j = 0;
+                while j < CODE_REGISTRY.len() {
+                    let name = CODE_REGISTRY[j].symbolic;
+                    rows[j] = (SymbolicCode::from_static(name), name);
+                    j += 1;
                 }
-
-                assert!(core::ptr::eq(s, entry.symbolic));
-                assert_eq!(code.numeric_code(), Some(entry.numeric));
-            }
+                rows
+            };
+            let (code, name) = BORROWS[i];
+            let Some(code) = code else {
+                unreachable!("registered name rejected")
+            };
+            let _copy = code;
+            assert!(core::ptr::eq(code.as_str(), name));
         }
     }
 }
