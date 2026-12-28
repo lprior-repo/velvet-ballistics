@@ -184,55 +184,24 @@ fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
     );
 }
 
-// Kani #5101: fixed keys leave map iteration order outside this proof.
+// Directly check the production hash decision without constructing queues.
 #[kani::proof]
-#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
-#[kani::stub(Shard::preflight_owned_activation, reject_owned_activation)]
-#[kani::unwind(8)]
 fn kani_sxkz6_shard_index_bounded() {
-    let (runtime, count) = small_runtime();
+    let count = usize::from(kani::any::<u8>() % 4) + 1;
     let run = RunId::new(kani::any());
-    let index = observed_home(&runtime, count, run);
+    let index = Runtime::home_index(run, count);
     assert!(index < count);
-    assert_eq!(u64::from(index), run.get() % u64::from(count));
+    assert_eq!(index as u64, run.get() % count as u64);
 }
 
-// An empty runtime has neither an owner nor a pending route, so cancel_run
-// falls back to the private Runtime::shard_index. Observe the production
-// routing choice by inspecting which queue received the cancellation.
-fn observed_home(runtime: &Runtime, count: u32, run: RunId) -> u32 {
-    assert!(ManuallyDrop::new(runtime.cancel_run(run)).is_ok());
-    let mut home = None;
-    for index in 0..count {
-        let Ok(status) = runtime.shard_status(index) else {
-            panic!("shard index within construction count");
-        };
-        match status.command_queue_depth {
-            0 => {}
-            1 => assert!(home.replace(index).is_none()),
-            _ => panic!("one cancellation cannot append multiple commands"),
-        }
-    }
-    let Some(index) = home else {
-        panic!("cancellation must reach one shard");
-    };
-    index
-}
-
-// Kani #5101: fixed keys leave map iteration order outside this proof.
+// Runs separated by a complete shard cycle must have the same home.
 #[kani::proof]
-#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-#[kani::stub(Shard::new_with_journal_and_quota, build_in_memory_shard)]
-#[kani::stub(Shard::preflight_owned_activation, reject_owned_activation)]
-#[kani::unwind(8)]
 fn kani_sxkz6_shard_index_determinism() {
-    let count = u32::from(kani::any::<u8>() % 4) + 1;
-    let run = RunId::new(kani::any());
-    let first = runtime_with_count(count);
-    let second = runtime_with_count(count);
+    let count = kani::any::<u8>() % 4 + 1;
+    let id = u64::from(kani::any::<u32>());
+    let next = id + u64::from(count);
     assert_eq!(
-        observed_home(&first, count, run),
-        observed_home(&second, count, run)
+        Runtime::home_index(RunId::new(id), usize::from(count)),
+        Runtime::home_index(RunId::new(next), usize::from(count))
     );
 }

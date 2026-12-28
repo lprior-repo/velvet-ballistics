@@ -4,8 +4,12 @@ impl Runtime {
     }
 
     fn shard_index(&self, run: RunId) -> usize {
+        Self::home_index(run, self.shard_count)
+    }
+
+    pub(crate) fn home_index(run: RunId, shard_count: usize) -> usize {
         let hash = run.get();
-        let Ok(count) = u64::try_from(self.shard_count) else {
+        let Ok(count) = u64::try_from(shard_count) else {
             return 0;
         };
         let Some(remainder) = hash.checked_rem(count) else {
