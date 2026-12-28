@@ -38,6 +38,11 @@ check_model() (
     fi
 )
 
+check_model FinishBudget 9 6 vb_runtime/tests/fixtures/finish_budget.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK ExactFit Published
+CFG
+
 check_model AdmissionCleanup 24 20 vb_runtime/tests/fixtures/admission_cleanup.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT TypeOK Capacity OneCharge Returned CursorCustody
@@ -893,6 +898,8 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant FinishBudget ExactFit 'refuse an exact fit' 's/1 + 1 <= limit/1 + 1 < limit/'
+check_mutant FinishBudget Published 'publish without a row' "s/ended' = (rows' = 1)/ended' = TRUE/"
 check_mutant AdmissionCleanup Capacity 'shrink with unreserved owner' "s/IF owned THEN cap ELSE 1/1/"
 check_mutant AdmissionCleanup OneCharge 'refused charge leaks' "/^Refuse/s/cost' = cost/cost' = 2/"
 check_mutant AdmissionCleanup Returned 'orphan keeps charge' "s/IF owned THEN cost ELSE 0/cost/"

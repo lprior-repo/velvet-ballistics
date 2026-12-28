@@ -549,6 +549,6 @@ vb_runtime/runtime/quota_api.rs::Runtime::set_resource_quotas	bound	AdmissionCle
 vb_runtime/runtime/quota_api.rs::Runtime::set_shard_aggregate_capacity	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	bcf116a077b60204
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::set_aggregate_capacity	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	0844200861ec559a
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::set_resource_quotas	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	63dfa05ae86c690c
-vb_runtime/shard/transitions.rs::Shard::append_event_within_budget	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	df1ccd9f0f35b1dd
+vb_runtime/shard/transitions.rs::Shard::append_event_within_budget	bound	FinishBudget	shard::lifecycle::tests::finish_budget_replays_tlc_edges	-	1	df1ccd9f0f35b1dd
 vb_storage/admission/verification/historical_schema3.rs::base_mut	excluded	-	-	Borrow helper choosing the evidence base in a historical schema rebuild (historical_schema3.rs:31); no run state.	1	c897cfbc69c70c20
 vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit_with_inputs_and_contracts	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	1	01c262d4d8eb476a

@@ -143,3 +143,58 @@ fn tiny_journal_ask_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     };
     vb_core::workflow::CompiledWorkflow::try_from_parts(parts).ok()
 }
+
+#[test]
+fn finish_budget_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::shard::transitions::TransitionOutcome;
+    let rows = include_str!("../../../tests/fixtures/finish_budget.txt");
+    assert_eq!(rows.lines().count(), 3);
+    for row in rows.lines() {
+        let fields = row.split('|').collect::<Vec<_>>();
+        let &[limit, writes, ended] = fields.as_slice() else {
+            return Err(row.into());
+        };
+        let run = RunId::new(808);
+        let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
+        let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
+        let workflow = tiny_journal_finished_workflow().ok_or("missing finish plan")?;
+        let digest = workflow.digest();
+        let mut state = crate::shard::helpers::make_run_state(workflow, run).ok_or("no state")?;
+        let event = RuntimeJournalEvent::RunFinished {
+            run,
+            result: SlotIdx::ZERO,
+            attempt: 1,
+        };
+        let size = measured_journal_bytes(core::slice::from_ref(&event))?;
+        let bound = size
+            .checked_sub(1)
+            .and_then(|n| n.checked_add(limit.parse().ok()?))
+            .ok_or("invalid bound")?;
+        state.journal_bytes_written = 1;
+        state.admission = Some(RunAdmission::with_budget(
+            digest,
+            run,
+            CapabilitySet::empty(),
+            vb_core::policy::RuntimePolicy::Relaxed,
+            journal_bytes_budget(bound),
+        ));
+        shard.admit_run_state(run, state, crate::shard::RuntimeState::Initial)?;
+        let state = shard.take_run_state(run)?;
+        match shard.finish_run(run, state)? {
+            TransitionOutcome::Applied => assert_eq!(ended, "TRUE"),
+            TransitionOutcome::JournalBudgetExceeded(state) => {
+                assert_eq!(ended, "FALSE");
+                assert_eq!(state.journal_bytes_written, 1);
+            }
+        }
+        let actual = journal.snapshot()?;
+        assert_eq!(actual.len(), writes.parse::<usize>()?);
+        assert!(actual.iter().all(|row| *row == event));
+        assert_eq!(shard.terminal_runs_contains(run), ended == "TRUE");
+        assert_eq!(
+            shard.counters().snapshot().runs_completed,
+            writes.parse::<u64>()?
+        );
+    }
+    Ok(())
+}
