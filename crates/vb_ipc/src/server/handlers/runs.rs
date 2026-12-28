@@ -271,6 +271,44 @@ mod input_properties {
 
     proptest! {
         #[test]
+        fn positional_values_bind_declared_slots(number in any::<i64>(), flag in any::<bool>()) {
+            use vb_core::workflow::{CompiledInputConstraint, CompiledInputSlot, InputSlotKind};
+
+            let mut parts = chain_workflow()?.to_parts();
+            parts.slot_count = 4;
+            parts.input_slots = Box::new([
+                CompiledInputSlot {
+                    slot: SlotIdx::new(1),
+                    kind: InputSlotKind::I64,
+                    constraint: CompiledInputConstraint::required(),
+                },
+                CompiledInputSlot {
+                    slot: SlotIdx::new(3),
+                    kind: InputSlotKind::Bool,
+                    constraint: CompiledInputConstraint {
+                        default_value: Some(SlotValue::Bool(!flag)),
+                        ..CompiledInputConstraint::unconstrained()
+                    },
+                },
+            ]);
+            let workflow = CompiledWorkflow::try_from_parts(parts)?;
+            let first = SlotValue::I64(number);
+            let second = SlotValue::Bool(flag);
+            for (values, expected) in [(&[first][..], !flag), (&[first, second][..], flag)] {
+                let wire = postcard::to_allocvec(values)?;
+                let mapped = map_submit_inputs(&workflow, &wire);
+                prop_assert_eq!(mapped.as_deref().ok(), Some(&[
+                    (SlotIdx::new(1), first), (SlotIdx::new(3), SlotValue::Bool(expected)),
+                ][..]));
+            }
+            for invalid in [&[][..], &[second], &[first, first], &[first, second, second]] {
+                let wire = postcard::to_allocvec(invalid)?;
+                let refused = matches!(map_submit_inputs(&workflow, &wire), Err(IpcResponse::PayloadError { .. }));
+                prop_assert!(refused);
+            }
+        }
+
+        #[test]
         fn zero_input_workflow_accepts_only_empty_vector(
             items in prop::collection::vec(any::<i64>(), 0..8),
             tail in prop::collection::vec(any::<u8>(), 0..5),
