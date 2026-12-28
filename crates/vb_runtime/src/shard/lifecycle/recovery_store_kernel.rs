@@ -5,7 +5,7 @@ use vstd::prelude::*;
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum RestoreDecision {
+pub enum RestoreDecision {
     NoCheckpoint,
     RejectRetry,
     Restore,
@@ -21,7 +21,7 @@ pub(super) enum RestoreDecision {
         RestoreDecision::Restore
     }),
 ))]
-pub(super) const fn decide(has_checkpoint: bool, is_retry: bool) -> RestoreDecision {
+pub const fn decide(has_checkpoint: bool, is_retry: bool) -> RestoreDecision {
     if !has_checkpoint {
         RestoreDecision::NoCheckpoint
     } else if is_retry {
