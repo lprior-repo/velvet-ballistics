@@ -17,7 +17,7 @@ mod gate_11;
 pub(crate) mod gate_11_spans;
 mod gate_12;
 mod gate_13;
-mod gate_14;
+pub(crate) mod gate_14;
 mod gate_15;
 
 pub use gate_07::{compute_stack_depth, validate_gate_07_expression_stack_depth};

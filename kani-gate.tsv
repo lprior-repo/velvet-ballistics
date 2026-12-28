@@ -575,6 +575,7 @@ vb_validate	verification::gate_11_loop::kani_gate_11_foreach_body_well_formed	0.
 vb_validate	verification::gate_11_loop::kani_gate_11_together_body_well_formed	0.714	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_12_contract_to_do	3.116	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_12_do_to_contract	16.684	no	default
+vb_validate	verification::gate_12_14_15::kani_gate_14_multi_writer_compatible	7.241	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_15_nd_nodes_separated	0.263	no	default
 vb_validate	verification::kani_capability::capability_name_length_boundary_is_ordered	0.457	no	default
 vb_validate	verification::kani_capability::capability_name_length_bounds_are_exhaustive	3.701	no	default

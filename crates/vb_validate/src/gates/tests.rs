@@ -188,3 +188,54 @@ fn gate_10_validates_reduce_start_initial_const_bounds() {
     parts.constants = Box::new([ConstValue::I64(0)]);
     assert_eq!(validate_gate_10_node_kind_specific(&parts), Ok(()));
 }
+
+#[test]
+fn gate_14_maps_real_constant_writers() {
+    use CompiledNodeKind as Kind;
+    for second in [
+        ConstValue::Bool(true),
+        ConstValue::I64(i64::MIN),
+        ConstValue::I64(0),
+        ConstValue::I64(i64::MAX),
+    ] {
+        let compatible = matches!(second, ConstValue::Bool(_));
+        let mut parts = make_parts(Vec::new(), 1);
+
+        parts.constants = Box::new([ConstValue::Bool(false), second]);
+        parts.nodes = Box::new([
+            node(
+                StepIdx::ZERO,
+                Kind::SetConst {
+                    value: ConstIdx::new(0),
+                },
+                Some(SlotIdx::ZERO),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                Kind::SetConst {
+                    value: ConstIdx::new(1),
+                },
+                Some(SlotIdx::ZERO),
+                Some(StepIdx::new(2)),
+            ),
+            node(
+                StepIdx::new(2),
+                Kind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]);
+        let result = super::validate_gate_14_slot_type_consistency(&parts);
+        if compatible {
+            assert!(result.is_ok());
+        } else {
+            assert_eq!(
+                result,
+                Err(ValidationError::SlotTypeInconsistency { slot: 0 })
+            );
+        }
+    }
+}

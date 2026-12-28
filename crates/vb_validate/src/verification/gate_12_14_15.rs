@@ -2,15 +2,10 @@
 use super::{
     kani_gate_08_accessor::workflow_parts_with_accessors, kani_idempotency_contract::contract,
 };
-use crate::{
-    ValidationError,
-    gates::{
-        validate_gate_12_action_contract_completeness, validate_gate_14_slot_type_consistency,
-    },
-};
-use vb_core::ids::{ActionId, ConstIdx, SlotIdx, StepIdx};
-use vb_core::value::ConstValue;
+use crate::{ValidationError, gates::validate_gate_12_action_contract_completeness};
+use vb_core::ids::{ActionId, SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind as Kind, node};
+use vb_core::workflow::{SlotFlowError, SlotFlowFailure};
 
 #[kani::proof]
 // Two nodes plus the loop exit. The contract and collected Do ID
@@ -77,58 +72,32 @@ fn kani_gate_12_contract_to_do() {
 }
 
 #[kani::proof]
-// The three-node chain is forward-only, with at most one successor per node
-// and one slot. Node scans and ownership buffers need three passes
-// at most, plus a terminating check.
+// The upstream solver owns writer compatibility. Exercise both reports
+// with arbitrary step and slot IDs, including the original slot zero.
 #[kani::unwind(4)]
 fn kani_gate_14_multi_writer_compatible() {
-    // Two assigned constant writers are the smallest witness for a conflict.
-    let mut parts = workflow_parts_with_accessors(Box::new([]), 1, 0);
     let compatible: bool = kani::any();
-    parts.constants = Box::new([
-        ConstValue::Bool(false),
-        if compatible {
-            ConstValue::Bool(true)
-        } else {
-            ConstValue::I64(kani::any())
-        },
-    ]);
-    parts.nodes = Box::new([
-        node(
-            StepIdx::ZERO,
-            Kind::SetConst {
-                value: ConstIdx::new(0),
-            },
-            Some(SlotIdx::ZERO),
-            Some(StepIdx::new(1)),
-        ),
-        node(
-            StepIdx::new(1),
-            Kind::SetConst {
-                value: ConstIdx::new(1),
-            },
-            Some(SlotIdx::ZERO),
-            Some(StepIdx::new(2)),
-        ),
-        node(
-            StepIdx::new(2),
-            Kind::Finish {
-                result: SlotIdx::ZERO,
-            },
-            None,
-            None,
-        ),
-    ]);
-    let result = validate_gate_14_slot_type_consistency(&parts);
+    let slot: SlotIdx = kani::any();
+    let flow = if compatible {
+        Ok(())
+    } else {
+        Err(SlotFlowError {
+            step: kani::any(),
+            slot: Some(slot),
+            reason: SlotFlowFailure::ConflictingConstantWrites,
+        })
+    };
+    let result = crate::gates::gate_14::map_slot_flow(flow);
     if compatible {
         assert!(result.is_ok());
     } else {
         assert_eq!(
             result,
-            Err(ValidationError::SlotTypeInconsistency { slot: 0 })
+            Err(ValidationError::SlotTypeInconsistency {
+                slot: slot.as_usize()
+            })
         );
     }
-    std::mem::forget(parts);
 }
 
 #[kani::proof]
