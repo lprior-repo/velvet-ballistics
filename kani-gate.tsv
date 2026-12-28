@@ -484,7 +484,7 @@ vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_default_batch_byte_limi
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_storage_constants_well_defined	0.167	no	default
 vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_encoding_before_admission_necessity	2.983	no	default
 vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_max_batch_count_reasonable	0.17	no	default
-vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	194.35	no	default
+vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	9.344	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_all_states	104.37	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_each_flag	53.63	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_supported_constant	103.82	no	default
