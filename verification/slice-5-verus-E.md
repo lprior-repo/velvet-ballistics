@@ -15,6 +15,9 @@ Pins constrain the actual Rust calls and error mapping, not the correctness of h
 | 1006,1091,1262 | landed replay_sequence (12), now also used by snapshot reads | miss gap, accept wrong run, ignore envelope on both paths |
 | 1260–61,1263–64 | landed emergency_deny (5), replay_push_limit (4), queue_room (18) | damaged marker, over-limit push, wrong capacity/byte/retirement and caller values |
 | 1098–1101 | fixed_width_lane_properties: every digit in every lane, truncations, offset overflow, unchanged bytes on failure | big endian independently in each reader and writer |
+| 1102 | native envelope: all 480 one-bit header corruptions and valid foreign snapshot rejected | trust incoming magic instead of journal magic |
+| 1103–06 | native header: independent layout, digest and CRC, round trips, every cut and extension through 256 bytes | swap sequence bytes, shift sequence read, shorten CRC prefix, shift digest |
+| 1109 | native payload: all 257 prefixes of descending byte fixture concatenate and decode exactly | append header twice instead of payload |
 | 1045–48,1052 | 206 index_identity (5): bind run and secondary field for status, workflow, action, header and inputs | substitute field, sequence or owner |
 | 1075,1079 | 207 digest_binding (5): direct match or bounded matching artifact with verification evidence | skip digest, source or scan bound |
 | 1054–56,1060–61,1063 | 208 retained_identity (4): direct reads require source, recovery relaxes source, admitted reads retain admission check | wrong owner, source, recovery mode or omitted admission |
@@ -24,8 +27,8 @@ Pins constrain the actual Rust calls and error mapping, not the correctness of h
 | 1084 | queue_room also proves exact record and input charge with sticky overflow before reservation | omit charge or substitute accumulator |
 | 1208–12,1215 | prefix, exact byte and slice bounds, big-endian run, sequence and snapshot keys | prefix substitution, ignore offsets, three endian swaps |
 
-**Still open:** 64 of 95 prove rows (1000–1094 except the 31 listed), 111 of 121 byte rows
-(1095–1215 except 1098–1101,1208–12,1215), all 44 parent links (1216–1259).
+**Still open:** 64 of 95 prove rows (1000–1094 except the 31 listed), 105 of 121 byte rows
+(1095–1215 except 1098–1106,1109,1208–12,1215), all 44 parent links (1216–1259).
 1108 and 1213 lack the requested byte property even where a decision has a proof.
 Extended journal_decode with canonical key re-encoding. No fuzz campaign run.
 
