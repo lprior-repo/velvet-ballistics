@@ -281,10 +281,13 @@ fn held(server: &Server) -> Check<bool> {
         return Ok(false);
     };
     let ticket = runtime.lookup_pending_action_ticket(RUN, u64::from(HANDLER.get()));
-    let timer = runtime
-        .capture_timer_entry(RUN)
-        .ok()
-        .map(|timer| timer.kind);
+    let entry = runtime.capture_timer_entry(RUN).ok();
+    let timer = entry.map(|timer| timer.kind);
+    if let (Some(entry), Some(db)) = (entry, &server.db) {
+        let rows = db.events_for_run_full(RUN)?;
+        let row = rows.last().ok_or("no rows")?.seq().get();
+        assert_eq!(entry.generation, row + 1, "a timer counts from its row");
+    }
     let ask = runtime.current_pending_ask_ticket(RUN);
     let seen = (ticket.is_some(), timer, ask.is_some());
     let own = match server.kind.as_str() {

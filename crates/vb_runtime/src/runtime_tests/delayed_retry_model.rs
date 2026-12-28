@@ -1,5 +1,6 @@
 use crate::journal::StorageRuntimeJournal;
 use crate::runtime::batch_port;
+use crate::runtime::completion_observation::CompletionObservationSlot;
 use crate::runtime::tlc_paths::{Check, replay};
 use std::sync::atomic::{AtomicBool, Ordering};
 use vb_core::workflow::CompiledRetryPolicy;
@@ -134,12 +135,21 @@ fn report(server: &mut Server, ticket: ActionTicket, succeeds: bool) -> crate::R
     )
 }
 
-/// Ticks once, with the journal refusing every batch when asked to.
+/// Ticks once, with the journal refusing every batch when asked to. The caller of
+/// the tick is told the result of the run in the tick that ends it, and only then.
 fn tick(server: &mut Server, refused: bool) -> Check<&'static str> {
+    let live = server.runtime.shards[0].run_state_contains(RUN);
+    let failed = server.runtime.counters_snapshot().runs_failed;
+    let mut told = [CompletionObservationSlot::default()];
     server.refuse.store(refused, Ordering::SeqCst);
-    let result = server.runtime.tick_all();
+    let outcome = server.runtime.tick_all_observed(&mut told);
     server.refuse.store(false, Ordering::SeqCst);
-    match result {
+    let ended = live && !server.runtime.shards[0].run_state_contains(RUN);
+    let finished = ended && failed == server.runtime.counters_snapshot().runs_failed;
+    assert_eq!(told[0].first.is_some(), finished);
+    let capture = &server.runtime.shards[0].control.completion_capture;
+    assert!(!capture.enabled && capture.slot == CompletionObservationSlot::default());
+    match outcome.map_err(|error| format!("{error:?}"))?.execution {
         Ok(true) if !refused => Ok("Ok"),
         Err(RuntimeError::JournalFull { .. }) if refused => Ok("Refused"),
         other => Err(format!("unexpected tick {other:?}").into()),
