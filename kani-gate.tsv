@@ -4,8 +4,8 @@ vb_core	action::retry::retry_boundaries	0.118	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_add_budget_overflow	2.142	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_sub_budget_underflow	10.749	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_max_times_two_overflow	301.44	no	default
-vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_no_overflow_small_values	517.53	no	default
-vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_overflow_u64_max	253.66	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_no_overflow_small_values	2.442	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_overflow_u64_max	0.244	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_total_plus_product_overflow	461.19	no	default
 vb_core	budget::tests_and_verification::kani_harnesses::add_dim_max_plus_max_overflow	0.186	no	default
 vb_core	budget::tests_and_verification::kani_harnesses::add_dim_no_panic	0.132	no	default
