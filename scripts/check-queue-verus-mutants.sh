@@ -302,6 +302,7 @@ kernel_mutant append_baseline vb_storage/src/journal/append_baseline.rs \
     'Some(first) if first < snapshot => first,' 'Some(_) => 0,' 'a removed row can be written again'
 kernel_mutant replay_attempt vb_storage/src/recovery/replay/attempt_kernel.rs \
     'or_first(attempt) < newest' 'or_first(attempt) <= newest' 'the rows of the running attempt are dropped'
+kernel_mutant collect_identity vb_runtime/src/primitives/collect/page_identity.rs '    current == observed' '    current >= observed' 'a stale page is accepted'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs '    elapsed <= limit' '    elapsed < limit' 'exact deadline rejected'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
     'Some(left) if size <= left =>' 'Some(_) =>' 'a page ends behind the last item'
@@ -382,6 +383,7 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
