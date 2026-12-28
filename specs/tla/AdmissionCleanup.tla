@@ -1,7 +1,10 @@
 ---- MODULE AdmissionCleanup ----
 EXTENDS Naturals, Sequences, TLC
 \* Unit tenant charge, one journal cursor. A checked out run with no
-\* aggregate reservation blocks a capacity change. No durable writes here.
+\* aggregate reservation blocks a capacity change. The Drive/owned case
+\* pairs this peer with refusal of the drive after the four-row volatile
+\* admission prefix. A successful drive ends the run. Cursor is presence,
+\* not its sequence number. State and Shutdown release only the charge.
 VARIABLES owned, path, pc, cap, cost, cursor
 vars == <<owned, path, pc, cap, cost, cursor>>
 Init == /\ owned \in BOOLEAN /\ path \in {"Drive", "State", "Shutdown"}

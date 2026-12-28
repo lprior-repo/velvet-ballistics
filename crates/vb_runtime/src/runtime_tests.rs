@@ -81,6 +81,7 @@ pub(crate) mod scenarios {
         include!("runtime_tests/owned_activation_model.rs");
     }
 
+    #[cfg(not(kani))]
     mod admission_cleanup {
         include!("runtime_tests/admission_cleanup.rs");
     }

@@ -1,6 +1,6 @@
 use super::{
     Arc, CapabilitySet, NonZeroUsize, RunId, Runtime, RuntimeError, VolatileRuntimeJournal,
-    capacity, finished_workflow, runtime_config,
+    capacity, runtime_config,
 };
 use vb_core::ids::TenantId;
 use vb_storage::EventSeq;
@@ -10,7 +10,7 @@ const RUN: RunId = RunId::new(801);
 const TENANT: TenantId = TenantId::new(8);
 
 fn scenario(rows: &[&str], path: &str, owned: bool) -> Check {
-    let workflow = finished_workflow().ok_or("missing plan")?;
+    let workflow = crate::shard::lifecycle::tests::charged_finish_plan()?;
     let unit = vb_core::budget::AggregateResourceBudget::from_workflow(&workflow)?.max_cost_units;
     assert!(unit > 0);
     let pair = unit.checked_mul(2).ok_or("quota overflow")?;
@@ -50,12 +50,16 @@ fn scenario(rows: &[&str], path: &str, owned: bool) -> Check {
                     result?;
                 }
             }
-            "2" if path == "Drive" => runtime.submit_direct_with_tenant(
-                RUN,
-                workflow.clone(),
-                CapabilitySet::empty(),
-                TENANT,
-            )?,
+            "2" if path == "Drive" => {
+                runtime
+                    .shard_for(RUN)?
+                    .enqueue(crate::shard::ShardCommand::SubmitTenantScoped {
+                        run: RUN,
+                        workflow: workflow.clone(),
+                        caps: CapabilitySet::empty(),
+                        tenant: TENANT,
+                    })?
+            }
             "2" => runtime
                 .shard_for_mut(RUN)?
                 .reserve_admission_quota(RUN, Some(TENANT), unit)?,

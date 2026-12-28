@@ -198,3 +198,10 @@ fn finish_budget_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
+
+/// A positive-cost plan whose selected branch finishes without an external action.
+#[cfg(not(kani))]
+pub(crate) fn charged_finish_plan() -> Result<vb_core::CompiledWorkflow, Box<dyn std::error::Error>>
+{
+    drive_commit_model::plan("finish")
+}
