@@ -5,6 +5,7 @@ pub mod command;
 pub mod queries;
 pub mod runs;
 pub mod session;
+mod submission_identity;
 mod submit_policy;
 
 pub use command::{

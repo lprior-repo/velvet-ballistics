@@ -151,7 +151,10 @@ fn resolve_submission(
                 IpcResponse::WorkflowResolutionUnsupported
             }
         })?;
-    if workflow.digest() != submit.workflow {
+    if !super::submission_identity::matches_digest(
+        &workflow.digest().as_bytes(),
+        &submit.workflow.as_bytes(),
+    ) {
         return Err(IpcResponse::WorkflowDigestMismatch);
     }
     let inputs = map_submit_inputs(&workflow, &submit.input)?;
