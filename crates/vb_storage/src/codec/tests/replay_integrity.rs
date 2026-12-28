@@ -8,6 +8,36 @@ use vb_core::RunId;
 use crate::codec::validation::{is_known_record_kind, validate_kind_family};
 
 #[test]
+fn every_sequence_digest_and_checksum_bit_is_checked() -> Result<(), JournalError> {
+    for sequence in [0, u64::MAX] {
+        let header = encode_record_header(
+            MAGIC_JOURNAL_EVENT,
+            RecordKind::RunAccepted,
+            sequence,
+            b"crc",
+            3,
+        )?;
+        let decoded = decode_record_header(&header, MAGIC_JOURNAL_EVENT, 3)?;
+        assert_eq!(decoded.sequence, sequence);
+        // Only mutate fields that cannot be rejected by earlier format gates.
+        for offset in 16..RECORD_HEADER_BYTES {
+            for bit in 0..8 {
+                let mut damaged = header;
+                damaged[offset] ^= 1 << bit;
+                assert!(
+                    matches!(
+                        decode_record_header(&damaged, MAGIC_JOURNAL_EVENT, 3),
+                        Err(JournalError::HeaderChecksumMismatch)
+                    ),
+                    "undetected corruption at byte {offset}, bit {bit}"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn validate_replayed_event_match_returns_ok() {
     let run = RunId::new(10);
     let seq = EventSeq::new(5);

@@ -1,11 +1,12 @@
 #![forbid(unsafe_code)]
 
-use crate::codec::header::decode_record_header;
+use crate::codec::header::validate_header_checksum;
 use crate::constants::{
     CRC_OFFSET, CURRENT_SCHEMA_VERSION, MAGIC_WORKFLOW_SOURCE, RECORD_HEADER_BYTES,
     RECORD_HEADER_LEN,
 };
 use crate::error::JournalError;
+use core::mem::ManuallyDrop;
 
 fn sealed_header(fill: u8) -> [u8; RECORD_HEADER_BYTES] {
     let mut bytes = [fill; RECORD_HEADER_BYTES];
@@ -19,9 +20,19 @@ fn sealed_header(fill: u8) -> [u8; RECORD_HEADER_BYTES] {
     bytes
 }
 
-fn assert_mismatch(bytes: &[u8]) {
+// Check the real software checksum and production comparison, without
+// traversing unrelated kind/length validation or recursive error drop glue.
+fn check_crc(bytes: &[u8; RECORD_HEADER_BYTES]) -> ManuallyDrop<Result<(), JournalError>> {
+    let stored = u32::from_le_bytes([bytes[56], bytes[57], bytes[58], bytes[59]]);
+    ManuallyDrop::new(validate_header_checksum(
+        crc32c::crc32c(&bytes[..CRC_OFFSET]),
+        stored,
+    ))
+}
+
+fn assert_mismatch(bytes: &[u8; RECORD_HEADER_BYTES]) {
     assert!(matches!(
-        decode_record_header(bytes, MAGIC_WORKFLOW_SOURCE, u32::MAX),
+        *check_crc(bytes),
         Err(JournalError::HeaderChecksumMismatch)
     ));
 }
@@ -38,7 +49,7 @@ fn assert_mismatch(bytes: &[u8]) {
 #[kani::unwind(8)]
 fn kani_record_crc_accepts_matching() {
     let bytes = sealed_header(0);
-    assert!(decode_record_header(&bytes, MAGIC_WORKFLOW_SOURCE, u32::MAX).is_ok());
+    assert!(check_crc(&bytes).is_ok());
 }
 
 // Kani #2. Select software CRC32C without executing CPUID assembly.
@@ -80,7 +91,7 @@ fn kani_record_crc_rejects_zero() {
 #[kani::unwind(8)]
 fn kani_record_crc_all_ones_header() {
     let bytes = sealed_header(0xff);
-    assert!(decode_record_header(&bytes, MAGIC_WORKFLOW_SOURCE, u32::MAX).is_ok());
+    assert!(check_crc(&bytes).is_ok());
 }
 
 // Kani #2. Select software CRC32C without executing CPUID assembly.

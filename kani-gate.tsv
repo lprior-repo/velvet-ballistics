@@ -384,6 +384,7 @@ vb_storage	kani_admission::submit_artifact_with_contracts_kani	0.024	no	default
 vb_storage	kani_admission::verification_proof_all_claim_flags_unconditional	0.342	no	default
 vb_storage	kani_admission::verification_proof_digest_binding	0.203	no	default
 vb_storage	kani_admission::verification_proof_digest_binding_relaxed	0.238	no	default
+vb_storage	kani_codec::kani_bad_crc	2.093	no	default
 vb_storage	kani_codec::kani_bad_magic_bytes	2.35	no	default
 vb_storage	kani_codec::kani_truncated_header_30_bytes	48.817	no	default
 vb_storage	kani_codec::kani_truncated_header_59_bytes	48.727	no	default
@@ -414,6 +415,11 @@ vb_storage	kani_hydrate_proofs::kani_seq_after_false_equal	91.31	no	default
 vb_storage	kani_hydrate_proofs::kani_seq_after_true	176.2	no	default
 vb_storage	kani_postcard_envelope_wire::kani_harness_bad_magic_no_allocation	8.206	no	default
 vb_storage	kani_postcard_envelope_wire::kani_harness_payload_len_bounds	4.578	no	default
+vb_storage	kani_record_crc::kani_record_crc_accepts_matching	31.149	yes	default
+vb_storage	kani_record_crc::kani_record_crc_all_ones_header	30.68	yes	default
+vb_storage	kani_record_crc::kani_record_crc_detects_single_bit_flip	90.393	yes	default
+vb_storage	kani_record_crc::kani_record_crc_rejects_mismatch	31.802	yes	default
+vb_storage	kani_record_crc::kani_record_crc_rejects_zero	34.856	yes	default
 vb_storage	kani_record_kind::check_action_abandoned_kind_id	0.029	no	default
 vb_storage	kani_record_kind::check_all_existing_kinds_known	0.392	no	default
 vb_storage	kani_record_kind::check_ask_timed_out_kind_id	0.052	no	default

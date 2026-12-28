@@ -34,10 +34,16 @@ pub fn decode_record_header(
     validate_known_kind(decoded.record_kind)?;
     validate_kind_family(decoded.magic, decoded.record_kind)?;
     validate_header_lengths(decoded.header_len, decoded.payload_len, max_payload_len)?;
-    if crc32c::crc32c(header_prefix_for_crc(header)?) != decoded.header_checksum {
+    let calculated = crc32c::crc32c(header_prefix_for_crc(header)?);
+    validate_header_checksum(calculated, decoded.header_checksum)?;
+    Ok(decoded)
+}
+
+pub(crate) fn validate_header_checksum(calculated: u32, stored: u32) -> Result<(), JournalError> {
+    if calculated != stored {
         return Err(JournalError::HeaderChecksumMismatch);
     }
-    Ok(decoded)
+    Ok(())
 }
 
 pub(crate) fn record_header_bytes(header: &[u8]) -> Result<&[u8], JournalError> {

@@ -8,7 +8,7 @@ use crate::{
         decode_record_header,
         header::{record_header_bytes, validate_magic_and_schema},
     },
-    constants::{CRC_OFFSET, CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES},
+    constants::{CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES},
     error::JournalError,
 };
 
@@ -120,28 +120,22 @@ pub(crate) fn no_cpu_features(_: u32, _: u32) -> std::arch::x86_64::CpuidResult 
 #[cfg(target_arch = "x86_64")]
 const _: fn(u32, u32) -> std::arch::x86_64::CpuidResult = no_cpu_features;
 
-// The 56-byte CRC input splits into at most seven leading bytes,
-// seven aligned u64 words and seven trailing bytes. Each loop
-// needs at most seven visits plus its exit check.
-// Kani #2. Select software CRC32C without executing CPUID assembly.
+// All calculated and stored CRC pairs, including wraparound. The separate
+// kani_record_crc proofs use real CRC32C on populated and damaged headers.
 #[kani::proof]
-#[cfg_attr(
-    target_arch = "x86_64",
-    kani::stub(std::arch::x86_64::__cpuid_count, no_cpu_features)
-)]
-#[kani::unwind(8)]
 fn kani_bad_crc() {
-    let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    header[0..4].copy_from_slice(&EXPECTED_MAGIC.to_le_bytes());
-    header[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header[6..8].copy_from_slice(&10u16.to_le_bytes());
-    header[8..12].copy_from_slice(&60u32.to_le_bytes());
-    header[12..16].copy_from_slice(&0u32.to_le_bytes());
-    let good_checksum = crc32c::crc32c(&header[..CRC_OFFSET]);
-    let bad_checksum = good_checksum.wrapping_add(1);
-    header[CRC_OFFSET..CRC_OFFSET.saturating_add(4)].copy_from_slice(&bad_checksum.to_le_bytes());
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert!(matches!(result, Err(JournalError::HeaderChecksumMismatch)));
+    let calculated: u32 = kani::any();
+    let stored: u32 = kani::any();
+    let result = ManuallyDrop::new(crate::codec::header::validate_header_checksum(
+        calculated, stored,
+    ));
+    if calculated == stored {
+        assert!(result.is_ok());
+    } else {
+        assert!(matches!(*result, Err(JournalError::HeaderChecksumMismatch)));
+    }
+    kani::cover!(calculated == u32::MAX && stored == 0, "wrapping corruption");
+    kani::cover!(calculated == stored, "matching checksum");
 }
 
 // Kani #2. Select software CRC32C without executing CPUID assembly.
