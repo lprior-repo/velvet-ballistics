@@ -156,11 +156,17 @@ fn excluded(path: &str, config: &ScanConfig) -> bool {
 }
 
 fn path_matches_rule(path: &str, rule: &str) -> bool {
-    if let Some(prefix) = rule.strip_suffix("/**") {
-        path.starts_with(prefix)
-    } else {
-        path == rule
+    match rule.strip_suffix("/**") {
+        Some(prefix) => prefix_component_matches(path, prefix),
+        None => path == rule,
     }
+}
+
+fn prefix_component_matches(path: &str, prefix: &str) -> bool {
+    let mut path_components = Path::new(path).components();
+    Path::new(prefix)
+        .components()
+        .all(|prefix_component| path_components.next() == Some(prefix_component))
 }
 
 fn eligible(path: &str) -> bool {
@@ -178,5 +184,86 @@ fn input_path(input: &ScanInput) -> &RepoPath {
         ScanInput::Text { path, .. }
         | ScanInput::Bytes { path, .. }
         | ScanInput::File { path, .. } => path,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_config(rules: Vec<String>) -> ScanConfig {
+        ScanConfig {
+            canonical_table: CanonicalSpellingTable {
+                product: CANONICAL_HYPHEN.to_owned(),
+                binary: CANONICAL_HYPHEN.to_owned(),
+                package: CANONICAL_HYPHEN.to_owned(),
+                bead_rig: CANONICAL_HYPHEN.to_owned(),
+                crate_module: CANONICAL_UNDERSCORE.to_owned(),
+                bead_database: CANONICAL_UNDERSCORE.to_owned(),
+                language_version: CANONICAL_LANGUAGE_VERSION.to_owned(),
+            },
+            allowlist_policy: AllowlistPolicy::Exact(vec![]),
+            scan_patterns: vec![],
+            excluded_path_rules: rules,
+            config_fingerprint: "vb-221".to_owned(),
+            report_destination: None,
+        }
+    }
+
+    fn write_fixture_file(
+        root: &Path,
+        relative: &str,
+        contents: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let path = root.join(relative);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, contents)?;
+        Ok(())
+    }
+
+    fn file_input(root: &Path, relative: &str) -> ScanInput {
+        ScanInput::File {
+            path: RepoPath::new(relative),
+            absolute_path: root.join(relative),
+        }
+    }
+
+    #[test]
+    fn discover_scan_inputs_keeps_directory_whose_name_extends_excluded_rule_prefix()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        write_fixture_file(temp.path(), "docs/note.md", "hidden\n")?;
+        write_fixture_file(temp.path(), "docs/sub/deep.md", "hidden\n")?;
+        write_fixture_file(temp.path(), "docs-old/note.md", "visible\n")?;
+        let root = RepoRoot::new(temp.path().to_path_buf());
+        let config = test_config(vec!["docs/**".to_owned()]);
+        let expected = vec![file_input(temp.path(), "docs-old/note.md")];
+
+        let result = discover_scan_inputs(root, &config);
+
+        check_assert_eq!(result, Ok(expected));
+        Ok(())
+    }
+
+    #[test]
+    fn discover_scan_inputs_excludes_exact_rule_and_rule_with_wildcard_suffix()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        write_fixture_file(temp.path(), "notes/exact.md", "hidden\n")?;
+        write_fixture_file(temp.path(), "notes/nested/deep.md", "hidden\n")?;
+        write_fixture_file(temp.path(), "notes-old/exact.md", "visible\n")?;
+        let root = RepoRoot::new(temp.path().to_path_buf());
+        let config = test_config(vec![
+            "notes/exact.md".to_owned(),
+            "notes/nested/**".to_owned(),
+        ]);
+        let expected = vec![file_input(temp.path(), "notes-old/exact.md")];
+
+        let result = discover_scan_inputs(root, &config);
+
+        check_assert_eq!(result, Ok(expected));
+        Ok(())
     }
 }
