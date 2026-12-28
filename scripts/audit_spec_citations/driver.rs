@@ -4,6 +4,8 @@ use super::{REGISTRY_PREFIX, STOP};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+#[path = "comments.rs"]
+mod comments;
 #[path = "context.rs"]
 mod context;
 #[path = "defined.rs"]
@@ -133,10 +135,7 @@ fn scan_file(
         citing_lines: lines,
         seen: BTreeSet::new(),
     };
-    for (line_index, line) in lines.iter().enumerate() {
-        if !extract::is_comment_line(line) {
-            continue;
-        }
+    for (line_index, line) in comments::comment_lines(lines).iter().enumerate() {
         let line_number = line_index
             .checked_add(1)
             .ok_or_else(|| "citation line number overflow".to_string())?;

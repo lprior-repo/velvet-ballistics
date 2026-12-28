@@ -152,10 +152,17 @@ fn code_line_citation_ignored() -> TestResult {
     write_file(
         &root,
         "verification/verus/test_spec.rs",
+        "let x = \"// See crates/missing/src/main.rs:1 for Widget\";\n",
+    )?;
+    let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
+    check_pass(&output, "test_spec.rs", 0)?;
+    write_file(
+        &root,
+        "verification/verus/test_spec.rs",
         "let x = 1; // See crates/missing/src/main.rs:1 for Widget\n",
     )?;
     let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
-    check_pass(&output, "test_spec.rs", 0)
+    check_fail(&output, "cited file missing")
 }
 
 #[test]

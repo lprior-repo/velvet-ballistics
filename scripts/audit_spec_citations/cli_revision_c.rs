@@ -251,3 +251,22 @@ fn explicit_path_spelling_keeps_original_string_dedup_identity() -> TestResult {
     check_pass(&output, "test_spec.rs", 3)?;
     counts(&output, 3, 0)
 }
+
+#[test]
+fn a_wrong_citation_fails_wherever_the_comment_stands() -> TestResult {
+    let root = make_fixture_dir("citation-forms")?;
+    make_basic_workspace(&root)?;
+    let cited = "crates/test/src/main.rs";
+    for text in [
+        format!("/*\n {cited}:100 make_widget\n*/\n"),
+        format!("fn make_widget() {{}} // {cited}:100\n"),
+        format!("// {cited}#L100 make_widget\n"),
+        format!("// {cited} line 100 make_widget\n"),
+        format!("// {cited}, lines 1-100 make_widget\n"),
+    ] {
+        write_file(&root, "verification/verus/test_spec.rs", &text)?;
+        let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
+        check_fail(&output, "out of range")?;
+    }
+    Ok(())
+}
