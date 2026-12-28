@@ -174,6 +174,9 @@ kernel_mutant workflow_loops vb_core/src/workflow/loop_policy.rs '    done || fi
 kernel_mutant workflow_loops vb_core/src/workflow/loop_policy.rs '    !(inside && handler)' '    !inside' 'reject_internal'
 kernel_mutant workflow_profile vb_core/src/workflow/profile_policy.rs '    if start || lane_end || join' '    if start || lane_end' 'ignore join'
 kernel_mutant workflow_profile vb_core/src/workflow/profile_policy.rs '    !matches!(profile, WorkflowIrProfile::LegacyV2)' '    matches!(profile, WorkflowIrProfile::LegacyV2)' 'swap analysis'
+kernel_mutant workflow_source vb_core/src/workflow/source_policy.rs '    count <= capacity' '    count < capacity' 'full_symbols'
+kernel_mutant workflow_source vb_core/src/workflow/source_policy.rs '    declared == measured' '    declared >= measured' 'allow_extra_symbols'
+kernel_mutant workflow_source vb_core/src/workflow/source_policy.rs '    previous < alias' '    previous <= alias' 'duplicate_alias'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -417,6 +420,7 @@ caller_mutant vb_core/src/workflow/lifecycle.rs 'permits(state, cmd)' 'permits(s
 caller_mutant vb_core/src/workflow/concurrent/peaks.rs 'peak(result.frames, req.frames)' 'peak(result.frames, req.groups)' roots 'mix peak dimensions'
 caller_mutant vb_core/src/workflow/repeat_counter_ownership.rs '*check_done == *start_done,' 'true,' is_paired_check 'accept wrong repeat exit'
 caller_mutant vb_core/src/workflow/ir_profile.rs 'super::concurrent_ownership::is_start(kind),' 'false,' is_concurrent 'miss start'
+caller_mutant vb_core/src/workflow/source_metadata.rs 'consistent(declared, self.symbols_count)' 'consistent(declared, declared)' validate_symbols_count 'trust declared count'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"

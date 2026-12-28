@@ -58,3 +58,5 @@ mod input_bounds;
 mod peak_policy;
 #[path = "../../crates/vb_core/src/workflow/loop_policy.rs"]
 mod loop_policy;
+#[path = "../../crates/vb_core/src/workflow/source_policy.rs"]
+mod source_policy;
