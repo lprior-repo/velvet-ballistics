@@ -7,9 +7,9 @@ pub mod execute;
 mod execute_tests;
 pub mod helpers;
 pub mod jitter;
+mod lane_owner;
 #[cfg(test)]
 pub mod property_tests;
-mod lane_owner;
 pub mod retry_math;
 pub mod signal;
 pub(crate) mod step_route;
