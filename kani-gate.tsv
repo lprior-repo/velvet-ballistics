@@ -227,7 +227,7 @@ vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_zero_returns_false	0.507	no	d
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_compiled_workflow_never_panics_on_valid_input	9.872	no	default
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_is_deterministic	511.71	no	default
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_never_panics_valid_chain	4.584	no	default
-vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_is_deterministic	139.12	no	default
+vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_is_deterministic	2.344	no	default
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_never_panics_default	239.19	no	default
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validation_compiled_workflow_is_deterministic	13.128	no	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_empty	4.56	yes	default
