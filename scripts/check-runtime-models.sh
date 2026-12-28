@@ -757,6 +757,22 @@ SPECIFICATION Spec
 INVARIANTS TypeOK HandedOnInOrder NothingEarly NothingLate NothingLost WaitersAreReleased
 CFG
 
+check_model AdmissionCommit 1809 190 vb_storage/tests/fixtures/admission_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Together PromisesSurvive
+PROPERTY InputsNeverChange
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
+check_model WriteBatch 2282 400 vb_storage/tests/fixtures/write_batch.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+PROPERTIES OnlyACommitWrites SpoiledWritesNothing LastWordCounts FirstWriterWins
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
 # Planted bugs. Each line puts one known mistake into a copy of a model; the named
 # property has to report it. A property that stays green proves nothing.
 check_mutant() (
@@ -874,6 +890,21 @@ check_mutant CompletionWatermark NothingLost 'a full table drops the completion 
     "s/THEN Refused(op, \"Full\")\$/THEN reported' = reported \\\\cup {n} \/\\\\ UNCHANGED <<boundary, pending, waiters, drained>>/"
 check_mutant CompletionWatermark WaitersAreReleased 'a waiter stays after its completion' \
     "s/waiters' = {w \\\\in waiters : w > next}/waiters' = waiters/"
+
+check_mutant AdmissionCommit Together 'the inputs go to the disk before the rows' \
+    "s/^Write(batch, strict) == \/\\\\ file' = Append(file, batch)/Write(batch, strict) == \/\\\\ file' = file \\\\o <<SubSeq(batch, 1, 1), SubSeq(batch, 2, Len(batch))>>/"
+check_mutant AdmissionCommit PromisesSurvive 'a strict batch is answered before the sync' \
+    "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
+check_mutant AdmissionCommit InputsNeverChange 'a flush writes over the inputs of the first writer' \
+    's/IF Blocked THEN Keep("Mismatch")/IF FALSE THEN Keep("Mismatch")/'
+check_mutant WriteBatch OnlyACommitWrites 'a blob is written when it is staged' \
+    "s/ELSE Keep(\"Ok\") \/\\\\ staged' = Append(staged, op)/ELSE reply' = \"Ok\" \/\\\\ UNCHANGED others \/\\\\ disk' = [disk EXCEPT !.blob = TRUE] \/\\\\ staged' = Append(staged, op)/"
+check_mutant WriteBatch SpoiledWritesNothing 'a spoiled batch is still written' \
+    's/IF spoiled THEN Keep("Aborted")/IF FALSE THEN Keep("Aborted")/'
+check_mutant WriteBatch LastWordCounts 'a removal always wins over an entry of the same batch' \
+    's/-> \[d EXCEPT !.index = TRUE\]/-> IF Count("unindex") = 1 THEN d ELSE [d EXCEPT !.index = TRUE]/'
+check_mutant WriteBatch FirstWriterWins 'a commit does not look for the event again' \
+    '/^Commit ==/,/^Refuse/s/ELSE IF Count("event") = 1 \/\\ disk.event THEN/ELSE IF FALSE THEN/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
