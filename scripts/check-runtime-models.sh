@@ -752,6 +752,11 @@ INVARIANTS TypeOK NewestEndingsAreKnown OverMeansOver
 CHECK_DEADLOCK FALSE
 CFG
 
+check_model CompletionWatermark 547 39 vb_runtime/tests/fixtures/completion_watermark.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK HandedOnInOrder NothingEarly NothingLate NothingLost WaitersAreReleased
+CFG
+
 # Planted bugs. Each line puts one known mistake into a copy of a model; the named
 # property has to report it. A property that stays green proves nothing.
 check_mutant() (
@@ -860,6 +865,15 @@ check_mutant EndedRuns NewestEndingsAreKnown 'a full table drops the newest run'
     's/THEN Tail(table) ELSE table/THEN <<Head(table)>> ELSE table/'
 check_mutant EndedRuns OverMeansOver 'a run that starts again stays in the table' \
     "s/table' = SelectSeq(table, LAMBDA other : other # r)/UNCHANGED table/"
+
+check_mutant CompletionWatermark NothingLate 'only the reported number is handed on' \
+    's/^    ELSE LET next == Reach(pending \\cup {n}) IN/    ELSE LET next == IF n = boundary + 1 THEN n ELSE boundary IN/'
+check_mutant CompletionWatermark NothingEarly 'a completion raises the watermark over a gap' \
+    's/^    ELSE LET next == Reach(pending \\cup {n}) IN/    ELSE LET next == n IN/'
+check_mutant CompletionWatermark NothingLost 'a full table drops the completion and says nothing' \
+    "s/THEN Refused(op, \"Full\")\$/THEN reported' = reported \\\\cup {n} \/\\\\ UNCHANGED <<boundary, pending, waiters, drained>>/"
+check_mutant CompletionWatermark WaitersAreReleased 'a waiter stays after its completion' \
+    "s/waiters' = {w \\\\in waiters : w > next}/waiters' = waiters/"
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
