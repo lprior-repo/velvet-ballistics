@@ -54,6 +54,16 @@ fn check_ask_timed_out_kind_id() {
 }
 
 #[kani::proof]
+fn check_suspension_deadline_id_round_trip() {
+    let kind = crate::RecordKind::SuspensionDeadline;
+    kani::assert(kind.id() == 57, "SuspensionDeadline wire kind must be 57");
+    kani::assert(
+        crate::RecordKind::from_id(57) == Some(kind),
+        "wire kind 57 must decode as SuspensionDeadline",
+    );
+}
+
+#[kani::proof]
 #[kani::unwind(1)]
 fn check_ask_timed_out_payload_kind_parity_accepts_kind_29() {
     let run_val: u64 = kani::any();
@@ -155,7 +165,7 @@ fn check_kind_28_blob_family_rejected() {
 fn check_unknown_kind_rejected() {
     // 36 is RunAdmissionBound. Exercise the entire unassigned wire space.
     let kind: u16 = kani::any();
-    if matches!(kind, 1..=4 | 10..=51 | 54..=56) {
+    if matches!(kind, 1..=4 | 10..=51 | 54..=57) {
         return;
     }
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
@@ -277,7 +287,7 @@ fn check_all_existing_kinds_known() {
     let kind: u16 = kani::any();
     assert_eq!(
         crate::codec::validation::is_known_record_kind(kind),
-        matches!(kind, 1..=4 | 10..=51 | 54..=56)
+        matches!(kind, 1..=4 | 10..=51 | 54..=57)
     );
 }
 
@@ -285,11 +295,14 @@ fn check_all_existing_kinds_known() {
 #[kani::unwind(1)]
 fn check_journal_family_exhaustive() {
     let kind: u16 = kani::any();
-    let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, kind);
+    let result = core::mem::ManuallyDrop::new(crate::codec::validation::validate_kind_family(
+        crate::MAGIC_JOURNAL_EVENT,
+        kind,
+    ));
     // Snapshot (30), blob (40), owned inputs (42), and index (50) have separate families.
     assert_eq!(
-        result.is_ok(),
-        matches!(kind, 10..=29 | 31..=39 | 41 | 43..=49 | 51 | 54..=56)
+        matches!(&*result, Ok(())),
+        matches!(kind, 10..=29 | 31..=39 | 41 | 43..=49 | 51 | 54..=57)
     );
 }
 
