@@ -111,13 +111,7 @@ fn validate_completion_outcome(
 }
 
 fn reject_invalid_ticket_key(ticket: ActionTicket) -> RuntimeResult<()> {
-    let expected = crate::engine::action::compute_idempotency_key(
-        ticket.run,
-        ticket.run_attempt,
-        ticket.seq,
-        ticket.action,
-    );
-    if ticket.idempotency_key == expected {
+    if vb_core::action::action_ticket_has_valid_key(ticket) {
         Ok(())
     } else {
         Err(RuntimeError::InvalidActionCompletion)

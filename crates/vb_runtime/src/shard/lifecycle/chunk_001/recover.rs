@@ -118,16 +118,19 @@ mod recover_phases {
             let next_seq = command.next_seq;
             let continuation = Continuation::take(&mut command, timer);
             let tenant = command.recovered_tenant;
+            let issued = command.recovered_issued;
             let fencing_token = command.recovered_fencing_token;
             let state = verified.restore(self, command, origin, store)?;
             let attempt = state.run_attempt;
             self.admit_recovered_continuation(&continuation, state, tenant)?;
+            self.publish_failed_ticket(continuation.boundary)?;
             if let Some(token) = fencing_token {
                 self.fencing_tokens.restore(continuation.run, token);
             }
             // Both restore paths reserve the sequence slot via prepare_run_slots.
             // Publish only after admission so failures preserve any prior cursor.
             let _previous = self.journal_sequences.insert(continuation.run, next_seq);
+            self.fencing_tokens.restore_issued(continuation.run, issued);
             self.publish_journal_attempt(continuation.run, attempt);
             continuation.resume(self)
         }
@@ -199,7 +202,13 @@ mod recover_phases {
 
         fn resume(self, shard: &mut Shard) -> RuntimeResult<()> {
             let suspended =
-                shard.restore_suspended_boundary(self.run, self.boundary, self.timer)?;
+                match shard.restore_suspended_boundary(self.run, self.boundary, self.timer) {
+                    Ok(suspended) => suspended,
+                    Err(error) => {
+                        shard.forget_refused_run(self.run)?;
+                        return Err(error);
+                    }
+                };
             if !self.gates.is_empty() || suspended {
                 self.gates.publish(shard);
                 return Ok(());

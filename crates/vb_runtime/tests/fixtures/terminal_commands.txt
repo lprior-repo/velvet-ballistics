@@ -1,3 +1,5 @@
+ActionCrowded|Cancel|NoIO|Crowded|-|-|ActionCrowded|-
+ActionCrowded|Kill|NoIO|Crowded|-|-|ActionCrowded|-
 ActionFull|Cancel|NoIO|EncodeFailed|-|-|ActionFull|-
 ActionFull|Kill|NoIO|EncodeFailed|-|-|ActionFull|-
 Action|Cancel|Commit|Ok|Abandoned,Cancel|Abandoned,Cancel|Terminal|Cancel
@@ -10,6 +12,8 @@ Missing|Cancel|NoIO|NotFound|-|-|Missing|-
 Missing|Kill|NoIO|NotFound|-|-|Missing|-
 Terminal|Cancel|NoIO|Ok|-|-|Terminal|-
 Terminal|Kill|NoIO|Ok|-|-|Terminal|-
+TimerCrowded|Cancel|NoIO|Crowded|-|-|TimerCrowded|-
+TimerCrowded|Kill|NoIO|Crowded|-|-|TimerCrowded|-
 TimerFull|Cancel|NoIO|EncodeFailed|-|-|TimerFull|-
 TimerFull|Kill|NoIO|EncodeFailed|-|-|TimerFull|-
 Timer|Cancel|Commit|Ok|Cancel|Cancel|Terminal|Cancel

@@ -1,16 +1,9 @@
-use super::concurrent_ownership::{LaneOwner, owners};
+use super::concurrent_ownership::{LaneOwner, is_start, owners};
 use crate::ids::StepIdx;
-use crate::workflow::{CompiledNodeKind as K, WorkflowError, WorkflowParts};
+use crate::workflow::{WorkflowError, WorkflowParts};
 
 pub(super) fn contexts(parts: &WorkflowParts) -> Result<Option<Vec<LaneOwner>>, WorkflowError> {
-    let needs = parts.nodes.iter().any(|n| {
-        matches!(
-            n.kind,
-            K::ForEachConcurrentStart { .. }
-                | K::TogetherConcurrentStart { .. }
-                | K::FirstSuccessStart { .. }
-        )
-    });
+    let needs = parts.nodes.iter().any(|node| is_start(&node.kind));
     if !needs {
         return Ok(None);
     }

@@ -212,9 +212,9 @@ fn retry_recovery_obeys_both_clocks() -> ResultOf {
         (None, 101),
         (Some(1_020), 101),
         (Some(1_005), 116),
-        (Some(980), 141),
+        (Some(980), 120),
         (Some(1_100), 21),
-        (Some(9_000), 21),
+        (Some(9_000), 20),
     ] {
         let directory = tempfile::tempdir()?;
         let (mut journal, mut runtime) = open(directory.path())?;

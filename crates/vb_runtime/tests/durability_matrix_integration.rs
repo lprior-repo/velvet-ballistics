@@ -357,7 +357,13 @@ fn action_failed_persists_before_ack() -> proptest::test_runner::TestCaseResult 
         action,
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(run, 1, seq, action),
+        idempotency_key: vb_core::action::compute_step_action_key(
+            run,
+            1,
+            StepIdx::ZERO,
+            seq,
+            action,
+        ),
         capacity: 1,
         fencing_token: 0,
     };

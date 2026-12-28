@@ -747,43 +747,47 @@ fn migration_tighter_target_limit_refuses_without_committing_prefix()
     Ok(())
 }
 
+fn capacity(max_active_runs: u64) -> vb_core::AggregateResourceCapacity {
+    vb_core::AggregateResourceCapacity {
+        max_steps_executable: u64::MAX,
+        max_action_tickets: u64::MAX,
+        max_parallel_in_flight: u32::MAX,
+        max_gather_pages: u64::MAX,
+        max_gather_items: u64::MAX,
+        max_result_bytes: u64::MAX,
+        max_total_slots_written: u64::MAX,
+        max_timer_entries: u64::MAX,
+        max_trace_events: u64::MAX,
+        max_active_runs,
+        max_queue_depth: u64::MAX,
+        max_journal_batch_bytes: u64::MAX,
+        max_ipc_payload_bytes: u64::MAX,
+        max_blob_bytes: u64::MAX,
+        max_input_bytes: u64::MAX,
+        max_step_budget_per_tick: u64::MAX,
+        max_transitions_per_tick: u64::MAX,
+        max_open_gates: u64::MAX,
+        max_signal_subscriptions: u64::MAX,
+        max_incident_emissions: u64::MAX,
+        max_transitions: u64::MAX,
+        max_journal_bytes_total: u64::MAX,
+        max_value_store_entries: u64::MAX,
+        max_cost_units: u64::MAX,
+        tenant_quota_cost_units: u64::MAX,
+        global_quota_cost_units: u64::MAX,
+    }
+}
+
 #[test]
 fn migrated_submission_checks_destination_capacity() -> proptest::test_runner::TestCaseResult {
     use crate::shard::ShardStatus;
-    use vb_core::{AggregateResourceCapacity, AggregateResourceUsage};
+    use vb_core::AggregateResourceUsage;
 
-    fn capacity(max_active_runs: u64) -> AggregateResourceCapacity {
-        AggregateResourceCapacity {
-            max_steps_executable: u64::MAX,
-            max_action_tickets: u64::MAX,
-            max_parallel_in_flight: u32::MAX,
-            max_gather_pages: u64::MAX,
-            max_gather_items: u64::MAX,
-            max_result_bytes: u64::MAX,
-            max_total_slots_written: u64::MAX,
-            max_timer_entries: u64::MAX,
-            max_trace_events: u64::MAX,
-            max_active_runs,
-            max_queue_depth: u64::MAX,
-            max_journal_batch_bytes: u64::MAX,
-            max_ipc_payload_bytes: u64::MAX,
-            max_blob_bytes: u64::MAX,
-            max_input_bytes: u64::MAX,
-            max_step_budget_per_tick: u64::MAX,
-            max_transitions_per_tick: u64::MAX,
-            max_open_gates: u64::MAX,
-            max_signal_subscriptions: u64::MAX,
-            max_incident_emissions: u64::MAX,
-            max_transitions: u64::MAX,
-            max_journal_bytes_total: u64::MAX,
-            max_value_store_entries: u64::MAX,
-            max_cost_units: u64::MAX,
-            tenant_quota_cost_units: u64::MAX,
-            global_quota_cost_units: u64::MAX,
-        }
-    }
-
-    fn check_idle(status: &ShardStatus, cap: Option<AggregateResourceCapacity>, queued: usize) {
+    fn check_idle(
+        status: &ShardStatus,
+        cap: Option<vb_core::AggregateResourceCapacity>,
+        queued: usize,
+    ) {
         assert_eq!(status.aggregate_capacity, cap);
         assert_eq!(status.command_queue_depth, queued);
         assert_eq!(status.active_runs, 0);

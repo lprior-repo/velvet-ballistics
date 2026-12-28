@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
+use super::issued::{self, Call, Issued};
 use vb_core::RunId;
+use vb_core::action::ActionTicket;
 
 pub(crate) type FencingToken = u64;
 
@@ -10,6 +12,8 @@ pub(crate) type FencingToken = u64;
 pub(crate) struct FencingTokens {
     current: HashMap<RunId, FencingToken>,
     next: FencingToken,
+    failed: HashMap<RunId, ActionTicket>,
+    issued: HashMap<RunId, Issued>,
 }
 
 impl FencingTokens {
@@ -28,6 +32,8 @@ impl FencingTokens {
 
     pub(crate) fn remove(&mut self, run: RunId) {
         self.current.remove(&run);
+        self.failed.remove(&run);
+        self.issued.remove(&run);
     }
 
     pub(crate) fn prepare_mint(&mut self, run: RunId) -> crate::RuntimeResult<FencingToken> {
@@ -36,11 +42,8 @@ impl FencingTokens {
                 operation: "action_fencing_exhausted",
             },
         )?;
-        if !self.current.contains_key(&run) {
-            self.current
-                .try_reserve(1)
-                .map_err(|_| crate::RuntimeError::from(vb_storage::JournalError::QueueFull))?;
-        }
+        reserve(&mut self.current, run)?;
+        reserve(&mut self.issued, run)?;
         Ok(token)
     }
 
@@ -52,9 +55,80 @@ impl FencingTokens {
         self.current.insert(run, token);
     }
 
+    pub(crate) fn issued_with(&self, ticket: &ActionTicket) -> Issued {
+        issued::after(
+            self.issued.get(&ticket.run).copied().unwrap_or_default(),
+            call(ticket),
+        )
+    }
+
+    pub(crate) fn count_issue(&mut self, ticket: &ActionTicket) {
+        self.issued.insert(ticket.run, self.issued_with(ticket));
+    }
+
+    pub(crate) fn restore_issued(&mut self, run: RunId, issued: Issued) {
+        self.issued.insert(run, issued);
+    }
+
+    pub(crate) fn reserve_failed(&mut self, run: RunId) -> crate::RuntimeResult<()> {
+        reserve(&mut self.failed, run)
+    }
+
+    /// Remembers the failed attempt of a call that will be retried.
+    pub(crate) fn remember_failed(&mut self, ticket: ActionTicket) -> crate::RuntimeResult<()> {
+        reserve(&mut self.failed, ticket.run)?;
+        self.failed.insert(ticket.run, ticket);
+        Ok(())
+    }
+
+    /// A retry carries the key of the attempt that failed, also when that attempt was
+    /// issued by a release that made keys in another way.
+    pub(crate) fn retried_key(&self, next: &ActionTicket) -> u128 {
+        self.failed
+            .get(&next.run)
+            .filter(|failed| {
+                failed.step == next.step
+                    && failed.seq == next.seq
+                    && failed.action == next.action
+                    && failed.run_attempt == next.run_attempt
+            })
+            .map_or(next.idempotency_key, |failed| failed.idempotency_key)
+    }
+
     pub(crate) fn accepts(&self, run: RunId, token: FencingToken) -> bool {
         super::fencing_kernel::may_act(self.current.get(&run).copied(), token)
     }
+}
+
+/// Room for the entry of `run`, so that writing it after the append cannot fail.
+fn reserve<T>(entries: &mut HashMap<RunId, T>, run: RunId) -> crate::RuntimeResult<()> {
+    if entries.contains_key(&run) {
+        return Ok(());
+    }
+    entries
+        .try_reserve(1)
+        .map_err(|_| crate::RuntimeError::from(vb_storage::JournalError::QueueFull))
+}
+
+fn call(ticket: &ActionTicket) -> Call {
+    Call {
+        run_attempt: ticket.run_attempt,
+        step: ticket.step.get(),
+        seq: ticket.seq.get(),
+        attempt: ticket.attempt,
+    }
+}
+
+/// The count of a run that goes on from its journal.
+pub(crate) fn issued_in(events: &[vb_storage::JournalEvent]) -> Issued {
+    events
+        .iter()
+        .fold(Issued::default(), |so_far, event| match event {
+            vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. } => {
+                issued::after(so_far, call(ticket))
+            }
+            _ => so_far,
+        })
 }
 
 #[cfg(test)]
@@ -120,6 +194,19 @@ mod tests {
         tokens.restore(RUN, staged);
         proptest::prop_assert!(!tokens.accepts(RUN, old));
         proptest::prop_assert!(tokens.accepts(RUN, staged));
+        Ok(())
+    }
+
+    #[test]
+    fn a_prepared_ticket_has_room_for_all_that_follows_its_row()
+    -> proptest::test_runner::TestCaseResult {
+        let mut tokens = FencingTokens::new();
+        tokens.prepare_mint(RUN)?;
+        proptest::prop_assert!(tokens.current.capacity() > 0);
+        proptest::prop_assert!(tokens.issued.capacity() > 0);
+        proptest::prop_assert!(tokens.current.is_empty() && tokens.issued.is_empty());
+        tokens.reserve_failed(RUN)?;
+        proptest::prop_assert!(tokens.failed.capacity() > 0 && tokens.failed.is_empty());
         Ok(())
     }
 

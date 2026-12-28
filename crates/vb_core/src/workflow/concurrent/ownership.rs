@@ -1,5 +1,5 @@
+use super::concurrent_lane_walk::Backedges;
 use crate::ids::StepIdx;
-use crate::workflow::CompiledLoopRegion;
 use crate::workflow::{CompiledNode, CompiledNodeKind as K, WorkflowError, WorkflowParts};
 
 pub(super) type LaneOwner = Option<(StepIdx, StepIdx)>;
@@ -26,11 +26,12 @@ fn assign(
 
 fn mark_members(
     parts: &WorkflowParts,
+    legacy: &Backedges,
     map: &mut [LaneOwner],
     owner: StepIdx,
     entry: StepIdx,
 ) -> Result<(), WorkflowError> {
-    for step in super::concurrent_lane_walk::lane_members(parts, owner, entry)? {
+    for step in super::concurrent_lane_walk::lane_members(parts, legacy, owner, entry)? {
         assign(map, step, owner, entry)?;
         let node = super::concurrent_pair::at(parts, step)?;
         match &node.kind {
@@ -45,38 +46,33 @@ fn mark_members(
     Ok(())
 }
 
-fn build(parts: &WorkflowParts) -> Result<Vec<LaneOwner>, WorkflowError> {
+fn build(parts: &WorkflowParts, legacy: &Backedges) -> Result<Vec<LaneOwner>, WorkflowError> {
     let mut map = super::concurrent_lane_walk::scratch(parts.nodes.len())?;
     map.resize(parts.nodes.len(), None);
     for node in parts.nodes.iter() {
-        if matches!(
-            node.kind,
-            K::ForEachConcurrentStart { .. }
-                | K::TogetherConcurrentStart { .. }
-                | K::FirstSuccessStart { .. }
-        ) {
+        if is_start(&node.kind) {
             super::concurrent_pair::validate_concurrent_pair(parts, node.id)?;
             super::concurrent_start_entries::validate(parts, node)?;
             let (starts, _) = super::concurrent_lane_walk::entries(node)?;
             for entry in starts {
-                mark_members(parts, &mut map, node.id, *entry)?;
+                mark_members(parts, legacy, &mut map, node.id, *entry)?;
             }
         }
     }
     Ok(map)
 }
 
-struct RootWalk {
+struct RootWalk<'a> {
     queue: Vec<StepIdx>,
     seen: Vec<bool>,
-    legacy: Box<[Option<CompiledLoopRegion>]>,
+    legacy: &'a Backedges,
 }
 
 fn check_root_scope(
     map: &[LaneOwner],
     from: Option<StepIdx>,
     target: StepIdx,
-    w: &RootWalk,
+    w: &RootWalk<'_>,
 ) -> Result<(), WorkflowError> {
     let scope = map
         .get(target.as_usize())
@@ -91,7 +87,7 @@ fn check_root_scope(
     }
     if let Some(origin) = from
         && target <= origin
-        && !super::concurrent_backedges::known(&w.legacy, &w.seen, origin, target)
+        && !super::concurrent_backedges::known(w.legacy, &w.seen, origin, target)
     {
         return Err(WorkflowError::LoopRegionUnsupported {
             control: origin,
@@ -103,7 +99,7 @@ fn check_root_scope(
 
 fn root_enqueue(
     map: &[LaneOwner],
-    w: &mut RootWalk,
+    w: &mut RootWalk<'_>,
     from: Option<StepIdx>,
     target: StepIdx,
 ) -> Result<(), WorkflowError> {
@@ -119,8 +115,11 @@ fn root_enqueue(
     Ok(())
 }
 
-fn root_walk(parts: &WorkflowParts, map: &[LaneOwner]) -> Result<Vec<bool>, WorkflowError> {
-    let legacy = super::concurrent_backedges::validated(parts)?;
+fn root_walk(
+    parts: &WorkflowParts,
+    legacy: &Backedges,
+    map: &[LaneOwner],
+) -> Result<Vec<bool>, WorkflowError> {
     let queue = super::concurrent_lane_walk::scratch(parts.nodes.len())?;
     let mut seen = super::concurrent_lane_walk::scratch(parts.nodes.len())?;
     seen.resize(parts.nodes.len(), false);
@@ -178,12 +177,37 @@ fn coverage(parts: &WorkflowParts, map: &[LaneOwner], seen: &[bool]) -> Result<(
     Ok(())
 }
 
-pub(super) fn owners(parts: &WorkflowParts) -> Result<Vec<LaneOwner>, WorkflowError> {
+pub(super) fn is_start(kind: &K) -> bool {
+    matches!(
+        kind,
+        K::ForEachConcurrentStart { .. }
+            | K::TogetherConcurrentStart { .. }
+            | K::FirstSuccessStart { .. }
+    )
+}
+
+/// The loop table every lane walk of one plan shares.
+pub(super) fn backedges(parts: &WorkflowParts) -> Result<Box<Backedges>, WorkflowError> {
     for (index, node) in parts.nodes.iter().enumerate() {
         super::validate::validate_node_id(node, index)?;
     }
-    let map = build(parts)?;
-    let seen = root_walk(parts, &map)?;
+    if let Some(node) = parts.nodes.iter().find(|node| is_start(&node.kind)) {
+        super::concurrent_pair::validate_concurrent_pair(parts, node.id)?;
+        super::concurrent_start_entries::validate(parts, node)?;
+    }
+    super::concurrent_backedges::validated(parts)
+}
+
+pub(super) fn owners(parts: &WorkflowParts) -> Result<Vec<LaneOwner>, WorkflowError> {
+    owners_with(parts, &backedges(parts)?)
+}
+
+pub(super) fn owners_with(
+    parts: &WorkflowParts,
+    legacy: &Backedges,
+) -> Result<Vec<LaneOwner>, WorkflowError> {
+    let map = build(parts, legacy)?;
+    let seen = root_walk(parts, legacy, &map)?;
     coverage(parts, &map, &seen)?;
     Ok(map)
 }

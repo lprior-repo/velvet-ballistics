@@ -1,24 +1,25 @@
 ---- MODULE ActionBoundary ----
 EXTENDS Naturals, Sequences, TLC
 
-VARIABLES phase, path, retries, completeFaults, failFaults, journal, pending, queued
-vars == <<phase, path, retries, completeFaults, failFaults, journal, pending, queued>>
+\* fence: the shard refuses every token of the run but the one of its last ticket.
+VARIABLES phase, path, retries, completeFaults, failFaults, journal, pending, queued, fence
+vars == <<phase, path, retries, completeFaults, failFaults, journal, pending, queued, fence>>
 Terminal == {"Completed", "Failed"}
 Init == /\ phase = "Ready" /\ path = "" /\ journal = ""
         /\ retries = 0 /\ completeFaults = 0 /\ failFaults = 0
-        /\ pending = FALSE /\ queued = TRUE
+        /\ pending = FALSE /\ queued = TRUE /\ fence = FALSE
 
 Bit(p) == IF p THEN "1" ELSE "0"
 Emit(op, result, offered, writes, trace) ==
     /\ path' = path \o op /\ journal' = journal \o writes
     /\ PrintT("VBROW:" \o path' \o "|" \o result \o "|" \o offered \o "|" \o writes
               \o "|" \o trace \o "|" \o phase' \o "|" \o Bit(pending') \o "|"
-              \o Bit(queued') \o "|" \o journal')
+              \o Bit(queued') \o "|" \o Bit(fence') \o "|" \o journal')
 
 Schedule(refuse) ==
     /\ phase \in {"Ready", "Resume"} /\ (~refuse \/ retries < 2)
     /\ phase' = IF refuse THEN "Rollback" ELSE "Pending"
-    /\ pending' = ~refuse /\ queued' = FALSE
+    /\ pending' = ~refuse /\ queued' = FALSE /\ fence' = ~refuse
     /\ retries' = IF refuse THEN retries + 1 ELSE retries
     /\ UNCHANGED <<completeFaults, failFaults>>
     /\ LET header == IF phase = "Ready" THEN "H" ELSE "R"
@@ -27,16 +28,16 @@ Schedule(refuse) ==
                header \o "S", IF refuse THEN header ELSE header \o "S",
                IF refuse THEN submitted ELSE submitted \o "BT")
 Idle == /\ phase = "Rollback" /\ phase' = "Resume"
-        /\ UNCHANGED <<pending, queued, retries, completeFaults, failFaults>>
+        /\ UNCHANGED <<pending, queued, retries, completeFaults, failFaults, fence>>
         /\ Emit("I", "Ok", "", "", "")
 Request(complete) ==
     /\ phase = "Pending" /\ queued' = TRUE
     /\ phase' = IF complete THEN "Complete" ELSE "Fail"
-    /\ UNCHANGED <<pending, retries, completeFaults, failFaults>>
+    /\ UNCHANGED <<pending, retries, completeFaults, failFaults, fence>>
     /\ Emit(IF complete THEN "C" ELSE "F", "Ok", "", "", "")
 Resolve(refuse) ==
     /\ phase \in {"Complete", "Fail"}
-    /\ queued' = FALSE /\ pending' = refuse /\ UNCHANGED retries
+    /\ queued' = FALSE /\ pending' = refuse /\ fence' = refuse /\ UNCHANGED retries
     /\ LET success == phase = "Complete"
            batch == IF success THEN "C" ELSE "FK"
        IN /\ ~refuse \/ (IF success THEN completeFaults ELSE failFaults) < 2
@@ -57,6 +58,8 @@ Header == CASE retries = 0 -> "H" [] retries = 1 -> "HR" [] OTHER -> "HRR"
 DispatchBeforeCommit == pending => journal = Header \o "S"
 TerminalConsistency == /\ (phase = "Completed" => journal = Header \o "SCZ")
                        /\ (phase = "Failed" => journal = Header \o "SFK")
+\* A ticket in the journal without its outcome is guarded; a run that ended is forgotten.
+FenceGuardsOpenTicket == fence <=> journal = Header \o "S"
 RefusalPreservesDurability == [][Resolve(TRUE) => UNCHANGED <<journal, pending>>]_vars
 RepeatedRefusalPreservesState == [][Schedule(TRUE) => /\ ~pending' /\ ~queued'
     /\ phase' = "Rollback" /\ journal' = journal \o (IF phase = "Ready" THEN "H" ELSE "R")]_vars

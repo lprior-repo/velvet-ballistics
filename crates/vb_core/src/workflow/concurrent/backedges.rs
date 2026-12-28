@@ -17,16 +17,18 @@ pub(super) fn known(
     from: StepIdx,
     target: StepIdx,
 ) -> bool {
-    let Some(region) = table.get(from.as_usize()).and_then(Option::as_ref) else {
-        return false;
-    };
-    if region.control() != from {
-        return false;
-    }
-    if region.body() != target {
-        return false;
-    }
-    seen.get(region.start().as_usize()).copied() == Some(true)
+    loop_start(table, from, target)
+        .is_some_and(|start| seen.get(start.as_usize()).copied() == Some(true))
+}
+
+/// The start of the loop that `from` sends back to `target`.
+pub(super) fn loop_start(
+    table: &[Option<CompiledLoopRegion>],
+    from: StepIdx,
+    target: StepIdx,
+) -> Option<StepIdx> {
+    let region = table.get(from.as_usize()).and_then(Option::as_ref)?;
+    (region.control() == from && region.body() == target).then_some(region.start())
 }
 
 fn check_join(

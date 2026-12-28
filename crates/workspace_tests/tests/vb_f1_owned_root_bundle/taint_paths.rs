@@ -33,7 +33,7 @@ fn alias_root_independence() -> TestResult<()> {
         (
             SlotIdx::new(0),
             SlotValue::List(ListId::new(0)),
-            Taint::TimeDependent,
+            Taint::Secret,
         ),
         (
             SlotIdx::new(1),

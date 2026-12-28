@@ -1357,24 +1357,9 @@ fn empty_evidence_await_timer_charges_ask_scheduled_bytes() -> TestCaseResult {
         ))
     })?;
     let _previous_timer = shard.pending_timer_remove(run);
-    prop_assert!(
-        matches!(
-            shard
-                .await_timer(run, state, PendingTimerKind::Ask)
-                .map_err(|error| TestCaseError::fail(format!(
-                    "ask reschedule failed: {error:?}"
-                )))?,
-            crate::shard::transitions::TransitionOutcome::Applied
-        ),
-        "assertion failed: {}",
-        stringify!(matches!(
-            shard
-                .await_timer(run, state, PendingTimerKind::Ask)
-                .map_err(|error| TestCaseError::fail(format!(
-                    "ask reschedule failed: {error:?}"
-                )))?,
-            crate::shard::transitions::TransitionOutcome::Applied
-        ))
+    prop_assert_eq!(
+        shard.await_timer(run, state, PendingTimerKind::Ask),
+        Ok(())
     );
     let after_counter = shard
         .run_state_get(run)

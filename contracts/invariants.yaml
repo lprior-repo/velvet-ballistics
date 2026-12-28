@@ -177,7 +177,7 @@ invariants:
   - id: secret_never_downgrades
     applies_to:
       - crates/vb_core/src/value.rs
-    description: "join_taint(Clean, Secret) == Secret"
+    description: "join_taint(a, Secret) == Secret for every a"
 
   - id: derived_from_secret_never_downgrades
     applies_to:

@@ -70,14 +70,19 @@ impl WholeWorkflowBudget {
             let (max_total_slots, max_run_time_seconds) = finalize::limits(contract.max_slots);
 
             let derived = derive_budget_dimensions(max_total_steps, max_action_tickets, contract)?;
+            let once = ActionLimits {
+                tickets: max_action_tickets,
+                cost: derived.max_cost_units,
+            };
+            let actions = super::action_passes::limits(nodes, entry, contract, once);
 
             Ok(Self {
                 max_total_steps,
                 max_total_slots,
                 max_fanout,
                 max_nesting_depth,
-                max_steps_executable: Self::MAX_STEPS_EXECUTABLE,
-                max_action_tickets,
+                max_steps_executable: Self::step_cap(max_total_steps)?,
+                max_action_tickets: actions.tickets,
                 max_parallel_in_flight,
                 max_retries_per_action: contract.max_retry_attempts,
                 max_gather_pages,
@@ -101,7 +106,7 @@ impl WholeWorkflowBudget {
                 max_transitions: derived.max_transitions,
                 max_journal_bytes_total: derived.max_journal_bytes_total,
                 max_value_store_entries: derived.max_value_store_entries,
-                max_cost_units: derived.max_cost_units,
+                max_cost_units: actions.cost,
             })
         }
     }
@@ -141,7 +146,7 @@ impl<'a> SmallLinearGraph<'a> {
             max_total_slots,
             max_fanout: 0,
             max_nesting_depth: 0,
-            max_steps_executable: WholeWorkflowBudget::MAX_STEPS_EXECUTABLE,
+            max_steps_executable: WholeWorkflowBudget::step_cap(metrics.steps)?,
             max_action_tickets: metrics.actions,
             max_parallel_in_flight: 0,
             max_retries_per_action: contract.max_retry_attempts,

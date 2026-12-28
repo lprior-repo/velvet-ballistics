@@ -19,7 +19,7 @@ pub(crate) fn cmd_run_compiled(
 
     let compiled: vb_core::CompiledWorkflow =
         match postcard::from_bytes::<vb_core::WorkflowParts>(&ir_bytes) {
-            Ok(parts) => match vb_core::CompiledWorkflow::try_from_parts(parts) {
+            Ok(parts) => match vb_core::workflow::try_from_parts_detected(parts) {
                 Ok(c) => c,
                 Err(e) => {
                     if output != OutputFormat::Text {

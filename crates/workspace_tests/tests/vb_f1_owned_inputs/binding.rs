@@ -1,6 +1,6 @@
 use velvet_ballistics_workspace_tests::{ensure, try_assert_ne};
 
-use super::support::{SOURCE, TestResult, fixture, record};
+use super::support::{SOURCE, TestResult, fixture, fixture_with_flag, record};
 use super::wire::{decode, encode, fixture_wire};
 use vb_core::{RunId, Taint, WorkflowDigest};
 use vb_storage::{JournalError, JournalEvent, OwnedInputError, OwnedRunInputsRecordV1, RecordKind};
@@ -10,7 +10,13 @@ fn digest_binds_complete_content_item_taints_root_taints_and_run() -> TestResult
     let a = fixture(7, Taint::DerivedFromSecret, Taint::Secret)?;
     let b = fixture(9, Taint::DerivedFromSecret, Taint::Secret)?;
     let c = fixture(7, Taint::Clean, Taint::Secret)?;
-    let d = fixture(7, Taint::DerivedFromSecret, Taint::TimeDependent)?;
+    // The list holds a secret, so its own root taint cannot be anything else.
+    let d = fixture_with_flag(
+        7,
+        Taint::DerivedFromSecret,
+        Taint::Secret,
+        Taint::TimeDependent,
+    )?;
     let digest = record(&a)?.input_digest();
     for f in [&b, &c, &d] {
         try_assert_ne!(digest, record(f)?.input_digest())?;

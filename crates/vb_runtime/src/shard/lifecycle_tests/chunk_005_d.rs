@@ -352,7 +352,7 @@ fn empty_evidence_fail_over_budget_returns_state_unjournaled() -> TestCaseResult
 }
 
 #[test]
-fn empty_evidence_await_timer_over_budget_returns_state_unjournaled() -> TestCaseResult {
+fn empty_evidence_await_timer_over_budget_fails_the_run() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -372,22 +372,15 @@ fn empty_evidence_await_timer_over_budget_returns_state_unjournaled() -> TestCas
     ));
     shard.admit_run_state(run, state, super::super::RuntimeState::Initial)?;
     let state = shard.take_run_state(run)?;
-    let state = match shard.await_timer(run, state, PendingTimerKind::Ask)? {
-        crate::shard::transitions::TransitionOutcome::JournalBudgetExceeded(state) => *state,
-        crate::shard::transitions::TransitionOutcome::Applied => {
-            return Err(proptest::test_runner::TestCaseError::fail(
-                "ask schedule must not apply over budget",
-            ));
-        }
-    };
-    proptest::prop_assert_eq!(state.journal_bytes_written, 0);
-    let events = require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
     proptest::prop_assert_eq!(
-        events.len(),
-        0,
-        "nothing must be journaled over budget: {:?}",
-        events
+        shard.await_timer(run, state, PendingTimerKind::Ask),
+        Ok(())
     );
+    let events = require_snapshot(&journal).map_err(proptest::test_runner::TestCaseError::fail)?;
+    let failure = events.first().map(RuntimeJournalEvent::kind);
+    proptest::prop_assert_eq!(failure, Some("RunFailed"));
+    proptest::prop_assert_eq!(events.len(), 1, "only the failure goes over budget");
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
     Ok(())
 }
 

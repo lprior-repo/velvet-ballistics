@@ -11,10 +11,10 @@ use super::support::{TestResult, checkpoint, fixture};
 fn taint_matrix_all_pairs() -> TestResult<()> {
     let child_rows = [
         (Taint::Clean, [true, true, true, true, true]),
-        (Taint::DerivedFromSecret, [false, true, true, true, true]),
-        (Taint::Secret, [false, false, true, true, true]),
-        (Taint::Random, [false, false, false, true, true]),
-        (Taint::TimeDependent, [false, false, false, false, true]),
+        (Taint::DerivedFromSecret, [false, true, true, false, false]),
+        (Taint::Secret, [false, false, true, false, false]),
+        (Taint::Random, [false, true, true, true, true]),
+        (Taint::TimeDependent, [false, true, true, false, true]),
     ];
     let root_taints = [
         Taint::Clean,

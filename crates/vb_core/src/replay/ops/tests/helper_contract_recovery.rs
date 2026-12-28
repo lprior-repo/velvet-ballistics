@@ -316,7 +316,7 @@ fn recovered_merge_propagates_object_field_taints_like_forward() -> Result<(), C
     .map_err(replay_err_to_core)?;
     let (rep_val, rep_stack_taint) = stack.pop_tainted().map_err(replay_err_to_core)?;
 
-    if fwd_taint != Taint::TimeDependent
+    if fwd_taint != Taint::Secret
         || rep_stack_taint != fwd_taint
         || replay_taint != fwd_taint
         || rep_val != fwd_val

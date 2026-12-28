@@ -120,14 +120,14 @@ fn first_success_constructor_acceptance() -> Result<(), WorkflowError> {
         CompiledNodeKind::BuildList {
             items: Box::new([]),
         },
-        Some(0),
+        Some(1),
         Some(2),
     );
     let lane_end = n(
         2,
         CompiledNodeKind::ConcurrentLaneEnd {
             owner: StepIdx::new(0),
-            result: Some(SlotIdx::new(0)),
+            result: Some(SlotIdx::new(1)),
         },
         None,
         Some(3),
@@ -152,7 +152,7 @@ fn first_success_constructor_acceptance() -> Result<(), WorkflowError> {
     let submitted = parts(
         "first_success",
         Box::new([start, lane, lane_end, join, finish]),
-        1,
+        2,
     );
     let wf = CompiledWorkflow::try_from_concurrent_parts(submitted.clone())?;
     assert_accepted(&wf, &submitted, 2, 1);
@@ -165,7 +165,7 @@ fn foreach_concurrent_constructor_acceptance() -> Result<(), WorkflowError> {
         0,
         CompiledNodeKind::ForEachConcurrentStart {
             input: SlotIdx::new(0),
-            item_slot: SlotIdx::new(1),
+            item_slot: SlotIdx::new(2),
             limit: FanoutLimit::new(2),
             at_once: BranchCount::new(2),
             body: StepIdx::new(1),
@@ -204,7 +204,7 @@ fn foreach_concurrent_constructor_acceptance() -> Result<(), WorkflowError> {
     let mut p = parts(
         "foreach",
         Box::new([start, lane, lane_end, join, finish]),
-        2,
+        3,
     );
     declare_input(&mut p);
 

@@ -1,4 +1,4 @@
-const CALLS: [&str; 3] = ["digest_binding::may_scan", "digest_binding::candidate", "digest_binding::bound_artifact"];
+const CALLS: [&str; 3] = ["digest_binding::newer", "digest_binding::candidate", "digest_binding::bound_artifact"];
 #[path = "crates/vb_storage/src/journal/admission.rs"]
 mod admission {
 pub(crate) fn verify_compiled_ir_record_digest(
@@ -28,18 +28,13 @@ pub(crate) fn verify_compiled_ir_record_digest(
 #[path = "crates/vb_storage/src/journal/source.rs"]
 mod source {
 impl FjallJournal {
-    pub fn compiled_ir_for_source_digest(
+    fn newest_artifact(
         &self,
         source_digest: vb_core::WorkflowDigest,
+        fit: impl Fn(&crate::admission::AcceptedArtifact) -> Fit,
     ) -> Result<Option<CompiledIrRecord>, JournalError> {
-        let mut scanned = 0usize;
+        let mut best: Option<((Fit, EventSeq), CompiledIrRecord)> = None;
         for guard in self.compiled_ir.iter() {
-            if !crate::digest_binding::may_scan(scanned, MAX_COMPILED_IR_SOURCE_DIGEST_SCAN_RECORDS)
-            {
-                return Ok(None);
-            }
-            scanned = scanned.saturating_add(1);
-
             let (key, value) = guard.into_inner()?;
             let key_digest = compiled_ir_digest_from_key(key.as_ref())?;
             let (_, record) = decode_record::<CompiledIrRecord>(
@@ -48,24 +43,37 @@ impl FjallJournal {
                 MAX_COMPILED_IR_BYTES,
             )?;
             validate_compiled_ir_read(key_digest, &record)?;
-            let (artifact, trailing) = match postcard::take_from_bytes::<
-                crate::admission::AcceptedArtifact,
-            >(record.ir.as_slice())
-            {
-                Ok(decoded) => decoded,
-                Err(_) => continue,
+            let Some(artifact) = bound_artifact(&record, source_digest)? else {
+                continue;
             };
-            if crate::digest_binding::candidate(
-                trailing.is_empty(),
-                artifact.source_digest == source_digest,
-                artifact.digest == record.digest,
-                artifact.verification.digest == record.digest,
-            ) && crate::admission::accepted_artifact_digest(&artifact)? == record.digest
-            {
-                return Ok(Some(record));
+            let rank = (fit(&artifact), artifact.accepted_at_seq);
+            if best.as_ref().is_none_or(|(held, _)| {
+                held.0 < rank.0
+                    || (held.0 == rank.0
+                        && crate::digest_binding::newer(held.1.get(), rank.1.get()))
+            }) {
+                best = Some((rank, record));
             }
         }
-        Ok(None)
+        Ok(best.map(|(_, record)| record))
     }
+}
+
+fn bound_artifact(
+    record: &CompiledIrRecord,
+    source_digest: vb_core::WorkflowDigest,
+) -> Result<Option<crate::admission::AcceptedArtifact>, JournalError> {
+    let Ok((artifact, trailing)) =
+        postcard::take_from_bytes::<crate::admission::AcceptedArtifact>(record.ir.as_slice())
+    else {
+        return Ok(None);
+    };
+    let bound = crate::digest_binding::candidate(
+        trailing.is_empty(),
+        artifact.source_digest == source_digest,
+        artifact.digest == record.digest,
+        artifact.verification.digest == record.digest,
+    ) && crate::admission::accepted_artifact_digest(&artifact)? == record.digest;
+    Ok(bound.then_some(artifact))
 }
 }

@@ -2,6 +2,7 @@ use super::super::facts;
 use super::engine::Solver;
 use super::values;
 use super::{Fact, Facts, FlowResult, capacity, invalid};
+use crate::ids::StepIdx;
 use crate::workflow::{CompiledNode, CompiledNodeKind as K};
 
 pub(super) fn run(
@@ -25,12 +26,32 @@ pub(super) fn run(
         .ok_or_else(capacity)?
         .len();
 
+    let mut parent = facts::copy(input)?;
+    hide_result(solver, join, &mut parent)?;
     for lane in 0..lanes {
         let child = child_frame(solver, index, lane)?;
 
-        seed(solver, node, child, input)?;
+        seed(solver, node, child, &parent)?;
     }
 
+    Ok(())
+}
+
+/// The runtime clears the output of the join when the group starts and keeps its progress
+/// there, so a lane does not see what the parent had in that slot.
+fn hide_result(solver: &Solver<'_>, join: StepIdx, parent: &mut [Fact]) -> FlowResult<()> {
+    let output = solver
+        .parts
+        .nodes
+        .get(join.as_usize())
+        .ok_or_else(|| invalid(join))?
+        .output
+        .slot();
+    if let Some(slot) = output {
+        *parent
+            .get_mut(slot.as_usize())
+            .ok_or_else(|| invalid(join))? = Fact::UNSET;
+    }
     Ok(())
 }
 

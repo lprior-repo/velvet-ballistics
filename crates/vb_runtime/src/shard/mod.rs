@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+mod action_calls_model;
 mod ask_authority;
 mod await_deadline;
 pub(crate) mod boundary_kernel;
@@ -16,6 +18,7 @@ pub(crate) mod generation_floor;
 pub(crate) mod generation_range;
 pub mod helpers;
 pub mod impl_;
+mod issued;
 pub(crate) mod journal_ledger;
 pub mod lifecycle;
 pub(crate) mod queue_depth;
@@ -41,6 +44,8 @@ pub mod value_reservation;
 
 pub use completion_watermark::{CompletionDrain, CompletionWatermark, CompletionWatermarkError};
 pub use directive::ShardDirective;
+pub(crate) use fencing::issued_in;
+pub(crate) use issued::Issued;
 pub use run_failure::RetryWithheld;
 pub use snapshot::{
     PendingActionBoundarySnapshot, PendingAskBoundarySnapshot, PendingAskTimeoutBoundarySnapshot,

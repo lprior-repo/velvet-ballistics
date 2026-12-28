@@ -25,8 +25,8 @@ pub(crate) const fn candidate(
     complete && source && declared && evidence
 }
 
-#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (scanned < limit)))]
-#[cfg_attr(flux, flux_rs::sig(fn(scanned: usize, limit: usize) -> bool[scanned < limit]))]
-pub(crate) const fn may_scan(scanned: usize, limit: usize) -> bool {
-    scanned < limit
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (held < incoming)))]
+#[cfg_attr(flux, flux_rs::sig(fn(held: u64, incoming: u64) -> bool[held < incoming]))]
+pub(crate) const fn newer(held: u64, incoming: u64) -> bool {
+    held < incoming
 }
