@@ -53,7 +53,7 @@ const PLANS: [(&str, &str, u16); 9] = [
 
 /// `what the run waits for|part`, for each part in which a restarted engine differs from the
 /// one that never stopped. A restart by full replay is what a checkpoint is measured
-/// against, so none of these is a fault of a checkpoint. `replay alone` names what the
+/// against, so none of these is a fault of a checkpoint. `replay alone` would name what the
 /// driver refuses that a checkpoint would have to be continued by.
 ///
 /// - counted steps: a statistic that starts again with the server.
@@ -71,7 +71,6 @@ const GAPS: &[&str] = &[
     "timed question|counted steps",
     "timed question|tokens",
     "timer|counted steps",
-    "timer|replay alone: incomplete delayed retry resolution",
     "timer|timer",
     "timer|tokens",
 ];

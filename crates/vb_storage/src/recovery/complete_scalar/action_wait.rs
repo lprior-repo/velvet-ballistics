@@ -11,7 +11,7 @@ use vb_core::{
     StepState, WorkflowDigest,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub(super) struct ScheduledAction {
     pub(super) ticket: ActionTicket,
     pub(super) output: SlotIdx,
@@ -21,6 +21,7 @@ pub(super) struct ScheduledAction {
 
 #[path = "action_retry.rs"]
 mod action_retry;
+pub(super) use action_retry::OpenFailure;
 
 impl Driver<'_> {
     pub(super) fn pending_boundary(&self) -> bool {
@@ -120,7 +121,6 @@ impl Driver<'_> {
         step: StepIdx,
         action_id: vb_core::ActionId,
         attempt: u16,
-        tail: &[crate::JournalEvent],
     ) -> RecoveryResult<()> {
         let (active, action) = self
             .active
@@ -139,22 +139,7 @@ impl Driver<'_> {
             return Err(invalid(step, "action failure authority mismatch"));
         }
         self.validate_failed_schedule(step, action_id, attempt)?;
-        if let Some(ticket) = self.selected_retry(tail)? {
-            self.frame
-                .mark_waiting(step)
-                .and_then(|()| self.frame.set_pc(step))
-                .map_err(|error| invalid(step, error.to_string()))?;
-            self.retry_ticket = Some(ticket);
-            self.action = None;
-            self.active = None;
-            return Ok(());
-        }
-        self.require_failure_outcome(tail)?;
-        self.frame
-            .mark_failed(step)
-            .map_err(|e| invalid(step, e.to_string()))?;
-        route_action_failure(self.plan, &mut self.frame, step)?;
-        self.action = None;
+        self.failure = self.action.take().map(OpenFailure::new);
         self.active = None;
         Ok(())
     }

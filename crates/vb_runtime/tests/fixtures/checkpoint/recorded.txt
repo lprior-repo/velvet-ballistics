@@ -862,14 +862,14 @@ retry_later cut 7 028315/3c564e
 retry_later cut 8 fe4d80/!5
 retry_later cut 9 f0ca9e/fd5aaf
 retry_later cut 10 ddeeb6/c5b395
+retry_later cut 11 af5a63/b1efd6
 !6 = replay divergence at step StepIdx(1): incomplete delayed retry resolution
-retry_later cut 11 af5a63/!6
 retry_later cut 12 fb2934/!6
 retry_later cut 13 d169f7/!6
 retry_later cut 14 b0162a/7a8914
 !7 = replay divergence at step StepIdx(1): action failure outcome evidence missing
 retry_later cut 15 b4ec2d/!7
-retry_later cut 16 9ee630/!6
+retry_later cut 16 9ee630/acc6c5
 retry_later cut 17 bfa835/!6
 retry_later cut 18 14882f/!6
 retry_later cut 19 6274e0/482a59
@@ -984,8 +984,8 @@ retry_later flip0 9 !29/!22 !30/!22
 !42 = replay divergence at step StepIdx(1): immediate retry lacks full selected ticket
 retry_later drop+ 10 df4190/!42 !35/!42
 retry_later drop 10 12ae89/!42 !35/!42
-retry_later twice+ 10 af5a63/!6 !33/!6
-retry_later twice 10 af5a63/!6 !33/!6
+retry_later twice+ 10 af5a63/b1efd6 !33/!6
+retry_later twice 10 af5a63/b1efd6 !33/!6
 retry_later swap+ 10 df4190/!42 fe2042/!42
 retry_later swap 10 12ae89/!42 fe2042/!42
 retry_later flip0 10 !38/!6 !33/!6
@@ -1021,8 +1021,8 @@ retry_later swap 14 !40/!22 !33/!22
 retry_later flip0 14 6f67c8/!44 !33/!44
 retry_later drop+ 15 55298f/!42 !35/!42
 retry_later drop 15 126223/!42 !35/!42
-retry_later twice+ 15 9ee630/!6 !33/!6
-retry_later twice 15 9ee630/!6 !33/!6
+retry_later twice+ 15 9ee630/acc6c5 !33/!6
+retry_later twice 15 9ee630/acc6c5 !33/!6
 retry_later swap+ 15 55298f/!42 fe2042/!42
 retry_later swap 15 126223/!42 fe2042/!42
 retry_later drop+ 16 671287/!6 9ce86c/!6
@@ -2509,11 +2509,11 @@ serial_loop cut 22 0ab246/51a941
 serial_loop cut 23 !15/!16
 serial_loop cut 24 613edf/fd7121
 serial_loop cut 25 0b4eb8/3c4a73
-!17 = replay divergence at step StepIdx(6): incomplete delayed retry resolution
-serial_loop cut 26 40d5ff/!17
-!18 = durable recovery failed: replay divergence at step StepIdx(6): incomplete delayed retry resolution
-serial_loop cut 27 !18/!17
-serial_loop cut 28 !18/!17
+serial_loop cut 26 40d5ff/b41737
+!17 = durable recovery failed: replay divergence at step StepIdx(6): incomplete delayed retry resolution
+!18 = replay divergence at step StepIdx(6): incomplete delayed retry resolution
+serial_loop cut 27 !17/!18
+serial_loop cut 28 !17/!18
 serial_loop cut 29 28f34d/033544
 serial_loop cut 30 4fad2b/391059
 !19 = durable recovery failed: replay divergence at step StepIdx(8): incomplete step receipt
@@ -2566,7 +2566,7 @@ serial_loop swap+ 1 !2/!32 !29/!32
 serial_loop swap 1 !2/!31 !29/!31
 !33 = recovery cannot resume: artifact_missing
 serial_loop flip0 1 !33/!4 !33/cfe123
-serial_loop drop+ 2 e3c737/7f20f7 2d0496/!17
+serial_loop drop+ 2 e3c737/7f20f7 2d0496/!18
 serial_loop drop 2 !29/!31 !29/!31
 serial_loop twice+ 2 !3/!4 !29/!32
 serial_loop twice 2 !3/!4 !29/!31
@@ -2574,7 +2574,7 @@ serial_loop swap+ 2 e3c737/7f20f7 !29/!32
 serial_loop swap 2 !29/!31 !29/!31
 serial_loop flip0 2 !3/!4 c3f9c6/cfe123
 !34 = replay divergence at step StepIdx(1): budget origin missing
-serial_loop drop+ 3 !3/!34 !3/!17
+serial_loop drop+ 3 !3/!34 !3/!18
 serial_loop drop 3 !3/!31 !3/!31
 !35 = replay divergence at step StepIdx(0): unsupported or out-of-order bound event RunBudgetOrigin
 serial_loop twice+ 3 be1ba2/07f1a7 !29/!35
@@ -2824,25 +2824,25 @@ serial_loop flip0 24 !109/!104 !51/!104
 !131 = durable recovery failed: non-idempotent action ActionId(0) at step StepIdx(6) cannot be re-executed during recovery
 serial_loop drop+ 25 !129/!130 !131/!130
 serial_loop drop 25 !129/!130 !131/!130
-serial_loop twice+ 25 40d5ff/!17 !120/!17
-serial_loop twice 25 40d5ff/!17 !120/!17
+serial_loop twice+ 25 40d5ff/b41737 !120/!18
+serial_loop twice 25 40d5ff/b41737 !120/!18
 serial_loop swap+ 25 !129/!130 c3f9c6/!130
 serial_loop swap 25 !129/!130 c3f9c6/!130
-serial_loop drop+ 26 !18/!17 3bcbb9/!17
-serial_loop drop 26 !18/!17 89baff/!17
-serial_loop twice+ 26 !18/!17 a488c6/!17
-serial_loop twice 26 !18/!17 536f50/!17
-serial_loop swap+ 26 !18/!17 c3f9c6/!17
-serial_loop swap 26 !18/!17 c3f9c6/!17
-serial_loop flip0 26 !105/!17 !105/!123
+serial_loop drop+ 26 !17/!18 3bcbb9/!18
+serial_loop drop 26 !17/!18 89baff/!18
+serial_loop twice+ 26 !17/!18 a488c6/!18
+serial_loop twice 26 !17/!18 536f50/!18
+serial_loop swap+ 26 !17/!18 c3f9c6/!18
+serial_loop swap 26 !17/!18 c3f9c6/!18
+serial_loop flip0 26 !105/!18 !105/!123
 !132 = durable recovery failed: retry timer: rescheduled action tail length
-serial_loop drop+ 27 !132/!17 2d0496/!17
-serial_loop drop 27 !132/!17 c3f9c6/!17
-serial_loop twice+ 27 !18/!17 9dbf93/!130
-serial_loop twice 27 !18/!17 c3f9c6/!130
-serial_loop swap+ 27 !132/!17 c3f9c6/!17
-serial_loop swap 27 !132/!17 c3f9c6/!17
-serial_loop flip0 27 !18/!17 !51/!17
+serial_loop drop+ 27 !132/!18 2d0496/!18
+serial_loop drop 27 !132/!18 c3f9c6/!18
+serial_loop twice+ 27 !17/!18 9dbf93/!130
+serial_loop twice 27 !17/!18 c3f9c6/!130
+serial_loop swap+ 27 !132/!18 c3f9c6/!18
+serial_loop swap 27 !132/!18 c3f9c6/!18
+serial_loop flip0 27 !17/!18 !51/!18
 !133 = durable recovery failed: replay divergence at step StepIdx(6): action completion envelope does not match schedule ticket
 serial_loop drop+ 28 !129/!130 !133/!130
 serial_loop drop 28 !129/!130 !133/!130
@@ -4408,14 +4408,14 @@ retried_later cut 7 028315/3c564e
 retried_later cut 8 fe4d80/!5
 retried_later cut 9 f0ca9e/fd5aaf
 retried_later cut 10 ddeeb6/c5b395
+retried_later cut 11 af5a63/b1efd6
 !6 = replay divergence at step StepIdx(1): incomplete delayed retry resolution
-retried_later cut 11 af5a63/!6
 retried_later cut 12 fb2934/!6
 retried_later cut 13 d169f7/!6
 retried_later cut 14 b0162a/7a8914
 !7 = replay divergence at step StepIdx(1): action failure outcome evidence missing
 retried_later cut 15 b4ec2d/!7
-retried_later cut 16 9ee630/!6
+retried_later cut 16 9ee630/acc6c5
 retried_later cut 17 bfa835/!6
 retried_later cut 18 14882f/!6
 retried_later cut 19 6274e0/482a59
@@ -4546,8 +4546,8 @@ retried_later flip0 9 !39/!26 !40/!26
 !53 = replay divergence at step StepIdx(1): immediate retry lacks full selected ticket
 retried_later drop+ 10 df4190/!53 !19/!53
 retried_later drop 10 12ae89/!53 !24/!53
-retried_later twice+ 10 af5a63/!6 !44/!6
-retried_later twice 10 af5a63/!6 !44/!6
+retried_later twice+ 10 af5a63/b1efd6 !44/!6
+retried_later twice 10 af5a63/b1efd6 !44/!6
 !54 = durable recovery failed: replay divergence at step StepIdx(1): immediate retry lacks full selected ticket
 retried_later swap+ 10 df4190/!53 !54/!53
 retried_later swap 10 12ae89/!53 !54/!53
@@ -4587,8 +4587,8 @@ retried_later swap 14 !51/!26 !44/!26
 retried_later flip0 14 6f67c8/!59 !44/!59
 retried_later drop+ 15 55298f/!53 !19/!53
 retried_later drop 15 126223/!53 !24/!53
-retried_later twice+ 15 9ee630/!6 !44/!6
-retried_later twice 15 9ee630/!6 !44/!6
+retried_later twice+ 15 9ee630/acc6c5 !44/!6
+retried_later twice 15 9ee630/acc6c5 !44/!6
 retried_later swap+ 15 55298f/!53 !54/!53
 retried_later swap 15 126223/!53 !54/!53
 retried_later drop+ 16 671287/!6 !19/!6
@@ -5283,11 +5283,11 @@ gates_in_loop cut 30 1907e5/d18dc0
 gates_in_loop cut 31 !15/!16
 gates_in_loop cut 32 1d0cf9/78cf84
 gates_in_loop cut 33 989b7d/29ea61
-!17 = replay divergence at step StepIdx(6): incomplete delayed retry resolution
-gates_in_loop cut 34 381cb9/!17
-!18 = durable recovery failed: replay divergence at step StepIdx(6): incomplete delayed retry resolution
-gates_in_loop cut 35 !18/!17
-gates_in_loop cut 36 !18/!17
+gates_in_loop cut 34 381cb9/7b24a6
+!17 = durable recovery failed: replay divergence at step StepIdx(6): incomplete delayed retry resolution
+!18 = replay divergence at step StepIdx(6): incomplete delayed retry resolution
+gates_in_loop cut 35 !17/!18
+gates_in_loop cut 36 !17/!18
 gates_in_loop cut 37 880a84/9d6ae4
 gates_in_loop cut 38 78d98a/6ffe5d
 !19 = durable recovery failed: replay divergence at step StepIdx(8): incomplete step receipt
@@ -5340,7 +5340,7 @@ gates_in_loop swap+ 1 !2/!32 !29/!32
 gates_in_loop swap 1 !2/!31 !29/!31
 !33 = recovery cannot resume: artifact_missing
 gates_in_loop flip0 1 !33/!4 !33/6edc61
-gates_in_loop drop+ 2 e3c737/7f20f7 738fa8/!17
+gates_in_loop drop+ 2 e3c737/7f20f7 738fa8/!18
 gates_in_loop drop 2 !29/!31 !29/!31
 gates_in_loop twice+ 2 !3/!4 !29/!32
 gates_in_loop twice 2 !3/!4 !29/!31
@@ -5348,7 +5348,7 @@ gates_in_loop swap+ 2 e3c737/7f20f7 !29/!32
 gates_in_loop swap 2 !29/!31 !29/!31
 gates_in_loop flip0 2 !3/!4 3ac5c0/6edc61
 !34 = replay divergence at step StepIdx(1): budget origin missing
-gates_in_loop drop+ 3 !3/!34 !3/!17
+gates_in_loop drop+ 3 !3/!34 !3/!18
 gates_in_loop drop 3 !3/!31 !3/!31
 !35 = replay divergence at step StepIdx(0): unsupported or out-of-order bound event RunBudgetOrigin
 gates_in_loop twice+ 3 be1ba2/07f1a7 !29/!35
@@ -5393,39 +5393,39 @@ gates_in_loop swap 6 !44/!41 3ac5c0/!41
 !50 = durable recovery failed: replay divergence at step StepIdx(0): recovery summary received events for multiple runs
 gates_in_loop flip0 6 !44/!41 !50/!41
 !51 = manual gate evaluation failed: replay found a decision for gate 7 without a durable opening
-gates_in_loop drop+ 7 !51/fedbbc 738fa8/!17
+gates_in_loop drop+ 7 !51/fedbbc 738fa8/!18
 gates_in_loop drop 7 !44/!41 3ac5c0/!41
-gates_in_loop twice+ 7 d703ce/fedbbc e1ee2c/!17
+gates_in_loop twice+ 7 d703ce/fedbbc e1ee2c/!18
 gates_in_loop twice 7 d703ce/fedbbc 3ac5c0/!41
 gates_in_loop swap+ 7 !51/fedbbc 3ac5c0/6edc61
 gates_in_loop swap 7 !44/!41 3ac5c0/!41
 gates_in_loop flip0 7 c35cf3/fedbbc 3ac5c0/6edc61
-gates_in_loop drop+ 8 6ee3fb/5d4c4a 738fa8/!17
+gates_in_loop drop+ 8 6ee3fb/5d4c4a 738fa8/!18
 gates_in_loop drop 8 !44/!41 3ac5c0/!41
-gates_in_loop twice+ 8 38312f/5d4c4a e1ee2c/!17
+gates_in_loop twice+ 8 38312f/5d4c4a e1ee2c/!18
 gates_in_loop twice 8 38312f/5d4c4a 3ac5c0/!41
 gates_in_loop swap+ 8 6ee3fb/5d4c4a 3ac5c0/6edc61
 gates_in_loop swap 8 !44/!41 3ac5c0/!41
 gates_in_loop flip0 8 15c5a4/5d4c4a 3ac5c0/6edc61
-gates_in_loop drop+ 9 37e641/e702fc 738fa8/!17
+gates_in_loop drop+ 9 37e641/e702fc 738fa8/!18
 gates_in_loop drop 9 !44/!41 3ac5c0/!41
-gates_in_loop twice+ 9 6e10fc/e702fc e1ee2c/!17
+gates_in_loop twice+ 9 6e10fc/e702fc e1ee2c/!18
 gates_in_loop twice 9 6e10fc/e702fc 3ac5c0/!41
 gates_in_loop swap+ 9 37e641/e702fc 3ac5c0/6edc61
 gates_in_loop swap 9 !44/!41 3ac5c0/!41
 !52 = manual gate evaluation failed: bound gate decision does not match the durable opening for gate 7
 gates_in_loop flip0 9 !52/e702fc 3ac5c0/6edc61
-gates_in_loop drop+ 10 f16f3a/e5573f 738fa8/!17
+gates_in_loop drop+ 10 f16f3a/e5573f 738fa8/!18
 gates_in_loop drop 10 !44/!41 3ac5c0/!41
-gates_in_loop twice+ 10 349f8b/e5573f e1ee2c/!17
+gates_in_loop twice+ 10 349f8b/e5573f e1ee2c/!18
 gates_in_loop twice 10 349f8b/e5573f 3ac5c0/!41
 gates_in_loop swap+ 10 f16f3a/e5573f 3ac5c0/6edc61
 gates_in_loop swap 10 !44/!41 3ac5c0/!41
 !53 = manual gate evaluation failed: gate outcome record is structurally invalid
 gates_in_loop flip0 10 !53/e5573f 3ac5c0/6edc61
-gates_in_loop drop+ 11 !7/!8 738fa8/!17
+gates_in_loop drop+ 11 !7/!8 738fa8/!18
 gates_in_loop drop 11 !44/!41 3ac5c0/!41
-gates_in_loop twice+ 11 f733c6/512b4e e1ee2c/!17
+gates_in_loop twice+ 11 f733c6/512b4e e1ee2c/!18
 gates_in_loop twice 11 f733c6/512b4e 3ac5c0/!41
 gates_in_loop swap+ 11 !7/!8 3ac5c0/6edc61
 gates_in_loop swap 11 !44/!41 3ac5c0/!41
@@ -5462,23 +5462,23 @@ gates_in_loop swap+ 14 !7/!8 3ac5c0/6edc61
 gates_in_loop swap 14 !61/!56 3ac5c0/!56
 gates_in_loop flip0 14 !61/!56 !50/!56
 !65 = manual gate evaluation failed: replay found a decision for gate 8 without a durable opening
-gates_in_loop drop+ 15 !65/190297 738fa8/!17
+gates_in_loop drop+ 15 !65/190297 738fa8/!18
 gates_in_loop drop 15 !61/!56 3ac5c0/!56
-gates_in_loop twice+ 15 ab3d95/190297 e1ee2c/!17
+gates_in_loop twice+ 15 ab3d95/190297 e1ee2c/!18
 gates_in_loop twice 15 ab3d95/190297 3ac5c0/!56
 gates_in_loop swap+ 15 !65/190297 3ac5c0/6edc61
 gates_in_loop swap 15 !61/!56 3ac5c0/!56
 gates_in_loop flip0 15 4e029c/190297 3ac5c0/6edc61
-gates_in_loop drop+ 16 050735/1cd17a 738fa8/!17
+gates_in_loop drop+ 16 050735/1cd17a 738fa8/!18
 gates_in_loop drop 16 !61/!56 3ac5c0/!56
-gates_in_loop twice+ 16 bb637b/1cd17a e1ee2c/!17
+gates_in_loop twice+ 16 bb637b/1cd17a e1ee2c/!18
 gates_in_loop twice 16 bb637b/1cd17a 3ac5c0/!56
 gates_in_loop swap+ 16 050735/1cd17a 3ac5c0/6edc61
 gates_in_loop swap 16 !61/!56 3ac5c0/!56
 gates_in_loop flip0 16 !53/1cd17a 3ac5c0/6edc61
-gates_in_loop drop+ 17 !9/!10 738fa8/!17
+gates_in_loop drop+ 17 !9/!10 738fa8/!18
 gates_in_loop drop 17 !61/!56 3ac5c0/!56
-gates_in_loop twice+ 17 fdc56c/a220ee e1ee2c/!17
+gates_in_loop twice+ 17 fdc56c/a220ee e1ee2c/!18
 gates_in_loop twice 17 fdc56c/a220ee 3ac5c0/!56
 gates_in_loop swap+ 17 !9/!10 3ac5c0/6edc61
 gates_in_loop swap 17 !61/!56 3ac5c0/!56
@@ -5652,26 +5652,26 @@ gates_in_loop flip0 32 !105/!102 !50/!102
 !129 = durable recovery failed: non-idempotent action ActionId(0) at step StepIdx(6) cannot be re-executed during recovery
 gates_in_loop drop+ 33 !127/!128 !129/!128
 gates_in_loop drop 33 !127/!128 !129/!128
-gates_in_loop twice+ 33 381cb9/!17 !118/!17
-gates_in_loop twice 33 381cb9/!17 !118/!17
+gates_in_loop twice+ 33 381cb9/7b24a6 !118/!18
+gates_in_loop twice 33 381cb9/7b24a6 !118/!18
 gates_in_loop swap+ 33 !127/!128 3ac5c0/!128
 gates_in_loop swap 33 !127/!128 3ac5c0/!128
-gates_in_loop drop+ 34 !18/!17 a44744/!17
-gates_in_loop drop 34 !18/!17 4cf999/!17
-gates_in_loop twice+ 34 !18/!17 66a6a9/!17
-gates_in_loop twice 34 !18/!17 90849c/!17
-gates_in_loop swap+ 34 !18/!17 3ac5c0/!17
-gates_in_loop swap 34 !18/!17 3ac5c0/!17
+gates_in_loop drop+ 34 !17/!18 a44744/!18
+gates_in_loop drop 34 !17/!18 4cf999/!18
+gates_in_loop twice+ 34 !17/!18 66a6a9/!18
+gates_in_loop twice 34 !17/!18 90849c/!18
+gates_in_loop swap+ 34 !17/!18 3ac5c0/!18
+gates_in_loop swap 34 !17/!18 3ac5c0/!18
 !130 = replay divergence at step StepIdx(6): invalid selected immediate retry authority
-gates_in_loop flip0 34 !18/!17 !50/!130
+gates_in_loop flip0 34 !17/!18 !50/!130
 !131 = durable recovery failed: retry timer: rescheduled action tail length
-gates_in_loop drop+ 35 !131/!17 738fa8/!17
-gates_in_loop drop 35 !131/!17 3ac5c0/!17
-gates_in_loop twice+ 35 !18/!17 e1ee2c/!128
-gates_in_loop twice 35 !18/!17 3ac5c0/!128
-gates_in_loop swap+ 35 !131/!17 3ac5c0/!17
-gates_in_loop swap 35 !131/!17 3ac5c0/!17
-gates_in_loop flip0 35 !18/!17 !50/!17
+gates_in_loop drop+ 35 !131/!18 738fa8/!18
+gates_in_loop drop 35 !131/!18 3ac5c0/!18
+gates_in_loop twice+ 35 !17/!18 e1ee2c/!128
+gates_in_loop twice 35 !17/!18 3ac5c0/!128
+gates_in_loop swap+ 35 !131/!18 3ac5c0/!18
+gates_in_loop swap 35 !131/!18 3ac5c0/!18
+gates_in_loop flip0 35 !17/!18 !50/!18
 !132 = durable recovery failed: replay divergence at step StepIdx(6): action completion envelope does not match schedule ticket
 gates_in_loop drop+ 36 !127/!128 !132/!128
 gates_in_loop drop 36 !127/!128 !132/!128
@@ -6055,8 +6055,8 @@ cancelled_timer cut 7 028315/3c564e
 cancelled_timer cut 8 fe4d80/!5
 cancelled_timer cut 9 f0ca9e/fd5aaf
 cancelled_timer cut 10 ddeeb6/c5b395
+cancelled_timer cut 11 af5a63/b1efd6
 !6 = replay divergence at step StepIdx(1): incomplete delayed retry resolution
-cancelled_timer cut 11 af5a63/!6
 cancelled_timer cut 12 fb2934/!6
 cancelled_timer cut 13 d169f7/!6
 cancelled_timer cut 14 b0162a/7a8914
@@ -6168,8 +6168,8 @@ cancelled_timer flip0 9 !27/!20 !28/!20
 !40 = replay divergence at step StepIdx(1): immediate retry lacks full selected ticket
 cancelled_timer drop+ 10 df4190/!40 !33/!40
 cancelled_timer drop 10 12ae89/!40 !33/!40
-cancelled_timer twice+ 10 af5a63/!6 !31/!6
-cancelled_timer twice 10 af5a63/!6 !31/!6
+cancelled_timer twice+ 10 af5a63/b1efd6 !31/!6
+cancelled_timer twice 10 af5a63/b1efd6 !31/!6
 cancelled_timer swap+ 10 df4190/!40 d58746/!40
 cancelled_timer swap 10 12ae89/!40 d58746/!40
 cancelled_timer flip0 10 !36/!6 !31/!6

@@ -35,20 +35,20 @@ impl Driver<'_> {
         Ok(())
     }
 
+    /// No attempt goes on from a checkpoint that nothing proved.
+    pub(super) fn refuse_unproven_checkpoint(&self) -> RecoveryResult<()> {
+        match self.unproven_checkpoint {
+            Some(step) => Err(invalid(step, "retry checkpoint state missing")),
+            None => Ok(()),
+        }
+    }
+
     /// Puts the frame back to where the next attempt starts. The checkpoint must
     /// hold exactly the state this history replays to.
-    pub(super) fn rewind(
-        &mut self,
-        attempt: u16,
-        step: StepIdx,
-        last_row: bool,
-    ) -> RecoveryResult<()> {
+    pub(super) fn rewind(&mut self, attempt: u16, step: StepIdx) -> RecoveryResult<()> {
         let Some((point, later)) = self.rewind_points.split_first() else {
-            return if last_row {
-                Ok(())
-            } else {
-                Err(invalid(step, "retry checkpoint state missing"))
-            };
+            self.unproven_checkpoint = Some(step);
+            return Ok(());
         };
         let mut frame = rewound_frame(&self.frame, step)?;
         frame.executed = rewound_charge(frame.executed, self.expired_ask == Some(step));

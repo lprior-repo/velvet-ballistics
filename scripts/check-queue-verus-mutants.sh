@@ -359,6 +359,14 @@ kernel_mutant parallel_capacity vb_core/src/frame/parallel_capacity.rs \
     'if within_limit(lanes, limit) {' 'if within_limit(in_flight, limit) {' 'a block starts more lanes than the limit'
 kernel_mutant frame_size vb_ipc/src/frame_size.rs \
     '    header.checked_add(payload)' '    Some(header.wrapping_add(payload))' 'the length of a frame wraps'
+kernel_mutant retry_rows vb_storage/src/recovery/complete_scalar/retry_rows.rs \
+    $'Held::Start => End::TicketMissing,\n        Held::Timer => End::TimerOpen,\n        Held::TimerAndOne' \
+    $'Held::Start => End::NoRetry,\n        Held::Timer => End::TimerOpen,\n        Held::TimerAndOne' \
+    'a journal cut inside a retry counts as given up'
+kernel_mutant retry_rows vb_storage/src/recovery/complete_scalar/retry_rows.rs \
+    $'(Held::Timer, _) => Next::Wait(Held::TimerAndOne),\n        (Held::TimerAndOne, _) => Next::Wait(Held::TimerAndTwo),\n        (Held::Nothing, Row::Other)' \
+    $'(Held::Timer | Held::TimerAndOne, _) => Next::Wait(Held::TimerAndTwo),\n        (Held::Nothing, Row::Other)' \
+    'a late retry is decided one row early'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -516,6 +524,8 @@ caller_mutant vb_core/src/frame/parts/impl_002_accessors.rs 'parallel_capacity::
     'parallel_capacity::enter(0, count, limit)' parallel_with 'the lanes of the open blocks are forgotten'
 caller_mutant vb_ipc/src/frame_types.rs 'frame_size::admitted(payload_len_usize, max_payload.get())' \
     'frame_size::admitted(payload_len_usize, usize::MAX)' decode 'a header may name any payload length'
+caller_mutant vb_storage/src/recovery/complete_scalar/action_retry.rs 'Next::Decide => self.decide_failure(&failure, event),' \
+    'Next::Decide => self.apply_settled_event(event),' apply_behind_failure 'an undecided failure is forgotten'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

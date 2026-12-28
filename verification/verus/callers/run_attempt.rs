@@ -16,18 +16,10 @@ impl Driver<'_> {
         Ok(())
     }
 
-    pub(super) fn rewind(
-        &mut self,
-        attempt: u16,
-        step: StepIdx,
-        last_row: bool,
-    ) -> RecoveryResult<()> {
+    pub(super) fn rewind(&mut self, attempt: u16, step: StepIdx) -> RecoveryResult<()> {
         let Some((point, later)) = self.rewind_points.split_first() else {
-            return if last_row {
-                Ok(())
-            } else {
-                Err(invalid(step, "retry checkpoint state missing"))
-            };
+            self.unproven_checkpoint = Some(step);
+            return Ok(());
         };
         let mut frame = rewound_frame(&self.frame, step)?;
         frame.executed = rewound_charge(frame.executed, self.expired_ask == Some(step));

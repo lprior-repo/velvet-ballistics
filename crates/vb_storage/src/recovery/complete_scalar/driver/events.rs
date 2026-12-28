@@ -8,10 +8,29 @@ use crate::recovery::types::RecoveryError;
 mod admission;
 
 impl Driver<'_> {
-    pub(super) fn apply_bound_event(&mut self, event: &E, tail: &[E]) -> RecoveryResult<()> {
+    pub(super) fn apply_bound_event(&mut self, event: &E) -> RecoveryResult<()> {
+        self.refuse_unproven_checkpoint()?;
+        match self.failure.take() {
+            Some(failure) => self.apply_behind_failure(failure, event),
+            None => self.apply_settled_event(event),
+        }
+    }
+
+    pub(in crate::recovery::complete_scalar) fn apply_settled_event(
+        &mut self,
+        event: &E,
+    ) -> RecoveryResult<()> {
+        self.settle_outcome(event)?;
+        self.apply_row(event)
+    }
+
+    pub(in crate::recovery::complete_scalar) fn apply_row(
+        &mut self,
+        event: &E,
+    ) -> RecoveryResult<()> {
         self.validate_sequence(event)?;
         self.close_admission_prefix(event);
-        self.dispatch_event(event, tail)?;
+        self.dispatch_event(event)?;
         self.validate_step_budget()
     }
 
@@ -29,7 +48,10 @@ impl Driver<'_> {
         }
     }
 
-    fn validate_sequence(&mut self, event: &E) -> RecoveryResult<()> {
+    pub(in crate::recovery::complete_scalar) fn validate_sequence(
+        &mut self,
+        event: &E,
+    ) -> RecoveryResult<()> {
         if event.run_id() != self.run_id
             || self
                 .previous_seq
@@ -41,7 +63,7 @@ impl Driver<'_> {
         Ok(())
     }
 
-    fn dispatch_event(&mut self, event: &E, tail: &[E]) -> RecoveryResult<()> {
+    fn dispatch_event(&mut self, event: &E) -> RecoveryResult<()> {
         match event {
             E::RunResumed { .. }
                 if self.accepted
@@ -65,7 +87,7 @@ impl Driver<'_> {
             | E::GateOpenedBoundEvent { .. }
             | E::GateDecisionBoundEvent { .. } => self.apply_admission_event(event),
             E::RetryCheckpoint { attempt, step, .. } if self.accepted => {
-                self.rewind(*attempt, *step, tail.is_empty())
+                self.rewind(*attempt, *step)
             }
             E::StepStarted { .. }
             | E::SlotWrittenEvent { .. }
@@ -76,18 +98,9 @@ impl Driver<'_> {
             | E::AskTimedOutEvent { .. }
             | E::SuspensionDeadlineEvent { .. }
             | E::ActionFailedEvent { .. }
-            | E::RunFailedEvent { .. } => self.apply_execution_event(event, tail),
+            | E::RunFailedEvent { .. } => self.apply_execution_event(event),
             E::ActionScheduledTicket { .. } | E::ActionCompletedEnvelope { .. } => {
                 self.apply_action_event(event)
-            }
-            E::RetryTimerScheduled { timer, .. }
-                if self
-                    .retry_ticket
-                    .is_some_and(|ticket| ticket.attempt == timer.next_attempt)
-                    && self.active.is_none() =>
-            {
-                self.settled_retry_fence = Some(timer.failed_ticket.fencing_token);
-                Ok(())
             }
             E::WaitResolvedEvent { step, attempt, .. }
                 if self.settled_retry_fence.is_some()
@@ -105,7 +118,7 @@ impl Driver<'_> {
         }
     }
 
-    fn apply_execution_event(&mut self, event: &E, tail: &[E]) -> RecoveryResult<()> {
+    fn apply_execution_event(&mut self, event: &E) -> RecoveryResult<()> {
         match event {
             E::StepStarted { step, attempt, .. }
                 if self.accepted && self.admitted && *attempt > 0 =>
@@ -138,7 +151,7 @@ impl Driver<'_> {
                 action,
                 attempt,
                 ..
-            } => self.action_failed(*step, *action, *attempt, tail),
+            } => self.action_failed(*step, *action, *attempt),
             E::RunFailedEvent { attempt, .. } if self.active.is_none() => {
                 self.fail_attempt(*attempt)
             }
@@ -236,12 +249,16 @@ impl Driver<'_> {
     }
 
     pub(super) fn unsupported_event(&self, event: &E) -> RecoveryError {
-        invalid(
-            self.frame.pc(),
-            format!(
-                "unsupported or out-of-order bound event {:?}",
-                event.record_kind()
-            ),
-        )
+        unsupported_kind(self.frame.pc(), event.record_kind())
     }
+}
+
+pub(in crate::recovery::complete_scalar) fn unsupported_kind(
+    step: vb_core::StepIdx,
+    kind: crate::RecordKind,
+) -> RecoveryError {
+    invalid(
+        step,
+        format!("unsupported or out-of-order bound event {kind:?}"),
+    )
 }

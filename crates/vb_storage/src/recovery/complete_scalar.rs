@@ -14,6 +14,7 @@ mod action_wait;
 mod capture;
 pub(crate) mod driver;
 mod retained;
+mod retry_rows;
 mod steps;
 
 pub use driver::{OwnedCollectReplaySnapshot, RetryRewindPoint};

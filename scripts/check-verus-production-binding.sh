@@ -299,6 +299,8 @@ verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_
     parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
 verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
     frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
+verify_kernel retry_rows vb_storage/src/recovery/complete_scalar.rs vb_storage/src/recovery/complete_scalar/retry_rows.rs \
+    retry_rows::after retry_rows::at_end retry_rows::outcome retry_rows::outcome_at_end decided_at ends settles cut_behind_a_failure
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
