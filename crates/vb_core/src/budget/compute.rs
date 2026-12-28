@@ -70,22 +70,32 @@ impl WholeWorkflowBudget {
         Self::compute_budget_local(nodes, entry, contract).map_err(WorkflowError::from)
     }
 
+    /// A small linear graph cannot contain concurrent nodes. Return None only
+    /// when the caller needs the general or concurrent traversal.
+    pub(crate) fn try_small_budget(
+        nodes: &[crate::workflow::CompiledNode],
+        entry: StepIdx,
+        contract: &ResourceContract,
+    ) -> Result<Option<Self>, BudgetTraversalError> {
+        if entry.as_usize() >= nodes.len() {
+            return Err(BudgetTraversalError::EntryOutOfBounds { entry });
+        }
+        SmallLinearGraph::new(nodes)
+            .map(|graph| graph.compute(entry, contract))
+            .transpose()
+    }
+
     pub(crate) fn compute_budget_local(
         nodes: &[crate::workflow::CompiledNode],
         entry: StepIdx,
         contract: &ResourceContract,
     ) -> Result<Self, BudgetTraversalError> {
-        let node_count = nodes.len();
-        if entry.as_usize() >= node_count {
-            return Err(BudgetTraversalError::EntryOutOfBounds { entry });
+        if let Some(budget) = Self::try_small_budget(nodes, entry, contract)? {
+            return Ok(budget);
         }
-
+        let node_count = nodes.len();
         if concurrent::contains_new_nodes(nodes) {
             return concurrent::compute(nodes, entry, contract);
-        }
-
-        if let Some(graph) = SmallLinearGraph::new(nodes) {
-            return graph.compute(entry, contract);
         }
 
         {

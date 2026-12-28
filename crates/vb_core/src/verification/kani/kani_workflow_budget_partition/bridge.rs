@@ -46,21 +46,17 @@ fn kani_harness_whole_workflow_budget_compute_domain_original_to_case() {
 }
 
 fn observations(nodes: &[CompiledNode]) -> (usize, bool, bool, bool, bool) {
-    (
-        nodes.len(),
-        nodes
-            .iter()
-            .any(|node| matches!(node.kind, CompiledNodeKind::Nop)),
-        nodes
-            .iter()
-            .any(|node| matches!(node.kind, CompiledNodeKind::Do { .. })),
-        nodes
-            .iter()
-            .any(|node| matches!(node.kind, CompiledNodeKind::WaitUntil { .. })),
-        nodes
-            .iter()
-            .any(|node| matches!(node.kind, CompiledNodeKind::Finish { .. })),
-    )
+    let mut seen = (nodes.len(), false, false, false, false);
+    for node in nodes {
+        match node.kind {
+            CompiledNodeKind::Nop => seen.1 = true,
+            CompiledNodeKind::Do { .. } => seen.2 = true,
+            CompiledNodeKind::WaitUntil { .. } => seen.3 = true,
+            CompiledNodeKind::Finish { .. } => seen.4 = true,
+            _ => {}
+        }
+    }
+    seen
 }
 
 #[kani::proof]
@@ -109,6 +105,7 @@ fn kani_harness_whole_workflow_budget_compute_domain_case_to_original() {
         assert!(domain::original_projection(nodes, entry));
         super::super::borrowed_domain::check_admission(nodes, entry, contract);
         assert_eq!(Witness::decode(nodes, entry, contract), Some(witness));
+        assert!(super::word::matches(nodes, selected.min(42)));
         cover_cases(selected);
         cover_fields(nodes, entry);
     });
