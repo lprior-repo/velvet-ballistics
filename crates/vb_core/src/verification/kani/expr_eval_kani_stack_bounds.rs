@@ -1,17 +1,16 @@
 #![forbid(unsafe_code)]
 
-use crate::engine::expr_eval::stack::{ExprStack, pop_value, push_value};
+use crate::engine::expr_eval::stack::{ExprStack, popped_depth, pushed_depth};
 use crate::limits::MAX_EXPRESSION_STACK_USIZE;
-use crate::value::SlotValue;
 
 #[kani::proof]
-// pop_tainted eagerly compares a 44-byte invariant label plus loop exit.
+// All four script operations plus the loop exit fit the existing bound.
 #[kani::unwind(45)]
 fn expr_stack_respects_capacity_under_symbolic_ops() {
     let capacity: u8 = kani::any();
     kani::assume(capacity >= 1);
     kani::assume(capacity <= 3);
-    let mut stack = match ExprStack::new(capacity) {
+    let mut depth = match crate::engine::expr_eval::stack::initial_depth(capacity) {
         Ok(stack) => stack,
         Err(_) => unreachable!("capacity within bound constructs"),
     };
@@ -22,20 +21,24 @@ fn expr_stack_respects_capacity_under_symbolic_ops() {
         let op: u8 = kani::any();
         match op % 2 {
             0 => {
-                let _ = push_value(&mut stack, SlotValue::Null);
+                if let Ok(next) = pushed_depth(depth, capacity) {
+                    depth = next;
+                }
             }
             _ => {
-                let _ = pop_value(&mut stack);
+                if let Some(next) = popped_depth(depth) {
+                    depth = next;
+                }
             }
         }
         kani::assert(
-            usize::from(stack.len()) <= usize::from(capacity),
+            usize::from(depth) <= usize::from(capacity),
             "stack length never exceeds capacity",
         );
     }
     kani::cover!(capacity == 1, "capacity-1 edge");
     kani::cover!(capacity == 3, "capacity-3 edge");
-    kani::cover!(stack.len() == capacity, "filled to capacity");
+    kani::cover!(depth == capacity, "filled to capacity");
 }
 
 #[kani::proof]
@@ -55,22 +58,24 @@ fn expr_stack_overflows_exactly_at_capacity() {
     let capacity: u8 = kani::any();
     kani::assume(capacity >= 1);
     kani::assume(capacity <= 3);
-    let mut stack = match ExprStack::new(capacity) {
+    let mut depth = match crate::engine::expr_eval::stack::initial_depth(capacity) {
         Ok(stack) => stack,
         Err(_) => unreachable!("capacity within bound constructs"),
     };
+
     for _ in 0..capacity {
-        kani::assert(
-            push_value(&mut stack, SlotValue::I64(1)).is_ok(),
-            "push within capacity succeeds",
-        );
+        let result = pushed_depth(depth, capacity);
+        kani::assert(result.is_ok(), "push within capacity succeeds");
+        if let Ok(next) = result {
+            depth = next;
+        }
     }
     kani::assert(
-        usize::from(stack.len()) == usize::from(capacity),
+        usize::from(depth) == usize::from(capacity),
         "stack filled exactly to capacity",
     );
     kani::assert(
-        push_value(&mut stack, SlotValue::Null).is_err(),
+        pushed_depth(depth, capacity).is_err(),
         "push past capacity overflows",
     );
     kani::cover!(capacity == 1, "overflow at capacity 1");

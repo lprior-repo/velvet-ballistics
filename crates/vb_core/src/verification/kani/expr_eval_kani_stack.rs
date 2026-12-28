@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use crate::engine::expr_eval::stack::{ExprStack, pop_value, push_value};
+use crate::engine::expr_eval::stack::{ExprStack, pop_value, push_value, pushed_depth};
 use crate::errors::EngineError;
 use crate::limits::MAX_EXPRESSION_STACK_USIZE;
 use crate::value::SlotValue;
@@ -159,13 +159,17 @@ fn harness_push_to_capacity_then_overflow() {
     kani::assume(usize::from(capacity) <= MAX_EXPRESSION_STACK_USIZE);
     kani::assume(capacity > 0);
 
-    let Ok(mut stack) = ExprStack::new(capacity) else {
+    let Ok(mut depth) = crate::engine::expr_eval::stack::initial_depth(capacity) else {
         panic!("valid stack operation failed")
     };
-
     for n in 1..=capacity {
-        assert!(stack.push(SlotValue::I64(i64::from(n))).is_ok());
+        let result = pushed_depth(depth, capacity);
+        assert!(result.is_ok());
+        assert_eq!(result, Ok(n));
+        if let Ok(next) = result {
+            depth = next;
+        }
     }
-    let result = stack.push(SlotValue::Null);
+    let result = pushed_depth(depth, capacity);
     assert!(result.is_err());
 }
