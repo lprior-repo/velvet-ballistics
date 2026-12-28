@@ -98,6 +98,22 @@ pub(crate) mod tests {
         include!("lifecycle_tests/terminal_commit_model.rs");
     }
     #[cfg(not(kani))]
+    mod drive_commit_model {
+        include!("lifecycle_tests/drive_commit_model.rs");
+    }
+    #[cfg(not(kani))]
+    mod handler_entry_model {
+        include!("lifecycle_tests/handler_entry_model.rs");
+    }
+    #[cfg(not(kani))]
+    mod ended_runs_model {
+        include!("lifecycle_tests/ended_runs_model.rs");
+    }
+    #[cfg(not(kani))]
+    mod journal_cursor_model {
+        include!("lifecycle_tests/journal_cursor_model.rs");
+    }
+    #[cfg(not(kani))]
     mod terminal_model {
         include!("lifecycle_tests/terminal_model.rs");
     }

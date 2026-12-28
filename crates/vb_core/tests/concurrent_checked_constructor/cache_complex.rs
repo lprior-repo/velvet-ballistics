@@ -135,7 +135,7 @@ fn reachable_fanout_cap_caches_within_bounds() -> Result<(), WorkflowError> {
                 0,
                 K::ForEachConcurrentStart {
                     input: SlotIdx::new(0),
-                    item_slot: SlotIdx::new(1),
+                    item_slot: SlotIdx::new(2),
                     limit: FanoutLimit::new(4),
                     at_once: BranchCount::new(4),
                     body: StepIdx::new(1),
@@ -171,7 +171,7 @@ fn reachable_fanout_cap_caches_within_bounds() -> Result<(), WorkflowError> {
                 None,
             ),
         ]),
-        2,
+        3,
     );
     declare_input(&mut submitted);
     submitted.resource_contract = ResourceContract {

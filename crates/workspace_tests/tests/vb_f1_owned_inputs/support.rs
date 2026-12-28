@@ -80,12 +80,21 @@ fn arenas(
 }
 
 pub(super) fn fixture(first: i64, item: Taint, root: Taint) -> TestResult<Fixture> {
+    fixture_with_flag(first, item, root, Taint::Clean)
+}
+
+pub(super) fn fixture_with_flag(
+    first: i64,
+    item: Taint,
+    root: Taint,
+    flag_taint: Taint,
+) -> TestResult<Fixture> {
     let workflow = compile_workflow(SOURCE.as_bytes()).map_err(|e| format!("{e:?}"))?;
     let (store, root_id) = arenas(&workflow, first, item)?;
     let entries = input_slot(&workflow, InputSlotKind::List)?;
     let flag = input_slot(&workflow, InputSlotKind::Bool)?;
     let roots = Box::from([
-        (flag, SlotValue::Bool(true), Taint::Clean),
+        (flag, SlotValue::Bool(true), flag_taint),
         (entries, SlotValue::List(root_id), root),
     ]);
     let bundle = OwnedRootBundle::new(roots, store.checkpoint_v1(), &workflow)?;
