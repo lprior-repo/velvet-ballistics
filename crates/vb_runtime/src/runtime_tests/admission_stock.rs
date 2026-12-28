@@ -10,7 +10,11 @@ const PEER: RunId = RunId::new(72);
 fn pool_edge(op: &str, n: usize, cache: usize, expected: (usize, usize)) -> Check {
     let mut pool = FramePool::new(2, 1, 2)?;
     let mut held = Vec::new();
-    for _ in 0..(2 - n + cache) {
+    let fresh = 2_usize
+        .checked_sub(n)
+        .and_then(|v| v.checked_add(cache))
+        .ok_or("invalid initial stock")?;
+    for _ in 0..fresh {
         held.push(pool.take(PEER, StepIdx::ZERO)?);
     }
     for _ in 0..cache {
@@ -79,7 +83,7 @@ fn admission_stock_replays_tlc_edges() -> Check {
                 assert!(shard.checked_out_run_contains(PEER));
                 assert_eq!(
                     shard.checked_out_run_iter().count(),
-                    1 + left.parse::<usize>()?
+                    left.parse::<usize>()?.saturating_add(1)
                 );
             }
             _ => pool_edge(

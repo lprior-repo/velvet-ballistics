@@ -24,7 +24,7 @@ fn scenario(rows: &[&str], path: &str, owned: bool) -> Check {
         };
         assert_eq!(route, path);
         assert_eq!(held, if owned { "TRUE" } else { "FALSE" });
-        assert_eq!(pc.parse::<usize>()?, index + 1);
+        assert_eq!(pc.parse::<usize>()?, index.saturating_add(1));
         match pc {
             "1" => {
                 let result = runtime.set_shard_aggregate_capacity(0, capacity(1));
@@ -97,22 +97,13 @@ fn admission_cleanup_replays_tlc_paths() -> Check {
         .lines()
         .collect::<Vec<_>>();
     assert_eq!(rows.len(), 16);
-    for (path, owned) in [
+    for (path_rows, (path, owned)) in rows.chunks_exact(4).zip([
         ("Drive", false),
         ("Drive", true),
         ("Shutdown", false),
         ("State", false),
-    ] {
-        let start = rows
-            .iter()
-            .position(|row| {
-                row.starts_with(&format!(
-                    "{path}|{}|1|",
-                    if owned { "TRUE" } else { "FALSE" }
-                ))
-            })
-            .ok_or("missing initial row")?;
-        scenario(rows.get(start..start + 4).ok_or("short path")?, path, owned)?;
+    ]) {
+        scenario(path_rows, path, owned)?;
     }
     Ok(())
 }
