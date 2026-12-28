@@ -19,6 +19,8 @@ pub(super) struct Plan {
     /// The step that waits for the outside.
     pub(super) mid: StepIdx,
     pub(super) steps_per_tick: u64,
+    /// Nobody answers the question before its timer is due.
+    pub(super) late: bool,
 }
 
 fn indent(body: &str, spaces: usize) -> String {
@@ -33,6 +35,7 @@ fn mid(kind: &str, handler: Option<&str>) -> TestResult<String> {
         "Now" => format!("try_again: {{max_attempts: 2}}\n{act}"),
         "Later" => format!("try_again: {{max_attempts: 2, delay: '1ms'}}\n{act}"),
         "Ask" => "ask: {prompt: '$vars.prompt', timeout: '$vars.hour'}".to_owned(),
+        "Late" => "ask: {prompt: '$vars.prompt', timeout: '$vars.soon'}".to_owned(),
         "Wait" => "wait: {event: '$vars.one', timeout: '$vars.one'}".to_owned(),
         other => return Err(format!("unknown kind {other}").into()),
     };
@@ -76,12 +79,16 @@ fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
     } else {
         ""
     };
-    let vars = if kind == "Ask" {
-        "prompt: 'Review', hour: 3600000"
-    } else {
-        "one: 1, two: 2"
+    let vars = match kind {
+        "Ask" => "prompt: 'Review', hour: 3600000",
+        "Late" => "prompt: 'Review', soon: 1",
+        _ => "one: 1, two: 2",
     };
-    let result = if kind == "Ask" { "hour" } else { "one" };
+    let result = match kind {
+        "Ask" => "hour",
+        "Late" => "soon",
+        _ => "one",
+    };
     Ok(format!(
         "version: velvet-ballistics/v1\nname: recovery_cuts\nwhen: {{manual: {{}}}}\n{inputs}vars: {{{vars}}}\nsteps:\n{}  - id: done\n    finish: {{result: '$vars.{result}'}}\n",
         indent(&steps, 2)
@@ -171,6 +178,7 @@ impl Plan {
             source: digest,
             contracts,
             workflow,
+            late: kind == "Late",
             steps_per_tick: if pace == "step" { 1 } else { 1_000 },
         })
     }

@@ -197,7 +197,13 @@ impl Walk<'_> {
         let bytes = live.len() == next.len();
         let (held, taken) = (self.live.whole(bytes)?, heir.server.whole(bytes)?);
         if held != taken {
-            return Err(format!("{}:\nlives  {held}\nfollows {taken}", heir.path).into());
+            let differs = |(held, taken): &(&str, &str)| held != taken;
+            let (held, taken) = held
+                .lines()
+                .zip(taken.lines())
+                .find(differs)
+                .unwrap_or_default();
+            return Err(format!("{}:\nlives   {held}\nfollows {taken}", heir.path).into());
         }
         let late = match (self.live.deadline(), heir.server.deadline()) {
             (Some(live), Some(next)) if next > live => next - live,

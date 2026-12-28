@@ -679,7 +679,7 @@ INVARIANTS
 PROPERTY Progress
 CFG
 
-check_model RecoveryCuts 5735 5735 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
+check_model RecoveryCuts 7144 7144 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Crashes = 2
 INVARIANTS TypeOK EveryStepOnce OneTicketPerTry FencesGrow GateHolds SetAside RecoveredIsLive
@@ -1099,6 +1099,8 @@ check_mutant RecoveryCuts RecoveredIsLive 'a handler behind the group keeps its 
     's/ELSE IF s.routed > 0 \\\/ units >=/ELSE IF units >=/'
 check_mutant RecoveryCuts Ends 'a refused batch leaves the run without a drive' \
     's/^Default == Done \\\/ Answer \\\/ Expire \\\/ Go \\\/ Resume \\\/ Approve/Default == Done \\\/ Answer \\\/ Expire \\\/ Go \\\/ Approve/'
+check_mutant RecoveryCuts RecoveredIsLive 'the question that a retried run repeats is charged twice' \
+    's/\[Failed(run) EXCEPT !.charge = @ - 1\]/Failed(run)/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

@@ -12,6 +12,7 @@ use vb_core::action::{
 use vb_core::manual_gate as gate;
 use vb_core::{ActionId, CapabilitySet, RuntimePolicy, SlotValue, Taint};
 use vb_runtime::journal::{RuntimeJournal, RuntimeJournalEvent, StorageRuntimeJournal};
+use vb_runtime::run_checkpoint::RunCheckpointV1;
 use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::{AskAnswer, PendingTimerKind, ShardConfig};
 use vb_runtime::{RuntimeError, RuntimeResult};
@@ -234,8 +235,8 @@ impl Server {
         Ok(self.db.events_for_run_full(RUN)?)
     }
 
-    /// The next server, on a disk that holds what this one had committed.
-    pub(super) fn dies(&self) -> TestResult<(Self, RuntimeResult<()>)> {
+    /// A new server on a disk that holds what this one had committed. It read nothing yet.
+    fn successor(&self) -> TestResult<Self> {
         let rows = self.rows()?;
         let (dir, db) = Self::store(&self.plan)?;
         let kept = db.events_for_run_full(RUN)?.len();
@@ -253,7 +254,12 @@ impl Server {
             db.append_strict_batch(driven)?;
         }
         drop(db);
-        let mut next = Self::open(&self.plan, dir)?;
+        Self::open(&self.plan, dir)
+    }
+
+    /// The next server, and whether it took the run over.
+    pub(super) fn dies(&self) -> TestResult<(Self, RuntimeResult<()>)> {
+        let mut next = self.successor()?;
         let recovered = next.runtime.recover_stored_run(RUN);
         Ok((next, recovered))
     }
@@ -292,7 +298,9 @@ impl Server {
             (Some(ticket), None, None) => format!("Ticket{}", ticket.attempt),
             (None, Some(PendingTimerKind::Wait), None) if acts => "Timer1".to_owned(),
             (None, Some(PendingTimerKind::Wait), None) => "Wait".to_owned(),
-            (None, Some(PendingTimerKind::Ask), Some(_)) => "Ask".to_owned(),
+            (None, Some(PendingTimerKind::Ask), Some(_)) => {
+                if self.plan.late { "Late" } else { "Ask" }.to_owned()
+            }
             (None, None, None) => "None".to_owned(),
             other => return Err(format!("the run waits for {other:?}").into()),
         };
@@ -320,10 +328,11 @@ impl Server {
             _ => 0,
         };
         Ok(format!(
-            "{phase}|{}|{}|{out}|{}",
+            "{phase}|{}|{}|{out}|{}|{}",
             state.frame.executed(),
             fence.unwrap_or(0),
-            state.frame.parallel_in_flight()
+            state.frame.parallel_in_flight(),
+            state.run_attempt
         ))
     }
 
@@ -333,6 +342,7 @@ impl Server {
         let Ok(state) = self.runtime.inspect_run_state(RUN) else {
             return self.seen();
         };
+        let rows = self.rows()?;
         let ask = self.runtime.current_pending_ask_ticket(RUN);
         let timer = self.runtime.capture_timer_entry(RUN).ok();
         let counted = bytes.then(|| {
@@ -357,12 +367,13 @@ impl Server {
             format!("{:?}", state.collect_states)
         };
         Ok(format!(
-            "{:?}\n{:?}\ntries {:?} attempt {} of {:?}\npages {}\n{:?} {:?} {:?}\ncounted {counted:?}\n{:?} {:?} {:?}",
+            "{:?}\n{:?}\ntries {:?} attempt {} of {:?} from its own start {}\npages {}\n{:?} {:?} {:?}\ncounted {counted:?}\n{:?} {:?} {:?}",
             state.frame.checkpoint_v1(),
             state.store.checkpoint_v1(),
             state.action_attempts,
             state.run_attempt,
             state.admission,
+            starts_as_written(state.run_started_millis, &rows),
             collect.split("start_millis").next().unwrap_or(&collect),
             self.ticket(),
             ask.map(|ask| (ask.ask_step(), ask.answer_slot())),
@@ -478,6 +489,20 @@ impl Server {
         Ok(self.runtime.submit_bound_gate_decision(RUN, input)?)
     }
 
+    /// An operator starts the failed run again, on a new server.
+    fn start_again(&mut self) -> TestResult {
+        let next = self.successor()?;
+        let rows = next.rows()?;
+        let Some(E::RetryCheckpoint { payload, seq, .. }) = rows.last() else {
+            return Err("the failed run left no checkpoint".into());
+        };
+        let checkpoint: RunCheckpointV1 = postcard::from_bytes(payload)?;
+        next.runtime
+            .recover_retry(RUN, checkpoint, EventSeq::new(seq.get() + 1))?;
+        *self = next;
+        Ok(())
+    }
+
     /// One operation of the model and the tick that serves it.
     pub(super) fn apply(&mut self, op: &str, ordinal: i64) -> TestResult<&'static str> {
         let half = op.ends_with('/');
@@ -487,6 +512,7 @@ impl Server {
             "give-up" => self.fail(true)?,
             "expire" => self.expire()?,
             "resume" | "poke" => self.runtime.resume_run(RUN)?,
+            "retry" => self.start_again()?,
             "gate" => self.open_gate()?,
             "approve" => self.approve()?,
             "go" => {}
@@ -502,6 +528,11 @@ impl Server {
             other => Err(format!("unexpected tick {other:?}").into()),
         }
     }
+}
+
+/// The lifetime of a run counts from the row of its admission.
+fn starts_as_written(started: Option<u64>, rows: &[E]) -> bool {
+    rows.iter().any(|row| matches!(row, E::RunBudgetOriginEvent { started_millis, .. } if Some(*started_millis) == started))
 }
 
 fn ask_answered(rows: &[E]) -> bool {
