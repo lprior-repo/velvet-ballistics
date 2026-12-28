@@ -9,6 +9,16 @@ use vb_storage::{FjallJournal, JournalEvent};
 const RUN: RunId = RunId::new(97_201);
 const ACTION: ActionId = ActionId::new(0);
 
+/// A journal that refuses rows still takes these when they come alone. The result of
+/// an action does; its failure must not, because the retry belongs to the same batch.
+fn passes_alone(events: &[RuntimeJournalEvent]) -> bool {
+    matches!(
+        events,
+        [RuntimeJournalEvent::ActionFailed { .. }
+            | RuntimeJournalEvent::ActionCompletedEnvelope { .. }]
+    )
+}
+
 struct Server {
     dir: tempfile::TempDir,
     db: Arc<FjallJournal>,
@@ -38,7 +48,7 @@ fn open(dir: &tempfile::TempDir, refuse: &Arc<AtomicBool>) -> Check<(Arc<FjallJo
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
     let refuse = refuse.clone();
     let journal = batch_port::intercept(&db, move |inner: &StorageRuntimeJournal, events, seq| {
-        if refuse.load(Ordering::SeqCst) {
+        if refuse.load(Ordering::SeqCst) && !passes_alone(events) {
             return Err(RuntimeError::JournalFull { capacity: 0 });
         }
         inner.append_sequenced_batch(events, seq)
@@ -171,11 +181,13 @@ fn observe(server: &Server, reply: &str) -> Check<String> {
         (None, true) => "Waiting".to_owned(),
         (None, false) if failed > 0 => "Failed".to_owned(),
         (None, false) if finished > 0 => "Finished".to_owned(),
+        (None, false) if server.runtime.shards[0].run_state_contains(RUN) => "Done".to_owned(),
         other => return Err(format!("ticket and timer {other:?}").into()),
     };
     Ok(format!(
-        "{reply}|{phase}|{}{}{}{}{failed}{finished}",
+        "{reply}|{phase}|{}{}{}{}{}{failed}{finished}",
         count(|row| matches!(row, JournalEvent::ActionFailedEvent { .. })),
+        count(|row| matches!(row, JournalEvent::ActionCompletedEnvelope { .. })),
         count(|row| matches!(row, JournalEvent::RetryTimerScheduled { .. })),
         count(|row| matches!(row, JournalEvent::WaitResolvedEvent { .. })),
         count(|row| matches!(row, JournalEvent::ActionScheduledTicket { .. })),
@@ -202,6 +214,17 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
                 }
                 reply
             }
+            "refuse-end" => {
+                let ticket = ticket.ok_or("no ticket")?;
+                report(&mut server, ticket, true)?;
+                assert_eq!(tick(&mut server, true)?, "Refused");
+                server.replaced = Some(ticket);
+                "Half"
+            }
+            "resume" => {
+                server.runtime.resume_run(RUN)?;
+                tick(&mut server, false)?
+            }
             "late" => {
                 let ticket = server.replaced.ok_or("no replaced ticket")?;
                 assert!(report(&mut server, ticket, true).is_err());
@@ -223,7 +246,7 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
         });
         let results = traced(|event| matches!(event, TraceEvent::ActionCompleted { run: RUN, .. }));
         assert_eq!(failures, usize::from(op == "fail"), "{op}");
-        assert_eq!(results, usize::from(op == "complete"), "{op}");
+        assert_eq!(results, usize::from(matches!(op, "complete" | "refuse-end")), "{op}");
         let seen = observe(&server, reply)?;
         Ok((server, seen))
     })
@@ -245,6 +268,6 @@ fn delayed_retry_replays_every_tlc_path() -> Check {
             step(server, op).map(|(server, seen)| (Some(server), seen))
         },
     )?;
-    assert_eq!(walked, 222);
+    assert_eq!(walked, 260);
     Ok(())
 }

@@ -683,9 +683,9 @@ PROPERTIES LateAnswerIsHarmless DueAskSettles
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model DelayedRetry 505 502 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
+check_model DelayedRetry 581 578 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK OneTicketPerResolution FailuresAreWritten EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce
+INVARIANTS TypeOK OneTicketPerResolution FailuresAreWritten EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce ResultIsWrittenOnce
 PROPERTIES RefusedChangesNothing DueRetryRuns
 CHECK_DEADLOCK FALSE
 CFG
@@ -881,6 +881,8 @@ check_mutant DelayedRetry OneTicketPerResolution 'an immediate retry writes no t
     's/!.X = @ + 1, !.A = @ + 1/!.X = @ + 1/'
 check_mutant DelayedRetry EndsOnce 'a completed action can complete again' \
     "s/\/\\\\ phase' = \"Finished\"/\/\\\\ phase' = phase/"
+check_mutant DelayedRetry ResultIsWrittenOnce 'a resume completes the action again' \
+    's/\[rows EXCEPT !.S = @ + 1\] \/\\ UNCHANGED <<attempt, due>> \/\\ Step("resume")/[rows EXCEPT !.O = @ + 1, !.S = @ + 1] \/\\ UNCHANGED <<attempt, due>> \/\\ Step("resume")/'
 check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
     's/ELSE Min(RowLeft + 1, full)/ELSE full/'
 check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes a retry wait longer' \
