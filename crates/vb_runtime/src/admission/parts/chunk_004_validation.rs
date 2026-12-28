@@ -2,13 +2,20 @@ fn validate_accepted_artifact_envelope(
     store: &dyn AcceptedArtifactStore,
     artifact: &vb_storage::admission::AcceptedArtifact,
 ) -> Result<(), ArtifactEnvelopeError> {
+    validate_envelope_digest(artifact)?;
+    verify_stored_artifact(store, artifact, None).map(|_| ())
+}
+
+fn validate_envelope_digest(
+    artifact: &vb_storage::admission::AcceptedArtifact,
+) -> Result<(), ArtifactEnvelopeError> {
     if artifact.verification.digest != artifact.digest {
         return Err(ArtifactEnvelopeError::ArtifactDigestMismatch {
             requested: artifact.digest,
             found: artifact.verification.digest,
         });
     }
-    verify_stored_artifact(store, artifact, None).map(|_| ())
+    Ok(())
 }
 
 pub(crate) fn check_artifact_ir_version(

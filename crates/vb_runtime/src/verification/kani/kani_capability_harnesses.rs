@@ -2,7 +2,7 @@
 
 use crate::admission::{
     AcceptedArtifactStore, AdmissionError, AlwaysPresentArtifactStore, ArtifactEnvelopeError,
-    REQUIRED_GATE_COUNT, admit_artifact_run, check_capability,
+    REQUIRED_GATE_COUNT, admit_rejected_envelope, check_capability,
 };
 use kani_support::fixed_random_state;
 use vb_core::capability::{Capability, CapabilitySet};
@@ -77,7 +77,7 @@ mod kani_capability_harnesses {
         store: &dyn AcceptedArtifactStore,
     ) -> Result<crate::admission::RunAdmission, AdmissionError> {
         let digest = WorkflowDigest::from_bytes([0xA5; 32]);
-        admit_artifact_run(
+        admit_rejected_envelope(
             store,
             RuntimePolicy::Strict,
             RunId::new(1),
@@ -139,7 +139,7 @@ mod kani_capability_harnesses {
         let requested_digest = WorkflowDigest::from_bytes([0x11; 32]);
         let stored_digest = WorkflowDigest::from_bytes([0x22; 32]);
         let store = MismatchedStore;
-        let result = admit_artifact_run(
+        let result = admit_rejected_envelope(
             &store,
             RuntimePolicy::Strict,
             RunId::new(3),
@@ -160,11 +160,11 @@ mod kani_capability_harnesses {
     fn strict_legacy_presence_only_bypass_rejects_required_blocker() {
         let digest = WorkflowDigest::from_bytes([0x33; 32]);
         let store = MissingAcceptedArtifactStore;
-        let result = crate::admission::admit_run(
+        let result = admit_rejected_envelope(
             &store,
             RuntimePolicy::Strict,
-            digest,
             RunId::new(4),
+            digest,
             CapabilitySet::empty(),
         );
 

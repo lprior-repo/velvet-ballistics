@@ -173,6 +173,12 @@ include!("admission/parts/chunk_004_validation.rs");
 include!("admission/parts/chunk_005_admit_core.rs");
 include!("admission/parts/chunk_006_admit_budget.rs");
 
+#[cfg(kani)]
+#[path = "verification/kani/rejected_envelope.rs"]
+mod rejected_envelope;
+#[cfg(kani)]
+pub(crate) use rejected_envelope::admit_rejected_envelope;
+
 #[cfg(test)]
 #[path = "admission/tests.rs"]
 mod tests;

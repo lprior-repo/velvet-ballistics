@@ -35,7 +35,7 @@ fn engine_yaml_admission_rejects_raw_ir() {
     let store = ErrorStore {
         error: ArtifactEnvelopeError::PostcardDecodeFailed,
     };
-    let result = admit_artifact_run(
+    let result = crate::admission::admit_rejected_envelope(
         &store,
         RuntimePolicy::Strict,
         RunId::new(1),

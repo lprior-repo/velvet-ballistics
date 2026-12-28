@@ -5,46 +5,45 @@ pub fn admit_run(
     run_id: RunId,
     caps: CapabilitySet,
 ) -> Result<RunAdmission, AdmissionError> {
-    let (admitted_digest, decision) = match policy {
-        RuntimePolicy::Strict | RuntimePolicy::Journaled => {
-            admit_run_artifact(store, policy, digest)?
-        }
-        RuntimePolicy::Relaxed => (digest, None),
-        _ => {
-            return Err(AdmissionError::ArtifactInvalidProofFlag {
-                flag: "runtime_policy",
+    route_admission(store, policy, run_id, digest, caps, |artifact, caps| {
+        let decision = verify_admission_artifact(store, &artifact, policy)?;
+        if artifact.digest != digest && artifact.source_digest != digest {
+            return Err(AdmissionError::ArtifactDigestMismatch {
+                requested: digest,
+                found: artifact.digest,
             });
         }
-    };
-    let mut admission = RunAdmission::new(admitted_digest, run_id, caps, policy);
-    if let Some(decision) = decision {
-        admission = admission.with_ir_compat_decision(decision);
-    }
-    Ok(admission)
+        Ok(RunAdmission::new(artifact.digest, run_id, caps, policy)
+            .with_ir_compat_decision(decision))
+    })
 }
 
-fn admit_run_artifact(
+// Both admission paths must load a matching envelope before interpreting its
+// contents. Only relaxed policy can issue a record without a stored artifact.
+fn route_admission(
     store: &dyn AcceptedArtifactStore,
     policy: RuntimePolicy,
+    run_id: RunId,
     digest: WorkflowDigest,
-) -> Result<(WorkflowDigest, Option<vb_storage::compat::CompatDecision>), AdmissionError> {
-    let artifact = store
-        .load_artifact_for_admission(digest, policy)
-        .map_err(map_artifact_envelope_error)?;
-    validate_accepted_artifact_envelope(store, &artifact).map_err(map_artifact_envelope_error)?;
-    verify_stored_artifact(store, &artifact, Some(policy)).map_err(|_| {
-        AdmissionError::ArtifactInvalidProofFlag {
-            flag: "admission_policy",
+    caps: CapabilitySet,
+    verify: impl FnOnce(
+        vb_storage::AcceptedArtifact,
+        CapabilitySet,
+    ) -> Result<RunAdmission, AdmissionError>,
+) -> Result<RunAdmission, AdmissionError> {
+    match policy {
+        RuntimePolicy::Strict | RuntimePolicy::Journaled => {
+            let artifact = store
+                .load_artifact_for_admission(digest, policy)
+                .map_err(map_artifact_envelope_error)?;
+            validate_envelope_digest(&artifact).map_err(map_artifact_envelope_error)?;
+            verify(artifact, caps)
         }
-    })?;
-    let decision = check_artifact_ir_version(&artifact)?;
-    if artifact.digest != digest && artifact.source_digest != digest {
-        return Err(AdmissionError::ArtifactDigestMismatch {
-            requested: digest,
-            found: artifact.digest,
-        });
+        RuntimePolicy::Relaxed => Ok(RunAdmission::new(digest, run_id, caps, policy)),
+        _ => Err(AdmissionError::ArtifactInvalidProofFlag {
+            flag: "runtime_policy",
+        }),
     }
-    Ok((artifact.digest, Some(decision)))
 }
 
 pub fn admit_artifact_run(
@@ -72,61 +71,36 @@ pub fn admit_artifact_run_with_certificate_floor(
     caps: CapabilitySet,
     required_at_least: EventSeq,
 ) -> Result<RunAdmission, AdmissionError> {
-    match policy {
-        RuntimePolicy::Strict | RuntimePolicy::Journaled => admit_strict_artifact_run(
-            store,
-            run_id,
-            artifact_digest,
-            caps,
-            policy,
-            required_at_least,
-        ),
-        RuntimePolicy::Relaxed => Ok(RunAdmission::new(artifact_digest, run_id, caps, policy)),
-        _ => Err(AdmissionError::ArtifactInvalidProofFlag {
-            flag: "runtime_policy",
-        }),
-    }
+    route_admission(
+        store,
+        policy,
+        run_id,
+        artifact_digest,
+        caps,
+        |artifact, caps| {
+            let decision = verify_admission_artifact(store, &artifact, policy)?;
+            verify_admission_digest(&artifact, artifact_digest)?;
+            verify_certificate_floor(&artifact, artifact_digest, required_at_least)?;
+            verify_admission_capabilities(&artifact, &caps)?;
+            Ok(admission_from_artifact(
+                artifact, run_id, caps, policy, decision,
+            ))
+        },
+    )
 }
 
-fn admit_strict_artifact_run(
+fn verify_admission_artifact(
     store: &dyn AcceptedArtifactStore,
-    run_id: RunId,
-    artifact_digest: WorkflowDigest,
-    caps: CapabilitySet,
+    artifact: &vb_storage::AcceptedArtifact,
     policy: RuntimePolicy,
-    required_at_least: EventSeq,
-) -> Result<RunAdmission, AdmissionError> {
-    let (artifact, decision) = load_admission_artifact(store, artifact_digest, policy)?;
-    verify_admission_digest(&artifact, artifact_digest)?;
-    verify_certificate_floor(&artifact, artifact_digest, required_at_least)?;
-    verify_admission_capabilities(&artifact, &caps)?;
-    Ok(admission_from_artifact(
-        artifact, run_id, caps, policy, decision,
-    ))
-}
-
-fn load_admission_artifact(
-    store: &dyn AcceptedArtifactStore,
-    artifact_digest: WorkflowDigest,
-    policy: RuntimePolicy,
-) -> Result<
-    (
-        vb_storage::admission::AcceptedArtifact,
-        vb_storage::compat::CompatDecision,
-    ),
-    AdmissionError,
-> {
-    let artifact = store
-        .load_artifact_for_admission(artifact_digest, policy)
-        .map_err(map_artifact_envelope_error)?;
-    validate_accepted_artifact_envelope(store, &artifact).map_err(map_artifact_envelope_error)?;
-    verify_stored_artifact(store, &artifact, Some(policy)).map_err(|_| {
+) -> Result<CompatDecision, AdmissionError> {
+    verify_stored_artifact(store, artifact, None).map_err(map_artifact_envelope_error)?;
+    verify_stored_artifact(store, artifact, Some(policy)).map_err(|_| {
         AdmissionError::ArtifactInvalidProofFlag {
             flag: "admission_policy",
         }
     })?;
-    let decision = check_artifact_ir_version(&artifact)?;
-    Ok((artifact, decision))
+    check_artifact_ir_version(artifact)
 }
 
 fn verify_admission_digest(
