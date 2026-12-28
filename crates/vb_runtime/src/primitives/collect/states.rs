@@ -133,20 +133,6 @@ impl CollectStates {
         CollectPageOrderViolationKind::OutOfOrder
     }
 
-    pub fn capture_extra(
-        &self,
-        run_id: RunId,
-        collector_slot: SlotIdx,
-    ) -> Result<Option<Vec<u8>>, EngineError> {
-        self.entries
-            .get(&(run_id, collector_slot))
-            .map(postcard::to_allocvec)
-            .transpose()
-            .map_err(|_| EngineError::InvalidCompiledWorkflow {
-                reason: "collect pagination state encode failed",
-            })
-    }
-
     #[must_use]
     pub fn capture_state(
         &self,

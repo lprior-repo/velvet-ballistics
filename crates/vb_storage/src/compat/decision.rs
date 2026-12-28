@@ -161,16 +161,6 @@ impl CompatDecision {
         }
     }
 
-    pub const fn authorize_replay(self) -> Result<(), CompatError> {
-        if self.class.authorizes_replay() {
-            Ok(())
-        } else {
-            Err(CompatError::Rejected {
-                boundary: self.boundary,
-            })
-        }
-    }
-
     #[must_use]
     pub const fn blocks_dispatch(self) -> bool {
         self.class.blocks_dispatch()

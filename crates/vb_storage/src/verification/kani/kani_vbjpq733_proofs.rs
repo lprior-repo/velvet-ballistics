@@ -18,10 +18,10 @@ fn vbjpq733_unsupported_union_all_combos() {
         pending_actions: kani::any(),
     };
     let u = a.union(b);
-    kani::assert(
-        a.union_matches_flags(b, u),
-        "production union_matches_flags holds",
-    );
+    assert_eq!(u.slot_values, a.slot_values || b.slot_values);
+    assert_eq!(u.slot_taint, a.slot_taint || b.slot_taint);
+    assert_eq!(u.action_payloads, a.action_payloads || b.action_payloads);
+    assert_eq!(u.pending_actions, a.pending_actions || b.pending_actions);
 }
 
 #[kani::proof]

@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
 mod actions;
-pub mod authorization_policy;
 mod decode;
 mod error;
 mod github;

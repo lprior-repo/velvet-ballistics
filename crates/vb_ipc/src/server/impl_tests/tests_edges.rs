@@ -195,23 +195,3 @@ fn server_rejects_client_when_read_buffer_exceeds_max() -> proptest::test_runner
     );
     Ok(())
 }
-
-#[test]
-fn serve_ipc_returns_ok_false_when_poll_once_indicates_shutdown()
--> proptest::test_runner::TestCaseResult {
-    let path = temp_socket_path("serve_shutdown");
-    let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path)?;
-    let mut runtime = make_runtime()?;
-
-    server.set_test_poll_once_result(Ok(false));
-
-    let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-
-    proptest::prop_assert_eq!(
-        result,
-        Ok(false),
-        "serve_ipc should return Ok(false) when poll_once indicates shutdown"
-    );
-    Ok(())
-}

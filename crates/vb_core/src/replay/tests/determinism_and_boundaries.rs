@@ -260,7 +260,7 @@ fn replay_from_intermediate_snapshot() -> Result<(), Box<dyn std::error::Error>>
 
     let mut store_snap = ValueStore::new();
     let snap_frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(1), &mut store_snap)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(1), &mut store_snap, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(*snap_frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(10));
@@ -480,7 +480,7 @@ fn replay_setconst_with_i64_max_value() -> Result<(), Box<dyn std::error::Error>
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(0), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(0), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(i64::MAX));
@@ -514,7 +514,7 @@ fn replay_setconst_with_i64_min_value() -> Result<(), Box<dyn std::error::Error>
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(0), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(0), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(i64::MIN));
@@ -548,7 +548,7 @@ fn replay_setconst_with_i64_zero() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(0), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(0), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(0));

@@ -1,5 +1,4 @@
 use super::*;
-use crate::engine::eval_accessor;
 use crate::engine::eval_accessor_with_store;
 use crate::ids::RunId;
 use proptest::prelude::*;
@@ -42,16 +41,6 @@ proptest! {
         let (workflow, run, mut store) = build_test_run_store(1, val).map_err(TestCaseError::fail)?;
         let result = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0));
         prop_assert!(result.is_ok(), "empty path access should never fail");
-        prop_assert_eq!(result?, val);
-    }
-}
-
-proptest! {
-    #[test]
-    fn empty_path_identity_without_store(val in arb_scalar_value()) {
-        let (workflow, run, _store) = build_test_run_store(2, val).map_err(TestCaseError::fail)?;
-        let result = eval_accessor(&workflow, &run, AccessorIdx::new(0));
-        prop_assert!(result.is_ok(), "empty path access without store should never fail");
         prop_assert_eq!(result?, val);
     }
 }

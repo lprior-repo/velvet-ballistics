@@ -126,14 +126,12 @@ pub use action::{
     ActionInput, ActionJournalEvent, ActionOutcome, ActionOutput, ActionOutputReady, ActionResult,
     ActionResumeRejection, ActionResumeReport, ActionTicket, Idempotency, IdempotencyViolation,
     NewActionTicket, RetrySafety, SideEffect, issue_action_ticket, propagate_action_taint,
-    validate_action_dispatch, validate_action_outcome, validate_idempotency_key_ingredients,
-    verify_idempotency,
+    validate_action_outcome, validate_idempotency_key_ingredients,
 };
 pub use budget::{
     AggregateBudgetError, AggregateReservation, AggregateResourceBudget, AggregateResourceCapacity,
-    AggregateResourceUsage, BoundednessPolicy, BudgetError, BudgetExhaustionOutcome,
-    RemainingBudget, RemainingBudgetError, ShardUsageSnapshot, WholeWorkflowBudget,
-    check_tenant_quota, validate_aggregate_budget,
+    AggregateResourceUsage, BoundednessPolicy, BudgetError, RemainingBudget, ShardUsageSnapshot,
+    WholeWorkflowBudget, check_tenant_quota, validate_aggregate_budget,
 };
 pub use capability::{Capability, CapabilitySet};
 pub use capability_grant::{
@@ -147,10 +145,10 @@ pub use diagnostic::{
 };
 pub use engine::{
     EngineSignal, ErrorHandlerOutcome, ErrorSlotData, StepBudget, build_list, build_object,
-    drive_deterministic, eval_accessor, eval_expr, journal_action_suspended, new_run_frame,
+    drive_deterministic, eval_expr, journal_action_suspended, new_run_frame,
     resume_action_completion, resume_action_failure, route_error_handler, run_until_blocked,
     step_once, validate_compiled_workflow, validate_no_nested_together, validate_node_bounds,
-    validate_resource_contract, validate_transition_target,
+    validate_resource_contract,
 };
 pub use errors::{CompilePrimitive, CoreError, CoreResult, EngineError, InvariantKind};
 pub use frame::{RunFrame, StepState};

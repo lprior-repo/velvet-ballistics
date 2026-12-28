@@ -1,21 +1,4 @@
 #[test]
-fn serve_ipc_delegates_to_poll_once() -> proptest::test_runner::TestCaseResult {
-    let path = temp_socket_path("serve_ipc_basic");
-    let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path)?;
-    let mut runtime = make_runtime()?;
-
-    let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-
-    proptest::prop_assert_eq!(
-        result,
-        Ok(true),
-        "serve_ipc with no events should return Ok(true)"
-    );
-    Ok(())
-}
-
-#[test]
 fn server_processes_health_command_from_client() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("health_cmd");
     let _cleanup = CleanupPath(&path);

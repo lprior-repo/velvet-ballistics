@@ -19,32 +19,3 @@ impl VerificationWarning {
         }
     }
 }
-
-#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
-pub struct AdmissionWarnings {
-    warnings: Vec<VerificationWarning>,
-}
-
-impl AdmissionWarnings {
-    pub fn push(&mut self, warning: VerificationWarning) {
-        self.warnings.push(warning);
-    }
-}
-
-impl IntoIterator for AdmissionWarnings {
-    type Item = VerificationWarning;
-    type IntoIter = std::vec::IntoIter<Self::Item>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.warnings.into_iter()
-    }
-}
-
-impl<'a> IntoIterator for &'a AdmissionWarnings {
-    type Item = &'a VerificationWarning;
-    type IntoIter = std::slice::Iter<'a, VerificationWarning>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.warnings.iter()
-    }
-}

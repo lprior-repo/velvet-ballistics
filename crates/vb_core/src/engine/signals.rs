@@ -40,25 +40,6 @@ impl StepBudget {
     pub const fn remaining(&self) -> u64 {
         self.remaining
     }
-
-    const BENCH_LATENCY_BUDGET_US: &'static str = "VB_BENCH_LATENCY_BUDGET_US";
-
-    const DEFAULT_BUDGET: u64 = MAX_STEP_BUDGET;
-
-    pub fn from_env() -> Result<Self, EngineError> {
-        match std::env::var(Self::BENCH_LATENCY_BUDGET_US) {
-            Ok(raw) => {
-                let parsed = raw.parse::<u64>().map_err(|_| EngineError::BudgetParse {
-                    reason: "invalid u64 value",
-                })?;
-                Ok(Self::new(parsed))
-            }
-            Err(std::env::VarError::NotPresent) => Ok(Self::new(Self::DEFAULT_BUDGET)),
-            Err(_) => Err(EngineError::BudgetParse {
-                reason: "env var access error",
-            }),
-        }
-    }
 }
 
 include!("signals/outcome.rs");

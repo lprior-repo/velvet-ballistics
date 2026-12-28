@@ -269,7 +269,7 @@ fn replay_collect_start_page_bound() -> Result<Result<(), ReplayError>, CoreErro
 }
 
 #[test]
-fn replay_frame_through_executes_target_step() -> Result<(), Box<dyn std::error::Error>> {
+fn replay_frame_at_boundary_executes_target_step() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -295,7 +295,7 @@ fn replay_frame_through_executes_target_step() -> Result<(), Box<dyn std::error:
 
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(0), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(0), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(*frame.read_slot(SlotIdx::new(0))?, SlotValue::I64(64));
@@ -331,8 +331,9 @@ fn replay_before_target_stops_when_finish_returns_none() -> Result<(), Box<dyn s
 
     let mut store = ValueStore::new();
     let reached = ReplayEngine::new(&plan)
-        .replay_up_to(StepIdx::new(2), &mut store)
-        .map_err(replay_err_to_core)?;
+        .replay_frame_up_to(StepIdx::new(2), &mut store)
+        .map_err(replay_err_to_core)?
+        .pc();
 
     check_assert_eq!(reached, StepIdx::new(1));
     Ok(())

@@ -79,7 +79,10 @@ fn captured_collect_extra(
     )
     .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
     states
-        .capture_extra(run.run_id(), collector)
+        .capture_state(run.run_id(), collector)
+        .as_ref()
+        .map(postcard::to_allocvec)
+        .transpose()
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("capture: {e:?}")))?
         .ok_or(proptest::test_runner::TestCaseError::fail(
             "expected pagination extra".to_owned(),

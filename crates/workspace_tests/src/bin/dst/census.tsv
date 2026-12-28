@@ -21,7 +21,6 @@ vb_storage/verification/	excluded	-	-	verification harness, proof kernel or test
 vb_http/local_conformance	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	15	8d0029de67b29e5c
 vb_storage/executor/conformance.rs	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	1	745fdd27f575f8bb
 velvet_ballistics/naming_scan/	excluded	-	-	repository tooling outside the workflow runtime	8	c9cf820292072d1a
-vb_core/budget/remaining.rs	uncovered	-	-	no model: DriveBudget describes StepBudget only	9	fcc209615df89d98
 vb_core/engine/expr_eval/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	50	ca432c3a81d47e83
 vb_core/engine/object_list.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	3dc26271a89dee57
 vb_core/engine/choose.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	f3167391f13d5708
@@ -34,16 +33,16 @@ vb_core/engine/signals	bound	DriveBudget	engine::signals::tests::drive_budget_re
 vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	10	8234ea5615aa485a
 vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	13	17c7c9408a8d0ecb
 vb_core/frame/parts/impl_004_state_machines.rs	uncovered	-	-	no replay of the marks: the StepState replay calls write_step_state; the marks themselves are proved in verification/verus/frame_marks.rs	8	37779d2e986a9905
-vb_core/replay/	uncovered	-	-	the replay that this row used to name, frame_hydration_model_replays_tlc_seeds, was measured and never enters these functions	64	277f4b152b272bd9
+vb_core/replay/	uncovered	-	-	the replay that this row used to name, frame_hydration_model_replays_tlc_seeds, was measured and never enters these functions	62	8201162b415080ee
 vb_core/value_store/	uncovered	-	-	the replay that this row used to name, frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges, was measured and never enters these functions	19	9bc8198b5ad4021a
 vb_http/decode/	uncovered	-	-	no replay: the framing test reads no row of HttpBody	19	9474b50400b35f08
 vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	2	ac134f36e0283a26
-vb_ipc/client/	uncovered	-	-	the replay that this row used to name, commands::header_model::header_model_replays_tlc_precedence, was measured and never enters these functions	9	1e647ddfdb098083
+vb_ipc/client/	uncovered	-	-	the replay that this row used to name, commands::header_model::header_model_replays_tlc_precedence, was measured and never enters these functions	7	c6ed901c9347722c
 vb_ipc/frame.rs	uncovered	-	-	the replay that this row used to name, commands::header_model::header_model_replays_tlc_precedence, was measured and never enters these functions	6	e997e0279f59132f
-vb_ipc/server/dispatch.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	3	41a22fdd55d642eb
+vb_ipc/server/dispatch.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	2	9440eebda4f81ce3
 vb_ipc/server/handlers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	14	6ffad963a4d81df0
 vb_ipc/server/helpers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	6d2566472dfe0f96
-vb_ipc/server/mod.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	469004fe996176ec
+vb_ipc/server/mod.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	3	53514fb7a6ba0d4e
 vb_ipc/server/trace/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	1	4656cc6db5092666
 vb_ipc/server/connection_io.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	13	e26c7ad90fedfc1a
 vb_ipc/server/reactor.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	12	fdc6b434071bbb3d
@@ -53,12 +52,10 @@ vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::s
 vb_runtime/engine/execute/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	87	129decd7c244a5ce
 vb_runtime/engine/helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	96eff646118ce2d6
 vb_runtime/engine/jitter.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions, was measured and never enters these functions	1	dfbd463a2239fef4
-vb_runtime/engine/retry_math	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions, was measured and never enters these functions	3	758f0a1b311329ec
-vb_runtime/engine/types/	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	7	8c7b78a20eaf5d49
+vb_runtime/engine/types/	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	6	8b1ad2ccf24c3462
 vb_runtime/action.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects, was measured and never enters these functions	3	189555bea3302ff8
 vb_runtime/frame_pool.rs	uncovered	-	-	the replay that this row used to name, frame::reuse_model::frame_reuse_replays_tlc_edges, was measured and never enters these functions	4	56f04276e7097031
 vb_runtime/idempotency.rs	uncovered	-	-	no replay: the action boundary replay never names it	5	0377a1896df7ef8a
-vb_runtime/ipc_refinement.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration, was measured and never enters these functions	2	ce83b9fca85b585b
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	8	a22e4da03a90d881
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
 vb_runtime/policy	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	1	22f4148b396b5df1
@@ -89,7 +86,7 @@ vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::owne
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	4	f9de72016bfcc6c2
 vb_runtime/shard/timer_wheel.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration, was measured and never enters these functions	3	e64510205dd727ca
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	5	6c852d2a789b1a36
-vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	82	4840e4a293b6395b
+vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	81	0d099c7432083c59
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	3	92ee68c808870b38
@@ -97,17 +94,15 @@ vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::cont
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	19	865919615ccb39ef
-vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	31	90b7eeceae18b840
+vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	30	fac7958dbb555b8e
 vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	16ff6795e6467203
 vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	17	ed863035899ffb3d
-vb_runtime/shard/types/introspection.rs	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	7	afe6615f1a811fd0
 vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	5	b6e34e74abb8cdaf
 vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	17	fbfd6b4e49b9aed3
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
 vb_storage/events/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	2	b10ec80665a35975
 vb_storage/keys/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	1	1992f5b385c1e76b
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
-vb_storage/records/	uncovered	-	-	the replay that this row used to name, events::journal_projection_tests::journal_projection_replays_all_events, was measured and never enters these functions	1	414de4040e513729
 vb_storage/preview.rs	uncovered	-	-	the replay that this row used to name, events::journal_projection_tests::journal_projection_replays_all_events, was measured and never enters these functions	1	525d6c61972838d7
 vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	16	f89a835dfa100814
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	14	8d94fc6ca9d12830
@@ -121,7 +116,6 @@ vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_repl
 vb_storage/recovery/types/	uncovered	-	-	no model of these functions: the replay compares RecoveryReplay rows, which hold no error text	9	797718e11d08fd9d
 vb_storage/admission/	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	2	c5c298aa0037707a
 vb_storage/inputs/	uncovered	-	-	no model of the submission commit: the journal projection never builds one	5	1fd1517a968ee233
-vb_storage/error/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	1	bacd7b486cdd56c8
 vb_expr/expr_eval/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	39	3e78c2e3cd7a19a3
 velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
 velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51

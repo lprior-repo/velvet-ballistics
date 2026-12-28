@@ -303,7 +303,7 @@ fn core_to_runtime_jump_to_out_of_bounds_step_is_rejected() {
         None,
     );
     let parts = minimal_parts(Box::from([node]));
-    let result = vb_core::engine::validate_transition_target(&parts);
+    let result = vb_core::engine::validate_compiled_workflow(&parts);
     assert!(result.is_err(), "out-of-bounds jump should be rejected");
 }
 

@@ -9,15 +9,13 @@ pub use aggregate::{
     AggregateBudgetError, AggregateReservation, AggregateResourceBudget, AggregateResourceCapacity,
     AggregateResourceUsage, ShardUsageSnapshot,
 };
-pub use aggregate_validate::{
-    check_global_quota, check_tenant_quota, release_global_quota, validate_aggregate_budget,
-};
+pub use aggregate_validate::{check_global_quota, check_tenant_quota, validate_aggregate_budget};
 pub use compute::WholeWorkflowBudget;
 pub use lifetime::{LifetimeBudgetError, RunLifetimeBudget};
 pub use validate::BoundednessPolicy;
 pub use validate_error::{BudgetDimension, BudgetError};
 
-pub use remaining::{BudgetExhaustionOutcome, RemainingBudget, RemainingBudgetError};
+pub use remaining::RemainingBudget;
 pub(crate) use traversal_error::BudgetTraversalError;
 
 pub fn compute_max_parallel_in_flight<'a>(

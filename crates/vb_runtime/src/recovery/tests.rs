@@ -3,13 +3,12 @@ use super::{
     SummaryRecoveryBoundary,
 };
 use crate::RuntimeError;
-use crate::recovery::recovery_boundary_from_hydration;
 use vb_core::{ActionId, RunId, SlotIdx, SlotValue, StepIdx, Taint, WorkflowDigest};
 use vb_storage::EventSeq;
 use vb_storage::recovery::{
     RecoveredPendingAction, RecoveredSlotEntry, RecoveredStepEntry, RecoveredStepState,
-    RecoveryCannotResumeState, RecoveryFrameSeed, RecoveryHydration, RecoveryRuntimeSummary,
-    RecoveryTerminalState, UnsupportedRecoveryState,
+    RecoveryCannotResumeState, RecoveryFrameSeed, RecoveryRuntimeSummary, RecoveryTerminalState,
+    UnsupportedRecoveryState,
 };
 
 fn admission_budget() -> vb_core::AggregateResourceBudget {
@@ -545,7 +544,7 @@ fn seed_shape_rejects_duplicate_step_keys() {
 }
 
 #[test]
-fn recovery_boundary_factory_preserves_storage_cannot_resume_witness_on_invalid_shape() {
+fn durable_frame_boundary_preserves_storage_cannot_resume_witness_on_invalid_shape() {
     let mut seed = shape_validation_seed();
     seed.steps = vec![
         RecoveredStepEntry {
@@ -557,8 +556,7 @@ fn recovery_boundary_factory_preserves_storage_cannot_resume_witness_on_invalid_
             state: RecoveredStepState::Succeeded,
         },
     ];
-    let hydration = RecoveryHydration::from_frame_seed(seed);
-    let boundary = recovery_boundary_from_hydration(hydration);
+    let boundary = DurableFrameRecoveryBoundary::from_seed(seed);
     let cannot_resume = RecoveryCannotResumeState {
         pending_timers: true,
         workflow_missing: true,
@@ -707,32 +705,7 @@ fn durable_frame_recovery_boundary_rejects_frame_only_slot_value_and_taint() {
 }
 
 #[test]
-fn recovery_boundary_factory_selects_summary_for_summary_variant() {
-    let summary = RecoveryRuntimeSummary {
-        run: RunId::new(19),
-        first_seq: EventSeq::new(0),
-        last_seq: EventSeq::new(0),
-        workflow: None,
-        steps_started: 0,
-        steps_succeeded: 0,
-        actions_scheduled: 0,
-        actions_resolved: 0,
-        suspensions: 0,
-        slots_written: 0,
-        terminal: None,
-    };
-    let hydration = RecoveryHydration::Summary(summary);
-    let boundary = recovery_boundary_from_hydration(hydration);
-
-    assert_eq!(boundary.summary(), summary);
-    assert_eq!(
-        boundary.hydrate_run_frame(),
-        Err(RuntimeError::UnsupportedFullRecoveryHydration)
-    );
-}
-
-#[test]
-fn recovery_boundary_factory_selects_frame_for_frame_seed_variant() {
+fn durable_frame_boundary_selects_frame_for_frame_seed_variant() {
     let run = RunId::new(20);
     let summary = RecoveryRuntimeSummary {
         run,
@@ -772,8 +745,7 @@ fn recovery_boundary_factory_selects_frame_for_frame_seed_variant() {
             pending_actions: false,
         },
     };
-    let hydration = RecoveryHydration::from_frame_seed(seed);
-    let boundary = recovery_boundary_from_hydration(hydration);
+    let boundary = DurableFrameRecoveryBoundary::from_seed(seed);
 
     assert_eq!(boundary.summary(), summary);
     let cannot_resume = RecoveryCannotResumeState {
@@ -799,7 +771,7 @@ fn recovery_boundary_factory_selects_frame_for_frame_seed_variant() {
 }
 
 #[test]
-fn recovery_boundary_factory_frame_seed_round_trips_summary() {
+fn durable_frame_boundary_frame_seed_round_trips_summary() {
     let summary = RecoveryRuntimeSummary {
         run: RunId::new(21),
         first_seq: EventSeq::new(0),
@@ -844,8 +816,7 @@ fn recovery_boundary_factory_frame_seed_round_trips_summary() {
             pending_actions: false,
         },
     };
-    let hydration = RecoveryHydration::from_frame_seed(seed);
-    let boundary = recovery_boundary_from_hydration(hydration);
+    let boundary = DurableFrameRecoveryBoundary::from_seed(seed);
 
     let recovered_summary = boundary.summary();
     assert_eq!(recovered_summary.run, summary.run);

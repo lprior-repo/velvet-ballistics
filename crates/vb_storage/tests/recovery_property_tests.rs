@@ -10,7 +10,7 @@ use vb_storage::recovery::replay::core::{
     replay_attempt_is_current, replay_attempt_is_stale, replay_step_order_diverges,
 };
 use vb_storage::recovery::{
-    ActionReplayTracker, DigestCheck, RunSnapshot, UnsupportedRecoveryState,
+    ActionReplayTracker, RunSnapshot, UnsupportedRecoveryState,
     recover_raw_runtime_frame_seed_from_events,
 };
 use vb_storage::{EventSeq, JournalEvent};
@@ -31,7 +31,10 @@ proptest! {
     fn proptest_unsupported_recovery_state_union(left in unsupported_flags(), right in unsupported_flags()) {
         let union = left.union(right);
         prop_assert!(UnsupportedRecoveryState::SUPPORTED.is_fully_supported());
-        prop_assert!(left.union_matches_flags(right, union));
+        prop_assert_eq!(union.slot_values, left.slot_values || right.slot_values);
+        prop_assert_eq!(union.slot_taint, left.slot_taint || right.slot_taint);
+        prop_assert_eq!(union.action_payloads, left.action_payloads || right.action_payloads);
+        prop_assert_eq!(union.pending_actions, left.pending_actions || right.pending_actions);
     }
 
     #[test]
@@ -70,13 +73,6 @@ proptest! {
         failed.mark_failed(action, step);
         prop_assert!(failed.has_failed(action, step));
         prop_assert!(failed.is_resolved(action, step));
-    }
-
-    #[test]
-    fn proptest_digest_check_hierarchy(_unit in Just(())) {
-        prop_assert!(DigestCheck::Full.checks_full());
-        prop_assert!(DigestCheck::Full.checks_compiled_ir());
-        prop_assert!(DigestCheck::WorkflowAndIr.checks_workflow_source());
     }
 
     #[test]

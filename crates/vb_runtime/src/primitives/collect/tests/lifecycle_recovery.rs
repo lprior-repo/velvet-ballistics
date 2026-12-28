@@ -114,7 +114,10 @@ fn collect_pagination_extra_round_trips_for_recovery() -> proptest::test_runner:
     .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
 
     let extra = states
-        .capture_extra(run.run_id(), collector)
+        .capture_state(run.run_id(), collector)
+        .as_ref()
+        .map(postcard::to_allocvec)
+        .transpose()
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("capture: {e:?}")))?
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected pagination extra"))?;
     let mut recovered = fresh_states();
@@ -202,7 +205,10 @@ fn collect_pagination_extra_recovered_journal_round_trips_and_resumes_next_page(
     )
     .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("collect_start: {e:?}")))?;
     let extra = states
-        .capture_extra(run.run_id(), collector)
+        .capture_state(run.run_id(), collector)
+        .as_ref()
+        .map(postcard::to_allocvec)
+        .transpose()
         .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("capture: {e:?}")))?
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected pagination extra"))?;
     journal
