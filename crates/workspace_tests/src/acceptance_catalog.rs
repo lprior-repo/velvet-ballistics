@@ -160,7 +160,9 @@ mod tests {
             expected_error: None,
             durability_profile: "none",
             related_bead: "vb-hs9m",
-            executable_evidence_target: Some("crates/workspace_tests/tests/test.rs"),
+            executable_evidence_target: Some(
+                "crates/workspace_tests/tests/vb_hxm0_acceptance_catalog.rs",
+            ),
             deferred_follow_up_bead: None,
         }
     }
