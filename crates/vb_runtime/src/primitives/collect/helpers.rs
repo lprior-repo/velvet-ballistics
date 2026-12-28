@@ -71,12 +71,9 @@ fn validate_page_bound(page_size: usize, limit: u32) -> Result<(), EngineError> 
         .ok_or(EngineError::CollectPageLimitExceeded)
 }
 
-fn write_collected_page_with_taint(
-    run: &mut RunFrame,
+fn allocate_collect_page(
     store: &mut ValueStore,
-    collector: SlotIdx,
     items: Box<[SlotValue]>,
-    taint: Taint,
     source: ListId,
     start: usize,
 ) -> Result<ListId, EngineError> {
@@ -91,23 +88,21 @@ fn write_collected_page_with_taint(
             .take(items.len())
             .map(|(_, item)| item),
     );
-    let page_id = store.insert_list_with_taint(items, taints.into_boxed_slice())?;
-    run.write_slot_with_taint(collector, SlotValue::List(page_id), taint)?;
-    Ok(page_id)
+    store.insert_list_with_taint(items, taints.into_boxed_slice())
 }
 
 fn copy_prefix(items: &[SlotValue], page_size: usize) -> Result<Box<[SlotValue]>, EngineError> {
     copy_page_range(items, 0, page_size)
 }
 
-fn copy_page_range(
+pub(super) fn copy_page_range(
     items: &[SlotValue],
     start: usize,
     page_size: usize,
 ) -> Result<Box<[SlotValue]>, EngineError> {
     let source = page_kernel::page_end(start, page_size, items.len())
         .and_then(|end| items.get(start..end))
-        .ok_or(EngineError::InternalInvariantViolation {
+        .ok_or_else(|| EngineError::InternalInvariantViolation {
             reason: "collect cursor beyond item count".into(),
         })?;
     let mut page = Vec::new();
@@ -145,7 +140,7 @@ fn checked_add_usize(
     right: usize,
     reason: &'static str,
 ) -> Result<usize, EngineError> {
-    left.checked_add(right).ok_or(EngineError::InternalInvariantViolation {
+    left.checked_add(right).ok_or_else(|| EngineError::InternalInvariantViolation {
         reason: reason.into(),
     })
 }

@@ -28,15 +28,20 @@ fn finish_nonempty_collect_start(
     finish: CollectStartFinishRequest,
 ) -> Result<vb_core::EngineSignal, EngineError> {
     preflight_slot_writes(run, &[plan.collector], finish.body)?;
-    let current_page = write_initial_collect_page(run, store, &mut plan)?;
-    finish_collect_start_page(
+    let items = core::mem::take(&mut plan.page);
+    let id = allocate_collect_page(store, items, plan.list_id, 0)?;
+    let write = PageWrite {
+        slot: plan.collector,
+        id,
+        taint: plan.source_taint,
+        start: 0,
+        len: plan.page_len,
+    };
+    publish_page::<crate::primitives::body_entry::DeferredOwned>(
         run,
-        states,
-        plan,
-        current_page,
-        finish.time_limit_ms,
+        write,
         finish.body,
-        finish.done,
+        |run, cursor| upsert_started_collect(run, states, plan, id, cursor, finish.time_limit_ms),
     )
 }
 
@@ -84,65 +89,25 @@ pub(super) fn finish_collect_next_plan<P: crate::primitives::body_entry::BodyEnt
         return finish_collect_terminal(run, states, collector_slot, done);
     };
     preflight_slot_writes(run, &[collector_slot], body)?;
-    commit_collect_next_page(
-        run,
-        store,
-        states,
-        CollectNextPageCommit::new(collector_slot, state, page, page_len),
-    )?;
-    P::jump(run, body)
+    let taint = run.read_taint(collector_slot)?;
+    let id = allocate_collect_page(store, page, state.source, state.cursor)?;
+    let write = PageWrite {
+        slot: collector_slot,
+        id,
+        taint,
+        start: state.cursor,
+        len: page_len,
+    };
+    publish_page::<P>(run, write, body, |_, cursor| {
+        states.upsert(CollectPaginationState {
+            current_page: id,
+            cursor,
+            ..state
+        })?;
+        Ok(())
+    })
 }
 
-struct CollectNextPageCommit {
-    collector_slot: SlotIdx,
-    state: CollectPaginationState,
-    page: Box<[SlotValue]>,
-    page_len: usize,
-}
-
-impl CollectNextPageCommit {
-    fn new(
-        collector_slot: SlotIdx,
-        state: CollectPaginationState,
-        page: Box<[SlotValue]>,
-        page_len: usize,
-    ) -> Self {
-        Self {
-            collector_slot,
-            state,
-            page,
-            page_len,
-        }
-    }
-
-    fn next_cursor(cursor: usize, page_len: usize) -> Result<usize, EngineError> {
-        checked_add_usize(cursor, page_len, "collect cursor overflow")
-    }
-}
-
-fn commit_collect_next_page(
-    run: &mut RunFrame,
-    store: &mut ValueStore,
-    states: &mut CollectStates,
-    commit: CollectNextPageCommit,
-) -> Result<(), EngineError> {
-    let current_page = write_collected_page_with_taint(
-        run,
-        store,
-        commit.collector_slot,
-        commit.page,
-        run.read_taint(commit.collector_slot)?,
-        commit.state.source,
-        commit.state.cursor,
-    )?;
-    let cursor = CollectNextPageCommit::next_cursor(commit.state.cursor, commit.page_len)?;
-    states.upsert(CollectPaginationState {
-        current_page,
-        cursor,
-        ..commit.state
-    })?;
-    Ok(())
-}
 pub(super) fn assemble_collect_start_plan(
     prepared: PreparedCollectSource,
     collector: SlotIdx,
@@ -161,21 +126,4 @@ pub(super) fn assemble_collect_start_plan(
         page_size: prepared.page_size,
         limit,
     })
-}
-
-fn write_initial_collect_page(
-    run: &mut RunFrame,
-    store: &mut ValueStore,
-    plan: &mut CollectStartPlan,
-) -> Result<ListId, EngineError> {
-    let page = core::mem::take(&mut plan.page);
-    write_collected_page_with_taint(
-        run,
-        store,
-        plan.collector,
-        page,
-        plan.source_taint,
-        plan.list_id,
-        0,
-    )
 }

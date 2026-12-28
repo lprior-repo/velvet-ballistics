@@ -108,18 +108,26 @@ fn finish_empty_collect_start(
     jump_to(run, done)
 }
 
-fn finish_collect_start_page(
+pub(super) struct PageWrite {
+    pub(super) slot: SlotIdx,
+    pub(super) id: ListId,
+    pub(super) taint: Taint,
+    pub(super) start: usize,
+    pub(super) len: usize,
+}
+
+// Publish the page before recording its cursor. A failed record must never
+// transfer control to the next execution of the body.
+pub(super) fn publish_page<P: super::body_entry::BodyEntryPolicy>(
     run: &mut RunFrame,
-    states: &mut CollectStates,
-    plan: CollectStartPlan,
-    current_page: ListId,
-    time_limit_ms: Option<u64>,
+    page: PageWrite,
     body: StepIdx,
-    _done: StepIdx,
+    record: impl FnOnce(&RunFrame, usize) -> Result<(), EngineError>,
 ) -> Result<vb_core::EngineSignal, EngineError> {
-    let cursor = checked_add_usize(0, plan.page_len, "collect cursor overflow")?;
-    upsert_started_collect(run, states, plan, current_page, cursor, time_limit_ms)?;
-    jump_to(run, body)
+    run.write_slot_with_taint(page.slot, SlotValue::List(page.id), page.taint)?;
+    let cursor = checked_add_usize(page.start, page.len, "collect cursor overflow")?;
+    record(run, cursor)?;
+    P::jump(run, body)
 }
 
 fn upsert_started_collect(
