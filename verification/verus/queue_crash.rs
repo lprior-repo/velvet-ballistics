@@ -21,14 +21,14 @@ pub open spec fn layout(b: Seq<int>) -> bool {
     &&& forall|i: int, j: int| 0 <= i < j < b.len() ==> b[i] < b[j]
 }
 
-pub open spec fn rows(start: int, end: int) -> ISet<int> {
-    ISet::new(|i: int| start <= i < end)
+pub open spec fn rows(start: int, end: int) -> Set<int> {
+    Set::new(|i: int| start <= i < end)
 }
 
 // 'groups' is the durable frontier, independent of the volatile cursor.
 // Acknowledgements never outrun the frontier. The exact prefix excludes
 // partial groups, missing rows and extra keys.
-pub open spec fn valid(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int) -> bool {
+pub open spec fn valid(b: Seq<int>, durable: Set<int>, groups: int, cursor: int) -> bool {
     &&& layout(b)
     &&& 0 <= cursor <= groups < b.len()
     &&& durable == rows(0, b[groups])
@@ -38,14 +38,14 @@ pub proof fn initial(b: Seq<int>)
     requires
         layout(b),
     ensures
-        valid(b, ISet::empty(), 0, 0),
+        valid(b, Set::empty(), 0, 0),
 {
-    assert(ISet::<int>::empty() =~= rows(0, b[0]));
+    assert(Set::<int>::empty() =~= rows(0, b[0]));
 }
 
 // A commit is visible before retirement. Replaying an acknowledged or
 // unacknowledged group already in the prefix cannot change the frontier.
-pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, after: ISet<int>)
+pub proof fn commit(b: Seq<int>, durable: Set<int>, groups: int, cursor: int, after: Set<int>)
     requires
         valid(b, durable, groups, cursor),
         cursor + 1 < b.len(),
@@ -84,10 +84,10 @@ exec fn select_and_commit(
     span: usize,
     pending: usize,
     Ghost(b): Ghost<Seq<int>>,
-    Ghost(durable): Ghost<ISet<int>>,
+    Ghost(durable): Ghost<Set<int>>,
     Ghost(groups): Ghost<int>,
     Ghost(cursor): Ghost<int>,
-    Ghost(after): Ghost<ISet<int>>,
+    Ghost(after): Ghost<Set<int>>,
 ) -> (result: Selection)
     requires
         valid(b, durable, groups, cursor),
@@ -120,7 +120,7 @@ exec fn select_and_commit(
 
 // Retirement requires durable coverage. The last precondition is
 // supplied by commit even when all rows in this group were duplicates.
-pub proof fn retire(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+pub proof fn retire(b: Seq<int>, durable: Set<int>, groups: int, cursor: int)
     requires
         valid(b, durable, groups, cursor),
         cursor + 1 < b.len(),
@@ -139,7 +139,7 @@ pub proof fn retire(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
 
 // Covers exits before commit, after commit, and after retirement. The
 // resubmitting caller starts at group zero with the same durable rows.
-pub proof fn restart(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int)
+pub proof fn restart(b: Seq<int>, durable: Set<int>, groups: int, cursor: int)
     requires
         valid(b, durable, groups, cursor),
     ensures
@@ -169,16 +169,16 @@ pub open spec fn run_prefix_length(groups: int, run: int) -> int {
 }
 
 // Logical keys only. This does not verify the journal encoding or storage.
-pub proof fn mixed_run_projection(durable: ISet<int>, groups: int, cursor: int, i: int, j: int)
+pub proof fn mixed_run_projection(durable: Set<int>, groups: int, cursor: int, i: int, j: int)
     requires
         valid(seq![0int, 1, 3, 4], durable, groups, cursor),
         0 <= i < 4,
         0 <= j < 4,
     ensures
-        mixed_key(0) == (73, 0),
-        mixed_key(1) == (74, 0),
-        mixed_key(2) == (73, 1),
-        mixed_key(3) == (74, 1),
+        mixed_key(0) == (73int, 0int),
+        mixed_key(1) == (74int, 0int),
+        mixed_key(2) == (73int, 1int),
+        mixed_key(3) == (74int, 1int),
         (mixed_key(i) == mixed_key(j)) <==> i == j,
         durable.contains(i) <==> mixed_key(i).1 < run_prefix_length(groups, mixed_key(i).0),
         durable.contains(1) <==> durable.contains(2),
