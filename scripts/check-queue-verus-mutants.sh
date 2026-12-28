@@ -332,6 +332,8 @@ kernel_mutant step_route vb_runtime/src/engine/step_route.rs \
     '    count != 0' '    count > 1' 'boundary violation in contracted'
 kernel_mutant action_secrecy vb_core/src/action/action_secrecy.rs \
     '    repeated && (secret || derived)' '    repeated || secret || derived' 'clean input becomes secret-derived'
+kernel_mutant taint_read vb_core/src/frame/taint_read.rs \
+    'Some(true) if marked => Read::Present' 'Some(true) => Read::Present' 'unmarked value admitted'
 kernel_mutant collect_identity vb_runtime/src/primitives/collect/page_identity.rs '    current == observed' '    current >= observed' 'a stale page is accepted'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs '    elapsed <= limit' '    elapsed < limit' 'exact deadline rejected'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
@@ -529,6 +531,8 @@ caller_mutant vb_runtime/src/engine/execute/handlers_suspend.rs 'contracted(ctx.
     'contracted(0)' execute_context_action 'contracts ignored'
 caller_mutant vb_core/src/action/validation.rs 'derive(at_least_once, secret, derived)' \
     'derive(false, secret, derived)' propagate_action_taint 'external action leaves raw secret'
+caller_mutant vb_core/src/frame/parts/impl_003_slots_taints.rs 'classify(initialized, marker.is_some())' \
+    'classify(initialized, false)' read_taint_cell 'ignore live markers'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
