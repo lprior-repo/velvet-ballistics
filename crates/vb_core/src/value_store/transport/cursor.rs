@@ -121,3 +121,23 @@ proptest::proptest! {
         proptest::prop_assert_eq!(CheckpointWireCursor::new(&encoded).value().is_ok(), tag == 0);
     }
 }
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn authority_prefix_consumption(bytes in proptest::collection::vec(0u8..=255, 1..128), suffix: u8) {
+        let mut wire = bytes.clone();
+        wire.push(suffix);
+        let mut cursor = CheckpointWireCursor::new(&wire);
+        proptest::prop_assert!(cursor.matching(&bytes).is_ok());
+        proptest::prop_assert_eq!(cursor.remaining(), &[suffix]);
+        let mut different = bytes.clone();
+        if let Some(last) = different.last_mut() { *last ^= 1; }
+        let mut mismatch = CheckpointWireCursor::new(&wire);
+        proptest::prop_assert!(mismatch.matching(&different).is_err());
+        proptest::prop_assert_eq!(mismatch.remaining(), &[suffix]);
+        let mut short = CheckpointWireCursor::new(&bytes);
+        proptest::prop_assert!(short.matching(&wire).is_err());
+        proptest::prop_assert_eq!(short.remaining(), bytes.as_slice());
+    }
+}

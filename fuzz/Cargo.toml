@@ -821,3 +821,10 @@ path = "fuzz_targets/byte_flip_storage_codec.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "checkpoint_value_cursor"
+path = "fuzz_targets/checkpoint_value_cursor.rs"
+test = false
+doc = false
+bench = false
