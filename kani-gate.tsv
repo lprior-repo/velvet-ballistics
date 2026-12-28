@@ -429,6 +429,7 @@ vb_runtime	verification::kani::together_checks::kani_together_branch_first_branc
 vb_runtime	verification::kani::together_checks::kani_together_join_pif_reduction	43.688	no	default
 vb_runtime	verification::kani::together_checks::kani_together_join_underflow_preserves_state	40.704	no	default
 vb_runtime	verification::kani::together_checks::kani_together_ordering	71.418	no	default
+vb_runtime	yaml_e2e_admission_matrix::yaml_e2e_admission_matrix	25.615	yes	default
 vb_storage	codec::payload::kani_harness_digest_before_postcard	1.344	no	default
 vb_storage	kani_admission::admit_compiled_artifact_kani	2.001	no	default
 vb_storage	kani_admission::submit_artifact_kani	0.262	no	default

@@ -68,9 +68,11 @@ fn map_artifact_envelope_error(source: ArtifactEnvelopeError) -> AdmissionError 
     }
 }
 
+pub(crate) static EVIDENCE_LABEL: &str = "evidence";
+
 fn map_artifact_proof_error(source: ArtifactEnvelopeError) -> AdmissionError {
     let flag = match source {
-        ArtifactEnvelopeError::ArtifactEvidenceInvalid => "evidence",
+        ArtifactEnvelopeError::ArtifactEvidenceInvalid => EVIDENCE_LABEL,
         ArtifactEnvelopeError::PlanRefused { .. } => "plan",
         ArtifactEnvelopeError::MissingRequiredProofFlagBounded => "bounded",
         ArtifactEnvelopeError::MissingRequiredProofFlagTaintSafe => "taint_safe",
