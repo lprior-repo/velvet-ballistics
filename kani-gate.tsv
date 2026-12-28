@@ -187,6 +187,7 @@ vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	1.696	no	default
 vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	0.116	no	default
 vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	0.083	no	default
 vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	1.801	no	default
+vb_core	kani_step_harnesses::kani_boundedness::resume_action_completion_panic_freedom_bounded	13.361	yes	default
 vb_core	kani_step_harnesses::kani_boundedness::step_state_transition_predicate_never_panics	0.099	no	default
 vb_core	kani_step_harnesses::step_once_bounds_harness	29.811	yes	default
 vb_core	kani_step_harnesses::step_once_error_harness	10.962	yes	default
