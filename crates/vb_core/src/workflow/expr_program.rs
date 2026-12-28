@@ -140,3 +140,41 @@ const fn expr_stack_effect(op: ExprOp) -> StackEffect {
 const fn effect(pop: u8, push: u8) -> StackEffect {
     StackEffect { pop, push }
 }
+
+#[test]
+fn operator_arity_matches_minimal_programs() -> Result<(), Box<dyn std::error::Error>> {
+    use ExprOp::{
+        Add, And, Append, AppendIf, Contains, Count, Div, Empty, EndsWith, Eq, Exists, Gt, Gte,
+        Has, Length, LoadAccessor, LoadConst, LoadSlot, Lt, Lte, Merge, Mul, Not, NotEq, Or,
+        StartsWith, Sub, Sum, Unique,
+    };
+    let load = LoadSlot(SlotIdx::new(0));
+    let arities: [&[ExprOp]; 4] = [
+        &[
+            load,
+            LoadConst(ConstIdx::new(0)),
+            LoadAccessor(AccessorIdx::new(0)),
+        ],
+        &[Not, Exists, Length, Empty, Sum, Count, Unique],
+        &[
+            Eq, NotEq, Gt, Gte, Lt, Lte, And, Or, Add, Sub, Mul, Div, Contains, StartsWith,
+            EndsWith, Has, Append, Merge,
+        ],
+        &[AppendIf],
+    ];
+    for (arity, operators) in arities.into_iter().enumerate() {
+        for &op in operators {
+            let effect = expr_stack_effect(op);
+            check_assert_eq!((usize::from(effect.pop), effect.push), (arity, 1));
+            for operands in 0..=4 {
+                let mut program = vec![load; operands];
+                program.push(op);
+                check_assert_eq!(
+                    check_expr_stack_bound(&program, 4).is_ok(),
+                    operands == arity
+                );
+            }
+        }
+    }
+    Ok(())
+}

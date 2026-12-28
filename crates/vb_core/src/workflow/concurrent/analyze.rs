@@ -193,3 +193,12 @@ pub(super) fn validate_after_common(
         requirements,
     })
 }
+
+#[test]
+fn fixed_fanout_round_trips_exactly() -> Result<(), Box<dyn std::error::Error>> {
+    for count in (0..=65_536usize).chain([usize::MAX]) {
+        let expected = (count <= 65_535).then_some(count);
+        check_assert_eq!(fixed_capacity(count).ok().map(usize::from), expected);
+    }
+    Ok(())
+}

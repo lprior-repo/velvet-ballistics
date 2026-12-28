@@ -171,3 +171,37 @@ mod tests {
         Ok(())
     }
 }
+
+#[test]
+fn fork_edges_include_the_join() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::ids::StepIdx;
+    use crate::workflow::{ErrorRouting, NodeContinuation, NodeOutput, NodeRouting};
+    let join = StepIdx::new(100);
+    for n in 0..=99u16 {
+        let entries = (0..n).map(StepIdx::new).collect::<Box<[_]>>();
+        let expected = std::iter::once(join).chain(entries.iter().copied()).count();
+        for kind in [
+            K::TogetherConcurrentStart {
+                branches: entries.clone(),
+                join,
+            },
+            K::FirstSuccessStart {
+                branches: entries,
+                join,
+            },
+        ] {
+            let node = CompiledNode {
+                id: StepIdx::new(0),
+                kind,
+                output: NodeOutput::Discard,
+                routing: NodeRouting {
+                    next: NodeContinuation::End,
+                    error: ErrorRouting::None,
+                },
+                retry: None,
+            };
+            check_assert_eq!(edge_count(&node)?, expected);
+        }
+    }
+    Ok(())
+}
