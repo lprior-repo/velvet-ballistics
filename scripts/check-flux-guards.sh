@@ -92,5 +92,5 @@ mutant crates/vb_core/src/root_bundle/bundle_limits.rs '    saved != 0 && saved 
 mutant crates/vb_core/src/root_bundle/bundle_limits.rs 'if workflow < hard' 'if workflow > hard' larger_blob_limit
 mutant crates/vb_core/src/root_bundle/bundle_limits.rs '    used <= ceiling' '    used < ceiling' full_bundle
 mutant crates/vb_core/src/workflow/lane_order.rs '    owner < step && step < join' '    owner <= step && step < join' owner_as_entry
-mutant crates/vb_core/src/workflow/lane_order.rs 'if candidate > entry && candidate < bound' 'if candidate >= entry && candidate < bound' self_boundary
+mutant crates/vb_core/src/workflow/lane_order.rs '        candidate' '        entry' self_boundary
 mutant crates/vb_core/src/workflow/lane_order.rs '    entry <= target && target < bound' '    entry <= target && target <= bound' sibling_jump
