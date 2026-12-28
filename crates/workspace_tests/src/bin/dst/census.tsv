@@ -17,7 +17,7 @@ vb_core/input_validation	excluded	-	-	compile-time analysis over immutable input
 vb_core/root_bundle	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	21	317feabaae2fbd70
 vb_core/utc_timestamp	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	6	afafba9e36b3bf0d
 vb_core/proof_kernels/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	3	a11eea3eed3db395
-vb_storage/verification/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	2	66ee74c51ebaebf8
+vb_storage/verification/	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	0	af1349b9f5f9a1a6
 vb_http/local_conformance	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	15	8d0029de67b29e5c
 vb_storage/executor/conformance.rs	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	1	745fdd27f575f8bb
 velvet_ballistics/naming_scan/	excluded	-	-	repository tooling outside the workflow runtime	8	c9cf820292072d1a
