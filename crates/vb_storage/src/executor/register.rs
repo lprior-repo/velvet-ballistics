@@ -211,3 +211,51 @@ impl FjallRegister {
 fn target_key(scope: CapabilityScopeSpec) -> Result<Vec<u8>, ExecutorError> {
     Ok(postcard::to_allocvec(&scope)?)
 }
+
+#[test]
+fn register_metadata_and_scope_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let register = FjallRegister::open(dir.path(), 4)?;
+    let initial = register.load_metadata()?;
+    if (
+        initial.schema,
+        initial.capacity,
+        initial.count,
+        initial.effects,
+    ) != (1, 4, 0, 0)
+    {
+        return Err("initial metadata".into());
+    }
+    for raw in [0, 1, 127, 128, 16383, 16384, u64::MAX] {
+        let scope = CapabilityScopeSpec {
+            namespace: raw,
+            key: !raw,
+        };
+        let expected = postcard::to_allocvec(&(raw, !raw))?;
+        if target_key(scope)? != expected {
+            return Err("scope bytes".into());
+        }
+        let mut bytes = postcard::to_allocvec(&(1u16, 4u32, 2u32, raw))?;
+        register.metadata.insert(b"state", bytes.clone())?;
+        let decoded = register.load_metadata()?;
+        if (
+            decoded.schema,
+            decoded.capacity,
+            decoded.count,
+            decoded.effects,
+        ) != (1, 4, 2, raw)
+        {
+            return Err("metadata bytes".into());
+        }
+        bytes.push(0);
+        register.metadata.insert(b"state", bytes)?;
+        if !matches!(register.load_metadata(), Err(ExecutorError::Corrupt)) {
+            return Err("trailing metadata".into());
+        }
+    }
+    register.metadata.insert(b"state", vec![0xff; 65])?;
+    if !matches!(register.load_metadata(), Err(ExecutorError::Corrupt)) {
+        return Err("metadata size".into());
+    }
+    Ok(())
+}

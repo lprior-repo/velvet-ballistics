@@ -150,3 +150,37 @@ fn decode_workflow(artifact: &AcceptedArtifact) -> Result<CompiledWorkflow, Exec
         ExecutorError::Artifact(crate::JournalError::WorkflowReconstruction(source))
     })
 }
+
+#[test]
+fn packed_workflow_and_manifest_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = super::issuance_test_support::PackedFixture::new()?;
+    let mut pack = fixture.pack.clone();
+    let mut artifact = fixture.prepare(RuntimePolicy::Strict)?;
+    if decode_workflow(&artifact)?.digest() != fixture.workflow.digest() {
+        return Err("workflow identity".into());
+    }
+    for byte in 0..=u8::MAX {
+        pack.scope.key = u64::from(byte);
+        let mut stream = blake3::Hasher::new();
+        for chunk in postcard::to_allocvec(&pack)?.chunks(11) {
+            stream.update(chunk);
+        }
+        if super::catalog::pack_digest(&pack)?.digest().as_bytes() != *stream.finalize().as_bytes()
+        {
+            return Err("pack digest".into());
+        }
+        artifact.ir.push(byte);
+        if !matches!(decode_workflow(&artifact), Err(ExecutorError::Corrupt)) {
+            return Err("trailing IR byte".into());
+        }
+        artifact.ir.pop();
+    }
+    artifact.ir.resize(
+        usize::try_from(crate::constants::MAX_COMPILED_IR_BYTES)? + 1,
+        0,
+    );
+    if !matches!(decode_workflow(&artifact), Err(ExecutorError::Capacity)) {
+        return Err("IR cap".into());
+    }
+    Ok(())
+}

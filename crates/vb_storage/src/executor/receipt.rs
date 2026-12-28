@@ -97,3 +97,35 @@ pub(super) fn validate_record(record: &ReceiptRecord) -> Result<(), ExecutorErro
     }
     Ok(())
 }
+
+#[test]
+fn receipt_input_and_invocation_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    let mut ticket = super::test_support::scratch_grant().ticket;
+    for bit in 0..64 {
+        let raw = 1u64 << bit;
+        let value = i64::from_ne_bytes(raw.to_ne_bytes());
+        let mut bytes = raw.to_be_bytes();
+        bytes.reverse();
+        if input_digest(value).digest().as_bytes() != *blake3::hash(&bytes).as_bytes() {
+            return Err("input byte order".into());
+        }
+        ticket.run = RunId::new(raw);
+        let invocation = (
+            ticket.run,
+            ticket.step,
+            ticket.seq,
+            ticket.action,
+            ticket.idempotency_key,
+        );
+        let reference = blake3::hash(&postcard::to_allocvec(&invocation)?);
+        let mut retry = ticket;
+        retry.attempt = 2;
+        retry.fencing_token = raw;
+        if receipt_key(ticket)? != *reference.as_bytes()
+            || receipt_key(retry)? != receipt_key(ticket)?
+        {
+            return Err("receipt invocation binding".into());
+        }
+    }
+    Ok(())
+}
