@@ -28,17 +28,23 @@ fn verify_const_fold_literal_never_panics() {
     assert!(matches!(const_fold_expr(&ast), Some(ConstValue::I64(x)) if x == value));
 }
 
-// LoadConst pushes once per instruction. The 65th load rejects before
-// the suffix is read. One additional iteration covers loop termination.
+// Cover empty, complete and surplus prefixes, and consuming too many values.
+// compile_reports_stack_overflow_instead_of_bytecode_too_long covers overflow.
 #[kani::proof]
-#[kani::unwind(66)]
+#[kani::unwind(3)]
 fn verify_check_expr_stack_bound_never_panics() {
-    let ops = [ExprOp::LoadConst(ConstIdx::new(0)); 256];
-    let len = kani::any::<usize>() % (ops.len() + 1);
+    let load = ExprOp::LoadConst(ConstIdx::new(kani::any()));
+    let second = match kani::any::<u8>() {
+        0 => ExprOp::Add,
+        1 => ExprOp::Not,
+        _ => load,
+    };
+    let ops = [load, second];
+    let len = kani::any::<usize>() % 3;
     let result = check_expr_stack_bound(&ops[..len]);
-    if len == 1 {
-        assert!(matches!(result, Ok(1)));
-    } else {
-        assert!(result.is_err());
+    match (len, second) {
+        (1, _) | (2, ExprOp::Not) => assert!(matches!(result, Ok(1))),
+        (2, ExprOp::Add) => assert!(matches!(result, Err(ExprError::StackUnderflow))),
+        _ => assert!(result.is_err()),
     }
 }
