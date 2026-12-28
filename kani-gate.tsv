@@ -541,3 +541,6 @@ vb_validate	verification::kani_step_primitives::step_primitives_no_parallel_harn
 vb_yaml	yaml_kani::kani_yaml_error_code::kani_yaml_error_code_registered	560.01	no	default
 vb_core	frame::read_slot_no_panic	49.45	no	default
 vb_core	frame::write_slot_no_panic	58.57	no	default
+vb_core	kani_step_budget::kani_checked_add_boundaries	27.96	no	default
+vb_core	ids::kani_shard_index_bounds::shard_index_u64_max	22.33	no	z3
+vb_core	kani_step_harnesses::taint_validity_harness	220.55	no	default
