@@ -332,6 +332,8 @@ kernel_mutant replay_sequence vb_storage/src/codec/sequence.rs \
     '    key == envelope && key == event
 }' '    key == event
 }' 'the envelope may give another number'
+kernel_mutant emergency_deny vb_storage/src/journal/emergency_deny/marker.rs \
+    '        _ => Marker::Malformed,' '        _ => Marker::Missing,' 'a damaged marker turns the deny off'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -477,6 +479,8 @@ caller_mutant vb_storage/src/recovery/replay/core.rs 'let order = sequence::judg
     'let order = sequence::judge(event.run_id() == run, seq, seq);' number_behind 'a handed history may have gaps'
 caller_mutant vb_storage/src/journal/replay.rs 'one_number(key_seq.get(), envelope_seq, event.seq().get())' \
     'one_number(key_seq.get(), key_seq.get(), event.seq().get())' validate_replay_key_sequence 'the envelope number is not compared'
+caller_mutant vb_storage/src/journal/emergency_deny.rs 'Marker::Malformed => Err(JournalError::EmergencyDenyMarkerMalformed),' \
+    'Marker::Malformed => Ok(EmergencyDenyState::Inactive),' emergency_deny_state 'a damaged marker is reported as off'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

@@ -280,6 +280,8 @@ verify_kernel succession vb_runtime/src/runtime/recovery_product/immediate_retry
     succession::follows retries
 verify_kernel reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation.rs vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \
     reschedule_kernel::schedules reschedule_kernel::carries_on newest reschedule
+verify_kernel emergency_deny vb_storage/src/journal/emergency_deny.rs vb_storage/src/journal/emergency_deny/marker.rs \
+    marker::read stays off
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
