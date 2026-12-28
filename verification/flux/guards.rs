@@ -68,3 +68,6 @@ mod payload_bound;
 
 #[path = "../../crates/vb_storage/src/receipt_guard.rs"]
 mod receipt_guard;
+
+#[path = "../../crates/vb_storage/src/stage_limit.rs"]
+mod stage_limit;
