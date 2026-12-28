@@ -10,7 +10,7 @@ crates/vb_core/src/action/validation.rs	check_output_slot_declared	prove (Verus)
 crates/vb_core/src/engine/action_failure_route.rs	find_error_handler_for_failure	prove (Verus)	failure_error_route	bound caller	wrapped_step
 crates/vb_core/src/engine/choose.rs	choose_expr_branch_target	prove (Verus)	choose_branch_target	bound caller	operand_policy
 crates/vb_core/src/engine/choose.rs	choose_slot_branch_target	prove (Verus)	choose_branch_target	bound caller	operand_policy
-crates/vb_core/src/engine/expr_eval/ops_text_list.rs	eval_contains	prove (Verus)	expr_contains_result	bound caller	operand_bounds | String/library membership and list lookup adapter.
+crates/vb_core/src/engine/expr_eval/ops_text_list.rs	eval_contains	prove (Verus)	expr_contains_result	bound caller	operand_bounds | Library membership and list lookup adapter. Empty needle: contains_empty_symbol_at_the_start.
 crates/vb_core/src/engine/expr_eval/ops_text_list.rs	eval_has	prove (Verus)	expr_has_result	bound caller	operand_bounds
 crates/vb_core/src/engine/expr_eval/ops_text_list.rs	value_is_empty	prove (Verus)	expr_empty_result	bound caller	operand_bounds
 crates/vb_core/src/engine/expr_eval/stack.rs	ExprStack::new	prove (Verus)	expr_stack_capacity_limit	bound caller	operand_bounds
