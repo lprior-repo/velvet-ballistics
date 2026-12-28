@@ -10,6 +10,7 @@ impl Runtime {
         output: ActionOutputReady,
     ) -> RuntimeResult<()> {
         let shard = self.shard_for_mut(ticket.run)?;
+        shard.require_pending_action_ownership(ticket)?;
         shard.reject_unregistered_completion(ticket)?;
         if let Some(state) = shard.run_state_get(ticket.run) {
             crate::shard::lifecycle::preflight_action_completion(state, ticket, output)?;
@@ -32,6 +33,7 @@ impl Runtime {
 
     pub fn fail_action(&self, ticket: ActionTicket, failure: ActionFailure) -> RuntimeResult<()> {
         let shard = self.shard_for(ticket.run)?;
+        shard.require_pending_action_ownership(ticket)?;
         shard.enqueue(ShardCommand::RuntimeActionFailed { ticket, failure })
     }
 

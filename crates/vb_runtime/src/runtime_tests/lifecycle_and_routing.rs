@@ -979,11 +979,55 @@ fn do_action_completion_rejects_wrong_action_ticket() -> proptest::test_runner::
         output_slot: SlotIdx::new(1),
         value: SlotValue::I64(99),
         taint: Taint::Clean,
-        encoded_len: 8,
+        encoded_len: 3,
     };
     proptest::prop_assert_eq!(
         runtime.complete_action_with_output(ticket, output),
         Err(RuntimeError::InvalidActionCompletion)
+    );
+    Ok(())
+}
+
+#[test]
+fn direct_action_ingress_rejects_forged_completion_and_failure_tickets() -> proptest::test_runner::TestCaseResult {
+    let Some(shard_count) = NonZeroUsize::new(1) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
+    };
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
+    let Some(wf) = action_then_finish_workflow() else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "test fixture unavailable",
+        ));
+    };
+    let run = vb_core::ids::RunId::new(13);
+    proptest::prop_assert_eq!(submit_action_then_finish(&runtime, run, wf), Ok(()));
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    let Some(mut forged) = runtime.lookup_pending_action_ticket(run, 0) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "missing pending action ticket",
+        ));
+    };
+    forged.fencing_token = forged.fencing_token.saturating_add(1);
+    let value = SlotValue::I64(99);
+    let output = ActionOutputReady {
+        output_slot: SlotIdx::new(1),
+        value,
+        taint: Taint::Clean,
+        encoded_len: encoded_len(&value),
+    };
+    proptest::prop_assert_eq!(
+        runtime.complete_action_with_output(forged, output),
+        Err(RuntimeError::StaleFencingToken {
+            incoming: forged.fencing_token,
+        })
+    );
+    proptest::prop_assert_eq!(
+        runtime.fail_action(forged, ActionFailure::from(ActionFailureCode::Rejected)),
+        Err(RuntimeError::StaleFencingToken {
+            incoming: forged.fencing_token,
+        })
     );
     Ok(())
 }
