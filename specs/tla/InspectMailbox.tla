@@ -7,10 +7,11 @@ vars == <<pending, before, request, returned>>
 Init == pending = 0 /\ before = 0 /\ request = 0 /\ returned = 0
 InspectReply(c) == /\ request' = c /\ pending' = c /\ returned' = 0
 InspectTake == /\ request' = 0 /\ pending' = 0 /\ returned' = pending
-Next == /\ before' = pending
+MailboxStep == /\ before' = pending
         /\ (InspectTake \/ \E c \in 1..2 : InspectReply(c))
         /\ PrintT("VBROW:" \o ToString(before') \o "|" \o ToString(request')
                   \o "|" \o ToString(pending') \o "|" \o ToString(returned'))
+Next == MailboxStep
 Spec == Init /\ [][Next]_vars
 TypeOK == {pending, before, request, returned} \subseteq 0..2
 LatestReply == request # 0 => pending = request /\ returned = 0

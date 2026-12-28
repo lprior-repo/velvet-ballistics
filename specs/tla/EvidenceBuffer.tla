@@ -11,10 +11,11 @@ Push(k) == /\ op' = k /\ batch' = ""
            /\ refused' = (Len(rows) = 2)
            /\ rows' = IF refused' THEN rows ELSE rows \o k
 Drain == /\ op' = "D" /\ batch' = rows /\ rows' = "" /\ refused' = FALSE
-Next == /\ prior' = rows
+BufferStep == /\ prior' = rows
         /\ (Drain \/ \E k \in Kinds : Push(k))
         /\ PrintT("VBROW:" \o prior' \o "|" \o op' \o "|" \o rows' \o "|"
                   \o batch' \o "|" \o ToString(refused'))
+Next == BufferStep
 Spec == Init /\ [][Next]_vars
 TypeOK == op \in Kinds \cup {"D"} /\ refused \in BOOLEAN /\ Len(rows) <= 2
 Ordered == op # "D" /\ Len(prior) < 2 => ~refused /\ rows = prior \o op /\ batch = ""
