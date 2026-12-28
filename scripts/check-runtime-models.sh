@@ -818,7 +818,7 @@ check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
 check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
     's/ELSE Min(RowLeft + 1, full)/ELSE full/'
 check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
-    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/'
+    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..full/arm \\in 0..(full + 3)/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
