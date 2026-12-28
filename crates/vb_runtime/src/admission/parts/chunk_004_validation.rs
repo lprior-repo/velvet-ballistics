@@ -19,7 +19,7 @@ pub(crate) fn check_artifact_ir_version(
         vb_storage::compat::schema_version_digest(artifact.artifact_version),
         vb_storage::compat::schema_version_digest(vb_storage::compat::CURRENT_IR_VERSION),
     );
-    if decision.authorize_live_effect().is_ok() {
+    if permits_live_ir(&decision) {
         Ok(decision)
     } else {
         Err(AdmissionError::ArtifactVersionIncompatible {
@@ -28,6 +28,10 @@ pub(crate) fn check_artifact_ir_version(
             code: decision.decision_code.code(),
         })
     }
+}
+
+pub(crate) fn permits_live_ir(decision: &vb_storage::compat::CompatDecision) -> bool {
+    decision.authorize_live_effect().is_ok()
 }
 
 fn map_artifact_envelope_error(source: ArtifactEnvelopeError) -> AdmissionError {

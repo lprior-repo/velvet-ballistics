@@ -194,7 +194,7 @@ mod kani_capability_harnesses {
             },
         );
         assert_eq!(
-            decision.authorize_live_effect().is_ok(),
+            crate::admission::permits_live_ir(&decision),
             held.major == CURRENT_IR_VERSION.major
         );
     }
