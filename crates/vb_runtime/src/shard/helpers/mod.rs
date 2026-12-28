@@ -122,6 +122,8 @@ pub(crate) mod completion_fit;
 pub(crate) mod failure_route;
 pub(crate) mod gate_answer;
 pub(crate) mod gate_pause;
+pub(crate) mod run_order;
+pub(crate) mod run_place;
 pub mod retry;
 pub(crate) mod retry_rule;
 pub mod timer;

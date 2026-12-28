@@ -403,6 +403,12 @@ kernel_mutant gate_pause vb_runtime/src/shard/helpers/gate_pause.rs \
     '    guard.opened_at > guard.scheduled_at
 ' '    guard.opened_at < guard.scheduled_at
 ' 'a gate from before the action guards it'
+kernel_mutant run_place vb_runtime/src/shard/helpers/run_place.rs \
+    '    places.held || places.out || places.tracked
+}' '    places.held || places.tracked
+}' 'a run that is out for a step is started again'
+kernel_mutant prefix_order vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs \
+    'if !same_run || seq != seen.next ||' 'if !same_run || seq < seen.next ||' 'a gap in the first rows is passed over'
 kernel_mutant grant_route vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
     '(Authority::Gate, true) => Check::Approval' '(Authority::Gate, true) => Check::NoGate' 'the approval of a gate is not looked up'
 kernel_mutant grant_route vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
@@ -413,6 +419,8 @@ kernel_mutant grant_route vb_runtime/src/runtime/registered_executor/gate_author
         Effect::Nothing => Some(waits),
     }
 }' 'a call that ended still waits'
+kernel_mutant run_order vb_runtime/src/shard/helpers/run_order.rs \
+    '!matches!(phase, Phase::AtRest)' 'matches!(phase, Phase::New)' 'a run with work left is never driven again'
 kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
     '    } else if own_rule {' '    } else if !own_rule {' 'a retry with a check starts with its failure'
 kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
@@ -584,8 +592,14 @@ caller_mutant vb_runtime/src/shard/lifecycle/gate_submission.rs 'self.pending_as
     require_gate_may_open 'an open question is not seen'
 caller_mutant vb_runtime/src/shard/lifecycle/gate_recovery.rs 'attempt: open.gate.binding.attempt' 'attempt: ticket.run_attempt' \
     all_guard 'a gate of an earlier attempt is opened again'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/run_admission.rs 'ended: self.terminal_runs_contains(run),' 'ended: false,' \
+    run_places 'the number of an ended run is taken again'
+caller_mutant vb_runtime/src/shard/lifecycle/owned_activation/prefix/events.rs 'event_run == run' 'true' \
+    read_row 'a row of another run is read as this one'
 caller_mutant vb_runtime/src/runtime/registered_executor/gate_authority.rs 'is_only(first.is_some(), rows.next().is_some())' 'is_only(first.is_some(), false)' \
     only 'two approvals count as one'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_006.rs 'Some(RuntimeState::Running) => Phase::Unfinished,' '' \
+    run_phase 'a run that was cut short is left standing'
 caller_mutant vb_runtime/src/shard/helpers/retry.rs 'rule_of(node.retry.is_some(), followed_by_check)' 'rule_of(true, followed_by_check)' \
     rule_of_step 'every failure may be tried again'
 caller_mutant vb_runtime/src/shard/fixed_timers.rs 'may_set(self.get(run).is_some(), self.len, capacity, places)' 'may_set(false, self.len, capacity, places)' \

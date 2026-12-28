@@ -33,7 +33,7 @@ impl Runtime {
         let owner_index = self
             .shards
             .iter()
-            .position(|shard| shard.run_state_contains(run) || shard.terminal_runs_contains(run));
+            .position(|shard| shard.has_or_had_run(run));
         let owner_index = match owner_index {
             Some(index) => index,
             None => self
@@ -63,17 +63,14 @@ impl Runtime {
     fn shard_for_run(&self, run: RunId) -> Result<&Shard, RuntimeError> {
         let home_index = self.shard_index(run);
         if let Some(shard) = self.shards.get(home_index)
-            && (shard.run_state_contains(run) || shard.terminal_runs_contains(run))
+            && shard.has_or_had_run(run)
         {
             return Ok(shard);
         }
         self.shards
             .iter()
             .enumerate()
-            .find(|(idx, shard)| {
-                *idx != home_index
-                    && (shard.run_state_contains(run) || shard.terminal_runs_contains(run))
-            })
+            .find(|(idx, shard)| *idx != home_index && shard.has_or_had_run(run))
             .map(|(_, shard)| shard)
             .ok_or(RuntimeError::RunNotFound)
     }
@@ -82,15 +79,13 @@ impl Runtime {
         let home_index = self.shard_index(run);
         let owner_index = {
             if let Some(shard) = self.shards.get(home_index)
-                && (shard.run_state_contains(run) || shard.terminal_runs_contains(run))
+                && shard.has_or_had_run(run)
             {
                 home_index
             } else {
                 self.shards
                     .iter()
-                    .position(|shard| {
-                        shard.run_state_contains(run) || shard.terminal_runs_contains(run)
-                    })
+                    .position(|shard| shard.has_or_had_run(run))
                     .ok_or(RuntimeError::RunNotFound)?
             }
         };

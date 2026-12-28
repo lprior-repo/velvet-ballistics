@@ -320,9 +320,18 @@ verify_kernel gate_answer vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel gate_pause vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_pause.rs \
     gate_pause::may_open gate_pause::guards gate_pause::may_restore hold an_old_gate_guards_nothing
+verify_kernel run_place vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/run_place.rs \
+    run_place::is_live run_place::is_free run_place::belongs_here live route
+verify_kernel prefix_order vb_runtime/src/shard/lifecycle/owned_activation/prefix.rs \
+    vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs \
+    order::may_stand order::read order::start order::has_origin count row parse
 verify_kernel grant_route vb_runtime/src/runtime/registered_executor/gate_authority.rs \
     vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
     grant_route::check_for grant_route::is_only grant_route::waits_after only dispatch waiting_call
+verify_kernel run_order vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/run_order.rs \
+    run_order::is_ready pick wait_in_line a_run_at_rest_is_left_alone
 verify_kernel retry_rule vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/retry_rule.rs \
     retry_rule::rule_of retry_rule::allows_retry retry_rule::start retry_rule::raised retry_rule::may_wait start_retries schedule a_retry_has_a_limit

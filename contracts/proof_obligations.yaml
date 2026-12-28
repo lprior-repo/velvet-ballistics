@@ -1274,10 +1274,25 @@ verus_registry:
     verus: verification/verus/gate_pause.rs
     production: crates/vb_runtime/src/shard/helpers/gate_pause.rs
 
+  - id: PO-VERUS-137
+    description: "A run number is charged once for each life, never while an earlier life is still owned, and the charge is given back only when no table has the run"
+    verus: verification/verus/run_place.rs
+    production: crates/vb_runtime/src/shard/helpers/run_place.rs
+
+  - id: PO-VERUS-139
+    description: "A run is activated only from an acceptance, one admission and at most one row of each other kind, numbered from zero without a gap, with a time origin exactly when its budget needs one"
+    verus: verification/verus/prefix_order.rs
+    production: crates/vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs
+
   - id: PO-VERUS-140
     description: "An action that has a gate runs only on a grant of that gate, with its approval shown and in the journal exactly once"
     verus: verification/verus/grant_route.rs
     production: crates/vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs
+
+  - id: PO-VERUS-141
+    description: "A run that has work is driven after at most as many turns as runs stand before it, whatever the other runs do, and a run at rest is not driven"
+    verus: verification/verus/run_order.rs
+    production: crates/vb_runtime/src/shard/helpers/run_order.rs
 
   - id: PO-VERUS-142
     description: "Every retry has a limit that can be read and starts in exactly one way: with its failure, after its timer or through its retry check"
