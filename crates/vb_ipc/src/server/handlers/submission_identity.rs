@@ -7,18 +7,32 @@ use vstd::prelude::*;
     ok == (resolved@ =~= requested@),
 ))]
 pub(crate) const fn matches_digest(resolved: &[u8; 32], requested: &[u8; 32]) -> bool {
-    let mut i = 0usize;
+    let mut left: &[u8] = resolved;
+    let mut right: &[u8] = requested;
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         invariant
-            i <= 32,
-            forall|j: int| 0 <= j < i ==> resolved@[j] == requested@[j],
-        decreases 32 - i,
+            left.len() == right.len(),
+            (left@ =~= right@) == (resolved@ =~= requested@),
+        decreases left.len(),
     ))]
-    while i < 32 {
-        if resolved[i] != requested[i] {
-            return false;
+    while !left.is_empty() {
+        match (left.split_first(), right.split_first()) {
+            (Some((a, x)), Some((b, y))) if *a == *b => {
+                #[cfg(verus_keep_ghost)]
+                vstd::prelude::proof! {
+                    if x@ == y@ {
+                        assert forall|k: int| 0 <= k < left.len() implies left@[k] == right@[k] by {
+                            if k > 0 { assert(x@[k - 1] == y@[k - 1]); }
+                        }
+                        assert(left@ =~= right@);
+                    }
+                    if left@ == right@ { assert(x@ =~= y@); }
+                }
+                left = x;
+                right = y;
+            }
+            _ => return false,
         }
-        i += 1;
     }
     true
 }
