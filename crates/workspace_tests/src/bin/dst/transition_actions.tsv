@@ -14,6 +14,7 @@ DeliverySettlement	Deliver
 DriveBudget	Consume
 DriveCommit	Drive
 EmergencyDeny	Answer
+EmptyTerminal	Commit
 EndedRuns	End
 FailureRouting	Step
 FrameSlots	Step
@@ -45,6 +46,7 @@ RetryAttemptRecovery	Recover
 RetryGrant	AuthorizeRetry
 RunIsolation	Send
 RunLifetime	Tick
+RunSlots	CheckOut
 ScalarDrive	Transition
 ShardOwnership	AssignShard
 ShardScheduler	NormalTick
