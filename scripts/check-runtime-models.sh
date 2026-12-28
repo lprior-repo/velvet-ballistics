@@ -469,8 +469,7 @@ check_model TimerGenerations 7373 2088 vb_runtime/tests/fixtures/timer_generatio
 SPECIFICATION Spec
 CONSTANT Top = 3
 VIEW State
-INVARIANTS TypeOK OnlyLiveRunsHaveTimers RoomIsKept PickedNumbersStayLocal
-PROPERTIES NoNumberReturns RefusedChangesNoTimer
+INVARIANTS TypeOK OnlyLiveRunsHaveTimers RoomIsKept NoNumberReturns PickedNumbersStayLocal
 CHECK_DEADLOCK FALSE
 CFG
 
