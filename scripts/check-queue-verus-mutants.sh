@@ -661,7 +661,7 @@ caller_mutant vb_runtime/src/recovery/readers/admission.rs 'admission_kernel::is
 caller_mutant vb_runtime/src/runtime/recovery_product/immediate_retry.rs 'return Row::Bystander;' \
     'return Row::Other;' row 'a resume row hides the retry'
 caller_mutant vb_runtime/src/recovery/full/pending/rows.rs 'same: before == Some(&Entry::Out(*ticket)),' 'same: true,' \
-    push 'every ticket is the one that is out'
+    reading 'every ticket is the one that is out'
 caller_mutant vb_runtime/src/recovery/full/suspension_rows.rs 'schedule_kernel::still_counts(*names, seq)' \
     'schedule_kernel::still_counts(*names, u64::MAX)' drop_deadlines 'the deadline of the open wait is dropped'
 caller_mutant vb_runtime/src/runtime/retry_recovery/timer_rows.rs 'JournalEvent::RetryCheckpoint { .. } => Row::Checkpoint,' \

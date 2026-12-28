@@ -11,9 +11,11 @@ mod run_rows;
 use run_rows::{RunFacts, RunRows};
 #[path = "recovery_product/recovery_fold.rs"]
 mod recovery_fold;
+#[path = "recovery_product/run_image.rs"]
+mod run_image;
 #[path = "recovery_product/stored_rows.rs"]
 mod stored_rows;
-pub use recovery_fold::RunImage;
+pub use run_image::RunImage;
 use retried_run::RetriedRun;
 use crate::recovery::readers::{AdmissionRows, RowsRead, read};
 
@@ -232,8 +234,7 @@ impl Runtime {
         retained_inputs: crate::recovery::RecoveredRetainedInputs,
         replayed: Option<RuntimeResult<RecoveredSeedEvidence>>,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
-        rows.abi.verdict()?;
-        let retried = rows.retried.prove()?;
+        let retried = rows.retried_run()?;
         prefix.timer_rows_replayed = replayed.is_some()
             || Self::replay_rows_before_timer(
                 &prefix,
@@ -244,20 +245,22 @@ impl Runtime {
             )?;
         let source = match self.retry_timer_recovery_product(run, &prefix, &rows, recovered)? {
             retry_recovery::TimerRecovery::Product(product) => return Ok(product),
-            timer => SeedSource::after(timer, retried.as_ref()),
+            timer => SeedSource::after(timer, retried.as_ref(), replayed),
         };
-        rows.immediate.validate(&recovered.workflow)?;
-        rows.run_attempts
-            .validate(&recovered.workflow, &retained_inputs)?;
-        let evidence = match replayed {
-            Some(replayed) => RecoveredSeedEvidence {
-                run_attempt: retried
-                    .as_ref()
-                    .map_or(NonZeroU16::MIN, RetriedRun::attempt),
-                ..replayed?
-            },
-            None => source.evidence(&prefix.events, &recovered.workflow, &retained_inputs)?,
-        };
+        rows.validate_attempts(&recovered.workflow, &retained_inputs)?;
+        let evidence = source.evidence(&prefix.events, &recovered.workflow, &retained_inputs)?;
+        self.product_from_evidence(run, prefix, rows, recovered, retained_inputs, evidence)
+    }
+
+    fn product_from_evidence(
+        &self,
+        run: RunId,
+        prefix: RecoveryPrefixEvidence,
+        rows: RunRows,
+        recovered: &RecoveryArtifactWorkflow,
+        retained_inputs: crate::recovery::RecoveredRetainedInputs,
+        evidence: RecoveredSeedEvidence,
+    ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let (evidence, boundary) =
             Self::recovered_boundary(evidence, &rows, &recovered.workflow)?;
         self.validate_registered_recovery(&recovered.artifact, boundary)?;
@@ -312,16 +315,25 @@ impl Runtime {
 }
 
 /// What a live run's state is recovered from.
-#[derive(Clone, Copy)]
 enum SeedSource<'a> {
     Any,
     /// The step of this ticket ran before, so only a replay may dispatch it.
     Owned(vb_core::ActionTicket),
     Retried(&'a RetriedRun),
+    /// A replay of all rows that ran beside their readers, and the attempt that it reached.
+    Beside(Box<RuntimeResult<RecoveredSeedEvidence>>, NonZeroU16),
 }
 
 impl<'a> SeedSource<'a> {
-    fn after(timer: retry_recovery::TimerRecovery, retried: Option<&'a RetriedRun>) -> Self {
+    fn after(
+        timer: retry_recovery::TimerRecovery,
+        retried: Option<&'a RetriedRun>,
+        replayed: Option<RuntimeResult<RecoveredSeedEvidence>>,
+    ) -> Self {
+        if let Some(replayed) = replayed {
+            let attempt = retried.map_or(NonZeroU16::MIN, RetriedRun::attempt);
+            return Self::Beside(Box::new(replayed), attempt);
+        }
         match (retried, timer) {
             (Some(retried), _) => Self::Retried(retried),
             (None, retry_recovery::TimerRecovery::LaterInvocation(ticket)) => Self::Owned(ticket),
@@ -338,6 +350,10 @@ impl<'a> SeedSource<'a> {
         match self {
             Self::Any => Runtime::recover_seed_evidence(events, workflow, inputs),
             Self::Retried(run) => run.replay(events, workflow, inputs),
+            Self::Beside(replayed, run_attempt) => Ok(RecoveredSeedEvidence {
+                run_attempt,
+                ..(*replayed)?
+            }),
             Self::Owned(ticket) => Runtime::recover_owned_seed_evidence(events, workflow, inputs)?
                 .ok_or_else(|| RuntimeError::Recovery {
                     error: vb_storage::recovery::RecoveryError::NonIdempotentActionBlocked {

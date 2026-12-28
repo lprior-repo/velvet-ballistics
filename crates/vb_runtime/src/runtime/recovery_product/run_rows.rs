@@ -74,6 +74,21 @@ impl Default for RunRows {
 }
 
 impl RunRows {
+    /// Nothing for a run in its first attempt.
+    pub(super) fn retried_run(&self) -> RuntimeResult<Option<RetriedRun>> {
+        self.abi.verdict()?;
+        self.retried.prove()
+    }
+
+    pub(super) fn validate_attempts(
+        &self,
+        workflow: &CompiledWorkflow,
+        inputs: &crate::recovery::RecoveredRetainedInputs,
+    ) -> RuntimeResult<()> {
+        self.immediate.validate(workflow)?;
+        self.run_attempts.validate(workflow, inputs)
+    }
+
     pub(super) fn read(events: &[JournalEvent], facts: &RunFacts<'_>) -> Self {
         let mut rows = Self::default();
         for event in events {

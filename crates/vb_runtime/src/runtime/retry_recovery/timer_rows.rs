@@ -1,6 +1,7 @@
 use super::timer_kernel::{self, Row, Tail};
 use super::validation::{ScheduledRetryAction, prove_timer, replace_schedule, scheduled_action};
 use super::*;
+use crate::recovery::image::ImageRefusal;
 
 /// The latest retry timer of the run attempt that is under way, and the rows behind it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -35,6 +36,15 @@ pub(super) struct OpenTimer {
     pub(super) step: vb_core::StepIdx,
     pub(super) timer: RetryTimerV1,
     pub(super) checkpoint: RunCheckpointV1,
+}
+
+impl OpenTimer {
+    pub(super) const fn schedule(&self) -> super::RetryTimerSchedule<'_> {
+        super::RetryTimerSchedule {
+            step: self.step,
+            timer: &self.timer,
+        }
+    }
 }
 
 /// The action failure in the last row.
@@ -77,16 +87,20 @@ impl RetryTimerRows {
         })
     }
 
-    pub(in crate::runtime) fn from_stored(stored: StoredRetryTimer) -> Option<Self> {
+    pub(in crate::runtime) fn from_stored(stored: StoredRetryTimer) -> Result<Self, ImageRefusal> {
         let proof = match stored.open {
             Some((step, timer)) => TimerProof::Open(Box::new(OpenTimer {
                 step,
-                checkpoint: postcard::from_bytes(&timer.checkpoint).ok()?,
+                checkpoint: postcard::from_bytes(&timer.checkpoint).map_err(|_| {
+                    ImageRefusal::Body {
+                        part: "retry timer checkpoint",
+                    }
+                })?,
                 timer,
             })),
             None => TimerProof::Resolved,
         };
-        Some(Self {
+        Ok(Self {
             tail: stored.tail,
             timer: stored.failed.map(|failed| TimerRow { failed, proof }),
             rows: stored.rows,

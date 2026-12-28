@@ -3,8 +3,7 @@ use crate::recovery::readers::{CollectRows, JournalBytes, RowReader, RunTenant};
 use crate::run_checkpoint::RunCheckpointV1;
 use crate::runtime::retry_recovery::checkpoint_place::{Claim, Record};
 use std::num::NonZeroU16;
-use vb_storage::JournalEvent;
-use vb_storage::recovery::complete_scalar::RetryRewindPoint;
+use vb_storage::{JournalEvent, recovery::complete_scalar::RetryRewindPoint};
 
 /// A run that an operator retried, with every attempt in its history shown to
 /// start from the durable checkpoint that authorised it.

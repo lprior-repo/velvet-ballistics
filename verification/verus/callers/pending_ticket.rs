@@ -18,15 +18,19 @@ impl PendingTickets {
         let effect =
             pending_action_event_effect(run, &of, row, workflow, expected_action_abi_digests);
         let before = self.0.get(&key);
-        let row = match &effect {
-            Err(_) => Row::Invalid,
-            Ok(PendingActionEventEffect::Scheduled(ticket)) => Row::Scheduled {
-                same: before == Some(&Entry::Out(*ticket)),
-            },
-            Ok(PendingActionEventEffect::Resolved) => Row::Resolved,
-            Ok(PendingActionEventEffect::Irrelevant) => return,
-        };
-        match (held_kernel::after(held(before), row), effect) {
+        if let Some(row) = reading(before, &effect) {
+            let now = held_kernel::after(held(before), row);
+            self.settle(key, now, effect);
+        }
+    }
+
+    fn settle(
+        &mut self,
+        key: (StepIdx, ActionId),
+        now: Held,
+        effect: RuntimeResult<PendingActionEventEffect>,
+    ) {
+        match (now, effect) {
             (Held::Nothing, _) => {
                 self.0.remove(&key);
             }
@@ -65,6 +69,20 @@ impl PendingTickets {
         }
     }
 
+}
+
+fn reading(
+    before: Option<&Entry>,
+    effect: &RuntimeResult<PendingActionEventEffect>,
+) -> Option<Row> {
+    match effect {
+        Err(_) => Some(Row::Invalid),
+        Ok(PendingActionEventEffect::Scheduled(ticket)) => Some(Row::Scheduled {
+            same: before == Some(&Entry::Out(*ticket)),
+        }),
+        Ok(PendingActionEventEffect::Resolved) => Some(Row::Resolved),
+        Ok(PendingActionEventEffect::Irrelevant) => None,
+    }
 }
 
 const fn held(entry: Option<&Entry>) -> Held {

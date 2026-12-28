@@ -3,7 +3,8 @@
 // rows says. Compared is the whole recovery command.
 
 use crate::recovery::image::{self, ImageRefusal};
-use crate::runtime::recovery_fold::{HeadRows, RecoveryFold, RunImage, RunKnowledge};
+use crate::runtime::recovery_fold::{RecoveryFold, RunKnowledge};
+use crate::runtime::run_image::{HeadRows, RunImage};
 use crate::shard::types::RecoverRunCommand;
 
 /// A recovery command, or how the run ended, or why there is none.
@@ -74,14 +75,11 @@ impl Story {
 
 /// Fails with the lines that differ. A whole command is too long to read.
 fn same<T: PartialEq + std::fmt::Debug>(left: &T, right: &T, place: &str) {
-    if left == right {
-        return;
-    }
-    let (left, right) = (format!("{left:#?}"), format!("{right:#?}"));
-    let lines = left.lines().zip(right.lines());
+    let (left_text, right_text) = (format!("{left:#?}"), format!("{right:#?}"));
+    let lines = left_text.lines().zip(right_text.lines());
     let differ = lines.filter(|(left, right)| left != right).take(6);
     let differ: Vec<_> = differ.map(|(l, r)| (l.trim(), r.trim())).collect();
-    panic!("{place}: {differ:?}");
+    assert!(left == right, "{place}: {differ:?}");
 }
 
 /// Where a fold says less than a recovery from all rows: the journal ends in the middle of
@@ -269,6 +267,11 @@ fn an_image_of_another_run_or_plan_is_refused() -> Check {
 
 /// The bytes of three images. If this fails and the format did not change on purpose, old
 /// images would be misread. If it did, raise `FORMAT`; `VB_WRITE_FIXTURES` writes the file.
+const IMAGES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/checkpoint/images.txt"
+);
+
 #[test]
 fn the_bytes_of_an_image_stay_as_they_are() -> Check {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
@@ -285,14 +288,9 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
         writeln!(found, "{name} {hex}")?;
     }
     if std::env::var_os("VB_WRITE_FIXTURES").is_some() {
-        let file = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/checkpoint/images.txt"
-        );
-        std::fs::write(file, &found)?;
-        return Ok(());
+        std::fs::write(IMAGES, &found)?;
     }
-    let golden = include_str!("../../tests/fixtures/checkpoint/images.txt");
+    let golden = std::fs::read_to_string(IMAGES)?;
     assert!(found == golden, "the bytes of an image changed");
     Ok(())
 }
@@ -302,7 +300,7 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
 /// ignored.
 const REVIEWED_RULES: (u32, &str) = (
     1,
-    "62a0b9389f61794f84becef68807e232cae68fff0b341d86473dc6f03192f674",
+    "63404c6a9aa520eb51fd393d2c34488c75d2103f5ada01cc40130814f2246681",
 );
 
 fn rule_sources(path: &std::path::Path, found: &mut Vec<std::path::PathBuf>) -> Check {

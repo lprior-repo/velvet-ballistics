@@ -1,4 +1,5 @@
 use super::*;
+use crate::recovery::image::ImageRefusal;
 use crate::primitives::collect::CollectStatesCheckpointV1;
 use crate::recovery::readers::{
     ActionAttempts, BoundGateRows, CollectRows, GateRows, HighestToken, IssuedActions,
@@ -61,15 +62,16 @@ impl RunRows {
         })
     }
 
-    pub(super) fn from_stored(stored: StoredRunRows) -> Option<Self> {
-        Some(Self {
+    pub(super) fn from_stored(stored: StoredRunRows) -> Result<Self, ImageRefusal> {
+        Ok(Self {
             abi: crate::recovery::ActionAbiRows::default(),
             tenant: stored.tenant,
             bytes: stored.bytes,
             token: stored.token,
             issued: stored.issued,
             action_attempts: stored.action_attempts,
-            collect: CollectRows::from_stored(stored.collect)?,
+            collect: CollectRows::from_stored(stored.collect)
+                .ok_or(ImageRefusal::Body { part: "collect" })?,
             gates: GateRows::from_stored(stored.gates),
             bound_gates: BoundGateRows::from_stored(stored.bound_gates),
             run_attempts: stored.run_attempts,

@@ -212,13 +212,14 @@ fn recovery_answers_every_cut_and_every_damage_as_recorded() -> Check {
     for answer in answers {
         found.push_str(&answer?);
     }
+    let mut expected = RECORDED.to_owned();
     if let Some(path) = std::env::var_os("VB_RECORD") {
-        std::fs::write(path, &found)?;
-        return Ok(());
+        std::fs::write(&path, &found)?;
+        expected = std::fs::read_to_string(path)?;
     }
-    for (line, (found, recorded)) in found.lines().zip(RECORDED.lines()).enumerate() {
+    for (line, (found, recorded)) in found.lines().zip(expected.lines()).enumerate() {
         assert_eq!(found, recorded, "line {}", line + 1);
     }
-    assert_eq!(found.lines().count(), RECORDED.lines().count());
+    assert_eq!(found.lines().count(), expected.lines().count());
     Ok(())
 }

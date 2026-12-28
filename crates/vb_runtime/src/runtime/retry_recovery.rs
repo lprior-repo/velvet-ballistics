@@ -96,15 +96,24 @@ impl Runtime {
             TimerProof::Resolved => return rows.timer.behind_resolved(*failed),
             TimerProof::Open(open) => open,
         };
-        let OpenTimer {
-            step,
-            timer,
-            checkpoint,
-        } = open.as_ref();
-        let schedule = RetryTimerSchedule { step: *step, timer };
-        let mut checkpoint = checkpoint.clone();
-        let Some(boundary) =
-            self.retry_timer_boundary(&rows.timer.rows, schedule, recovered, &mut checkpoint)?
+        self.open_timer_recovery(run, prefix, rows, recovered, open)
+    }
+
+    fn open_timer_recovery(
+        &self,
+        run: RunId,
+        prefix: &RecoveryPrefixEvidence,
+        rows: &RunRows,
+        recovered: &RecoveryArtifactWorkflow,
+        open: &OpenTimer,
+    ) -> RuntimeResult<TimerRecovery> {
+        let mut checkpoint = open.checkpoint.clone();
+        let Some(boundary) = self.retry_timer_boundary(
+            &rows.timer.rows,
+            open.schedule(),
+            recovered,
+            &mut checkpoint,
+        )?
         else {
             return Ok(TimerRecovery::NoBoundary);
         };
@@ -112,21 +121,8 @@ impl Runtime {
         {
             return Ok(TimerRecovery::Product(refusal));
         }
-        let restored = retry_timer_state(rows, checkpoint)?;
-        let summary = retry_checkpoint_summary(prefix, rows, &recovered.workflow)?;
-        let context = RetryTimerProductContext {
-            run,
-            prefix,
-            rows,
-            boundary,
-            restored,
-            summary,
-        };
-        Ok(TimerRecovery::Product(
-            crate::recovery::RuntimeRecoveryProduct::resumable(
-                crate::recovery::ResumableRecoveryProduct::new(retry_timer_parts(context)?),
-            ),
-        ))
+        let place = (run, prefix, boundary);
+        resumable_timer(place, rows, checkpoint, &recovered.workflow)
     }
 
     fn retry_accounting_refusal(
@@ -222,17 +218,36 @@ fn retry_timer_state(
     })
 }
 
+fn resumable_timer(
+    (run, prefix, boundary): (RunId, &RecoveryPrefixEvidence, RecoveredRunBoundary),
+    rows: &RunRows,
+    checkpoint: RunCheckpointV1,
+    workflow: &CompiledWorkflow,
+) -> RuntimeResult<TimerRecovery> {
+    let context = RetryTimerProductContext {
+        run,
+        prefix,
+        rows,
+        boundary,
+        restored: retry_timer_state(rows, checkpoint)?,
+        summary: retry_checkpoint_summary(prefix, rows, workflow)?,
+    };
+    let product = crate::recovery::ResumableRecoveryProduct::new(retry_timer_parts(context)?);
+    Ok(TimerRecovery::Product(
+        crate::recovery::RuntimeRecoveryProduct::resumable(product),
+    ))
+}
+
 fn retry_timer_parts(
     context: RetryTimerProductContext<'_>,
 ) -> RuntimeResult<ResumableRecoveryParts> {
-    let RetryTimerProductContext { prefix, rows, .. } = context;
     Ok(ResumableRecoveryParts {
         run: context.run,
         summary: context.summary,
         frame: context.restored.frame,
-        artifact_digest: prefix.admission.artifact_digest(),
-        workflow_digest: prefix.workflow_digest,
-        next_seq: prefix.next_seq,
+        artifact_digest: context.prefix.admission.artifact_digest(),
+        workflow_digest: context.prefix.workflow_digest,
+        next_seq: context.prefix.next_seq,
         collect_states: context.restored.collect_states,
         boundary: context.boundary,
         run_attempt: context.restored.checkpoint.run_attempt,
@@ -240,13 +255,13 @@ fn retry_timer_parts(
         restored_store: None,
         open_gates: context.restored.open_gates,
         bound_open_gates: context.restored.bound_open_gates,
-        admission: prefix.admission.clone(),
-        run_started_millis: prefix.run_started_millis,
+        admission: context.prefix.admission.clone(),
+        run_started_millis: context.prefix.run_started_millis,
         recovered_action_attempts: None,
-        recovered_journal_bytes_written: Some(rows.bytes.total()?),
-        recovered_issued: rows.issued.count(),
-        recovered_tenant: rows.tenant.tenant(),
-        recovered_fencing_token: Some(rows.token.token()),
+        recovered_journal_bytes_written: Some(context.rows.bytes.total()?),
+        recovered_issued: context.rows.issued.count(),
+        recovered_tenant: context.rows.tenant.tenant(),
+        recovered_fencing_token: Some(context.rows.token.token()),
     })
 }
 

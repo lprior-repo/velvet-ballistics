@@ -38,15 +38,19 @@ impl PendingTickets {
         let effect =
             pending_action_event_effect(run, &of, row, workflow, expected_action_abi_digests);
         let before = self.0.get(&key);
-        let row = match &effect {
-            Err(_) => Row::Invalid,
-            Ok(PendingActionEventEffect::Scheduled(ticket)) => Row::Scheduled {
-                same: before == Some(&Entry::Out(*ticket)),
-            },
-            Ok(PendingActionEventEffect::Resolved) => Row::Resolved,
-            Ok(PendingActionEventEffect::Irrelevant) => return,
-        };
-        match (held_kernel::after(held(before), row), effect) {
+        if let Some(row) = reading(before, &effect) {
+            let now = held_kernel::after(held(before), row);
+            self.settle(key, now, effect);
+        }
+    }
+
+    fn settle(
+        &mut self,
+        key: (StepIdx, ActionId),
+        now: Held,
+        effect: RuntimeResult<PendingActionEventEffect>,
+    ) {
+        match (now, effect) {
             (Held::Nothing, _) => {
                 self.0.remove(&key);
             }
@@ -101,6 +105,21 @@ impl PendingTickets {
             Some(Entry::Refused(refusal)) => Err(refusal.clone()),
             None => Err(cannot_resume_error("pending_actions")),
         }
+    }
+}
+
+/// What the row means for the ticket of its action, if anything.
+fn reading(
+    before: Option<&Entry>,
+    effect: &RuntimeResult<PendingActionEventEffect>,
+) -> Option<Row> {
+    match effect {
+        Err(_) => Some(Row::Invalid),
+        Ok(PendingActionEventEffect::Scheduled(ticket)) => Some(Row::Scheduled {
+            same: before == Some(&Entry::Out(*ticket)),
+        }),
+        Ok(PendingActionEventEffect::Resolved) => Some(Row::Resolved),
+        Ok(PendingActionEventEffect::Irrelevant) => None,
     }
 }
 

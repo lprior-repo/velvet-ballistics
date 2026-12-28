@@ -45,17 +45,8 @@ fn validate_checkpoint_binding(
     checkpoint: &RunCheckpointV1,
     facts: &CheckpointFacts<'_>,
 ) -> RuntimeResult<()> {
-    let JournalEvent::RetryTimerScheduled {
-        run,
-        seq,
-        step,
-        attempt,
-        ..
-    } = row
-    else {
-        return Err(invalid("event shape"));
-    };
-    if *run != facts.run.run {
+    let (run, place) = timer_place(row)?;
+    if run != facts.run.run {
         return Err(invalid("event run mismatch"));
     }
     let admission = checkpoint
@@ -63,13 +54,22 @@ fn validate_checkpoint_binding(
         .as_ref()
         .ok_or_else(|| invalid("admission missing"))?;
     validate_checkpoint_admission(admission, facts)?;
-    validate_checkpoint_schedule(
-        checkpoint,
-        *run,
-        (*seq, *step, *attempt),
-        timer,
-        &facts.run.recovered.workflow,
-    )
+    validate_checkpoint_schedule(checkpoint, run, place, timer, &facts.run.recovered.workflow)
+}
+
+fn timer_place(
+    row: &JournalEvent,
+) -> RuntimeResult<(RunId, (vb_storage::EventSeq, vb_core::StepIdx, u16))> {
+    match row {
+        JournalEvent::RetryTimerScheduled {
+            run,
+            seq,
+            step,
+            attempt,
+            ..
+        } => Ok((*run, (*seq, *step, *attempt))),
+        _ => Err(invalid("event shape")),
+    }
 }
 
 pub(super) fn validate_checkpoint_admission(
