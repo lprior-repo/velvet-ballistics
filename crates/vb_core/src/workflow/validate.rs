@@ -154,6 +154,7 @@ fn validate_node(
     parts: &WorkflowParts,
     first_start: Option<StepIdx>,
 ) -> Result<(), WorkflowError> {
+    validate_finishability(node)?;
     validate_node_common(node, parts)?;
     if super::concurrent_ownership::is_start(&node.kind) {
         super::concurrent_pair::validate_concurrent_pair(parts, node.id)?;
@@ -169,6 +170,22 @@ fn validate_node(
     validate_reduce_branch_targets(node)?;
     validate_for_each_next_targets(node)?;
     local_resources::validate(&node.kind, &parts.resource_contract)
+}
+
+fn validate_finishability(node: &CompiledNode) -> Result<(), WorkflowError> {
+    let missing_output = matches!(
+        node.kind,
+        CompiledNodeKind::Copy { .. } | CompiledNodeKind::Do { .. }
+    ) && node.output.slot().is_none();
+    let missing_next = matches!(
+        node.kind,
+        CompiledNodeKind::Do { .. } | CompiledNodeKind::Nop
+    ) && node.routing.next.step().is_none();
+    if missing_output || missing_next {
+        Err(WorkflowError::UnfinishableNode { step: node.id })
+    } else {
+        Ok(())
+    }
 }
 
 fn validate_reduce_branch_targets(node: &CompiledNode) -> Result<(), WorkflowError> {

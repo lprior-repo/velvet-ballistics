@@ -66,6 +66,8 @@ pub enum WorkflowError {
     EmptyBranchTable,
     #[error("node {step:?} is not reachable from the entry step")]
     UnreachableNode { step: StepIdx },
+    #[error("node {step:?} cannot finish because it lacks required output or continuation")]
+    UnfinishableNode { step: StepIdx },
     #[error("backward edge from {from:?} to {to:?}")]
     BackwardEdge { from: StepIdx, to: StepIdx },
 
