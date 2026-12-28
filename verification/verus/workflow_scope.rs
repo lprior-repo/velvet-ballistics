@@ -23,4 +23,22 @@ pub fn ordinary_path(a: u16, b: u16, c: u16) -> (ordinary: bool)
     !scope_policy::needs_backedge(a, b) && !scope_policy::needs_backedge(b, c)
 }
 
+// Search the body IDs of the wrappers in encounter order. A matching
+// wrapper without a slot still shadows every later wrapper.
+pub fn first_wrapper(bodies: &[u16], node: u16) -> (pos: usize)
+    ensures pos <= bodies.len(),
+        pos < bodies.len() ==> bodies@[pos as int] == node,
+        forall|j: int| 0 <= j < pos ==> bodies@[j] != node,
+{
+    let mut i = 0usize;
+    while i < bodies.len()
+        invariant i <= bodies.len(), forall|j: int| 0 <= j < i ==> bodies@[j] != node,
+        decreases bodies.len() - i,
+    {
+        if scope_policy::belongs(bodies[i], node) { return i; }
+        i += 1;
+    }
+    i
+}
+
 } // verus!

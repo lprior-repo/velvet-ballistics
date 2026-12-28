@@ -1,4 +1,4 @@
-const CALLS: [&str; 4] = ["loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported"];
+const CALLS: [&str; 5] = ["loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "loop_policy::owns"];
 
 #[path = "crates/vb_core/src/workflow/repeat_check_validate.rs"]
 mod repeat_check_validate {
@@ -136,7 +136,10 @@ fn validate_edge(
             origin == EdgeOrigin::Error,
             to > region.control,
         ),
-        (true, true) => to <= from && !owned_backedge(region, regions, node, to, origin),
+        (true, true) => {
+            super::super::scope_policy::needs_backedge(from.get(), to.get())
+                && !owned_backedge(region, regions, node, to, origin)
+        }
         (false, false) => false,
     };
     if invalid {
@@ -159,5 +162,34 @@ fn validate_recovery_support(
         });
     }
     Ok(())
+}
+fn owned_backedge(
+    outer: CompiledLoopRegion,
+    regions: &[Option<CompiledLoopRegion>],
+    node: &CompiledNode,
+    to: StepIdx,
+    origin: EdgeOrigin,
+) -> bool {
+    let expected = if matches!(node.kind, CompiledNodeKind::RepeatCheck { .. }) {
+        EdgeOrigin::Next
+    } else {
+        EdgeOrigin::Kind
+    };
+    if origin != expected {
+        return false;
+    }
+    regions
+        .get(node.id.as_usize())
+        .copied()
+        .flatten()
+        .is_some_and(|inner| {
+            super::super::loop_policy::owns(
+                outer.body.get(),
+                outer.control.get(),
+                inner.body.get(),
+                inner.control.get(),
+                to.get(),
+            )
+        })
 }
 }

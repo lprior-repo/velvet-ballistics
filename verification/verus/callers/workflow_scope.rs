@@ -239,3 +239,51 @@ fn check_join(
     Ok(())
 }
 }
+
+#[path = "crates/vb_core/src/workflow/loop_regions/edges.rs"]
+mod edges {
+fn validate_edge(
+    parts: &WorkflowParts,
+    region: CompiledLoopRegion,
+    regions: &[Option<CompiledLoopRegion>],
+    node: &CompiledNode,
+    to: StepIdx,
+    origin: EdgeOrigin,
+) -> Result<(), WorkflowError> {
+    let from = node.id;
+    let invalid = match (region.contains(from), region.contains(to)) {
+        (false, true) => !super::super::loop_policy::enters(
+            origin == EdgeOrigin::Kind,
+            from == region.start,
+            to == region.body,
+        ),
+        (true, false) => !super::super::loop_policy::exits(
+            to == region.done,
+            is_finish(parts, to),
+            origin == EdgeOrigin::Error,
+            to > region.control,
+        ),
+        (true, true) => {
+            super::super::scope_policy::needs_backedge(from.get(), to.get())
+                && !owned_backedge(region, regions, node, to, origin)
+        }
+        (false, false) => false,
+    };
+    if invalid {
+        Err(crossing(region, from, to))
+    } else {
+        Ok(())
+    }
+}
+}
+
+#[path = "crates/vb_core/src/workflow/compiled.rs"]
+mod compiled {
+pub(crate) fn resolved_error_slot(nodes: &[CompiledNode], node: &CompiledNode) -> Option<SlotIdx> {
+    node.routing.error.error_slot().or_else(|| {
+        nodes.iter().find(|candidate| {
+            matches!(candidate.kind, CompiledNodeKind::ErrorHandler { body, .. } if super::scope_policy::belongs(body.get(), node.id.get()))
+        }).and_then(|wrapper| wrapper.routing.error.error_slot())
+    })
+}
+}

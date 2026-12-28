@@ -80,7 +80,10 @@ fn validate_edge(
             origin == EdgeOrigin::Error,
             to > region.control,
         ),
-        (true, true) => to <= from && !owned_backedge(region, regions, node, to, origin),
+        (true, true) => {
+            super::super::scope_policy::needs_backedge(from.get(), to.get())
+                && !owned_backedge(region, regions, node, to, origin)
+        }
         (false, false) => false,
     };
     if invalid {
@@ -110,7 +113,13 @@ fn owned_backedge(
         .copied()
         .flatten()
         .is_some_and(|inner| {
-            inner.body == to && outer.body <= inner.body && inner.control <= outer.control
+            super::super::loop_policy::owns(
+                outer.body.get(),
+                outer.control.get(),
+                inner.body.get(),
+                inner.control.get(),
+                to.get(),
+            )
         })
 }
 

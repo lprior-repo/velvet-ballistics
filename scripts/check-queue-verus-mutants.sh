@@ -199,6 +199,7 @@ kernel_mutant workflow_peaks vb_core/src/workflow/peak_policy.rs '    acc.checke
 kernel_mutant workflow_scope vb_core/src/workflow/scope_policy.rs 'target <= origin' 'target < origin' 'unregistered_self_edge'
 kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs 'destination && !identity' 'destination || !identity' 'identity_copy'
 kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs '!identity && (destination || source)' '!identity && destination' 'lost_source'
+kernel_mutant workflow_loops vb_core/src/workflow/loop_policy.rs 'body == target && lo <= body && end <= hi' 'body == target && lo <= body' 'escaping_backedge'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \

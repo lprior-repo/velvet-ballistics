@@ -41,3 +41,11 @@ pub(super) const fn exits(done: bool, finish: bool, error: bool, later: bool) ->
 pub(super) const fn supported(inside: bool, handler: bool) -> bool {
     !(inside && handler)
 }
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (lo <= target && target == body && end <= hi),
+))]
+#[cfg_attr(flux, flux_rs::sig(fn(lo: u16, hi: u16, body: u16, end: u16, target: u16) -> bool[lo <= target && target == body && end <= hi]))]
+pub(super) const fn owns(lo: u16, hi: u16, body: u16, end: u16, target: u16) -> bool {
+    body == target && lo <= body && end <= hi
+}
