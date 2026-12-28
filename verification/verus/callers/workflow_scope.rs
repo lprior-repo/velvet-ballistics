@@ -1,4 +1,4 @@
-const CALLS: [&str; 4] = ["scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready"];
+const CALLS: [&str; 5] = ["scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready", "scope_policy::needs_backedge"];
 
 #[path = "crates/vb_core/src/workflow/concurrent/cursor.rs"]
 mod cursor {
@@ -72,6 +72,34 @@ fn covered_join(
         map.get(group_step.as_usize()) == Some(&None),
         seen.get(group_step.as_usize()).copied() == Some(true),
     ))
+}
+fn check_root_scope(
+    map: &[LaneOwner],
+    from: Option<StepIdx>,
+    target: StepIdx,
+    w: &RootWalk<'_>,
+) -> Result<(), WorkflowError> {
+    let scope = map
+        .get(target.as_usize())
+        .copied()
+        .ok_or(WorkflowError::StepOutOfBounds { step: target })?;
+    if let Some((owner, _)) = scope {
+        return Err(WorkflowError::LoopRegionCrossing {
+            control: owner,
+            from: from.map_or(target, |s| s),
+            to: target,
+        });
+    }
+    if let Some(origin) = from
+        && super::scope_policy::needs_backedge(origin.get(), target.get())
+        && !super::concurrent_backedges::known(w.legacy, &w.seen, origin, target)
+    {
+        return Err(WorkflowError::LoopRegionUnsupported {
+            control: origin,
+            step: origin,
+        });
+    }
+    Ok(())
 }
 }
 
@@ -192,5 +220,22 @@ pub(super) fn output(
         .ok_or_else(|| invalid(owner))?;
     let value = values::join_value(owner_node, successful)?;
     Ok(Some(values::parent_after_join(input, node, value)?))
+}
+}
+
+#[path = "crates/vb_core/src/workflow/concurrent/backedges.rs"]
+mod backedges {
+fn check_join(
+    parts: &WorkflowParts,
+    node: &CompiledNode,
+    owner: StepIdx,
+) -> Result<(), WorkflowError> {
+    super::concurrent_pair::validate_concurrent_pair(parts, owner)?;
+    let source = super::concurrent_pair::at(parts, owner)?;
+    let (_, join) = super::concurrent_lane_walk::entries(source)?;
+    if !super::scope_policy::belongs(join.get(), node.id.get()) {
+        return Err(WorkflowError::LoopRegionUnpaired { control: node.id });
+    }
+    Ok(())
 }
 }

@@ -16,4 +16,15 @@ pub fn protected_writes(normal: bool, error: bool, later: bool) -> (ok: bool)
 {
     secret_policy::untouched(normal, error) && secret_policy::untouched(later, false)
 }
+// Copying to a temporary leaves the source intact. A destructive join back
+// touches both endpoints, except when the two slots alias.
+pub fn round_trip(a: u16, b: u16, watch: u16) -> (writes: (bool, bool))
+    ensures writes.0 ==> writes.1,
+        writes.1 == (a != b && (watch == a || watch == b)),
+        writes.0 == (watch == b && a != b),
+{
+    (secret_policy::changes(watch == b, watch == a),
+     secret_policy::moves(a == b, watch == a, watch == b))
+}
+
 } // verus!

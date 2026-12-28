@@ -22,3 +22,17 @@ pub(super) const fn root_valid(runtime: bool, present: bool, expected: bool, sec
         !runtime
     }
 }
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (!identity && destination),
+))]
+pub(super) const fn changes(destination: bool, identity: bool) -> bool {
+    destination && !identity
+}
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == ((destination || source) && !identity),
+))]
+pub(super) const fn moves(identity: bool, destination: bool, source: bool) -> bool {
+    !identity && (destination || source)
+}

@@ -171,9 +171,9 @@ verify_kernel workflow_profile vb_core/src/workflow/mod.rs vb_core/src/workflow/
 verify_kernel workflow_source vb_core/src/workflow/mod.rs vb_core/src/workflow/source_policy.rs source_policy::accommodates source_policy::consistent source_policy::ordered ordered_names table_capacity one_declaration
 verify_kernel workflow_targets vb_core/src/workflow/mod.rs vb_core/src/workflow/target_policy.rs target_policy::available target_policy::routed target_policy::distinct continuation split fallback_only
 verify_kernel workflow_visit vb_core/src/root_bundle/graph.rs vb_core/src/root_bundle/graph/visit_policy.rs visit_policy::classify revisit
-verify_kernel workflow_scope vb_core/src/workflow/mod.rs vb_core/src/workflow/scope_policy.rs scope_policy::same_lane scope_policy::belongs scope_policy::covered scope_policy::ready same_owner join_ready
+verify_kernel workflow_scope vb_core/src/workflow/mod.rs vb_core/src/workflow/scope_policy.rs scope_policy::same_lane scope_policy::belongs scope_policy::covered scope_policy::ready same_owner join_ready scope_policy::needs_backedge ordinary_path
 verify_kernel workflow_schema vb_core/src/workflow/mod.rs vb_core/src/workflow/schema_policy.rs schema_policy::omittable schema_policy::unambiguous schema_policy::applicable default_choice keyword_chain
-verify_kernel workflow_secrets vb_core/src/workflow/mod.rs vb_core/src/workflow/secret_policy.rs secret_policy::untouched secret_policy::root_valid root_phases protected_writes
+verify_kernel workflow_secrets vb_core/src/workflow/mod.rs vb_core/src/workflow/secret_policy.rs secret_policy::untouched secret_policy::root_valid root_phases protected_writes secret_policy::changes secret_policy::moves round_trip
 verify_kernel workflow_pair vb_core/src/workflow/mod.rs vb_core/src/workflow/pair_policy.rs pair_policy::plain pair_policy::linked before_join
 verify_kernel workflow_stack vb_core/src/workflow/mod.rs vb_core/src/workflow/stack_policy.rs stack_policy::observe stack_policy::exact exact_peak
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \

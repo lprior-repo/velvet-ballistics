@@ -16,4 +16,11 @@ pub fn join_ready(root: bool, reached: bool, correct: bool) -> (out: (bool, bool
     let known = scope_policy::covered(correct, root, reached);
     (known && scope_policy::ready(true, false), known && scope_policy::ready(true, true))
 }
+// An unregistered two-hop path cannot return to, or precede, its start.
+pub fn ordinary_path(a: u16, b: u16, c: u16) -> (ordinary: bool)
+    ensures ordinary ==> a + 2 <= c && c != a,
+{
+    !scope_policy::needs_backedge(a, b) && !scope_policy::needs_backedge(b, c)
+}
+
 } // verus!

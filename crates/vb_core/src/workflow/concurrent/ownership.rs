@@ -88,7 +88,7 @@ fn check_root_scope(
         });
     }
     if let Some(origin) = from
-        && target <= origin
+        && super::scope_policy::needs_backedge(origin.get(), target.get())
         && !super::concurrent_backedges::known(w.legacy, &w.seen, origin, target)
     {
         return Err(WorkflowError::LoopRegionUnsupported {

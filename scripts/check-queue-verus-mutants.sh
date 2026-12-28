@@ -196,6 +196,9 @@ kernel_mutant workflow_stack vb_core/src/workflow/stack_policy.rs 'if high < dep
 kernel_mutant workflow_stack vb_core/src/workflow/stack_policy.rs '    required == declared' '    required <= declared' 'padded_stack'
 kernel_mutant workflow_bundle vb_core/src/root_bundle/bundle_limits.rs '    position < boundary' '    position <= boundary' 'past_arena'
 kernel_mutant workflow_peaks vb_core/src/workflow/peak_policy.rs '    acc.checked_add(extra)' '    acc.checked_sub(extra)' 'subtract_lane'
+kernel_mutant workflow_scope vb_core/src/workflow/scope_policy.rs 'target <= origin' 'target < origin' 'unregistered_self_edge'
+kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs 'destination && !identity' 'destination || !identity' 'identity_copy'
+kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs '!identity && (destination || source)' '!identity && destination' 'lost_source'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \

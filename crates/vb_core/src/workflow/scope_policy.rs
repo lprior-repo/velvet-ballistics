@@ -39,3 +39,11 @@ pub(super) const fn covered(right_join: bool, root: bool, seen: bool) -> bool {
 pub(super) const fn ready(first_success: bool, observed: bool) -> bool {
     !(first_success && !observed)
 }
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    !out == (origin + 1 <= target),
+))]
+#[cfg_attr(flux, flux_rs::sig(fn(origin: u16, target: u16) -> bool[origin >= target]))]
+pub(super) const fn needs_backedge(origin: u16, target: u16) -> bool {
+    target <= origin
+}
