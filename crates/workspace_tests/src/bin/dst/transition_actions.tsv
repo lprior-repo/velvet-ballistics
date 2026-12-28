@@ -4,9 +4,10 @@ AdmissionCommit	Flush
 AdmissionPrefix	Append1
 AskLifecycle	Answer
 AttemptTracking	ScheduleAction
+ClientAdmission	Step
 CollectDrive	Progress
 CompletionWatermark	Complete
-ConnectionLifecycle	Server
+ConnectionLifecycle	Ask
 ControlInventory	RouteStep
 CoreSignal	Step
 DelayedRetry	Tick
@@ -30,6 +31,7 @@ JournalQueue	Flush
 LaneRearm	Advance
 ListenerAccept	Accept
 LoopDrive	Step
+MemoryIngress	Step
 OwnedActivation	Service
 ParallelDrive	Step
 QueueCrash	Commit
