@@ -64,42 +64,37 @@ impl Runtime {
         Ok(owner)
     }
 
-    fn shard_for_run(&self, run: RunId) -> Result<&Shard, RuntimeError> {
-        let home_index = self.shard_index(run);
-        if let Some(shard) = self.shards.get(home_index)
-            && (shard.run_state_contains(run) || shard.terminal_runs_contains(run))
-        {
-            return Ok(shard);
+    // Prefer home even if another shard also reports the run. After a
+    // migration the first non-home owner wins. Never route an absent run.
+    pub(crate) fn owner_index<T>(
+        shards: &[T],
+        home: usize,
+        owns: impl Fn(&T) -> bool,
+    ) -> RuntimeResult<usize> {
+        if shards.get(home).is_some_and(&owns) {
+            return Ok(home);
         }
-        self.shards
+        shards
             .iter()
             .enumerate()
-            .find(|(idx, shard)| {
-                *idx != home_index
-                    && (shard.run_state_contains(run) || shard.terminal_runs_contains(run))
-            })
-            .map(|(_, shard)| shard)
+            .find(|(index, shard)| *index != home && owns(shard))
+            .map(|(index, _)| index)
             .ok_or(RuntimeError::RunNotFound)
     }
 
+    fn run_owner_index(&self, run: RunId) -> RuntimeResult<usize> {
+        Self::owner_index(&self.shards, self.shard_index(run), |shard| {
+            shard.run_state_contains(run) || shard.terminal_runs_contains(run)
+        })
+    }
+
+    fn shard_for_run(&self, run: RunId) -> Result<&Shard, RuntimeError> {
+        let owner = self.run_owner_index(run)?;
+        self.shards.get(owner).ok_or(RuntimeError::RunNotFound)
+    }
+
     fn shard_for_run_mut(&mut self, run: RunId) -> Result<&mut Shard, RuntimeError> {
-        let home_index = self.shard_index(run);
-        let owner_index = {
-            if let Some(shard) = self.shards.get(home_index)
-                && (shard.run_state_contains(run) || shard.terminal_runs_contains(run))
-            {
-                home_index
-            } else {
-                self.shards
-                    .iter()
-                    .position(|shard| {
-                        shard.run_state_contains(run) || shard.terminal_runs_contains(run)
-                    })
-                    .ok_or(RuntimeError::RunNotFound)?
-            }
-        };
-        self.shards
-            .get_mut(owner_index)
-            .ok_or(RuntimeError::RunNotFound)
+        let owner = self.run_owner_index(run)?;
+        self.shards.get_mut(owner).ok_or(RuntimeError::RunNotFound)
     }
 }
