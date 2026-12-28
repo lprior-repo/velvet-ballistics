@@ -19,15 +19,6 @@ pub(super) fn validate_owned_run_attempts(
 }
 
 fn selected_scalar_retry(events: &[JournalEvent], workflow: &CompiledWorkflow) -> bool {
-    if matches!(
-        events
-            .iter()
-            .rev()
-            .find(|event| !matches!(event, JournalEvent::RunResumed { .. })),
-        Some(JournalEvent::ActionFailedEvent { .. })
-    ) {
-        return false;
-    }
     events.iter().any(|event| matches!(event, JournalEvent::ActionScheduledTicket { ticket, .. }
         if ticket.attempt > 1 && workflow.node(ticket.step).is_some_and(|node|
             matches!(node.kind, CompiledNodeKind::Do { .. }) && node.retry.is_some_and(|policy| policy.delay_ms == 0))))

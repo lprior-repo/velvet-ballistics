@@ -12,10 +12,16 @@ impl Driver<'_> {
         if ticket.attempt <= 1 {
             return Ok(());
         }
+        let handler = self
+            .plan
+            .node(ticket.step)
+            .and_then(|node| node.routing.error.handler());
         let next = tail
             .iter()
-            .find(|event| !matches!(event, E::RunResumed { .. }));
+            .find(|event| !super::super::keeps_position(event));
         let resolved = match next {
+            // The server died before the handler wrote its first row.
+            None => handler.is_some() && self.gives_up(ticket),
             Some(E::RunFailedEvent { run, attempt, .. }) => {
                 *run == ticket.run && *attempt == ticket.run_attempt
             }
@@ -24,11 +30,7 @@ impl Driver<'_> {
             }) => {
                 *run == ticket.run
                     && *attempt == ticket.run_attempt
-                    && self
-                        .plan
-                        .node(ticket.step)
-                        .and_then(|node| node.routing.error.handler())
-                        == Some(*step)
+                    && handler == Some(*step)
             }
             _ => false,
         };
@@ -40,6 +42,17 @@ impl Driver<'_> {
                 "action failure outcome evidence missing",
             ))
         }
+    }
+
+    /// A retry without a delay is decided in the batch of its failure. A journal that
+    /// ends behind the failure of an older release may still owe that decision.
+    fn gives_up(&self, ticket: ActionTicket) -> bool {
+        self.plan.node(ticket.step).is_some_and(|node| {
+            node.retry.is_none_or(|policy| {
+                policy.delay_ms > 0
+                    || !vb_core::action::retry::can_advance(ticket.attempt, policy.max_attempts)
+            })
+        })
     }
 
     pub(super) fn validate_failed_schedule(
