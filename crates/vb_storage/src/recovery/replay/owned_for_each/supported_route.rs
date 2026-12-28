@@ -28,15 +28,7 @@ pub(super) fn has_selected_immediate_retry(
     events: &[crate::JournalEvent],
     plan: &CompiledWorkflow,
 ) -> bool {
-    if super::eligibility(plan) != Some(false)
-        || matches!(
-            events
-                .iter()
-                .rev()
-                .find(|event| !matches!(event, crate::JournalEvent::RunResumed { .. })),
-            Some(crate::JournalEvent::ActionFailedEvent { .. })
-        )
-    {
+    if super::eligibility(plan) != Some(false) {
         return false;
     }
     events.iter().any(|event| match event {
