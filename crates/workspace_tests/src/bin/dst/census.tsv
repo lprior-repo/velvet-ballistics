@@ -293,5 +293,5 @@ vb_storage/queue/writer.rs::JournalWriterQueue::free_event_room	unmeasured	Journ
 vb_storage/queue/writer.rs::JournalWriterQueue::shutdown	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	ed9be846969f29f9
 vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
-vb_storage/journal/injection.rs	excluded	-	-	fault injection that only tests call; StartupDiscovery and StartupIsolation bind the readers of what it damages	3	567c7b7389cdc753
+vb_storage/journal/injection.rs	excluded	-	-	fault injection that only tests call; StartupDiscovery binds the reader of what it damages	3	567c7b7389cdc753
 vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit_locked	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	e054c070f9e830de
