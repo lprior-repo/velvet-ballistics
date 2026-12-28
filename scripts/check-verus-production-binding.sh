@@ -507,6 +507,21 @@ verify_kernel completion_view vb_runtime/src/runtime/completion_observation.rs \
 verify_kernel gate_binding vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_binding.rs \
     gate_binding::first_difference serve
+verify_kernel handle_missing_budget_kernel vb_runtime/src/shard/impl_parts/chunk_001/resource_ledger.rs \
+    vb_runtime/src/shard/handle_missing_budget_kernel.rs \
+    handle_missing_budget
+verify_kernel awaiting_kernel vb_runtime/src/shard/types/command_queue_migration.rs \
+    vb_runtime/src/shard/awaiting_kernel.rs \
+    require_unfenced prepare_awaiting_schedule record_timer_ask_boundary
+verify_kernel open_gate_for_kernel vb_runtime/src/shard/lifecycle/gate_registry.rs \
+    vb_runtime/src/shard/open_gate_for_kernel.rs \
+    open_gate_for
+verify_kernel resume_helpers_kernels vb_runtime/src/shard/lifecycle/chunk_001/resume_helpers.rs \
+    vb_runtime/src/shard/has_live_suspension_kernel.rs \
+    has_live_suspension validate_run_exists
+verify_kernel recovery_store vb_runtime/src/shard/lifecycle/recovery_store.rs \
+    vb_runtime/src/shard/lifecycle/recovery_store_kernel.rs \
+    decide
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
