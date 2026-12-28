@@ -61,4 +61,27 @@ fn never_wraps(header: usize, payload: usize, limit: usize) -> (out: Option<usiz
     if frame_size::admitted(payload, limit) { frame_size::total(header, payload) } else { None }
 }
 
+/// Each decoded command carries its own bound. A bad decode or oversized
+/// payload is never counted, regardless of earlier successful commands.
+fn permitted_commands(commands: &[Option<(usize, usize)>]) -> (count: usize)
+    ensures count <= commands.len(),
+        count == commands.len() <==> forall|j: int| 0 <= j < commands.len() ==>
+            match #[trigger] commands@[j] { Some((n, cap)) => n <= cap, None => false },
+{
+    let mut i = 0usize;
+    let mut count = 0usize;
+    while i < commands.len()
+        invariant
+            count <= i <= commands.len(),
+            count == i <==> forall|j: int| 0 <= j < i ==>
+                match #[trigger] commands@[j] { Some((n, cap)) => n <= cap, None => false },
+        decreases commands.len() - i,
+    {
+        if let Some((n, cap)) = commands[i] {
+            if frame_size::admitted(n, cap) { count += 1; }
+        }
+        i += 1;
+    }
+    count
+}
 }

@@ -44,3 +44,6 @@ mod run_table;
 
 #[path = "../../crates/vb_http/src/limit_policy.rs"]
 mod limit_policy;
+
+#[path = "../../crates/vb_ipc/src/frame_size.rs"]
+mod frame_size;

@@ -23,7 +23,7 @@ pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     else {
         return IpcResponse::BadRequest;
     };
-    if answer.len() > MAX_ANSWER_ASK_BYTES {
+    if !crate::frame_size::admitted(answer.len(), MAX_ANSWER_ASK_BYTES) {
         return IpcResponse::PayloadError {
             diagnostic: crate::IpcError::PayloadDecodeFailed
                 .diagnostic_code()
@@ -83,7 +83,7 @@ pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcRespo
         return IpcResponse::BadRequest;
     };
 
-    if output.len() > MAX_ACTION_OUTPUT_LEN {
+    if !crate::frame_size::admitted(output.len(), MAX_ACTION_OUTPUT_LEN) {
         return IpcResponse::PayloadError {
             diagnostic: crate::IpcError::PayloadDecodeFailed
                 .diagnostic_code()
@@ -154,7 +154,7 @@ pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
         return IpcResponse::BadRequest;
     };
 
-    if error.len() > MAX_ACTION_ERROR_LEN {
+    if !crate::frame_size::admitted(error.len(), MAX_ACTION_ERROR_LEN) {
         return IpcResponse::PayloadError {
             diagnostic: crate::IpcError::PayloadDecodeFailed
                 .diagnostic_code()

@@ -107,7 +107,7 @@ fn admit_submission(
 }
 
 fn submit_input_error(submit: &SubmitRunPayload) -> Option<IpcResponse> {
-    if submit.input.len() <= MAX_SUBMIT_INPUT_LEN {
+    if crate::frame_size::admitted(submit.input.len(), MAX_SUBMIT_INPUT_LEN) {
         return None;
     }
     Some(IpcResponse::PayloadError {

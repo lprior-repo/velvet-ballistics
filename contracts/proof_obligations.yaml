@@ -1239,6 +1239,11 @@ verus_registry:
     verus: verification/verus/parallel_capacity.rs
     production: crates/vb_core/src/frame/parallel_capacity.rs
 
+  - id: PO-VERUS-234
+    description: "A mixed sequence passes all command size checks exactly when every payload decodes and fits its own bound"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
+
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs

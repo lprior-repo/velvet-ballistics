@@ -5,6 +5,7 @@ use vstd::prelude::*;
 
 /// A payload may be as long as the limit, and no longer.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (payload <= limit)))]
+#[cfg_attr(flux, flux_rs::sig(fn(payload: usize, limit: usize) -> bool[payload <= limit]))]
 pub(crate) const fn admitted(payload: usize, limit: usize) -> bool {
     payload <= limit
 }

@@ -146,6 +146,7 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant frame_size vb_ipc/src/frame_size.rs '    payload <= limit' '    payload < limit' 'exact command payload rejected'
 kernel_mutant projection_policy vb_http/src/projection_policy.rs 'if status != 200 {' 'if status >= 400 {' 'permit redirects'
 kernel_mutant limit_policy vb_http/src/limit_policy.rs 'value != 0 && value <= cap' 'value <= cap' 'zero-size configuration accepted'
 kernel_mutant origin_policy vb_http/src/transport/origin_policy.rs 'same_authority && same_scheme' 'same_authority || same_scheme' 'one matching component suffices'
@@ -376,6 +377,11 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_ipc/src/server/handlers/command.rs 'admitted(answer.len(), MAX_ANSWER_ASK_BYTES)' 'admitted(0, MAX_ANSWER_ASK_BYTES)' handle_answer_ask 'oversized answer'
+caller_mutant vb_ipc/src/server/handlers/command.rs 'admitted(output.len(), MAX_ACTION_OUTPUT_LEN)' 'admitted(0, MAX_ACTION_OUTPUT_LEN)' handle_complete_action 'oversized action output'
+caller_mutant vb_ipc/src/server/handlers/command.rs 'admitted(error.len(), MAX_ACTION_ERROR_LEN)' 'admitted(0, MAX_ACTION_ERROR_LEN)' handle_fail_action 'oversized action error'
+caller_mutant vb_ipc/src/server/handlers/runs.rs 'admitted(submit.input.len(), MAX_SUBMIT_INPUT_LEN)' 'admitted(0, MAX_SUBMIT_INPUT_LEN)' submit_input_error 'oversized submission'
+caller_mutant vb_ipc/src/frame.rs 'admitted(payload_len, max_payload.get())' 'admitted(0, max_payload.get())' validate_frame_bounds 'unbounded frame'
 caller_mutant vb_http/src/actions.rs 'observed.status(), observed.has_json_media_type()' 'observed.status(), true' project_workflow_count 'ignore media type'
 caller_mutant vb_http/src/decode/limits.rs 'bounded(depth, MAX_DEPTH)' 'bounded(depth, MAX_INPUT_BYTES)' new 'use byte cap for nesting'
 caller_mutant vb_http/src/transport.rs 'uri.scheme() == self.uri.scheme(),' 'true,' resolve 'ignore scheme drift'
