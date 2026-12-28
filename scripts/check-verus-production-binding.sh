@@ -284,7 +284,7 @@ verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.
 verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
     wrapped_step::answers_for find
 verify_kernel timer_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/timer_table.rs \
-    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place timer_table::may_set admit
+    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place timer_table::may_set let_in
 verify_kernel succession vb_runtime/src/runtime/recovery_product/immediate_retry.rs vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
     succession::follows retries
 verify_kernel reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation.rs vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \

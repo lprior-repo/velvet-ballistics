@@ -376,7 +376,7 @@ fn serve(entries: &mut [Option<Timer>], steps: &mut [Option<Owner>], moves: &[Mo
 /// Runs that ask for a timer, each with whether it has one. No run that has a
 /// timer is refused, the table never goes over its capacity, and a new timer
 /// that is let in always finds a place.
-fn admit(asks: &[bool], capacity: usize, table: usize) -> (out: usize)
+fn let_in(asks: &[bool], capacity: usize, table: usize) -> (out: usize)
     ensures out <= capacity, out <= table,
 {
     let mut used: usize = 0;
