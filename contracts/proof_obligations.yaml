@@ -1289,6 +1289,11 @@ verus_registry:
     verus: verification/verus/register_policy.rs
     production: crates/vb_storage/src/register_policy.rs
 
+  - id: PO-VERUS-296
+    description: "Sorted action packs give globally unique action lookup within the evidence and side-effect count bounds"
+    verus: verification/verus/pack_list.rs
+    production: crates/vb_storage/src/pack_list.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs

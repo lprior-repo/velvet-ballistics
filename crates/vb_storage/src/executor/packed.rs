@@ -75,11 +75,10 @@ impl ExecutorCatalog {
         contracts: &[ActionContract],
         packs: &[ActionPack],
     ) -> Result<(), ExecutorError> {
-        if packs.is_empty()
-            || packs.len() > MAX_PACKS
+        if !crate::pack_list::populated(packs.len(), MAX_PACKS)
             || !packs
                 .windows(2)
-                .all(|pair| matches!(pair, [a, b] if a.action < b.action))
+                .all(|pair| matches!(pair, [a, b] if crate::pack_list::ordered(a.action.get(), b.action.get())))
         {
             return Err(ExecutorError::PackMismatch);
         }
@@ -87,7 +86,7 @@ impl ExecutorCatalog {
             .iter()
             .filter(|contract| contract.side_effect != SideEffect::None)
             .count();
-        if expected != packs.len() {
+        if !crate::pack_list::complete(packs.len(), expected) {
             return Err(ExecutorError::PackMismatch);
         }
         packs.iter().try_for_each(|pack| {
@@ -127,10 +126,12 @@ fn checked_envelope(
         }
         .into());
     }
-    if packed.base.admission_policy != policy
-        || packed.packs.len() > MAX_PACKS
-        || artifact.digest != artifact.verification.digest
-        || crate::admission::accepted_artifact_digest(artifact)? != artifact.digest
+    if !crate::pack_list::envelope(
+        packed.base.admission_policy == policy,
+        packed.packs.len(),
+        MAX_PACKS,
+        artifact.digest == artifact.verification.digest,
+    ) || crate::admission::accepted_artifact_digest(artifact)? != artifact.digest
     {
         return Err(ExecutorError::PackMismatch);
     }

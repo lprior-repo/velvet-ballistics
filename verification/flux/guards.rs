@@ -77,3 +77,6 @@ mod ticket_guard;
 
 #[path = "../../crates/vb_storage/src/register_policy.rs"]
 mod register_policy;
+
+#[path = "../../crates/vb_storage/src/pack_list.rs"]
+mod pack_list;
