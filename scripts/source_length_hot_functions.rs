@@ -138,9 +138,12 @@ fn main() -> Result<(), String> {
         return Err("self-test failed".to_owned());
     }
     let root = Path::new(".");
-    if std::env::args().any(|argument| argument == "--test-only-files") {
+    if std::env::args().any(|argument| argument == "--graph") {
         let graph = production_graph::load(root)?;
-        graph.test_only.iter().for_each(|path| println!("{path}"));
+        let production = graph.production.keys();
+        production.for_each(|path| println!("production {path}"));
+        let test_only = graph.test_only.iter();
+        test_only.for_each(|path| println!("test-only {path}"));
         return Ok(());
     }
     let mut input = String::new();

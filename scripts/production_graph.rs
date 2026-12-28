@@ -2,7 +2,7 @@
 //!
 //! A file is test code only if every way to reach it goes through a test item. Its name
 //! does not matter, and a file that nothing declares counts as production.
-use super::check_test_ownership::{all_edges, test_scopes};
+use super::check_test_ownership::{all_edges, lexer_tokens, test_scopes};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::ops::Range;
@@ -23,6 +23,12 @@ impl Source {
         self.test_scopes.iter().any(|scope| scope.contains(&offset))
     }
 
+    /// Whether the file holds code and all of it is test code.
+    fn is_test_code(&self) -> bool {
+        let tokens = lexer_tokens(&self.text);
+        !tokens.is_empty() && tokens.iter().all(|token| self.is_test(token.start))
+    }
+
     pub(crate) fn line(&self, offset: usize) -> usize {
         self.text
             .get(..offset)
@@ -34,7 +40,7 @@ pub(crate) struct Graph {
     pub(crate) files: usize,
     /// Production files by their path relative to the repository.
     pub(crate) production: BTreeMap<String, Source>,
-    /// Files of shipped crates that only test builds contain.
+    /// Files of shipped crates whose code only test builds contain.
     pub(crate) test_only: Vec<String>,
 }
 
@@ -77,14 +83,14 @@ pub(crate) fn load(root: &Path) -> Result<Graph, String> {
         let Some(relative) = relative.filter(|path| !path.starts_with(NOT_SHIPPED)) else {
             continue;
         };
-        if reached.contains(&file) {
+        if reached.contains(&file) && !source.is_test_code() {
             production.insert(relative.to_owned(), source);
         } else {
             test_only.push(relative.to_owned());
         }
     }
-    if production.is_empty() {
-        return Err("no production source file was found".to_owned());
+    if production.is_empty() && test_only.is_empty() {
+        return Err("no source file of a shipped crate was found".to_owned());
     }
     Ok(Graph {
         files,
