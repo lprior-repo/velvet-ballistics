@@ -443,6 +443,64 @@ fn effects(store: &ValueStore, events: &[EvidenceEvent]) -> Result<String, Strin
         .collect::<Result<Vec<_>, _>>()
         .map(|v| v.join(","))
 }
+// Run the public legacy primitive and legacy dispatch from the same pre-edge
+// frame. Only the full driver owns rearming the rest of the body and evidence.
+fn legacy_advance(replay: &Replay) -> Result<Option<(RunFrame, ValueStore)>, String> {
+    use crate::primitives::{for_each, reduce, repeat};
+    let step = replay.run.pc();
+    let node = replay.workflow.node(step).ok_or("missing legacy node")?;
+    let output = node.output.slot();
+    let mut run = replay.run.clone();
+    let mut store = replay.store.clone();
+    let signal = match node.kind {
+        CompiledNodeKind::ForEachNext {
+            iterator_slot,
+            body,
+            done,
+        } => for_each::for_each_next(&mut run, &mut store, iterator_slot, body, done, output),
+        CompiledNodeKind::ReduceNext {
+            iterator_slot,
+            accumulator,
+            body,
+            done,
+        } => reduce::reduce_next(
+            &mut run,
+            &mut store,
+            iterator_slot,
+            accumulator,
+            body,
+            done,
+            output,
+        ),
+        CompiledNodeKind::RepeatCheck { attempt_slot, done } => {
+            repeat::repeat_check(&mut run, attempt_slot, done, node.routing.next, step)
+        }
+        _ => return Ok(None),
+    }
+    .map_err(debug)?;
+    assert_eq!(signal, vb_core::EngineSignal::Continue);
+    let mut dispatched = replay.run.clone();
+    let mut values = replay.store.clone();
+    let result = crate::engine::execute_node_full(
+        &replay.workflow,
+        &mut dispatched,
+        &mut values,
+        node,
+        &[],
+        RetryPolicy::NEVER,
+        &mut CollectStates::new(),
+        &CapabilitySet::empty(),
+        1,
+    )
+    .map_err(debug)?;
+    assert!(matches!(result, RuntimeSignal::Continue));
+    assert_eq!(dispatched, run);
+    assert_eq!(values, store);
+    if run.pc() < step {
+        assert_eq!(run.step_state(run.pc()).map_err(debug)?, StepState::Pending);
+    }
+    Ok(Some((run, store)))
+}
 fn drive(name: &str, rows: &mut std::collections::BTreeSet<&str>) -> Result<(), String> {
     let mut replay = Replay::new(Case::parse(name)?)?;
     for turn in 0..9 {
@@ -450,7 +508,17 @@ fn drive(name: &str, rows: &mut std::collections::BTreeSet<&str>) -> Result<(), 
         let node = replay.workflow.node(before).ok_or("missing loop step")?;
         let kind = kind_name(&node.kind)?;
         let mut budget = StepBudget::new(1);
+        let legacy = legacy_advance(&replay)?;
         let result = replay.drive_one(&mut budget);
+        if let Some((run, store)) = legacy {
+            assert_eq!(run.pc(), replay.run.pc());
+            assert_eq!(run.executed(), replay.run.executed());
+            assert_eq!(store, replay.store);
+            for slot in (0..7).map(SlotIdx::new) {
+                assert_eq!(run.read_slot(slot), replay.run.read_slot(slot));
+                assert_eq!(run.read_taint(slot), replay.run.read_taint(slot));
+            }
+        }
         if budget.remaining() != 0 {
             return Err("loop step not charged".into());
         }
