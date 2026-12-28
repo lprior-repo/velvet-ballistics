@@ -32,6 +32,7 @@ ListenerAccept	Accept
 LoopDrive	Step
 OwnedActivation	Service
 ParallelDrive	Step
+PrepareRuntime	PrepareRuntime
 QueueCrash	Commit
 ReactorLifecycle	Advance
 RecoveryCuts	Crash
@@ -46,6 +47,7 @@ RetryGrant	AuthorizeRetry
 RunIsolation	Send
 RunLifetime	Tick
 ScalarDrive	Transition
+ServeTurn	ServeTurn
 ShardOwnership	AssignShard
 ShardScheduler	NormalTick
 SharedQuota	Reserve
