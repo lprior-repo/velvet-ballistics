@@ -1,5 +1,5 @@
 #[cfg(test)]
-use super::readers::{ActionAttempts};
+use super::readers::ActionAttempts;
 use super::readers::{HighestToken, JournalBytes, read};
 use crate::{RuntimeError, RuntimeResult};
 
