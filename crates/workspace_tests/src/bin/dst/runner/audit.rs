@@ -6,7 +6,7 @@ pub(super) const ALLOWED_IGNORED: &[&str] = &[
     "queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups",
 ];
 
-const REQUIRED_DIGEST: &str = "ee5390951154bb04de1f7d074c9574ee5903f4662af496733710f6e23b22b860";
+const REQUIRED_DIGEST: &str = "f25e2ab2904b9eb0467ce44a1a3a3868fb0b55b230063c541cce6eabac94e80f";
 
 pub(super) const REQUIRED: &str = include_str!("../required.txt");
 

@@ -74,7 +74,7 @@ fn decode_direct_compiled_workflow(
 ) -> Result<vb_core::CompiledWorkflow, DecodeCompiledWorkflowError> {
     let parts = postcard::from_bytes::<vb_core::WorkflowParts>(ir)
         .map_err(|_| DecodeCompiledWorkflowError::DirectWorkflowPartsDecode)?;
-    vb_core::CompiledWorkflow::try_from_parts(parts)
+    vb_core::workflow::try_from_parts_detected(parts)
         .map_err(|_| DecodeCompiledWorkflowError::DirectWorkflowCompile)
 }
 
@@ -85,7 +85,7 @@ fn decode_accepted_artifact_workflow(
         .map_err(|_| DecodeCompiledWorkflowError::AcceptedArtifactDecode)?;
     let parts = postcard::from_bytes::<vb_core::WorkflowParts>(&artifact.ir)
         .map_err(|_| DecodeCompiledWorkflowError::AcceptedArtifactWorkflowPartsDecode)?;
-    vb_core::CompiledWorkflow::try_from_parts(parts)
+    vb_core::workflow::try_from_parts_detected(parts)
         .map_err(|_| DecodeCompiledWorkflowError::AcceptedArtifactWorkflowCompile)
 }
 
@@ -211,6 +211,15 @@ fn node_kind_name(kind: &vb_core::workflow::CompiledNodeKind) -> &'static str {
         vb_core::workflow::CompiledNodeKind::Jump { .. } => "Jump",
         vb_core::workflow::CompiledNodeKind::Finish { .. } => "Finish",
         vb_core::workflow::CompiledNodeKind::ErrorHandler { .. } => "ErrorHandler",
+        vb_core::workflow::CompiledNodeKind::ForEachConcurrentStart { .. } => {
+            "ForEachConcurrentStart"
+        }
+        vb_core::workflow::CompiledNodeKind::TogetherConcurrentStart { .. } => {
+            "TogetherConcurrentStart"
+        }
+        vb_core::workflow::CompiledNodeKind::FirstSuccessStart { .. } => "FirstSuccessStart",
+        vb_core::workflow::CompiledNodeKind::ConcurrentLaneEnd { .. } => "ConcurrentLaneEnd",
+        vb_core::workflow::CompiledNodeKind::ConcurrentGroupJoin { .. } => "ConcurrentGroupJoin",
         _ => "Unknown",
     }
 }

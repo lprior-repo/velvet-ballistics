@@ -156,9 +156,10 @@ fn corrupted(mut ticket: ActionTicket, case: Tamper, other: RunId) -> TestResult
                     .checked_add(1)
                     .ok_or_else(|| TestCaseError::fail("sequence overflow"))?,
             );
-            ticket.idempotency_key = vb_core::action::compute_action_idempotency_key(
+            ticket.idempotency_key = vb_core::action::compute_step_action_key(
                 ticket.run,
                 ticket.run_attempt,
+                ticket.step,
                 ticket.seq,
                 ticket.action,
             );

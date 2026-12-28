@@ -1,6 +1,7 @@
 use super::ConcurrentAnalysisError;
 use super::concurrent_group_frame_bound::FrameBoundError;
-use super::concurrent_ownership::LaneOwner;
+use super::concurrent_lane_walk::Backedges;
+use super::concurrent_ownership::{LaneOwner, is_start};
 use super::concurrent_peaks::{PeakError, PeakRequirements};
 use super::concurrent_regions::{ConcurrentGroupRegion, ConcurrentLaneRegion};
 use crate::execution_lanes::GroupMode;
@@ -42,11 +43,13 @@ fn mode_cap(kind: &K, owner: StepIdx) -> Result<(GroupMode, u16), WorkflowError>
 
 fn lane(
     parts: &WorkflowParts,
+    legacy: &Backedges,
     owner: StepIdx,
     entry: StepIdx,
 ) -> Result<(ConcurrentLaneRegion, Option<StepIdx>), WorkflowError> {
     let exclusive_end = super::concurrent_lane_walk::boundary(parts, owner, entry)?;
-    let (ends, children, suspension) = super::concurrent_lane_walk::walk_lane(parts, owner, entry)?;
+    let (ends, children, suspension) =
+        super::concurrent_lane_walk::walk_lane(parts, legacy, owner, entry)?;
     Ok((
         ConcurrentLaneRegion {
             entry,
@@ -60,6 +63,7 @@ fn lane(
 
 fn group(
     parts: &WorkflowParts,
+    legacy: &Backedges,
     map: &[LaneOwner],
     node: &CompiledNode,
 ) -> Result<(ConcurrentGroupRegion, Option<StepIdx>), WorkflowError> {
@@ -67,7 +71,7 @@ fn group(
     let mut lanes = super::concurrent_lane_walk::scratch(starts.len())?;
     let mut first_suspension = None;
     for entry in starts {
-        let (lane_region, suspension) = lane(parts, node.id, *entry)?;
+        let (lane_region, suspension) = lane(parts, legacy, node.id, *entry)?;
         if first_suspension.is_none() {
             first_suspension = suspension;
         }
@@ -92,18 +96,16 @@ fn group(
     ))
 }
 
-fn build_regions(parts: &WorkflowParts) -> Result<RegionAnalysis, WorkflowError> {
-    let map = super::concurrent_ownership::owners(parts)?;
+fn build_regions(
+    parts: &WorkflowParts,
+    legacy: &Backedges,
+) -> Result<RegionAnalysis, WorkflowError> {
+    let map = super::concurrent_ownership::owners_with(parts, legacy)?;
     let mut groups = super::concurrent_lane_walk::scratch(parts.nodes.len())?;
     let mut first_suspension = None;
     for node in parts.nodes.iter() {
-        if matches!(
-            node.kind,
-            K::ForEachConcurrentStart { .. }
-                | K::TogetherConcurrentStart { .. }
-                | K::FirstSuccessStart { .. }
-        ) {
-            let (group_region, suspension) = group(parts, &map, node)?;
+        if is_start(&node.kind) {
+            let (group_region, suspension) = group(parts, legacy, &map, node)?;
             if first_suspension.is_none()
                 && let Some(step) = suspension
             {
@@ -118,17 +120,33 @@ fn build_regions(parts: &WorkflowParts) -> Result<RegionAnalysis, WorkflowError>
 pub(super) fn analyze(
     parts: &WorkflowParts,
 ) -> Result<Box<[ConcurrentGroupRegion]>, WorkflowError> {
-    let (groups, first_suspension) = build_regions(parts)?;
+    analyze_with(parts, &super::concurrent_ownership::backedges(parts)?)
+}
+
+fn analyze_with(
+    parts: &WorkflowParts,
+    legacy: &Backedges,
+) -> Result<Box<[ConcurrentGroupRegion]>, WorkflowError> {
+    let (groups, first_suspension) = build_regions(parts, legacy)?;
     if let Some((owner, step)) = first_suspension {
         return Err(WorkflowError::ConcurrentLaneSuspension { owner, step });
     }
     Ok(groups)
 }
 
+/// The groups of a whole plan, checked at its first start: the answer depends on the
+/// plan alone, so a later start has nothing to add.
+pub(super) fn check_groups(parts: &WorkflowParts, first: StepIdx) -> Result<(), WorkflowError> {
+    let legacy = super::concurrent_backedges::validated(parts)?;
+    super::concurrent_lane_walk::check_start(parts, &legacy, first)?;
+    analyze_with(parts, &legacy).map(drop)
+}
+
 pub(super) fn analyze_raw(
     parts: &WorkflowParts,
 ) -> Result<Box<[ConcurrentGroupRegion]>, WorkflowError> {
-    let (groups, _suspensions) = build_regions(parts)?;
+    let (groups, _suspensions) =
+        build_regions(parts, &super::concurrent_ownership::backedges(parts)?)?;
     Ok(groups)
 }
 

@@ -35,9 +35,10 @@ fn evidence_chain_after_execution() -> Result<(), Box<dyn std::error::Error>> {
         action: ActionId::new(7),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_action_idempotency_key(
+        idempotency_key: compute_step_action_key(
             run_id,
             1,
+            StepIdx::new(0),
             vb_core::ids::SeqNo::ZERO,
             ActionId::new(7),
         ),
@@ -343,9 +344,10 @@ fn evidence_chain_preserves_event_ordering_across_restarts()
         action: ActionId::new(7),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_action_idempotency_key(
+        idempotency_key: compute_step_action_key(
             run_id,
             1,
+            StepIdx::new(0),
             vb_core::ids::SeqNo::ZERO,
             ActionId::new(7),
         ),

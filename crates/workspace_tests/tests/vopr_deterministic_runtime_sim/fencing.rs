@@ -4,6 +4,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use vb_core::action::{
     ActionTicket, RetryPolicy, action_ticket_has_valid_key, compute_action_idempotency_key,
+    compute_step_action_key,
 };
 use vb_core::capability::CapabilitySet;
 use vb_core::ids::{RunId, SlotIdx};
@@ -301,9 +302,10 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
                             )?;
                             ensure(
                                 next_ticket.idempotency_key
-                                    == compute_action_idempotency_key(
+                                    == compute_step_action_key(
                                         current.run,
                                         current.run_attempt,
+                                        current.step,
                                         expected_seq,
                                         current.action,
                                     ),

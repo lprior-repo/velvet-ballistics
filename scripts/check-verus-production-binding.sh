@@ -132,8 +132,8 @@ strong_files+=("verification/verus/step_budget.rs")
 proof="$VERIFICATION_DIR/taint_lattice.rs"
 check_binding source taint "$core/lib.rs" "$proof" "$core/value/taint.rs"
 verify_production_body taint "$proof" "$core/value/taint.rs" \
-    production::join_taint rank_ordering associative commutative idempotent identity never_downgrades \
-    least_upper_bound time_dependent_is_top clean_secret_preserves_secret clean_derived_preserves_derived
+    production::join_taint production::carries_secret a_secret_stays_a_secret rank_ordering associative commutative idempotent identity never_downgrades \
+    least_upper_bound secret_is_top clean_secret_preserves_secret clean_derived_preserves_derived
 strong_files+=("verification/verus/taint_lattice.rs")
 
 proof="$VERIFICATION_DIR/ipc_capacity_bounds.rs"
@@ -250,6 +250,12 @@ verify_kernel queue_depth vb_runtime/src/shard/mod.rs vb_runtime/src/shard/queue
     queue_depth::tighter queue_depth::one_more queue_depth::one_less serve order
 verify_kernel await_deadline vb_runtime/src/shard/mod.rs vb_runtime/src/shard/await_deadline.rs \
     await_deadline::due_at await_deadline::remaining_ms restart_keeps_the_deadline two_restarts_do_not_add_up any_clock_is_bounded
+verify_kernel action_key vb_core/src/action/ticket.rs vb_core/src/action/key_round.rs \
+    key_round::absorb near_multiples_differ one_sequence_number_never_shares_a_key
+verify_kernel issued_actions vb_runtime/src/shard/mod.rs vb_runtime/src/shard/issued.rs \
+    issued::after a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket
+verify_kernel older_limits vb_core/src/budget.rs vb_core/src/budget/older_limits.rs \
+    older_limits::actions older_limits::steps a_healthy_record_covers_the_plan a_foreign_record_stands raising_twice_is_raising_once
 verify_kernel recovered_attempt vb_runtime/src/runtime/recovery_product.rs vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
     attempt_kernel::first attempt_kernel::follow attempt_kernel::settled attempt_kernel::grant attempt_kernel::run_on attempt_kernel::complete read
 verify_kernel generation_range vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_range.rs \

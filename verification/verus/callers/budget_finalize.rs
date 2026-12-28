@@ -60,6 +60,9 @@ impl WholeWorkflowBudget {
                 max_gather_pages = pages;
                 max_gather_items = items;
             }
+            if concurrent::repeats_actions(nodes) {
+                max_action_tickets = concurrent::composed_action_tickets(nodes, entry)?;
+            }
 
             let peak = super::parallel::compute_peak(nodes.iter().enumerate().filter_map(
                 |(index, node)| (visited.get(index).copied() == Some(true)).then_some(node),
@@ -76,7 +79,7 @@ impl WholeWorkflowBudget {
                 max_total_slots,
                 max_fanout,
                 max_nesting_depth,
-                max_steps_executable: Self::MAX_STEPS_EXECUTABLE,
+                max_steps_executable: Self::step_cap(max_total_steps)?,
                 max_action_tickets,
                 max_parallel_in_flight,
                 max_retries_per_action: contract.max_retry_attempts,
@@ -141,7 +144,7 @@ impl<'a> SmallLinearGraph<'a> {
             max_total_slots,
             max_fanout: 0,
             max_nesting_depth: 0,
-            max_steps_executable: WholeWorkflowBudget::MAX_STEPS_EXECUTABLE,
+            max_steps_executable: WholeWorkflowBudget::step_cap(metrics.steps)?,
             max_action_tickets: metrics.actions,
             max_parallel_in_flight: 0,
             max_retries_per_action: contract.max_retry_attempts,

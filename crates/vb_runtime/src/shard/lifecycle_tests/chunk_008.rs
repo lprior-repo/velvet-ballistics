@@ -141,9 +141,10 @@ fn test_action_output_oversize_rejected() -> proptest::test_runner::TestCaseResu
         action: ActionId::new(0),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(
+        idempotency_key: vb_core::action::compute_step_action_key(
             run,
             1,
+            StepIdx::ZERO,
             vb_core::ids::SeqNo::ZERO,
             ActionId::new(0),
         ),
@@ -213,9 +214,10 @@ fn test_action_output_taint_mismatch_rejected() -> proptest::test_runner::TestCa
         action: ActionId::new(0),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(
+        idempotency_key: vb_core::action::compute_step_action_key(
             run,
             1,
+            StepIdx::ZERO,
             vb_core::ids::SeqNo::ZERO,
             ActionId::new(0),
         ),
@@ -283,9 +285,10 @@ fn test_action_output_within_limits_accepted() -> proptest::test_runner::TestCas
         action: ActionId::new(0),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(
+        idempotency_key: vb_core::action::compute_step_action_key(
             run,
             1,
+            StepIdx::ZERO,
             vb_core::ids::SeqNo::ZERO,
             ActionId::new(0),
         ),

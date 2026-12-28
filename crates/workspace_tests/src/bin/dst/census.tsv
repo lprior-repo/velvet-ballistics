@@ -10,7 +10,7 @@ vb_expr/expr_lexer/	excluded	-	-	compile-time analysis over immutable inputs wit
 vb_expr/expr_parser/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	9	ea60802ab219dbff
 vb_expr/expr_stack_ops.rs	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	3	5935ba96af516b9d
 vb_expr/expr_typecheck/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	1	5bcbcdf2ba0cb315
-vb_core/workflow/	excluded	-	-	analysis over immutable inputs that runs at compile time, admission and recovery and changes no run state	66	403da14e2ab5839a
+vb_core/workflow/	excluded	-	-	analysis over immutable inputs that runs at compile time, admission and recovery and changes no run state	67	64c1e747104d2680
 vb_core/budget/	uncovered	-	-	no model of tenant quota and live usage: these functions change reservations while runs are live	34	ba1502c8650f3547
 vb_core/input_schema/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	11	f8657b1db43fec1a
 vb_core/input_validation	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	4	0de3443735d7492c
@@ -86,6 +86,9 @@ vb_runtime/runtime/tick.rs	uncovered	-	-	the replay that this row used to name, 
 vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
 vb_runtime/shard/completion_watermark.rs	uncovered	-	-	no production caller, and the ticket replay never names it	6	113acaa8a1daf56c
 vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	b372a3810817384a
+vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	5e5614b6cd1e3d5e
+vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	326a5e33857d223e
+vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	24f80082a7f1e7b7
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	4	f9de72016bfcc6c2
 vb_runtime/shard/timer_wheel.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration, was measured and never enters these functions	3	e64510205dd727ca
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	5	6c852d2a789b1a36

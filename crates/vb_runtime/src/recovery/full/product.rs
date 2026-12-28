@@ -132,6 +132,7 @@ pub struct ResumableRecoveryProduct {
     run_attempt: NonZeroU16,
     recovered_action_attempts: Option<Box<[u16]>>,
     recovered_journal_bytes_written: Option<u64>,
+    recovered_issued: crate::shard::Issued,
     recovered_tenant: Option<vb_core::ids::TenantId>,
     recovered_fencing_token: Option<u64>,
 }
@@ -157,6 +158,7 @@ impl ResumableRecoveryProduct {
             run_attempt: parts.run_attempt,
             recovered_action_attempts: parts.recovered_action_attempts,
             recovered_journal_bytes_written: parts.recovered_journal_bytes_written,
+            recovered_issued: parts.recovered_issued,
             recovered_tenant: parts.recovered_tenant,
             recovered_fencing_token: parts.recovered_fencing_token,
         }
@@ -205,6 +207,7 @@ impl ResumableRecoveryProduct {
             self.recovered_journal_bytes_written,
         )
         .with_recovered_tenant(self.recovered_tenant)
+        .with_recovered_issued(self.recovered_issued)
         .with_recovered_fencing_token(self.recovered_fencing_token)
         .with_run_attempt(self.run_attempt);
         match self.retry_checkpoint {
@@ -232,6 +235,7 @@ pub(crate) struct ResumableRecoveryParts {
     pub(crate) run_attempt: NonZeroU16,
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,
     pub(crate) recovered_journal_bytes_written: Option<u64>,
+    pub(crate) recovered_issued: crate::shard::Issued,
     pub(crate) recovered_tenant: Option<vb_core::ids::TenantId>,
     pub(crate) recovered_fencing_token: Option<u64>,
 }

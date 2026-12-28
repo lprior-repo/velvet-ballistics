@@ -35,7 +35,7 @@ impl<'a> SmallLinearGraph<'a> {
             max_total_slots,
             max_fanout: 0,
             max_nesting_depth: 0,
-            max_steps_executable: WholeWorkflowBudget::MAX_STEPS_EXECUTABLE,
+            max_steps_executable: WholeWorkflowBudget::step_cap(metrics.steps)?,
             max_action_tickets: metrics.actions,
             max_parallel_in_flight: 0,
             max_retries_per_action: contract.max_retry_attempts,

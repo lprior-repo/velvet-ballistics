@@ -111,26 +111,27 @@ fn boundary(
 ) -> Result<RecoveredRunBoundary, &'static str> {
     use RecoveredRunBoundary as B;
     let timer = RecoveredTimerSuspension::new(step, seq, None);
+    let ticket = ActionTicket {
+        run,
+        step,
+        seq: SeqNo::ZERO,
+        action: ActionId::new(1),
+        run_attempt: 1,
+        attempt: 1,
+        idempotency_key: vb_core::action::compute_action_idempotency_key(
+            run,
+            1,
+            SeqNo::ZERO,
+            ActionId::new(1),
+        ),
+        capacity: 1,
+        fencing_token: 1,
+    };
     Ok(match kind {
         0 => B::none(),
         1 => B::from_pending_action(RecoveredPendingActionTicket::new(
             seq,
-            ActionTicket {
-                run,
-                step,
-                seq: SeqNo::ZERO,
-                action: ActionId::new(1),
-                run_attempt: 1,
-                attempt: 1,
-                idempotency_key: vb_core::action::compute_action_idempotency_key(
-                    run,
-                    1,
-                    SeqNo::ZERO,
-                    ActionId::new(1),
-                ),
-                capacity: 1,
-                fencing_token: 1,
-            },
+            ticket,
             SlotIdx::ZERO,
             SlotIdx::new(1),
             WorkflowDigest::from_bytes([1; 32]),
@@ -141,7 +142,7 @@ fn boundary(
             step,
             generation: seq.get(),
             deadline_unix_ms: 42,
-            failed_fencing_token: 1,
+            failed_ticket: ticket,
         }),
         5 => B::from_waiting_timer(timer),
         6 => B::from_timed_ask(timer),

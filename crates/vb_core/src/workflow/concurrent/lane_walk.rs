@@ -4,9 +4,10 @@ use crate::workflow::{
     WorkflowParts,
 };
 
+pub(super) type Backedges = [Option<CompiledLoopRegion>];
 pub(super) type LaneWalk = (Vec<StepIdx>, Vec<StepIdx>, Option<StepIdx>);
 
-struct Walk {
+struct Walk<'a> {
     owner: StepIdx,
     entry: StepIdx,
     bound: StepIdx,
@@ -15,7 +16,7 @@ struct Walk {
     ends: Vec<StepIdx>,
     children: Vec<StepIdx>,
     suspension: Option<StepIdx>,
-    legacy: Box<[Option<CompiledLoopRegion>]>,
+    legacy: &'a Backedges,
 }
 
 pub(super) fn scratch<T>(count: usize) -> Result<Vec<T>, WorkflowError> {
@@ -31,8 +32,8 @@ fn init(
     entry: StepIdx,
     bound: StepIdx,
     count: usize,
-    legacy: Box<[Option<CompiledLoopRegion>]>,
-) -> Result<Walk, WorkflowError> {
+    legacy: &Backedges,
+) -> Result<Walk<'_>, WorkflowError> {
     let mut seen = scratch(count)?;
     seen.resize(count, false);
     let queue = scratch(count)?;
@@ -79,7 +80,7 @@ pub(super) fn boundary(
         .fold(join, |bound, step| bound.min(step)))
 }
 
-fn enqueue(w: &mut Walk, from: StepIdx, target: StepIdx) -> Result<(), WorkflowError> {
+fn enqueue(w: &mut Walk<'_>, from: StepIdx, target: StepIdx) -> Result<(), WorkflowError> {
     if target < w.entry || target >= w.bound {
         return Err(WorkflowError::LoopRegionCrossing {
             control: w.owner,
@@ -87,7 +88,7 @@ fn enqueue(w: &mut Walk, from: StepIdx, target: StepIdx) -> Result<(), WorkflowE
             to: target,
         });
     }
-    if target <= from && !super::concurrent_backedges::known(&w.legacy, &w.seen, from, target) {
+    if target <= from && !super::concurrent_backedges::known(w.legacy, &w.seen, from, target) {
         return Err(WorkflowError::LoopRegionUnsupported {
             control: w.owner,
             step: from,
@@ -106,7 +107,7 @@ fn enqueue(w: &mut Walk, from: StepIdx, target: StepIdx) -> Result<(), WorkflowE
 
 fn record_child(
     parts: &WorkflowParts,
-    w: &mut Walk,
+    w: &mut Walk<'_>,
     node: &CompiledNode,
 ) -> Result<(), WorkflowError> {
     super::concurrent_start_entries::validate(parts, node)?;
@@ -122,7 +123,11 @@ fn record_child(
     Ok(())
 }
 
-fn record(parts: &WorkflowParts, w: &mut Walk, node: &CompiledNode) -> Result<bool, WorkflowError> {
+fn record(
+    parts: &WorkflowParts,
+    w: &mut Walk<'_>,
+    node: &CompiledNode,
+) -> Result<bool, WorkflowError> {
     match &node.kind {
         CompiledNodeKind::ConcurrentLaneEnd { owner, .. } => {
             if *owner != w.owner {
@@ -152,7 +157,11 @@ fn record(parts: &WorkflowParts, w: &mut Walk, node: &CompiledNode) -> Result<bo
     }
 }
 
-fn visit(parts: &WorkflowParts, w: &mut Walk, node: &CompiledNode) -> Result<(), WorkflowError> {
+fn visit(
+    parts: &WorkflowParts,
+    w: &mut Walk<'_>,
+    node: &CompiledNode,
+) -> Result<(), WorkflowError> {
     let own_end = record(parts, w, node)?;
     let next = super::concurrent_targets::targets(parts, node)?;
     if !own_end && !super::concurrent_targets::has_normal_successor(node)? {
@@ -164,16 +173,13 @@ fn visit(parts: &WorkflowParts, w: &mut Walk, node: &CompiledNode) -> Result<(),
     Ok(())
 }
 
-fn walk_state(
+fn walk_state<'a>(
     parts: &WorkflowParts,
+    legacy: &'a Backedges,
     owner: StepIdx,
     entry: StepIdx,
-) -> Result<Walk, WorkflowError> {
-    super::concurrent_pair::validate_concurrent_pair(parts, owner)?;
-    let src = super::concurrent_pair::at(parts, owner)?;
-    super::concurrent_start_entries::validate(parts, src)?;
+) -> Result<Walk<'a>, WorkflowError> {
     let bound = boundary(parts, owner, entry)?;
-    let legacy = super::concurrent_backedges::validated(parts)?;
     let mut w = init(owner, entry, bound, parts.nodes.len(), legacy)?;
     enqueue(&mut w, owner, entry)?;
     for index in 0..parts.nodes.len() {
@@ -191,29 +197,33 @@ fn walk_state(
 
 pub(super) fn walk_lane(
     parts: &WorkflowParts,
+    legacy: &Backedges,
     owner: StepIdx,
     entry: StepIdx,
 ) -> Result<LaneWalk, WorkflowError> {
-    let w = walk_state(parts, owner, entry)?;
+    let w = walk_state(parts, legacy, owner, entry)?;
     Ok((w.ends, w.children, w.suspension))
 }
 
 pub(super) fn lane_members(
     parts: &WorkflowParts,
+    legacy: &Backedges,
     owner: StepIdx,
     entry: StepIdx,
 ) -> Result<Vec<StepIdx>, WorkflowError> {
-    let w = walk_state(parts, owner, entry)?;
+    let w = walk_state(parts, legacy, owner, entry)?;
     Ok(w.queue)
 }
 
-pub(super) fn check_start(parts: &WorkflowParts, owner: StepIdx) -> Result<(), WorkflowError> {
-    super::concurrent_pair::validate_concurrent_pair(parts, owner)?;
+pub(super) fn check_start(
+    parts: &WorkflowParts,
+    legacy: &Backedges,
+    owner: StepIdx,
+) -> Result<(), WorkflowError> {
     let src = super::concurrent_pair::at(parts, owner)?;
-    super::concurrent_start_entries::validate(parts, src)?;
     let (starts, _) = entries(src)?;
     for entry in starts.iter() {
-        let w = walk_state(parts, owner, *entry)?;
+        let w = walk_state(parts, legacy, owner, *entry)?;
         if let Some(step) = w.suspension {
             return Err(WorkflowError::ConcurrentLaneSuspension {
                 owner: w.owner,

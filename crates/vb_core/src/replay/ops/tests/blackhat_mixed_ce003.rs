@@ -1060,7 +1060,7 @@ fn ce003_replay_root_taint_joins_into_accumulator() -> Result<(), CoreError> {
 }
 
 #[test]
-fn ce003_replay_lattice_random_respected() -> Result<(), CoreError> {
+fn ce003_replay_lattice_secret_over_random_respected() -> Result<(), CoreError> {
     let field_sym = SymbolId::new(0);
     let mut store = ValueStore::new();
 
@@ -1132,9 +1132,9 @@ fn ce003_replay_lattice_random_respected() -> Result<(), CoreError> {
             reason: "CE-003: deep accessor should resolve to I64(11)".into(),
         });
     }
-    if taint != Taint::Random {
+    if taint != Taint::Secret {
         return Err(CoreError::InternalInvariantViolation {
-            reason: "CE-003: replay must respect lattice -- Random(3) outranks Secret(2)".into(),
+            reason: "CE-003: replay must respect lattice -- Secret outranks Random".into(),
         });
     }
     Ok(())

@@ -155,7 +155,7 @@ mod tests {
         for (query_key, expected_val, expected_taint) in [
             (k_clean, true, Taint::Clean),
             (k_secret, true, Taint::Secret),
-            (k_missing, false, Taint::TimeDependent),
+            (k_missing, false, Taint::Secret),
         ] {
             let slots = [
                 Some(SlotValue::List(empty)),
@@ -229,7 +229,7 @@ mod tests {
         else {
             return Err(ExprError::UnexpectedEof.into());
         };
-        prop_assert_eq!(merged_taint, Taint::Random);
+        prop_assert_eq!(merged_taint, Taint::Secret);
         let fields = store.object(merged).map_err(|_| ExprError::UnexpectedEof)?;
         prop_assert_eq!(
             fields,

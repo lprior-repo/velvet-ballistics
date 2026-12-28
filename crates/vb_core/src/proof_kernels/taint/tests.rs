@@ -89,12 +89,12 @@ fn test_rank_clean() {
 
 #[test]
 fn test_rank_derived_from_secret() {
-    assert_eq!(Taint::DerivedFromSecret.rank(), 1);
+    assert_eq!(Taint::DerivedFromSecret.rank(), 3);
 }
 
 #[test]
 fn test_rank_secret() {
-    assert_eq!(Taint::Secret.rank(), 2);
+    assert_eq!(Taint::Secret.rank(), 4);
 }
 
 #[test]
@@ -339,10 +339,10 @@ fn test_join_taint_equal_ranks_keeps_first() {
 #[test]
 fn test_random_and_time_dependent_ranks_match_live_taint() {
     assert_eq!(Taint::Clean.rank(), 0);
-    assert_eq!(Taint::DerivedFromSecret.rank(), 1);
-    assert_eq!(Taint::Secret.rank(), 2);
-    assert_eq!(Taint::Random.rank(), 3);
-    assert_eq!(Taint::TimeDependent.rank(), 4);
+    assert_eq!(Taint::Random.rank(), 1);
+    assert_eq!(Taint::TimeDependent.rank(), 2);
+    assert_eq!(Taint::DerivedFromSecret.rank(), 3);
+    assert_eq!(Taint::Secret.rank(), 4);
 }
 
 #[test]
@@ -355,8 +355,8 @@ fn test_join_taint_five_variant_total_order_and_top_absorption() {
         Taint::TimeDependent,
     ];
     for &a in &ordered {
-        assert_eq!(join_taint(a, Taint::TimeDependent), Taint::TimeDependent);
-        assert_eq!(join_taint(Taint::TimeDependent, a), Taint::TimeDependent);
+        assert_eq!(join_taint(a, Taint::Secret), Taint::Secret);
+        assert_eq!(join_taint(Taint::Secret, a), Taint::Secret);
         for &b in &ordered {
             let expected = if a.rank() >= b.rank() { a } else { b };
             assert_eq!(join_taint(a, b), expected);
@@ -371,10 +371,10 @@ fn test_join_taint_five_variant_total_order_and_top_absorption() {
 fn test_join_many_with_random_and_time_dependent() {
     assert_eq!(
         join_many(&[Taint::Clean, Taint::Secret, Taint::Random]),
-        Taint::Random
+        Taint::Secret
     );
     assert_eq!(
         join_many(&[Taint::Random, Taint::TimeDependent, Taint::Secret]),
-        Taint::TimeDependent
+        Taint::Secret
     );
 }

@@ -17,6 +17,7 @@ pub struct RecoverRunCommand {
     pub(crate) run_started_millis: Option<u64>,
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,
     pub(crate) recovered_journal_bytes_written: Option<u64>,
+    pub(crate) recovered_issued: crate::shard::Issued,
     pub(crate) recovered_tenant: Option<vb_core::ids::TenantId>,
     /// The policy this run is held to. Nothing means the policy of the shard.
     pub(crate) policy: Option<vb_core::RuntimePolicy>,
@@ -63,6 +64,7 @@ impl RecoverRunCommand {
             run_started_millis: None,
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
+            recovered_issued: crate::shard::Issued::default(),
             recovered_tenant: None,
             policy: None,
             recovered_fencing_token: None,
@@ -126,6 +128,12 @@ impl RecoverRunCommand {
         self.run_started_millis = run_started_millis;
         self.recovered_action_attempts = action_attempts;
         self.recovered_journal_bytes_written = journal_bytes_written;
+        self
+    }
+
+    #[must_use]
+    pub(crate) fn with_recovered_issued(mut self, issued: crate::shard::Issued) -> Self {
+        self.recovered_issued = issued;
         self
     }
 
@@ -219,6 +227,7 @@ impl RecoverRunCommand {
             run_started_millis: None,
             recovered_action_attempts: None,
             recovered_journal_bytes_written: None,
+            recovered_issued: crate::shard::Issued::default(),
             recovered_tenant: None,
             policy: None,
             recovered_fencing_token: None,

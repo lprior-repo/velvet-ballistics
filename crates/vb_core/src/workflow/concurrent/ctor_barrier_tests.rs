@@ -122,12 +122,14 @@ fn restored_foreach_parts() -> Result<WorkflowParts, Box<dyn std::error::Error>>
     let mut parts = super::build_parts();
     parts.nodes.get_mut(0).ok_or("fixture")?.kind = CompiledNodeKind::ForEachConcurrentStart {
         input: SlotIdx::new(0),
-        item_slot: SlotIdx::new(0),
+        item_slot: SlotIdx::new(1),
         limit: FanoutLimit::new(2),
         at_once: BranchCount::new(2),
         body: StepIdx::new(1),
         join: StepIdx::new(2),
     };
+    parts.slot_count = 3;
+    parts.nodes.get_mut(2).ok_or("fixture")?.output = Some(SlotIdx::new(2)).into();
     parts.input_slots = Box::new([CompiledInputSlot {
         slot: SlotIdx::new(0),
         kind: InputSlotKind::List,

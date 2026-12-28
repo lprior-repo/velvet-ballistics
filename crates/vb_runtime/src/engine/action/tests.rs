@@ -365,7 +365,13 @@ fn execute_do_succeeds_when_required_capability_is_granted() -> proptest::test_r
             action,
             run_attempt: 1,
             attempt: 1,
-            idempotency_key: compute_idempotency_key(run.run_id(), 1, seq, action),
+            idempotency_key: vb_core::action::compute_step_action_key(
+                run.run_id(),
+                1,
+                StepIdx::ZERO,
+                seq,
+                action
+            ),
             capacity: RetryPolicy::DEFAULT.max_attempts,
             fencing_token: 0,
         }))

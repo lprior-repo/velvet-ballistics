@@ -5,6 +5,7 @@ impl Shard {
         ticket: vb_core::action::ActionTicket,
     ) -> RuntimeResult<()> {
         self.fencing_tokens.restore(run, ticket.fencing_token);
+        self.fencing_tokens.count_issue(&ticket);
         self.pending_action_insert(run, ticket)?;
         Ok(())
     }

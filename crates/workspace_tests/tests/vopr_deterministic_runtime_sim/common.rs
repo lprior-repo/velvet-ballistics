@@ -217,10 +217,10 @@ pub(crate) fn tick_ok(runtime: &mut Runtime, context: &str) -> SimResult<()> {
 pub(crate) fn taint_rank(taint: Taint) -> u8 {
     match taint {
         Taint::Clean => 0,
-        Taint::DerivedFromSecret => 1,
-        Taint::Secret => 2,
-        Taint::Random => 3,
-        Taint::TimeDependent => 4,
+        Taint::Random => 1,
+        Taint::TimeDependent => 2,
+        Taint::DerivedFromSecret => 3,
+        Taint::Secret => 4,
         _ => 5,
     }
 }

@@ -58,9 +58,9 @@ proptest! {
     }
 
     #[test]
-    fn join_taint_time_dependent_absorbs(a in arb_taint()) {
-        prop_assert_eq!(join_taint(Taint::TimeDependent, a), Taint::TimeDependent);
-        prop_assert_eq!(join_taint(a, Taint::TimeDependent), Taint::TimeDependent);
+    fn join_taint_secret_absorbs(a in arb_taint()) {
+        prop_assert_eq!(join_taint(Taint::Secret, a), Taint::Secret);
+        prop_assert_eq!(join_taint(a, Taint::Secret), Taint::Secret);
     }
 }
 

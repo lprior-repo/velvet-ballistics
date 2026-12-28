@@ -31,6 +31,23 @@ pub(super) fn has_composed_gather_limits(nodes: &[CompiledNode]) -> bool {
     gathers > 1 || (gathers > 0 && has_repeated_enclosure(nodes))
 }
 
+/// Whether an action stands in a plan with a loop, so that one step may issue many tickets.
+pub(super) fn repeats_actions(nodes: &[CompiledNode]) -> bool {
+    let looped = has_repeated_enclosure(nodes)
+        || nodes
+            .iter()
+            .any(|node| matches!(node.kind, K::CollectStart { .. }));
+    looped && nodes.iter().any(|node| matches!(node.kind, K::Do { .. }))
+}
+
+pub(super) fn composed_action_tickets(
+    nodes: &[CompiledNode],
+    entry: StepIdx,
+) -> Result<u32, BudgetTraversalError> {
+    let actions = engine::analyze(nodes, entry)?.actions;
+    u32::try_from(actions).map_err(|_| BudgetTraversalError::StepCountOverflow { actual: actions })
+}
+
 fn has_repeated_enclosure(nodes: &[CompiledNode]) -> bool {
     nodes.iter().any(|node| {
         matches!(
