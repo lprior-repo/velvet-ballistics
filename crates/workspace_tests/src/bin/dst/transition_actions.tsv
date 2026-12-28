@@ -6,6 +6,7 @@ AdmissionPrefix	Append1
 AdmissionStock	Take
 AskLifecycle	Answer
 AttemptTracking	ScheduleAction
+BlobCustody	ChangeBlob
 ClientAdmission	Step
 CollectDrive	Progress
 CollectRestore	Step
@@ -31,6 +32,7 @@ GateLifecycle	Advance
 HandlerEntry	Enter
 HandlerRearm	Evaluate
 HandlerSchedule	Drive
+HeaderCommit	CommitRunHeader
 HttpBody	Read
 IpcDispatch	Service
 JournalBeforeDispatch	Offer

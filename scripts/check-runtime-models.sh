@@ -71,6 +71,16 @@ SPECIFICATION Spec
 INVARIANTS TypeOK PresenceFirst ExactBinding StopAtConflict
 CFG
 
+check_model BlobCustody 22 7 vb_storage/tests/fixtures/blob_custody.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANTS Stored DigestGuard Removed MissingRefused
+CFG
+check_model HeaderCommit 31 10 vb_storage/tests/fixtures/header_commit.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANTS Published RefusalAtomic
+CFG
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -1011,6 +1021,18 @@ check_mutant SecretFrame ExactBinding 'new second binding loses its secret taint
 check_mutant SecretFrame StopAtConflict 'overwrite a conflicting second input' \
     's/proceed \/\\ b = "Empty"/proceed/'
 
+check_mutant BlobCustody Stored 'drop successful insertion' \
+    's/THEN 1 ELSE present/THEN 0 ELSE present/'
+check_mutant BlobCustody DigestGuard 'accept a forged digest' \
+    's/THEN "Mismatch"/THEN "Ok"/'
+check_mutant BlobCustody Removed 'report removal without deleting' \
+    "s/present' = 0$/present' = present/"
+check_mutant BlobCustody MissingRefused 'acknowledge missing digest' \
+    's/THEN "Missing"/THEN "Ok"/'
+check_mutant HeaderCommit Published 'acknowledge without publishing the new header' \
+    's/THEN request. ELSE row/THEN row ELSE row/'
+check_mutant HeaderCommit RefusalAtomic 'clear the previous header on invalid run' \
+    's/ELSE row$/ELSE 0/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
