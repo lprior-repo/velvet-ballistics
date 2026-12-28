@@ -984,3 +984,17 @@ fn oom_inject_disarmed_happy_path_succeeds() -> Result<(), String> {
     let result = eval_append(&mut stack, &mut store);
     ensure_equal(result, Ok(()))
 }
+
+#[test]
+fn contains_empty_symbol_at_the_start() -> proptest::test_runner::TestCaseResult {
+    let mut store = ValueStore::new();
+    let empty = store.insert_symbol("")?;
+    for text in [empty, store.insert_symbol("é")?] {
+        let mut stack = ExprStack::new(2)?;
+        push_value(&mut stack, SlotValue::Symbol(text))?;
+        push_value(&mut stack, SlotValue::Symbol(empty))?;
+        eval_contains(&mut stack, &store)?;
+        proptest::prop_assert_eq!(stack.pop()?, SlotValue::Bool(true));
+    }
+    Ok(())
+}

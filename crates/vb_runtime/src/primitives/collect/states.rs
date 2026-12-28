@@ -2,7 +2,7 @@
 mod helpers;
 impl CollectStates {
     pub(crate) fn transport_tables_empty(&self) -> bool {
-        self.entries.is_empty() && self.lineages.is_empty()
+        transport_guard::clear(self.entries.is_empty(), self.lineages.is_empty())
     }
 
     pub fn new() -> Self {
@@ -82,7 +82,7 @@ impl CollectStates {
     ) -> Option<CollectPaginationState> {
         self.entries
             .get(&(run_id, collector_slot))
-            .filter(|s| s.current_page == current_page)
+            .filter(|s| page_identity::same_page(s.current_page.get(), current_page.get()))
             .copied()
     }
 
@@ -97,7 +97,7 @@ impl CollectStates {
                 reason: "collect pagination state missing",
             });
         };
-        if state.current_page == observed_page {
+        if page_identity::same_page(state.current_page.get(), observed_page.get()) {
             return Ok(state);
         }
         let kind = self.classify_observed_page((run_id, collector_slot), observed_page);

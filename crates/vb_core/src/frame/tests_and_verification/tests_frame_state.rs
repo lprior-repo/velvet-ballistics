@@ -53,7 +53,21 @@
             let to = fields.next().ok_or("next state missing")?;
             let allowed = fields.next().ok_or("verdict missing")?;
             *frame.states.get_mut(0).ok_or("step missing")? = named(from)?;
-            let written = frame.write_step_state(StepIdx::ZERO, named(to)?).is_ok();
+            let mut marked = frame.clone();
+            let result = match named(to)? {
+                Pending => marked.mark_pending(StepIdx::ZERO),
+                Running => marked.mark_running(StepIdx::ZERO),
+                Succeeded => marked.mark_succeeded(StepIdx::ZERO),
+                Failed => marked.mark_failed(StepIdx::ZERO),
+                Skipped => marked.mark_skipped(StepIdx::ZERO),
+                Waiting => marked.mark_waiting(StepIdx::ZERO),
+                Asking => marked.mark_asking(StepIdx::ZERO),
+                Cancelled => marked.mark_cancelled(StepIdx::ZERO),
+            };
+            let direct = frame.write_step_state(StepIdx::ZERO, named(to)?);
+            check_assert_eq!(result, direct, "{row}");
+            check_assert_eq!(marked, frame, "{row}");
+            let written = direct.is_ok();
             check_assert_eq!(if written { "1" } else { "0" }, allowed, "{row}");
             check_assert_eq!(
                 frame.step_state(StepIdx::ZERO)?,

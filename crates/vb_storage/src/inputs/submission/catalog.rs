@@ -100,7 +100,7 @@ fn validate_capability_grants(
                 .ok_or(JournalError::CapabilityDenied)?;
         }
     }
-    if granted.len() != unique_required {
+    if !crate::submission_policy::exact_grants(unique_required, granted.len()) {
         return Err(JournalError::CapabilityDenied);
     }
     Ok(())

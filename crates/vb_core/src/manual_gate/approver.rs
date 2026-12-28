@@ -10,7 +10,7 @@ pub struct ApproverRole {
 impl ApproverRole {
     #[must_use]
     pub fn new(name: String) -> Option<Self> {
-        if name.trim().is_empty() || name.len() > MAX_APPROVER_TEXT_LEN {
+        if !super::gate_identity::text(name.trim().is_empty(), name.len(), MAX_APPROVER_TEXT_LEN) {
             None
         } else {
             Some(Self { name })
@@ -24,7 +24,11 @@ impl ApproverRole {
 
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        !self.name.trim().is_empty() && self.name.len() <= MAX_APPROVER_TEXT_LEN
+        super::gate_identity::text(
+            self.name.trim().is_empty(),
+            self.name.len(),
+            MAX_APPROVER_TEXT_LEN,
+        )
     }
 }
 
@@ -36,7 +40,8 @@ pub struct ApproverId {
 impl ApproverId {
     #[must_use]
     pub fn new(value: String) -> Option<Self> {
-        if value.trim().is_empty() || value.len() > MAX_APPROVER_TEXT_LEN {
+        if !super::gate_identity::text(value.trim().is_empty(), value.len(), MAX_APPROVER_TEXT_LEN)
+        {
             None
         } else {
             Some(Self { value })
@@ -50,6 +55,10 @@ impl ApproverId {
 
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        !self.value.trim().is_empty() && self.value.len() <= MAX_APPROVER_TEXT_LEN
+        super::gate_identity::text(
+            self.value.trim().is_empty(),
+            self.value.len(),
+            MAX_APPROVER_TEXT_LEN,
+        )
     }
 }

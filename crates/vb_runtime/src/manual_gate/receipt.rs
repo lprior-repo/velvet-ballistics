@@ -37,15 +37,17 @@ pub fn compute_receipt_digest(
 }
 
 pub fn verify_receipt(receipt: &ApprovalReceipt, gate: &ManualGate) -> Result<bool, GateError> {
-    if !matches!(
-        receipt.decision,
-        GateDecision::Approve | GateDecision::BreakGlass
-    ) || !receipt.approver.is_valid()
-        || receipt.gate != gate.id
-        || receipt.run != gate.run
-        || receipt.evidence_bundle_digest != gate.evidence_bundle_digest
-        || receipt.prompt_digest != gate.prompt_digest
-    {
+    if !super::receipt_check::plain(
+        matches!(
+            receipt.decision,
+            GateDecision::Approve | GateDecision::BreakGlass
+        ),
+        receipt.approver.is_valid(),
+        receipt.gate == gate.id,
+        receipt.run == gate.run,
+        receipt.evidence_bundle_digest == gate.evidence_bundle_digest,
+        receipt.prompt_digest == gate.prompt_digest,
+    ) {
         return Ok(false);
     }
     let recomputed = compute_receipt_digest(

@@ -18,6 +18,9 @@ function load(file,   path, text, line, name) {
     while ((getline text < path) > 0) {
         line++
         sub(/\/\/.*/, "", text)
+        # A required trait method has no executable body. Neither count its
+        # declaration as an implementation nor accept a hit there as one.
+        if (text ~ /^[[:space:]]*fn [A-Za-z0-9_]+\([^{};]*\)[^{};]*;[[:space:]]*$/) continue
         if (match(text, /(^|[ (])fn [A-Za-z0-9_]+/)) {
             name = substr(text, RSTART, RLENGTH)
             sub(/.*fn /, "", name)

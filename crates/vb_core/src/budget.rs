@@ -31,26 +31,20 @@ pub fn validate_step_ceilings(
     const HARD_MAX_STEP_BUDGET_PER_TICK: u64 = 1_000_000;
     const HARD_MAX_TRANSITIONS_PER_TICK: u64 = 1_000_000;
 
-    if budget.max_step_budget_per_tick == 0 {
-        return Err(AggregateBudgetError::StepCeilingExceeded {
-            requested: 0,
-            limit: HARD_MAX_STEP_BUDGET_PER_TICK,
-        });
-    }
-    if budget.max_step_budget_per_tick > HARD_MAX_STEP_BUDGET_PER_TICK {
+    if !budget_bounds::positive(
+        budget.max_step_budget_per_tick,
+        HARD_MAX_STEP_BUDGET_PER_TICK,
+    ) {
         return Err(AggregateBudgetError::StepCeilingExceeded {
             requested: budget.max_step_budget_per_tick,
             limit: HARD_MAX_STEP_BUDGET_PER_TICK,
         });
     }
 
-    if budget.max_transitions_per_tick == 0 {
-        return Err(AggregateBudgetError::PerTickCeilingExceeded {
-            requested: 0,
-            limit: HARD_MAX_TRANSITIONS_PER_TICK,
-        });
-    }
-    if budget.max_transitions_per_tick > HARD_MAX_TRANSITIONS_PER_TICK {
+    if !budget_bounds::positive(
+        budget.max_transitions_per_tick,
+        HARD_MAX_TRANSITIONS_PER_TICK,
+    ) {
         return Err(AggregateBudgetError::PerTickCeilingExceeded {
             requested: budget.max_transitions_per_tick,
             limit: HARD_MAX_TRANSITIONS_PER_TICK,
@@ -128,10 +122,12 @@ impl From<WorkflowError> for BudgetError {
 mod action_passes;
 mod aggregate;
 mod aggregate_validate;
+mod budget_bounds;
 mod compute;
 mod conditional_counter;
 mod dimension;
 mod finalize;
+mod graph_domain;
 mod lifetime;
 mod older_limits;
 mod parallel;

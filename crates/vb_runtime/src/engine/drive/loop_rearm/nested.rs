@@ -94,7 +94,12 @@ fn nested_region_completed(
                 | CompiledNodeKind::ReduceStart { .. }
         )
     });
-    Ok(done == StepState::Succeeded && (latch == StepState::Succeeded || (may_skip && untouched)))
+    Ok(super::super::loop_guards::completed(
+        done == StepState::Succeeded,
+        latch == StepState::Succeeded,
+        may_skip,
+        untouched,
+    ))
 }
 
 fn validate_nested_together(
@@ -145,11 +150,14 @@ fn validate_together_join(
     join: StepIdx,
     expected: StepState,
 ) -> RuntimeEngineResult<()> {
-    if run
+    let actual = run
         .step_state(join)
-        .map_err(crate::engine::types::RuntimeEngineError::Core)?
-        != expected
-    {
+        .map_err(crate::engine::types::RuntimeEngineError::Core)?;
+    if !super::super::loop_guards::consistent(
+        expected == StepState::Succeeded,
+        actual == StepState::Succeeded,
+        actual == StepState::Pending,
+    ) {
         return Err(invalid("nested together join not consistently completed"));
     }
     Ok(())
@@ -161,11 +169,14 @@ fn validate_together_branches(
     expected: StepState,
 ) -> RuntimeEngineResult<()> {
     for branch in branches {
-        if run
+        let actual = run
             .step_state(*branch)
-            .map_err(crate::engine::types::RuntimeEngineError::Core)?
-            != expected
-        {
+            .map_err(crate::engine::types::RuntimeEngineError::Core)?;
+        if !super::super::loop_guards::consistent(
+            expected == StepState::Succeeded,
+            actual == StepState::Succeeded,
+            actual == StepState::Pending,
+        ) {
             return Err(invalid("nested together branch not consistently completed"));
         }
     }

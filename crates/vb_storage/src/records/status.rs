@@ -47,10 +47,15 @@ impl RunHeaderStatus {
 
     #[must_use]
     pub const fn classify(self) -> RunHeaderStatusClass {
-        match KnownRunHeaderStatus::try_from_byte(self.0) {
-            Some(status) => RunHeaderStatusClass::Known(status),
-            None => RunHeaderStatusClass::Unknown(self.0),
-        }
+        use crate::status_byte::{self, Header};
+        let known = match status_byte::header_status(self.0) {
+            Header::Pending => KnownRunHeaderStatus::Pending,
+            Header::Accepted => KnownRunHeaderStatus::Accepted,
+            Header::Active => KnownRunHeaderStatus::Active,
+            Header::Finished => KnownRunHeaderStatus::Finished,
+            Header::Unknown(raw) => return RunHeaderStatusClass::Unknown(raw),
+        };
+        RunHeaderStatusClass::Known(known)
     }
 }
 
@@ -66,12 +71,9 @@ impl KnownRunHeaderStatus {
     }
 
     const fn try_from_byte(byte: u8) -> Option<Self> {
-        match byte {
-            0 => Some(Self::Pending),
-            1 => Some(Self::Accepted),
-            2 => Some(Self::Active),
-            3 => Some(Self::Finished),
-            _ => None,
+        match RunHeaderStatus::from_byte(byte).classify() {
+            RunHeaderStatusClass::Known(status) => Some(status),
+            RunHeaderStatusClass::Unknown(_) => None,
         }
     }
 }

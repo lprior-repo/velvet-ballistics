@@ -20,14 +20,10 @@ pub(super) fn is_together(kind: &K) -> bool {
 }
 
 fn has_concurrent_start(parts: &WorkflowParts) -> bool {
-    parts.nodes.iter().any(|node| {
-        matches!(
-            node.kind,
-            K::ForEachConcurrentStart { .. }
-                | K::TogetherConcurrentStart { .. }
-                | K::FirstSuccessStart { .. }
-        )
-    })
+    parts
+        .nodes
+        .iter()
+        .any(|node| super::concurrent_ownership::is_start(&node.kind))
 }
 
 pub(super) fn validate(parts: &WorkflowParts) -> Result<(), WorkflowError> {

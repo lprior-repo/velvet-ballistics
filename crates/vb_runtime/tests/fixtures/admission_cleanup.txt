@@ -1,0 +1,16 @@
+Drive|FALSE|1|1|0|1
+Drive|FALSE|2|1|1|1
+Drive|FALSE|3|1|1|1
+Drive|FALSE|4|1|0|0
+Drive|TRUE|1|2|0|1
+Drive|TRUE|2|2|1|1
+Drive|TRUE|3|2|1|1
+Drive|TRUE|4|2|1|1
+Shutdown|FALSE|1|1|0|1
+Shutdown|FALSE|2|1|1|1
+Shutdown|FALSE|3|1|1|1
+Shutdown|FALSE|4|1|0|1
+State|FALSE|1|1|0|1
+State|FALSE|2|1|1|1
+State|FALSE|3|1|1|1
+State|FALSE|4|1|0|1

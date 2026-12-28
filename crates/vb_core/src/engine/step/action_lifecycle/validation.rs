@@ -12,7 +12,7 @@ pub(super) fn validate_resume_ticket(
     if ticket.run != run.run_id() {
         return Err(resume_rejection(ticket, ActionResumeRejection::RunMismatch));
     }
-    if ticket.step != run.pc() {
+    if !crate::action::ticket_match::at(ticket.step.get(), run.pc().get()) {
         return Err(resume_rejection(
             ticket,
             ActionResumeRejection::StepNotCurrentPc,
@@ -38,7 +38,7 @@ pub(super) fn validate_ticket_shape(ticket: ActionTicket) -> Result<(), EngineEr
             ActionResumeRejection::CapacityZero,
         ));
     }
-    if ticket.attempt > ticket.capacity {
+    if !crate::action::ticket_match::permitted(ticket.attempt, ticket.capacity) {
         return Err(resume_rejection(
             ticket,
             ActionResumeRejection::AttemptExceedsCapacity,
@@ -88,7 +88,7 @@ fn validate_reported_payload_len(
     actual_len: u32,
     reported_len: u32,
 ) -> Result<(), EngineError> {
-    if actual_len != reported_len {
+    if !crate::action::action_bounds::reported(actual_len, reported_len) {
         return Err(resume_rejection(
             ticket,
             ActionResumeRejection::EncodedPayloadLenMismatch,
@@ -102,7 +102,7 @@ fn validate_payload_limit(
     actual_len: u32,
     max_output_bytes: u32,
 ) -> Result<(), EngineError> {
-    if actual_len > max_output_bytes {
+    if !crate::action::action_bounds::payload(actual_len, max_output_bytes) {
         return Err(resume_rejection(
             ticket,
             ActionResumeRejection::EncodedPayloadTooLarge,
@@ -117,5 +117,19 @@ pub(super) fn resume_rejection(
 ) -> EngineError {
     EngineError::ActionResumeRejected {
         report: ActionResumeReport::new(rejection, ticket),
+    }
+}
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn reported_bytes_match_payload(size in 0_u16..4096) {
+        use crate::ids::{ActionId, RunId, SeqNo, StepIdx};
+        let ticket = ActionTicket {
+            run: RunId::new(1), step: StepIdx::ZERO, seq: SeqNo::new(1), action: ActionId::new(0),
+            run_attempt: 1, attempt: 1, idempotency_key: 0, capacity: 1, fencing_token: 0,
+        };
+        let payload = vec![0xff; usize::from(size)];
+        proptest::prop_assert_eq!(encoded_payload_len(ticket, &payload)?, u32::from(size));
     }
 }

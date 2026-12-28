@@ -14,7 +14,7 @@ where
 {
     match event {
         JournalEvent::PolicyDecisionEvent { run, seq, decision } => {
-            if decision.ticket.run != *run {
+            if !crate::policy_owner::matches_owner(run.get(), decision.ticket.run.get()) {
                 return Err(serde::ser::Error::custom(format_args!(
                     "PolicyDecisionEvent outer run {} must equal decision.ticket.run {}",
                     run.get(),
@@ -29,7 +29,7 @@ where
             )
         }
         JournalEvent::GateDecisionEvent { run, seq, record } => {
-            if record.run != *run {
+            if !crate::policy_owner::matches_owner(run.get(), record.run.get()) {
                 return Err(serde::ser::Error::custom(format_args!(
                     "GateDecisionEvent outer run {} must equal record.run {}",
                     run.get(),
@@ -50,7 +50,7 @@ where
             opened_at_ms,
             requester,
         } => {
-            if gate.run != *run {
+            if !crate::policy_owner::matches_owner(run.get(), gate.run.get()) {
                 return Err(serde::ser::Error::custom(format_args!(
                     "GateOpenedEvent outer run {} must equal gate.run {}",
                     run.get(),
@@ -71,7 +71,7 @@ where
             opened_at_ms,
             requester,
         } => {
-            if gate.gate.run != *run {
+            if !crate::policy_owner::matches_owner(run.get(), gate.gate.run.get()) {
                 return Err(serde::ser::Error::custom(format_args!(
                     "GateOpenedBoundEvent outer run {} must equal gate.run {}",
                     run.get(),
@@ -86,7 +86,7 @@ where
             )
         }
         JournalEvent::GateDecisionBoundEvent { run, seq, record } => {
-            if record.record.run != *run {
+            if !crate::policy_owner::matches_owner(run.get(), record.record.run.get()) {
                 return Err(serde::ser::Error::custom(format_args!(
                     "GateDecisionBoundEvent outer run {} must equal record.run {}",
                     run.get(),

@@ -1,5 +1,7 @@
 pub use vb_core::{execution_lanes, ids, workflow};
 
+#[path = "../src/workflow/compile_limits.rs"]
+mod compile_limits;
 #[path = "../src/workflow/concurrent/group_frame_bound.rs"]
 mod concurrent_group_frame_bound;
 #[path = "../src/workflow/concurrent/peaks.rs"]
@@ -8,6 +10,12 @@ mod concurrent_peaks;
 mod concurrent_regions;
 #[path = "shipping_concurrent_peaks/fixtures.rs"]
 mod fixtures;
+#[path = "../src/workflow/pair_policy.rs"]
+mod pair_policy;
+#[path = "../src/workflow/peak_policy.rs"]
+mod peak_policy;
+#[path = "../src/workflow/target_policy.rs"]
+mod target_policy;
 
 use concurrent_group_frame_bound::FrameBoundError;
 use concurrent_peaks::{PeakError, analyze};
@@ -201,5 +209,33 @@ fn invalid_branch_entry_mismatch() -> Result<(), PeakError> {
     let lane = outer_lane(&mut regions)?;
     lane.entry = StepIdx::new(2);
     require_equal(analyze(&parts, &regions), Err(PeakError::InvalidLayout))?;
+    Ok(())
+}
+
+#[test]
+fn nested_starts_route_only_through_distinct_lanes() -> Result<(), PeakError> {
+    let (parts, regions) = nested(8, 4);
+    for group in regions {
+        let node = parts
+            .nodes
+            .get(group.owner.as_usize())
+            .ok_or(PeakError::InvalidLayout)?;
+        require_equal(
+            pair_policy::plain(
+                node.output.slot().is_some(),
+                node.retry.is_some(),
+                node.routing.next.step().is_some(),
+            ),
+            true,
+        )?;
+        require_equal(compile_limits::positive(u64::from(group.capacity)), true)?;
+        require_equal(target_policy::routed(group.lanes.len(), false), true)?;
+        for lane in group.lanes {
+            require_equal(
+                target_policy::distinct(lane.entry.get(), group.join.get()),
+                true,
+            )?;
+        }
+    }
     Ok(())
 }

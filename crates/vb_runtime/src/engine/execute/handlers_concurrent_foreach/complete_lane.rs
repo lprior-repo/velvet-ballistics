@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::execute::lane_limits;
 
 #[derive(Clone, Copy)]
 struct ForEachSpec {
@@ -80,7 +81,7 @@ fn source_list(
         .list(source)
         .map_err(RuntimeEngineError::Core)?
         .len();
-    if count > spec.limit.as_usize() {
+    if !lane_limits::fits(count, spec.limit.as_usize()) {
         return Err(RuntimeEngineError::Core(
             EngineError::IterationLimitExceeded {
                 resource: "for_each_limit",
@@ -109,7 +110,7 @@ fn partial_result(
         .list(current)
         .map_err(RuntimeEngineError::Core)?
         .len();
-    if completed >= count {
+    if !lane_limits::pending(completed, count) {
         return Err(invariant("for_each lane completed beyond input length"));
     }
     Ok((output, current, completed))
@@ -187,3 +188,7 @@ fn advance_lane(
         .map_err(RuntimeEngineError::Core)?;
     jump(ctx.run, lane.spec.body)
 }
+
+#[cfg(test)]
+#[path = "lane_properties.rs"]
+mod lane_properties;

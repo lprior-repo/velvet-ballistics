@@ -1,3 +1,4 @@
+use crate::engine::lane_owner;
 use vb_core::frame::{RunFrame, StepState};
 use vb_core::ids::StepIdx;
 use vb_core::value::{SlotValue, Taint};
@@ -43,7 +44,9 @@ fn find_first_success_owner(
         if let Some(target) = first_success_target(ctx, owner, step)?
             && candidate
                 .as_ref()
-                .is_none_or(|previous: &FirstSuccessTarget| previous.owner < owner)
+                .is_none_or(|previous: &FirstSuccessTarget| {
+                    lane_owner::prefer(previous.owner.get(), owner.get())
+                })
         {
             candidate = Some(target);
         }
@@ -115,7 +118,7 @@ fn active_branch(branches: &[StepIdx], join: StepIdx, completed: usize, step: St
             .and_then(|next| branches.get(next))
             .copied()
             .unwrap_or(join);
-        completed == index && *entry <= step && step < next
+        lane_owner::active(completed, index, entry.get(), step.get(), next.get())
     })
 }
 

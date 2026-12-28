@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::lane_owner;
 
 pub(super) fn lane_finish(
     ctx: &mut NodeDispatchContext<'_>,
@@ -72,7 +73,7 @@ fn run_lane_steps(
             LaneStep::Exhausted => return Ok(LaneOutcome::Exhausted),
             LaneStep::Continue => {}
             LaneStep::End(end_owner, result) => {
-                if end_owner != owner {
+                if !lane_owner::owns(end_owner.get(), owner.get()) {
                     return Err(invariant("concurrent lane end owner mismatch"));
                 }
                 return lane_result(ctx, result);
@@ -125,7 +126,7 @@ fn is_active_lane(ctx: &NodeDispatchContext<'_>, owner: StepIdx) -> bool {
     ctx.drive_state
         .as_deref()
         .and_then(|state| state.active_concurrent_lane())
-        == Some(owner)
+        .is_some_and(|active| lane_owner::owns(active.get(), owner.get()))
 }
 
 fn continue_active_fixed_lane(
