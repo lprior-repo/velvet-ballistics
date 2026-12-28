@@ -44,7 +44,7 @@ pub mod value_reservation;
 
 pub use completion_watermark::{CompletionDrain, CompletionWatermark, CompletionWatermarkError};
 pub use directive::ShardDirective;
-pub(crate) use fencing::issued_in;
+pub(crate) use fencing::issued_behind;
 pub(crate) use issued::Issued;
 pub use run_failure::RetryWithheld;
 pub use snapshot::{

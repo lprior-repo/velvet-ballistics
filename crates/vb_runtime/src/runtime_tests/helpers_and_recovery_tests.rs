@@ -455,6 +455,7 @@ fn asking_recovery_prefix(
 ) -> RecoveryPrefixEvidence {
     RecoveryPrefixEvidence {
         events: Vec::new(),
+        admissions: crate::recovery::readers::AdmissionRows::default(),
         admission: crate::admission::RunAdmission::new(
             WorkflowDigest::from_bytes([0x41; 32]),
             run,
@@ -476,10 +477,16 @@ fn runtime_product_without_ask_schedule(
         run, &workflow,
     ));
     let boundary =
-        crate::recovery::recovered_run_boundary_from_seed(seed.seed(), None, &workflow, &[]);
+        crate::recovery::recovered_run_boundary_from_seed(
+        seed.seed(),
+        None,
+        &workflow,
+        &crate::recovery::SuspensionRows::default(),
+    );
     Runtime::product_from_recovered_seed(
         run,
         asking_recovery_prefix(run, &workflow),
+        crate::runtime::RunRows::default(),
         crate::runtime::RecoveredSeedEvidence {
             seed,
             complete_frame: None,

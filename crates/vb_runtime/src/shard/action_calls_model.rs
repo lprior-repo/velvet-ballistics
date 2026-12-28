@@ -1,6 +1,7 @@
 //! Replays every history of `specs/tla/ActionCalls.tla` with the production key, retry
 //! and count functions.
-use super::fencing::{FencingTokens, issued_in};
+use super::fencing::FencingTokens;
+use crate::recovery::recover_issued as issued_in;
 use vb_core::action::{
     ActionTicket, action_ticket_has_valid_key, compute_action_idempotency_key,
     compute_step_action_key,

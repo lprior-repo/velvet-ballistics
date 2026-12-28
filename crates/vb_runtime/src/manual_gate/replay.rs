@@ -100,32 +100,38 @@ pub fn gate_opened_event(
     }
 }
 
+#[cfg(test)]
 pub(crate) fn reconstruct_open_gates(
     events: &[vb_storage::JournalEvent],
 ) -> Result<Vec<OpenGate>, GateError> {
-    events
-        .iter()
-        .try_fold(IndexMap::new(), apply_recovery_event)
-        .map(|open| open.into_values().collect())
+    let mut ledger = GateLedger::default();
+    events.iter().try_for_each(|event| ledger.apply(event))?;
+    Ok(ledger.open())
 }
 
-fn apply_recovery_event(
-    mut open: IndexMap<vb_core::manual_gate::GateId, OpenGate>,
-    event: &vb_storage::JournalEvent,
-) -> Result<IndexMap<vb_core::manual_gate::GateId, OpenGate>, GateError> {
-    match event {
-        vb_storage::JournalEvent::GateOpenedEvent {
-            gate,
-            opened_at_ms,
-            requester,
-            ..
-        } => insert_open_gate(&mut open, gate, *opened_at_ms, requester)?,
-        vb_storage::JournalEvent::GateDecisionEvent { record, .. } => {
-            apply_recovery_decision(&mut open, record)?;
+/// The gates that are open behind the rows seen so far, in the order of their opening.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct GateLedger(IndexMap<vb_core::manual_gate::GateId, OpenGate>);
+
+impl GateLedger {
+    pub(crate) fn apply(&mut self, event: &vb_storage::JournalEvent) -> Result<(), GateError> {
+        match event {
+            vb_storage::JournalEvent::GateOpenedEvent {
+                gate,
+                opened_at_ms,
+                requester,
+                ..
+            } => insert_open_gate(&mut self.0, gate, *opened_at_ms, requester),
+            vb_storage::JournalEvent::GateDecisionEvent { record, .. } => {
+                apply_recovery_decision(&mut self.0, record)
+            }
+            _ => Ok(()),
         }
-        _ => {}
     }
-    Ok(open)
+
+    pub(crate) fn open(&self) -> Vec<OpenGate> {
+        self.0.values().cloned().collect()
+    }
 }
 
 fn insert_open_gate(

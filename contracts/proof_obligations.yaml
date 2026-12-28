@@ -1139,6 +1139,41 @@ verus_registry:
     verus: verification/verus/retry_rows.rs
     production: crates/vb_storage/src/recovery/complete_scalar/retry_rows.rs
 
+  - id: PO-VERUS-111
+    description: "A run counts as over exactly when a row ended its newest attempt or a question of that attempt expired in the last row"
+    verus: verification/verus/run_ending.rs
+    production: crates/vb_runtime/src/recovery/readers/ending_kernel.rs
+
+  - id: PO-VERUS-112
+    description: "A history is trusted exactly when one of its rows is an admission"
+    verus: verification/verus/sole_admission.rs
+    production: crates/vb_runtime/src/recovery/readers/admission_kernel.rs
+
+  - id: PO-VERUS-113
+    description: "The decision behind a failure that may be retried at once is found in the first row that moves the run, or in the next one behind a restart of the step, and a journal that ends before it owes it"
+    verus: verification/verus/retry_decision.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/immediate_retry/decision_kernel.rs
+
+  - id: PO-VERUS-114
+    description: "A run goes on with a pending action only when its last schedule is open and no other ticket was named since the resolution before it"
+    verus: verification/verus/pending_ticket.rs
+    production: crates/vb_runtime/src/recovery/full/pending/held_kernel.rs
+
+  - id: PO-VERUS-115
+    description: "The wait or question that a recovered run waits for is the last one of its step, unresolved, and a dropped deadline is never asked for again"
+    verus: verification/verus/open_schedule.rs
+    production: crates/vb_runtime/src/recovery/full/schedule_kernel.rs
+
+  - id: PO-VERUS-116
+    description: "The retry timer that recovery looks at is the last one that no operator retry retired, with every row behind it counted"
+    verus: verification/verus/retry_timer_rows.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/timer_kernel.rs
+
+  - id: PO-VERUS-117
+    description: "The reader that keeps the last two moves of a run says what a reader that looks back from the end says"
+    verus: verification/verus/handler_start.rs
+    production: crates/vb_runtime/src/recovery/full/handler_start_kernel.rs
+
   - id: PO-VERUS-076
     description: "A recovered run is on the attempt that its failures and checkpoints granted one by one"
     verus: verification/verus/recovered_attempt.rs

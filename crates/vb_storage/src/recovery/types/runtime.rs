@@ -3,7 +3,7 @@
 use crate::EventSeq;
 use vb_core::{CapabilitySet, RunId, RuntimePolicy, SlotIdx, WorkflowDigest};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum RecoveryTerminalState {
     Cancelled,
@@ -12,7 +12,7 @@ pub enum RecoveryTerminalState {
     Failed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecoveryRuntimeSummary {
     pub run: RunId,
     pub first_seq: EventSeq,

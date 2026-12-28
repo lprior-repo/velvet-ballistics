@@ -15,6 +15,7 @@ pub(super) enum PrefixRow {
 
 /// What the rows so far recorded, and the place of the next one.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(not(verus_keep_ghost), derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Prefix {
     pub(super) next_seq: u64,

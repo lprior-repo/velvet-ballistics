@@ -4,7 +4,8 @@
 use vstd::prelude::*;
 
 /// Where the journal stands with the step it named last.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(verus_keep_ghost), derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(super) enum Stage {
     Ready,
@@ -20,7 +21,8 @@ pub(super) enum Stage {
 }
 
 /// `step` says nothing while the stage is `Ready`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(verus_keep_ghost), derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(super) struct At {
     pub(super) stage: Stage,

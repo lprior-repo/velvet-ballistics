@@ -1,4 +1,5 @@
 use super::*;
+use crate::recovery::readers::{CollectRows, JournalBytes, RowReader, RunTenant};
 use crate::run_checkpoint::RunCheckpointV1;
 use std::num::NonZeroU16;
 use vb_storage::JournalEvent;
@@ -17,35 +18,123 @@ pub(in crate::runtime) fn was_retried(events: &[JournalEvent]) -> bool {
         .any(|event| matches!(event, JournalEvent::RetryCheckpoint { .. }))
 }
 
-impl RetriedRun {
-    /// Returns nothing for a run in its first attempt.
-    pub(super) fn prove(
-        run: RunId,
-        prefix: &RecoveryPrefixEvidence,
-        recovered: &RecoveryArtifactWorkflow,
-        origin: Option<u64>,
-    ) -> RuntimeResult<Option<Self>> {
-        let events = without_unused_checkpoint(&prefix.events);
-        if !was_retried(events) {
-            return Ok(None);
+/// The attempts of a run and the checkpoints that they start from. A checkpoint counts from
+/// the row behind it on: one that no attempt started from yet authorises nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct RetriedRows {
+    attempts: attempts::RunAttemptRows,
+    /// The attempt of the newest step.
+    newest: Option<NonZeroU16>,
+    last_failure: Option<(RunId, u64, u16)>,
+    unused: Option<(Box<JournalEvent>, RuntimeResult<RetryRewindPoint>)>,
+    used: Vec<RetryRewindPoint>,
+    refusal: Option<RuntimeError>,
+}
+
+/// What the readers beside this one know behind the same row.
+#[derive(Clone, Copy)]
+pub(super) struct Accounts<'a> {
+    pub(super) bytes: JournalBytes,
+    pub(super) collect: &'a CollectRows,
+    pub(super) tenant: RunTenant,
+}
+
+impl RetriedRows {
+    pub(super) fn push(&mut self, row: &JournalEvent, facts: &RunFacts<'_>, at: Accounts<'_>) {
+        self.use_checkpoint();
+        match row {
+            JournalEvent::RetryCheckpoint { .. } => {
+                let point = self.proven_point(row, facts, at);
+                self.unused = Some((Box::new(row.clone()), point));
+                return;
+            }
+            JournalEvent::StepStarted { attempt, .. } => {
+                self.newest = NonZeroU16::new(*attempt).or(self.newest);
+            }
+            JournalEvent::RunFailedEvent { run, seq, attempt } => {
+                self.last_failure = Some((*run, seq.get(), *attempt));
+            }
+            _ => {}
         }
-        attempts::RunAttemptAuthority::validate(events)?;
-        let mut points = Vec::new();
-        for (index, event) in events.iter().enumerate() {
-            if let JournalEvent::RetryCheckpoint { step, attempt, .. } = event {
-                let checkpoint = durable_checkpoint(run, events, event)?;
-                retry_recovery::validate_operator_checkpoint(run, &checkpoint, prefix, recovered)?;
-                let covered = events.get(..=index).ok_or_else(checkpoint_mismatch)?;
-                validate_accounting(covered, &checkpoint, origin)?;
-                points.push(rewind_point(*attempt, *step, checkpoint));
+        self.attempts.push(row);
+    }
+
+    /// The next attempt has begun to write.
+    fn use_checkpoint(&mut self) {
+        let Some((row, point)) = self.unused.take() else {
+            return;
+        };
+        self.attempts.push(&row);
+        match point {
+            Ok(point) => self.used.push(point),
+            Err(refusal) => {
+                self.refusal.get_or_insert(refusal);
             }
         }
-        Ok(Some(Self {
-            attempt: latest_attempt(events)?,
-            points,
+    }
+
+    fn proven_point(
+        &self,
+        row: &JournalEvent,
+        facts: &RunFacts<'_>,
+        at: Accounts<'_>,
+    ) -> RuntimeResult<RetryRewindPoint> {
+        let JournalEvent::RetryCheckpoint { step, attempt, .. } = row else {
+            return Err(checkpoint_mismatch());
+        };
+        let checkpoint = self.durable_checkpoint(facts.run, row)?;
+        retry_recovery::validate_operator_checkpoint(&checkpoint, facts, at.tenant.tenant())?;
+        validate_accounting(&checkpoint, facts.origin, at)?;
+        Ok(rewind_point(*attempt, *step, checkpoint))
+    }
+
+    /// Returns nothing for a run in its first attempt.
+    pub(super) fn prove(&self) -> RuntimeResult<Option<RetriedRun>> {
+        if self.used.is_empty() && self.refusal.is_none() {
+            return Ok(None);
+        }
+        self.attempts.validate()?;
+        if let Some(refusal) = &self.refusal {
+            return Err(refusal.clone());
+        }
+        Ok(Some(RetriedRun {
+            attempt: self.newest.ok_or_else(checkpoint_mismatch)?,
+            points: self.used.clone(),
         }))
     }
 
+    fn durable_checkpoint(
+        &self,
+        run: RunId,
+        event: &JournalEvent,
+    ) -> RuntimeResult<RunCheckpointV1> {
+        let JournalEvent::RetryCheckpoint {
+            run: durable_run,
+            seq,
+            attempt,
+            step,
+            payload_digest,
+            payload,
+        } = event
+        else {
+            return Err(checkpoint_mismatch());
+        };
+        let checkpoint = decode_durable_checkpoint(payload, payload_digest)?;
+        validate_retry_checkpoint_attempt(run, durable_run, *attempt, &checkpoint)?;
+        validate_checkpoint_prior_position(&checkpoint, seq)?;
+        let failed_attempt = self
+            .last_failure
+            .filter(|(of, seq, _)| *of == run && *seq == checkpoint.prior_seq)
+            .map(|(_, _, attempt)| attempt);
+        validate_preceding_failure(failed_attempt, &checkpoint)?;
+        if checkpoint.retry_step != *step {
+            return Err(checkpoint_mismatch());
+        }
+        Ok(checkpoint)
+    }
+}
+
+impl RetriedRun {
     /// Replays every attempt. The replay refuses a history whose state at a
     /// retry differs from the checkpoint that the retry started from.
     pub(super) fn replay(
@@ -69,7 +158,6 @@ impl RetriedRun {
             ..Runtime::replayed_seed_evidence(events, workflow, evidence)?
         })
     }
-
 }
 
 /// A checkpoint that no attempt started from yet authorises nothing.
@@ -111,56 +199,19 @@ pub(super) fn settled_rows(events: &[JournalEvent]) -> &[JournalEvent] {
     }
 }
 
-fn latest_attempt(events: &[JournalEvent]) -> RuntimeResult<NonZeroU16> {
-    events
-        .iter()
-        .rev()
-        .find_map(|event| match event {
-            JournalEvent::StepStarted { attempt, .. } => NonZeroU16::new(*attempt),
-            _ => None,
-        })
-        .ok_or_else(checkpoint_mismatch)
-}
-
-fn durable_checkpoint(
-    run: RunId,
-    events: &[JournalEvent],
-    event: &JournalEvent,
-) -> RuntimeResult<RunCheckpointV1> {
-    let JournalEvent::RetryCheckpoint {
-        run: durable_run,
-        seq,
-        attempt,
-        step,
-        payload_digest,
-        payload,
-    } = event
-    else {
-        return Err(checkpoint_mismatch());
-    };
-    let checkpoint = decode_durable_checkpoint(payload, payload_digest)?;
-    validate_retry_checkpoint_attempt(run, durable_run, *attempt, &checkpoint)?;
-    validate_checkpoint_prior_position(&checkpoint, seq)?;
-    validate_preceding_failure(events, run, &checkpoint)?;
-    if checkpoint.retry_step != *step {
-        return Err(checkpoint_mismatch());
-    }
-    Ok(checkpoint)
-}
-
 /// The counters a resumed attempt inherits must follow from the same rows.
 fn validate_accounting(
-    rows: &[JournalEvent],
     checkpoint: &RunCheckpointV1,
     origin: Option<u64>,
+    at: Accounts<'_>,
 ) -> RuntimeResult<()> {
     let collect = crate::primitives::collect::CollectStates::from_checkpoint_v1(
         checkpoint.collect_states.clone(),
     )
     .map_err(|_| checkpoint_mismatch())?;
     if checkpoint.run_started_millis != origin
-        || checkpoint.journal_bytes_written != crate::recovery::recover_journal_bytes_written(rows)?
-        || collect != Runtime::hydrate_recovered_collect_states(rows)?
+        || checkpoint.journal_bytes_written != at.bytes.total()?
+        || collect != *at.collect.states()?
     {
         return Err(checkpoint_mismatch());
     }

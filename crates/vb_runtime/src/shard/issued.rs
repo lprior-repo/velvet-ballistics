@@ -5,6 +5,7 @@ use vstd::prelude::*;
 
 /// What tells one dispatch of an action from another in the history of a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(not(verus_keep_ghost), derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(crate) struct Call {
     pub(crate) run_attempt: u16,
@@ -16,6 +17,7 @@ pub(crate) struct Call {
 /// The tickets a run attempt has issued. A step in a loop issues one per pass; a retry
 /// uses the ticket of its call again and costs one more unit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(not(verus_keep_ghost), derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(crate) struct Issued {
     pub(crate) last: Call,

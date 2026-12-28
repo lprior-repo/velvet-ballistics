@@ -367,6 +367,41 @@ kernel_mutant retry_rows vb_storage/src/recovery/complete_scalar/retry_rows.rs \
     $'(Held::Timer, _) => Next::Wait(Held::TimerAndOne),\n        (Held::TimerAndOne, _) => Next::Wait(Held::TimerAndTwo),\n        (Held::Nothing, Row::Other)' \
     $'(Held::Timer | Held::TimerAndOne, _) => Next::Wait(Held::TimerAndTwo),\n        (Held::Nothing, Row::Other)' \
     'a late retry is decided one row early'
+kernel_mutant run_ending vb_runtime/src/recovery/readers/ending_kernel.rs \
+    'Some(ended) => newer(ended, attempt),' 'Some(ended) => ended,' 'the end of a retried run is missed'
+kernel_mutant sole_admission vb_runtime/src/recovery/readers/admission_kernel.rs \
+    'Admissions::One | Admissions::Many => Admissions::Many,' 'Admissions::One | Admissions::Many => Admissions::One,' \
+    'a second admission is not seen'
+kernel_mutant retry_decision vb_runtime/src/runtime/recovery_product/immediate_retry/decision_kernel.rs \
+    '(Decision::Open, Row::StepRestarted) => Decision::Restarted,
+        (Decision::Open |' '(Decision::Open, Row::StepRestarted) => Decision::Taken,
+        (Decision::Open |' 'a retry without its ticket counts as decided'
+kernel_mutant pending_ticket vb_runtime/src/recovery/full/pending/held_kernel.rs \
+    '(Held::Refused, _) | (_, Row::Invalid) | (Held::Ticket, Row::Scheduled { same: false }) => {' \
+    '(Held::Refused, _) | (_, Row::Invalid) => {' \
+    'a forged second ticket replaces the first'
+kernel_mutant open_schedule vb_runtime/src/recovery/full/schedule_kernel.rs \
+    'Some((_, of)) if of == attempt => None,
+            _ => open,
+        },
+    }
+}' 'Some(_) => None,
+            None => open,
+        },
+    }
+}' 'the end of an older wait closes the newest one'
+kernel_mutant retry_timer_rows vb_runtime/src/runtime/retry_recovery/timer_kernel.rs \
+    '        (_, Row::Checkpoint) => Tail::Absent,
+        (Tail::Rows(rows), Row::Other)' '        (_, Row::Checkpoint) => at,
+        (Tail::Rows(rows), Row::Other)' 'a timer of the attempt before still counts'
+kernel_mutant handler_start vb_runtime/src/recovery/full/handler_start_kernel.rs \
+    '        (_, Move::None) => before,
+        (_, Move::ActionFailed(step)) => LastMoves::Failed(step),
+        (LastMoves::Failed(failed), Move::Started(step)) => LastMoves::StartedBehind(failed, step),
+        (_, Move::Started' '        (_, Move::None) => LastMoves::Other,
+        (_, Move::ActionFailed(step)) => LastMoves::Failed(step),
+        (LastMoves::Failed(failed), Move::Started(step)) => LastMoves::StartedBehind(failed, step),
+        (_, Move::Started' 'the start of a server hides the failure'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -506,8 +541,10 @@ caller_mutant vb_runtime/src/runtime/recovery_product/immediate_retry.rs 'run_at
     }' attempt_of 'a retry of another run attempt counts'
 caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs '        .iter()
         .rev()
-        .find(|event| reschedule_kernel' '        .iter()
-        .find(|event| reschedule_kernel' failed_ticket_schedule 'the oldest schedule of the step is compared'
+        .find(|event| {
+            reschedule_kernel' '        .iter()
+        .find(|event| {
+            reschedule_kernel' failed_ticket_schedule 'the oldest schedule of the step is compared'
 caller_mutant vb_storage/src/recovery/replay/core.rs 'let order = sequence::judge(event.run_id() == run, expected, seq);' \
     'let order = sequence::judge(event.run_id() == run, seq, seq);' number_behind 'a handed history may have gaps'
 caller_mutant vb_storage/src/journal/replay.rs 'one_number(key_seq.get(), envelope_seq, event.seq().get())' \
@@ -526,6 +563,20 @@ caller_mutant vb_ipc/src/frame_types.rs 'frame_size::admitted(payload_len_usize,
     'frame_size::admitted(payload_len_usize, usize::MAX)' decode 'a header may name any payload length'
 caller_mutant vb_storage/src/recovery/complete_scalar/action_retry.rs 'Next::Decide => self.decide_failure(&failure, event),' \
     'Next::Decide => self.apply_settled_event(event),' apply_behind_failure 'an undecided failure is forgotten'
+caller_mutant vb_runtime/src/recovery/readers/ending.rs 'E::AskTimedOutEvent { attempt, .. } => Row::Expired(*attempt),' \
+    'E::AskTimedOutEvent { attempt, .. } => Row::Carries(Some(*attempt)),' ending_row 'an expired question does not end a run'
+caller_mutant vb_runtime/src/recovery/readers/admission.rs 'admission_kernel::is_sole(self.admissions)' \
+    'admission_kernel::is_sole(admission_kernel::one_more(Default::default()))' current 'any number of admissions passes'
+caller_mutant vb_runtime/src/runtime/recovery_product/immediate_retry.rs 'return Row::Bystander;' \
+    'return Row::Other;' row 'a resume row hides the retry'
+caller_mutant vb_runtime/src/recovery/full/pending/rows.rs 'same: before == Some(&Entry::Out(*ticket)),' 'same: true,' \
+    push 'every ticket is the one that is out'
+caller_mutant vb_runtime/src/recovery/full/suspension_rows.rs 'schedule_kernel::still_counts(*names, seq)' \
+    'schedule_kernel::still_counts(*names, u64::MAX)' drop_deadlines 'the deadline of the open wait is dropped'
+caller_mutant vb_runtime/src/runtime/retry_recovery/timer_rows.rs 'JournalEvent::RetryCheckpoint { .. } => Row::Checkpoint,' \
+    'JournalEvent::RetryCheckpoint { .. } => Row::Other,' tail_row 'an operator retry leaves the timer'
+caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'if step == started' 'if step != started' \
+    is_routed_handler_start 'any start counts as the handler'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

@@ -195,7 +195,7 @@ impl CollectStates {
             .try_for_each(|event| self.hydrate_journal_event(event))
     }
 
-    fn hydrate_journal_event(&mut self, event: &JournalEvent) -> Result<(), EngineError> {
+    pub(crate) fn hydrate_journal_event(&mut self, event: &JournalEvent) -> Result<(), EngineError> {
         match event {
             JournalEvent::SlotWrittenEvent {
                 run,

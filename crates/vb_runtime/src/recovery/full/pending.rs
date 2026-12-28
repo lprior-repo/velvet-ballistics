@@ -1,8 +1,13 @@
 mod events;
+mod held_kernel;
+#[cfg(test)]
 mod lookup;
+mod rows;
 mod validate;
 
-pub(crate) use lookup::{pending_action_ticket_from_events, validate_replayed_action_abi_events};
+#[cfg(test)]
+use lookup::pending_action_ticket_from_events;
+pub(crate) use rows::{ActionAbiRows, PendingTickets};
 
 #[cfg(test)]
 mod tests {

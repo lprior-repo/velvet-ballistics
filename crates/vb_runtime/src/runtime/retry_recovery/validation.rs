@@ -6,59 +6,83 @@ mod reschedule_kernel;
 mod retry_tail;
 #[path = "validation/tail_kernel.rs"]
 mod tail_kernel;
+use super::timer_rows::FailureRow;
+pub(super) use retry_tail::{ScheduledRetryAction, scheduled_action};
 use retry_tail::{
     scheduled_retry_action, validate_rescheduled_action, validate_rescheduled_ticket,
     validate_retry_tail,
 };
 
-pub(super) fn validate_checkpoint_binding(
-    run: RunId,
-    event: &JournalEvent,
+/// The checkpoint of a retry timer, if it agrees with the admission, the plan and the rows
+/// in front of it.
+pub(super) fn prove_timer(
+    row: &JournalEvent,
+    timer: &RetryTimerV1,
+    failure: Option<FailureRow>,
+    schedules: &[ScheduledRetryAction],
+    facts: &CheckpointFacts<'_>,
+) -> RuntimeResult<RunCheckpointV1> {
+    timer.validate()?;
+    let checkpoint: RunCheckpointV1 =
+        postcard::from_bytes(&timer.checkpoint).map_err(|_| invalid("checkpoint decode"))?;
+    let recovered = facts.run.recovered;
+    let contracts = &recovered.artifact.action_contracts;
+    checkpoint
+        .validate_against(
+            &recovered.workflow,
+            facts.run.admission.artifact_digest(),
+            contracts,
+        )
+        .map_err(|error| invalid(&error.to_string()))?;
+    validate_checkpoint_binding(row, timer, &checkpoint, facts)?;
+    validate_failed_prefix(timer, failure, schedules, &recovered.workflow, contracts)?;
+    Ok(checkpoint)
+}
+
+fn validate_checkpoint_binding(
+    row: &JournalEvent,
+    timer: &RetryTimerV1,
     checkpoint: &RunCheckpointV1,
-    prefix: &RecoveryPrefixEvidence,
-    recovered: &RecoveryArtifactWorkflow,
+    facts: &CheckpointFacts<'_>,
 ) -> RuntimeResult<()> {
-    let (schedule, timer) = retry_timer_schedule(event, run)?;
+    let JournalEvent::RetryTimerScheduled {
+        run,
+        seq,
+        step,
+        attempt,
+        ..
+    } = row
+    else {
+        return Err(invalid("event shape"));
+    };
+    if *run != facts.run.run {
+        return Err(invalid("event run mismatch"));
+    }
     let admission = checkpoint
         .admission
         .as_ref()
         .ok_or_else(|| invalid("admission missing"))?;
-    validate_checkpoint_admission(run, prefix, recovered, admission)?;
-    validate_checkpoint_schedule(checkpoint, run, schedule, timer, &recovered.workflow)
-}
-
-fn retry_timer_schedule(
-    event: &JournalEvent,
-    run: RunId,
-) -> RuntimeResult<((vb_storage::EventSeq, vb_core::StepIdx, u16), &RetryTimerV1)> {
-    let JournalEvent::RetryTimerScheduled {
-        run: event_run,
-        seq,
-        step,
-        attempt,
+    validate_checkpoint_admission(admission, facts)?;
+    validate_checkpoint_schedule(
+        checkpoint,
+        *run,
+        (*seq, *step, *attempt),
         timer,
-    } = event
-    else {
-        return Err(invalid("event shape"));
-    };
-    if *event_run != run {
-        return Err(invalid("event run mismatch"));
-    }
-    Ok(((*seq, *step, *attempt), timer))
+        &facts.run.recovered.workflow,
+    )
 }
 
 pub(super) fn validate_checkpoint_admission(
-    run: RunId,
-    prefix: &RecoveryPrefixEvidence,
-    recovered: &RecoveryArtifactWorkflow,
     admission: &crate::admission::RunAdmission,
+    facts: &CheckpointFacts<'_>,
 ) -> RuntimeResult<()> {
+    let recovered = facts.run.recovered;
     crate::recovery::validate_recovered_admission_evidence(
         crate::recovery::RecoveredAdmissionEvidence {
             context: crate::recovery::RecoveredAdmissionContext {
-                run,
-                expected_workflow: prefix.workflow_digest,
-                runtime_policy: prefix.admission.policy(),
+                run: facts.run.run,
+                expected_workflow: facts.run.workflow_digest,
+                runtime_policy: facts.run.admission.policy(),
             },
             admission,
             artifact: &recovered.artifact,
@@ -66,7 +90,7 @@ pub(super) fn validate_checkpoint_admission(
         },
     )?;
     validate_derived_admission(admission, &recovered.artifact)?;
-    validate_admission_matches_prefix(admission, prefix)
+    validate_admission_matches_rows(admission, facts)
 }
 
 fn validate_derived_admission(
@@ -91,18 +115,17 @@ fn validate_derived_admission(
     Ok(())
 }
 
-fn validate_admission_matches_prefix(
+fn validate_admission_matches_rows(
     admission: &crate::admission::RunAdmission,
-    prefix: &RecoveryPrefixEvidence,
+    facts: &CheckpointFacts<'_>,
 ) -> RuntimeResult<()> {
-    let recorded = &prefix.admission;
+    let recorded = facts.run.admission;
     if admission.artifact_digest() != recorded.artifact_digest()
         || admission.policy() != recorded.policy()
         || admission.policy_pin() != recorded.policy_pin()
         || admission.budget() != recorded.budget()
         || admission.granted_capabilities() != recorded.granted_capabilities()
-        // The tenant has a row of its own, and only the checkpoint holds both.
-        || admission.tenant() != crate::recovery::hydrate_run_tenant(&prefix.events)
+        || admission.tenant() != facts.tenant
     {
         return Err(invalid(
             "checkpoint admission differs from durable admission",
@@ -156,16 +179,16 @@ fn validate_checkpoint_ticket_fields(
     Ok(())
 }
 
-pub(super) fn validate_failed_prefix(
-    events: &[JournalEvent],
-    index: usize,
+fn validate_failed_prefix(
     timer: &RetryTimerV1,
+    failure: Option<FailureRow>,
+    schedules: &[ScheduledRetryAction],
     workflow: &CompiledWorkflow,
     contracts: &[vb_core::action::ActionContract],
 ) -> RuntimeResult<()> {
     let ticket = timer.failed_ticket;
-    validate_failure_adjacency(events, index, ticket)?;
-    let schedule = failed_ticket_schedule(events, index, ticket)?;
+    validate_failure_adjacency(failure, ticket)?;
+    let schedule = failed_ticket_schedule(schedules, ticket)?;
     let contract = contracts
         .get(usize::from(ticket.action.get()))
         .filter(|contract| contract.id == ticket.action)
@@ -174,84 +197,62 @@ pub(super) fn validate_failed_prefix(
 }
 
 fn validate_failure_adjacency(
-    events: &[JournalEvent],
-    index: usize,
+    failure: Option<FailureRow>,
     ticket: vb_core::ActionTicket,
 ) -> RuntimeResult<()> {
-    let before = index
-        .checked_sub(1)
-        .and_then(|index| events.get(index))
-        .ok_or_else(|| invalid("missing action failure"))?;
-    if !matches!(before, JournalEvent::ActionFailedEvent { run, step, action, attempt, .. }
-        if *run == ticket.run && *step == ticket.step && *action == ticket.action && *attempt == ticket.attempt)
-    {
+    let failed = FailureRow {
+        run: ticket.run,
+        step: ticket.step,
+        action: ticket.action,
+        attempt: ticket.attempt,
+    };
+    if failure != Some(failed) {
         return Err(invalid("timer is not adjacent to the exact action failure"));
     }
     Ok(())
 }
 
-fn failed_ticket_schedule(
-    events: &[JournalEvent],
-    index: usize,
-    ticket: vb_core::ActionTicket,
-) -> RuntimeResult<&JournalEvent> {
-    let prefix = events
-        .get(..index.saturating_sub(1))
-        .ok_or_else(|| invalid("failure prefix"))?;
-    prefix
-        .iter()
-        .rev()
-        .find(|event| reschedule_kernel::schedules(scheduled_step(event), ticket.step.get()))
-        .ok_or_else(|| invalid("missing failed ticket schedule"))
+/// Only the last schedule of each step can be the one that failed.
+pub(super) fn replace_schedule(
+    schedules: &mut Vec<ScheduledRetryAction>,
+    next: ScheduledRetryAction,
+) {
+    let step = next.ticket.step.get();
+    schedules.retain(|old| !reschedule_kernel::schedules(Some(old.ticket.step.get()), step));
+    schedules.push(next);
 }
 
-/// The step whose action the row schedules, if it schedules one.
-fn scheduled_step(event: &JournalEvent) -> Option<u16> {
-    match event {
-        JournalEvent::ActionScheduledTicket { ticket, .. } => Some(ticket.step.get()),
-        _ => None,
-    }
+fn failed_ticket_schedule(
+    schedules: &[ScheduledRetryAction],
+    ticket: vb_core::ActionTicket,
+) -> RuntimeResult<&ScheduledRetryAction> {
+    schedules
+        .iter()
+        .rev()
+        .find(|event| {
+            reschedule_kernel::schedules(Some(event.ticket.step.get()), ticket.step.get())
+        })
+        .ok_or_else(|| invalid("missing failed ticket schedule"))
 }
 
 fn validate_failed_schedule_identity(
     ticket: vb_core::ActionTicket,
     workflow: &CompiledWorkflow,
-    schedule: &JournalEvent,
+    schedule: &ScheduledRetryAction,
     contract: &vb_core::action::ActionContract,
 ) -> RuntimeResult<()> {
-    let (old, input, output, action_abi_digest) = scheduled_failure_fields(schedule)?;
     let node = workflow
         .node(ticket.step)
         .ok_or_else(|| invalid("action node"))?;
     let digest = crate::recovery::action_contract_abi_digest(contract)?;
-    if old != &ticket
-        || node.output.slot() != Some(*output)
-        || *action_abi_digest != digest
-        || !matches!(node.kind, vb_core::CompiledNodeKind::Do { input: expected, .. } if expected == *input)
+    if schedule.ticket != ticket
+        || node.output.slot() != Some(schedule.output)
+        || schedule.action_abi_digest != digest
+        || !matches!(node.kind, vb_core::CompiledNodeKind::Do { input: expected, .. } if expected == schedule.input)
     {
         return Err(invalid("failed ticket schedule identity mismatch"));
     }
     Ok(())
-}
-
-fn scheduled_failure_fields(
-    schedule: &JournalEvent,
-) -> RuntimeResult<(
-    &vb_core::ActionTicket,
-    &vb_core::SlotIdx,
-    &vb_core::SlotIdx,
-    &vb_core::WorkflowDigest,
-)> {
-    match schedule {
-        JournalEvent::ActionScheduledTicket {
-            ticket,
-            input,
-            output,
-            action_abi_digest,
-            ..
-        } => Ok((ticket, input, output, action_abi_digest)),
-        _ => Err(invalid("missing failed ticket schedule")),
-    }
 }
 
 pub(super) fn retry_action_boundary(

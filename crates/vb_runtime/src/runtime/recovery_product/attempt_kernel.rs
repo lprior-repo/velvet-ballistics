@@ -20,6 +20,7 @@ pub(super) enum AttemptRow {
 /// The attempt a run is on, the attempt it may move to, and whether the row
 /// before this one was the failure of the current attempt.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(not(verus_keep_ghost), derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Attempt {
     pub(super) current: u16,

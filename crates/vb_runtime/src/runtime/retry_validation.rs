@@ -151,7 +151,10 @@ fn validate_retry_checkpoint_position(
     validate_checkpoint_prior_position(checkpoint, durable_seq)?;
     validate_checkpoint_next_position(durable_seq, next_seq)?;
     validate_checkpoint_head(events, durable_seq)?;
-    validate_preceding_failure(events, run, checkpoint)
+    validate_preceding_failure(
+        failed_attempt_at(events, run, checkpoint.prior_seq),
+        checkpoint,
+    )
 }
 
 fn validate_checkpoint_prior_position(
@@ -210,31 +213,33 @@ fn validate_checkpoint_head(
     }
 }
 
-fn validate_preceding_failure(
+/// The attempt in which the row at `seq` failed the run.
+fn failed_attempt_at(
     events: &[vb_storage::JournalEvent],
     run: RunId,
+    seq: u64,
+) -> Option<u16> {
+    events.iter().find_map(|event| match event {
+        vb_storage::JournalEvent::RunFailedEvent {
+            run: event_run,
+            seq: event_seq,
+            attempt,
+        } if *event_run == run && event_seq.get() == seq => Some(*attempt),
+        _ => None,
+    })
+}
+
+fn validate_preceding_failure(
+    failed_attempt: Option<u16>,
     checkpoint: &crate::run_checkpoint::RunCheckpointV1,
 ) -> RuntimeResult<()> {
-    let expected_attempt = expected_failed_run_attempt(checkpoint)?;
-    let preceding_failed = events.iter().find(|event| {
-        event.seq().get() == checkpoint.prior_seq
-            && matches!(
-                event,
-                vb_storage::JournalEvent::RunFailedEvent { run: event_run, .. }
-                    if *event_run == run
-            )
-    });
-    match preceding_failed {
-        Some(vb_storage::JournalEvent::RunFailedEvent { attempt, .. })
-            if *attempt == expected_attempt =>
-        {
-            Ok(())
-        }
-        _ => Err(RuntimeError::Recovery {
-            error: "retry checkpoint does not follow the run's own durable RunFailed event"
-                .to_string(),
-        }),
+    if failed_attempt == Some(expected_failed_run_attempt(checkpoint)?) {
+        return Ok(());
     }
+    Err(RuntimeError::Recovery {
+        error: "retry checkpoint does not follow the run's own durable RunFailed event"
+            .to_string(),
+    })
 }
 
 fn expected_failed_run_attempt(

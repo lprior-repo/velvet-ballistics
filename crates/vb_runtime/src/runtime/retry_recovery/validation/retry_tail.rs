@@ -2,12 +2,13 @@ use super::reschedule_kernel::{self, Authority};
 use super::tail_kernel::{self, Phase, TailRow};
 use super::*;
 
-pub(super) struct ScheduledRetryAction {
-    pub(super) ticket: vb_core::ActionTicket,
-    pub(super) seq: vb_storage::EventSeq,
-    pub(super) input: vb_core::SlotIdx,
-    pub(super) output: vb_core::SlotIdx,
-    pub(super) action_abi_digest: vb_core::WorkflowDigest,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(in crate::runtime::retry_recovery) struct ScheduledRetryAction {
+    pub(in crate::runtime::retry_recovery) ticket: vb_core::ActionTicket,
+    pub(in crate::runtime::retry_recovery) seq: vb_storage::EventSeq,
+    pub(in crate::runtime::retry_recovery) input: vb_core::SlotIdx,
+    pub(in crate::runtime::retry_recovery) output: vb_core::SlotIdx,
+    pub(in crate::runtime::retry_recovery) action_abi_digest: vb_core::WorkflowDigest,
 }
 
 struct RetryTailProgress {
@@ -20,7 +21,7 @@ pub(super) fn scheduled_retry_action(
     tail: &[JournalEvent],
     failed: vb_core::ActionTicket,
 ) -> RuntimeResult<Option<ScheduledRetryAction>> {
-    let Some(action) = tail.last().and_then(scheduled_retry_fields) else {
+    let Some(action) = tail.last().and_then(scheduled_action) else {
         return Ok(None);
     };
     if action.ticket.step != failed.step {
@@ -32,7 +33,9 @@ pub(super) fn scheduled_retry_action(
     Ok(Some(action))
 }
 
-fn scheduled_retry_fields(event: &JournalEvent) -> Option<ScheduledRetryAction> {
+pub(in crate::runtime::retry_recovery) fn scheduled_action(
+    event: &JournalEvent,
+) -> Option<ScheduledRetryAction> {
     let JournalEvent::ActionScheduledTicket {
         ticket,
         seq,

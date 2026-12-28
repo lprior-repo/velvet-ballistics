@@ -4,6 +4,7 @@ mod frame;
 mod full;
 mod input_binding;
 mod product;
+pub(crate) mod readers;
 
 use vb_core::frame::RunFrame;
 use vb_storage::recovery::{
@@ -11,19 +12,19 @@ use vb_storage::recovery::{
     UnsupportedRecoveryState,
 };
 
+pub(crate) use full::{
+    AccountingScope, ActionAbiRows, ChargeRows, PendingTickets, RecoveredAdmissionContext,
+    RecoveredAdmissionEvidence, RecoveredFrameCounters, RecoveredPendingActionTicket,
+    RecoveredRetryTimer, ResumableRecoveryParts, SuspensionRows, action_abi_digests_from_contracts,
+    action_contract_abi_digest, classify_full_recovery_resume, handler_route_for_failure,
+    hydrate_frame_for_full_recovery_with_inputs, recovered_run_boundary_from_seed,
+    restore_completed_step_continuation, restore_routed_action_failure, run_is_currently_terminal,
+    validate_recovered_admission_evidence,
+};
 pub use full::{
     NonResumableRecoveryProduct, RecoveredOpenAsk, RecoveredRunBoundary, RecoveredRunBoundaryKind,
     RecoveredTimerSuspension, ResumableRecoveryProduct, RuntimeRecoveryProduct,
     SummaryRecoveryProduct, current_run_attempt,
-};
-pub(crate) use full::{
-    RecoveredAdmissionContext, RecoveredAdmissionEvidence, RecoveredFrameCounters,
-    RecoveredPendingActionTicket, RecoveredRetryTimer, ResumableRecoveryParts,
-    action_abi_digests_from_contracts, action_contract_abi_digest, classify_full_recovery_resume,
-    handler_route_for_failure, hydrate_frame_for_full_recovery_with_inputs,
-    pending_action_ticket_from_events, recovered_run_boundary_from_seed,
-    restore_completed_step_continuation, restore_routed_action_failure, run_is_currently_terminal,
-    validate_recovered_admission_evidence, validate_replayed_action_abi_events,
 };
 
 pub(crate) use input_binding::{RecoveredRetainedInputs, load_retained_inputs_for_recovery};
@@ -39,14 +40,15 @@ mod accounting;
 #[cfg(test)]
 mod admission_prefix_model;
 pub(crate) use accounting::{
-    hydrate_run_tenant, recover_action_attempts, recover_admission_accounting,
-    recover_highest_fencing_token, recover_journal_bytes_written, recover_run_budget_origin,
-    resolve_run_started_millis, validate_lifetime_budget,
+    recover_admission_accounting, recover_highest_fencing_token, recover_journal_bytes_written,
+    recover_run_budget_origin, resolve_run_started_millis, validate_lifetime_budget,
     validate_recovered_lifetime_at_wall_clock, validate_terminal_budget_origin,
 };
 
 #[cfg(test)]
-pub(crate) use accounting::{hydrate_run_budget_origin, validate_recovered_lifetime};
+pub(crate) use accounting::{
+    hydrate_run_budget_origin, recover_action_attempts, recover_issued, validate_recovered_lifetime,
+};
 #[cfg(test)]
 pub(crate) use full::validate_current_admission;
 
@@ -54,20 +56,7 @@ pub(crate) use full::validate_current_admission;
 pub fn hydrate_run_admission_from_events(
     events: &[vb_storage::JournalEvent],
 ) -> Option<crate::admission::RunAdmission> {
-    let admission = budgeted_admission(input_binding::current_admission_event(events)?)?;
-    let decision = events.iter().find_map(|event| match event {
-        vb_storage::JournalEvent::CompatibilityDecisionEvent { run, decision, .. }
-            if *run == admission.run_id()
-                && decision.boundary == vb_storage::compat::CompatBoundary::IrVersion =>
-        {
-            Some(*decision)
-        }
-        _ => None,
-    });
-    Some(match decision {
-        Some(decision) => admission.with_ir_compat_decision(decision),
-        None => admission,
-    })
+    readers::read(readers::AdmissionRows::default(), events).admission()
 }
 
 fn budgeted_admission(event: &vb_storage::JournalEvent) -> Option<crate::admission::RunAdmission> {

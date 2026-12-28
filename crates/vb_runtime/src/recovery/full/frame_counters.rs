@@ -5,10 +5,14 @@ use vb_storage::JournalEvent as E;
 use vb_storage::recovery::complete_scalar::keeps_position;
 
 use crate::{RuntimeError, RuntimeResult};
+use serde::{Deserialize, Serialize};
 
 #[path = "parallel_ledger.rs"]
 mod parallel_ledger;
 use parallel_ledger::Lanes;
+#[path = "handler_start_kernel.rs"]
+mod handler_start_kernel;
+use handler_start_kernel::{LastMoves, Move};
 #[path = "step_charge.rs"]
 mod step_charge;
 use step_charge::{At, Kind, Row, Stage};
@@ -40,8 +44,18 @@ impl RecoveredFrameCounters {
         workflow: &CompiledWorkflow,
         scope: AccountingScope,
     ) -> RuntimeResult<Option<Self>> {
-        let Some((executed, parallel_in_flight)) = journaled_counters(events, workflow, scope)
-        else {
+        let mut rows = ChargeRows::new(scope);
+        for event in events {
+            rows.push(event, workflow);
+        }
+        Self::of(&rows, workflow)
+    }
+
+    pub(crate) fn of(
+        rows: &ChargeRows,
+        workflow: &CompiledWorkflow,
+    ) -> RuntimeResult<Option<Self>> {
+        let Some((executed, parallel_in_flight)) = rows.counters(workflow) else {
             return Ok(None);
         };
         let max_parallel_in_flight = crate::engine::drive::actions::compute_max_parallel_in_flight(
@@ -71,37 +85,68 @@ impl RecoveredFrameCounters {
     }
 }
 
-#[derive(Clone, Copy)]
-enum AccountingScope {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum AccountingScope {
     Summary,
     RetryTimerCheckpoint,
 }
 
-/// The steps charged and the branches in flight that this history accounts for.
-fn journaled_counters(
-    events: &[E],
-    plan: &CompiledWorkflow,
-    scope: AccountingScope,
-) -> Option<(u64, u16)> {
-    let (
-        E::RunAccepted {
-            seq: vb_storage::EventSeq::ZERO,
-            ..
-        },
-        tail,
-    ) = events.split_first()?
-    else {
-        return None;
-    };
-    let mut ledger = Ledger::new(scope);
-    for event in tail {
-        ledger.observe(event, plan)?;
+/// The steps charged and the branches in flight that the rows of a run account for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ChargeRows {
+    /// `None` behind a row that no engine can have written there.
+    ledger: Option<Ledger>,
+    accepted: bool,
+    last_moves: LastMoves,
+}
+
+impl ChargeRows {
+    pub(crate) const fn new(scope: AccountingScope) -> Self {
+        Self {
+            ledger: Some(Ledger::new(scope)),
+            accepted: false,
+            last_moves: LastMoves::Other,
+        }
     }
-    Some((ledger.at_cut(events, plan)?, ledger.parallel))
+
+    pub(crate) fn push(&mut self, event: &E, plan: &CompiledWorkflow) {
+        self.last_moves = handler_start_kernel::after(self.last_moves, last_move(event));
+        let observed = if self.accepted {
+            self.ledger
+                .as_mut()
+                .and_then(|ledger| ledger.observe(event, plan))
+        } else {
+            self.accepted = true;
+            matches!(event, E::RunAccepted { seq, .. } if seq.get() == 0).then_some(())
+        };
+        if observed.is_none() {
+            self.ledger = None;
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn started_handler(&self, plan: &CompiledWorkflow) -> bool {
+        matches!(self.last_moves, LastMoves::StartedBehind(_, step)
+            if is_routed_handler_start(self.last_moves, plan, step))
+    }
+
+    fn counters(&self, plan: &CompiledWorkflow) -> Option<(u64, u16)> {
+        let ledger = self.ledger.as_ref().filter(|_| self.accepted)?;
+        Some((ledger.at_cut(self.last_moves, plan)?, ledger.parallel))
+    }
+}
+
+fn last_move(event: &E) -> Move {
+    match event {
+        event if keeps_position(event) => Move::None,
+        E::ActionFailedEvent { step, .. } => Move::ActionFailed(step.get()),
+        E::StepStarted { step, .. } => Move::Started(step.get()),
+        _ => Move::Other,
+    }
 }
 
 /// A Together block that has started and not joined.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct OpenGroup {
     start: StepIdx,
     join: StepIdx,
@@ -117,6 +162,7 @@ impl OpenGroup {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Ledger {
     at: At,
     ticket: Option<ActionTicket>,
@@ -130,7 +176,7 @@ struct Ledger {
 }
 
 impl Ledger {
-    fn new(scope: AccountingScope) -> Self {
+    const fn new(scope: AccountingScope) -> Self {
         Self {
             at: At {
                 stage: Stage::Ready,
@@ -271,9 +317,9 @@ impl Ledger {
         Some(())
     }
 
-    fn at_cut(&self, events: &[E], plan: &CompiledWorkflow) -> Option<u64> {
+    fn at_cut(&self, last_moves: LastMoves, plan: &CompiledWorkflow) -> Option<u64> {
         let handler_next = matches!(self.at.stage, Stage::Started)
-            && is_routed_handler_start(events, plan, StepIdx::new(self.at.step));
+            && is_routed_handler_start(last_moves, plan, self.at.step);
         step_charge::at_cut(self.at.stage, self.executed, handler_next)
     }
 }
@@ -294,16 +340,10 @@ fn attempt_is_not_the_run_attempt(event: &E) -> bool {
     )
 }
 
-fn is_routed_handler_start(events: &[E], plan: &CompiledWorkflow, started: StepIdx) -> bool {
-    let mut rows = events.iter().rev().filter(|event| !keeps_position(event));
-    let (Some(E::StepStarted { step, .. }), Some(E::ActionFailedEvent { step: failed, .. })) =
-        (rows.next(), rows.next())
-    else {
-        return false;
-    };
-    *step == started
-        && super::handler_route_for_failure(plan, *failed)
-            .is_some_and(|route| route.handler == started)
+fn is_routed_handler_start(last_moves: LastMoves, plan: &CompiledWorkflow, started: u16) -> bool {
+    matches!(last_moves, LastMoves::StartedBehind(failed, step) if step == started
+        && super::handler_route_for_failure(plan, StepIdx::new(failed))
+            .is_some_and(|route| route.handler.get() == started))
 }
 
 impl AccountingScope {

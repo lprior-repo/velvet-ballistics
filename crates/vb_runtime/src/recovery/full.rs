@@ -7,11 +7,11 @@ mod boundary;
 mod completed_continuation;
 mod event_wait;
 mod frame_counters;
-mod full_ask_schedule;
-mod full_wait_schedule;
 mod pending;
 mod product;
+mod schedule_kernel;
 mod suspended;
+mod suspension_rows;
 
 #[cfg(test)]
 #[path = "recovery_inventory.rs"]
@@ -26,6 +26,8 @@ use suspended::{
     recoverable_open_ask_boundary, recoverable_open_wait_event_boundary,
     recoverable_timed_ask_boundary, recoverable_waiting_timer_boundary,
 };
+
+use super::readers::{RunEnding, read};
 
 use vb_core::CompiledWorkflow;
 use vb_core::action::ActionTicket;
@@ -45,13 +47,14 @@ pub use boundary::{
     RecoveredOpenAsk, RecoveredRunBoundary, RecoveredRunBoundaryKind, RecoveredTimerSuspension,
 };
 pub(crate) use completed_continuation::restore_completed_step_continuation;
-pub(crate) use frame_counters::RecoveredFrameCounters;
-pub(crate) use pending::{pending_action_ticket_from_events, validate_replayed_action_abi_events};
+pub(crate) use frame_counters::{AccountingScope, ChargeRows, RecoveredFrameCounters};
+pub(crate) use pending::{ActionAbiRows, PendingTickets};
 pub(crate) use product::ResumableRecoveryParts;
 pub use product::{
     NonResumableRecoveryProduct, ResumableRecoveryProduct, RuntimeRecoveryProduct,
     SummaryRecoveryProduct,
 };
+pub(crate) use suspension_rows::SuspensionRows;
 
 use crate::{RuntimeError, RuntimeResult};
 
@@ -108,21 +111,21 @@ pub(crate) fn recovered_run_boundary_from_seed(
     seed: &RecoveryFrameSeed,
     pending_action: Option<RecoveredPendingActionTicket>,
     workflow: &CompiledWorkflow,
-    events: &[vb_storage::JournalEvent],
+    rows: &SuspensionRows,
 ) -> RecoveredRunBoundary {
     if let Some(ticket) = pending_action {
         return RecoveredRunBoundary::from_pending_action(ticket);
     }
-    if let Some(ask) = recoverable_open_ask_boundary(seed, workflow, events) {
+    if let Some(ask) = recoverable_open_ask_boundary(seed, workflow, rows) {
         return RecoveredRunBoundary::from_open_ask(ask);
     }
-    if let Some(wait) = recoverable_open_wait_event_boundary(seed, workflow, events) {
+    if let Some(wait) = recoverable_open_wait_event_boundary(seed, workflow, rows) {
         return RecoveredRunBoundary::from_open_wait_event(wait);
     }
-    if let Some(timer) = recoverable_waiting_timer_boundary(seed, workflow, events) {
+    if let Some(timer) = recoverable_waiting_timer_boundary(seed, workflow, rows) {
         return RecoveredRunBoundary::from_waiting_timer(timer);
     }
-    match recoverable_timed_ask_boundary(seed, workflow, events) {
+    match recoverable_timed_ask_boundary(seed, workflow, rows) {
         Some(ask) => RecoveredRunBoundary::from_timed_ask(ask),
         None => RecoveredRunBoundary::none(),
     }
@@ -144,35 +147,12 @@ pub(crate) fn classify_full_recovery_resume(
 /// the attempt that a checkpoint would start are counted on their own.
 #[must_use]
 pub fn current_run_attempt(events: &[vb_storage::JournalEvent]) -> u16 {
-    use vb_storage::JournalEvent as E;
-    events
-        .iter()
-        .filter(|event| {
-            !matches!(
-                event,
-                E::RetryCheckpoint { .. }
-                    | E::ActionScheduled { .. }
-                    | E::ActionCompletedEvent { .. }
-                    | E::ActionFailedEvent { .. }
-                    | E::RetryScheduledEvent { .. }
-            )
-        })
-        .filter_map(E::attempt)
-        .fold(1, u16::max)
+    read(RunEnding::default(), events).attempt()
 }
 
 #[must_use]
 pub(crate) fn run_is_currently_terminal(events: &[vb_storage::JournalEvent]) -> bool {
-    let current_attempt = current_run_attempt(events);
-    // Legacy journals could commit the Ask expiry without the RunFailed row.
-    if matches!(events.last(), Some(vb_storage::JournalEvent::AskTimedOutEvent { attempt, .. }) if *attempt == current_attempt)
-    {
-        return true;
-    }
-    events.iter().rev().any(|event| {
-        vb_storage::recovery::is_terminal_event(event)
-            && event.attempt().unwrap_or(1) == current_attempt
-    })
+    read(RunEnding::default(), events).is_over()
 }
 
 fn initial_full_recovery_resume_state(
