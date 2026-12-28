@@ -159,9 +159,12 @@ impl OwnedRunInputsRecordV1 {
                 input_digest: RunInputBinding::Digest(digest),
                 policy_pin: crate::RunPolicyPin::Pinned(_),
                 ..
-            } if *run == self.run()
-                && *artifact_digest == self.artifact_digest()
-                && *digest == self.input_digest() =>
+            } if crate::inputs::admission_binding::matches_record(
+                self.run().get(),
+                run.get(),
+                *artifact_digest == self.artifact_digest(),
+                *digest == self.input_digest(),
+            ) =>
             {
                 Ok(())
             }

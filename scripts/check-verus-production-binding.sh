@@ -157,6 +157,7 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel admission_binding vb_storage/src/inputs/mod.rs vb_storage/src/inputs/admission_binding.rs admission_binding::matches_record scan
 verify_kernel submission_origin vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/submission_origin.rs submission_origin::has_started first_eligible
 verify_kernel submission_identity vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/submission_identity.rs submission_identity::coherent reissue
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \

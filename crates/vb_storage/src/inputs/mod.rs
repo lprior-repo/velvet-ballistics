@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod admission_binding;
 mod digest;
 mod owned;
 mod submission;
@@ -80,9 +81,12 @@ impl RunInputsRecord {
                 input_digest: RunInputBinding::Digest(input_digest),
                 policy_pin: RunPolicyPin::Pinned(_),
                 ..
-            } if *run == self.run
-                && *artifact_digest == self.artifact_digest
-                && *input_digest == self.input_digest =>
+            } if admission_binding::matches_record(
+                self.run.get(),
+                run.get(),
+                *artifact_digest == self.artifact_digest,
+                *input_digest == self.input_digest,
+            ) =>
             {
                 Ok(())
             }

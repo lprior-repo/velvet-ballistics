@@ -1229,6 +1229,11 @@ verus_registry:
     verus: verification/verus/submission_origin.rs
     production: crates/vb_storage/src/inputs/submission/submission_origin.rs
 
+  - id: PO-VERUS-202
+    description: "Scalar and owned input records cannot match a pinned admission from another run or with a different artifact or input digest"
+    verus: verification/verus/admission_binding.rs
+    production: crates/vb_storage/src/inputs/admission_binding.rs
+
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs

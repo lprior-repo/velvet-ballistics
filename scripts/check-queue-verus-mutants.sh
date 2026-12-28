@@ -341,6 +341,8 @@ kernel_mutant submission_identity vb_storage/src/inputs/submission/submission_id
     '    artifact && evidence && input' '    artifact && input' 'stale verification evidence passes'
 kernel_mutant submission_origin vb_storage/src/inputs/submission/submission_origin.rs \
     '    origin <= now' '    origin < now' 'reject an origin exactly at the current time'
+kernel_mutant admission_binding vb_storage/src/inputs/admission_binding.rs \
+    '    record == admitted && same_artifact' '    same_artifact' 'a different run uses the admission'
 kernel_mutant emergency_deny vb_storage/src/journal/emergency_deny/marker.rs \
     '        _ => Marker::Malformed,' '        _ => Marker::Missing,' 'a damaged marker turns the deny off'
 kernel_mutant artifact_numbers vb_storage/src/journal/artifact_acceptance/numbering.rs \
@@ -502,6 +504,10 @@ caller_mutant vb_storage/src/inputs/submission.rs 'digest == self.inputs.artifac
     validate_identities 'input names another artifact'
 caller_mutant vb_storage/src/inputs/submission.rs 'has_started(origin, now)' 'has_started(now, now)' \
     validate_submission_origin 'accept an origin in the future'
+caller_mutant vb_storage/src/inputs/mod.rs '*input_digest == self.input_digest,' 'true,' \
+    validate_admission 'scalar inputs ignore the admitted digest'
+caller_mutant vb_storage/src/inputs/owned/record.rs '*digest == self.input_digest(),' 'true,' \
+    validate_admission 'owned inputs ignore the admitted digest'
 caller_mutant vb_storage/src/journal/emergency_deny.rs 'Marker::Malformed => Err(JournalError::EmergencyDenyMarkerMalformed),' \
     'Marker::Malformed => Ok(EmergencyDenyState::Inactive),' emergency_deny_state 'a damaged marker is reported as off'
 caller_mutant vb_storage/src/journal/artifact_acceptance.rs '    prepare_artifact(read_counter(journal)?, artifact)' \
