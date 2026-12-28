@@ -800,7 +800,7 @@ INVARIANTS TypeOK SuspensionIsWritten AnsweredIsSynced EndsOnce BudgetHolds Quot
 PROPERTIES RefusalChangesNothing Settles
 CFG
 
-check_model HandlerEntry 40 26 vb_runtime/tests/fixtures/handler_entry.txt <<'CFG'
+check_model HandlerEntry 60 36 vb_runtime/tests/fixtures/handler_entry.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK LanesMatchThePlace HandlerKnowsTheFailure RestartChangesNothing
 PROPERTY HandlerRuns
@@ -1035,7 +1035,9 @@ check_mutant HandlerEntry LanesMatchThePlace 'a handler behind the block keeps t
 check_mutant HandlerEntry HandlerKnowsTheFailure 'the error slot names the handler' \
     "/^Enter ==/,/^Crash/s/slot' = (IF named THEN ToString(failed)/slot' = (IF named THEN ToString(handler)/"
 check_mutant HandlerEntry RestartChangesNothing 'a restart charges the failed action a step' \
-    "/^Recover ==/,/^Next/s/lanes, charge, row, live>>/lanes, row, live>> \/\\\\ charge' = 1/"
+    "/^Recover ==/,/^Next/s/IF row = \"StepFailed\" THEN 1 ELSE 0/1/"
+check_mutant HandlerEntry LanesMatchThePlace 'a restart inside the block forgets the lanes' \
+    "/^Recover ==/,/^Next/s/IF InBlock(pc') THEN Lanes ELSE 0/0/"
 check_mutant EndedRuns NewestEndingsAreKnown 'a full table drops the newest run' \
     's/THEN Tail(table) ELSE table/THEN <<Head(table)>> ELSE table/'
 check_mutant EndedRuns OverMeansOver 'a run that starts again stays in the table' \

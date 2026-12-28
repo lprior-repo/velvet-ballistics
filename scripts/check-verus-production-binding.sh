@@ -253,7 +253,7 @@ verify_kernel await_deadline vb_runtime/src/shard/mod.rs vb_runtime/src/shard/aw
 verify_kernel action_key vb_core/src/action/ticket.rs vb_core/src/action/key_round.rs \
     key_round::absorb near_multiples_differ one_sequence_number_never_shares_a_key
 verify_kernel issued_actions vb_runtime/src/shard/mod.rs vb_runtime/src/shard/issued.rs \
-    issued::after a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket
+    issued::after a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket every_dispatch_is_counted_once
 verify_kernel older_limits vb_core/src/budget.rs vb_core/src/budget/older_limits.rs \
     older_limits::actions older_limits::steps a_healthy_record_covers_the_plan a_foreign_record_stands raising_twice_is_raising_once
 verify_kernel recovered_attempt vb_runtime/src/runtime/recovery_product.rs vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
@@ -279,7 +279,8 @@ verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/
 verify_kernel step_charge vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/step_charge.rs \
     step_charge::begun step_charge::went_on step_charge::after step_charge::count step_charge::at_cut recover a_wait_counts_on_entry
 verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.rs vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
-    handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover resume
+    handler_reach::wrapped handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover resume \
+    a_handler_can_be_cut_short moves_grow next_move in_order last_move
 verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
     wrapped_step::answers_for find
 verify_kernel timer_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/timer_table.rs \

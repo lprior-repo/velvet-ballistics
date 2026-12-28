@@ -12,7 +12,8 @@ pub(crate) fn handler_route_for_failure(
 ) -> Option<HandlerRoute> {
     let (handler, error_slot) = find_error_handler_for_failure(workflow, failed)?;
     let handler_body = match workflow.node(handler)?.kind {
-        CompiledNodeKind::ErrorHandler { body, .. } => Some(body),
+        // A wrapper that is its own body leaves no work to anybody.
+        CompiledNodeKind::ErrorHandler { body, .. } if body != handler => Some(body),
         _ => None,
     };
     Some(HandlerRoute {
@@ -33,7 +34,6 @@ fn started_handler_pc(
     let steps = Route {
         handler: route.handler.get(),
         work: route.handler_body.unwrap_or(route.handler).get(),
-        wrapped: route.handler_body.is_some(),
     };
     let (mut stage, mut last) = (Stage::Failed, failed_at.get());
     for event in tail {
