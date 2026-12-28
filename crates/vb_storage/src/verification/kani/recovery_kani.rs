@@ -145,32 +145,77 @@ mod kani_harnesses {
         ));
     }
 
-    // A single observed step realizes every possible maximum step index.
+    // `checked_add(1)` overflows only at the final StepIdx value. Keep the
+    // overflow boundary fixed so CBMC can prove the checked arithmetic directly.
     #[kani::proof]
     #[kani::unwind(2)]
     fn hydrate_run_frame_overflow_dimension() {
-        let arbitrary_snapshot: ArbitraryRunSnapshot = kani::any();
-        let snapshot = arbitrary_snapshot.to_vb_snapshot();
-        let run = snapshot.run;
-        let step: StepIdx = kani::any();
+        let run = RunId::new(1);
+        let snapshot = VbRunSnapshot {
+            run,
+            seq: EventSeq::new(1),
+            workflow: WorkflowDigest::from_bytes([0; 32]),
+            slots: Vec::new(),
+            taint: Vec::new(),
+        };
+        let step = StepIdx::new(u16::MAX);
         let event = JournalEvent::StepStarted {
             run,
             seq: EventSeq::new(2),
             step,
             attempt: 1,
         };
-        match derive_dimensions_from_snapshot_and_tail(&snapshot, &[event], run, &[]) {
-            Ok((count, slots, first)) => {
-                assert_eq!(u32::from(count), u32::from(step.get()) + 1);
-                assert_eq!(slots, 0);
-                assert_eq!(first, step);
-            }
-            Err(RecoveryError::FrameDimensionOverflow { run: actual }) => {
-                assert_eq!(actual, run);
-                assert_eq!(step.get(), u16::MAX);
-            }
-            Err(_) => panic!("unexpected dimension error"),
+        // The single-row tail and empty snapshot slots bound every collection
+        // traversal. Borrow the result so the proof does not expand drops for
+        // unrelated recursive RecoveryError variants.
+        let result = core::mem::ManuallyDrop::new(derive_dimensions_from_snapshot_and_tail(
+            &snapshot,
+            &[event],
+            run,
+            &[],
+        ));
+        assert!(matches!(
+            &*result,
+            Err(RecoveryError::FrameDimensionOverflow { run: actual }) if *actual == run
+        ));
+    }
+
+    // The companion harness above proves the sole overflow value. This keeps
+    // every other u16 step symbolic and checks the exact count and first step.
+    #[kani::proof]
+    #[kani::unwind(2)]
+    fn hydrate_run_frame_dimension_nonoverflow() {
+        let run = RunId::new(1);
+        let snapshot = VbRunSnapshot {
+            run,
+            seq: EventSeq::new(1),
+            workflow: WorkflowDigest::from_bytes([0; 32]),
+            slots: Vec::new(),
+            taint: Vec::new(),
+        };
+        let step: StepIdx = kani::any();
+        if step.get() == u16::MAX {
+            return;
         }
+        let event = JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(2),
+            step,
+            attempt: 1,
+        };
+        let result = core::mem::ManuallyDrop::new(derive_dimensions_from_snapshot_and_tail(
+            &snapshot,
+            &[event],
+            run,
+            &[],
+        ));
+        assert!(matches!(
+            &*result,
+            Ok((count, slots, first))
+                if u32::from(*count) == u32::from(step.get()) + 1
+                    && *slots == 0
+                    && *first == step
+        ));
     }
 
     // Kani #5101. Fixed keys do not establish any iteration-order property.
