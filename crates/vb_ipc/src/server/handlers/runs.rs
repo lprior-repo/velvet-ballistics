@@ -247,3 +247,32 @@ fn map_submit_inputs(
     }
     Ok(mapped.into_boxed_slice())
 }
+
+#[cfg(test)]
+mod input_properties {
+    use super::*;
+    use crate::server::trace::tests::chain_workflow;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn zero_input_workflow_accepts_only_empty_vector(
+            items in prop::collection::vec(any::<i64>(), 0..8),
+            tail in prop::collection::vec(any::<u8>(), 0..5),
+        ) {
+            let workflow = chain_workflow()?;
+            prop_assert!(workflow.input_slots().is_empty());
+            let values: Vec<_> = items.into_iter().map(SlotValue::I64).collect();
+            let mut bytes = postcard::to_allocvec(&values)?;
+            bytes.extend_from_slice(&tail);
+            let result = map_submit_inputs(&workflow, &bytes);
+            if values.is_empty() && tail.is_empty() {
+                prop_assert!(result.is_ok_and(|mapped| mapped.is_empty()));
+                prop_assert!(map_submit_inputs(&workflow, &[]).is_ok_and(|mapped| mapped.is_empty()));
+            } else {
+                let refused = matches!(result, Err(IpcResponse::PayloadError { .. }));
+                prop_assert!(refused);
+            }
+        }
+    }
+}
