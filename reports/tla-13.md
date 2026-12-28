@@ -1,0 +1,30 @@
+# Group 13: startup service
+
+Of 30 rows, two new actions cover IPC serving after startup, two helpers are
+excluded, and the 26 `measure (Claude)` rows stay with their owner. No production
+changes or disagreements. The post-startup models are separate from
+StartupIsolation so a serving turn does not multiply the recovery graph.
+
+* `IpcJournalService::turn` in the `cmd_ipc_serve` loop flushes before polling,
+  then ticks and flushes again on an ordinary poll. ServeTurn replays an idle
+  socket, one queued inspection and 65 journal entries in batches of 64 and 1.
+  A duplicate in either batch must preserve its pending suffix and old record.
+  Only an entry refusal leaves the command pending. Compare the exact durable
+  prefix, typed result, pending count and command depth. Poll shutdown, socket
+  errors, tick failures and crash recovery are outside this projection.
+* `StorageWorkflowResolver::prepare_runtime` is called by IPC `admit_submission`
+  after resolution, not by startup scanning. PrepareRuntime starts with an empty
+  registry or a prior installation and prepares a present or absent requirement.
+  Two real submissions probe the resulting names, including refusal with
+  `SecretUnavailable`. No secret values are read by the replay.
+* `resolve_workflow` only reads and decodes. `write_best_effort_holder_pid`
+  updates diagnostic metadata after successful flock, not ownership or run state.
+
+`scripts/check-runtime-models.sh` uses `java -XX:+UseParallelGC -Xmx384m -cp
+"$TLA2TOOLS_JAR" tlc2.TLC -workers 1 -seed 0 -fp 0 -config "$name.cfg" "$name"`.
+ServeTurn: 9 generated, 6 distinct, depth 2, 3 rows. PrepareRuntime: 9 generated,
+4 distinct, depth 3, 4 projected rows. Both check TypeOK and safety with deadlock
+checking on, no symmetry, constraints, fairness or liveness. Four TLC mutants
+failed as intended: skipping the last batch (FlushBoundary), ticking on entry
+refusal (TickBetweenFlushes), losing a prior name (KeepAvailable), and publishing
+an absent name (OnlyRequestedAndPresent).
