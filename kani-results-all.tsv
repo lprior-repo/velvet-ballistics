@@ -785,7 +785,7 @@ vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_single_p
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_trigger_deterministic	schema::validate_trigger	pass	519.69	1289.5	validate_trigger returns Ok immediately	yes	—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_trigger_no_panic	schema::validate_trigger	pass	178.67	546.7	validate_trigger returns Ok immediately	yes	—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_deterministic	schema::validate_version	pass	267.73	1416.2	validate_version returns Ok immediately	yes	—
-vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_handles_empty_doc	schema::validate_version	pass	88.72	523.1	validate_version returns Ok immediately	yes	—
+vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_handles_empty_doc	schema::validate_version	pass	0.511		Report name instead of version when the version is missing	yes	caught by validate_version_handles_empty_doc
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_version_no_panic	schema::validate_version	pass	67.44	413.6	validate_version returns Ok immediately	yes	—
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	validate_workflow_schema_deterministic	schema::validate_workflow_schema	timeout	1833.62				Timed out at 600s (with memcmp unwinding on the CBMC trace). Retry limit 1800s. / 1800s with memcmp unwinding on the CBMC trace
 vb_validate	crates/vb_validate/src/verification/kani_schema.rs	workflow_doc_from_pairs_preserves_count	schema::WorkflowDoc::field_names	pass	1.397		Reverse field_names iteration order	yes	caught by workflow_doc_from_pairs_preserves_count
