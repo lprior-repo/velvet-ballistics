@@ -227,3 +227,126 @@ fn cold_reopen_reads_durable_receipt_without_new_effect() -> TestResult {
     ensure!(expected.next().is_none())?;
     Ok(())
 }
+
+fn open_runtime(
+    dir: &std::path::Path,
+    catalog: &ExecutorCatalog,
+) -> Result<(Arc<FjallJournal>, Runtime), Box<dyn std::error::Error>> {
+    let journal = Arc::new(FjallJournal::open(dir, Some(FjallConfig::default()))?);
+    let storage = StorageRuntimeJournal::shared_strict_with_catalog(
+        Arc::clone(&journal),
+        Arc::new(catalog.clone()),
+    );
+    let runtime = Runtime::new(shard_count(1)?, strict_config(), storage)?;
+    Ok((journal, runtime))
+}
+
+/// Runs the `Lost|` rows: the register is full, so the decision is in the journal
+/// and the effect is not. The other effect in the register belongs to another run.
+#[test]
+fn a_decision_without_its_effect_is_never_done_after_a_restart() -> TestResult {
+    let mut other = build_fixture(8_203, 7)?;
+    other.adapter = FjallRegister::open(&other.dir.path().join("full"), 1)?;
+    other.execute()?;
+    let mut adapter = other.adapter;
+
+    let fixture = build_fixture(8_204, 42)?;
+    let run = fixture.run;
+    let original = fixture
+        .runtime
+        .lookup_pending_action_ticket(run, 0)
+        .ok_or("no live ticket")?;
+    let prefix = fixture.journal.events_for_run_full(run)?;
+    let (scoped, dispatch) = scoped_grant_fixture::issue_scoped(
+        &fixture.catalog,
+        &fixture.artifact,
+        &fixture.grant,
+        original,
+        scope(),
+        32,
+    )?;
+    let (dir, catalog, grant) = (fixture.dir, fixture.catalog, fixture.grant);
+    let mut server = Some((fixture.journal, fixture.runtime));
+    let rows = include_str!("../../../vb_runtime/tests/fixtures/registered_delivery.txt");
+    let mut walked = 0;
+    for row in rows.lines().filter(|line| line.starts_with("Lost|")) {
+        let op = row.split('|').nth(2).ok_or("operation")?;
+        if op == "Reopen" {
+            drop(server.take());
+            server = Some(open_runtime(dir.path(), &catalog)?);
+        }
+        let (journal, runtime) = server.as_mut().ok_or("server")?;
+        match op {
+            "Reopen" => {}
+            "Recover" => runtime.recover_and_resume(run)?,
+            "Restore" => try_assert_eq!(runtime.tick_all(), Ok(true))?,
+            "Cancel" => {
+                runtime.cancel_run(run)?;
+                try_assert_eq!(runtime.tick_all(), Ok(true))?;
+            }
+            "Decided" | "Barred" => {
+                let refused = runtime.execute_registered_action(
+                    &mut adapter,
+                    run,
+                    0,
+                    &grant,
+                    vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]),
+                );
+                ensure!(matches!(
+                    (op, refused),
+                    (
+                        "Decided",
+                        Err(vb_runtime::runtime::RegisteredExecutionError::Executor(
+                            ExecutorError::Capacity
+                        ))
+                    ) | (
+                        "Barred",
+                        Err(vb_runtime::runtime::RegisteredExecutionError::Executor(
+                            ExecutorError::Unauthorized
+                        ))
+                    )
+                ))?;
+            }
+            "Missing" => {
+                let missing = runtime.reconcile_registered_action(
+                    &mut adapter,
+                    run,
+                    0,
+                    &grant,
+                    &scoped,
+                    &dispatch,
+                );
+                ensure!(matches!(
+                    missing,
+                    Err(vb_runtime::runtime::RegisteredExecutionError::Executor(
+                        ExecutorError::ReceiptMissing
+                    ))
+                ))?;
+            }
+            other => return Err(other.to_owned().into()),
+        }
+        let events = journal.events_for_run_full(run)?;
+        let records = events
+            .strip_prefix(prefix.as_slice())
+            .ok_or("history rewritten")?
+            .iter()
+            .map(|event| format!("{:?}", event.record_kind()))
+            .collect::<Vec<_>>()
+            .join(",");
+        let live = runtime.lookup_pending_action_ticket(run, 0);
+        if let Some(ticket) = live {
+            try_assert_eq!(ticket, original)?;
+        }
+        walked += 1;
+        let actual = format!(
+            "Lost|{walked:02}|{op}|{}|{}|{}|{records}",
+            adapter.effect_count()?.saturating_sub(1),
+            runtime.shard_status(0)?.command_queue_depth,
+            u8::from(live.is_some())
+        );
+        try_assert_eq!(actual.as_str(), row)?;
+        try_assert_eq!(adapter.value(scope())?, Some(7))?;
+    }
+    try_assert_eq!(walked, 12)?;
+    Ok(())
+}

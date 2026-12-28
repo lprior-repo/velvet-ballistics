@@ -407,7 +407,7 @@ PROPERTIES
 CONSTRAINT StateConstraint
 CFG
 
-check_model RegisteredDelivery 113 69 vb_runtime/tests/fixtures/registered_delivery.txt <<'CFG'
+check_model RegisteredDelivery 127 82 vb_runtime/tests/fixtures/registered_delivery.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     MaxCommands = 2
@@ -416,9 +416,11 @@ INVARIANTS
     HistoryBounded
     CompletionState
     ColdCustody
+    OutcomeHasItsEffect
     NoDuplicateEnvelope
 PROPERTY
     RefusalPreservesDurability
+    DoneAtMostOnce
     EventuallySettled
 CONSTRAINT
     StateConstraint
@@ -817,6 +819,10 @@ check_mutant ActionBoundary TerminalConsistency 'a failed run has no retry check
     's/IF success THEN "C" ELSE "FK"/IF success THEN "C" ELSE "F"/'
 check_mutant ActionBoundary DispatchSafety 'a refused outcome drops the ticket' \
     "s/pending' = refuse \/\\\\ fence/pending' = FALSE \/\\\\ fence/"
+check_mutant RegisteredDelivery DoneAtMostOnce 'a restart does an action that was already decided' \
+    "/^LostService ==/,/^Service ==/s/\/\\\\ UNCHANGED <<authority, receipt, effects>>/\/\\\\ effects' = (IF op = \"Barred\" THEN 1 ELSE effects) \/\\\\ UNCHANGED <<authority, receipt>>/"
+check_mutant RegisteredDelivery OutcomeHasItsEffect 'a missing receipt completes the action' \
+    '/^LostService ==/,/^Service ==/s/\[\] op = "Cancel" -> journal/[] op = "Missing" -> Append(journal, "ActionCompletedEnvelope") [] op = "Cancel" -> journal/'
 check_mutant TimerCustody Custody 'a command for a stale timer is queued' \
     's/^Deliver(token) == IF token # Generation(2) THEN/Deliver(token) == IF FALSE THEN/'
 check_mutant TimerGenerations NoNumberReturns 'a dropped timer leaves no floor' \

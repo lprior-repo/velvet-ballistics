@@ -239,3 +239,4 @@ runtime::tests::scenarios::run_lifetime_model::run_lifetime_replays_every_tlc_pa
 runtime::attempts::model::run_epoch_histories_are_judged_as_tlc_says
 runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_agreed_tlc_path
 shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge
+runtime_parity::a_decision_without_its_effect_is_never_done_after_a_restart
