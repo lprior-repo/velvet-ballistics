@@ -28,3 +28,12 @@ checking on, no symmetry, constraints, fairness or liveness. Four TLC mutants
 failed as intended: skipping the last batch (FlushBoundary), ticking on entry
 refusal (TickBetweenFlushes), losing a prior name (KeepAvailable), and publishing
 an absent name (OnlyRequestedAndPresent).
+
+At `1b58a4c2b` each exact CLI replay passed under `-Cinstrument-coverage`;
+LLVM hits in `ipc_serve.rs` at 164 and 231 mapped through
+`scripts/census-coverage-rows.awk` to both new claims. Other ledger rows were
+retained, not remeasured. `LC_ALL=C` dst census reproduced the bound manifest.
+Both clean archive replays passed. Four single-fault archive runs failed: no
+entry flush consumed the inspection on refusal (0 pending instead of 1), no
+tick left it pending (1 instead of 0), no final flush returned alive instead of
+duplicate, and no install refused the present-name workflow. Total 8/8 rejected.
