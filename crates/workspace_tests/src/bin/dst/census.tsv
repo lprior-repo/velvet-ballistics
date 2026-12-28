@@ -29,8 +29,8 @@ vb_core/engine/validate/	uncovered	-	-	the replay that this row used to name, en
 vb_core/engine/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	4	f8bcb06e12e1a51e
 vb_core/engine/run_loop.rs	uncovered	-	-	the replay that this row used to name, engine::signals::tests::drive_budget_replays_tlc_consumption, was measured and never enters these functions	3	e27447d108ac70f3
 vb_core/engine/signals	bound	DriveBudget	engine::signals::tests::drive_budget_replays_tlc_consumption	-	2	511ac0198b08e4e6
-vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	10	8234ea5615aa485a
-vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	13	17c7c9408a8d0ecb
+vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	11	2521a46eae522b81
+vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	14	8e448abd78a41780
 vb_core/frame/parts/impl_004_state_machines.rs	uncovered	-	-	no replay of the marks: the StepState replay calls write_step_state; the marks themselves are proved in verification/verus/frame_marks.rs	8	37779d2e986a9905
 vb_core/replay/	uncovered	-	-	the replay that this row used to name, frame_hydration_model_replays_tlc_seeds, was measured and never enters these functions	62	8201162b415080ee
 vb_core/value_store/	uncovered	-	-	the replay that this row used to name, frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges, was measured and never enters these functions	19	9bc8198b5ad4021a
@@ -56,14 +56,14 @@ vb_runtime/frame_pool.rs	uncovered	-	-	the replay that this row used to name, fr
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	65f4eb31c5e34649
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
-vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	27	6a0ac6c2f5138c30
-vb_runtime/primitives/for_each	unmeasured	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	8	8202bb5c72f04923
-vb_runtime/primitives/iteration.rs	unmeasured	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	0	0000000000000000
-vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	10	81c5afe78bddc54b
+vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	25	697044173a28137d
+vb_runtime/primitives/for_each	unmeasured	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	6	29426d39e1110f87
+vb_runtime/primitives/iteration.rs	unmeasured	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	3613fd8b021f2238
+vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	9	3d5afa1abb42b538
 vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	6	4aca54ad387c1862
 vb_runtime/primitives/body_entry.rs	uncovered	-	-	the replay that this row used to name, engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges, was measured and never enters these functions	2	36560e4fc036cff1
 vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	806488cc80d9aaab
-vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
+vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	7	785dce8bb1163c55
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
 vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	3	77fd34c016658148
 vb_runtime/run_continuation/	uncovered	-	-	no production caller, and the resume replay never names it	16	0b5ba3b12351bd45
