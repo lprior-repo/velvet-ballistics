@@ -28,13 +28,23 @@ pub fn decode_record_header(
     expected_magic: u32,
     max_payload_len: u32,
 ) -> Result<RecordHeader, JournalError> {
+    decode_with_checksum(header, expected_magic, max_payload_len, crc32c::crc32c)
+}
+
+// Delay checksum computation until the whole structural prefix is admitted.
+pub(crate) fn decode_with_checksum(
+    header: &[u8],
+    expected_magic: u32,
+    max_payload_len: u32,
+    checksum: impl FnOnce(&[u8]) -> u32,
+) -> Result<RecordHeader, JournalError> {
     let header = record_header_bytes(header)?;
     let decoded = decode_record_header_unchecked_len(header)?;
     validate_magic_and_schema(decoded.magic, expected_magic, decoded.schema_version)?;
     validate_known_kind(decoded.record_kind)?;
     validate_kind_family(decoded.magic, decoded.record_kind)?;
     validate_header_lengths(decoded.header_len, decoded.payload_len, max_payload_len)?;
-    let calculated = crc32c::crc32c(header_prefix_for_crc(header)?);
+    let calculated = checksum(header_prefix_for_crc(header)?);
     validate_header_checksum(calculated, decoded.header_checksum)?;
     Ok(decoded)
 }
