@@ -247,7 +247,11 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
         });
         let results = traced(|event| matches!(event, TraceEvent::ActionCompleted { run: RUN, .. }));
         assert_eq!(failures, usize::from(op == "fail"), "{op}");
-        assert_eq!(results, usize::from(matches!(op, "complete" | "refuse-end")), "{op}");
+        assert_eq!(
+            results,
+            usize::from(matches!(op, "complete" | "refuse-end")),
+            "{op}"
+        );
         let seen = observe(&server, reply)?;
         Ok((server, seen))
     })
@@ -270,5 +274,63 @@ fn delayed_retry_replays_every_tlc_path() -> Check {
         },
     )?;
     assert_eq!(walked, 577);
+    Ok(())
+}
+
+/// The shard refuses the queued recovery of a run that waits for its retry, because it has
+/// no capacity left. Nothing of the run stays, and a later recovery finds it as it was.
+#[test]
+fn a_refused_queued_recovery_leaves_nothing_behind() -> Check {
+    let first = first_attempt(100)?;
+    let ticket = first
+        .runtime
+        .lookup_pending_action_ticket(RUN, 0)
+        .ok_or("no ticket")?;
+    let (server, seen) = step(first, "fail")?;
+    assert_eq!(seen, "Ok|Waiting|1010100");
+    let Server {
+        dir,
+        db,
+        runtime,
+        refuse,
+        clock,
+        ..
+    } = server;
+    drop(runtime);
+    drop(db);
+    let (_db, runtime) = open(&dir, &refuse)?;
+    with_test_time(clock.0, Some(clock.1), || {
+        refuse_then_recover(runtime, ticket)
+    })
+}
+
+fn refuse_then_recover(mut runtime: Runtime, ticket: ActionTicket) -> Check {
+    runtime.set_shard_aggregate_capacity(0, capacity(0))?;
+    runtime.recover_and_resume(RUN)?;
+    let refused = runtime.tick_all();
+    assert!(
+        matches!(refused, Err(RuntimeError::ResourceQuotaExceeded { .. })),
+        "{refused:?}"
+    );
+    let shard = &runtime.shards[0];
+    let other = ActionTicket {
+        idempotency_key: 7,
+        ..ticket
+    };
+    assert_eq!(shard.fencing_tokens.retried_key(&other), 7);
+    assert!(shard.fencing_tokens.accepts(RUN, ticket.fencing_token + 1));
+    assert!(!shard.knows_run(RUN));
+    assert!(shard.journal_seq_get(RUN).is_none());
+    assert!(shard.charged_quotas.is_empty());
+    assert_eq!(runtime.global_cost_usage(), 0);
+    runtime.set_shard_aggregate_capacity(0, capacity(1))?;
+    runtime.recover_and_resume(RUN)?;
+    assert_eq!(runtime.tick_all(), Ok(true));
+    assert!(runtime.capture_timer_entry(RUN).is_ok());
+    let shard = &runtime.shards[0];
+    assert_eq!(
+        shard.fencing_tokens.retried_key(&other),
+        ticket.idempotency_key
+    );
     Ok(())
 }
